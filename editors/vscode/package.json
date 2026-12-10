@@ -1,0 +1,147 @@
+{
+  "name": "suraes",
+  "displayName": "suraes",
+  "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server.",
+  "version": "0.1.0",
+  "publisher": "suraes",
+  "icon": "icon.png",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ilhamelmujib/suraes.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters"
+  ],
+  "keywords": [
+    "suraes",
+    "sur"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "suraes",
+        "aliases": [
+          "suraes",
+          "suraes"
+        ],
+        "extensions": [
+          ".sur"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./file-icon-light.png",
+          "dark": "./file-icon.png"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "suraes",
+        "scopeName": "source.suraes",
+        "path": "./syntaxes/suraes.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.suraes.codeblock",
+        "path": "./syntaxes/markdown-codeblock.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.suraes": "suraes"
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "suraes.run",
+        "title": "Run File",
+        "category": "suraes",
+        "icon": "$(play)"
+      },
+      {
+        "command": "suraes.test",
+        "title": "Test File",
+        "category": "suraes"
+      },
+      {
+        "command": "suraes.restartServer",
+        "title": "Restart Language Server",
+        "category": "suraes"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "suraes.run",
+          "when": "editorLangId == suraes"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "suraes.run",
+          "when": "editorLangId == suraes"
+        },
+        {
+          "command": "suraes.test",
+          "when": "editorLangId == suraes"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "suraes",
+      "properties": {
+        "suraes.path": {
+          "type": "string",
+          "default": "suraes",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path of the `suraes` command. The default finds it on `PATH`."
+        },
+        "suraes.server.enable": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Start the language server (`suraes lsp`) for diagnostics, hover, go to definition, and formatting."
+        },
+        "suraes.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Log the messages between VS Code and the language server in the Output panel."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[suraes]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.detectIndentation": false
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "esbuild extension.js --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify",
+    "test": "node test/grammar.test.mjs",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.24.2",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.1.0"
+  }
+}

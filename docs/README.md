@@ -1,0 +1,8 @@
+# suraes documentation
+
+- [Language reference](reference/README.md): the definition of the language (draft v0.1).
+- [Coding conventions](coding-conventions.md): naming, formatting, comments, and idioms.
+- [Doc comments](doc-comments.md): how to document modules and declarations.
+- [Modules and tooling](reference/06-modules-tooling.md): modules, projects, packages,
+  tests, and the `suraes` command.
+- [Examples](../examples/): runnable example programs.

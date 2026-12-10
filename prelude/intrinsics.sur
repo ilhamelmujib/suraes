@@ -1,0 +1,767 @@
+// Documentation only: the type checker does NOT read this file.
+//
+// These are the compiler intrinsics of std.ai, the tensor methods and properties, and the
+// std.math constants. They have no ordinary declarations because their result type depends
+// on the values or shapes of their arguments: `zeros(2, 3)` has type `Float[2, 3]`. The
+// type checker handles them in compiler/shapes.sur and compiler/typeck.sur (`intrinsics()`,
+// `module_names` in compiler/resolve.sur), the compiler lowers them in compiler/lai.sur, and
+// the runtime implements them in runtime/tensor.sur. The declarations below exist so that
+// `suraes doc` can document them. Each signature shows a representative form (often the
+// two-dimensional case); the doc comment states the real rule.
+//
+// The module overviews of std.ai, std.ai.nn, and std.math are in prelude/ai.sur and
+// prelude.sur, so the `extend` blocks for modules below have no doc comment.
+
+// std.ai
+extension std.ai {
+    /// Creates a tensor from a (nested) list of numbers, a number, or another tensor.
+    ///
+    /// The shape follows the nesting: `tensor([[1.0, 2.0], [3.0, 4.0]])` has type
+    /// `Float[2, 2]`. Sizes are static when the lists are literals, and `?` otherwise. The
+    /// dtype follows the elements: float elements give `Float`, integer elements `Int64`, and
+    /// `Bool` elements `Bool`; choose another with a type argument, `tensor[Float64](xs)`.
+    /// A single number gives a rank-0 tensor, which has a plain scalar type (`Float` or
+    /// `Int64`). A list of tensors gives a tensor with one more dimension; a tensor argument
+    /// is copied (and converted to the dtype given as type argument, if any).
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     let a = tensor([[1.0, 2.0], [3.0, 4.0]])
+    ///     print(a, a.dtype)                       // [[1, 2], [3, 4]] f32
+    ///     print(tensor([1, 2, 3]).dtype)          // i64
+    ///     print(tensor[Float64]([0.5]).dtype)     // f64
+    /// }
+    /// ```
+    ///
+    /// @param data the elements: nested lists of numbers or `bool`s, a number, a tensor,
+    ///   or a list of tensors.
+    /// @return a new tensor holding a copy of the data.
+    /// @panics if the nested lists are not rectangular (rows of different lengths), or if
+    ///   tensors in a list have different shapes.
+    fn tensor[T](data: [T]) -> Float[?]
+
+    /// Creates a tensor filled with zeros.
+    ///
+    /// Takes any number of sizes, one per dimension (shown here with two), or a single
+    /// tuple of sizes such as `x.shape`. A size that is a literal, a `const`, a `dim`
+    /// generic, or an expression of those with `+ - *` gives a static dimension:
+    /// `zeros(2, 3)` has type `Float[2, 3]` and `zeros(B, 784)` has type `Float[B, 784]`. Any
+    /// other size gives `?`. The dtype is `Float` unless given as a type argument,
+    /// `zeros[Int64](3)`.
+    ///
+    /// @param rows the size of the first dimension.
+    /// @param cols the size of the second dimension.
+    /// @panics if a size is negative.
+    fn zeros(rows: Int, cols: Int) -> Float[?, ?]
+
+    /// Creates a tensor filled with ones.
+    ///
+    /// The sizes and dtype work as for [zeros]: `ones(3)` has type `Float[3]`.
+    ///
+    /// @param rows the size of the first dimension.
+    /// @param cols the size of the second dimension.
+    /// @panics if a size is negative.
+    fn ones(rows: Int, cols: Int) -> Float[?, ?]
+
+    /// Creates a tensor filled with `value`.
+    ///
+    /// The sizes and dtype work as for [zeros]; `value` must be passed by name:
+    /// `full(2, 2, value=0.5)` has type `Float[2, 2]`. A `Bool` value is stored as `1` or
+    /// `0`.
+    ///
+    /// @param rows the size of the first dimension.
+    /// @param cols the size of the second dimension.
+    /// @param value the value of every element (required, by name).
+    /// @panics if a size is negative.
+    fn full(rows: Int, cols: Int, value: Double) -> Float[?, ?]
+
+    /// Creates a tensor of random numbers from the standard normal distribution (mean 0,
+    /// standard deviation 1).
+    ///
+    /// The sizes and dtype work as for [zeros]. The numbers come from the current thread's
+    /// generator; call [seed] first for reproducible results.
+    ///
+    /// @param rows the size of the first dimension.
+    /// @param cols the size of the second dimension.
+    /// @panics if a size is negative.
+    fn randn(rows: Int, cols: Int) -> Float[?, ?]
+
+    /// Creates a tensor of random numbers drawn uniformly from `0.0..<1.0` (1 excluded).
+    ///
+    /// The sizes and dtype work as for [zeros]. The numbers come from the current thread's
+    /// generator; call [seed] first for reproducible results.
+    ///
+    /// @param rows the size of the first dimension.
+    /// @param cols the size of the second dimension.
+    /// @panics if a size is negative.
+    fn rand(rows: Int, cols: Int) -> Float[?, ?]
+
+    /// Creates a tensor of random integers drawn uniformly from `lo..<hi` (`hi` excluded).
+    ///
+    /// The sizes follow `lo` and `hi`, any number of them (shown here with one), and give
+    /// static or `?` dimensions as for [zeros]: `randint(0, 10, 5)` has type `Int64[5]`.
+    /// The dtype is `Int64` unless given as a type argument.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     seed(1)
+    ///     let dice = randint(1, 7, 4)
+    ///     print(dice.shape, dice.dtype)           // (4,) i64
+    /// }
+    /// ```
+    ///
+    /// @param lo the smallest possible value.
+    /// @param hi one more than the largest possible value.
+    /// @param size the size of the first dimension.
+    /// @panics if `hi <= lo`, or if a size is negative.
+    fn randint(lo: Int, hi: Int, size: Int) -> Int64[?]
+
+    /// Creates a one-dimensional tensor of evenly spaced values in a half-open range.
+    ///
+    /// There are three forms: `arange(n)` gives `0, 1, …, n - 1`; `arange(a, b)` gives
+    /// `a, a + 1, …` up to but excluding `b`; `arange(a, b, step)` uses `step` as the
+    /// distance, which may be negative. The length is `ceil((b - a) / step)`, or 0 if that
+    /// is negative.
+    ///
+    /// The dtype is `Int64` when all arguments are integers and `Float` when any is a float,
+    /// unless given as a type argument. The length is static for `arange(n)` with a static
+    /// `n` (as for [zeros]) and for integer literal arguments; otherwise it is `?`.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     print(arange(5))                        // [0, 1, 2, 3, 4]
+    ///     print(arange(1, 4))                     // [1, 2, 3]
+    ///     print(arange(0.0, 1.0, 0.25))           // [0, 0.25, 0.5, 0.75]
+    ///     print(arange(5, 0, -2))                 // [5, 3, 1]
+    /// }
+    /// ```
+    ///
+    /// @param end the end of the range (excluded), in the one-argument form.
+    /// @panics if `step` is 0.
+    fn arange(end: Int) -> Int64[?]
+
+    /// Creates a one-dimensional tensor of `n` evenly spaced values from `start` to `end`,
+    /// both included.
+    ///
+    /// `linspace(0.0, 1.0, 5)` gives `[0, 0.25, 0.5, 0.75, 1]` with type `Float[5]`. The
+    /// length is static when `n` is (as for [zeros]). With `n == 1` the result is
+    /// `[start]`, and a negative `n` gives an empty tensor. The dtype is `Float` unless
+    /// given as a type argument.
+    ///
+    /// @param start the first value.
+    /// @param end the last value.
+    /// @param n the number of values.
+    fn linspace(start: Double, end: Double, n: Int) -> Float[?]
+
+    /// Stacks tensors of the same shape along a new first dimension.
+    ///
+    /// Stacking `n` tensors of shape `[D]` gives shape `[n, D]`. The new dimension is
+    /// static when the argument is a list literal, `stack([a, b])`, and `?` otherwise.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     let a = tensor([1.0, 2.0])
+    ///     print(stack([a, a * 10.0]))             // [[1, 2], [10, 20]]
+    /// }
+    /// ```
+    ///
+    /// @param tensors the tensors to stack; at least one.
+    /// @panics if the list is empty or the shapes differ.
+    /// @see concat
+    fn stack(tensors: [Float[?]]) -> Float[?, ?]
+
+    /// Joins tensors along an existing dimension.
+    ///
+    /// All tensors must have the same rank and the same sizes outside dimension `axis`;
+    /// in the result type, dimension `axis` becomes `?`. `axis` may be negative (counted
+    /// from the end) and must be an integer literal for the type checker to know the result
+    /// shape.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     let a = zeros(2, 3)
+    ///     print(concat([a, a]).shape)             // (4, 3)
+    ///     print(concat([a, a], axis=1).shape)     // (2, 6)
+    /// }
+    /// ```
+    ///
+    /// @param tensors the tensors to join; at least one, each with at least one dimension.
+    /// @param axis the dimension to join along.
+    /// @panics if the list is empty, if `axis` is out of bounds, or if the other sizes
+    ///   differ.
+    /// @see stack
+    fn concat(tensors: [Float[?, ?]], axis: Int = 0) -> Float[?, ?]
+
+    /// Returns a function that computes the gradient of `f` (reverse-mode autodiff).
+    ///
+    /// `grad(f)(args…)` calls `f` while recording its operations, then returns the
+    /// gradient of its result with respect to argument 0. A gradient has the same type as
+    /// its argument: for a model struct, the gradient is a struct of the same type whose
+    /// float fields hold the gradients (non-float fields are copied unchanged). With
+    /// `wrt=k`, the gradient is taken with respect to argument `k`; with `wrt=(0, 2)`, the
+    /// result is a tuple of gradients.
+    ///
+    /// Rules and current limits:
+    ///
+    /// - `f` must return a float scalar (`Float` or `Double`); reduce a tensor with `.sum()`
+    ///   or `.mean()` first.
+    /// - The differentiated arguments must be `Params`: floats, float tensors, or structs,
+    ///   tuples, and lists of them.
+    /// - `f` must be a top-level function, and `grad(f)` must be called immediately:
+    ///   `let g = grad(f)` is not supported yet. `f` cannot be generic, have `inout`
+    ///   parameters, or be called with named or default arguments, and `grad` cannot be
+    ///   used inside a differentiated function.
+    /// - Control flow (`if`, loops, recursion) and calls to other functions are allowed
+    ///   inside `f`. Converting a value to a plain number inside `f` (`Double(x)`,
+    ///   `Float(x)`) cuts it off from the gradient.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn f(x: Double, y: Double) -> Double = x * x * y
+    ///
+    /// fn main() {
+    ///     print(grad(f)(3.0, 2.0))                // 12.0
+    ///     print(grad(f, wrt=1)(3.0, 2.0))         // 9.0
+    ///     print(grad(f, wrt=(0, 1))(3.0, 2.0))    // (12.0, 9.0)
+    /// }
+    /// ```
+    ///
+    /// @param f the function to differentiate.
+    /// @param wrt the argument (an integer literal) or arguments (a tuple of integer
+    ///   literals) to differentiate with respect to.
+    /// @return a function with the parameters of `f` that returns the gradient(s).
+    /// @panics (in the returned function) if the result of `f` has more than one element.
+    /// @see valueAndGrad
+    fn grad[P, A](f: fn(P, A) -> Float, wrt: Int = 0) -> fn(P, A) -> P
+
+    /// Returns a function that computes both the result of `f` and its gradient.
+    ///
+    /// `valueAndGrad(f)(args…)` returns `(f(args…), grad(f)(args…))` while running `f`
+    /// only once. The rules of [grad] apply, including `wrt`.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn f(x: Double) -> Double = x * x
+    ///
+    /// fn main() {
+    ///     let (y, dy) = valueAndGrad(f)(3.0)
+    ///     print(y, dy)                            // 9.0 6.0
+    /// }
+    /// ```
+    ///
+    /// @param f the function to differentiate.
+    /// @param wrt the argument or arguments to differentiate with respect to.
+    /// @return a function with the parameters of `f` that returns the value and the
+    ///   gradient(s).
+    fn value_and_grad[P, A](f: fn(P, A) -> Float, wrt: Int = 0) -> fn(P, A) -> (Float, P)
+
+    /// Returns `x` unchanged, but stops gradients from flowing through it.
+    ///
+    /// Inside a function differentiated with [grad], the result is treated as a constant.
+    /// Outside of `grad` it has no effect. The same as the method [Tensor.detach].
+    fn stop_grad[T](x: T) -> T
+
+    /// Returns `max(x, 0)` for every element.
+    ///
+    /// Works on tensors and numbers. The dtype is kept, also for integer tensors. A NaN
+    /// element becomes 0.
+    fn relu[T](x: T) -> T
+
+    /// Returns the logistic sigmoid `1 / (1 + exp(-x))` for every element.
+    ///
+    /// Works on tensors and numbers. Float dtypes are kept; integer tensors and numbers
+    /// give `Float`.
+    fn sigmoid[T](x: T) -> T
+
+    /// Returns the softmax of `x` along the last dimension: `exp(x)` normalized so that
+    /// every row sums to 1.
+    ///
+    /// Computed stably (the row maximum is subtracted first). Float dtypes are kept;
+    /// integer tensors give `Float`.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     print(softmax(tensor([[1.0, 1.0], [0.0, 0.0]])))   // [[0.5, 0.5], [0.5, 0.5]]
+    /// }
+    /// ```
+    ///
+    /// @param x the input; a row is the last dimension.
+    /// @param axis the dimension to normalize; only the last one (`-1`, or `rank - 1`) is
+    ///   supported yet.
+    /// @panics if `axis` is not the last dimension.
+    fn softmax[T](x: T, axis: Int = -1) -> T
+
+    /// Returns the logarithm of the softmax of `x` along the last dimension.
+    ///
+    /// More accurate than `log(softmax(x))` for very small probabilities. Float dtypes are
+    /// kept; integer tensors give `Float`.
+    ///
+    /// @param x the input; a row is the last dimension.
+    /// @param axis the dimension to normalize; only the last one is supported yet.
+    /// @panics if `axis` is not the last dimension.
+    fn log_softmax[T](x: T, axis: Int = -1) -> T
+
+    /// Returns the hyperbolic tangent of every element.
+    ///
+    /// Works on tensors and numbers. Float dtypes are kept; integer tensors and numbers
+    /// give `Float`.
+    fn tanh[T](x: T) -> T
+
+    /// Returns *e* raised to the power of every element.
+    ///
+    /// Works on tensors and numbers. Float dtypes are kept; integer tensors and numbers
+    /// give `Float`.
+    fn exp[T](x: T) -> T
+
+    /// Returns the natural logarithm of every element.
+    ///
+    /// The logarithm of 0 is negative infinity and of a negative number NaN. Works on
+    /// tensors and numbers. Float dtypes are kept; integer tensors and numbers give `Float`.
+    fn log[T](x: T) -> T
+
+    /// Returns the square root of every element.
+    ///
+    /// The square root of a negative number is NaN. Works on tensors and numbers. Float
+    /// dtypes are kept; integer tensors and numbers give `Float`.
+    fn sqrt[T](x: T) -> T
+
+    /// Returns the Euclidean (L2) norm of all elements: the square root of the sum of
+    /// their squares.
+    ///
+    /// The result is a scalar of the tensor's float dtype (`Float` for integer tensors):
+    /// `norm(tensor([3.0, 4.0]))` is `5.0`.
+    fn norm(x: Float[?]) -> Float
+
+    /// The CPU device; a value, used without parentheses: `x.to(cpu)`.
+    fn cpu() -> Device
+
+    /// The GPU with number `index`; used as a value, `gpu` is `gpu(0)`.
+    ///
+    /// GPUs are not supported yet: moving a tensor or model to a GPU panics.
+    fn gpu(index: Int = 0) -> Device
+
+    /// A GPU if one is available, otherwise the CPU; a value, used without parentheses.
+    ///
+    /// No GPUs are supported yet, so `auto` always means the CPU.
+    fn auto() -> Device
+}
+
+// std.ai.nn also exports relu, sigmoid, softmax, log_softmax, and tanh from std.ai.
+extension std.ai.nn {
+    /// Returns the mean squared error between `prediction` and `target`: the mean of
+    /// `(prediction - target) ** 2` over all elements.
+    ///
+    /// Both tensors must have the same shape (no broadcasting). The result is a scalar of
+    /// the prediction's float dtype (`Float` for integer tensors), and it is differentiable.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fn main() {
+    ///     print(nn.mse(tensor([1.0, 2.0]), tensor([1.0, 4.0])))  // 2.0
+    /// }
+    /// ```
+    ///
+    /// @param prediction the predicted values.
+    /// @param target the expected values, with the same shape.
+    /// @return the mean squared error, a scalar.
+    /// @panics if the shapes differ at run time.
+    fn mse(prediction: Float[?], target: Float[?]) -> Float
+}
+
+/// A tensor: an n-dimensional array of numbers whose shape is part of its type.
+///
+/// A tensor type is a dtype followed by its dimensions: `Float[32, 784]`, `Float[B, 784]`
+/// (with a `dim` generic `B`), or `Float[?, 784]` (`?` is only known at run time). A tensor
+/// without dimensions is a plain scalar type such as `Float`. The dtypes are `Float16`, `BFloat16`,
+/// `Float`, `Float64`, `Int8`, `Int16`, `Int32`, `Int64`, `UInt8`, and `Bool`. Tensors are values with
+/// copy-on-write: `let b = a` does not copy the data, and changing `b` does not change `a`.
+///
+/// **Operators.** `+ - * / % **` work element by element with NumPy broadcasting:
+/// dimensions are aligned from the right, and each pair must be equal or one of them must
+/// be 1 (`[B, O] + [O]` gives `[B, O]`). Comparisons `== != < <= > >=` are also element by
+/// element and give `Bool` tensors. `@` is matrix multiplication: `[…, N, K] @ [K, M]`
+/// gives `[…, N, M]` and `[…, K] @ [K]` gives `[…]`; a right-hand side with more than two
+/// dimensions is not supported yet. Unary `-` negates. Shape errors are compile errors
+/// when the sizes are known and panics at run time otherwise.
+///
+/// **Dtypes.** Two tensors in one operation must have the same dtype (there is no implicit
+/// conversion; use [cast]). A number next to a tensor takes the tensor's dtype, except
+/// that a float number with an integer tensor gives `Float`. Arithmetic on `Bool` tensors
+/// gives `Int64`. Integer `/` rounds toward zero and `%` takes the sign of the left operand;
+/// integer division by zero panics, float division by zero gives infinity or NaN.
+/// Elements are computed in double precision: `Float16` and `BFloat16` are currently stored with
+/// `Float` precision, and `Int64` values beyond 2^53 lose precision.
+///
+/// **Indexing.** `x[i]` removes the first dimension (negative `i` counts from the end),
+/// `x[i, j]` removes two, and `x[a:b]` or `x[a:b:step]` keeps the dimension, with bounds
+/// clamped to its size (`step` must be positive). An index can also be a list of ints or a
+/// one-dimensional integer tensor, which selects those positions. `x[i] = v` and
+/// `x[i, j] = v` replace a block with a number or with the same number of elements.
+/// Out-of-bounds indices panic.
+///
+/// **Other uses.** `for row in x` iterates over the first dimension; `Double(x)`, `Int(x)`,
+/// and `Bool(x)` convert a tensor with exactly one element; printing shows nested brackets,
+/// with whole floats written without `.0` and long dimensions of large tensors shortened
+/// with `…`. [std.json.encode] writes a tensor as nested arrays.
+///
+/// ```suraes
+/// import std.ai.*
+///
+/// fn main() {
+///     let x = tensor([[1.0, 2.0], [3.0, 4.0]])
+///     print(x + tensor([10.0, 20.0]))         // [[11, 22], [13, 24]]
+///     print(x @ x.T)                          // [[5, 11], [11, 25]]
+///     print(x[1], x[:, 0], x > 2.0)           // [3, 4] [1, 3] [[false, false], [true, true]]
+///     print(tensor([7, -7]) / 2)              // [3, -3]
+/// }
+/// ```
+extension Tensor {
+    /// The sizes of the dimensions, as a tuple of `Int64` with one element per dimension;
+    /// a property, used without parentheses: `zeros(2, 3).shape` is `(2, 3)`.
+    fn shape() -> (Int64, Int64)
+
+    /// The tensor with its last two dimensions swapped (a copy); a property, used without
+    /// parentheses: `x.T`.
+    ///
+    /// `Float[N, M]` becomes `Float[M, N]`, and `Float[B, N, M]` becomes `Float[B, M, N]`. A tensor
+    /// with fewer than two dimensions is returned unchanged.
+    fn T() -> Tensor
+
+    /// The number of dimensions (the rank); a property, used without parentheses:
+    /// `zeros(2, 3).ndim` is `2`.
+    fn ndim() -> Int64
+
+    /// The name of the dtype, such as `"f32"` or `"i64"`; a property, used without
+    /// parentheses: `x.dtype`.
+    fn dtype() -> String
+
+    /// The device that holds the tensor; a property, used without parentheses:
+    /// `x.device`. Always `cpu` until GPUs are supported.
+    fn device() -> Device
+
+    /// Returns the tensor with a new shape and the same elements, in row-major order.
+    ///
+    /// Takes the new sizes, one per dimension (shown here with two), or a single tuple of
+    /// sizes. One size may be `-1`; it is computed from the others. The result type uses
+    /// the sizes as for [std.ai.zeros] (`-1` gives `?`); when all sizes are known, the type
+    /// checker verifies that the number of elements stays the same:
+    /// `zeros(2, 3).reshape(3, 2)` has type `Float[3, 2]`.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     let x = arange(6)
+    ///     print(x.reshape(2, 3))                  // [[0, 1, 2], [3, 4, 5]]
+    ///     print(x.reshape(-1, 2).shape)           // (3, 2)
+    /// }
+    /// ```
+    ///
+    /// @panics if the number of elements does not match, or if a size is negative other
+    ///   than one `-1`.
+    fn reshape(rows: Int, cols: Int) -> Tensor
+
+    /// Returns the elements as a one-dimensional tensor: `Float[2, 3]` becomes `Float[6]`.
+    fn flatten() -> Tensor
+
+    /// Returns the sum of the elements, or the sums along dimension `axis`.
+    ///
+    /// Without `axis`, the result is a scalar (or, with `keepdim=true`, a tensor whose
+    /// sizes are all 1). With `axis`, that dimension is removed (or kept with size 1 when
+    /// `keepdim=true`): `Float[B, 10].sum(axis=1)` has type `Float[B]`. `axis` may be
+    /// negative, counted from the end, and must be an integer literal (otherwise the type
+    /// checker cannot know the result type). The dtype is kept,
+    /// except that the sum of a `Bool` tensor is `Int64`.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     let x = tensor([[1.0, 2.0], [3.0, 4.0]])
+    ///     print(x.sum())                          // 10.0
+    ///     print(x.sum(axis=0))                    // [4, 6]
+    ///     print(x.sum(axis=1, keepdim=true))      // [[3], [7]]
+    /// }
+    /// ```
+    ///
+    /// @param axis the dimension to reduce; all elements if absent.
+    /// @param keepdim whether to keep the reduced dimension with size 1.
+    /// @panics if `axis` is out of bounds.
+    fn sum(axis: Int? = none, keepdim: Bool = false) -> Tensor
+
+    /// Returns the mean of the elements, or the means along dimension `axis`.
+    ///
+    /// The shape rules are those of [sum]. The result has the tensor's float dtype, or
+    /// `Float` for integer and `Bool` tensors. The mean of an empty tensor is 0.
+    ///
+    /// @param axis the dimension to reduce; all elements if absent.
+    /// @param keepdim whether to keep the reduced dimension with size 1.
+    /// @panics if `axis` is out of bounds.
+    fn mean(axis: Int? = none, keepdim: Bool = false) -> Tensor
+
+    /// Returns the largest element, or the largest elements along dimension `axis`.
+    ///
+    /// The shape rules are those of [sum], and the dtype is kept. NaN elements are ignored
+    /// unless all elements are NaN. The gradient flows to the selected element.
+    ///
+    /// @param axis the dimension to reduce; all elements if absent.
+    /// @param keepdim whether to keep the reduced dimension with size 1.
+    /// @panics if the tensor (or the reduced dimension) is empty, or if `axis` is out of
+    ///   bounds.
+    fn max(axis: Int? = none, keepdim: Bool = false) -> Tensor
+
+    /// Returns the smallest element, or the smallest elements along dimension `axis`.
+    ///
+    /// The shape rules are those of [sum], and the dtype is kept. NaN elements are ignored
+    /// unless all elements are NaN.
+    ///
+    /// @param axis the dimension to reduce; all elements if absent.
+    /// @param keepdim whether to keep the reduced dimension with size 1.
+    /// @panics if the tensor (or the reduced dimension) is empty, or if `axis` is out of
+    ///   bounds.
+    fn min(axis: Int? = none, keepdim: Bool = false) -> Tensor
+
+    /// Returns the position of the largest element, as `Int64`.
+    ///
+    /// Without `axis`, the position is an index into the flattened tensor. With `axis`,
+    /// the result holds the position along that dimension for every other position, with
+    /// the shape rules of [sum]. The first position wins a tie.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     let logits = tensor([[0.1, 2.0, 0.3], [5.0, 1.0, 0.0]])
+    ///     print(logits.argmax(axis=1))            // [1, 0]
+    ///     print(logits.argmax())                  // 3
+    /// }
+    /// ```
+    ///
+    /// @param axis the dimension to search; all elements if absent.
+    /// @param keepdim whether to keep the reduced dimension with size 1.
+    /// @panics if the tensor (or the searched dimension) is empty, or if `axis` is out of
+    ///   bounds.
+    fn argmax(axis: Int? = none, keepdim: Bool = false) -> Int64[?]
+
+    /// Returns the position of the smallest element, as `Int64`.
+    ///
+    /// Works like [argmax].
+    ///
+    /// @param axis the dimension to search; all elements if absent.
+    /// @param keepdim whether to keep the reduced dimension with size 1.
+    /// @panics if the tensor (or the searched dimension) is empty, or if `axis` is out of
+    ///   bounds.
+    fn argmin(axis: Int? = none, keepdim: Bool = false) -> Int64[?]
+
+    /// Returns the softmax along the last dimension; see [std.ai.softmax].
+    ///
+    /// @param axis the dimension to normalize; only the last one is supported yet.
+    /// @panics if `axis` is not the last dimension.
+    fn softmax(axis: Int = -1) -> Tensor
+
+    /// Returns the log-softmax along the last dimension; see [std.ai.log_softmax].
+    ///
+    /// @param axis the dimension to normalize; only the last one is supported yet.
+    /// @panics if `axis` is not the last dimension.
+    fn log_softmax(axis: Int = -1) -> Tensor
+
+    /// Returns the tensor on `device`.
+    ///
+    /// Only the CPU exists yet, so the tensor itself is returned for `cpu` and `auto`.
+    ///
+    /// @panics if `device` is a GPU.
+    fn to(device: Device) -> Tensor
+
+    /// Returns the tensor on the CPU; currently the tensor itself.
+    fn cpu() -> Tensor
+
+    /// Returns `max(x, 0)` for every element; see [std.ai.relu].
+    fn relu() -> Tensor
+
+    /// Returns the absolute value of every element, keeping the dtype.
+    fn abs() -> Tensor
+
+    /// Returns every element negated, like `-x`.
+    fn neg() -> Tensor
+
+    /// Returns the tensor. Tensors are copy-on-write values, so no data is copied.
+    fn clone() -> Tensor
+
+    /// Returns the tensor; the same as [clone].
+    fn copy() -> Tensor
+
+    /// Returns the tensor, cut off from gradient tracking; see [std.ai.stop_grad].
+    fn detach() -> Tensor
+
+    /// Returns *e* raised to the power of every element; see [std.ai.exp].
+    fn exp() -> Tensor
+
+    /// Returns the natural logarithm of every element; see [std.ai.log].
+    fn log() -> Tensor
+
+    /// Returns the hyperbolic tangent of every element; see [std.ai.tanh].
+    fn tanh() -> Tensor
+
+    /// Returns the logistic sigmoid of every element; see [std.ai.sigmoid].
+    fn sigmoid() -> Tensor
+
+    /// Returns the square root of every element; see [std.ai.sqrt].
+    fn sqrt() -> Tensor
+
+    /// Returns the tensor with its last two dimensions swapped; the same as [T].
+    fn transpose() -> Tensor
+
+    /// Returns the Euclidean norm of all elements; see [std.ai.norm].
+    fn norm() -> Float
+
+    /// Returns the only element of a one-element tensor as a number of the element type
+    /// (`Float` for an `Float` tensor).
+    ///
+    /// Scalars (rank-0 results such as `x.sum()`) are already numbers and have no `item`
+    /// method; `Double(x)` works on both.
+    ///
+    /// @panics if the tensor does not have exactly one element.
+    fn item() -> Float
+
+    /// Returns the total number of elements: `zeros(2, 3).numel()` is `6`.
+    fn numel() -> Int64
+
+    /// Returns the size of the first dimension: `zeros(2, 3).count` is `2`.
+    fn len() -> Int64
+
+    /// Returns the positions that sort a one-dimensional tensor, as `Int64`.
+    ///
+    /// The sort is stable: equal elements keep their order.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     let x = tensor([3.0, 1.0, 2.0])
+    ///     print(x.argsort())                      // [1, 2, 0]
+    ///     print(x.argsort(descending=true))       // [0, 2, 1]
+    /// }
+    /// ```
+    ///
+    /// @param descending whether to sort from largest to smallest.
+    /// @panics if the tensor does not have exactly one dimension.
+    fn argsort(descending: Bool = false) -> Int64[?]
+
+    /// Returns the elements as nested lists, one level per dimension: `Float[2, 3]` gives a
+    /// `[[Double]]`. Integer tensors give `Int` elements, and `Bool` tensors `Bool`.
+    ///
+    /// ```suraes
+    /// let xs = tensor([1.0, 2.0]).toList()  // [1.0, 2.0]
+    /// ```
+    fn to_list() -> [Double]
+
+    /// The same as [to_list].
+    fn tolist() -> [Double]
+
+    /// Returns `x == other` element by element, as a `Bool` tensor; see the operators.
+    fn eq(other: Tensor) -> Bool[?]
+
+    /// Returns `x != other` element by element, as a `Bool` tensor.
+    fn ne(other: Tensor) -> Bool[?]
+
+    /// Returns `x < other` element by element, as a `Bool` tensor.
+    fn lt(other: Tensor) -> Bool[?]
+
+    /// Returns `x > other` element by element, as a `Bool` tensor.
+    fn gt(other: Tensor) -> Bool[?]
+
+    /// Returns `x <= other` element by element, as a `Bool` tensor.
+    fn le(other: Tensor) -> Bool[?]
+
+    /// Returns `x >= other` element by element, as a `Bool` tensor.
+    fn ge(other: Tensor) -> Bool[?]
+
+    /// Returns the larger of `x` and `other` element by element, with broadcasting.
+    ///
+    /// If one of two elements is NaN, the other is chosen. `other` may be a number:
+    /// `x.maximum(0.0)`.
+    fn maximum(other: Tensor) -> Tensor
+
+    /// Returns the smaller of `x` and `other` element by element, with broadcasting.
+    ///
+    /// If one of two elements is NaN, the other is chosen.
+    fn minimum(other: Tensor) -> Tensor
+
+    /// Returns `x ** other` element by element, with broadcasting.
+    fn pow(other: Tensor) -> Tensor
+
+    /// Returns a copy converted to the dtype given as type argument: `x.cast[Int64]()`.
+    ///
+    /// The shape is kept. Converting floats to integers rounds toward zero, to `UInt8` also
+    /// clamps to `0..=255`, and to `Bool` gives `true` for every non-zero element.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     let x = tensor([1.7, -1.7, 0.0])
+    ///     print(x.cast[Int64](), x.cast[Bool]())  // [1, -1, 0] [true, true, false]
+    /// }
+    /// ```
+    fn cast[D]() -> Tensor
+
+    /// Checks the run-time shape against the sizes given as type arguments:
+    /// `x.expectShape[?, 784]()`.
+    ///
+    /// Use it to turn a tensor with `?` dimensions, such as data read from a file, into a
+    /// tensor with static dimensions. On success, the result has the given dimensions in
+    /// its type; `?` accepts any size. The native compiler supports only integer literals
+    /// and `?` as sizes yet.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() -> Result[(), Error] {
+    ///     let n = 4
+    ///     let x = zeros(n, 784)                   // Float[?, 784]
+    ///     let y = x.expectShape[4, 784]()?        // Float[4, 784]
+    ///     print(y.shape)                          // (4, 784)
+    ///     // err(Error("shape Float[4, 784] does not match [?, 10]"))
+    ///     print(x.expectShape[?, 10]())
+    ///     ok(())
+    /// }
+    /// ```
+    ///
+    /// @return the tensor with the checked type, or `err(…)` with a message such as
+    ///   `shape Float[4, 784] does not match [?, 10]` if the rank or a size differs.
+    fn expect_shape[S]() -> Result[Tensor, Error]
+}
+
+// std.math (its module overview is in prelude.sur)
+extension std.math {
+    /// The ratio of a circle's circumference to its diameter, π ≈ 3.14159.
+    const PI: Double = 3.141592653589793
+
+    /// Euler's number *e* ≈ 2.71828, the base of the natural logarithm.
+    const E: Double = 2.718281828459045
+
+    /// Positive infinity. `-INF` is negative infinity.
+    const INF: Double = 1.0 / 0.0
+
+    /// A NaN ("not a number") value.
+    ///
+    /// NaN is not equal to anything, itself included: `NAN == NAN` is `false`. Test for it
+    /// with `x.isNan()`.
+    const NAN: Double = 0.0 / 0.0
+}

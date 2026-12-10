@@ -1,0 +1,401 @@
+//! Collections beyond `List`, `Map`, and `Set`: `Deque`, `Heap`, `SortedMap`,
+//! and `Counter`.
+//!
+//! ```
+//! import std.collections.{Deque, Heap, SortedMap, Counter}
+//! ```
+//!
+//! This module is written in suraes and embedded in the compiler (see
+//! `tools/genstd.sur`). Like every struct, the collections are values: copying
+//! one is cheap (the buffers are shared copy-on-write), and changing the copy
+//! leaves the original alone.
+
+/// A double-ended queue: adding and removing at either end takes constant time
+/// (amortized).
+///
+/// ```
+/// var q = Deque[Int]()
+/// q.pushBack(1)
+/// q.pushFront(0)
+/// print(q.popFront())   // some(0)
+/// ```
+pub struct Deque[T] {
+    buf: [T?] = []
+    head: Int = 0
+    size: Int = 0
+
+    /// The number of elements.
+    pub var count: Int {
+        size
+    }
+
+    /// Whether there are no elements.
+    pub var isEmpty: Bool {
+        size == 0
+    }
+
+    /// The number of elements.
+    pub fn len() -> Int = size
+
+    /// Whether the deque has no elements.
+    pub fn is_empty() -> Bool = size == 0
+
+    /// Adds `x` at the back.
+    pub mut fn push_back(x: T) {
+        grow()
+        let cap = buf.count
+        buf[(head + size) % cap] = some(x)
+        size += 1
+    }
+
+    /// Adds `x` at the front.
+    pub mut fn push_front(x: T) {
+        grow()
+        let cap = buf.count
+        head = (head + cap - 1) % cap
+        buf[head] = some(x)
+        size += 1
+    }
+
+    /// Removes and returns the first element; `none` if the deque is empty.
+    pub mut fn pop_front() -> T? {
+        if size == 0 {
+            return none
+        }
+        let x = buf[head]
+        buf[head] = none
+        head = (head + 1) % buf.count
+        size -= 1
+        x
+    }
+
+    /// Removes and returns the last element; `none` if the deque is empty.
+    pub mut fn pop_back() -> T? {
+        if size == 0 {
+            return none
+        }
+        let i = (head + size - 1) % buf.count
+        let x = buf[i]
+        buf[i] = none
+        size -= 1
+        x
+    }
+
+    /// The first element, without removing it.
+    pub fn front() -> T? = if size == 0 { none } else { buf[head] }
+
+    /// The last element, without removing it.
+    pub fn back() -> T? = if size == 0 { none } else { buf[(head + size - 1) % buf.count] }
+
+    /// The element at position `i` from the front; `none` if `i` is out of range.
+    pub fn get(i: Int) -> T? = if i < 0 or i >= size { none } else { buf[(head + i) % buf.count] }
+
+    /// The elements from front to back.
+    pub fn to_list() -> [T] {
+        var out: [T] = []
+        for i in 0..<size {
+            if let some(x) = buf[(head + i) % buf.count] {
+                out.push(x)
+            }
+        }
+        out
+    }
+
+    /// Prints as `Deque([…])`.
+    pub fn to_str() -> String = "Deque({to_list()})"
+
+    mut fn grow() {
+        let cap = buf.count
+        if size < cap {
+            return
+        }
+        var nb: [T?] = []
+        for i in 0..<size {
+            nb.push(buf[(head + i) % cap])
+        }
+        let ncap = if cap == 0 { 8 } else { cap * 2 }
+        while nb.count < ncap {
+            nb.push(none)
+        }
+        buf = nb
+        head = 0
+    }
+}
+
+/// A priority queue: `pop` always returns the smallest element. For the largest
+/// first, store negated numbers or a type whose `<` is reversed.
+///
+/// ```
+/// var h = Heap[Int]()
+/// for x in [5, 1, 3] {
+///     h.push(x)
+/// }
+/// print(h.pop())   // some(1)
+/// ```
+pub struct Heap[T: Ord] {
+    items: [T] = []
+
+    /// The number of elements.
+    pub var count: Int {
+        items.count
+    }
+
+    /// Whether there are no elements.
+    pub var isEmpty: Bool {
+        items.isEmpty
+    }
+
+    /// The number of elements.
+    pub fn len() -> Int = items.count
+
+    /// Whether the heap has no elements.
+    pub fn is_empty() -> Bool = items.isEmpty
+
+    /// Adds `x`, in O(log n).
+    pub mut fn push(x: T) {
+        items.push(x)
+        var i = items.count - 1
+        while i > 0 {
+            let p = (i - 1) / 2
+            if items[i] < items[p] {
+                swap(i, p)
+                i = p
+            } else {
+                break
+            }
+        }
+    }
+
+    /// The smallest element, without removing it.
+    pub fn peek() -> T? = items.first
+
+    /// Removes and returns the smallest element, in O(log n); `none` if the heap
+    /// is empty.
+    pub mut fn pop() -> T? {
+        let n = items.count
+        if n == 0 {
+            return none
+        }
+        let top = items[0]
+        let last = items.pop()
+        if n == 1 {
+            return some(top)
+        }
+        if let some(l) = last {
+            items[0] = l
+        }
+        let m = n - 1
+        var i = 0
+        loop {
+            let a = 2 * i + 1
+            let b = a + 1
+            var s = i
+            if a < m and items[a] < items[s] {
+                s = a
+            }
+            if b < m and items[b] < items[s] {
+                s = b
+            }
+            if s == i {
+                break
+            }
+            swap(i, s)
+            i = s
+        }
+        some(top)
+    }
+
+    /// The elements, smallest first.
+    pub fn to_list() -> [T] = items.sorted()
+
+    /// Prints as `Heap([…])`, smallest first.
+    pub fn to_str() -> String = "Heap({to_list()})"
+
+    mut fn swap(i: Int, j: Int) {
+        let t = items[i]
+        items[i] = items[j]
+        items[j] = t
+    }
+}
+
+/// A map that keeps its keys in ascending order. Lookups take O(log n);
+/// inserting and removing take O(n).
+///
+/// ```
+/// var m = SortedMap[String, Int]()
+/// m.insert("b", 2)
+/// m.insert("a", 1)
+/// print(m.keys())   // ["a", "b"]
+/// ```
+pub struct SortedMap[K: Ord, V] {
+    ks: [K] = []
+    vs: [V] = []
+
+    /// The number of entries.
+    pub var count: Int {
+        ks.count
+    }
+
+    /// Whether there are no entries.
+    pub var isEmpty: Bool {
+        ks.isEmpty
+    }
+
+    /// The number of entries.
+    pub fn len() -> Int = ks.count
+
+    /// Whether the map has no entries.
+    pub fn is_empty() -> Bool = ks.isEmpty
+
+    /// Sets the value of `k`, replacing any previous value.
+    pub mut fn insert(k: K, v: V) {
+        let i = lower_bound(k)
+        if i < ks.count and ks[i] == k {
+            vs[i] = v
+            return
+        }
+        ks.insert(i, k)
+        vs.insert(i, v)
+    }
+
+    /// The value of `k`; `none` if `k` is not in the map.
+    pub fn get(k: K) -> V? {
+        let i = lower_bound(k)
+        if i < ks.count and ks[i] == k { some(vs[i]) } else { none }
+    }
+
+    /// Whether `k` is in the map.
+    pub fn contains_key(k: K) -> Bool {
+        let i = lower_bound(k)
+        i < ks.count and ks[i] == k
+    }
+
+    /// Removes `k` and returns its value; `none` if `k` was not in the map.
+    pub mut fn remove(k: K) -> V? {
+        let i = lower_bound(k)
+        if i >= ks.count or ks[i] != k {
+            return none
+        }
+        ks.remove(i)
+        some(vs.remove(i))
+    }
+
+    /// The entry with the smallest key.
+    pub var first: (K, V)? {
+        if ks.isEmpty { none } else { some((ks[0], vs[0])) }
+    }
+
+    /// The entry with the largest key.
+    pub var last: (K, V)? {
+        let n = ks.count
+        if n == 0 { none } else { some((ks[n - 1], vs[n - 1])) }
+    }
+
+    /// The keys, in ascending order.
+    pub fn keys() -> [K] = ks
+
+    /// The values, in the order of their keys.
+    pub fn values() -> [V] = vs
+
+    /// The entries, in ascending order of keys.
+    pub fn items() -> [(K, V)] {
+        var out: [(K, V)] = []
+        for i in 0..<ks.count {
+            out.push((ks[i], vs[i]))
+        }
+        out
+    }
+
+    /// The entries whose keys are at least `lo` and less than `hi`.
+    pub fn range(lo: K, hi: K) -> [(K, V)] {
+        var out: [(K, V)] = []
+        var i = lower_bound(lo)
+        while i < ks.count and ks[i] < hi {
+            out.push((ks[i], vs[i]))
+            i += 1
+        }
+        out
+    }
+
+    /// Prints as `SortedMap([(k, v), …])`.
+    pub fn to_str() -> String = "SortedMap({items()})"
+
+    /// The position of the first key that is not less than `k`.
+    fn lower_bound(k: K) -> Int {
+        var lo = 0
+        var hi = ks.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if ks[mid] < k {
+                lo = mid + 1
+            } else {
+                hi = mid
+            }
+        }
+        lo
+    }
+}
+
+/// Counts how many times each value occurs.
+///
+/// ```
+/// var c = Counter[String]()
+/// for w in "a b a".split(" ") {
+///     c.add(w)
+/// }
+/// print(c.mostCommon(1))   // [("a", 2)]
+/// ```
+pub struct Counter[T: Hash] {
+    counts: [T: Int] = [:]
+
+    /// Adds one occurrence of `x`, or `n` occurrences.
+    pub mut fn add(x: T, n: Int = 1) {
+        counts[x] = (counts.get(x) ?? 0) + n
+    }
+
+    /// Adds one occurrence of every element of `xs`.
+    pub mut fn add_all(xs: [T]) {
+        for x in xs {
+            add(x)
+        }
+    }
+
+    /// How many times `x` occurs (0 if never).
+    pub fn get(x: T) -> Int = counts.get(x) ?? 0
+
+    /// The number of distinct values.
+    pub var count: Int {
+        counts.count
+    }
+
+    /// Whether no value has been added.
+    pub var isEmpty: Bool {
+        counts.isEmpty
+    }
+
+    /// The number of distinct values.
+    pub fn len() -> Int = counts.count
+
+    /// The total of all counts.
+    pub fn total() -> Int {
+        var t = 0
+        for (_, n) in counts.items() {
+            t += n
+        }
+        t
+    }
+
+    /// The `n` most frequent values with their counts, most frequent first.
+    /// Values with equal counts keep the order in which they were first added.
+    pub fn most_common(n: Int) -> [(T, Int)] {
+        var xs = counts.items()
+        xs.sortByKey { -it.1 }
+        xs.take(n)
+    }
+
+    /// Every value with its count, in the order in which they were first added.
+    pub fn items() -> [(T, Int)] = counts.items()
+
+    /// Prints as `Counter({value: count, …})`.
+    pub fn to_str() -> String = "Counter({counts})"
+}

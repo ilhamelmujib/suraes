@@ -1,0 +1,27 @@
+// Files + JSON: read a JSONL dataset, filter it, and save a summary.
+import std.fs
+import std.json
+
+@derive(Json)
+struct Sample {
+    text: String
+    label: Int
+}
+
+fn main() -> Result[(), Error] {
+    let raw = fs.readText("data/train.jsonl")?
+    var samples: [Sample] = []
+    for (i, line) in raw.lines().enumerate() {
+        match json.decode[Sample](line) {
+            ok(s) => samples.push(s)
+            err(e) => print("line {i + 1} skipped: {e.message()}")
+        }
+    }
+
+    let positives = samples.filter { it.label == 1 }.count
+    print("{samples.count} samples, {positives} positive")
+
+    let summary = ["total": samples.count, "positive": positives]
+    fs.writeText("summary.json", json.encode(summary))?
+    ok(())
+}

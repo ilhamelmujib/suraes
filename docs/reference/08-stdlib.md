@@ -1,0 +1,160 @@
+# 08 — Standard Library Outline
+
+Principle: **"batteries included" for general-purpose and AI needs.** Things that usually require third-party packages in other languages (JSON, HTTP, CLI arguments, testing, tensors) are already available in `std`.
+
+**lowerCamelCase names.** Library functions and methods are written in lowerCamelCase: `s.startsWith(p)`, `m.containsKey(k)`, `fs.readText(path)`, `assertEq(a, b)`, `x.toString()`. Lists, maps, sets, and strings have two properties: `xs.count` (the number of elements) and `xs.isEmpty`. The older snake_case names (`starts_with`, `to_str`, `len()`) still work, and `suraes fmt --migrate` rewrites them. A program's own method with a lowerCamelCase name takes precedence. Python and C functions keep their own names, and so do, for now, the parameter names of library functions (`content_type=`), the methods made by `@derive` (`from_csv`, `parse_args`), and `std.unsafe` (`size_of`).
+
+| Module | Main contents |
+|---|---|
+| *prelude* | See the official list in [06 §6.1](06-modules-tooling.md#imports) |
+| `std.str` | `String` methods: `count split splitOnce splitWhitespace lines trim trimStart trimEnd upper lower replace find contains startsWith parseInt parseFloat chars bytes hash` |
+| *(char)* | `Char` methods: `isAlphabetic isAlphanumeric isNumeric isWhitespace isUpper isLower isAscii isAsciiDigit isAsciiAlphanumeric isAsciiHexdigit toString`, and `toDigit(radix) -> Int?` (radix 2..=36; panics otherwise) |
+| `std.collections` | `List`, `Map`, `Set` (built in); `Deque`, `Heap`, `SortedMap`, `Counter` (see [below](#stdcollections)) |
+| `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedByKey enumerate zip take skip chunks windows any all count first last join`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
+| `std.math` | `sqrt exp log sin cos clamp`; constants `PI E INF NAN` |
+| `std.random` | `Rng`, `seed`, `choice`, `shuffle`, `uniform`, `normal` |
+| `std.fs` | `readText writeText readBytes writeBytes exists remove listDir mkdir open` (handles are closed automatically) |
+| `std.path` | Cross-platform path manipulation |
+| `std.io` | `stdin`, `stdout`, `input(prompt)`, layered readers/writers. **Available (Phase 3b.4):** `readLine() -> String?`, `read(n) -> String?`, `write(s)`, `flush()` |
+| `std.json` | `encode`, `decode[T]`, dynamic `Value`, `@derive(Json)` |
+| `std.csv` | `parse`, `format`, `quote`; CSV reading/writing with `@derive(Csv)` (see [below](#stdcsv)) |
+| `std.args` | Command-line parsing with `@derive(Args)` (see [06 §6.2](06-modules-tooling.md#62-entry-point)) |
+| `std.http` | `get post` client and a simple server |
+| `std.time` | `now`, `Duration`, `sleep`, `Instant` for benchmarking |
+| `std.env` | `args`, `var`, `cwd` |
+| `std.process` | `run(cmd, args) -> Result[Int, Error]`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code |
+| `std.process` | Running external commands |
+| `std.task` | `Task`, `Channel`, `Mutex`, `RwLock`, `Atomic`, `spawnDetached`, `checkCancel` |
+| `std.testing` | `snapshot(value, name)`; with `assert`, `assertEq`, `assertClose` (in the prelude), `@test`, `@fixture`, and `@bench` ([06 §6.4](06-modules-tooling.md#64-tests)) |
+| `std.ai` | See [07 §7.6](07-ai.md#76-the-stdai-library) |
+| `std.py` | `py.Object`, conversions, interpreter configuration |
+| `std.c` | C types (`c.int`, `c.char`), `CString` |
+| `std.unsafe` | Raw pointers, manual allocation, `transmute`. Available in the suraes compiler (Phase 3.6a): `ptr[T](addr)`, `size_of[T]()`, `fn_addr(f)`, `call[R](fp, …)`, `from_bits(b)`, `transmute[T](v)` (3.6b), `call_va[R](fp, n, …)` (variadic C functions, 3.6c); imported with an alias (`import std.unsafe as mem`) |
+
+## API conventions
+
+- Functions that can fail because of the **environment** (I/O, parsing input) → `Result`.
+- Functions that fail only because of a **caller bug** (an out-of-bounds index) → panic, with a `get` alternative → `T?`.
+- Method names are consistent: `count` (not `size`/`length`), `isEmpty`, `to_*`/`as_*` for conversions, `try_*` for variants that return a `Result`.
+- Optional arguments use **default parameters + named arguments** (`batches(data, size=64, shuffle=true)`), not builders or overloads.
+
+## `std.collections`
+
+`List`, `Map`, and `Set` are built in. The other collections are imported:
+
+```suraes
+import std.collections.{Deque, Heap, SortedMap, Counter}
+
+fn main() {
+    var q = Deque[Int]()
+    q.pushBack(2)
+    q.pushFront(1)
+    print(q.popBack(), q)           // some(2) Deque([1])
+
+    var h = Heap[Int]()             // a min-heap
+    for x in [3, 1, 2] {
+        h.push(x)
+    }
+    print(h.pop(), h.peek())        // some(1) some(2)
+
+    var m = SortedMap[String, Int]()
+    m.insert("b", 2)
+    m.insert("a", 1)
+    print(m.items())                // [("a", 1), ("b", 2)]
+
+    var c = Counter[String]()
+    c.addAll(["x", "y", "x"])
+    print(c.mostCommon(1))          // [("x", 2)]
+}
+```
+
+| Type | Methods | Cost |
+|---|---|---|
+| `Deque[T]` | `count isEmpty pushBack pushFront popFront popBack front back get toList` | O(1) at both ends (amortized) |
+| `Heap[T: Ord]` | `count isEmpty push pop peek toList`; `pop` returns the smallest element | O(log n) `push` and `pop` |
+| `SortedMap[K: Ord, V]` | `count isEmpty insert get containsKey remove first last keys values items range(lo, hi)` | O(log n) lookup, O(n) `insert`/`remove` |
+| `Counter[T: Hash]` | `add(x, n=1) addAll get count total mostCommon(n) items` | O(1) `add`/`get` |
+
+- They are structs written in suraes (`std/collections.sur`, embedded in the compiler),
+  so they are values like every struct: a copy is independent of the original, and the
+  copy itself is cheap (copy-on-write buffers).
+- `pop`, `peek`, `get`, `front`, `back`, `first`, `last`, and `remove` return an
+  optional; none of them panics on an empty collection.
+- Using a type argument that lacks the bound (`Heap[P]` where `P` is not `Ord`) is a
+  type error at the use.
+- They print as `Deque([…])`, `Heap([…])` (smallest first), `SortedMap([(k, v), …])`,
+  and `Counter({x: n, …})`.
+
+## `std.json`
+
+```suraes
+import std.json
+
+@derive(Json)
+struct Sample {
+    text: String
+    label: Int = 0
+    note: String? = none
+}
+
+let s = json.decode[Sample](line)?              // Result[Sample, Error]
+let text = json.encode(s)                       // {"text":"…","label":1,"note":null}
+let pretty = json.encode(s, indent=2)
+let any = json.decode[json.Value](text)?        // schemaless
+```
+
+- `encode[T: Json](value: T, indent: Int = 0) -> String` and `decode[T: Json](text: String) -> Result[T, Error]`.
+- **`Json` is not automatic.** It is satisfied by numbers, `Bool`, `Char` (a one-character string), `String`, `()` (`null`), tensors (nested arrays), and `json.Value`, and then by `[T]`, `Set[T]`, `T?`, tuples (arrays), and `[K: V]` with `String`, integer, or `Char` keys, as long as their parts are also `Json`. A `struct`/`enum` satisfies `Json` only with `@derive(Json)`, and the type checker ensures that all its fields are also `Json`.
+- JSON shape: `struct` → object (fields in declaration order). An `enum` variant without data → `"Name"`, with one datum → `{"Name": x}`, with several → `{"Name": [..]}`, with named fields → `{"Name": {..}}`. `none` → `null`. `NaN`/infinity → `null`.
+- Decoding: unknown keys are ignored; missing fields take their default value (`T?` without a default → `none`), otherwise it is an error. Integers are range-checked (`300` into `UInt8` → error), `1.5` into `Int` → error, and whole numbers into `Double` are allowed.
+- Error messages point to the location: `$.items[2].label: expected Int, found string "x"`. Malformed JSON: `invalid JSON at line 3 column 14: …`.
+- `json.Value`: `enum { Null, Bool(Bool), Num(Double), Str(String), Arr([Value]), Obj([String: Value]) }` with the methods `get(key) -> Value?`, `at(i) -> Value?`, `asStr/asFloat/asInt/asBool/asList/asMap -> T?`, `isNull`, `count`, `toString`. Printing it produces JSON text.
+
+## `std.csv`
+
+```suraes
+import std.csv
+import std.fs
+
+@derive(Csv)
+struct Sale {
+    item: String
+    amount: Double
+    qty: Int = 1         // used when the column is missing
+    note: String?        // an empty cell or a missing column is `none`
+}
+
+fn main() -> Result[(), Error] {
+    let sales = Sale.from_csv(fs.readText("sales.csv")?)?
+    fs.writeText("out.csv", Sale.to_csv(sales))?
+    let rows = csv.parse("a,b\n1,\"x, y\"\n")?      // [["a", "b"], ["1", "x, y"]]
+    print(csv.format(rows))
+    ok(())
+}
+```
+
+- The format is RFC 4180: fields separated by `,` (or `sep`), records by `\n` or `\r\n`; a field in double quotes may contain separators, line breaks, and `""`.
+- `from_csv` reads a header row and matches columns to fields by name; the column order does not matter and extra columns are ignored. Every record must have as many fields as the header; empty lines are skipped.
+- Errors name the line and the column: ``line 3, column `amount`: `abc` is not a number``. A `Bool` cell is `true`/`false` (any case) or `1`/`0`.
+- `to_csv` writes a header row and quotes fields only where needed.
+- `std.csv`, `std.args`, and `std.testing` are written in suraes (`std/`); the derives are expanded by the compiler into methods that call them.
+
+## `std.http`
+
+```suraes
+import std.http
+
+let r = http.get("https://example.com", headers=["Accept": "text/html"])?
+print(r.status, r.text()?)
+
+fn handle(req: http.Request) -> http.Response {
+    if req.path == "/ping" { return http.reply("pong") }
+    http.reply("not found", status=404)
+}
+http.serve("127.0.0.1:8080", handle)?
+```
+
+- Client: `get(url, headers={}, timeout=30.0)`, `post(url, body, headers={}, timeout=30.0)`, `request(method, url, body="", headers={}, timeout=30.0)`, all `-> Result[Response, Error]`. Any status (including 404/500) is `ok(resp)`; `err` is only for network/protocol failures. Redirects are followed (at most 10).
+- `Response { status: Int, headers: [String: String], body: [UInt8] }` with `text() -> Result[String, Error]` and `isSuccess()`. Header names are always lowercase.
+- Server: `serve(addr, handler, max_requests=0)` calls `handler(Request) -> Response` for each request (`0` = unlimited). Port `0` picks a free port; the actual address is printed to stderr. `Request { method, path, query: [String: String], headers, body: [UInt8] }`; `query` is already decoded (`%21` → `!`).
+- `reply(body, status=200, content_type="text/plain; charset=utf-8") -> Response`.

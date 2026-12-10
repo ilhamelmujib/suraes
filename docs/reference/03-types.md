@@ -1,0 +1,347 @@
+# 03 — Type System
+
+suraes is a **statically typed language with type inference**. Every expression has a type known at compile time, but type annotations are **required** only for:
+- function parameters;
+- the return type of `pub` functions, and of block-bodied functions that return a value other than `()`;
+- struct/class fields;
+- places where inference cannot determine the type (for example, an empty list: `var xs: [Int] = []`).
+
+## 3.1 Primitive types
+
+| Type | Meaning | Notes |
+|---|---|---|
+| `Bool` | `true` / `false` | |
+| `Int8 Int16 Int32 Int64` | Signed integers | |
+| `UInt8 UInt16 UInt32 UInt64` | Unsigned integers | |
+| `Int` | **= `Int64`** | Default for integer literals |
+| `Float16 BFloat16 Float Float64` | IEEE-754 floating-point numbers | `BFloat16` for AI |
+| `Double` | **= `Float64`** | Default for floating-point literals |
+| `Char` | Unicode scalar value (32-bit) | |
+| `String` | UTF-8 text, immutable, copy-on-write | |
+| `()` | Unit (no value) | Default function return type |
+| `Never` | Never completes | Type of `panic(…)`, `return`, `break`, and `loop` without `break` |
+
+Older code spells these types in lowercase. The older names are now an error that names
+the new one, and `suraes fmt --migrate` rewrites them:
+
+| Name | Older name | Name | Older name |
+|---|---|---|---|
+| `Int` | `int` (`i64`) | `Int8` `Int16` `Int32` `Int64` | `i8` `i16` `i32` `i64` |
+| `Double` | `float` (`f64`) | `UInt8` `UInt16` `UInt32` `UInt64` | `u8` `u16` `u32` `u64` |
+| `Float` | `f32` | `Float16` `BFloat16` | `f16` `bf16` |
+| `String` | `str` | `Bool` `Char` | `bool` `char` |
+
+`Float` is 32-bit, as in Swift; `Double` is the default for floating-point literals. A
+tensor type uses them too: `Float[B, 784]`, `Int64[?]`.
+
+**There is no `null`.** A value that may be absent has type `T?` (§3.6).
+
+### Integer arithmetic
+- **Overflow → panic**, in both debug and release mode. This differs from Rust, which silently wraps in release mode. Overflow bugs cost more than the check, which is estimated at < 2%. To wrap deliberately: `a.wrappingAdd(b)`, `a.saturatingAdd(b)`.
+- `Int / Int` → **`Int`**, rounded toward zero: `7 / 2 == 3`. This differs from Python. Because the type is always visible (editor hover, error messages), the result is not surprising. Floating-point division: `Double(7) / 2 == 3.5`.
+- Division by zero → panic.
+- `%` takes the sign of the dividend (truncated): `-7 % 3 == -1`. For mathematical modulo: `(-7).mod(3) == 2`.
+
+### Floating-point arithmetic
+- Operations follow IEEE-754 with rounding to nearest. Division by zero gives `inf` or `nan`, not a panic.
+- **`a * b + c` may be fused**, as in Go and in C compilers by default: on arm64 the compiler computes `a * b + c`, `c - a * b`, and `a * b - c` with one fused multiply-add, rounded once instead of twice. That is faster and at least as accurate, but the last bit of a result can differ from a target that does not fuse (x86-64 and WebAssembly). The tensor functions of `std.ai` never fuse, so a program with a `seed` computes the same tensors on every target.
+
+### Conversions
+**There are no implicit numeric conversions between variables.** Conversions are always explicit and are written like a call to the type name:
+
+```suraes
+let n: Int32 = 42
+let x = Float64(n) / 3      // OK
+let y = n / 2.5             // ERROR: `Int32` and `Double` cannot be combined: Double(n) / 2.5
+let b = UInt8(300)          // runtime panic: 300 does not fit in UInt8
+let c = UInt8.wrap(300)     // 44
+let d = Int32.tryFrom(big)  // Result[Int32, Error]
+```
+
+## 3.2 Untyped literals and constants
+
+Numeric literals **have no type yet** until they are used (as in Go):
+
+```suraes
+let a: Float = 1        // 1 becomes a Float
+let x = randn(10)       // Float[10]
+let y = 2 * x + 1       // 2 and 1 become Float → y: Float[10]
+let n = 5               // no context: defaults to Int
+let r = 0.1             // no context: defaults to Double
+```
+
+A `const` without an annotation is also untyped, so `const LR = 0.001` can be used as either `Float` or `Float64`.
+
+If a literal does not fit in the target type, it is a compile error: `let b: UInt8 = 300` is rejected.
+
+## 3.3 Built-in compound types
+
+| Type | Short syntax | Example value | Notes |
+|---|---|---|---|
+| Tuple | `(Int, String)` | `(1, "a")` | Accessed as `t.0`, `t.1`, or by destructuring |
+| List | `[T]` = `List[T]` | `[1, 2, 3]` | Dynamic, CoW, negative indices allowed (`xs[-1]`) |
+| Fixed array | `[T; N]` | `[0.0; 16]`* | The size is part of the type; stored on the stack |
+| Map | `[K: V]` = `Map[K, V]` | `["a": 1]`, `[:]` (empty) | Preserves insertion order; the older `{K: V}` and `{"a": 1}` are the same |
+| Set | `Set[T]` | `Set([1, 2])` | |
+| Range | `Range[Int]` | `0..<10`, `0..=9`, `5..`, `..3` | A value: `let r = 0..10`, printed as `0..10` |
+| Function | `fn(Int) -> Int` | `{ x -> x + 1 }` | |
+| Tensor | `Float[B, 784]` | `zeros(32, 784)` | See [07](07-ai.md) |
+
+\* The literal `[v; N]` is valid only in a position typed as a fixed array. For a list, use `List.filled(N, v)`.
+
+- **An out-of-bounds index → panic.** The safe version is `xs.get(i)` → `T?`.
+- **Slicing** `xs[a:b]`, `xs[:k]`, `xs[::2]` → a new list (sharing the buffer through CoW, so it is cheap).
+- **Iterating** a `Map` yields `(K, V)` tuples.
+- **A range** holds `Int`s. `0..<10` excludes the end and `0..=10` includes it. `5..` goes up to the largest `Int`, and `..<3` starts at 0. Besides `count` and `contains(x)`, a range has the methods of a list of its values (`(1..=4).sum()`, `(0..<5).map { it * it }`). A line that ends with `..` continues on the next line (01 §1.2), so an open range at the end of a line is written `(5..)`.
+
+## 3.4 Structs (value types)
+
+```suraes
+struct Vec2 {
+    x: Double
+    y: Double = 0.0                      // default value
+
+    static fn zero() -> Vec2 = Vec2(0.0, 0.0)
+    fn length() -> Double = (self.x ** 2 + self.y ** 2).sqrt()
+    mut fn scale(k: Double) {            // may modify self
+        self.x *= k
+        self.y *= k
+    }
+}
+
+let a = Vec2(1.0, 2.0)                   // positional
+let b = Vec2(x=1.0)                      // named; y uses its default
+var c = a                                // a COPY: modifying c does not modify a
+c.scale(2.0)                             // mut fn requires a var variable
+```
+
+- The automatic constructor `Type(field1, field2, …)` follows field order. Named arguments may be used. Fields with defaults may be omitted.
+- Inside a method, the type's fields and methods can be used by name: `x` means `self.x` and `scaled(2.0)` means `self.scaled(2.0)`. A local variable or parameter with the same name hides the member; write `self.x` to reach it (`fn withX(x: Double) -> Vec2 = Vec2(x, self.y)`). Members added by `extension` blocks count too.
+- `self` is read-only in a regular `fn` and mutable in a `mut fn`.
+- Fields can be modified through a `var` variable. Through a `let`, all fields are read-only.
+- **A computed property** is a value derived from the fields, read like a field (without `()`). Structs, classes, enums, traits, and `extension` blocks may declare them; a trait lists them without a body (`var area: Double`). It is compiled as a method call, so it costs the same.
+
+```suraes
+struct Rect {
+    w: Double
+    h: Double
+
+    var area: Double {
+        self.w * self.h
+    }
+}
+
+print(Rect(w=2.0, h=3.0).area)           // 6.0
+```
+
+  A computed property cannot be assigned, and calling it with `()` is an error. Use one
+  for a cheap value that cannot fail and changes nothing; anything that does real work,
+  can fail, or takes arguments stays a method.
+
+## 3.5 Enums (sum types / ADTs)
+
+```suraes
+enum Shape {
+    circle(radius: Double)
+    rect(w: Double, h: Double)
+    empty
+
+    fn area() -> Double = match self {
+        .circle(r) => 3.14159 * r * r
+        .rect(w, h) => w * h
+        .empty => 0.0
+    }
+}
+```
+
+- Construction: `Shape.circle(1.0)`, or `.circle(1.0)` when the expected type is already known.
+- A case may be named by a keyword (`enum Token { if, for, ident(String) }`); it is used after a dot like any other case: `.if`, `Token.for`.
+- `match` must be **exhaustive**. If a variant is missing, compilation fails with a list of the unhandled variants.
+- `match` without a value picks the first arm whose condition is true, like an `if`/`else if` chain. Used as a value, it needs an `else` arm:
+
+```suraes
+fn classify(n: Int) -> String = match {
+    n < 0 => "negative"
+    n == 0 => "zero"
+    else => "positive"
+}
+```
+
+- **Recursive enums can be written directly.** The compiler automatically stores them on the heap (like Swift's `indirect`):
+
+```suraes
+enum Tree {
+    leaf
+    node(left: Tree, right: Tree)
+}
+```
+
+## 3.6 Optionals `T?`
+
+`T?` is shorthand for `Option[T]`:
+
+```suraes
+enum Option[T] { some(T), none }      // defined in the prelude
+```
+
+| Operation | Meaning |
+|---|---|
+| `let x: Int? = 5` | A `T` value is automatically wrapped as `some(5)` |
+| `x ?? 0` | Take the value, or the default if `none` |
+| `user?.email` | Chaining: `none` if `user` is none. Optional results are flattened (`String??` → `String?`) |
+| `if let u = x { … }` | Run the block if there is a value |
+| `if let x { … }` | Short for `if let x = x { … }`: inside the block, `x` is the value |
+| `let u = x else { return … }` | Bind the value for the rest of the block, or leave |
+| `x?` | In a function returning `U?`: return `none` early |
+| `x.unwrap()` | Take the value or **panic** (the linter suggests alternatives) |
+| `x.orErr(e)` | `T?` → `Result[T, E]` |
+
+Using a `T?` as a `T` without checking it is a **compile error**:
+
+```suraes
+let u = findUser(1)        // User?
+print(u.name)              // ERROR: `u` has type User? and may be none.
+                           //        Use `if let`, `??`, `?.`, or `match`.
+```
+
+`let PAT = e else { … }` binds the names of `PAT` for the rest of the block when `e`
+matches, and otherwise runs the `else` block, which must leave the scope: its type is
+`Never`, so it ends in `return`, `break`, `continue`, or a call such as `panic`. Like
+`if let`, a pattern that is not `some(…)`/`none` matches the value inside an optional:
+
+```suraes
+fn nameOf(users: [User], id: Int) -> String {
+    let user = find(users, id) else { return "unknown user" }
+    user.name
+}
+
+let .rect(w, h) = shape else { return 0.0 }
+```
+
+An `else` block that can finish is a compile error. `let … else` takes no type
+annotation; annotate the value instead.
+
+## 3.7 Result
+
+```suraes
+enum Result[T, E = Error] { ok(T), err(E) }
+```
+
+See [05](05-errors-concurrency.md) for `?`, the `Error` trait, and panics.
+
+## 3.8 Classes (reference types)
+
+```suraes
+class Counter {
+    n: Int = 0
+    fn inc() { self.n += 1 }             // class: methods may modify fields without `mut`
+}
+
+let a = Counter()
+let b = a                                // b and a point to THE SAME object
+b.inc()
+print(a.n)                               // 1
+```
+
+- Managed by **reference counting** ([04 §4.7](04-memory.md#47-classes-and-reference-counting)): an object is freed when its last reference goes away, after its `drop()` if it implements `Drop` ([04 §4.9](04-memory.md#49-deterministic-destruction)). Reference cycles are broken with `weak` fields (for example, `parent: weak Node?`). **(planned after 0.1)** A cycle detector in debug mode will warn about reference cycles.
+- Use `class` only when shared identity is genuinely needed: graphs, caches, UI objects, connections. **The default is `struct`.**
+- `==` on a class calls the `Eq` trait if it is implemented. Object identity is checked with `a.isSame(b)`.
+- To be shared between threads, a class must satisfy `Sync` (see [05](05-errors-concurrency.md)).
+
+## 3.9 Traits and generics
+
+```suraes
+trait Describe {
+    fn describe() -> String
+    fn shout() -> String = describe().upper()       // default implementation
+}
+
+struct Dog: Describe {                              // implemented at the declaration
+    name: String
+    fn describe() -> String = "{name} the dog"
+}
+
+extension Int: Describe {                           // implemented for an existing type
+    fn describe() -> String = "number {self}"
+}
+
+fn loudest[T: Describe](items: [T]) -> String = items.map { it.shout() }.join(", ")
+fn show(items: [dyn Describe]) { for x in items { print(x.describe()) } }
+```
+
+- **Generics are monomorphized**: each combination of types is compiled separately, so generic code is as fast as non-generic code.
+- **`dyn Trait`** = dynamic dispatch through a vtable, for heterogeneous collections.
+- Generic bounds are written `[T: Ord + Hash]` or `where T: Ord`.
+- **`extension`** works on the program's own types, on `Int` and `Double` (all their widths), `Bool`, `Char`, and `String`, and on `List[T]`, `Map[K, V]`, and `Set[T]`.
+- **A constrained extension** applies only to some instances of a generic type: `extension [Int] { … }` to lists of `Int`, `extension Stack[Int]` to stacks of `Int`, and `extension List[T] where T: Ord { … }` to lists whose elements implement `Ord` (inside, `T` has those bounds). Calling its methods on another instance is a compile error. Two constrained extensions of one type cannot share a method name, and a constrained extension cannot add a trait.
+
+```suraes
+extension [Int] {
+    var total: Int {
+        var s = 0
+        for x in self {
+            s += x
+        }
+        s
+    }
+}
+
+print([1, 2, 3].total)                             // 6
+print(["a"].total)                                 // ERROR: `total` is only available on `[Int]`
+```
+- **Coherence rule**: `extension X: T` is allowed only in the module that defines `X` or `T` (preventing conflicts between packages).
+- **`extension`** is another spelling of `extend`.
+- **An extension of a trait** gives its methods and computed properties to every type that implements the trait, including through `dyn`. Unlike a default method declared inside the trait, a conforming type may not redefine them (that is a compile error), so `x.describe()` means the same for every `x`:
+
+```suraes
+extension Describe {
+    fn twice() -> String = "{describe()} {describe()}"
+}
+
+print(Dog(name="Rex").twice())                     // Rex the dog Rex the dog
+```
+
+### Automatically derived built-in traits
+For a struct/enum whose fields all satisfy the trait, the following traits are available **automatically**, without being written:
+- `Eq`, `Hash`, `Debug`, `Display`
+- `Copy`: bitwise copy; only for types without a heap buffer
+- `Send`: may be moved to another thread
+- `Params`: a structure containing tensors, for autodiff (see [07](07-ai.md))
+
+Traits that **must be requested explicitly** with `@derive(…)` (non-exhaustive; libraries may add more): `Ord`, `Default`, `Json`, `Csv`, `Args`. A type that satisfies `Error` gets its `Display` from `message()`.
+- `Ord` compares field by field, in declaration order; every field must be ordered. Tuples, options, and lists are ordered the same way.
+- `Default` gives `T.default()`: each field's default value, or the default of its type (`0`, `""`, `false`, empty collections, `none`).
+- `Csv` gives `T.from_csv(text)` and `T.to_csv(rows)` ([08](08-stdlib.md#stdcsv)); `Args` gives `T.parse_args()`, `T.from_args(argv)`, and `T.usage()` ([06 §6.2](06-modules-tooling.md#62-entry-point)). Both work on structs without type parameters whose fields are numbers, `Bool`, `Char`, `String`, or optionals of them (and, for `Args`, one `[String]` field).
+Traits that **must be implemented by hand**: `Error`, `Drop`, and the operator traits (`Add`, `Mul`, `MatMul`, `Index`, `Call`, …).
+
+### Operators are traits
+`a + b` → `Add.add`, `a @ b` → `MatMul.matmul`, `a[i]` → `Index.index`, `f(x)` on a non-function value → `Call.call`. This is how `nn.Linear` can be called like a function.
+
+## 3.10 Functions and closures
+
+- Functions are values: `let f: fn(Int) -> Int = square`.
+- Closures: `{ x -> x * 2 }`, `{ a, b -> a + b }`, or `{ it * 2 }` (one parameter named `it`). Parameter types are inferred from context; if the context is insufficient, annotate them: `{ x: Int -> … }`. A closure has no return type annotation; use a named `fn` for that.
+- **Trailing lambdas.** A closure written in braces right after a call (on the same line) is its last argument; with no other arguments the parentheses can go. Parameters come before `->`; without parameters, a closure that uses `it` takes one parameter named `it`. Its body is a block, so the last expression is its value.
+
+```suraes
+xs.map { it * 2 }
+xs.filter { it % 2 == 0 }.map { x -> x * 10 }
+xs.fold(0) { acc, x -> acc + x }
+pairs.map { (n, s) -> "{s}{n}" }
+```
+
+  Use `it` only in short closures that are not nested in another closure, and inside an `if`, `while`, `for`, or `match` header put the call in parentheses: `if (xs.any { it > 3 }) { … }`.
+- The rules for how closures capture variables are described in [04 §4.6](04-memory.md#46-closures).
+
+## 3.11 Type inference
+
+- **Local and bidirectional**: types flow from annotations/parameters into expressions, and from expressions into `let`.
+- **No cross-function inference** for public signatures. A signature is a contract, so error messages stay local and compilation stays fast.
+- A private expression-bodied function (`fn sq(x: Int) = x * x`) may omit its return type.
+
+## 3.12 Type aliases
+
+```suraes
+type Image = Float[3, 224, 224]
+type Batch[B: dim] = Float[B, 3, 224, 224]
+```

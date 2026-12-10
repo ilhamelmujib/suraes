@@ -1,0 +1,63 @@
+// Structured concurrency: no async/await, no data races.
+import std.task.{Channel, Mutex}
+
+/// Counts the prime numbers in `lo..hi` (deliberately slow work for a task).
+fn countPrimes(lo: Int, hi: Int) -> Int {
+    var n = 0
+    for x in lo..<hi {
+        var prime = x >= 2
+        var d = 2
+        while d * d <= x and prime {
+            if x % d == 0 {
+                prime = false
+            }
+            d += 1
+        }
+        if prime {
+            n += 1
+        }
+    }
+    n
+}
+
+fn main() {
+    let ranges = [(0, 25000), (25000, 50000), (50000, 75000), (75000, 100000)]
+
+    // 1. scope: every task inside is GUARANTEED to finish before the block ends
+    let counts = scope {
+        let tasks = [spawn countPrimes(lo, hi) for (lo, hi) in ranges]
+        [t.join() for t in tasks]
+    }
+    for ((lo, hi), n) in ranges.zip(counts) {
+        print("primes in {lo}..<{hi}: {n}")
+    }
+
+    // 2. par for: data parallelism; each iteration writes to its own index
+    var squares = List.filled(1_000_000, 0)
+    par for i in 0..<squares.count {
+        squares[i] = i * i
+    }
+    // var total = 0
+    // par for i in 0..10 { total += i }      // ERROR: `total` is modified by parallel iterations
+    let total = squares.parSum()              // use a parallel reduction instead
+    print("total = {total}")
+
+    // 3. Channel
+    let ch = Channel[Int](capacity=10)
+    scope {
+        spawn {
+            for i in 0..<5 { ch.send(i) }
+            ch.close()
+        }
+        for v in ch { print("received {v}") }
+    }
+
+    // 4. Shared mutable state MUST go through a Mutex/Atomic
+    let counter = Mutex(0)
+    scope {
+        for _ in 0..<8 {
+            spawn { counter.with { inout n -> n += 1 } }
+        }
+    }
+    print("counter = {counter.with { inout n -> n }}")   // 8
+}

@@ -1,0 +1,103 @@
+//! Snapshot tests for `suraes test`.
+//!
+//! ```
+//! import std.testing
+//!
+//! fn render(names: [String]) -> String = names.map { n -> "- {n}" }.join("\n")
+//!
+//! @test
+//! fn renders_a_list() {
+//!     testing.snapshot(render(["ada", "grace"]))
+//! }
+//! ```
+//!
+//! The first run saves the value in `snapshots/<file>/<test>.snap` next to the
+//! test file and passes. Later runs compare the value with the saved one and fail
+//! with the first line that differs. `suraes test --update` saves the new values
+//! instead. Review new and changed `.snap` files and commit them with the tests.
+
+import std.env
+import std.fs
+
+/// Checks `value` against the snapshot saved for the running test.
+///
+/// The snapshot is the file `snapshots/<file>/<test>.snap`, or
+/// `snapshots/<file>/<test>-<name>.snap` when `name` is given, in the folder of
+/// the test file. Give each snapshot of a test its own `name`.
+///
+/// If the file does not exist yet, it is created and the check passes. When
+/// `suraes test --update` runs, a value that differs replaces the saved one.
+///
+/// @param name tells several snapshots of one test apart; letters, digits, `_`,
+///   `-`, and `.` only.
+/// @panics if `value` differs from the saved snapshot, if `name` has other
+///   characters, if the snapshot cannot be written, or outside `suraes test`.
+pub fn snapshot(value: String, name: String = "") {
+    let a = env.args()
+    var dir = ""
+    var test = ""
+    var update = false
+    var i = 2
+    while i < a.count {
+        if a[i] == "--snapshots" and i + 1 < a.count {
+            dir = a[i + 1]
+            i += 1
+        } else if a[i] == "--test" and i + 1 < a.count {
+            test = a[i + 1]
+            i += 1
+        } else if a[i] == "--update" {
+            update = true
+        }
+        i += 1
+    }
+    if dir == "" or test == "" {
+        panic("testing.snapshot() works only in a test run by `suraes test`")
+    }
+    for c in name.chars() {
+        if not (c.isAlphanumeric() or c == '_' or c == '-' or c == '.') {
+            panic("snapshot name `{name}` may only contain letters, digits, `_`, `-`, and `.`")
+        }
+    }
+    let file = if name == "" { "{dir}/{test}.snap" } else { "{dir}/{test}-{name}.snap" }
+    match fs.readText(file) {
+        ok(saved) => {
+            if saved == value {
+                return
+            }
+            if update {
+                save(file, dir, value)
+                print("updated snapshot {file}")
+                return
+            }
+            panic(mismatch(file, saved, value))
+        },
+        err(_) => {
+            save(file, dir, value)
+            print("new snapshot {file}")
+        },
+    }
+}
+
+fn save(file: String, dir: String, value: String) {
+    if let err(e) = fs.mkdir(dir) {
+        panic("cannot create `{dir}`: {e}")
+    }
+    if let err(e) = fs.writeText(file, value) {
+        panic("cannot write snapshot: {e}")
+    }
+}
+
+/// The failure message: the first line that differs, as saved and as now.
+fn mismatch(file: String, saved: String, value: String) -> String {
+    let old = saved.split("\n")
+    let new = value.split("\n")
+    var line = 0
+    while line < old.count and line < new.count and old[line] == new[line] {
+        line += 1
+    }
+    let was = if line < old.count { quote(old[line]) } else { "(end of snapshot)" }
+    let now = if line < new.count { quote(new[line]) } else { "(end of value)" }
+    "snapshot `{file}` does not match at line {line + 1}:\n    saved: {was}\n    value: {now}\nrun `suraes test --update` to accept the new value"
+}
+
+fn quote(s: String) -> String = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\t", "\\t") + "\""

@@ -1,0 +1,24 @@
+// Variables, basic types, type inference, and string interpolation.
+
+const MAX_EPOCHS = 100                  // untyped constant: adapts to its context
+
+fn main() {
+    let name = "suraes"                 // let = immutable; type inferred as str
+    var count = 0                       // var = mutable; int (= i64)
+    count += 1
+
+    let pi: Double = 3.14159            // optional type annotation
+    let big = 1_000_000
+    let small: Int32 = 42
+    let ratio = Float64(small) / 4      // conversions are always explicit; the literal 4 becomes f64
+    let ready = count > 0 and not name.isEmpty
+
+    let point = (3, 4)                  // tuple
+    let (x, y) = point                  // destructuring
+
+    print("{name}: count={count}, pi={pi:.2}, ratio={ratio}, ready={ready}")
+    print("x + y = {x + y}, big = {big}, epochs = {MAX_EPOCHS}")
+
+    // let z = small + pi               // ERROR: i32 + float; use f64(small) + pi
+    // name = "other"                   // ERROR: `name` was declared with let
+}

@@ -1,0 +1,357 @@
+# Changelog
+
+All notable changes to suraes are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project will follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from its
+first release.
+
+## [Unreleased]
+
+### Added
+
+- `?.` reads properties too: `name?.count`, `xs?.first`, and computed properties such as
+  `shape?.area`. `suraes fmt --migrate` now rewrites `x?.len()` to `x?.count`.
+- `first` and `last` are properties of lists and of `SortedMap`: `xs.first`, `xs.last`.
+  On lists, `first()` and `last()` still work, and `suraes fmt --migrate` rewrites them.
+  On `SortedMap`, `m.first()` is an error that says to write `m.first`.
+
+### Fixed
+
+- `asStr()`, `asList()`, and `asMap()` on a `json.Value` give the caller its own
+  reference. Before, freeing the result freed the text inside the value, so a later
+  read of the value could crash (`tools/benchpage.sur`, and with it the website build,
+  did).
+
+## [0.2.0] - 2026-12-11
+
+The syntax follows Kotlin and Swift: `{ x -> x + 1 }` and trailing lambdas, `Int` and
+`String`, `[k: v]`, `0..<n`, `extension`, lowerCamelCase names, and `let … else`.
+`suraes fmt --migrate` rewrites 0.1 code. Lists, maps, and sets are copy-on-write,
+strings are freed, and suraes is first on every benchmark in `benchmarks/`.
+
+### Added
+
+- Sites from `suraes doc --pages` have a search: Cmd+K (Ctrl+K) or `/` opens it, and it
+  finds pages, their sections, and the API reference. In `suraes doc` output, Cmd+K
+  focuses the search box too.
+- The home page shows the language at work: the example types itself, runs and
+  prints a falling loss curve, then a one-letter bug is introduced and the compiler
+  catches the shape error before anything runs. Sections fade in as they scroll
+  into view, and the benchmark bars grow.
+- `let PAT = e else { … }` binds a pattern for the rest of the block or leaves it:
+  `let user = find(users, id) else { return "unknown user" }`. The `else` block must
+  not finish (type `Never`).
+- `if let x { … }` and `while let x { … }` are short for `if let x = x { … }`.
+- `0..<n` is a range without its end, like `0..n`, also in patterns.
+- `match { cond => …, else => … }` without a value runs the first arm whose
+  condition holds, like an `if`/`else if` chain.
+- Computed properties: `var area: Double { w * h }` in a struct, class,
+  enum, trait, or `extend` block, read as `r.area`. They compile to method calls.
+- Inside a method, fields and methods can be used without `self.`: `x * k` means
+  `self.x * k`. A local variable or parameter with the same name takes precedence.
+- `extension` is another spelling of `extend`. `extension Trait { … }` gives its
+  methods and computed properties to every type that implements the trait; a
+  conforming type may not redefine them.
+- Constrained extensions: `extension [Int] { … }`, `extension Stack[Int] { … }`, and
+  `extension List[T] where T: Ord { … }` apply only to matching instances; the
+  `where` bounds hold inside the extension.
+- Enum cases may be named by keywords: `enum Token { if, for, ident(String) }`,
+  used as `.if` or `Token.for`.
+- Trailing lambdas: `xs.map { it * 2 }`, `xs.fold(0) { acc, x -> acc + x }`.
+- Map literals and types with square brackets: `["a": 1]`, `[:]`, `[String: Int]`
+  (the brace forms still work).
+- `suraes fmt --migrate` rewrites old syntax the new way: `int` → `Int`, `str` →
+  `String`, `float` → `Double`, `{k: v}` → `[k: v]`, `{}` → `[:]`, `0..n` → `0..<n`,
+  `extend` → `extension`.
+  Every other lambda is written in place: `let f = |x| x + 1` → `let f = { x -> x + 1 }`,
+  `|| 5` → `{ 5 }`; lambdas inside string interpolations are rewritten too.
+  A lambda as the last argument becomes a trailing lambda:
+  `xs.map(|x| x * 2)` → `xs.map { it * 2 }`, `xs.fold(0, |a, x| a + x)` →
+  `xs.fold(0) { a, x -> a + x }`.
+  Library calls get their lowerCamelCase names: `xs.len()` → `xs.count`,
+  `s.is_empty()` → `s.isEmpty`, `x.to_str()` → `x.toString()`, `s.parse_int()` →
+  `s.parseInt()`, `assert_eq(a, b)` → `assertEq(a, b)`,
+  `import std.ai.nn.{cross_entropy}` → `{crossEntropy}` (this needs the file to
+  type-check).
+  With `--program main.sur`, the given files are checked together as the modules of that
+  program (for modules that cannot be checked on their own).
+  Inside methods, `self.` is left out where the name alone means the same member
+  (`self.n * 2` → `n * 2`; kept where a local variable has that name).
+- `count` and `isEmpty` properties on `Deque`, `Heap`, `SortedMap`, and `Counter`, as on
+  lists, maps, and sets (`fmt --migrate` rewrites `q.len()` → `q.count`).
+- Lambdas `{ x -> x + 1 }`, `{ it * 2 }`, and `{ 5 }` can be written wherever an
+  expression can (`let f = { x: Int -> x + 1 }`, `apply({ x -> x * 2 }, 4)`), not only
+  after a call. An old map literal `{k: v}` there is an error that names `[k: v]`.
+- Swift-style type names: `Int`, `Double`, `Float` (32-bit), `String`, `Bool`, `Char`,
+  `Int8`…`Int64`, `UInt8`…`UInt64`, `Float16`, `BFloat16`, also in conversions
+  (`Double(n)`) and tensor types (`Float[B, 784]`).
+- Library names in lowerCamelCase: `s.startsWith(p)`, `m.containsKey(k)`,
+  `fs.readText(path)`, `assertEq(a, b)`, `valueAndGrad(f)`, `x.toString()`, and the
+  properties `xs.count` and `xs.isEmpty` on lists, maps, sets, and strings. Imports
+  from the libraries take them too (`import std.ai.nn.{crossEntropy}`), and the
+  messages of `assertEq` and `assertClose` use the new names.
+
+### Changed
+
+- Lists, maps, and sets are copy-on-write, as the reference describes: `let b = a`, a
+  field read, or a `take` argument adds a reference, and the data is copied only when
+  a shared collection is modified. Before, every copy copied all the elements.
+- Enum cases are `lowerCamelCase` throughout the standard library, the compiler, the
+  examples, and the documentation: `json.Value.null`, `.num(x)`, `.obj(fields)`.
+  Printed enum values and `@derive(Json)` tags use the case names, so they are
+  lowercase too (`circle(radius: 1.0)`, `{"circle": 1.0}`). A library case in the old
+  spelling (`json.Value.Null`) is an error that names the new one, and
+  `suraes fmt --migrate` rewrites it.
+- File names have no underscores: `prelude/std.sur`, `tests/typeErrors/`,
+  `tests/misc/strRefcount.sur`, and numbered examples like
+  `examples/04-control-flow.sur`.
+- **The older syntax is an error** that names the new spelling, with a note to run
+  `suraes fmt --migrate`: `|x| x + 1` (write `{ x -> x + 1 }`), `{k: v}` and `{K: V}`
+  (write `[k: v]`, `[:]`, `[K: V]`), the lowercase type names `int`, `str`, `float`,
+  `f32`, … (write `Int`, `String`, `Double`, `Float`, …), `0..n` and `..n` (write
+  `0..<n`, `..<n`), and `extend` (write `extension`). The bootstrap seeds, the compiler,
+  the libraries, the tests, and the documentation use only the new syntax, and the code
+  that `@derive` and `suraes test`/`bench` generate does too. A lambda cannot declare its
+  return type; use a named `fn` for that.
+- The coding conventions ([docs/coding-conventions.md](docs/coding-conventions.md)) follow
+  Kotlin and Swift: lowerCamelCase names, trailing lambdas with `it` for short ones,
+  computed properties for cheap values, `let … else` for early exits, and parentheses
+  around a trailing lambda in a condition (`if (xs.any { it < 0 }) { … }`).
+- Messages use the new type names: `expected `Int`, found `String``, `[String: Int]`,
+  `Float[2, 3]`. A printed map looks like its literal, `["a": 1]` (empty: `[:]`), and so
+  does a range, `0..<10`. The
+  compiler, runtime, libraries, tests, examples, and the code in the documentation are
+  written in the new syntax.
+- The compiler, runtime, tools, tests, examples, and the code in the documentation name
+  their own functions, methods, fields, and variables in lowerCamelCase (`parseLine`,
+  `fileName`). Fields read by `@derive(Json)`, `@derive(Args)`, and `@derive(Csv)` keep
+  their names, because the names are the keys and flags. The generated code is the same.
+- A variable that is never read is a compile error, as in Go: `let`, `var`, `for`, and
+  the names bound by patterns must be used, or be named `_` or start with `_`.
+  Assigning is not reading. Parameters are not checked, the error comes after all other
+  errors, and the REPL does not report it. The editor (LSP) shows every unused variable.
+- Programs start with less work: the locks and the `import c` state are created when
+  the first thread starts or the first C function is called, and the main stack's
+  bounds come from `getrlimit` instead of three pthread calls. An empty program
+  imports 15 C functions instead of 19.
+- On arm64, `a * b + c`, `c - a * b`, and `a * b - c` on floats use one fused
+  multiply-add (rounded once), as Go and C compilers do. The Mandelbrot benchmark
+  went from 0.068 s to 0.056 s. The last bit of a float result can now differ from
+  x86-64 and WebAssembly; `std.ai` tensor functions never fuse, so seeded programs
+  compute the same tensors on every target.
+- Maps and sets with int keys find nearby keys in nearby memory: as in Python, an int
+  key is (almost) its own hash, and only keys that collide fall back to a well-mixed
+  hash. Dense and small-stride keys are 2 to 3 times faster; the hashmap benchmark
+  went from 0.036 s to 0.015 s. Order and results are unchanged.
+- On macOS, executables only contain the runtime code they use: objects mark every
+  function and string as its own piece and the linker drops the unused ones. An empty
+  program is 158 KB instead of 580 KB, imports 19 C functions instead of 87, and
+  starts about 0.13 ms sooner.
+- On macOS, `suraes build` links with the system linker (`ld`) directly instead of
+  through `cc`, which makes a build about 10 ms faster. Executables now run on macOS 11
+  and later (set `MACOSX_DEPLOYMENT_TARGET` to change it). With `CC` set, with
+  `--link` files, or when `ld` cannot be found, `cc` is used as before.
+- `suraes doc` and `suraes doc --pages` use the suraes colors (ink, brass, and paper)
+  and dark code blocks.
+- Faster code, with the same results and all checks kept:
+  - `and`, `or`, and `not` in `if`/`while` conditions branch directly instead of
+    computing a bool;
+  - loops end with their condition (loop rotation), and `x * 2.0` becomes `x + x`;
+  - on arm64, float registers are copied with a vector move (which Apple cores do
+    for free), shifts by a constant use the immediate form, functions that call
+    nothing and need no stack have no frame, and an early `return` of a parameter
+    (`if n < 2 { n }`) runs before the frame is set up;
+  - small recursive functions are inlined into their own calls three levels deep
+    (`fib` is 2× faster), and the inliner no longer mistakes a forward jump for a loop.
+- Maps and sets with int keys are faster: the index table grows at half full (shorter
+  probes), the int-key lookup calls nothing (so it runs without a frame), and growing
+  rehashes int keys without a call per entry.
+
+### Fixed
+
+- Strings are freed. A `str` now carries a reference count, so text built in a loop
+  (interpolation, `+`, `display()`, a computed property) no longer stays in memory
+  until the program ends: a loop that made two million short strings used 129 MB and
+  now uses 1.5 MB. String literals and strings made in an `arena` are never counted.
+- `Int32.tryFrom(n)` and `x.expectShape[?, 4]()` work in their lowerCamelCase spelling
+  (before, only `try_from` and `expect_shape` did).
+- Error messages and panics name types as they are written: `300 does not fit in
+  UInt8`, `Int32 has no static function …`, not `u8` or `i32`.
+- Methods and properties on a `const` value (`NAMES.count`, `NAMES.map { … }`) compile.
+- `suraes fmt --migrate` renames library calls after `?.` (`v?.as_float()` →
+  `v?.asFloat()`) and static library functions (`UInt8.try_from` → `UInt8.tryFrom`);
+  it no longer turned the latter back into snake_case.
+- Reference 05 §B.1 described tasks as green threads over epoll; it now describes what
+  the runtime does (one OS thread per task) and lists lightweight tasks as planned.
+
+## [0.1.0] - 2026-12-10
+
+The first release. The reference has no provisional parts left; the larger designs
+are marked "planned after 0.1".
+
+### Added
+
+- `Atomic[int]` and `Atomic[bool]`: `add`, `load`, `store`, and `compare_swap`.
+- `RwLock[T]`: many readers with `read(|v| …)`, one writer with `write(|inout v| …)`.
+- `task.spawn_detached(|| …)`: a task that no `scope` waits for.
+- A panic in a task cancels the other tasks of its `scope`; they stop at
+  `task.check_cancel()` or `time.sleep(…)`, running their `defer` blocks.
+- `std.collections`: `Deque`, `Heap`, `SortedMap`, and `Counter`, written in suraes
+  (`std/`) and embedded in the compiler.
+- `List.group_by(key)`: a map from each key to the elements that have it.
+- `assert_close(a, b, tol=1e-5)` for floats and tensors.
+- `std.csv` (`parse`, `format`) and `@derive(Csv)`: `T.from_csv(text)` and `T.to_csv(rows)`.
+- `std.args` and `@derive(Args)`: `T.parse_args()` reads the command line into a struct,
+  with `--help` generated from the doc comments.
+- `suraes bench` times `@bench` functions.
+- Class objects are reference counted and freed with their last reference. `weak T?`
+  fields do not keep their object alive and read `none` once it is freed.
+- The `Drop` trait on classes: `drop()` runs when the last reference goes away.
+- `select { x = ch.recv() => …, else => … }` waits on several channels; `select` is a
+  reserved keyword.
+- Test fixtures: a `@test` parameter is filled by the `@fixture` function of the same
+  name, and dropped after the test.
+- `std.testing.snapshot(value)` compares a value with a saved snapshot;
+  `suraes test --update` replaces snapshots that changed.
+
+### Changed
+
+- `par_sum` and `par_reduce` run on several threads. `par_reduce` needs an associative
+  function with `init` as its identity, as documented.
+- The end of a `scope` waits for all its tasks before propagating a panic (it used to
+  stop at the first one).
+- Type arguments of generic structs and classes are checked against their bounds:
+  `Heap[P]()` is an error when `P` is not `Ord`.
+- Values that `match` and `if let` copy out of a place are freed at the end of the arm.
+- Overwriting a field or element (`obj.f = v`, `xs[i] = v`, `m[k] = v`) releases the
+  old value; while it may still be borrowed, it is released when the borrow ends.
+- A value made by a call and only lent (as an argument or receiver, printed, compared,
+  or discarded) is freed after its use.
+- Closures are reference counted: a closure and the copies of what it captures are
+  freed with its last reference.
+- Temporaries that are the receiver of a built-in method (`make().len()`), literals
+  passed as arguments, and values matched by `if let`, `while let`, and `match` are
+  freed; so are the values a `while let` pattern copies, after each iteration.
+- Overwritten fields and elements are also released once tasks have started (each
+  thread counts its own borrows) and inside an `arena`.
+- `drop()` runs for objects created inside an `arena` when the arena ends, newest first.
+- `Drop` on a struct is an error that suggests a class or `defer` (it used to be an
+  error for every type).
+
+### Fixed
+
+- Storing a class object created inside an `arena` in an object from outside left a
+  dangling reference; it now panics.
+- `ch.recv()` no longer leaks a word of memory per call.
+- `suraes test` failed to compile a file with a function named `a` or `k`.
+- A `match` pattern with alternatives that bind a list (`.A(xs) | .B(xs)`) freed the
+  list twice.
+
+## [0.1.0-beta.1] - 2026-12-10
+
+The first beta. The development history up to this release is described per phase in
+`docs/internals/`.
+
+### Added
+
+- Format specs with width, alignment, fill, zero padding, `e`, and `%`:
+  `"{n:>8}"`, `"{x:.2e}"`, `"{rate:.1%}"`.
+- Ranges are values of type `Range[int]`: `let r = 1..=5`, printed as `1..=5`, with
+  the list methods (`(1..=4).sum()`).
+- Functions can be declared inside a block; they may use the variables around them and
+  call themselves.
+- Method calls after `?.`: `user?.name()`, `xs?.first()?.shout()`.
+- Type parameters in constructor calls inside generic code: `Set[T]()`, `Map[K, V]()`.
+- Generic type aliases: `type Pair[T] = (T, T)`, `type Batch[B: dim] = f32[B, D]`.
+- Default values that are closures: `fn apply(x: int, f: fn(int) -> int = |v| v * 2)`.
+- `extend` on built-in types (`int`, `float`, `bool`, `char`, `str`, `List[T]`,
+  `Map[K, V]`, `Set[T]`), including traits and `dyn Trait` values.
+- `a.is_same(b)` checks whether two class values are the same object.
+- Structs, tuples, enums, and options as map keys and set elements, and `clone()` on
+  maps and sets.
+- Ordering of tuples, options, and lists, and `@derive(Ord)` for structs: `<`, `sort`,
+  `min`, and `max` compare them field by field.
+- `@derive(Default)` and `T.default()`.
+- `par_map` and `par_filter` run on several threads.
+- Library types can be constructed through their module: `http.Response(status=404)`.
+- `t.to_list()` on tensors gives typed nested lists (`f32[2, 3]` → `[[float]]`).
+- Release archives per platform (`tools/release.sh`), built and published by the CI
+  pipeline for every `v*` tag, and `suraes version`.
+- A VS Code extension (`editors/vscode/`): syntax highlighting, the language server
+  client, and Run File and Test File commands.
+- A logo: an S of two circles crossed by two brass bars, in ink and brass, and the name
+  written in lowercase, suraes (`docs/design/logo.md`).
+- The website, published with GitLab Pages: a tutorial, the language reference, the
+  standard library API, benchmarks, and a playground that compiles and runs programs in
+  the browser with the WebAssembly build of the compiler (`website/`).
+- `suraes doc --pages dir` builds a website from a folder of Markdown files, and
+  `suraes doc --home url` links API documentation back to a website.
+- The `wasm32-wasi` target: `suraes build --target wasm32-wasi` writes a WebAssembly
+  module with the program and the runtime, which runs in browsers and in Node.js
+  (`tools/wasm/`). The compiler itself runs as WebAssembly.
+- `defer` blocks run when a panic unwinds the stack, innermost first, with the
+  current values of the variables they use.
+- A panic in a task ends only that task: `task.join_result()` returns it as `err`, and
+  `task.join()` and the end of a `scope` propagate it to the joining task.
+- `process.exit(code)` ends the program with an exit code.
+- `suraes doc`: HTML API documentation generated from doc comments, with search,
+  highlighted signatures, KDoc-style tags, and declaration links; `--check` reports
+  undocumented public declarations and broken links. The whole standard library is
+  documented (`suraes doc --std`), and editor hover shows the tags as sections.
+- Missing standard library methods: `int.mod`, `pow`, `clamp`, `saturating_add`,
+  `saturating_sub`, `hash`, `T.wrap`, `T.try_from`; `float.clamp`, `is_finite`;
+  `str.repeat`; and `len`/`contains` on range expressions.
+- Recursive structs (a struct with a list of itself, such as a tree node).
+- Coding conventions ([docs/coding-conventions.md](docs/coding-conventions.md)) and a
+  doc comment standard based on KDoc ([docs/doc-comments.md](docs/doc-comments.md)).
+- `CONTRIBUTING.md`, this changelog, `.editorconfig`, and a GitLab CI pipeline that
+  bootstraps the compiler and runs the test suite on Linux.
+- Values are freed according to ownership: lists, maps, and sets are freed when their
+  owner goes out of scope or is overwritten, small objects are reused through size-class
+  free lists, and `for` loops no longer copy the collection they iterate (Phase 4.2b).
+- Cross-block common subexpression elimination, including floating-point operations
+  (Phase 4.2b).
+- Per-module namespaces: top-level names only need to be unique within a module, and
+  imports can be renamed with `import m.{x as y}` (Phase 4.1).
+
+### Changed
+
+- **Breaking:** an unused `Result` is an error; write `let _ = f()` to discard one.
+- **Breaking:** implementing `Drop`, and `@derive(Csv)` or `@derive(Args)`, are errors
+  until they are implemented.
+- The command is now `suraes` (was `suraesc`), one tool for building, running, testing,
+  formatting, and documenting, like `go` or `zig`. The compiler's entry point is
+  `compiler/main.sur`, and the bootstrap seeds are `bootstrap/seed/<target>/suraes.o`.
+- `suraes run` exits with the program's exit code (it used to exit with code 1 and
+  print `program exited with code N`).
+- **Breaking:** the `std.math` constants are upper case, following the naming
+  conventions: `math.PI`, `math.E`, `math.INF`, `math.NAN` (were `pi`, `e`, `inf`, `nan`).
+  Using an old name reports a hint with the new one.
+- **Breaking:** `Error.cause` is removed; errors carry their cause in the message
+  (`Result.context`).
+- All text in the repository is in English: comments, documentation, compiler
+  diagnostics, runtime messages, and test output.
+- Repository layout: the compiler moved from `selfhost/` to `compiler/`, the embedded-file
+  generators to `tools/`, and the documentation into `docs/reference/` (language
+  reference), `docs/design/`, and `docs/internals/`.
+- Faster code and a faster compiler: linear-scan register allocation, multi-block
+  inlining, dictionary-style maps, and a bump allocator for small objects (Phase 4.2).
+
+### Fixed
+
+- `Model.load` works when fields have no default values.
+- Fields left out when constructing a library type take their defaults (it was an
+  internal error).
+- Using a `py.Object` inside `spawn` or `par for` is an error, since it is not `Send`.
+- `float(x)` and `f32(x)` inside a differentiated function no longer cut the gradient.
+- `io.load_npy` checks the dtype and shape when its type argument is inferred.
+- The language server checks a module as part of the program that imports it, so
+  methods added by other modules with `extend` no longer show as errors.
+- `suraes test` reports the line of a test that returns an error (it pointed past the
+  end of the file).
+- `Channel.send` on a closed channel panics instead of delivering the value.
+- `wrapping_add`, `wrapping_sub`, and `wrapping_mul` wrap at the width of the integer
+  type (they wrapped at 64 bits for every type).
+- A `static var` whose initial value is not a scalar literal is now rejected at compile
+  time instead of crashing at run time.

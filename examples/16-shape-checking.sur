@@ -1,0 +1,29 @@
+// Generic dimensions: shape errors are caught AT COMPILE TIME.
+import std.ai.*
+import std.ai.io
+
+fn linear[B: dim, I: dim, O: dim](x: Float[B, I], w: Float[I, O], b: Float[O]) -> Float[B, O] {
+    x @ w + b                    // [B, I] @ [I, O] → [B, O];  + [O] is broadcast → [B, O]
+}
+
+fn flatten[B: dim, H: dim, W: dim](img: Float[B, H, W]) -> Float[B, H * W] {
+    img.reshape(B, H * W)        // dimension names can also be used as int values
+}
+
+fn main() -> Result[(), Error] {
+    let images = randn(32, 28, 28)              // Float[32, 28, 28]
+    let x = flatten(images)                      // Float[32, 784]
+    let w = randn(784, 10)
+    let b = zeros(10)
+    let logits = linear(x, w, b)                 // Float[32, 10]
+    print(logits.shape)                          // (32, 10)
+
+    // let bad = linear(x, randn(100, 10), b)
+    // ERROR: mismatched shape for argument `w`: expected Float[784, O] (I = 784 from x), found Float[100, 10]
+
+    // Data from a file: the row count is only known at runtime → `?`
+    let data = io.load_npy[Float[?, 784]]("features.npy")?   // checked at runtime
+    let preds = linear(data, w, b)                          // Float[?, 10]; I = 784 is still checked statically
+    print("predictions for {preds.shape[0]} rows")
+    ok(())
+}

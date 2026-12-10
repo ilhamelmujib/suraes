@@ -1,0 +1,103 @@
+// The suraes extension for Visual Studio Code: starts the language server
+// (`suraes lsp`) and adds commands to run and test the current file.
+
+'use strict';
+
+const vscode = require('vscode');
+const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
+
+/** @type {LanguageClient | undefined} */
+let client;
+
+/** The `suraes` command from the settings. */
+function suraesPath() {
+  return vscode.workspace.getConfiguration('suraes').get('path') || 'suraes';
+}
+
+/** Quotes an argument for the integrated terminal's shell. */
+function quote(arg) {
+  if (/^[\w@%+=:,./-]+$/.test(arg)) return arg;
+  return process.platform === 'win32' ? `"${arg.replace(/"/g, '""')}"` : `'${arg.replace(/'/g, "'\\''")}'`;
+}
+
+async function startClient(context) {
+  if (!vscode.workspace.getConfiguration('suraes').get('server.enable')) return;
+  const run = { command: suraesPath(), args: ['lsp'], transport: TransportKind.stdio };
+  client = new LanguageClient(
+    'suraes',
+    'suraes Language Server',
+    { run, debug: run },
+    {
+      documentSelector: [{ language: 'suraes' }],
+      synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('**/{*.sur,suraes.toml}') },
+    },
+  );
+  try {
+    await client.start();
+  } catch (err) {
+    client = undefined;
+    const choice = await vscode.window.showErrorMessage(
+      `Could not start the suraes language server (\`${suraesPath()} lsp\`): ${err.message}. ` +
+        'Install suraes, or set "suraes.path" to the `suraes` command.',
+      'Open Settings',
+    );
+    if (choice === 'Open Settings') {
+      vscode.commands.executeCommand('workbench.action.openSettings', 'suraes.path');
+    }
+  }
+  context.subscriptions.push({ dispose: () => client?.stop() });
+}
+
+async function stopClient() {
+  if (client) {
+    const c = client;
+    client = undefined;
+    await c.stop();
+  }
+}
+
+/** Saves the active suraes file and runs `suraes <command> <file>` in a terminal. */
+async function runInTerminal(command) {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.document.languageId !== 'suraes') {
+    vscode.window.showWarningMessage('Open a suraes (.sur) file first.');
+    return;
+  }
+  const doc = editor.document;
+  if (doc.isUntitled) {
+    vscode.window.showWarningMessage('Save the file before running it.');
+    return;
+  }
+  await doc.save();
+  let terminal = vscode.window.terminals.find((t) => t.name === 'suraes');
+  if (!terminal) terminal = vscode.window.createTerminal({ name: 'suraes' });
+  terminal.show(true);
+  const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+  const cwd = folder ? folder.uri.fsPath : require('path').dirname(doc.uri.fsPath);
+  terminal.sendText(`cd ${quote(cwd)} && ${quote(suraesPath())} ${command} ${quote(doc.uri.fsPath)}`);
+}
+
+/** @param {vscode.ExtensionContext} context */
+async function activate(context) {
+  context.subscriptions.push(
+    vscode.commands.registerCommand('suraes.run', () => runInTerminal('run')),
+    vscode.commands.registerCommand('suraes.test', () => runInTerminal('test')),
+    vscode.commands.registerCommand('suraes.restartServer', async () => {
+      await stopClient();
+      await startClient(context);
+    }),
+    vscode.workspace.onDidChangeConfiguration(async (e) => {
+      if (e.affectsConfiguration('suraes.path') || e.affectsConfiguration('suraes.server.enable')) {
+        await stopClient();
+        await startClient(context);
+      }
+    }),
+  );
+  await startClient(context);
+}
+
+function deactivate() {
+  return stopClient();
+}
+
+module.exports = { activate, deactivate };

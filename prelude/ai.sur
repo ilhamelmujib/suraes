@@ -1,0 +1,398 @@
+// Signatures of std.ai (spec 07) for the type checker, with their API documentation.
+// Implemented in runtime/tensor.sur and runtime/aiio.sur, lowered by compiler/lai.sur,
+// compiler/laicore.sur, and compiler/lailib.sur. Functions whose result shape depends on
+// argument values (zeros, randn, arange, stack, grad, …) and all tensor methods are checked
+// specially in compiler/shapes.sur; they are documented in prelude/intrinsics.sur.
+// The types here only become visible to a program once imported from their module.
+
+/// A compute device that tensors and models can be moved to with `.to(device)`.
+///
+/// The device values are `cpu`, `gpu` (the same as `gpu(0)`), `gpu(i)`, and `auto` (a GPU
+/// if one is available, otherwise the CPU). The device is a run-time property, not part
+/// of a tensor's type. Printing a device shows `cpu`, `auto`, or `gpu(i)`.
+///
+/// GPUs are not supported yet: moving anything to `gpu` or `gpu(i)` panics, and `auto`
+/// always means the CPU.
+///
+/// ```suraes
+/// import std.ai.*
+///
+/// fn main() {
+///     let x = randn(4, 4).to(auto)    // the CPU until GPUs are supported
+///     print(x.device, gpu, gpu(1))    // cpu gpu(0) gpu(1)
+/// }
+/// ```
+struct Device {
+    /// Returns the GPU with number `index`; this is what `gpu(index)` calls.
+    fn call(index: Int) -> Device
+}
+
+// std.ai.nn
+
+/// A fully connected layer that computes `x @ w + b`, with `I` inputs and `O` outputs.
+///
+/// A `Linear` is an ordinary struct of float tensors, so it is `Params`: it can be part of
+/// a model that is differentiated with `grad` and updated by an optimizer. Printing a layer
+/// shows its sizes, `Linear[784, 128]`, or `Linear(uninitialized)`.
+///
+/// ```suraes
+/// import std.ai.*
+/// import std.ai.nn.{Linear}
+///
+/// fn main() {
+///     let l1: Linear[784, 128] = Linear.init()    // sizes from the type
+///     let l2 = Linear.init(128, 10)               // sizes as arguments
+///     let x = zeros(32, 784)
+///     let y = l2(relu(l1(x)))
+///     print(y.shape)                              // (32, 10)
+///     print(l1, l1.w.shape, l1.b.shape)           // Linear[784, 128] (784, 128) (128,)
+/// }
+/// ```
+struct Linear[I: dim, O: dim] {
+    /// The weights, one column per output.
+    w: Float[I, O]
+
+    /// The bias, added to every output row.
+    b: Float[O]
+
+    /// Creates a layer with He-initialized weights and a zero bias.
+    ///
+    /// The weights are drawn from `randn(I, O) * sqrt(2 / I)` with the tensor random number
+    /// generator (see [std.ai.seed]). The sizes are taken from the arguments when both are
+    /// given as `Int`s. Otherwise they come from the declared type of the variable or field
+    /// the layer is stored in, `l: Linear[784, 128] = Linear.init()`, whose sizes must then
+    /// be literals or `const`s. A layer that gets its sizes from neither stays
+    /// uninitialized, and calling it panics.
+    ///
+    /// @param inputs the number of inputs, `I`.
+    /// @param outputs the number of outputs, `O`.
+    static fn init(inputs: Int = 0, outputs: Int = 0) -> Linear[I, O]
+
+    /// Applies the layer to a batch of inputs: `layer(x)` computes `x @ w + b`.
+    ///
+    /// @param x the inputs, one row per example.
+    /// @return the outputs, one row per example.
+    /// @panics if the layer is uninitialized, or if the last dimension of `x` is not `I`
+    ///   (when the type checker cannot rule it out, for example with `?` dimensions).
+    fn call[B: dim](x: Float[B, I]) -> Float[B, O]
+}
+
+// std.ai.optim
+
+/// The Adam optimizer, which updates model parameters from their gradients.
+///
+/// Create one per model, `var opt = Adam(lr=0.001)`, and call [Adam.step] once per
+/// training step. The optimizer keeps one pair of moment estimates for every float in the
+/// model, created by the first `step`.
+///
+/// ```suraes
+/// import std.ai.*
+/// import std.ai.optim.{Adam}
+///
+/// struct Model {
+///     w: Float[3]
+///     b: Float[1]
+/// }
+///
+/// fn loss(m: Model, x: Float[?, 3], y: Float[?]) -> Float = ((x @ m.w + m.b - y) ** 2).mean()
+///
+/// fn main() {
+///     seed(0)
+///     let x = randn(64, 3)
+///     let y = x @ tensor([1.0, -2.0, 0.5]) + 0.3
+///     var m = Model(w=zeros(3), b=zeros(1))
+///     var opt = Adam(lr=0.05)
+///     for _ in 0..<300 {
+///         let g = grad(loss)(m, x, y)
+///         opt.step(&m, g)
+///     }
+///     print(loss(m, x, y) < 0.001)    // true
+/// }
+/// ```
+///
+/// @see [Sgd]
+class Adam {
+    /// The learning rate (step size).
+    lr: Double = 0.001
+
+    /// The decay rate of the first moment estimate (the running mean of gradients).
+    beta1: Double = 0.9
+
+    /// The decay rate of the second moment estimate (the running mean of squared
+    /// gradients).
+    beta2: Double = 0.999
+
+    /// A small constant added to the denominator for numerical stability.
+    eps: Double = 0.00000001
+
+    /// The L2 penalty: `weight_decay * p` is added to the gradient of every parameter `p`
+    /// before the update (as in classic Adam, not the decoupled decay of AdamW).
+    weight_decay: Double = 0.0
+
+    /// Updates `model` in place with one Adam step, using the bias-corrected moment
+    /// estimates.
+    ///
+    /// Every float leaf of `model` (float tensors and float scalars, in fields, tuples, and
+    /// lists, in declaration order) is updated with the leaf at the same position in
+    /// `grads`. Non-float fields are left unchanged. Use one optimizer for one model: the
+    /// moment estimates are matched to the leaves by position.
+    ///
+    /// @param model the parameters to update, passed as `&model`.
+    /// @param grads the gradients, usually from `grad(loss)(model, …)`; same type as
+    ///   `model`.
+    /// @panics if a gradient has a different number of elements than its parameter, if a
+    ///   list in `grads` has a different length than in `model`, or if the model's
+    ///   structure changes between steps.
+    fn step[P: Params](inout model: P, grads: P)
+}
+
+/// The stochastic gradient descent optimizer, with optional momentum.
+///
+/// Without momentum, each step computes `p = p - lr * g`. With momentum, it keeps a
+/// velocity `v = momentum * v + g` per float and computes `p = p - lr * v` (like PyTorch's
+/// SGD without dampening).
+///
+/// ```suraes
+/// import std.ai.*
+/// import std.ai.optim.{Sgd}
+///
+/// fn f(x: Float[2]) -> Float = (x * x).sum()
+///
+/// fn main() {
+///     var x = tensor([3.0, -4.0])
+///     var opt = Sgd(lr=0.1)
+///     opt.step(&x, grad(f)(x))    // x - 0.1 * 2x
+///     print(x)                    // [2.4, -3.2]
+/// }
+/// ```
+///
+/// @see [Adam]
+class Sgd {
+    /// The learning rate (step size).
+    lr: Double = 0.01
+
+    /// The momentum factor; `0.0` disables momentum.
+    momentum: Double = 0.0
+
+    /// Updates `model` in place with one SGD step.
+    ///
+    /// Every float leaf of `model` is updated with the leaf at the same position in
+    /// `grads`, as for [Adam.step].
+    ///
+    /// @param model the parameters to update, passed as `&model`.
+    /// @param grads the gradients; same type as `model`.
+    /// @panics if a gradient has a different number of elements than its parameter, if a
+    ///   list in `grads` has a different length than in `model`, or if the model's
+    ///   structure changes between steps.
+    fn step[P: Params](inout model: P, grads: P)
+}
+
+// std.ai.data
+
+/// A dataset of inputs `x` and targets `y`, with one example per row.
+///
+/// Create one with `Dataset(x=…, y=…)`; row `i` of `x` belongs to row `i` of `y`. Iterate
+/// over it in mini-batches with [std.ai.data.batches].
+///
+/// ```suraes
+/// import std.ai.*
+/// import std.ai.data.{Dataset, batches}
+///
+/// fn main() {
+///     let ds = Dataset(x=randn(10, 4), y=arange(10))
+///     print(ds.len())                                     // 10
+///     for (x, y) in batches(ds, size=4) {
+///         print(x.shape, y)                               // (4, 4) [0, 1, 2, 3] … (2, 4) [8, 9]
+///     }
+///     print(batches(ds, size=4, drop_last=true).count)    // 2
+/// }
+/// ```
+struct Dataset[X, Y] {
+    /// The inputs, one example per row (the first dimension).
+    x: X
+
+    /// The targets, one per row of `x`.
+    y: Y
+
+    /// Returns the number of examples: the first dimension of `x` (`0` for a scalar), or
+    /// its length if `x` is a list.
+    fn len() -> Int
+
+    /// Returns the dataset on `device`.
+    ///
+    /// @panics if `device` is a GPU (GPUs are not supported yet).
+    fn to(device: Device) -> Dataset[X, Y]
+}
+
+/// The tensor library: creating tensors, devices, random numbers, autodiff, and math.
+///
+/// Tensor types carry their shape, `Float[B, 784]`, and the type checker verifies shapes at
+/// compile time; dimensions written `?` are checked when the program runs. Most of this
+/// module consists of compiler intrinsics whose result shape depends on their arguments
+/// (`zeros`, `tensor`, `arange`, `grad`, and all tensor methods); they are documented in
+/// `prelude/intrinsics.sur`. Import the whole module with `import std.ai.*`.
+///
+/// Every struct whose float fields are all `Params` (float tensors, floats, or such
+/// structs, tuples, and lists) automatically gets `m.to(device)`, `m.numParams()`,
+/// `m.save(path)` and `T.load(path)` (safetensors files), and arithmetic with numbers and
+/// other values of its type (`m - lr * g`).
+///
+/// ```suraes
+/// import std.ai.*
+///
+/// fn main() {
+///     let x = tensor([[1.0, 2.0], [3.0, 4.0]])   // Float[2, 2]
+///     let w = ones(2, 3)                          // Float[2, 3]
+///     let y = x @ w + 1.0                         // Float[2, 3]
+///     print(y)                                    // [[4, 4, 4], [8, 8, 8]]
+///     print(y.sum(axis=1))                        // [12, 24]
+///     print(y.shape, y.dtype)                     // (2, 3) f32
+/// }
+/// ```
+extension std.ai {
+    /// Seeds the random number generator of the current thread.
+    ///
+    /// The generator is used by `randn`, `rand`, `randint`, [Linear.init], and
+    /// `batches(…, shuffle=true)`. Each thread has its own generator, seeded from the
+    /// clock until `seed` is called, so results are reproducible only after calling `seed`
+    /// on the thread that draws the numbers.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     seed(42)
+    ///     let a = randn(3)
+    ///     seed(42)
+    ///     let b = randn(3)
+    ///     print(a == b)       // [true, true, true]
+    /// }
+    /// ```
+    fn seed(n: Int)
+}
+
+/// Neural network layers and losses: [Linear], [crossEntropy], `mse`, and the activation
+/// functions `relu`, `sigmoid`, `tanh`, `softmax`, and `logSoftmax` (the same functions
+/// as in `std.ai`).
+extension std.ai.nn {
+    /// Returns the mean cross-entropy loss of `logits` against the class indices `labels`.
+    ///
+    /// For each row, the loss is `-log(softmax(logits)[label])`, computed stably; the result
+    /// is the mean over the `B` rows. It is differentiable with respect to `logits`.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fn main() {
+    ///     let logits = tensor([[2.0, 0.0], [0.0, 2.0]])
+    ///     let labels = tensor([0, 1])
+    ///     print(nn.crossEntropy(logits, labels))     // about 0.1269
+    /// }
+    /// ```
+    ///
+    /// @param logits the unnormalized scores, one row of `C` classes per example.
+    /// @param labels the correct class of each example, in `0..<C`.
+    /// @return the mean loss, a scalar.
+    /// @panics if the shapes do not match at run time, or if a label is not in `0..<C`
+    ///   (`label 2 out of range for classes 0..<2`).
+    fn cross_entropy[B: dim, C: dim](logits: Float[B, C], labels: Int64[B]) -> Float
+}
+
+/// Datasets and mini-batches: [Dataset], [batches], and the example dataset
+/// [std.ai.data.mnist].
+extension std.ai.data {
+    /// Splits a dataset into mini-batches of `size` rows.
+    ///
+    /// All batches are created at once, as a list of `(x, y)` pairs that hold copies of
+    /// the rows. The last batch is smaller when the number of rows is not a multiple of
+    /// `size`, unless `drop_last` is set.
+    ///
+    /// @param data the dataset; its `x` and `y` must be tensors with the same number of rows.
+    /// @param size the number of rows per batch.
+    /// @param shuffle whether to visit the rows in a random order (from the generator set by
+    ///   [std.ai.seed]) instead of in order.
+    /// @param drop_last whether to leave out a last batch that has fewer than `size` rows.
+    /// @return the batches, in order.
+    /// @panics if `size` is not greater than 0, or if `x` and `y` have different numbers of
+    ///   rows.
+    fn batches[X, Y](data: Dataset[X, Y], size: Int = 32, shuffle: Bool = false, drop_last: Bool = false) -> [(X, Y)]
+}
+
+/// The MNIST dataset of handwritten digits.
+extension std.ai.data.mnist {
+    /// Loads the MNIST training and test sets from `dir`.
+    ///
+    /// The directory must contain the four uncompressed IDX files
+    /// `train-images-idx3-ubyte`, `train-labels-idx1-ubyte`, `t10k-images-idx3-ubyte`, and
+    /// `t10k-labels-idx1-ubyte`; they are not downloaded automatically. Images become rows
+    /// of 784 floats scaled to `0.0..=1.0`, and labels are the digits `0` to `9`. The
+    /// training set has 60,000 rows and the test set 10,000.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.data.{batches}
+    /// import std.ai.data.mnist
+    ///
+    /// fn main() -> Result[(), Error] {
+    ///     let (train, test) = mnist.load()?
+    ///     print(train.len(), test.len())              // 60000 10000
+    ///     for (x, y) in batches(train, size=64, shuffle=true) {
+    ///         print(x.shape, y.shape)                 // (64, 784) (64,)
+    ///         break
+    ///     }
+    ///     ok(())
+    /// }
+    /// ```
+    ///
+    /// @param dir the directory with the files; a leading `~` stands for `$HOME`.
+    /// @return the training and test sets, or `err(…)` if a file is missing
+    ///   (`MNIST dataset not found in <dir>: expected the files …`), cannot be read, or is
+    ///   not a valid IDX file.
+    fn load(dir: String = "~/.suraes/data") -> Result[(Dataset[Float[?, 784], Int64[?]], Dataset[Float[?, 784], Int64[?]]), Error]
+}
+
+/// Reading and writing tensors in files: NumPy `.npy` files.
+extension std.ai.io {
+    /// Reads a tensor from a NumPy `.npy` file.
+    ///
+    /// Give the tensor type as a type argument, `io.load_npy[Float[?, 784]](path)`. If the
+    /// file's dtype differs from the type's dtype, the values are converted. Sizes written
+    /// as literals or `const`s are checked against the file; `?` and `dim` names accept any
+    /// size. Supported files are little-endian, C-ordered arrays of `f4`, `f8`, `i1`, `i2`,
+    /// `i4`, `Int8`, `u1`, or `b1`.
+    ///
+    /// When `T` is inferred from the context instead of written as a type argument
+    /// (`let x: Float[?, 784] = io.loadNpy(path)?`), the file is read as it is: its dtype is
+    /// not converted and its shape is not checked.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.io
+    ///
+    /// fn main() -> Result[(), Error] {
+    ///     io.saveNpy("x.npy", tensor([[1.0, 2.0], [3.0, 4.0]]))?
+    ///     let x = io.load_npy[Float[?, 2]]("x.npy")?
+    ///     print(x.shape)                              // (2, 2)
+    ///     // err(Error("x.npy: shape Float[2, 2] does not match the requested type Float[?, 3]"))
+    ///     print(io.load_npy[Float[?, 3]]("x.npy"))
+    ///     ok(())
+    /// }
+    /// ```
+    ///
+    /// @param path the file to read.
+    /// @return the tensor, or `err(…)` with a message that starts with the path: an I/O
+    ///   error (`x.npy: No such file or directory (os error 2)`), a file that is not a
+    ///   supported `.npy` file, or a shape that does not match `T`.
+    fn load_npy[T](path: String) -> Result[T, Error]
+
+    /// Writes a tensor to a NumPy `.npy` file, replacing the file if it exists.
+    ///
+    /// The file keeps the tensor's dtype, except that `Float16` and `BFloat16` tensors are written
+    /// as `f4` (f32).
+    ///
+    /// @param path the file to write.
+    /// @param x the tensor to write.
+    /// @return `ok(())`, or `err(…)` with an I/O error message that starts with the path.
+    fn save_npy[T](path: String, x: T) -> Result[(), Error]
+}

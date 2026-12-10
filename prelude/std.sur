@@ -1,0 +1,428 @@
+// Signatures of std.json and std.http for the type checker (spec 08), with their API
+// documentation. They are implemented in runtime/json.sur and runtime/net.sur, and lowered
+// by compiler/ljson.sur and compiler/lstd.sur. The types here only become visible once
+// their module is imported (`json.Value`, `http.Response`).
+
+// ---------- std.json
+
+/// A dynamic JSON value, for JSON whose structure is not known in advance.
+///
+/// Decode any JSON text into a `Value` with `json.decode[json.Value](text)`, then inspect
+/// it with the accessor methods or with `match`. A `Value` is itself `Json`, so it can be
+/// a field of a `@derive(Json)` type and can be passed to [std.json.encode]. Printing a
+/// `Value` prints its compact JSON text, like [Value.to_str].
+///
+/// ```suraes
+/// import std.json
+///
+/// fn main() -> Result[(), Error] {
+///     let v = json.decode[json.Value]("{{\"name\": \"Ada\", \"scores\": [90, 85.5]}}")?
+///     let name = v.get("name").unwrap().asStr() ?? "?"
+///     let scores = v.get("scores").unwrap()
+///     print(name, scores.len())              // Ada 2
+///     print(scores.at(-1).unwrap().asInt()) // none (85.5 is not whole)
+///     print(v)                               // {"name":"Ada","scores":[90,85.5]}
+///     match v {
+///         .obj(fields) => print(fields.count),   // 2
+///         _ => print("not an object"),
+///     }
+///     ok(())
+/// }
+/// ```
+@derive(Json)
+enum Value {
+    /// The JSON `null`.
+    null
+
+    /// A JSON `true` or `false`.
+    bool(Bool)
+
+    /// A JSON number. All numbers are stored as `Double`, so integers beyond 2^53 lose
+    /// precision.
+    num(Double)
+
+    /// A JSON string.
+    str(String)
+
+    /// A JSON array.
+    arr([Value])
+
+    /// A JSON object. Keys keep the order of the text; if a key appears twice, the later
+    /// value replaces the earlier one.
+    obj([String: Value])
+
+    /// Returns the field `key` of an object.
+    ///
+    /// @return the field's value, or `none` if this is not an object or has no such field.
+    fn get(key: String) -> Value?
+
+    /// Returns the element at `index` of an array.
+    ///
+    /// A negative index counts from the end: `at(-1)` is the last element.
+    ///
+    /// @return the element, or `none` if this is not an array or `index` is out of range.
+    fn at(index: Int) -> Value?
+
+    /// Returns the text of a string value.
+    ///
+    /// @return the string, or `none` if this is not [Value.str].
+    fn as_str() -> String?
+
+    /// Returns the number of a number value.
+    ///
+    /// @return the number, or `none` if this is not [Value.num].
+    fn as_double() -> Double?
+
+    /// Returns a number value as an `Int`, if it is a whole number.
+    ///
+    /// `2` and `2.0` both give `some(2)`; `2.5` gives `none`. Only whole numbers whose
+    /// magnitude is below 2^53 (where `Double` is exact) are accepted.
+    ///
+    /// @return the integer, or `none` if this is not a whole [Value.num].
+    fn as_int() -> Int?
+
+    /// Returns the value of a boolean value.
+    ///
+    /// @return the boolean, or `none` if this is not [Value.bool].
+    fn as_bool() -> Bool?
+
+    /// Returns the elements of an array value.
+    ///
+    /// @return the elements, or `none` if this is not [Value.arr].
+    fn as_list() -> [Value]?
+
+    /// Returns the fields of an object value.
+    ///
+    /// @return the fields, or `none` if this is not [Value.obj].
+    fn as_map() -> [String: Value]?
+
+    /// Whether this is [Value.null].
+    fn is_null() -> Bool
+
+    /// Returns the size of an array, object, or string value.
+    ///
+    /// @return the number of elements of an array, the number of fields of an object, the
+    ///   number of characters (not bytes) of a string, and `0` for any other value.
+    fn len() -> Int
+
+    /// Returns the compact JSON text of this value.
+    ///
+    /// Whole numbers are written without a fraction (`2.0` becomes `2`), and NaN and
+    /// infinity become `null`. For indented text use `json.encode(v, indent=2)`.
+    fn to_str() -> String
+}
+
+/// Encoding and decoding of JSON text.
+///
+/// [encode] turns a value into JSON text and [decode] parses JSON text into a value of a
+/// type chosen by the caller. The `Json` trait marks the types that can be converted:
+///
+/// - numbers, `Bool`, `String`, `()` (written as `null`), tensors (nested arrays), and
+///   [Value];
+/// - `[T]`, `Set[T]` (arrays), `T?` (`none` is `null`), tuples (arrays), and `[K: V]`
+///   with `String` or integer keys (objects), when their parts are `Json`;
+/// - a `struct`, `class`, or `enum` declared with `@derive(Json)`, when all its fields are
+///   `Json`. `Json` is never derived automatically.
+///
+/// A struct becomes an object with its fields in declaration order. An enum variant
+/// without data becomes `"Name"`, a variant with one value `{"Name": x}`, with several
+/// values `{"Name": [..]}`, and with named fields `{"Name": {..}}`.
+///
+/// `Char` is not supported yet by the native compiler, and tensors can be encoded but not
+/// decoded.
+///
+/// ```suraes
+/// import std.json
+///
+/// @derive(Json)
+/// struct Sample {
+///     text: String
+///     label: Int = 0
+///     note: String? = none
+/// }
+///
+/// fn main() -> Result[(), Error] {
+///     let s = json.decode[Sample]("{{\"text\": \"hello\", \"label\": 1}}")?
+///     print(s.label)                      // 1
+///     print(json.encode(s))               // {"text":"hello","label":1,"note":null}
+///     let v = json.decode[json.Value]("{{\"tags\": [\"a\", \"b\"]}}")?
+///     if let some(tags) = v.get("tags") {
+///         print(tags.len())               // 2
+///     }
+///     ok(())
+/// }
+/// ```
+///
+/// @see [Value]
+extension std.json {
+    /// Returns the JSON text of `value`.
+    ///
+    /// Floats keep their fraction (`2.0` is written `2.0`), while whole numbers inside a
+    /// [Value] are written as integers. NaN and infinity have no JSON form and are written
+    /// as `null`. Map entries are written in the map's order. Strings are escaped as JSON
+    /// requires; non-ASCII characters are written as UTF-8, not escaped.
+    ///
+    /// ```suraes
+    /// import std.json
+    ///
+    /// fn main() {
+    ///     print(json.encode([1.5, 2.0]))          // [1.5,2.0]
+    ///     print(json.encode(["a": [1, 2]], indent=2))
+    ///     print(json.encode(0.0 / 0.0))           // null
+    /// }
+    /// ```
+    ///
+    /// The second line prints:
+    ///
+    /// ```text
+    /// {
+    ///   "a": [
+    ///     1,
+    ///     2
+    ///   ]
+    /// }
+    /// ```
+    ///
+    /// @param value the value to encode; its type must implement `Json`.
+    /// @param indent the number of spaces per nesting level; `0` writes compact text on one
+    ///   line, without spaces.
+    /// @return the JSON text.
+    fn encode[T: Json](value: T, indent: Int = 0) -> String
+
+    /// Parses JSON text into a value of type `T`.
+    ///
+    /// The type argument chooses the result type: `json.decode[Sample](text)`, or
+    /// `json.decode[json.Value](text)` for any JSON. Decoding follows these rules:
+    ///
+    /// - Unknown object keys are ignored.
+    /// - A missing field takes its default value; a `T?` field without a default becomes
+    ///   `none`; any other missing field is an error.
+    /// - Integer types accept only numbers written without a fraction or exponent, and
+    ///   check their range (`300` into `UInt8` is an error). `Double` accepts any number.
+    /// - Map keys that are not strings must be written as integers (`{"1": "a"}`).
+    /// - The whole text must be one JSON value; trailing text other than whitespace is an
+    ///   error. Nesting deeper than 512 levels is an error.
+    ///
+    /// ```suraes
+    /// import std.json
+    ///
+    /// @derive(Json)
+    /// struct Point {
+    ///     x: Int
+    ///     y: Int = 0
+    /// }
+    ///
+    /// fn main() {
+    ///     // ok(Point(x: 3, y: 0))
+    ///     print(json.decode[Point]("{{\"x\": 3}}"))
+    ///     // err(Error("$[1]: 300 out of range for u8"))
+    ///     print(json.decode[[UInt8]]("[1, 300]"))
+    ///     // err(Error("$.x: expected int, found string \"a\""))
+    ///     print(json.decode[Point]("{{\"x\": \"a\"}}"))
+    ///     // err(Error("invalid JSON at line 1 column 9: expected a field name in double quotes"))
+    ///     print(json.decode[Point]("{{\"x\": 1,"))
+    /// }
+    /// ```
+    ///
+    /// @param text the JSON text.
+    /// @return the decoded value, or `err(…)` with one of two kinds of message:
+    ///   text that is not valid JSON gives `invalid JSON at line L column C: <problem>`;
+    ///   valid JSON that does not fit `T` gives a path from the root `$` followed by the
+    ///   problem, such as `$.items[2].label: expected Int, found string "x"` or
+    ///   ``$: missing field `text` ``.
+    fn decode[T: Json](text: String) -> Result[T, Error]
+}
+
+// ---------- std.http
+
+/// An HTTP response: the result of the client functions, and what a server handler
+/// returns.
+///
+/// Every status, including `404` and `500`, is a normal response; check
+/// [Response.is_success] or [Response.status] to tell success from failure. In a server,
+/// build responses with [std.http.reply].
+struct Response {
+    /// The status code, such as `200` or `404`.
+    status: Int = 200
+
+    /// The response headers. In responses received by the client, names are lowercase and
+    /// repeated headers are joined with `, `. In responses sent by a server, names are sent
+    /// as written; `content-length` and `connection` are always set by the server and
+    /// cannot be overridden.
+    headers: [String: String] = [:]
+
+    /// The raw body bytes.
+    body: [UInt8] = []
+
+    /// Returns the body as text.
+    ///
+    /// @return the body decoded as UTF-8, or `err(…)` with the message
+    ///   `body is not valid UTF-8 (at UInt8 N)` if it is not valid UTF-8.
+    fn text() -> Result[String, Error]
+
+    /// Whether the status is in the range `200..<300`.
+    fn is_success() -> Bool
+}
+
+/// An HTTP request received by a server started with [std.http.serve].
+struct Request {
+    /// The request method as sent by the client, such as `"GET"` or `"POST"`.
+    method: String
+
+    /// The path, without the query string, with `%XX` escapes and `+` decoded:
+    /// `/a%20b?x=1` gives `"/a b"`.
+    path: String
+
+    /// The query parameters, with `%XX` escapes and `+` decoded: `?q=a+b%21` gives
+    /// `{"q": "a b!"}`. A parameter without `=` maps to `""`; if a name repeats, the last
+    /// value wins.
+    query: [String: String]
+
+    /// The request headers, with lowercase names. Repeated headers are joined with `, `.
+    headers: [String: String]
+
+    /// The raw body bytes (empty if the request has no `Content-Length`).
+    body: [UInt8]
+
+    /// Returns the body as text.
+    ///
+    /// @return the body decoded as UTF-8, or `err(…)` with the message
+    ///   `body is not valid UTF-8 (at UInt8 N)` if it is not valid UTF-8.
+    fn text() -> Result[String, Error]
+}
+
+/// A small HTTP/1.1 client and server.
+///
+/// The client functions [get], [post], and [request] return `ok(response)` for every
+/// response the server sends, whatever its status; `err(…)` means the request failed
+/// (an invalid URL, a name that cannot be resolved, a refused connection, a timeout, or a
+/// malformed response). Error messages start with the method and URL:
+/// ``GET http://no-such-host.invalid/: host `no-such-host.invalid` not found: …``.
+///
+/// - `http://` URLs are handled by the runtime itself; `https://` URLs use the system's
+///   libcurl, loaded when first needed. Without libcurl, HTTPS requests fail with an error.
+/// - Redirects (301, 302, 303, 307, 308) are followed, at most 10 times. A 303, or a 301
+///   or 302 after a `POST`, continues as a `GET` without a body.
+/// - The client sends `User-Agent` and `Accept: */*` unless the given headers contain
+///   them, and asks the server to close the connection after the response.
+///
+/// [serve] runs a blocking server that calls a handler function for each request.
+///
+/// ```suraes
+/// import std.http
+///
+/// fn main() -> Result[(), Error] {
+///     let r = http.get("https://example.com", headers=["Accept": "text/html"])?
+///     if r.isSuccess() {
+///         print(r.text()?)
+///     } else {
+///         print("HTTP {r.status}")
+///     }
+///     ok(())
+/// }
+/// ```
+extension std.http {
+    /// Sends a `GET` request and returns the response.
+    ///
+    /// @param url the URL, starting with `http://` or `https://`.
+    /// @param headers extra request headers. Names and values must not contain line breaks.
+    /// @param timeout the time limit in seconds for connecting and for each read or write
+    ///   (with `https://`, for the whole request).
+    /// @return the response (whatever its status), or `err(…)` if the request failed.
+    /// @panics if `timeout` is not a finite number greater than 0.
+    fn get(url: String, headers: [String: String] = [:], timeout: Double = 30.0) -> Result[Response, Error]
+
+    /// Sends a `POST` request with `body` and returns the response.
+    ///
+    /// The body is sent as is, with a `Content-Length` header. Set the content type with
+    /// `headers`, for example `{"Content-Type": "application/json"}`.
+    ///
+    /// ```suraes
+    /// import std.http
+    ///
+    /// fn main() -> Result[(), Error] {
+    ///     let body = "{{\"name\": \"Ada\"}}"
+    ///     let headers = ["Content-Type": "application/json"]
+    ///     let r = http.post("http://127.0.0.1:8080/users", body, headers=headers)?
+    ///     print(r.status)
+    ///     let d = http.request("DELETE", "http://127.0.0.1:8080/users/1", timeout=5.0)?
+    ///     print(d.isSuccess())
+    ///     ok(())
+    /// }
+    /// ```
+    ///
+    /// @param url the URL, starting with `http://` or `https://`.
+    /// @param body the request body.
+    /// @param headers extra request headers. Names and values must not contain line breaks.
+    /// @param timeout the time limit in seconds, as for [get].
+    /// @return the response (whatever its status), or `err(…)` if the request failed.
+    /// @panics if `timeout` is not a finite number greater than 0.
+    fn post(url: String, body: String, headers: [String: String] = [:], timeout: Double = 30.0) -> Result[Response, Error]
+
+    /// Sends a request with any method and returns the response.
+    ///
+    /// The method is converted to uppercase (`"delete"` sends `DELETE`). A `Content-Length`
+    /// header is sent when `body` is not empty and for `POST`, `PUT`, and `PATCH`.
+    ///
+    /// @param method the HTTP method, such as `"PUT"`, `"DELETE"`, or `"HEAD"`.
+    /// @param url the URL, starting with `http://` or `https://`.
+    /// @param body the request body; empty for no body.
+    /// @param headers extra request headers. Names and values must not contain line breaks.
+    /// @param timeout the time limit in seconds, as for [get].
+    /// @return the response (whatever its status), or `err(…)` if the request failed.
+    /// @panics if `timeout` is not a finite number greater than 0.
+    fn request(method: String, url: String, body: String = "", headers: [String: String] = [:], timeout: Double = 30.0) -> Result[Response, Error]
+
+    /// Creates a response with a text body, for use in a [serve] handler.
+    ///
+    /// The response has a single header, `content-type`.
+    ///
+    /// ```suraes
+    /// import std.http
+    ///
+    /// fn main() {
+    ///     let r = http.reply("{{\"ok\": true}}", status=201, content_type="application/json")
+    ///     print(r.status, r.headers)      // 201 ["content-type": "application/json"]
+    /// }
+    /// ```
+    ///
+    /// @param body the body text, sent as UTF-8.
+    /// @param status the status code.
+    /// @param content_type the value of the `content-type` header.
+    fn reply(body: String, status: Int = 200, content_type: String = "text/plain; charset=utf-8") -> Response
+
+    /// Runs an HTTP server that answers every request with `handler`.
+    ///
+    /// The server listens on `addr`, prints the address it serves on to stderr
+    /// (`suraes: serving http://127.0.0.1:8080 …`), and handles one request at a time on
+    /// the calling thread: it reads the request, calls `handler`, sends the response, and
+    /// closes the connection. A request that cannot be read (malformed, timed out after
+    /// 30 seconds, or with a body over 64 MiB) is answered with `400 Bad Request` without
+    /// calling the handler. The body of a response to a `HEAD` request is not sent.
+    ///
+    /// ```suraes
+    /// import std.http
+    ///
+    /// fn handle(req: http.Request) -> http.Response {
+    ///     if req.path == "/hello" {
+    ///         let name = req.query.get("name") ?? "world"
+    ///         return http.reply("hello, {name}")
+    ///     }
+    ///     http.reply("not found", status=404)
+    /// }
+    ///
+    /// fn main() -> Result[(), Error] {
+    ///     http.serve("127.0.0.1:8080", handle)?
+    ///     ok(())
+    /// }
+    /// ```
+    ///
+    /// @param addr the address to listen on, `host:port`, for example `"127.0.0.1:8080"`
+    ///   or `"[::1]:8080"`. Port `0` picks a free port; the printed address shows which.
+    /// @param handler the function called for each request.
+    /// @param max_requests the number of requests to serve before returning; `0` serves
+    ///   forever.
+    /// @return `ok(())` after `max_requests` requests, or `err(…)` if the address cannot be
+    ///   opened, with a message like `cannot open 127.0.0.1:80: Permission denied (os error 13)`.
+    fn serve(addr: String, handler: fn(Request) -> Response, max_requests: Int = 0) -> Result[(), Error]
+}

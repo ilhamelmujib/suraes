@@ -1,0 +1,1522 @@
+// Signatures of the built-in functions and methods, for the type checker (spec 03, 08).
+// Declarations only: the compiler lowers calls to them itself (compiler/lmethods.sur,
+// compiler/lmethods2.sur, compiler/lstd.sur, compiler/lcall.sur), mostly into calls to the
+// runtime (runtime/*.sur). This file is read by suraes's own parser and embedded in the
+// compiler through compiler/preludes.sur (regenerate it with tools/genprelude.sur).
+// In `extend X[T]`, the names T/K/V/E are generic parameters. `Self` is the receiver type,
+// so one `extend int` block covers every integer type and `extend float` every float type.
+// Names ending in `_` (`extend_`, `take_`, `var_`) are keywords; they are read without the `_`.
+
+/// Stops the current task with a panic that prints `msg`.
+///
+/// The message is printed to stderr as `panic: <msg>` followed by the source location.
+/// A panic cannot be caught; it ends the whole program with exit code 101, also when
+/// it happens in a spawned task. Use panics for bugs only; report expected failures
+/// with `Result` or `T?`.
+///
+/// @param msg the message; empty by default.
+/// @panics always.
+fn panic(msg: String = "") -> Never
+
+/// Panics if `cond` is `false`.
+///
+/// ```suraes
+/// let xs = [1, 2, 3]
+/// assert(xs.count == 3, "expected three items")
+/// ```
+///
+/// @param msg the panic message; `assert failed` if empty.
+/// @panics if `cond` is `false`.
+/// @see assertEq
+fn assert(cond: Bool, msg: String = "")
+
+/// Panics if `cond` is `false`, like [assert], but meant for checks that are too costly
+/// to keep in production builds.
+///
+/// `suraes` has no release mode yet, so `debugAssert` is currently always checked.
+///
+/// @param msg the panic message; `assert failed` if empty.
+/// @panics if `cond` is `false`.
+fn debug_assert(cond: Bool, msg: String = "")
+
+/// Panics if `a != b`, printing both values.
+///
+/// Prefer it to `assert(a == b)` in tests: the failure message shows both sides in
+/// their debug form (strings quoted), for example:
+///
+/// ```text
+/// panic: assertEq failed:
+///     left : 2
+///     right: 3
+/// ```
+///
+/// @panics if `a != b`.
+fn assert_eq[T: Eq](a: T, b: T)
+
+/// Panics unless `a` and `b` differ by at most `tol`, printing both values.
+///
+/// Works on floats and on tensors; tensors must have the same shape, and every pair
+/// of elements must be within `tol`. NaN is never close to anything.
+///
+/// ```suraes
+/// assertClose(0.1 + 0.2, 0.3)
+/// assertClose(1.0 / 3.0, 0.333, tol=0.001)
+/// ```
+///
+/// @param tol the largest allowed absolute difference.
+/// @panics if a difference is more than `tol`, or if tensor shapes differ.
+/// @see assertEq
+fn assert_close[T](a: T, b: T, tol: Double = 0.00001)
+
+/// Wraps `x` in an optional that holds a value.
+///
+/// A plain `T` is converted to `T?` automatically where a `T?` is expected, so `some`
+/// is mostly needed when nothing gives the type, as in `let x = some(5)`.
+fn some[T](x: T) -> T?
+
+/// Creates a successful [Result] holding `x`.
+fn ok[T, E](x: T) -> Result[T, E]
+
+/// Creates a failed [Result] holding the error `e`.
+///
+/// For a quick error message, use `err(Error.msg("…"))`.
+///
+/// @see Error.msg
+fn err[T, E](e: E) -> Result[T, E]
+
+/// Methods of the integer types `Int8`, `Int16`, `Int32`, `Int64` (= `Int`), `UInt8`, `UInt16`, `UInt32`, and `UInt64`.
+///
+/// Integer arithmetic panics on overflow, in every build mode. `/` rounds toward zero
+/// and `%` takes the sign of the dividend; division by zero panics. Use the
+/// `wrapping_*` methods when wrap-around is intended.
+///
+/// ```suraes
+/// let big = 9223372036854775807
+/// print(7 / 2, -7 % 3)             // 3 -1
+/// print(big.wrappingAdd(1))        // -9223372036854775808
+/// print((-5).abs(), 3.min(4), 16.sqrt())  // 5 3 4.0
+/// ```
+extension Int {
+    /// Returns the absolute value.
+    ///
+    /// @panics on overflow, when `self` is the smallest value of a signed type
+    ///   (`-9223372036854775808` for `Int`).
+    fn abs() -> Self
+
+    /// Returns the mathematical (Euclidean) remainder of `self / n`, which is never negative
+    /// for a positive `n`: `(-7).mod(3) == 2`, while `-7 % 3 == -1`; also `7.mod(-3) == 1`.
+    ///
+    /// @panics if `n` is zero (`division by zero`).
+    fn mod(n: Self) -> Self
+
+    /// Returns `self` raised to the power `n`, like `self ** n`: `2.pow(10) == 1024`.
+    ///
+    /// @panics on overflow, and if `n` is negative (use `Double` for negative exponents).
+    fn pow(n: Int) -> Self
+
+    /// Returns the smaller of `self` and `other`.
+    fn min(other: Self) -> Self
+
+    /// Returns the larger of `self` and `other`.
+    fn max(other: Self) -> Self
+
+    /// Returns `self` limited to the range `lo..=hi`: `15.clamp(0, 10) == 10`.
+    ///
+    /// @panics if `lo` is greater than `hi`.
+    fn clamp(lo: Self, hi: Self) -> Self
+
+    /// Returns `self + n`, wrapping around instead of panicking on overflow.
+    ///
+    /// The result wraps at the width of `Self`: for a `UInt8`, `250.wrappingAdd(10) == 4`;
+    /// for an `Int32`, `2147483647.wrappingAdd(1) == -2147483648`.
+    fn wrapping_add(n: Self) -> Self
+
+    /// Returns `self - n`, wrapping around instead of panicking on overflow.
+    ///
+    /// Like [Int.wrapping_add], the result wraps at the width of `Self`.
+    fn wrapping_sub(n: Self) -> Self
+
+    /// Returns `self * n`, wrapping around instead of panicking on overflow.
+    ///
+    /// Like [Int.wrapping_add], the result wraps at the width of `Self`.
+    fn wrapping_mul(n: Self) -> Self
+
+    /// Returns `self + n`, or the largest or smallest value of `Self` if the sum overflows:
+    /// for a `UInt8`, `250.saturatingAdd(10) == 255`.
+    fn saturating_add(n: Self) -> Self
+
+    /// Returns `self - n`, or the largest or smallest value of `Self` if the difference
+    /// overflows.
+    fn saturating_sub(n: Self) -> Self
+
+    /// Returns the decimal text of the number, such as `"-42"`.
+    fn to_str() -> String
+
+    /// Returns the square root as a `Double`; the square root of a negative number is NaN.
+    fn sqrt() -> Double
+
+    /// Returns a hash of the value, for use in hash tables.
+    ///
+    /// Equal values have equal hashes. All bits are mixed, so nearby numbers give unrelated
+    /// hashes; maps use the same function for `Int` keys.
+    fn hash() -> Int
+
+    /// Converts `n` to `Self`, keeping only the low bits: `UInt8.wrap(300) == 44`.
+    ///
+    /// Use it when truncation is intended; the conversion `UInt8(300)` panics instead. Signed
+    /// types wrap the same way: `Int8.wrap(200) == -56`.
+    static fn wrap(n: Int) -> Self
+
+    /// Converts `n` to `Self`, failing if it is out of range.
+    ///
+    /// @return the converted value, or `err` if `n` does not fit in `Self`, with a message
+    ///   such as `-1 does not fit in UInt8 (range 0..=255)`.
+    static fn try_from(n: Int) -> Result[Self, Error]
+}
+
+/// Methods of the floating-point types `Float16`, `BFloat16`, `Float`, and `Float64` (= `Double`).
+///
+/// Floats follow IEEE 754: operations never panic, and invalid results are NaN or
+/// infinite. The math methods call the C math library.
+///
+/// ```suraes
+/// let x = 2.5
+/// print(x.floor(), x.ceil(), x.round(), (-x).round())  // 2.0 3.0 3.0 -3.0
+/// print(2.0.sqrt(), 2.0.pow(10.0))       // 1.4142135623730951 1024.0
+/// print((0.0 / 0.0).isNan(), (-1.0).sqrt())   // true nan
+/// ```
+extension Double {
+    /// Returns the square root; the square root of a negative number is NaN.
+    fn sqrt() -> Self
+
+    /// Returns the absolute value.
+    fn abs() -> Self
+
+    /// Returns the largest whole number less than or equal to `self`.
+    fn floor() -> Self
+
+    /// Returns the smallest whole number greater than or equal to `self`.
+    fn ceil() -> Self
+
+    /// Returns the nearest whole number, rounding halfway cases away from zero
+    /// (`2.5.round() == 3.0`, `(-2.5).round() == -3.0`).
+    fn round() -> Self
+
+    /// Returns the whole-number part, rounding toward zero (`(-2.7).trunc() == -2.0`).
+    fn trunc() -> Self
+
+    /// Returns *e* raised to the power `self`.
+    fn exp() -> Self
+
+    /// Returns the natural logarithm; `0.0.ln()` is negative infinity and the logarithm
+    /// of a negative number is NaN.
+    fn ln() -> Self
+
+    /// Returns the natural logarithm, the same as [Double.ln].
+    ///
+    /// @see float.log10
+    fn log() -> Self
+
+    /// Returns the base-10 logarithm.
+    fn log10() -> Self
+
+    /// Returns the sine of `self` (in radians).
+    fn sin() -> Self
+
+    /// Returns the cosine of `self` (in radians).
+    fn cos() -> Self
+
+    /// Returns the tangent of `self` (in radians).
+    fn tan() -> Self
+
+    /// Returns the hyperbolic tangent.
+    fn tanh() -> Self
+
+    /// Returns `self` raised to the power `e`.
+    fn pow(e: Self) -> Self
+
+    /// Returns the smaller of `self` and `other`.
+    ///
+    /// If one of the values is NaN, the other one is returned.
+    fn min(other: Self) -> Self
+
+    /// Returns the larger of `self` and `other`.
+    ///
+    /// If one of the values is NaN, the other one is returned.
+    fn max(other: Self) -> Self
+
+    /// Returns `self` limited to the range `lo..=hi`: `1.5.clamp(0.0, 1.0) == 1.0`.
+    ///
+    /// A NaN `self` gives `hi`.
+    fn clamp(lo: Self, hi: Self) -> Self
+
+    /// Whether the value is NaN ("not a number").
+    fn is_nan() -> Bool
+
+    /// Whether the value is neither infinite nor NaN.
+    fn is_finite() -> Bool
+
+    /// Returns the raw IEEE 754 bits of the value: `1.0.toBits() == 4607182418800017408`.
+    fn to_bits() -> Int
+
+    /// Returns the shortest text that reads back as the same value.
+    ///
+    /// Whole numbers keep a `.0` (`"1.0"`), very large and very small magnitudes use an
+    /// exponent (`"1e16"`, `"1e-5"`), and the special values are `"nan"`, `"inf"`, and `"-inf"`.
+    fn to_str() -> String
+}
+
+/// Methods of `Char`, a Unicode scalar value.
+///
+/// The Unicode classifications cover common scripts (Latin, Greek, Cyrillic, Armenian,
+/// Hebrew, Arabic, Devanagari, Thai, CJK, Hangul, and others) and approximate the full
+/// Unicode tables. The `is_ascii_*` methods are exact.
+///
+/// ```suraes
+/// let c = 'é'
+/// print(c.isLetter(), c.isAscii(), c.isLower())     // true false true
+/// print('f'.digitToInt(16), 'x'.digitToInt(10))     // some(15) none
+/// ```
+extension Char {
+    /// Whether the character is a letter, in any of the scripts the runtime knows.
+    fn is_letter() -> Bool
+
+    /// Whether the character is a letter or numeric (see [Char.is_numeric]).
+    ///
+    /// `_` is not alphanumeric.
+    fn is_alphanumeric() -> Bool
+
+    /// Whether the character is numeric: ASCII digits, other decimal digits such as
+    /// `'٣'`, and numeric symbols such as `'½'`, `'²'`, and `'Ⅻ'`.
+    fn is_numeric() -> Bool
+
+    /// Whether the character is Unicode whitespace, including `'\n'`, `'\t'`, and the
+    /// no-break space U+00A0.
+    fn is_whitespace() -> Bool
+
+    /// Whether the character is an uppercase letter (Latin, Greek, or Cyrillic).
+    fn is_upper() -> Bool
+
+    /// Whether the character is a lowercase letter (Latin, Greek, or Cyrillic).
+    fn is_lower() -> Bool
+
+    /// Whether the character is in the ASCII range (code point below 128).
+    fn is_ascii() -> Bool
+
+    /// Whether the character is one of `0` to `9`.
+    fn is_ascii_digit() -> Bool
+
+    /// Whether the character is an ASCII letter or digit.
+    fn is_ascii_alphanumeric() -> Bool
+
+    /// Whether the character is a hexadecimal digit: `0`–`9`, `a`–`f`, or `A`–`F`.
+    fn is_ascii_hexdigit() -> Bool
+
+    /// Returns the value of the character as a digit in base `radix`.
+    ///
+    /// Digits are `0`–`9` followed by the letters `a`–`z` (in either case), so base 36
+    /// is the largest. Only ASCII digits count: `'٣'.digitToInt(10)` is `none`.
+    ///
+    /// ```suraes
+    /// print('7'.digitToInt(10), 'F'.digitToInt(16), '9'.digitToInt(8))  // some(7) some(15) none
+    /// ```
+    ///
+    /// @param radix the base, from 2 to 36.
+    /// @return the digit value, or `none` if the character is not a digit in that base.
+    /// @panics if `radix` is outside `2..=36`, with the message `radix 37 is outside 2..=36`.
+    fn digit_to_int(radix: Int) -> Int?
+
+    /// Returns a one-character string.
+    fn to_str() -> String
+}
+
+/// Methods of `String`, immutable UTF-8 text.
+///
+/// Positions and lengths count characters (Unicode code points), not bytes: `count`,
+/// `find()`, and indexing all agree on that. Use [String.bytes] for the UTF-8 bytes. Text
+/// is compared byte by byte, which orders it by code point. Methods never change the
+/// string; those that transform it return a new one.
+///
+/// ```suraes
+/// let s = "héllo wörld"
+/// print(s.count, s.bytes().count)   // 11 13
+/// print(s.uppercased(), s.find("w"))     // HÉLLO WÖRLD some(6)
+/// print("a,b,,c".split(","))        // ["a", "b", "", "c"]
+/// print(" 42 ".parseInt())          // ok(42)
+/// ```
+extension String {
+    /// Returns the number of characters (Unicode code points), not bytes.
+    ///
+    /// This takes time proportional to the length of the string. For the size in bytes,
+    /// use `s.bytes().count`.
+    fn len() -> Int
+
+    /// Whether the string is `""`.
+    fn is_empty() -> Bool
+
+    /// Returns the string in uppercase.
+    ///
+    /// Latin, Greek, and Cyrillic letters are converted; `ß` becomes `SS`. Other
+    /// characters are unchanged.
+    fn uppercased() -> String
+
+    /// Returns the string in lowercase.
+    ///
+    /// Latin, Greek, and Cyrillic letters are converted. Other characters are unchanged.
+    fn lowercased() -> String
+
+    /// Returns the string without leading and trailing whitespace (Unicode whitespace,
+    /// as in [Char.is_whitespace]).
+    fn trim() -> String
+
+    /// Returns the string without leading whitespace.
+    fn trim_start() -> String
+
+    /// Returns the string without trailing whitespace.
+    fn trim_end() -> String
+
+    /// Splits the string at every occurrence of `sep`.
+    ///
+    /// Adjacent separators produce empty parts, and the result always has at least one
+    /// element. An empty `sep` splits between characters and adds an empty part at both ends.
+    ///
+    /// ```suraes
+    /// print("a,b,,c".split(","))  // ["a", "b", "", "c"]
+    /// print("".split(","))        // [""]
+    /// print("ab".split(""))       // ["", "a", "b", ""]
+    /// ```
+    ///
+    /// @see str.split_whitespace
+    fn split(sep: String) -> [String]
+
+    /// Splits the string at the first occurrence of `sep`.
+    ///
+    /// ```suraes
+    /// print("key=a=b".splitOnce("="))   // some(("key", "a=b"))
+    /// ```
+    ///
+    /// @return the parts before and after the separator, or `none` if `sep` does not occur.
+    fn split_once(sep: String) -> (String, String)?
+
+    /// Splits the string at runs of whitespace, dropping empty parts.
+    ///
+    /// `"  a  b\tc\n".splitWhitespace()` is `["a", "b", "c"]`, and a string that is
+    /// empty or all whitespace gives `[]`.
+    fn split_whitespace() -> [String]
+
+    /// Splits the string into lines.
+    ///
+    /// Lines end with `\n` or `\r\n`; the line ending is not included. A final line
+    /// ending does not start another line, so `"a\nb\n".lines()` is `["a", "b"]` and
+    /// `"".lines()` is `[]`.
+    fn lines() -> [String]
+
+    /// Returns the characters (Unicode code points) of the string.
+    fn chars() -> [Char]
+
+    /// Returns the UTF-8 encoding of the string: `"é".bytes() == [195, 169]`.
+    fn bytes() -> [UInt8]
+
+    /// Whether `s` occurs in the string. Every string contains `""`.
+    fn contains(s: String) -> Bool
+
+    /// Whether the string begins with `s`.
+    fn starts_with(s: String) -> Bool
+
+    /// Whether the string ends with `s`.
+    fn ends_with(s: String) -> Bool
+
+    /// Returns a copy of the string with every occurrence of `from` replaced by `to`.
+    ///
+    /// Occurrences are found from left to right and do not overlap:
+    /// `"aaaa".replace("aa", "b")` is `"bb"`. An empty `from` inserts `to` between all
+    /// characters and at both ends: `"abc".replace("", "-")` is `"-a-b-c-"`.
+    fn replace(from: String, to: String) -> String
+
+    /// Returns the string repeated `n` times: `"ab".repeat(3)` is `"ababab"`.
+    ///
+    /// @panics if `n` is negative.
+    fn repeat(n: Int) -> String
+
+    /// Returns the position of the first occurrence of `s`, counted in characters.
+    ///
+    /// ```suraes
+    /// print("héllo".find("l"), "abc".find("z"))  // some(2) none
+    /// ```
+    ///
+    /// @return the character index where `s` starts, `some(0)` for an empty `s`, or
+    ///   `none` if `s` does not occur.
+    fn find(s: String) -> Int?
+
+    /// Parses the string as a decimal `Int`.
+    ///
+    /// Surrounding whitespace is ignored and one leading `+` or `-` is allowed. Other
+    /// forms, such as `1_000`, `0x10`, or `1.0`, are rejected.
+    ///
+    /// ```suraes
+    /// print(" -42 ".parseInt())        // ok(-42)
+    /// match "0x10".parseInt() {
+    ///     ok(n) => print(n),
+    ///     err(e) => print(e.message()),  // "0x10" is not an integer
+    /// }
+    /// ```
+    ///
+    /// @return the number, or `err` with the message `"<text>" is not an integer` if the
+    ///   text is not an integer or does not fit in `Int`.
+    fn parse_int() -> Result[Int, Error]
+
+    /// Parses the string as a `Double`.
+    ///
+    /// Surrounding whitespace is ignored. Accepted are an optional sign, digits with an
+    /// optional `.` and fraction (`1.`, `.5`), an optional exponent (`1e3`, `2.5E-4`), and
+    /// `inf`, `infinity`, and `nan` in any case. A comma is not a decimal separator.
+    ///
+    /// @return the number, or `err` with the message `"<text>" is not a number`.
+    fn parse_double() -> Result[Double, Error]
+
+    /// Returns a non-negative hash of the string (64-bit FNV-1a).
+    ///
+    /// The hash depends only on the bytes of the string, so it is the same in every run
+    /// and on every platform.
+    fn hash() -> Int
+
+    /// Returns the string itself.
+    fn to_str() -> String
+}
+
+/// Methods of `List[T]`, written `[T]`: a growable list.
+///
+/// Assigning or passing a list from a variable copies it (copy-on-write), so a list is
+/// never shared by accident. Methods declared `mut` change the list in place and need a
+/// `var`; the others return a new value. Indices may be negative to count from the end
+/// (`xs[-1]` is the last element). Indexing out of bounds panics with
+/// `index 5 out of bounds (length 3)`; [List.get] returns `none` instead.
+///
+/// ```suraes
+/// var xs = [3, 1, 2]
+/// xs.append(4)
+/// xs.sort()
+/// print(xs, xs.get(-1), xs.get(10))        // [1, 2, 3, 4] some(4) none
+/// print(xs.filter { it % 2 == 0 }.map { it * 10 }, xs.sum())  // [20, 40] 10
+/// ```
+extension List[T] {
+    /// Adds `x` at the end of the list, in amortized constant time.
+    mut fn append(take x: T)
+
+    /// Removes the last element and returns it.
+    ///
+    /// @return the removed element, or `none` if the list is empty.
+    mut fn remove_last() -> T?
+
+    /// Inserts `x` before the element at index `i`, shifting the following elements.
+    ///
+    /// `i` may be equal to the length to insert at the end. A negative `i` counts from
+    /// the end, so `xs.insert(-1, x)` inserts before the last element. Takes time
+    /// proportional to the number of elements after `i`.
+    ///
+    /// @panics if `i` is out of bounds, with the message
+    ///   `index 5 out of bounds for insert (length 3)`.
+    mut fn insert(i: Int, take x: T)
+
+    /// Removes the element at index `i` and returns it, shifting the following elements.
+    ///
+    /// A negative `i` counts from the end. Takes time proportional to the number of
+    /// elements after `i`.
+    ///
+    /// @panics if `i` is out of bounds, with the message `index 3 out of bounds (length 3)`.
+    mut fn remove_at(i: Int) -> T
+
+    /// Removes all elements.
+    mut fn clear()
+
+    /// Shortens the list to its first `n` elements.
+    ///
+    /// Nothing changes if `n` is at least the length; a negative `n` removes all elements.
+    mut fn truncate(n: Int)
+
+    /// Appends all elements of `other`.
+    ///
+    /// `other` is copied first, so `xs.addAll(xs)` doubles the list.
+    mut fn add_all(other: [T])
+
+    /// Sorts the list in ascending order, in place.
+    ///
+    /// The sort is stable (equal elements keep their order) and takes O(n log n) time.
+    /// Elements must be `Int`, `Double`, `String`, or `Bool`; sorting other element types is a
+    /// compile error, so use [List.sort_by] for them. Strings are ordered by code
+    /// point, and `false` comes before `true`. NaN compares equal to every float, so the
+    /// position of NaN values is unspecified.
+    ///
+    /// @see List.sorted
+    mut fn sort()
+
+    /// Sorts the list in place by the key that `key` computes for each element.
+    ///
+    /// `key` is called once per element, and the sort is stable.
+    ///
+    /// ```suraes
+    /// var words = ["kiwi", "fig", "banana"]
+    /// words.sortBy { it.count }
+    /// print(words)  // ["fig", "kiwi", "banana"]
+    /// ```
+    ///
+    /// @param key returns the sort key; it must be an `int`, `float`, `str`, or `bool`.
+    /// @see List.sorted_by
+    mut fn sort_by[O: Ord](key: fn(T) -> O)
+
+    /// Reverses the order of the elements in place.
+    ///
+    /// @see List.reversed
+    mut fn reverse()
+
+    /// Returns the number of elements.
+    fn len() -> Int
+
+    /// Whether the list has no elements.
+    fn is_empty() -> Bool
+
+    /// Returns the element at index `i`, if there is one.
+    ///
+    /// A negative `i` counts from the end: `xs.get(-1)` is the last element.
+    ///
+    /// @return the element, or `none` if `i` is out of bounds.
+    fn get(i: Int) -> T?
+
+    /// Returns the first element, or `none` if the list is empty. Read it as the
+    /// property `xs.first`.
+    fn first() -> T?
+
+    /// Returns the last element, or `none` if the list is empty. Read it as the
+    /// property `xs.last`.
+    fn last() -> T?
+
+    /// Whether some element equals `x`, comparing with `==` from the start.
+    fn contains(x: T) -> Bool
+
+    /// Returns the index of the first element equal to `x`, or `none` if there is none.
+    fn index_of(x: T) -> Int?
+
+    /// Returns the sum of the elements, `0` for an empty list.
+    ///
+    /// Only lists of numbers have a sum.
+    ///
+    /// @panics if an integer sum overflows the element type.
+    fn sum() -> T
+
+    /// Returns the sum of the elements, like [List.sum], computed on several threads.
+    ///
+    /// The list is cut into 64 chunks that are summed in parallel, and the chunk sums are
+    /// then added in order. For floats the result can differ from [List.sum] in the last
+    /// bits, because the additions are grouped differently; it does not depend on the
+    /// number of processors.
+    ///
+    /// @panics if an integer sum overflows the element type.
+    fn par_sum() -> T
+
+    /// Returns the smallest element, or `none` if the list is empty.
+    ///
+    /// Elements must be `Int`, `Double`, or `String`. Of several equal smallest elements, the
+    /// first is returned. The result is unspecified if the list contains NaN.
+    fn min() -> T?
+
+    /// Returns the largest element, or `none` if the list is empty.
+    ///
+    /// Elements must be `Int`, `Double`, or `String`. Of several equal largest elements, the
+    /// first is returned. The result is unspecified if the list contains NaN.
+    fn max() -> T?
+
+    /// Returns a new list with `f` applied to each element, in order.
+    fn map[U](f: fn(T) -> U) -> [U]
+
+    /// Returns a new list with `f` applied to each element, like [List.map], computed
+    /// in parallel.
+    ///
+    /// `suraes` currently computes it on the calling thread; the result is the same.
+    fn par_map[U](f: fn(T) -> U) -> [U]
+
+    /// Returns a new list with the elements for which `f` returns `true`, in order.
+    fn filter(f: fn(T) -> Bool) -> [T]
+
+    /// Returns the elements for which `f` returns `true`, like [List.filter], computed in
+    /// parallel.
+    ///
+    /// `suraes` currently computes it on the calling thread; the result is the same.
+    fn par_filter(f: fn(T) -> Bool) -> [T]
+
+    /// Calls `f` on each element, in order.
+    fn for_each(f: fn(T))
+
+    /// Whether `f` returns `true` for at least one element.
+    ///
+    /// Stops at the first match; `false` for an empty list.
+    fn any(f: fn(T) -> Bool) -> Bool
+
+    /// Whether `f` returns `true` for every element.
+    ///
+    /// Stops at the first mismatch; `true` for an empty list.
+    fn all(f: fn(T) -> Bool) -> Bool
+
+    /// Returns the number of elements for which `f` returns `true`.
+    ///
+    /// @param f the condition; without it, every element is counted, like [List.len].
+    fn count(f: fn(T) -> Bool = none) -> Int
+
+    /// Returns the first element for which `f` returns `true`, or `none` if there is none.
+    fn find(f: fn(T) -> Bool) -> T?
+
+    /// Groups the elements by the key `key` returns for each.
+    ///
+    /// The groups appear in the order of their first element, and each group keeps
+    /// the order of the list.
+    ///
+    /// ```suraes
+    /// let words = ["apple", "fig", "avocado", "kiwi"]
+    /// print(words.groupBy { it.count })            // [5: ["apple"], 3: ["fig"], 7: ["avocado"], 4: ["kiwi"]]
+    /// print([1, 2, 3, 4].groupBy { it % 2 == 0 })  // [false: [1, 3], true: [2, 4]]
+    /// ```
+    ///
+    /// @param key returns the group of an element; it must be hashable.
+    fn group_by[K: Hash](key: fn(T) -> K) -> [K: [T]]
+
+    /// Combines the elements from left to right, starting from `init`.
+    ///
+    /// The result is `f(…f(f(init, xs[0]), xs[1])…, xs[n-1])`, or `init` for an empty
+    /// list. Same as [List.fold].
+    ///
+    /// ```suraes
+    /// let xs = [1, 2, 3]
+    /// print(xs.reduce(0) { acc, x -> acc + x * x })  // 14
+    /// ```
+    fn reduce[A](init: A, f: fn(A, T) -> A) -> A
+
+    /// Combines the elements from left to right, starting from `init`; the same as
+    /// [List.reduce].
+    fn fold[A](init: A, f: fn(A, T) -> A) -> A
+
+    /// Combines the elements like [List.reduce], on several threads.
+    ///
+    /// The list is cut into 64 chunks; each is combined from `init`, and the chunk results
+    /// are then combined in order with `f`. So `f` must be associative and `init` its
+    /// identity (`0` for `+`, `1` for `*`), or the result differs from [List.reduce].
+    /// When `A` is not the element type, or the elements are not numbers, it runs on the
+    /// calling thread, from left to right.
+    ///
+    /// ```suraes
+    /// let biggest = xs.parReduce(0) { a, b -> a.max(b) }
+    /// ```
+    fn par_reduce[A](init: A, f: fn(A, T) -> A) -> A
+
+    /// Returns each element paired with its index: `["a", "b"].enumerate()` is
+    /// `[(0, "a"), (1, "b")]`.
+    fn enumerate() -> [(Int, T)]
+
+    /// Pairs the elements of both lists by position.
+    ///
+    /// The result is as long as the shorter list: `[1, 2, 3].zip(["a", "b"])` is
+    /// `[(1, "a"), (2, "b")]`.
+    fn zip[U](other: [U]) -> [(T, U)]
+
+    /// Returns the first `n` elements, written `xs.take(n)`.
+    ///
+    /// The result is the whole list if `n` is at least its length, and empty if `n` is
+    /// zero or negative.
+    fn take_(n: Int) -> [T]
+
+    /// Returns the elements after the first `n`.
+    ///
+    /// The result is empty if `n` is at least the length, and the whole list if `n` is
+    /// zero or negative.
+    fn skip(n: Int) -> [T]
+
+    /// Returns a sorted copy of the list, leaving the list unchanged.
+    ///
+    /// The same rules as for [List.sort] apply.
+    fn sorted() -> [T]
+
+    /// Returns a copy of the list sorted by the key that `key` computes, leaving the list
+    /// unchanged.
+    ///
+    /// The same rules as for [List.sort_by] apply.
+    fn sorted_by[O: Ord](key: fn(T) -> O) -> [T]
+
+    /// Returns a copy of the list in reverse order, leaving the list unchanged.
+    fn reversed() -> [T]
+
+    /// Joins the elements into one string, with `sep` between them.
+    ///
+    /// Elements that are not strings are converted as in `print` and string
+    /// interpolation: `[1, 2, 3].join(", ")` is `"1, 2, 3"`.
+    ///
+    /// @param sep the separator; empty by default.
+    fn join(sep: String = "") -> String
+
+    /// Splits the list into consecutive pieces of `n` elements.
+    ///
+    /// The last piece is shorter if the length is not a multiple of `n`:
+    /// `[1, 2, 3, 4, 5].chunked(2)` is `[[1, 2], [3, 4], [5]]`.
+    ///
+    /// @panics if `n` is zero or negative, with the message `` `chunked` size must be > 0 ``.
+    fn chunked(n: Int) -> [[T]]
+
+    /// Returns every run of `n` consecutive elements, in order.
+    ///
+    /// `[1, 2, 3, 4].windowed(3)` is `[[1, 2, 3], [2, 3, 4]]`. The result is empty if `n`
+    /// is greater than the length.
+    ///
+    /// @panics if `n` is zero or negative, with the message `` `windowed` size must be > 0 ``.
+    fn windowed(n: Int) -> [[T]]
+
+    /// Returns a deep copy of the list: nested lists, maps, and sets are copied too.
+    ///
+    /// An explicit copy is rarely needed, because assigning a list already copies it.
+    fn copy() -> [T]
+
+    /// Returns a deep copy of the list, the same as [List.copy].
+    fn clone() -> [T]
+
+    /// Returns a deep copy of the list, the same as [List.copy].
+    fn to_list() -> [T]
+
+    /// Creates a list of `n` elements equal to `x`.
+    ///
+    /// Each element is its own copy of `x`, so changing one nested list does not change
+    /// the others. The list is empty if `n` is zero or negative.
+    ///
+    /// ```suraes
+    /// var grid = List.filled(2, [0, 0])
+    /// grid[0][1] = 5
+    /// print(grid)  // [[0, 5], [0, 0]]
+    /// ```
+    static fn filled(n: Int, x: T) -> [T]
+}
+
+/// Methods of `Map[K, V]`, written `[K: V]`: a hash map that keeps insertion order.
+///
+/// Iterating a map, and [Map.keys], [Map.values], and [Map.items], go through the entries
+/// in the order in which their keys were first inserted. Lookup and insertion take
+/// constant time on average. Indexing with a missing key, `m[k]`, panics with
+/// `key "x" not found in map (use .get(k) for a safe version)`; [Map.get] returns `none`
+/// instead. Like lists, maps are copied when assigned.
+///
+/// ```suraes
+/// var ages = ["bob": 31, "alice": 27]
+/// ages.insert("carol", 45)
+/// ages.insert("bob", 32)
+/// print(ages.keys())            // ["bob", "alice", "carol"]
+/// print(ages.get("dave") ?? 0)  // 0
+/// for (name, age) in ages {
+///     print("{name}: {age}")
+/// }
+/// ```
+extension Map[K, V] {
+    /// Returns the number of entries.
+    fn len() -> Int
+
+    /// Returns a copy of the map; changing one does not change the other.
+    fn clone() -> [K: V]
+
+    /// Whether the map has no entries.
+    fn is_empty() -> Bool
+
+    /// Returns the value for key `k`, or `none` if the key is absent.
+    fn get(k: K) -> V?
+
+    /// Whether the map has an entry for key `k`; the same as [Map.contains_key].
+    fn contains(k: K) -> Bool
+
+    /// Whether the map has an entry for key `k`.
+    fn contains_key(k: K) -> Bool
+
+    /// Returns the keys, in insertion order.
+    fn keys() -> [K]
+
+    /// Returns the values, in the insertion order of their keys.
+    fn values() -> [V]
+
+    /// Returns the entries as `(key, value)` pairs, in insertion order.
+    fn items() -> [(K, V)]
+
+    /// Sets the value for key `k`.
+    ///
+    /// A new key is added at the end of the order. For an existing key, the value is
+    /// replaced and the key keeps its position.
+    mut fn insert(k: K, take v: V)
+
+    /// Removes the entry for key `k` and returns its value.
+    ///
+    /// The other entries keep their order. Removal takes time proportional to the size of
+    /// the map.
+    ///
+    /// @return the removed value, or `none` if the key was absent.
+    mut fn remove(k: K) -> V?
+
+    /// Removes all entries.
+    mut fn clear()
+}
+
+/// Methods of `Set[T]`: a hash set of distinct values that keeps insertion order.
+///
+/// A set is created from a list with `Set([…])`. Iterating a set goes through the values
+/// in the order in which they were first inserted, and `==` on sets ignores the order.
+///
+/// ```suraes
+/// var seen = Set([3, 1, 3])
+/// print(seen.count, seen.insert(1), seen.insert(5))  // 2 false true
+/// print(seen)                                        // {3, 1, 5}
+/// ```
+extension Set[T] {
+    /// Returns the number of values.
+    fn len() -> Int
+
+    /// Returns a copy of the set; changing one does not change the other.
+    fn clone() -> Set[T]
+
+    /// Whether the set has no values.
+    fn is_empty() -> Bool
+
+    /// Whether `x` is in the set.
+    fn contains(x: T) -> Bool
+
+    /// Adds `x` to the set.
+    ///
+    /// @return `true` if `x` was added, `false` if it was already in the set.
+    mut fn insert(x: T) -> Bool
+
+    /// Removes `x` from the set.
+    ///
+    /// @return `true` if `x` was removed, `false` if it was not in the set.
+    mut fn remove(x: T) -> Bool
+
+    /// Removes all values.
+    mut fn clear()
+}
+
+/// Methods of `Range`, a range of integers: `a..<b` excludes `b`, `a..=b` includes it.
+///
+/// A range is a value of type `Range[Int]`: it can be stored, passed, and printed
+/// (`0..<10`, `1..=6`). `5..` goes up to the largest `Int`, and `..<3` starts at 0.
+/// Besides [Range.len] and [Range.contains], a range has the methods of a list of its
+/// values, such as `sum`, `map`, and `filter`.
+///
+/// ```suraes
+/// let dice = 1..=6
+/// var total = 0
+/// for i in dice {
+///     total += i
+/// }
+/// print(dice, total, (1..=4).map { it * it })  // 1..=6 21 [1, 4, 9, 16]
+/// ```
+extension Range {
+    /// Returns the number of integers in the range; zero if the end is before the start:
+    /// `(0..<10).count == 10`, `(0..=10).count == 11`, `(5..<2).count == 0`.
+    fn len() -> Int
+
+    /// Whether `x` lies in the range: `(0..<10).contains(10)` is `false`,
+    /// `(0..=10).contains(10)` is `true`.
+    fn contains(x: Int) -> Bool
+}
+
+/// Methods of `Option[T]`, written `T?`: a value that may be absent.
+///
+/// A `T?` is either `some(x)` or `none`. Besides these methods, `x ?? d` gives the value
+/// or a default, `x?` returns `none` early from a function, and `if let v = x { … }` runs
+/// code only when there is a value.
+///
+/// ```suraes
+/// let a: Int? = some(3)
+/// let b: Int? = none
+/// print(a.map { it * 2 }, b.unwrapOr(0), b ?? -1)   // some(6) 0 -1
+/// if let x = a {
+///     print(x)  // 3
+/// }
+/// ```
+extension Option[T] {
+    /// Whether the optional holds a value.
+    fn is_some() -> Bool
+
+    /// Whether the optional is `none`.
+    fn is_none() -> Bool
+
+    /// Returns the value.
+    ///
+    /// @panics if the optional is `none`, with the message `` `unwrap()` on none ``.
+    fn unwrap() -> T
+
+    /// Returns the value, or panics with `msg`.
+    ///
+    /// @panics if the optional is `none`, with `msg` as the message.
+    fn expect(msg: String) -> T
+
+    /// Returns the value, or `default` if the optional is `none`.
+    ///
+    /// `default` is evaluated even when there is a value; the `??` operator is the
+    /// shorter form.
+    fn unwrap_or(default: T) -> T
+
+    /// Converts the optional to a [Result]: `some(x)` becomes `ok(x)` and `none` becomes
+    /// `err(e)`.
+    ///
+    /// ```suraes
+    /// let port: Int? = none
+    /// print(port.orErr("no port given"))   // err("no port given")
+    /// ```
+    fn or_err[E](e: E) -> Result[T, E]
+
+    /// Converts the optional to a [Result], the same as [Option.or_err].
+    fn ok_or[E](e: E) -> Result[T, E]
+
+    /// Applies `f` to the value, if there is one.
+    ///
+    /// @return `some(f(x))` for `some(x)`, or `none`; `f` is not called for `none`.
+    fn map[U](f: fn(T) -> U) -> U?
+}
+
+/// Methods of `Result[T, E]`: the value of an operation that can fail.
+///
+/// A `Result` is either `ok(value)` or `err(error)`; `E` is [Error] unless written
+/// otherwise. Inside a function that returns a `Result`, `r?` gives the value or returns
+/// the error early. A `Result` must be used: ignoring one is a compile error.
+///
+/// ```suraes
+/// let r = "42".parseInt()
+/// print(r.isOk(), r.unwrapOr(0))    // true 42
+/// let bad = "x".parseInt().context("reading the count")
+/// match bad {
+///     ok(n) => print(n),
+///     err(e) => print(e.message()),  // reading the count: "x" is not an integer
+/// }
+/// ```
+extension Result[T, E] {
+    /// Whether the result is `ok`.
+    fn is_ok() -> Bool
+
+    /// Whether the result is `err`.
+    fn is_err() -> Bool
+
+    /// Returns the value.
+    ///
+    /// @panics if the result is `err(e)`, with the message `` `unwrap()` on err: <e> ``.
+    fn unwrap() -> T
+
+    /// Returns the value, or panics with `msg` and the error.
+    ///
+    /// @panics if the result is `err(e)`, with the message `<msg>: <e>`.
+    fn expect(msg: String) -> T
+
+    /// Returns the value, or `default` if the result is `err`.
+    ///
+    /// `default` is evaluated even when the result is `ok`.
+    fn unwrap_or(default: T) -> T
+
+    /// Returns the value as an optional, discarding any error.
+    ///
+    /// @return `some(x)` for `ok(x)`, or `none` for `err`.
+    fn ok() -> T?
+
+    /// Returns the error as an optional.
+    ///
+    /// @return `some(e)` for `err(e)`, or `none` for `ok`.
+    fn err() -> E?
+
+    /// Applies `f` to the value of an `ok` result; an `err` is passed through unchanged.
+    fn map[U](f: fn(T) -> U) -> Result[U, E]
+
+    /// Applies `f` to the error of an `err` result; an `ok` is passed through unchanged.
+    ///
+    /// ```suraes
+    /// let r: Result[Int, String] = err("boom")
+    /// print(r.mapErr { it.count })   // err(4)
+    /// ```
+    fn map_err[F](f: fn(E) -> F) -> Result[T, F]
+
+    /// Replaces the error of an `err` result with `e`; an `ok` is passed through unchanged.
+    fn or_err[F](e: F) -> Result[T, F]
+
+    /// Adds context to the error of an `err` result.
+    ///
+    /// The new error's message is `<msg>: <original message>`, so context added at
+    /// several levels reads from the outermost to the innermost cause. An `ok` is passed
+    /// through unchanged.
+    ///
+    /// ```suraes
+    /// let r = "x".parseInt().context("parsing the count")
+    /// print(r)  // err(Error("parsing the count: \"x\" is not an integer"))
+    /// ```
+    fn context(msg: String) -> Result[T, Error]
+}
+
+/// Methods of `Error`, the type of any error: the default `E` in `Result[T, E]`.
+///
+/// Any type that implements the `Error` trait converts to `Error` automatically when `?`
+/// propagates it. `print` shows an error as its message.
+///
+/// ```suraes
+/// let e = Error.msg("age must not be negative")
+/// print(e.message())  // age must not be negative
+/// let r: Result[Int, Error] = err(e)
+/// print(r.isErr())    // true
+/// ```
+extension Error {
+    /// Returns the error message.
+    fn message() -> String
+
+    /// Creates an error with the message `m`.
+    ///
+    /// `m` may be any value; it is converted to text as in `print`, so `Error.msg(42)` has
+    /// the message `"42"`.
+    static fn msg[T](m: T) -> Error
+}
+
+/// Methods of `Task[T]`, a task started with `spawn` that produces a `T`.
+///
+/// `spawn` is allowed only inside a `scope` block, and every task started in a scope has
+/// finished when the block ends. `suraes` runs each task on its own OS thread.
+///
+/// ```suraes
+/// let total = scope {
+///     let a = spawn 3 * 3
+///     let b = spawn 4 * 4
+///     a.join() + b.join()
+/// }
+/// print(total)  // 25
+/// ```
+extension Task[T] {
+    /// Waits for the task to finish and returns its result.
+    ///
+    /// A task may be joined more than once; each call returns the same result.
+    ///
+    /// @panics if the task panicked: the panic propagates to the joining task, with the
+    ///   message `a task panicked: <message>`. The end of a `scope` joins its tasks the
+    ///   same way.
+    fn join() -> T
+
+    /// Waits for the task to finish and returns its result, or the task's panic as `err`.
+    ///
+    /// A panic in a task unwinds that task only (running its `defer` blocks), so the
+    /// joining task can recover from it. Once handled here, the panic is not propagated
+    /// again at the end of the `scope`.
+    ///
+    /// ```suraes
+    /// scope {
+    ///     let t = spawn {
+    ///         panic("boom")
+    ///     }
+    ///     match t.joinResult() {
+    ///         ok(_) => print("done"),
+    ///         err(e) => print("task failed: {e}"),  // task failed: boom
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// @return the result, or `err` with the panic message.
+    fn join_result() -> Result[T, Error]
+}
+
+/// Methods of `Mutex[T]`, a value that several tasks can share and change safely.
+///
+/// A mutex is created with `Mutex(value)`. The value is reached only through
+/// [Mutex.with] and [Mutex.get], which lock the mutex for the duration of the call, so a
+/// lock can never be left held by mistake.
+///
+/// ```suraes
+/// let counter = Mutex(0)
+/// scope {
+///     for _ in 0..<4 {
+///         spawn counter.with { inout n -> n += 1 }
+///     }
+/// }
+/// print(counter.get())  // 4
+/// ```
+extension Mutex[T] {
+    /// Locks the mutex, calls `f` with the protected value, and unlocks it.
+    ///
+    /// Declare the parameter `inout` to change the value: `m.with(|inout v| { v += 1 })`.
+    /// The result of `f` is copied, so it never shares memory with the protected value.
+    /// `suraes` requires `f` to be a closure literal.
+    ///
+    /// @return the result of `f`.
+    fn with[R](f: fn(T) -> R) -> R
+
+    /// Returns a copy of the protected value, taken while the mutex is locked.
+    fn get() -> T
+}
+
+/// Methods of `Atomic[T]`, an `Int` or `Bool` that several tasks can read and change
+/// without a data race.
+///
+/// An atomic is created with `Atomic(value)` or `Atomic[Int](0)`. Every operation is
+/// indivisible: no other task sees it half done. For other values, or for changes that
+/// involve more than one operation, use a [Mutex].
+///
+/// ```suraes
+/// let hits = Atomic(0)
+/// scope {
+///     for _ in 0..<4 {
+///         spawn hits.add(1)
+///     }
+/// }
+/// print(hits.load())  // 4
+/// ```
+extension Atomic[T] {
+    /// Adds `n` to the value. Only for `Atomic[Int]`.
+    ///
+    /// @return the value before the addition.
+    fn add(n: T) -> T
+
+    /// Returns the current value.
+    fn load() -> T
+
+    /// Replaces the value with `v`.
+    fn store(v: T)
+
+    /// Replaces the value with `new` if it is `current`.
+    ///
+    /// @return whether the value was replaced.
+    fn compare_swap(current: T, new: T) -> Bool
+}
+
+/// Methods of `RwLock[T]`, a value that many tasks can read at the same time, and one
+/// task at a time can change.
+///
+/// A lock is created with `RwLock(value)`. As with [Mutex], the value is reached only
+/// inside a closure, so a lock can never be left held. Readers wait while a writer holds
+/// the lock or is waiting for it, so writers are not starved.
+///
+/// ```suraes
+/// let config = RwLock(["mode": "fast"])
+/// scope {
+///     spawn print(config.read { c -> c["mode"] })
+///     spawn config.write { inout c -> c["mode"] = "safe" }
+/// }
+/// ```
+extension RwLock[T] {
+    /// Calls `f` with the value while holding the lock for reading; other readers may
+    /// run at the same time. `suraes` requires `f` to be a closure literal.
+    ///
+    /// @return the result of `f`, copied.
+    fn read[R](f: fn(T) -> R) -> R
+
+    /// Calls `f` with the value while holding the lock for writing, alone. Declare the
+    /// parameter `inout` to change the value: `l.write(|inout v| { v += 1 })`.
+    /// `suraes` requires `f` to be a closure literal.
+    ///
+    /// @return the result of `f`, copied.
+    fn write[R](f: fn(T) -> R) -> R
+
+    /// Returns a copy of the value, taken while holding the lock for reading.
+    fn get() -> T
+}
+
+/// `std.task`: tasks that are not tied to a `scope`.
+///
+/// ```suraes
+/// import std.task
+///
+/// fn main() {
+///     let t = task.spawnDetached { 6 * 7 }
+///     print(t.join())  // 42
+/// }
+/// ```
+extension std.task {
+    /// Starts `f` on a new thread that is not tied to a `scope`: the caller may return
+    /// before the task ends, and nothing waits for it unless it is joined.
+    ///
+    /// `f` copies the variables it uses when it is created, so they must be `Send`. When
+    /// `main` returns, the program ends without waiting for detached tasks. A panic in a
+    /// detached task is reported by [Task.join] and [Task.join_result]; if the task is
+    /// never joined, it is lost.
+    ///
+    /// @return the task, to join if its result is needed.
+    fn spawn_detached[T](take f: fn() -> T) -> Task[T]
+
+    /// Stops the current task if it was cancelled: when a task in a `scope` panics, the
+    /// other tasks of that scope are cancelled, and stop at their next `check_cancel()`
+    /// or `time.sleep(…)`. Stopping unwinds the task like a panic, running its `defer`
+    /// blocks; the `scope` then propagates the first panic. Outside a task it does
+    /// nothing.
+    ///
+    /// ```suraes
+    /// scope {
+    ///     spawn {
+    ///         for chunk in work {
+    ///             task.checkCancel()
+    ///             process(chunk)
+    ///         }
+    ///     }
+    ///     spawn panic("bad input")
+    /// }
+    /// ```
+    fn check_cancel()
+}
+
+/// Methods of `Channel[T]`, a first-in, first-out queue for passing values between tasks.
+///
+/// `Channel[T]()` creates an unbounded channel and `Channel[T](capacity=n)` one that holds
+/// at most `n` values. A `for v in ch` loop receives values until the channel is closed
+/// and empty.
+///
+/// ```suraes
+/// let ch = Channel[Int](capacity=2)
+/// scope {
+///     spawn {
+///         for i in 0..<5 {
+///             ch.send(i)
+///         }
+///         ch.close()
+///     }
+///     var sum = 0
+///     for v in ch {
+///         sum += v
+///     }
+///     print(sum)  // 10
+/// }
+/// ```
+extension Channel[T] {
+    /// Sends `x` to the channel, waiting while a bounded channel is full.
+    ///
+    /// @panics if the channel is closed ([Channel.close]), also when the channel is
+    ///   closed while this call is waiting.
+    fn send(x: T)
+
+    /// Closes the channel.
+    ///
+    /// Receivers still get the values already sent; after that, [Channel.receive] returns
+    /// `none` and `for` loops over the channel end. Closing a closed channel does nothing.
+    fn close()
+
+    /// Receives the next value, waiting until one is available.
+    ///
+    /// @return the value, or `none` once the channel is closed and empty.
+    fn receive() -> T?
+}
+
+/// File system access: reading and writing files and directories.
+///
+/// Paths are strings, relative to the current directory unless absolute. Failures are
+/// returned as `err` with the message `<path>: <reason> (os error N)`, for example
+/// `data.txt: No such file or directory (os error 2)`. A path containing a NUL byte is an
+/// error too.
+///
+/// ```suraes
+/// import std.fs
+///
+/// fn main() -> Result[(), Error] {
+///     fs.mkdir("out/logs")?
+///     fs.writeText("out/logs/run.txt", "loss 0.25\n")?
+///     let text = fs.readText("out/logs/run.txt")?
+///     print(text.trim())              // loss 0.25
+///     print(fs.listDir("out/logs")?)   // ["run.txt"]
+///     fs.remove("out/logs/run.txt")?
+///     print(fs.exists("out/logs/run.txt"))  // false
+///     ok(())
+/// }
+/// ```
+extension std.fs {
+    /// Reads a whole file as text.
+    ///
+    /// @return the contents, or `err` if the file cannot be read or is not valid UTF-8
+    ///   (`<path>: stream did not contain valid UTF-8`).
+    fn read_text(path: String) -> Result[String, Error]
+
+    /// Writes `text` to a file, creating it or replacing its contents.
+    ///
+    /// The parent directory must exist. A new file gets permissions `0666`, reduced by the
+    /// process umask.
+    fn write_text(path: String, text: String) -> Result[(), Error]
+
+    /// Writes bytes to a file, creating it or replacing its contents.
+    ///
+    /// The same rules as for [std.fs.write_text] apply.
+    fn write_bytes(path: String, data: [UInt8]) -> Result[(), Error]
+
+    /// Whether a file or directory exists at `path`.
+    ///
+    /// Returns `false` also when the path cannot be checked, for example when it contains
+    /// a NUL byte.
+    fn exists(path: String) -> Bool
+
+    /// Deletes a file.
+    ///
+    /// Directories cannot be removed with this function; removing one is an error.
+    fn remove(path: String) -> Result[(), Error]
+
+    /// Returns the names of the entries in a directory.
+    ///
+    /// The names do not include the directory path, and `.` and `..` are left out. They
+    /// are sorted by byte value, so the result does not depend on the file system.
+    ///
+    /// @return the sorted names, or `err` if `path` is not a readable directory.
+    fn list_dir(path: String) -> Result[[String], Error]
+
+    /// Creates a directory, together with any missing parent directories.
+    ///
+    /// It is not an error if the directory already exists.
+    ///
+    /// @return `ok(())`, or `err` if a directory cannot be created or the path exists as
+    ///   a file.
+    fn mkdir(path: String) -> Result[(), Error]
+}
+
+/// The process environment: command-line arguments and environment variables.
+///
+/// ```suraes
+/// import std.env
+///
+/// fn main() {
+///     let args = env.args()
+///     let user = env.var("USER") ?? "unknown"
+///     print("{args.count - 1} arguments, run by {user}")
+/// }
+/// ```
+extension std.env {
+    /// Returns the command-line arguments.
+    ///
+    /// The first element is the path of the running program, followed by the arguments.
+    /// With `suraes run file.sur -- a b`, the arguments are `a` and `b`.
+    fn args() -> [String]
+
+    /// Returns the value of the environment variable `name`, written `env.var(name)`.
+    ///
+    /// @return the value, or `none` if the variable is not set, its value is not valid
+    ///   UTF-8, or `name` contains a NUL byte.
+    fn var_(name: String) -> String?
+}
+
+/// Standard input and output.
+///
+/// Output from `print` and [std.io.write] is buffered; the buffer is flushed when the
+/// program ends, before reading from stdin, and by [std.io.flush].
+///
+/// ```suraes
+/// import std.io
+///
+/// fn main() {
+///     io.write("name? ")
+///     io.flush()
+///     let name = io.readLine() ?? ""
+///     print("hello, {name}")
+/// }
+/// ```
+extension std.io {
+    /// Reads one line from stdin.
+    ///
+    /// The line is returned without its `\n`; a `\r` before it is kept. A last line
+    /// without `\n` is returned as well.
+    ///
+    /// @return the line, or `none` at the end of input or if the line is not valid UTF-8.
+    fn read_line() -> String?
+
+    /// Reads exactly `n` bytes from stdin.
+    ///
+    /// The bytes are consumed even if the read fails.
+    ///
+    /// @return the text, or `none` if `n` is negative, the input ends before `n` bytes, or
+    ///   the bytes are not valid UTF-8 (for example when `n` ends in the middle of a
+    ///   character).
+    fn read(n: Int) -> String?
+
+    /// Writes `s` to stdout, like `print` without the newline.
+    fn write(s: String)
+
+    /// Flushes buffered output to stdout, for example after a prompt written with
+    /// [std.io.write].
+    fn flush()
+}
+
+/// Running other programs.
+///
+/// ```suraes
+/// import std.process
+///
+/// fn main() -> Result[(), Error] {
+///     let code = process.run("sh", ["-c", "exit 3"])?
+///     print(code)  // 3
+///     ok(())
+/// }
+/// ```
+extension std.process {
+    /// Runs a program and waits for it to finish.
+    ///
+    /// A `cmd` without `/` is looked up in the directories of `PATH`. The program shares
+    /// stdin, stdout, and stderr with this process; buffered output is flushed before it
+    /// starts. The arguments are passed as they are, without a shell.
+    ///
+    /// @param cmd the program name or path.
+    /// @param args the arguments, not including the program name.
+    /// @return the exit code (also when it is not zero), or `err` if the program cannot be
+    ///   started (`` cannot run `cmd`: … ``) or was killed by a signal
+    ///   (`` `cmd` was terminated by signal 9 ``).
+    fn run(cmd: String, args: [String]) -> Result[Int, Error]
+
+    /// Ends the program immediately with exit code `code`.
+    ///
+    /// Buffered standard output is flushed first. `defer` blocks do not run, and other
+    /// tasks are stopped. Use it when the exit code matters, for example in a command-line
+    /// tool; returning `err` from `main` exits with code 1.
+    ///
+    /// ```suraes
+    /// import std.process
+    ///
+    /// fn main() {
+    ///     print("done")
+    ///     process.exit(3)
+    /// }
+    /// ```
+    ///
+    /// @param code the exit code; only the lowest 8 bits are seen by the parent process.
+    fn exit(code: Int) -> Never
+}
+
+/// Mathematical functions on `Double`, plus the constants `PI`, `E`, `INF`, and `NAN`.
+///
+/// The same functions are available as methods, for example `x.sqrt()`.
+///
+/// ```suraes
+/// import std.math
+///
+/// fn main() {
+///     print(math.sqrt(2.0), math.cos(math.PI))  // 1.4142135623730951 -1.0
+/// }
+/// ```
+extension std.math {
+    /// Returns the square root of `x`; the square root of a negative number is NaN.
+    fn sqrt(x: Double) -> Double
+
+    /// Returns *e* raised to the power `x`.
+    fn exp(x: Double) -> Double
+
+    /// Returns the natural logarithm of `x`.
+    ///
+    /// `log(0.0)` is negative infinity, and the logarithm of a negative number is NaN.
+    fn log(x: Double) -> Double
+
+    /// Returns the sine of `x` (in radians).
+    fn sin(x: Double) -> Double
+
+    /// Returns the cosine of `x` (in radians).
+    fn cos(x: Double) -> Double
+}
+
+/// Clock time and sleeping.
+///
+/// ```suraes
+/// import std.time
+///
+/// fn main() {
+///     let start = time.now()
+///     time.sleep(0.1)
+///     print(time.now() - start >= 0.1)  // true
+/// }
+/// ```
+extension std.time {
+    /// Returns the current wall-clock time, in seconds since 1970-01-01 00:00 UTC.
+    ///
+    /// The fraction has nanosecond resolution. Because the clock can be adjusted, the
+    /// difference between two calls can be negative.
+    fn now() -> Double
+
+    /// Pauses the current task for `seconds`.
+    ///
+    /// Buffered output is flushed first. A zero or negative duration returns immediately.
+    fn sleep(seconds: Double)
+}

@@ -1,0 +1,39 @@
+// Memory model: value semantics + CoW, inout with &, take. No lifetimes.
+
+fn addBias(inout xs: [Double], b: Double) {
+    for i in 0..<xs.count { xs[i] += b }
+}
+
+fn normalized(xs: [Double]) -> [Double] {   // borrowed read-only: no copy
+    let m = xs.max() ?? 1.0
+    [x / m for x in xs]
+}
+
+fn consume(take data: [Double]) -> Int = data.count
+
+class Counter {                             // class = shared reference (rarely needed)
+    n: Int = 0
+    fn inc() { n += 1 }
+}
+
+fn main() {
+    var a = [1.0, 2.0, 3.0]
+    var b = a                   // a LOGICAL copy; the buffer is shared until someone modifies it (CoW)
+    b.push(4.0)                 // b now has its own buffer; a is unchanged
+    print("a={a} b={b}")        // a=[1.0, 2.0, 3.0] b=[1.0, 2.0, 3.0, 4.0]
+
+    addBias(&a, 10.0)          // `&` at the call site: makes it clear that `a` may change
+    print(a)                   // [11.0, 12.0, 13.0]
+    print(normalized(a))
+
+    print(consume(b))           // last use of b → moved, no copy
+
+    let c1 = Counter()
+    let c2 = c1                 // class: c1 and c2 point to the SAME object
+    c2.inc()
+    print(c1.n)                 // 1
+
+    // swap(&a, &a)             // ERROR: `a` is accessed as inout twice at the same time
+    // struct View { data: &[float] }
+    //                          // ERROR: references cannot be stored; store a (cheap) copy or an index
+}

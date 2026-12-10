@@ -1,0 +1,236 @@
+//! Command-line arguments, declared as a struct.
+//!
+//! ```
+//! import std.args
+//!
+//! /// Trains a small model.
+//! @derive(Args)
+//! struct Opts {
+//!     /// The training data (CSV).
+//!     data: String
+//!     /// Number of passes over the data.
+//!     epochs: Int = 10
+//!     /// The learning rate.
+//!     lr: Double?
+//!     /// Print the loss after every epoch.
+//!     verbose: Bool = false
+//!     /// More input files.
+//!     files: [String] = []
+//! }
+//!
+//! fn main() {
+//!     let opts = Opts.parseArgs()
+//!     print(opts.data, opts.epochs, opts.lr, opts.verbose, opts.files)
+//! }
+//! ```
+//!
+//! `@derive(Args)` gives the struct `parse_args()`, `from_args(argv)`, and
+//! `usage()`. Every field is an option named after it, with `_` written as `-`
+//! (`--data file.csv` or `--data=file.csv`):
+//!
+//! - a field without a default value, and not optional, is a required option;
+//! - a `Bool` field is a switch (`--verbose`), `false` unless given;
+//! - a `[String]` field receives the positional arguments (at most one such field);
+//! - other fields are optional and keep their default value, or `none`.
+//!
+//! `--help` (or `-h`) prints the usage, built from the doc comments; `--` ends the
+//! options. Fields may be numbers, `Bool`, `Char`, `String`, or optionals of them.
+
+import std.env
+import std.process
+
+/// One option, as `@derive(Args)` describes it.
+pub struct Spec {
+    /// The field name.
+    pub name: String
+    /// The option as written: `--learning-rate`.
+    pub flag: String
+    /// `value` (takes a value), `switch` (a `Bool`), or `list` (the positional arguments).
+    pub kind: String
+    /// The type name shown in the usage.
+    pub ty: String
+    /// Whether the option must be given.
+    pub required: Bool
+    /// The doc comment of the field.
+    pub doc: String
+    /// The default value as written in the source, if any.
+    pub default: String
+}
+
+/// A scanned command line.
+pub struct Parsed {
+    /// The values of the `value` options given, by field name.
+    pub values: [String: String] = [:]
+    /// The switches given, by field name.
+    pub switches: Set[String] = Set([])
+    /// The positional arguments.
+    pub rest: [String] = []
+}
+
+/// The program's arguments, without the program name.
+pub fn argv() -> [String] {
+    let a = env.args()
+    if a.isEmpty { [] } else { a[1:] }
+}
+
+/// Whether `-h` or `--help` comes before any `--`.
+pub fn wants_help(argv: [String]) -> Bool {
+    for a in argv {
+        if a == "--" {
+            return false
+        }
+        if a == "-h" or a == "--help" {
+            return true
+        }
+    }
+    false
+}
+
+/// Sorts `argv` into option values, switches, and positional arguments.
+///
+/// @return an error for an unknown option, an option without its value, a value
+/// for a switch, a positional argument when no field takes them, or a missing
+/// required option.
+pub fn scan(argv: [String], specs: [Spec]) -> Result[Parsed, Error] {
+    var p = Parsed()
+    let takes_rest = specs.any { s -> s.kind == "list" }
+    var i = 0
+    var only_positional = false
+    while i < argv.count {
+        let a = argv[i]
+        i += 1
+        if only_positional or not a.startsWith("--") or a == "--" {
+            if a == "--" and not only_positional {
+                only_positional = true
+                continue
+            }
+            if not takes_rest {
+                return err(Error.msg("unexpected argument `{a}`"))
+            }
+            p.rest.push(a)
+            continue
+        }
+        var flag = a
+        var value: String? = none
+        if let some(k) = a.find("=") {
+            flag = a[:k]
+            value = some(a[k + 1:])
+        }
+        let spec = match specs.find({ s -> s.kind != "list" and s.flag == flag }) {
+            some(s) => s,
+            none => return err(Error.msg("unknown option `{flag}`")),
+        }
+        if spec.kind == "switch" {
+            if value != none {
+                return err(Error.msg("option `{flag}` does not take a value"))
+            }
+            p.switches.insert(spec.name)
+            continue
+        }
+        if value == none {
+            if i >= argv.count {
+                return err(Error.msg("option `{flag}` needs a value"))
+            }
+            value = some(argv[i])
+            i += 1
+        }
+        p.values[spec.name] = value ?? ""
+    }
+    for s in specs {
+        if s.required and not p.values.containsKey(s.name) {
+            return err(Error.msg("missing option `{s.flag}`"))
+        }
+    }
+    ok(p)
+}
+
+/// The value of `flag` as an `Int`.
+pub fn to_int(v: String, flag: String) -> Result[Int, Error] {
+    match v.trim().parseInt() {
+        ok(x) => ok(x),
+        err(_) => err(Error.msg("option `{flag}`: `{v}` is not an integer")),
+    }
+}
+
+/// The value of `flag` as a `Double`.
+pub fn to_float(v: String, flag: String) -> Result[Double, Error] {
+    match v.trim().parseFloat() {
+        ok(x) => ok(x),
+        err(_) => err(Error.msg("option `{flag}`: `{v}` is not a number")),
+    }
+}
+
+/// The value of `flag` as a `Bool`: `true` or `false`.
+pub fn to_bool(v: String, flag: String) -> Result[Bool, Error] {
+    match v.trim().lower() {
+        "true" => ok(true),
+        "false" => ok(false),
+        _ => err(Error.msg("option `{flag}`: `{v}` is not `true` or `false`")),
+    }
+}
+
+/// The value of `flag` as a `Char`: exactly one character.
+pub fn to_char(v: String, flag: String) -> Result[Char, Error] {
+    let cs = v.chars()
+    if cs.count != 1 {
+        return err(Error.msg("option `{flag}`: `{v}` is not one character"))
+    }
+    ok(cs[0])
+}
+
+/// The program name for the usage: the last part of its path.
+fn program() -> String {
+    let a = env.args()
+    if a.isEmpty {
+        return "program"
+    }
+    let parts = a[0].split("/")
+    parts[parts.count - 1]
+}
+
+/// The usage text: `about`, the command line, and one line per option.
+pub fn usage(about: String, specs: [Spec]) -> String {
+    var line = "usage: {program()}"
+    var rows: [(String, String)] = []
+    for s in specs {
+        if s.kind == "list" {
+            continue
+        }
+        let left = if s.kind == "switch" { s.flag } else { "{s.flag} <{s.ty}>" }
+        line += if s.required { " {left}" } else { " [{left}]" }
+        var doc = s.doc
+        if not s.default.isEmpty {
+            doc += if doc.isEmpty { "(default: {s.default})" } else { " (default: {s.default})" }
+        }
+        rows.push((left, doc))
+    }
+    for s in specs {
+        if s.kind == "list" {
+            line += " [{s.name}...]"
+        }
+    }
+    rows.push(("-h, --help", "Print this help."))
+    var width = 0
+    for (l, _) in rows {
+        width = width.max(l.count)
+    }
+    var out = if about.isEmpty { "" } else { "{about}\n\n" }
+    out += "{line}\n\noptions:\n"
+    for (l, d) in rows {
+        let pad = " ".repeat(width - l.count + 2)
+        out += "  {l}{pad}{d}".trimEnd() + "\n"
+    }
+    out
+}
+
+/// Prints `usage` and exits with code 0 (for `--help`).
+pub fn help(usage: String) -> Never {
+    print(usage.trimEnd())
+    process.exit(0)
+}
+
+/// Prints the error `e` and `usage`, and exits with code 2.
+pub fn fail(e: Error, usage: String) -> Never {
+    print("error: {e.message()}\n\n{usage.trimEnd()}")
+    process.exit(2)
+}

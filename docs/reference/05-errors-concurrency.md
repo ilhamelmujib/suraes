@@ -1,0 +1,164 @@
+# 05 — Errors and Concurrency
+
+## Part A: Errors
+
+suraes distinguishes two kinds of failure:
+
+| Kind | Examples | Mechanism |
+|---|---|---|
+| **Expected**: a normal part of the program | Missing file, invalid input, dropped network connection | `Result[T, E]` or `T?`. Must be handled |
+| **Bugs**: should never happen | Out-of-bounds index, overflow, `unwrap()` on `none`, failed assertion | **panic** |
+
+**There are no exceptions.** Whether a function can fail is always visible from its return type.
+
+### A.1 `Result` and the `?` operator
+
+```suraes
+fn readConfig(path: String) -> Result[Config, Error] {
+    let text = fs.readText(path)?         // on err → return err from this function immediately
+    let cfg = parse(text)?
+    ok(cfg)
+}
+```
+
+- `expr?` on a `Result[T, E]`: if `ok(v)` → the result is `v`. If `err(e)` → the function immediately executes `return err(e)`. If needed, `e` is converted to the function's error type through the `Into` trait.
+- `expr?` on a `T?` (in a function returning an optional): if `none` → `return none`.
+- Using `?` on a `Result` in a function that does not return a `Result` is a **compile error**, with a suggestion to change the return type.
+- **`Result` values must be used.** Ignoring one is a compile error. Use `let _ = f()` to discard it deliberately.
+
+### A.2 The `Error` trait and the `Error` type
+
+```suraes
+trait Error: Debug + Send {                // Display derived automatically from message()
+    fn message() -> String
+    fn cause() -> Error? = none
+}
+```
+
+- **`Error` as a type** (without `dyn`) means "any error", boxed on the heap like `anyhow` in Rust. Any error type that satisfies the `Error` trait is converted to this type automatically by `?`.
+- `Result[T]` = `Result[T, Error]`.
+- Libraries should use specific error types (enums). Applications usually only need `Error`.
+- Creating an error quickly: `err(Error.msg("age must not be negative"))`.
+- Adding context: `fs.readText(p).context("reading configuration {p}")?`.
+
+### A.3 Converting between `T?` and `Result`
+
+| From | To | How |
+|---|---|---|
+| `T?` | `Result[T, E]` | `x.orErr(e)` |
+| `Result[T, E]` | `T?` | `r.ok()` |
+| `Result[T, E]` | `Result[T, E2]` | `r.mapErr { e -> … }` or `r.orErr(e2)` |
+
+### A.4 Panics
+
+- `panic("message")` stops the **current task** and prints the message together with a stack trace.
+- A panic in `main` (or in a task joined by main) terminates the program with exit code 101.
+- `defer` and `drop` still run during a panic (unwinding).
+- Panics **cannot be caught** in ordinary code. The exception is `task.joinResult()`, which returns a child task's panic as `err(Panic)` (§B.2). This rule prevents panics from being abused as exceptions.
+- `assert(cond, "message")` → panics if false. `debugAssert(…)` is active only in debug builds.
+
+## Part B: Concurrency
+
+**Principles:**
+1. **No data races.** Guaranteed by the compiler, not merely by convention.
+2. **No "function coloring"** (`async`/`await`). Every function can be called from any task.
+3. **Structured.** A child task cannot outlive the scope that created it, unless it is explicitly detached.
+
+### B.1 Execution model
+
+- A **task** runs on its own OS thread: `spawn` starts a thread, and `join()` (or the end of its `scope`) waits for it. Thousands of tasks are fine; for many small pieces of work, use `par for` or `parMap`, which split the work over as many threads as there are CPU cores.
+- **Blocking** calls (file and network I/O, a channel `recv()`) block only the task's own thread, so the other tasks keep running. I/O code is written in the ordinary (synchronous) style, without `await`.
+- A call into C or Python runs on the thread of the task that makes it.
+- **(planned after 0.1)** Lightweight tasks scheduled over a few OS threads (M:N, like Go), with non-blocking I/O underneath, so that 100,000 tasks are cheap. Programs will not need to change.
+
+### B.2 `spawn` and `scope`
+
+```suraes
+let sizes = scope {
+    let a = spawn fetchLen(urlA)          // Task[Result[Int]]
+    let b = spawn fetchLen(urlB)
+    [a.join(), b.join()]
+}                                         // ← every task in this scope is GUARANTEED to have finished here
+```
+
+- `spawn expr` / `spawn { … }` creates a task and returns a `Task[T]`. **`spawn` is valid only inside a `scope` block.** Elsewhere it is a compile error, with a suggestion to use `scope`.
+- `task.join()` waits for the result:
+  - if the child task panicked, `join()` propagates that panic;
+  - `task.joinResult()` returns a `Result[T, Error]` (the panic message as the error) if you want to handle the panic.
+- **Inside a `scope`**, tasks may **borrow** outer variables read-only without copying, because the scope guarantees that the tasks finish before those variables go away.
+- **Outside a `scope`**, `task.spawnDetached { … }` starts a task that may outlive its creator. Its closure **copies** the variables it captures, and their types must be `Send`. Nothing waits for a detached task unless it is joined; when `main` returns, the program ends.
+- A task may not use a variable from outside whose type is not `Send`, such as a `py.Object`; this is a compile error.
+- If a task in a `scope` panics, the other tasks of the scope are **cancelled**, and the panic is propagated to the owner of the scope when all of them have ended (or to the task that joins it, with `join()`).
+- Cancellation is cooperative: a cancelled task stops at `time.sleep(…)` or when it calls `task.checkCancel()`, unwinding like a panic (its `defer` blocks run). Tasks in a scope nested inside a cancelled task are cancelled too. **(planned after 0.1)** Stopping at I/O points as well.
+
+### B.3 `Send` and `Sync`
+
+| Trait | Meaning | Implemented by |
+|---|---|---|
+| `Send` | The value may be moved to another task | **All value types** (structs, enums, lists, tensors, …) automatically. Classes only if `Sync` |
+| `Sync` | The object may be **shared** by several tasks | `Mutex[T]`, `RwLock[T]`, `Atomic[T]`, `Channel[T]`, classes whose fields are all immutable or `Sync` |
+
+Because value types are always (logically) copied when they move between tasks, **two tasks can never modify the same data** except through a `Sync` type. This is the source of the data-race-freedom guarantee.
+
+### B.4 Data parallelism: `par for` and `parMap`
+
+```suraes
+var out = List.filled(n, 0.0)
+par for i in 0..<n {
+    out[i] = heavy(xs[i])          // OK: each iteration writes to its own index
+}
+
+var total = 0.0
+par for i in 0..<n {
+    total += xs[i]                 // ERROR: `total` is modified by many parallel iterations.
+}                                  //        Use xs.parSum() or .parMap(…).reduce(…)
+```
+
+Rules for the body of a `par for`:
+- Outer variables may be **read**.
+- Outer variables may be **written** only in the form `v[i] = …` or `v[i] op= …`, where `i` is the loop variable itself, unmodified. This proves that the written indices do not overlap.
+
+Functional alternatives: `xs.parMap(f)`, `xs.parFilter(f)`, `xs.parSum()`, `xs.parReduce(init, f)`. `parReduce` needs an associative `f` with `init` as its identity (`0` for `+`); it runs in parallel when the result has the element type and the elements are numbers.
+
+Tensor operations (`@`, `+`, `.sum()`, …) are **already parallel automatically** on CPU/GPU, so they do not need `par for`.
+
+### B.5 Channels and shared state
+
+```suraes
+let ch = Channel[Int](capacity=16)
+scope {
+    spawn {
+        for i in 0..<5 { ch.send(i) }
+        ch.close()
+    }
+    for v in ch { print(v) }       // iteration stops when the channel is closed and empty
+}
+
+let cache = Mutex[[String: Float]]([:])  // a Mutex containing a map
+cache.with { inout m -> m["a"] = 1.0 }  // exclusive access inside the closure; the lock is released automatically
+
+let hits = Atomic(0)
+let config = RwLock(["mode": "fast"])
+let mode = config.read { c -> c["mode"] }   // many readers at once
+config.write { inout c -> c["mode"] = "safe" }  // one writer, alone
+```
+
+- `Mutex[T]`: the data can be accessed only through `.with { inout v -> … }`. A lock **cannot be left held by mistake**, because there is no guard object that could leak.
+- `Atomic[Int]`, `Atomic[Bool]`: `.add(1)` (returns the previous value), `.load()`, `.store(v)`, `.compareSwap(current, new)` (whether it replaced the value).
+- `RwLock[T]`: `.read { v -> … }` for many readers at once, `.write { inout v -> … }` for one writer, and `.get()`. Waiting writers go before new readers.
+- `select` waits on several channels at once:
+
+  ```suraes
+  loop {
+      select {
+          j = jobs.recv() => match j {
+              some(job) => run(job),
+              none => break,           // every channel is closed and empty
+          },
+          c = control.recv() => apply(c),
+          else => idle(),              // optional: run this instead of waiting
+      }
+  }
+  ```
+
+  Each arm receives from one channel; its name is `T?`. The arm of a channel that has an item runs with `some(item)`; when several have one, the choice rotates so that no arm is always preferred. A name is `none` only when every channel of the `select` is closed and empty; then the first arm runs. With `else`, `select` does not wait: `else` runs when no channel has an item (and not every channel is closed).

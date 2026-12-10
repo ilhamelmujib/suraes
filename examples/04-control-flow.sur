@@ -1,0 +1,35 @@
+// if as an expression, match, for, while, and loop with a value.
+
+fn classify(n: Int) -> String {
+    if n < 0 { "negative" } else if n == 0 { "zero" } else { "positive" }
+}
+
+fn fizzbuzz(n: Int) -> String = match (n % 3, n % 5) {
+    (0, 0) => "FizzBuzz"
+    (0, _) => "Fizz"
+    (_, 0) => "Buzz"
+    _ => "{n}"
+}
+
+fn main() {
+    for i in 1..=15 {
+        print(fizzbuzz(i))
+    }
+
+    var n = 27
+    var steps = 0
+    while n != 1 {
+        n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 }
+        steps += 1
+    }
+    print("Collatz(27) finished in {steps} steps")         // 111
+
+    var i = 0
+    let first = loop {
+        i += 1
+        if i * i > 500 { break i }                         // loop returns a value through break
+    }
+    print("first square > 500: {first}*{first}; -5 is {classify(-5)}")
+
+    // if 0 < n < 10 { }                                   // ERROR: comparisons cannot be chained
+}

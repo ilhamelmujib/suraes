@@ -1,0 +1,191 @@
+# 06 — Modules, Packages, Tooling, and C Interop
+
+## 6.1 Modules
+
+- **One `.sur` file = one module.** The module name is the file name without its extension.
+- **A directory = the parent module** of the files it contains. No `mod.sur` or `__init__` file is needed.
+- All items are **private** to their module by default. `pub` makes an item visible from outside.
+- Struct fields are also private by default. A struct whose fields are all `pub` may be built with the automatic constructor from outside its module.
+
+```
+myApp/
+├── suraes.toml
+├── src/
+│   ├── main.sur            → module `main` (entry point: fn main)
+│   ├── model.sur           → module `model`
+│   └── data/
+│       ├── loader.sur      → module `data.loader`
+│       └── augment.sur     → module `data.augment`
+└── tests/
+    └── model_test.sur
+```
+
+### Imports
+
+```suraes
+import std.fs                          // usage: fs.readText(…)
+import std.ai.{Tensor, randn, zeros}   // names used directly
+import std.ai.nn as nn                 // alias
+import std.ai.*                        // all pub items (lint: avoid in libraries)
+import data.loader                     // module in the same package (relative to src/)
+import pkg.tokenizers.{Bpe}            // third-party package (from suraes.toml)
+import py "numpy" as np                // Python module (see 07)
+import c "math.h"                      // C header (see §6.6)
+```
+
+- **Circular imports** between modules are not allowed. The compiler reports the cycle.
+
+> **Implementation status (Phase 3.1):** modules within a program are supported by `suraes run`, `check`, and `build`, and are resolved relative to the directory of the main file; in a `suraes` project (Phase 3b.3) they are resolved relative to `src/`. Since Phase 4.1 each module has its own namespace: the same top-level name may appear in different modules, and `import m.{x as y}` is supported. Field/method visibility is not checked yet.
+- **Prelude** (official list; always imported automatically):
+  - the primitive types and `List`, `Map`, `Set`, `Range`;
+  - `Option`/`some`/`none`, `Result`/`ok`/`err`, `Error`;
+  - `print`, `panic`, `assert`, `assertEq`, `debugAssert`;
+  - the built-in traits.
+
+## 6.2 Entry point
+
+```suraes
+fn main() { … }                          // exit code 0
+fn main() -> Result[(), Error] { … }     // on err: print the error + cause chain, then exit with code 1
+```
+
+Command-line arguments: `std.env.args()`, or declaratively with `@derive(Args)` (`std.args`):
+
+```suraes
+/// Trains a model.                       // the description in `--help`
+@derive(Args)
+struct Opts {
+    /// The training data.                // the option's help text
+    data: String                          // required: --data <str>
+    epochs: Int = 10                      // optional: --epochs <int>, default 10
+    lr: Double?                           // optional: --lr <float>, none if absent
+    verbose: Bool = false                 // a switch: --verbose
+    files: [String] = []                  // the positional arguments
+}
+
+fn main() {
+    let opts = Opts.parse_args()
+    print("training on {opts.data} for {opts.epochs} epochs")
+}
+```
+
+- The option of a field is its name with `_` written as `-`, given as `--name value` or `--name=value`. `--` ends the options.
+- `parse_args()` prints the usage and exits with code 0 for `-h` or `--help`; for an invalid command line it prints the error and the usage and exits with code 2. `from_args(argv)` returns a `Result` instead, and `usage()` returns the help text.
+- Fields may be numbers, `Bool`, `Char`, `String`, optionals of them, and one `[String]` field. A field without a default value that is not optional (and not `Bool`) is required.
+
+## 6.3 Attributes
+
+| Attribute | Meaning |
+|---|---|
+| `@test` | Test function (run by `suraes test`) |
+| `@bench` | Benchmark function, taking no parameters (run by `suraes bench`) |
+| `@derive(Ord, Json, …)` | Derive traits automatically |
+| `@inline`, `@inline(never)` | Optimization hints |
+| `@deprecated("use x")` | Warning on use |
+| `@allow(lint)`, `@deny(lint)` | Configure lints |
+| `@cfg(os = "linux")` | Conditional compilation |
+| `@no_grad`, `@custom_grad(f)` | Autodiff control (see 07 §7.5) |
+| `@kernel` | **(planned after 0.1)** Function compiled for the GPU ([07 §7.8](07-ai.md#78-custom-gpu-kernels-planned-after-01)) |
+| `@export("name")` | Export a function with the C ABI under the symbol `name` |
+
+## 6.4 Tests
+
+```suraes
+@test
+fn softmaxSumsToOne() {
+    let p = softmax(tensor([1.0, 2.0, 3.0]))
+    assert((p.sum() - 1.0).abs() < 1e-6)
+}
+```
+
+- Tests may live in the same file (compiled only for `suraes test`) or in the `tests/` directory.
+- `assertEq(a, b)` shows a readable diff on failure.
+- `assertClose(a, b, tol=1e-5)` compares floats, or tensors of the same shape element by element, with an absolute tolerance; NaN is never close.
+
+**Fixtures.** A test's parameters are filled by `@fixture` functions of the same file with the same names. A fixture may itself take fixtures; each one a test needs is created once, before the test, and dropped after it, so a fixture that holds a `Drop` class cleans up after every test. A fixture that returns `Result` and fails stops the test with its error.
+
+```suraes
+class Store: Drop {
+    path: String
+    fn drop() {
+        fs.remove(self.path).ok()
+    }
+}
+
+@fixture
+fn store() -> Result[Store, Error] {
+    fs.writeText("test.db", "")?
+    ok(Store(path="test.db"))
+}
+
+@test
+fn saves(store: Store) {
+    assert(fs.exists(store.path))
+}
+```
+
+**Snapshots.** `testing.snapshot(value)` (`import std.testing`) compares a string with the one saved in `snapshots/<file>/<test>.snap` next to the test file. The first run saves it; later runs fail on the first line that differs. `suraes test --update` saves the new values instead. Give each snapshot of one test its own `name=`.
+- `suraes bench` runs every `@bench` function in batches that grow until a batch takes at least 0.5 s, and prints the time per call. In a project it uses the files in `src/`, `tests/`, and `benches/` that contain `@bench`.
+
+## 6.5 Tooling: a single `suraes` command
+
+| Command | Purpose |
+|---|---|
+| `suraes new <name>` | Create a new project |
+| `suraes run [file.sur]` | Compile (fast backend) and run. A single file without a project also works |
+| `suraes build [--release]` | Binary. `--release` = LLVM backend + full optimization |
+| `suraes build --target wasm32` | For the browser/edge |
+| `suraes test` / `suraes bench` | Tests / benchmarks |
+| `suraes fmt` | The **official formatter, with no options**. One style for everyone. `--migrate` rewrites old syntax the new way (`int` → `Int`, `{k: v}` → `[k: v]`, `0..n` → `0..<n`, `extend` → `extension`, library names such as `xs.len()` → `xs.count`); `--migrate --program main.sur files…` does the same for the modules of one program |
+| `suraes lint` | Linter (including `perf`, `style`, `correctness`) |
+| `suraes add <package>` | Add a dependency |
+| `suraes doc` | Documentation from `///` comments |
+| `suraes repl` | Interactive REPL (since Phase 1) |
+| `suraes notebook` | **(planned after 0.1)** Jupyter kernel, important for AI users |
+| `suraes lsp` | Language server (VS Code, Neovim, JetBrains, …) |
+
+> **Implementation status (Phase 2.9):** `suraes build <file.sur> [-o output]` exists, with a Cranelift backend (not yet LLVM), for a subset of the language (including closures, generics, `Result`, `dyn`, `class`, `std.fs`, `Set`, `defer`, `arena`, `spawn`, `par for`, `std.json`, `std.http`, tensors and `std.ai`, as well as `import c` and `import py`). Since Phase 3c the Rust compiler (interpreter and Cranelift) has been removed: `suraes build` uses suraes's own backend, `suraes run` builds and then runs, and `suraes repl` compiles each input.
+
+### `suraes.toml`
+
+```toml
+[package]
+name = "sentiment"
+version = "0.1.0"
+edition = "2027"
+license = "MIT"
+
+[dependencies]
+tokenizers = "1.2"
+
+[python]                      # optional: only when using import py
+requires = ["numpy>=2.0", "transformers>=4.50"]
+venv = ".venv"
+```
+
+- The lock file `suraes.lock` is generated automatically for reproducible builds.
+- **Implementation status (Phase 3b.5):** dependencies from git (`tok = { git = "URL", tag = "v1" }`, also `branch`/`rev`) or from a directory (`{ path = "../x" }`), with `suraes add`/`update` and `suraes.lock`; packages are cloned into `build/deps/`. Registry versions (`tokenizers = "1.2"`) are not supported yet.
+- Official package registry: **(planned after 0.1)** (for example, `pkg.suraes.dev`). Until then, packages come from git or a local folder (`suraes add`).
+
+## 6.6 C interop
+
+```suraes
+import c "math.h"
+
+fn main() {
+    let x = unsafe { c.cbrt(27.0) }        // C functions are called inside unsafe
+    print(x)                               // 3.0
+}
+```
+
+- The compiler reads C headers directly, with no hand-written bindings. This follows one of Zig's strengths. The standard C headers (`math.h`, `stdlib.h`, …) come built in; the program's own headers are read for function prototypes, `typedef`s, and `struct`/`enum` names.
+- Type mapping: `int`→`Int32`, `long`→`Int64`, `size_t`→`UInt64`, `ssize_t`→`Int64`, `double`→`Float64`, `char*`→`*UInt8`, `struct`→a struct with C layout, and so on.
+- Linked libraries are listed in `suraes.toml`: `[c] link = ["m", "openblas"]`.
+- Exporting a suraes function to C: `@export("suraes_add") pub fn add(a: Int32, b: Int32) -> Int32`. The argument is the C symbol name; `suraes build --lib` writes an object file with only the exported functions.
+- Recommended pattern: wrap C calls in safe suraes functions once, in a single module.
+
+## 6.7 Editions and stability
+
+- Every package declares `edition = "2027"`. **Breaking changes may only be introduced in a new edition.** Packages from different editions can still use each other.
+- `suraes fix --edition 2030` migrates code automatically.
+- There is no stability guarantee before 1.0. After 1.0, code that compiles under edition X **continues to compile** with every later compiler version.

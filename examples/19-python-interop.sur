@@ -1,0 +1,25 @@
+// Using the Python ecosystem (NumPy, HuggingFace) directly from suraes.
+import py "numpy" as np
+import py "transformers" as hf
+import std.ai.*
+
+fn main() -> Result[(), Error] {
+    // 1. Call Python: the result is a py.Object (dynamic)
+    let arr = np.linspace(0, 1, 5)
+    print(arr)                                        // [0.   0.25 0.5  0.75 1.  ]
+
+    // 2. Python → suraes: explicit conversion (zero-copy via DLPack)
+    let t = arr.to[Float64[?]]()?
+    let doubled = t * 2
+
+    // 3. suraes → Python: automatic when passed as an argument
+    print(np.sum(doubled).to[Float64]()?)             // 5.0
+
+    // 4. A pretrained model from HuggingFace
+    let classifier = hf.pipeline("sentiment-analysis")
+    let result = classifier("suraes makes AI fast and safe!")
+    let label = result[0]["label"].to[String]()?      // Python errors surface here as a Result
+    let score = result[0]["score"].to[Float64]()?
+    print("{label} ({score:.2})")
+    ok(())
+}
