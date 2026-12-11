@@ -54,7 +54,13 @@ first release.
   - C functions are called through the GOT instead of linker stubs, the GOT shares
     the data page, and the code that runs at start-up is placed first.
 
-  An empty program now peaks at 1.31 MB, less than the same program in C (1.33 MB).
+  - C functions that a typical program never calls (thread locks and keys, unwinding a
+    panic, giving memory back, `malloc_size`) are looked up with `dlsym` on first use
+    instead of being bound at start-up: a program imports 9 C functions, as many as
+    the same program in C.
+
+  An empty program now peaks at 1.30 MB and starts with fewer instructions than the
+  same program in C (1.33 MB).
 
 ### Fixed
 
