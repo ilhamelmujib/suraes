@@ -7,7 +7,8 @@ With --only, just those languages are (re)measured and merged into the
 existing results.json, e.g. `--only=suraes` after changing the compiler.
 
 Builds each language, runs every benchmark `runs` times, takes the median
-wall-clock time and the max peak RSS (from /usr/bin/time -l on macOS),
+wall-clock time and the median of the runs' peak RSS (from /usr/bin/time -l
+on macOS; the highest one is kept in results.json as max_rss_mb),
 and the median of 5 builds after a warm-up build (warm caches). The runs
 are interleaved: each round runs every language once per benchmark, so a
 slow moment of the machine (heat, background work) hits all languages alike,
@@ -161,11 +162,12 @@ def main():
             info["bench"][bench] = {
                 "median_s": round(statistics.median(t for t, _, _ in xs), 6),
                 "min_s": round(min(t for t, _, _ in xs), 6),
+                "rss_mb": round(statistics.median(r for _, r, _ in xs) / 2**20, 2),
                 "max_rss_mb": round(max(r for _, r, _ in xs) / 2**20, 2),
                 "output": outputs.pop() if len(outputs) == 1 else f"UNSTABLE {outputs}",
             }
             print(f"{lang:11s} {bench:8s} {info['bench'][bench]['median_s']:8.4f}s "
-                  f"{info['bench'][bench]['max_rss_mb']:7.1f}MB  {info['bench'][bench]['output']}", flush=True)
+                  f"{info['bench'][bench]['rss_mb']:7.2f}MB  {info['bench'][bench]['output']}", flush=True)
 
     # correctness: every language must agree on each benchmark's answer
     results["agree"] = {}
@@ -186,7 +188,8 @@ def write_md(r):
         f"Machine: {r['machine']['cpu']}, {r['machine']['ram_gb']} GB RAM, {r['machine']['os']}. "
         f"Median of {r['runs']} runs ({r['runs'] * REPEAT['noop']} for noop), wall-clock time including process startup. The runs are "
         "interleaved (each round runs every language once, in a shuffled order), so a slow "
-        "moment of the machine affects all languages alike.",
+        "moment of the machine affects all languages alike. Peak memory is the median of the "
+        "runs' peak resident memory.",
         "",
     ]
     if "suraes" in langs:
@@ -200,7 +203,7 @@ def write_md(r):
         lines += [f"## {bench}", "", "| Language | Time (ms) | × fastest | Peak memory (MB) |", "|---|---:|---:|---:|"]
         for lang, d in sorted(langs.items(), key=lambda kv: kv[1]["bench"][bench]["median_s"]):
             c = d["bench"][bench]
-            lines.append(f"| {lang} | {c['median_s'] * 1000:.2f} | {c['median_s'] / fastest:.2f}× | {c['max_rss_mb']:.2f} |")
+            lines.append(f"| {lang} | {c['median_s'] * 1000:.2f} | {c['median_s'] / fastest:.2f}× | {c['rss_mb']:.2f} |")
         agree = r["agree"][bench]
         lines += ["", f"All languages give the same answer: {'yes' if agree is True else agree}", ""]
     lines += ["## Compilation & code size", "",

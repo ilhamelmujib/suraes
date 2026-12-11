@@ -1,6 +1,6 @@
 # Benchmark results
 
-Machine: Apple M5, 16 GB RAM, macOS-26.6.2-arm64-arm-64bit-Mach-O. Median of 21 runs (105 for noop), wall-clock time including process startup. The runs are interleaved (each round runs every language once, in a shuffled order), so a slow moment of the machine affects all languages alike.
+Machine: Apple M5, 16 GB RAM, macOS-26.6.2-arm64-arm-64bit-Mach-O. Median of 21 runs (105 for noop), wall-clock time including process startup. The runs are interleaved (each round runs every language once, in a shuffled order), so a slow moment of the machine affects all languages alike. Peak memory is the median of the runs' peak resident memory.
 
 *suraes* is an executable from `suraes build` (compiler, backend, and runtime written in suraes, built without Rust). Overflow and index bounds checks stay enabled.
 
@@ -8,17 +8,17 @@ Machine: Apple M5, 16 GB RAM, macOS-26.6.2-arm64-arm-64bit-Mach-O. Median of 21 
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 2.94 | 1.00× | 1.31 |
-| C | 2.95 | 1.00× | 1.31 |
-| Rust | 3.13 | 1.07× | 1.53 |
-| C++ | 3.18 | 1.08× | 1.31 |
-| Swift | 3.37 | 1.15× | 1.58 |
-| Go | 3.52 | 1.20× | 4.09 |
-| Python | 13.53 | 4.61× | 14.00 |
-| JavaScript | 20.44 | 6.96× | 45.58 |
-| PHP | 25.55 | 8.70× | 25.91 |
-| Java | 27.83 | 9.48× | 56.64 |
-| Kotlin | 46.58 | 15.86× | 60.34 |
+| C | 2.89 | 1.00× | 1.31 |
+| suraes | 2.89 | 1.00× | 1.31 |
+| Rust | 3.12 | 1.08× | 1.53 |
+| C++ | 3.15 | 1.09× | 1.31 |
+| Swift | 3.31 | 1.15× | 1.58 |
+| Go | 3.47 | 1.20× | 3.92 |
+| Python | 13.27 | 4.60× | 13.95 |
+| JavaScript | 20.52 | 7.11× | 45.45 |
+| PHP | 23.16 | 8.02× | 25.73 |
+| Java | 27.61 | 9.56× | 56.53 |
+| Kotlin | 46.34 | 16.05× | 60.08 |
 
 All languages give the same answer: yes
 
@@ -26,17 +26,17 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 57.64 | 1.00× | 1.31 |
-| Rust | 59.50 | 1.03× | 1.53 |
-| C | 61.57 | 1.07× | 1.31 |
-| C++ | 63.08 | 1.09× | 1.33 |
-| Java | 80.17 | 1.39× | 56.95 |
-| Kotlin | 87.33 | 1.51× | 60.62 |
-| Swift | 91.41 | 1.59× | 1.59 |
-| Go | 92.49 | 1.60× | 4.06 |
-| JavaScript | 198.62 | 3.45× | 49.77 |
-| PHP | 1673.00 | 29.02× | 25.81 |
-| Python | 2113.04 | 36.66× | 13.98 |
+| suraes | 56.53 | 1.00× | 1.31 |
+| Rust | 59.09 | 1.05× | 1.53 |
+| C | 61.49 | 1.09× | 1.31 |
+| C++ | 62.57 | 1.11× | 1.33 |
+| Java | 79.59 | 1.41× | 56.88 |
+| Kotlin | 87.17 | 1.54× | 60.39 |
+| Go | 91.69 | 1.62× | 3.92 |
+| Swift | 92.37 | 1.63× | 1.59 |
+| JavaScript | 200.26 | 3.54× | 49.69 |
+| PHP | 1645.43 | 29.11× | 25.78 |
+| Python | 2090.77 | 36.98× | 13.94 |
 
 All languages give the same answer: yes
 
@@ -44,17 +44,17 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 59.24 | 1.00× | 1.31 |
-| Go | 67.47 | 1.14× | 4.12 |
-| Rust | 71.15 | 1.20× | 1.53 |
-| C++ | 71.55 | 1.21× | 1.33 |
-| C | 71.66 | 1.21× | 1.31 |
-| Swift | 71.67 | 1.21× | 1.59 |
-| JavaScript | 90.53 | 1.53× | 52.20 |
-| Java | 97.31 | 1.64× | 57.42 |
-| Kotlin | 103.62 | 1.75× | 60.59 |
-| PHP | 1035.57 | 17.48× | 25.89 |
-| Python | 2125.31 | 35.88× | 14.00 |
+| suraes | 59.13 | 1.00× | 1.31 |
+| Go | 67.37 | 1.14× | 3.95 |
+| Rust | 70.89 | 1.20× | 1.53 |
+| C++ | 71.17 | 1.20× | 1.33 |
+| Swift | 71.30 | 1.21× | 1.59 |
+| C | 71.36 | 1.21× | 1.31 |
+| JavaScript | 90.56 | 1.53× | 52.14 |
+| Java | 96.98 | 1.64× | 57.38 |
+| Kotlin | 103.21 | 1.75× | 60.55 |
+| PHP | 1024.09 | 17.32× | 25.81 |
+| Python | 2118.22 | 35.82× | 13.95 |
 
 All languages give the same answer: yes
 
@@ -62,17 +62,17 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 14.27 | 1.00× | 21.48 |
-| C | 16.94 | 1.19× | 25.36 |
-| C++ | 37.46 | 2.62× | 57.27 |
-| Rust | 41.57 | 2.91× | 69.86 |
-| Swift | 52.21 | 3.66× | 66.47 |
-| Go | 62.53 | 4.38× | 50.33 |
-| PHP | 65.70 | 4.60× | 66.84 |
-| Kotlin | 89.32 | 6.26× | 160.19 |
-| Java | 89.75 | 6.29× | 159.16 |
-| JavaScript | 90.76 | 6.36× | 126.62 |
-| Python | 202.92 | 14.22× | 155.14 |
+| suraes | 14.09 | 1.00× | 21.48 |
+| C | 16.90 | 1.20× | 25.36 |
+| C++ | 37.33 | 2.65× | 57.23 |
+| Rust | 41.45 | 2.94× | 69.86 |
+| Swift | 52.24 | 3.71× | 66.47 |
+| Go | 61.45 | 4.36× | 46.56 |
+| PHP | 64.14 | 4.55× | 66.75 |
+| Java | 89.48 | 6.35× | 158.91 |
+| Kotlin | 89.61 | 6.36× | 159.86 |
+| JavaScript | 91.68 | 6.51× | 126.31 |
+| Python | 202.44 | 14.37× | 155.11 |
 
 All languages give the same answer: yes
 
@@ -80,17 +80,17 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 26.41 | 1.00× | 7.34 |
-| Java | 76.32 | 2.89× | 195.39 |
-| Kotlin | 86.25 | 3.27× | 224.02 |
-| JavaScript | 97.60 | 3.70× | 208.16 |
-| Go | 100.10 | 3.79× | 23.69 |
-| C | 162.36 | 6.15× | 9.38 |
-| Rust | 177.69 | 6.73× | 9.61 |
-| C++ | 195.70 | 7.41× | 9.39 |
-| Swift | 267.15 | 10.12× | 17.72 |
-| PHP | 1083.31 | 41.02× | 76.23 |
-| Python | 1442.51 | 54.63× | 38.02 |
+| suraes | 25.78 | 1.00× | 7.34 |
+| Java | 76.57 | 2.97× | 195.30 |
+| Kotlin | 86.09 | 3.34× | 223.55 |
+| JavaScript | 98.18 | 3.81× | 207.88 |
+| Go | 99.43 | 3.86× | 22.95 |
+| C | 158.50 | 6.15× | 9.38 |
+| Rust | 177.86 | 6.90× | 9.61 |
+| C++ | 189.23 | 7.34× | 9.39 |
+| Swift | 268.18 | 10.40× | 17.70 |
+| PHP | 1080.38 | 41.91× | 76.14 |
+| Python | 1440.04 | 55.86× | 37.97 |
 
 All languages give the same answer: yes
 
@@ -106,7 +106,7 @@ Build time is the median of 5 builds after a warm-up build, so caches are warm f
 | Go | go version go1.27.5 darwin/arm64 | 0.03 | 87 |
 | Swift | Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1) | 0.20 | 54 |
 | Java | openjdk version "21.0.11" 2026-04-21 | 0.24 | 55 |
-| Kotlin | kotlinc-jvm 2.5.0 (JRE 27.0.1.1) | 2.00 | 51 |
+| Kotlin | kotlinc-jvm 2.5.0 (JRE 27.0.1.1) | 2.06 | 51 |
 | JavaScript | v24.22.1 | – (interpreted/JIT) | 41 |
 | PHP | PHP 8.5.12 (cli) (built: Oct 21 2026 15:02:38) (NTS clang 15.0.0) | – (interpreted/JIT) | 51 |
 | Python | Python 3.15.3 | – (interpreted/JIT) | 50 |
