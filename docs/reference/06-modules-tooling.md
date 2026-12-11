@@ -161,6 +161,7 @@ fun saves(store: Store) {
 | `suraes run [file.sur]` | Compile (fast backend) and run. A single file without a project also works |
 | `suraes build [--release]` | Binary. `--release` = LLVM backend + full optimization |
 | `suraes build --target wasm32` | For the browser/edge |
+| `suraes build --target x86_64-windows` | A Windows `.exe` (x86-64), linked with MinGW-w64: `x86_64-w64-mingw32-gcc` when building on Linux or macOS, `gcc` on Windows (MSYS2), or `$CC`. The executable needs no MinGW DLLs |
 | `suraes test` / `suraes bench` | Tests / benchmarks |
 | `suraes fmt` | The **official formatter, with no options**. One style for everyone. `--migrate` rewrites old syntax the new way (`fn` → `fun`, `match` → `when`, `and` → `&&`, `int` → `Int`, `{k: v}` → `[k: v]`, `0..n` → `0..<n`, `extend` → `extension`, library names such as `xs.len()` → `xs.count`); `--migrate --program main.sur files…` does the same for the modules of one program |
 | `suraes lint` | Linter (including `perf`, `style`, `correctness`) |

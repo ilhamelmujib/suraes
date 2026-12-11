@@ -10,6 +10,12 @@ first release.
 
 ### Added
 
+- Windows: `suraes build --target x86_64-windows` makes a Windows `.exe` (x86-64) that
+  needs no extra DLLs. It is linked with MinGW-w64 (`x86_64-w64-mingw32-gcc` from Linux or
+  macOS, `gcc` from MSYS2 on Windows). The runtime runs on the Windows API: files,
+  folders, processes, threads, sockets for `std.http` (Winsock), C libraries
+  (`LoadLibrary`), and the stack overflow panic. The test programs pass on Windows
+  (`tests/run.sur -- --target x86_64-windows`, run with Wine in CI).
 - Slow code is a compile error. Patterns that were measured to make a program tens to
   hundreds of times slower are rejected with the faster way to write them:
   `xs.removeAt(0)` or `xs.insert(0, x)` in a loop (use a `Deque`), searching a list that
