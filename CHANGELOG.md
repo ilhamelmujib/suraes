@@ -159,6 +159,15 @@ first release.
 
 ### Fixed
 
+- Tensors were never freed: a training loop grew by kilobytes per step, and
+  `x = x @ w + b` repeated 100,000 times kept about 100 MB. Tensors are now reference
+  counted, and so are their data buffers (a `reshape` or `detach` shares its data
+  with the original); the last reference frees them. Temporaries are freed once used:
+  the intermediate results of an expression (`relu(l(x))`, `(a + b).sum()`), the
+  arguments, traced copies, and result of `grad`/`valueAndGrad`, the parameters an
+  optimizer step replaces, the rows of `for row in t`, a tensor replaced by
+  `t[i] = v`, and the lists made for shapes and indexes. A training loop with `grad`,
+  `Linear`, and `Adam` now runs in constant memory.
 - Enum values were never freed, and neither were some temporaries, so long-running
   programs grew without bound; the language server reached tens of gigabytes after a few
   hours of editing. Enum values with fields are now reference counted (copies share them,
