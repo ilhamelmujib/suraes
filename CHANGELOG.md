@@ -42,6 +42,19 @@ first release.
   instead of 42 ms. The `hashmap` benchmark peaks at 22.6 MB instead of 33.9 MB.
 - Programs that do not use Python no longer link the code that flushes Python's
   output at exit, so they are smaller.
+- Smaller programs and less memory at start-up on macOS:
+  - Functions are no longer padded to keep their offset modulo 4 KB in the object
+    file. The benchmark program's code went from 116 KB to 46 KB.
+  - The runtime copies, fills, and compares memory itself, so the dynamic loader binds
+    four fewer functions and uses one page less of stack.
+  - The runtime's first allocations are small enough for `malloc` to place them in
+    pages the C library already uses; bigger blocks it keeps for the whole run (the
+    signal stack, later bump blocks) come from one region of fresh pages. The output
+    buffer starts at 1 KB and grows to 64 KB once a program prints more.
+  - C functions are called through the GOT instead of linker stubs, the GOT shares
+    the data page, and the code that runs at start-up is placed first.
+
+  An empty program now peaks at 1.31 MB, less than the same program in C (1.33 MB).
 
 ### Fixed
 
