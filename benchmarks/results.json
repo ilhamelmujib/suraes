@@ -8,473 +8,781 @@
   "langs": {
     "C": {
       "version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
-      "loc": 93,
-      "build_s": 0.047,
+      "loc": 236,
+      "build_s": 0.067,
       "bench": {
         "noop": {
-          "median_s": 0.002887,
-          "min_s": 0.002526,
+          "median_s": 0.002957,
+          "min_s": 0.002595,
           "rss_mb": 1.31,
           "max_rss_mb": 1.31,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.061493,
-          "min_s": 0.060465,
+          "median_s": 0.060254,
+          "min_s": 0.05853,
           "rss_mb": 1.31,
           "max_rss_mb": 1.31,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.071365,
-          "min_s": 0.070167,
+          "median_s": 0.071187,
+          "min_s": 0.070616,
           "rss_mb": 1.31,
           "max_rss_mb": 1.31,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.016899,
-          "min_s": 0.016291,
+          "median_s": 0.017932,
+          "min_s": 0.016784,
           "rss_mb": 25.36,
           "max_rss_mb": 25.36,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.158503,
-          "min_s": 0.151598,
-          "rss_mb": 9.38,
-          "max_rss_mb": 9.38,
+          "median_s": 0.15486,
+          "min_s": 0.145279,
+          "rss_mb": 9.36,
+          "max_rss_mb": 9.36,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 0.031359,
+          "min_s": 0.030675,
+          "rss_mb": 1.31,
+          "max_rss_mb": 1.31,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.038455,
+          "min_s": 0.037527,
+          "rss_mb": 14.45,
+          "max_rss_mb": 14.45,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.069318,
+          "min_s": 0.068211,
+          "rss_mb": 8.98,
+          "max_rss_mb": 8.98,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 0.017913,
+          "min_s": 0.017357,
+          "rss_mb": 7.12,
+          "max_rss_mb": 7.12,
+          "output": "-5 16"
         }
       },
       "command": "clang -O2 -ffp-contract=off -o c_bench bench.c"
     },
     "C++": {
       "version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
-      "loc": 60,
-      "build_s": 0.319,
+      "loc": 181,
+      "build_s": 0.504,
       "bench": {
         "noop": {
-          "median_s": 0.003155,
-          "min_s": 0.002765,
-          "rss_mb": 1.31,
-          "max_rss_mb": 1.31,
+          "median_s": 0.003186,
+          "min_s": 0.002817,
+          "rss_mb": 1.33,
+          "max_rss_mb": 1.33,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.062572,
-          "min_s": 0.061409,
-          "rss_mb": 1.33,
-          "max_rss_mb": 1.33,
+          "median_s": 0.06028,
+          "min_s": 0.058379,
+          "rss_mb": 1.34,
+          "max_rss_mb": 1.34,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.071166,
-          "min_s": 0.070162,
-          "rss_mb": 1.33,
-          "max_rss_mb": 1.33,
+          "median_s": 0.071451,
+          "min_s": 0.070771,
+          "rss_mb": 1.34,
+          "max_rss_mb": 1.34,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.037328,
-          "min_s": 0.034465,
-          "rss_mb": 57.23,
-          "max_rss_mb": 57.25,
+          "median_s": 0.036966,
+          "min_s": 0.035551,
+          "rss_mb": 57.27,
+          "max_rss_mb": 57.27,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.189229,
-          "min_s": 0.175655,
-          "rss_mb": 9.39,
-          "max_rss_mb": 9.39,
+          "median_s": 0.182578,
+          "min_s": 0.171074,
+          "rss_mb": 9.41,
+          "max_rss_mb": 9.41,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 0.031481,
+          "min_s": 0.030704,
+          "rss_mb": 1.33,
+          "max_rss_mb": 1.33,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.069844,
+          "min_s": 0.068773,
+          "rss_mb": 24.91,
+          "max_rss_mb": 24.91,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.019818,
+          "min_s": 0.019275,
+          "rss_mb": 9.0,
+          "max_rss_mb": 9.0,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 0.018288,
+          "min_s": 0.017734,
+          "rss_mb": 7.14,
+          "max_rss_mb": 7.14,
+          "output": "-5 16"
         }
       },
       "command": "clang++ -O2 -std=c++20 -ffp-contract=off -o cpp_bench bench.cpp"
     },
     "Rust": {
       "version": "rustc 1.98.1 (48a229cea 2026-09-01) (Homebrew)",
-      "loc": 73,
-      "build_s": 0.178,
+      "loc": 223,
+      "build_s": 0.26,
       "bench": {
         "noop": {
-          "median_s": 0.003119,
-          "min_s": 0.002758,
-          "rss_mb": 1.53,
-          "max_rss_mb": 1.53,
+          "median_s": 0.003058,
+          "min_s": 0.002665,
+          "rss_mb": 1.55,
+          "max_rss_mb": 1.55,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.059092,
-          "min_s": 0.058279,
-          "rss_mb": 1.53,
-          "max_rss_mb": 1.53,
+          "median_s": 0.059369,
+          "min_s": 0.058562,
+          "rss_mb": 1.55,
+          "max_rss_mb": 1.55,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.07089,
-          "min_s": 0.069806,
-          "rss_mb": 1.53,
-          "max_rss_mb": 1.53,
+          "median_s": 0.071495,
+          "min_s": 0.070723,
+          "rss_mb": 1.55,
+          "max_rss_mb": 1.55,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.041454,
-          "min_s": 0.039984,
-          "rss_mb": 69.86,
-          "max_rss_mb": 69.86,
+          "median_s": 0.061874,
+          "min_s": 0.059392,
+          "rss_mb": 69.89,
+          "max_rss_mb": 69.89,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.177855,
-          "min_s": 0.166637,
-          "rss_mb": 9.61,
-          "max_rss_mb": 9.61,
+          "median_s": 0.170848,
+          "min_s": 0.164644,
+          "rss_mb": 9.64,
+          "max_rss_mb": 9.64,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 0.021028,
+          "min_s": 0.020429,
+          "rss_mb": 1.56,
+          "max_rss_mb": 1.56,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.050443,
+          "min_s": 0.049455,
+          "rss_mb": 15.0,
+          "max_rss_mb": 15.0,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.013889,
+          "min_s": 0.01338,
+          "rss_mb": 9.23,
+          "max_rss_mb": 9.23,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 0.018078,
+          "min_s": 0.01755,
+          "rss_mb": 7.36,
+          "max_rss_mb": 7.36,
+          "output": "-5 16"
         }
       },
       "command": "rustc -C opt-level=3 -o rust_bench bench.rs"
     },
     "Go": {
       "version": "go version go1.27.5 darwin/arm64",
-      "loc": 87,
-      "build_s": 0.033,
+      "loc": 250,
+      "build_s": 0.035,
       "bench": {
         "noop": {
-          "median_s": 0.003465,
-          "min_s": 0.003074,
+          "median_s": 0.003432,
+          "min_s": 0.003038,
           "rss_mb": 3.92,
-          "max_rss_mb": 4.09,
+          "max_rss_mb": 4.14,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.091693,
-          "min_s": 0.088078,
-          "rss_mb": 3.92,
+          "median_s": 0.092445,
+          "min_s": 0.090295,
+          "rss_mb": 3.94,
           "max_rss_mb": 4.08,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.067368,
-          "min_s": 0.065673,
+          "median_s": 0.067793,
+          "min_s": 0.065998,
           "rss_mb": 3.95,
-          "max_rss_mb": 4.06,
+          "max_rss_mb": 4.22,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.061452,
-          "min_s": 0.058947,
-          "rss_mb": 46.56,
-          "max_rss_mb": 47.88,
+          "median_s": 0.062469,
+          "min_s": 0.059635,
+          "rss_mb": 46.83,
+          "max_rss_mb": 47.97,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.099433,
-          "min_s": 0.098355,
-          "rss_mb": 22.95,
-          "max_rss_mb": 23.88,
+          "median_s": 0.100808,
+          "min_s": 0.099183,
+          "rss_mb": 22.64,
+          "max_rss_mb": 23.34,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 0.033114,
+          "min_s": 0.032387,
+          "rss_mb": 3.95,
+          "max_rss_mb": 4.11,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.071384,
+          "min_s": 0.070779,
+          "rss_mb": 67.59,
+          "max_rss_mb": 87.11,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.057511,
+          "min_s": 0.05644,
+          "rss_mb": 12.19,
+          "max_rss_mb": 12.38,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 0.03619,
+          "min_s": 0.035473,
+          "rss_mb": 10.28,
+          "max_rss_mb": 10.36,
+          "output": "-5 16"
         }
       },
       "command": "go build -o go_bench bench.go"
     },
     "Swift": {
       "version": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
-      "loc": 54,
-      "build_s": 0.199,
+      "loc": 158,
+      "build_s": 0.708,
       "bench": {
         "noop": {
-          "median_s": 0.003313,
-          "min_s": 0.002971,
-          "rss_mb": 1.58,
-          "max_rss_mb": 1.58,
+          "median_s": 0.003827,
+          "min_s": 0.003417,
+          "rss_mb": 5.53,
+          "max_rss_mb": 5.53,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.092371,
-          "min_s": 0.086239,
-          "rss_mb": 1.59,
-          "max_rss_mb": 1.59,
+          "median_s": 0.095561,
+          "min_s": 0.088878,
+          "rss_mb": 5.55,
+          "max_rss_mb": 5.55,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.071296,
-          "min_s": 0.069904,
-          "rss_mb": 1.59,
-          "max_rss_mb": 1.59,
+          "median_s": 0.072679,
+          "min_s": 0.071404,
+          "rss_mb": 5.55,
+          "max_rss_mb": 5.55,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.052242,
-          "min_s": 0.050727,
-          "rss_mb": 66.47,
-          "max_rss_mb": 66.47,
+          "median_s": 0.053872,
+          "min_s": 0.052467,
+          "rss_mb": 70.38,
+          "max_rss_mb": 70.38,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.268183,
-          "min_s": 0.255991,
-          "rss_mb": 17.7,
-          "max_rss_mb": 17.72,
+          "median_s": 0.2571,
+          "min_s": 0.251475,
+          "rss_mb": 21.66,
+          "max_rss_mb": 21.66,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 0.040604,
+          "min_s": 0.039721,
+          "rss_mb": 5.59,
+          "max_rss_mb": 5.59,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.293267,
+          "min_s": 0.28568,
+          "rss_mb": 204.58,
+          "max_rss_mb": 204.58,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.080753,
+          "min_s": 0.079857,
+          "rss_mb": 17.0,
+          "max_rss_mb": 17.0,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 0.053269,
+          "min_s": 0.049873,
+          "rss_mb": 11.36,
+          "max_rss_mb": 11.36,
+          "output": "-5 16"
         }
       },
       "command": "swiftc -O -o swift_bench bench.swift"
     },
     "Java": {
       "version": "openjdk version \"21.0.11\" 2026-04-21",
-      "loc": 55,
-      "build_s": 0.238,
+      "loc": 169,
+      "build_s": 0.265,
       "bench": {
         "noop": {
-          "median_s": 0.027611,
-          "min_s": 0.022778,
-          "rss_mb": 56.53,
-          "max_rss_mb": 56.61,
+          "median_s": 0.028095,
+          "min_s": 0.021541,
+          "rss_mb": 56.59,
+          "max_rss_mb": 56.69,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.07959,
-          "min_s": 0.078243,
-          "rss_mb": 56.88,
-          "max_rss_mb": 56.95,
+          "median_s": 0.080415,
+          "min_s": 0.075115,
+          "rss_mb": 56.98,
+          "max_rss_mb": 57.03,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.096978,
-          "min_s": 0.095672,
-          "rss_mb": 57.38,
-          "max_rss_mb": 57.45,
+          "median_s": 0.098357,
+          "min_s": 0.096546,
+          "rss_mb": 57.42,
+          "max_rss_mb": 57.5,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.089481,
-          "min_s": 0.084473,
-          "rss_mb": 158.91,
-          "max_rss_mb": 159.14,
+          "median_s": 0.09074,
+          "min_s": 0.089496,
+          "rss_mb": 157.73,
+          "max_rss_mb": 159.08,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.076566,
-          "min_s": 0.075118,
-          "rss_mb": 195.3,
-          "max_rss_mb": 195.45,
+          "median_s": 0.078372,
+          "min_s": 0.076033,
+          "rss_mb": 195.33,
+          "max_rss_mb": 195.42,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 0.087069,
+          "min_s": 0.084778,
+          "rss_mb": 60.75,
+          "max_rss_mb": 62.02,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.189849,
+          "min_s": 0.174619,
+          "rss_mb": 363.56,
+          "max_rss_mb": 364.81,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.108822,
+          "min_s": 0.094317,
+          "rss_mb": 69.89,
+          "max_rss_mb": 70.47,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 0.07493,
+          "min_s": 0.062157,
+          "rss_mb": 65.33,
+          "max_rss_mb": 65.41,
+          "output": "-5 16"
         }
       },
       "command": "javac -d java Bench.java"
     },
     "Kotlin": {
       "version": "kotlinc-jvm 2.5.0 (JRE 27.0.1.1)",
-      "loc": 51,
-      "build_s": 2.06,
+      "loc": 164,
+      "build_s": 2.31,
       "bench": {
         "noop": {
-          "median_s": 0.046339,
-          "min_s": 0.029008,
-          "rss_mb": 60.08,
-          "max_rss_mb": 60.36,
+          "median_s": 0.047393,
+          "min_s": 0.03355,
+          "rss_mb": 60.28,
+          "max_rss_mb": 60.55,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.087168,
-          "min_s": 0.08536,
-          "rss_mb": 60.39,
-          "max_rss_mb": 60.59,
+          "median_s": 0.087943,
+          "min_s": 0.085113,
+          "rss_mb": 60.52,
+          "max_rss_mb": 60.69,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.103212,
-          "min_s": 0.097894,
-          "rss_mb": 60.55,
-          "max_rss_mb": 60.64,
+          "median_s": 0.104778,
+          "min_s": 0.103025,
+          "rss_mb": 60.67,
+          "max_rss_mb": 60.81,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.089611,
-          "min_s": 0.085301,
-          "rss_mb": 159.86,
-          "max_rss_mb": 160.2,
+          "median_s": 0.092132,
+          "min_s": 0.0902,
+          "rss_mb": 158.38,
+          "max_rss_mb": 159.33,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.086094,
-          "min_s": 0.08375,
-          "rss_mb": 223.55,
-          "max_rss_mb": 223.69,
+          "median_s": 0.087912,
+          "min_s": 0.085857,
+          "rss_mb": 223.66,
+          "max_rss_mb": 223.88,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 0.100444,
+          "min_s": 0.087423,
+          "rss_mb": 63.06,
+          "max_rss_mb": 63.55,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.218606,
+          "min_s": 0.209961,
+          "rss_mb": 357.36,
+          "max_rss_mb": 358.48,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.113545,
+          "min_s": 0.101614,
+          "rss_mb": 75.2,
+          "max_rss_mb": 75.41,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 0.065222,
+          "min_s": 0.063605,
+          "rss_mb": 66.95,
+          "max_rss_mb": 67.03,
+          "output": "-5 16"
         }
       },
       "command": "kotlinc -include-runtime -d kotlin_bench.jar bench.kt"
     },
     "JavaScript": {
       "version": "v24.22.1",
-      "loc": 41,
+      "loc": 150,
       "build_s": null,
       "bench": {
         "noop": {
-          "median_s": 0.020521,
-          "min_s": 0.018967,
-          "rss_mb": 45.45,
-          "max_rss_mb": 45.58,
+          "median_s": 0.020636,
+          "min_s": 0.019331,
+          "rss_mb": 45.47,
+          "max_rss_mb": 45.61,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.20026,
-          "min_s": 0.195074,
-          "rss_mb": 49.69,
-          "max_rss_mb": 49.78,
+          "median_s": 0.201268,
+          "min_s": 0.191342,
+          "rss_mb": 49.72,
+          "max_rss_mb": 49.77,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.090562,
-          "min_s": 0.089412,
+          "median_s": 0.091622,
+          "min_s": 0.089398,
           "rss_mb": 52.14,
-          "max_rss_mb": 52.2,
+          "max_rss_mb": 52.25,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.091684,
-          "min_s": 0.088931,
-          "rss_mb": 126.31,
-          "max_rss_mb": 126.64,
+          "median_s": 0.093698,
+          "min_s": 0.089031,
+          "rss_mb": 126.38,
+          "max_rss_mb": 126.77,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.098182,
-          "min_s": 0.095686,
+          "median_s": 0.100372,
+          "min_s": 0.096881,
           "rss_mb": 207.88,
-          "max_rss_mb": 208.05,
+          "max_rss_mb": 208.12,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 0.062718,
+          "min_s": 0.061235,
+          "rss_mb": 53.2,
+          "max_rss_mb": 53.27,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.481687,
+          "min_s": 0.452964,
+          "rss_mb": 398.89,
+          "max_rss_mb": 400.34,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.143196,
+          "min_s": 0.139395,
+          "rss_mb": 58.23,
+          "max_rss_mb": 58.34,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 0.102618,
+          "min_s": 0.098945,
+          "rss_mb": 58.19,
+          "max_rss_mb": 58.3,
+          "output": "-5 16"
         }
       },
       "command": "node bench.js"
     },
     "PHP": {
       "version": "PHP 8.5.12 (cli) (built: Oct 21 2026 15:02:38) (NTS clang 15.0.0)",
-      "loc": 51,
+      "loc": 179,
       "build_s": null,
       "bench": {
         "noop": {
-          "median_s": 0.023156,
-          "min_s": 0.022721,
-          "rss_mb": 25.73,
-          "max_rss_mb": 26.03,
+          "median_s": 0.023423,
+          "min_s": 0.0227,
+          "rss_mb": 25.81,
+          "max_rss_mb": 25.91,
           "output": "0"
         },
         "fib": {
-          "median_s": 1.645435,
-          "min_s": 1.606074,
-          "rss_mb": 25.78,
-          "max_rss_mb": 25.86,
+          "median_s": 1.660304,
+          "min_s": 1.621657,
+          "rss_mb": 25.86,
+          "max_rss_mb": 25.91,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 1.024094,
-          "min_s": 1.009314,
-          "rss_mb": 25.81,
-          "max_rss_mb": 25.89,
+          "median_s": 1.043892,
+          "min_s": 1.022765,
+          "rss_mb": 25.89,
+          "max_rss_mb": 25.94,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.064137,
-          "min_s": 0.062818,
-          "rss_mb": 66.75,
-          "max_rss_mb": 66.83,
+          "median_s": 0.0654,
+          "min_s": 0.062935,
+          "rss_mb": 66.83,
+          "max_rss_mb": 66.88,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 1.080383,
-          "min_s": 1.066883,
-          "rss_mb": 76.14,
-          "max_rss_mb": 76.23,
+          "median_s": 1.087514,
+          "min_s": 1.061764,
+          "rss_mb": 76.2,
+          "max_rss_mb": 76.25,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 1.423785,
+          "min_s": 1.400027,
+          "rss_mb": 26.0,
+          "max_rss_mb": 26.08,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.178872,
+          "min_s": 0.173172,
+          "rss_mb": 197.94,
+          "max_rss_mb": 198.0,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.125563,
+          "min_s": 0.123483,
+          "rss_mb": 82.8,
+          "max_rss_mb": 82.89,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 1.236782,
+          "min_s": 1.195677,
+          "rss_mb": 40.06,
+          "max_rss_mb": 40.11,
+          "output": "-5 16"
         }
       },
       "command": "php -d memory_limit=-1 bench.php"
     },
     "Python": {
       "version": "Python 3.15.3",
-      "loc": 50,
+      "loc": 156,
       "build_s": null,
       "bench": {
         "noop": {
-          "median_s": 0.013266,
-          "min_s": 0.01272,
-          "rss_mb": 13.95,
-          "max_rss_mb": 14.0,
+          "median_s": 0.014515,
+          "min_s": 0.013767,
+          "rss_mb": 14.89,
+          "max_rss_mb": 14.95,
           "output": "0"
         },
         "fib": {
-          "median_s": 2.090772,
-          "min_s": 2.03379,
-          "rss_mb": 13.94,
-          "max_rss_mb": 13.98,
+          "median_s": 2.10088,
+          "min_s": 2.023121,
+          "rss_mb": 14.91,
+          "max_rss_mb": 14.95,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 2.118224,
-          "min_s": 2.098243,
-          "rss_mb": 13.95,
-          "max_rss_mb": 14.0,
+          "median_s": 2.129803,
+          "min_s": 2.109502,
+          "rss_mb": 14.91,
+          "max_rss_mb": 14.95,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.202437,
-          "min_s": 0.198946,
-          "rss_mb": 155.11,
-          "max_rss_mb": 155.12,
+          "median_s": 0.20739,
+          "min_s": 0.20069,
+          "rss_mb": 155.98,
+          "max_rss_mb": 156.02,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 1.440039,
-          "min_s": 1.432918,
-          "rss_mb": 37.97,
-          "max_rss_mb": 38.02,
+          "median_s": 1.464584,
+          "min_s": 1.441149,
+          "rss_mb": 38.88,
+          "max_rss_mb": 38.94,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 1.977658,
+          "min_s": 1.955762,
+          "rss_mb": 14.91,
+          "max_rss_mb": 15.0,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.49817,
+          "min_s": 0.488615,
+          "rss_mb": 211.0,
+          "max_rss_mb": 211.2,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.261412,
+          "min_s": 0.255747,
+          "rss_mb": 58.97,
+          "max_rss_mb": 59.5,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 3.114686,
+          "min_s": 3.092119,
+          "rss_mb": 44.53,
+          "max_rss_mb": 44.58,
+          "output": "-5 16"
         }
       },
       "command": "python3 bench.py"
     },
     "suraes": {
       "version": "suraes (self-hosted)",
-      "loc": 59,
-      "build_s": 0.027,
+      "loc": 215,
+      "build_s": 0.066,
       "bench": {
         "noop": {
-          "median_s": 0.002889,
-          "min_s": 0.002489,
-          "rss_mb": 1.31,
-          "max_rss_mb": 1.31,
+          "median_s": 0.002883,
+          "min_s": 0.002488,
+          "rss_mb": 1.34,
+          "max_rss_mb": 1.34,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.056532,
-          "min_s": 0.054811,
-          "rss_mb": 1.31,
-          "max_rss_mb": 1.31,
+          "median_s": 0.058249,
+          "min_s": 0.056513,
+          "rss_mb": 1.36,
+          "max_rss_mb": 1.36,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.059132,
-          "min_s": 0.058427,
-          "rss_mb": 1.31,
-          "max_rss_mb": 1.31,
+          "median_s": 0.058414,
+          "min_s": 0.057784,
+          "rss_mb": 1.36,
+          "max_rss_mb": 1.36,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.014089,
-          "min_s": 0.013656,
-          "rss_mb": 21.48,
-          "max_rss_mb": 21.48,
+          "median_s": 0.01529,
+          "min_s": 0.014112,
+          "rss_mb": 20.58,
+          "max_rss_mb": 20.58,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.025778,
-          "min_s": 0.024591,
-          "rss_mb": 7.34,
-          "max_rss_mb": 7.34,
+          "median_s": 0.026056,
+          "min_s": 0.024593,
+          "rss_mb": 7.41,
+          "max_rss_mb": 7.41,
           "output": "10485740"
+        },
+        "nbody": {
+          "median_s": 0.019677,
+          "min_s": 0.018986,
+          "rss_mb": 1.36,
+          "max_rss_mb": 1.36,
+          "output": "-0.169075164 -0.169086185"
+        },
+        "wordfreq": {
+          "median_s": 0.027753,
+          "min_s": 0.026651,
+          "rss_mb": 14.72,
+          "max_rss_mb": 14.97,
+          "output": "had:748 red:730 etb:729 kh:727 wdc:725 dg:722 huc:719 fac:714 gyc:714 sxc:713"
+        },
+        "sort": {
+          "median_s": 0.011563,
+          "min_s": 0.010884,
+          "rss_mb": 16.88,
+          "max_rss_mb": 16.88,
+          "output": "181 1075742056 2147482401"
+        },
+        "matmul": {
+          "median_s": 0.008668,
+          "min_s": 0.007957,
+          "rss_mb": 7.3,
+          "max_rss_mb": 7.3,
+          "output": "-5 16"
         }
       },
       "command": "suraes build bench.sur -o suraes_bench"
@@ -485,6 +793,10 @@
     "fib": true,
     "mandel": true,
     "hashmap": true,
-    "trees": true
+    "trees": true,
+    "nbody": true,
+    "wordfreq": true,
+    "sort": true,
+    "matmul": true
   }
 }
