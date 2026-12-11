@@ -32,6 +32,13 @@ first release.
 
 ### Changed
 
+- Tensors are stored at the width of their dtype: `Float16` and `BFloat16` in 2 bytes
+  per element (rounded to nearest, ties to even, instead of keeping `Float` precision),
+  `Int8`, `UInt8`, and `Bool` in 1 byte, `Int16` in 2, `Int32` in 4. A `Float16` model
+  takes half the memory of a `Float` one. Values outside an int dtype's range are
+  saturated (`(x * 1e10).cast[Int32]()` was stored unchanged). Arithmetic still widens
+  to `Float`/`Float64`. `.npy` files keep `Float16` (`<f2`), safetensors files keep
+  `F16` and `BF16`, and both are read and written without converting the data.
 - Faster numeric loops:
   - Loops over `[Double]` lists in the shape of a matrix product
     (`c[i * n + j] += a * b[k * n + j]`) run eight elements at a time with arm64
