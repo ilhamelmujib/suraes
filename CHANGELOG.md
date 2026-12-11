@@ -10,6 +10,12 @@ first release.
 
 ### Added
 
+- Tensor operations use every core. Matrix products (split by rows, or by columns for
+  a vector times a matrix) and their gradients, element-wise operations, and dtype
+  conversions run on a pool of worker threads above a size threshold; the results are
+  bit-for-bit the same as on one thread. A 2048×2048 matrix product takes 0.37 s
+  instead of 1.57 s on a 10-core machine, and training a small MLP is 2.8 times faster.
+  `SURAES_THREADS=n` sets the number of threads.
 - Windows: `suraes build --target x86_64-windows` makes a Windows `.exe` (x86-64) that
   needs no extra DLLs. It is linked with MinGW-w64 (`x86_64-w64-mingw32-gcc` from Linux or
   macOS, `gcc` from MSYS2 on Windows). The runtime runs on the Windows API: files,
