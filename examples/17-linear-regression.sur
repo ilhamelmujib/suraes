@@ -6,12 +6,12 @@ struct Model {                              // automatically satisfies the Param
     b: Float
 }
 
-fn loss(m: Model, x: Float[?], y: Float[?]) -> Float {
+fun loss(m: Model, x: Float[?], y: Float[?]) -> Float {
     let pred = x * m.w + m.b
     ((pred - y) ** 2).mean()
 }
 
-fn main() {
+fun main() {
     seed(42)
     let x = randn(1000)
     let y = 3 * x + 2 + 0.1 * randn(1000)   // data: y = 3x + 2 + noise

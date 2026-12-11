@@ -11,8 +11,8 @@
 - **A newline ends a statement.** A semicolon `;` may separate several statements on one line, but is not required (the formatter splits them).
 - A newline does **not** end a statement (the statement continues on the next line) when:
   1. it occurs inside an unclosed `( … )` or `[ … ]`;
-  2. the last token on the line is a binary operator, `,`, `=`, `->`, `=>`, or `.`;
-  3. the next line begins with `.`, `?.`, or `??` (for method chains). **Exception:** rule 3 does not apply where the parser expects a new `match` arm, because an arm such as `.circle(r) =>` always starts on a new line. Newline handling is therefore performed by the context-aware parser, not by the lexer alone. Outside `match`, an implicit member expression must not appear at the start of a line (write `Tree.leaf`, not `.leaf`):
+  2. the last token on the line is a binary operator, `,`, `=`, `->`, or `.`;
+  3. the next line begins with `.`, `?.`, or `??` (for method chains). **Exception:** rule 3 does not apply where the parser expects a new `when` arm, because an arm such as `.circle(r) ->` always starts on a new line. Newline handling is therefore performed by the context-aware parser, not by the lexer alone. Outside `when`, an implicit member expression must not appear at the start of a line (write `Tree.leaf`, not `.leaf`):
 
 ```suraes
 let result = data
@@ -39,9 +39,9 @@ let result = data
 
 | Kind | Style | Example |
 |---|---|---|
-| Variables, functions, methods, properties, modules | `lowerCamelCase` | `learningRate`, `fn trainStep`, `std.json` |
+| Variables, functions, methods, properties, modules | `lowerCamelCase` | `learningRate`, `fun trainStep`, `std.json` |
 | Enum cases | `lowerCamelCase` | `.circle`, `.notFound(key)` |
-| Types and traits | `UpperCamelCase` | `struct Model`, `trait Describable` |
+| Types and protocols | `UpperCamelCase` | `struct Model`, `protocol Describable` |
 | Constants | `SCREAMING_SNAKE_CASE` | `const MAX_EPOCHS` |
 | Tensor dimensions | Short `UpperCamelCase` | `B`, `Seq`, `Hidden` |
 
@@ -52,12 +52,12 @@ let result = data
 **Reserved keywords** (cannot be used as names):
 
 ```
-and       arena     as        break     class     const     continue  defer
-do        dyn       else      enum      extend    extension false     fn
-for       if        import    in        inout     let       loop      match
-mut       not       or        par       pub       return    scope     select
-self      Self      spawn     static    struct    take      trait     true
-type      unsafe    var       where     while
+arena      as         break      class      const      continue   defer
+do         else       enum       extension  false      for        fun
+if         import     in         inout      let        loop       mutating
+par        protocol   public     return     scope      select     Self
+self       spawn      static     struct     take       true       typealias
+unsafe     var        when       where      while
 ```
 
 **Contextual keywords** have a special meaning only in certain positions and may be used as names elsewhere.
@@ -120,15 +120,15 @@ type      unsafe    var       where     while
 |---|---|
 | Arithmetic | `+  -  *  /  %  **  @` (`@` = matrix multiplication) |
 | Comparison | `==  !=  <  <=  >  >=` |
-| Logical | `and  or  not` (words, not symbols) |
+| Logical | `&&  \|\|  !` |
 | Bitwise | `&  |  ^  ~  <<  >>` |
 | Assignment | `=  +=  -=  *=  /=  %=  **=  @=  &=  |=  ^=  <<=  >>=` |
 | Range | `..<` (exclusive), `..=` (inclusive), `a..` (no end) |
 | Optional / error | `?` (propagation), `?.` (optional chaining), `??` (default value) |
-| Other | `->  =>  :  ,  .  ;  @attr  &arg` |
+| Other | `->  :  ,  .  ;  @attr  &arg` |
 | Brackets | `( ) [ ] { }` |
 
 Notes:
-- There are **`and`/`or`/`not`, but no `&&`/`||`/`!`**. This matches Python and removes the confusion between `!` and `~`.
+- `!` is logical NOT on a `Bool`; `~` is bitwise NOT on an integer.
 - `&` as a **prefix on an argument** marks an `inout` argument (see [04](04-memory.md)). As an infix operator, `&` is bitwise AND.
 - `@` at the start of an item is an **attribute** (`@test`). Between two expressions, `@` is **matmul**.

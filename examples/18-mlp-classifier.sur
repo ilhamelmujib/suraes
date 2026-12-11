@@ -4,25 +4,25 @@ import std.ai.nn.{Linear, crossEntropy}
 import std.ai.optim.{Adam}
 import std.ai.data.{Dataset, mnist, batches}
 
-type Mnist = Dataset[Float[?, 784], Int64[?]]     // 784 pixel features, class labels
+typealias Mnist = Dataset[Float[?, 784], Int64[?]]     // 784 pixel features, class labels
 
 struct Mlp {
     l1: Linear[784, 128] = Linear.init()
     l2: Linear[128, 10] = Linear.init()
 
-    fn forward[B: dim](x: Float[B, 784]) -> Float[B, 10] {
+    fun forward[B: dim](x: Float[B, 784]) -> Float[B, 10] {
         l2(l1(x).relu())                    // layers are called like functions (the Call trait)
     }
 }
 
-fn batchLoss(m: Mlp, x: Float[?, 784], y: Int64[?]) -> Float = crossEntropy(m.forward(x), y)
+fun batchLoss(m: Mlp, x: Float[?, 784], y: Int64[?]) -> Float = crossEntropy(m.forward(x), y)
 
-fn accuracy(m: Mlp, d: Mnist) -> Double {
+fun accuracy(m: Mlp, d: Mnist) -> Double {
     let pred = m.forward(d.x).argmax(axis=1)      // Int64[?]
     Double(pred.eq(d.y).mean())
 }
 
-fn main() -> Result[(), Error] {
+fun main() -> Result[(), Error] {
     let (train, test) = mnist.load("~/.suraes/data")?
     let device = auto
     var model = Mlp().to(device)

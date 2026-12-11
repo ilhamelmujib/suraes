@@ -2,12 +2,12 @@
 import std.task.{Channel, Mutex}
 
 /// Counts the prime numbers in `lo..hi` (deliberately slow work for a task).
-fn countPrimes(lo: Int, hi: Int) -> Int {
+fun countPrimes(lo: Int, hi: Int) -> Int {
     var n = 0
     for x in lo..<hi {
         var prime = x >= 2
         var d = 2
-        while d * d <= x and prime {
+        while d * d <= x && prime {
             if x % d == 0 {
                 prime = false
             }
@@ -20,7 +20,7 @@ fn countPrimes(lo: Int, hi: Int) -> Int {
     n
 }
 
-fn main() {
+fun main() {
     let ranges = [(0, 25000), (25000, 50000), (50000, 75000), (75000, 100000)]
 
     // 1. scope: every task inside is GUARANTEED to finish before the block ends

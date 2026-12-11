@@ -5,26 +5,26 @@ enum Shape {
     rect(w: Double, h: Double)
     triangle(a: Double, b: Double, c: Double)
 
-    fn area() -> Double = match self {
-        .circle(r) => 3.14159 * r * r
-        .rect(w, h) => w * h
-        .triangle(a, b, c) => {
+    fun area() -> Double = when self {
+        .circle(r) -> 3.14159 * r * r
+        .rect(w, h) -> w * h
+        .triangle(a, b, c) -> {
             let s = (a + b + c) / 2            // Heron's formula
             (s * (s - a) * (s - b) * (s - c)).sqrt()
         }
     }
 }
 
-fn describe(s: Shape) -> String = match s {
-    .circle(r) if r > 10.0 => "large circle"
-    .circle(_) => "circle"
-    .rect(w, h) if w == h => "square"
-    .rect(..) => "rectangle"
-    .triangle(..) => "triangle"
+fun describe(s: Shape) -> String = when s {
+    .circle(r) if r > 10.0 -> "large circle"
+    .circle(_) -> "circle"
+    .rect(w, h) if w == h -> "square"
+    .rect(..) -> "rectangle"
+    .triangle(..) -> "triangle"
     // remove one arm → ERROR: non-exhaustive match, variant `.triangle` is not handled
 }
 
-fn main() {
+fun main() {
     let shapes = [Shape.circle(1.0), Shape.rect(2.0, 2.0), Shape.triangle(3.0, 4.0, 5.0)]
     for s in shapes {
         print("{describe(s)}: area = {s.area():.2}")

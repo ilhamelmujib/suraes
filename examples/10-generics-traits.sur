@@ -1,13 +1,13 @@
 // Traits (interfaces), generics, and dynamic dispatch.
 
-trait Describe {
-    fn describe() -> String
-    fn shout() -> String = describe().upper()       // default implementation
+protocol Describe {
+    fun describe() -> String
+    fun shout() -> String = describe().uppercased()      // default implementation
 }
 
 struct Dog: Describe {
     name: String
-    fn describe() -> String = "{name} the dog"
+    fun describe() -> String = "{name} the dog"
 }
 
 struct Robot {
@@ -15,10 +15,10 @@ struct Robot {
 }
 
 extension Robot: Describe {                         // add a trait to an existing type
-    fn describe() -> String = "robot model {model}"
+    fun describe() -> String = "robot model {model}"
 }
 
-fn largest[T: Ord](items: [T]) -> T? {
+fun largest[T: Comparable](items: [T]) -> T? {
     var best = items.first?                         // empty list → return none
     for x in items {
         if x > best { best = x }
@@ -29,16 +29,16 @@ fn largest[T: Ord](items: [T]) -> T? {
 struct Stack[T] {
     items: [T] = []
 
-    mut fn push(take x: T) { items.push(x) }
-    mut fn pop() -> T? = items.pop()
-    fn len() -> Int = items.count
+    mutating fun push(take x: T) { items.append(x) }
+    mutating fun pop() -> T? = items.removeLast()
+    fun len() -> Int = items.count
 }
 
-fn printAll(things: [dyn Describe]) {
+fun printAll(things: [any Describe]) {
     for t in things { print(t.shout()) }
 }
 
-fn main() {
+fun main() {
     print(largest([3, 9, 2]) ?? 0)                          // 9
     print(largest(["apple", "zebra", "mango"]) ?? "")       // zebra
 

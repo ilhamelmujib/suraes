@@ -6,16 +6,16 @@ enum Tree {
     node(left: Tree, right: Tree)        // recursive: the compiler stores it on the heap automatically
 }
 
-fn make(depth: Int) -> Tree {
+fun make(depth: Int) -> Tree {
     if depth == 0 { .leaf } else { .node(make(depth - 1), make(depth - 1)) }
 }
 
-fn check(t: Tree) -> Int = match t {
-    .leaf => 1
-    .node(l, r) => 1 + check(l) + check(r)
+fun check(t: Tree) -> Int = when t {
+    .leaf -> 1
+    .node(l, r) -> 1 + check(l) + check(r)
 }
 
-fn main() {
+fun main() {
     var total = 0
     for _ in 0..<20 {
         total += arena {

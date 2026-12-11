@@ -7,35 +7,35 @@ suraes distinguishes two kinds of failure:
 | Kind | Examples | Mechanism |
 |---|---|---|
 | **Expected**: a normal part of the program | Missing file, invalid input, dropped network connection | `Result[T, E]` or `T?`. Must be handled |
-| **Bugs**: should never happen | Out-of-bounds index, overflow, `unwrap()` on `none`, failed assertion | **panic** |
+| **Bugs**: should never happen | Out-of-bounds index, overflow, `unwrap()` on `nil`, failed assertion | **panic** |
 
 **There are no exceptions.** Whether a function can fail is always visible from its return type.
 
 ### A.1 `Result` and the `?` operator
 
 ```suraes
-fn readConfig(path: String) -> Result[Config, Error] {
+fun readConfig(path: String) -> Result[Config, Error] {
     let text = fs.readText(path)?         // on err → return err from this function immediately
     let cfg = parse(text)?
     ok(cfg)
 }
 ```
 
-- `expr?` on a `Result[T, E]`: if `ok(v)` → the result is `v`. If `err(e)` → the function immediately executes `return err(e)`. If needed, `e` is converted to the function's error type through the `Into` trait.
-- `expr?` on a `T?` (in a function returning an optional): if `none` → `return none`.
+- `expr?` on a `Result[T, E]`: if `ok(v)` → the result is `v`. If `err(e)` → the function immediately executes `return err(e)`. If needed, `e` is converted to the function's error type through the `Into` protocol.
+- `expr?` on a `T?` (in a function returning an optional): if `nil` → `return nil`.
 - Using `?` on a `Result` in a function that does not return a `Result` is a **compile error**, with a suggestion to change the return type.
 - **`Result` values must be used.** Ignoring one is a compile error. Use `let _ = f()` to discard it deliberately.
 
-### A.2 The `Error` trait and the `Error` type
+### A.2 The `Error` protocol and the `Error` type
 
 ```suraes
-trait Error: Debug + Send {                // Display derived automatically from message()
-    fn message() -> String
-    fn cause() -> Error? = none
+protocol Error: Debug + Sendable {         // Display derived automatically from message()
+    fun message() -> String
+    fun cause() -> Error? = nil
 }
 ```
 
-- **`Error` as a type** (without `dyn`) means "any error", boxed on the heap like `anyhow` in Rust. Any error type that satisfies the `Error` trait is converted to this type automatically by `?`.
+- **`Error` as a type** (without `any`) means "any error", boxed on the heap like `anyhow` in Rust. Any error type that satisfies the `Error` protocol is converted to this type automatically by `?`.
 - `Result[T]` = `Result[T, Error]`.
 - Libraries should use specific error types (enums). Applications usually only need `Error`.
 - Creating an error quickly: `err(Error.msg("age must not be negative"))`.
@@ -67,7 +67,7 @@ trait Error: Debug + Send {                // Display derived automatically from
 ### B.1 Execution model
 
 - A **task** runs on its own OS thread: `spawn` starts a thread, and `join()` (or the end of its `scope`) waits for it. Thousands of tasks are fine; for many small pieces of work, use `par for` or `parMap`, which split the work over as many threads as there are CPU cores.
-- **Blocking** calls (file and network I/O, a channel `recv()`) block only the task's own thread, so the other tasks keep running. I/O code is written in the ordinary (synchronous) style, without `await`.
+- **Blocking** calls (file and network I/O, a channel `receive()`) block only the task's own thread, so the other tasks keep running. I/O code is written in the ordinary (synchronous) style, without `await`.
 - A call into C or Python runs on the thread of the task that makes it.
 - **(planned after 0.1)** Lightweight tasks scheduled over a few OS threads (M:N, like Go), with non-blocking I/O underneath, so that 100,000 tasks are cheap. Programs will not need to change.
 
@@ -86,16 +86,16 @@ let sizes = scope {
   - if the child task panicked, `join()` propagates that panic;
   - `task.joinResult()` returns a `Result[T, Error]` (the panic message as the error) if you want to handle the panic.
 - **Inside a `scope`**, tasks may **borrow** outer variables read-only without copying, because the scope guarantees that the tasks finish before those variables go away.
-- **Outside a `scope`**, `task.spawnDetached { … }` starts a task that may outlive its creator. Its closure **copies** the variables it captures, and their types must be `Send`. Nothing waits for a detached task unless it is joined; when `main` returns, the program ends.
-- A task may not use a variable from outside whose type is not `Send`, such as a `py.Object`; this is a compile error.
+- **Outside a `scope`**, `task.spawnDetached { … }` starts a task that may outlive its creator. Its closure **copies** the variables it captures, and their types must be `Sendable`. Nothing waits for a detached task unless it is joined; when `main` returns, the program ends.
+- A task may not use a variable from outside whose type is not `Sendable`, such as a `py.Object`; this is a compile error.
 - If a task in a `scope` panics, the other tasks of the scope are **cancelled**, and the panic is propagated to the owner of the scope when all of them have ended (or to the task that joins it, with `join()`).
 - Cancellation is cooperative: a cancelled task stops at `time.sleep(…)` or when it calls `task.checkCancel()`, unwinding like a panic (its `defer` blocks run). Tasks in a scope nested inside a cancelled task are cancelled too. **(planned after 0.1)** Stopping at I/O points as well.
 
-### B.3 `Send` and `Sync`
+### B.3 `Sendable` and `Sync`
 
-| Trait | Meaning | Implemented by |
+| Protocol | Meaning | Implemented by |
 |---|---|---|
-| `Send` | The value may be moved to another task | **All value types** (structs, enums, lists, tensors, …) automatically. Classes only if `Sync` |
+| `Sendable` | The value may be moved to another task | **All value types** (structs, enums, lists, tensors, …) automatically. Classes only if `Sync` |
 | `Sync` | The object may be **shared** by several tasks | `Mutex[T]`, `RwLock[T]`, `Atomic[T]`, `Channel[T]`, classes whose fields are all immutable or `Sync` |
 
 Because value types are always (logically) copied when they move between tasks, **two tasks can never modify the same data** except through a `Sync` type. This is the source of the data-race-freedom guarantee.
@@ -151,14 +151,14 @@ config.write { inout c -> c["mode"] = "safe" }  // one writer, alone
   ```suraes
   loop {
       select {
-          j = jobs.recv() => match j {
-              some(job) => run(job),
-              none => break,           // every channel is closed and empty
-          },
-          c = control.recv() => apply(c),
-          else => idle(),              // optional: run this instead of waiting
+          j = jobs.receive() -> when j {
+              some(job) -> run(job)
+              nil -> break             // every channel is closed and empty
+          }
+          c = control.receive() -> apply(c)
+          else -> idle()               // optional: run this instead of waiting
       }
   }
   ```
 
-  Each arm receives from one channel; its name is `T?`. The arm of a channel that has an item runs with `some(item)`; when several have one, the choice rotates so that no arm is always preferred. A name is `none` only when every channel of the `select` is closed and empty; then the first arm runs. With `else`, `select` does not wait: `else` runs when no channel has an item (and not every channel is closed).
+  Each arm receives from one channel; its name is `T?`. The arm of a channel that has an item runs with `some(item)`; when several have one, the choice rotates so that no arm is always preferred. A name is `nil` only when every channel of the `select` is closed and empty; then the first arm runs. With `else`, `select` does not wait: `else` runs when no channel has an item (and not every channel is closed).

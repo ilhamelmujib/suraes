@@ -9,35 +9,35 @@
     "C": {
       "version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
       "loc": 93,
-      "build_s": 0.046,
+      "build_s": 0.048,
       "bench": {
         "noop": {
           "median_s": 0.0027,
-          "min_s": 0.0025,
+          "min_s": 0.0026,
           "max_rss_mb": 1.3,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.0601,
-          "min_s": 0.0589,
+          "median_s": 0.0608,
+          "min_s": 0.0601,
           "max_rss_mb": 1.3,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.0688,
-          "min_s": 0.0687,
+          "median_s": 0.0707,
+          "min_s": 0.0699,
           "max_rss_mb": 1.3,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.016,
-          "min_s": 0.0158,
+          "median_s": 0.0165,
+          "min_s": 0.0162,
           "max_rss_mb": 25.4,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.1544,
-          "min_s": 0.1462,
+          "median_s": 0.1528,
+          "min_s": 0.1481,
           "max_rss_mb": 9.4,
           "output": "10485740"
         }
@@ -47,35 +47,35 @@
     "C++": {
       "version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
       "loc": 60,
-      "build_s": 0.329,
+      "build_s": 0.323,
       "bench": {
         "noop": {
-          "median_s": 0.003,
-          "min_s": 0.0029,
+          "median_s": 0.0029,
+          "min_s": 0.0027,
           "max_rss_mb": 1.3,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.0621,
+          "median_s": 0.062,
           "min_s": 0.0611,
           "max_rss_mb": 1.3,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.07,
-          "min_s": 0.0697,
+          "median_s": 0.0702,
+          "min_s": 0.0693,
           "max_rss_mb": 1.3,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.036,
-          "min_s": 0.0349,
+          "median_s": 0.0358,
+          "min_s": 0.0355,
           "max_rss_mb": 57.2,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.1812,
-          "min_s": 0.176,
+          "median_s": 0.185,
+          "min_s": 0.1766,
           "max_rss_mb": 9.4,
           "output": "10485740"
         }
@@ -85,35 +85,35 @@
     "Rust": {
       "version": "rustc 1.98.1 (48a229cea 2026-09-01) (Homebrew)",
       "loc": 73,
-      "build_s": 0.177,
+      "build_s": 0.182,
       "bench": {
         "noop": {
-          "median_s": 0.0027,
-          "min_s": 0.0025,
+          "median_s": 0.0028,
+          "min_s": 0.0027,
           "max_rss_mb": 1.5,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.0574,
-          "min_s": 0.0567,
+          "median_s": 0.0586,
+          "min_s": 0.0578,
           "max_rss_mb": 1.5,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.0685,
-          "min_s": 0.0684,
+          "median_s": 0.07,
+          "min_s": 0.0692,
           "max_rss_mb": 1.5,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.0405,
-          "min_s": 0.0403,
+          "median_s": 0.0412,
+          "min_s": 0.0409,
           "max_rss_mb": 69.9,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.1736,
-          "min_s": 0.1623,
+          "median_s": 0.1753,
+          "min_s": 0.1662,
           "max_rss_mb": 9.6,
           "output": "10485740"
         }
@@ -123,7 +123,7 @@
     "Go": {
       "version": "go version go1.27.5 darwin/arm64",
       "loc": 87,
-      "build_s": 0.034,
+      "build_s": 0.033,
       "bench": {
         "noop": {
           "median_s": 0.0032,
@@ -132,27 +132,27 @@
           "output": "0"
         },
         "fib": {
-          "median_s": 0.0923,
-          "min_s": 0.0883,
+          "median_s": 0.092,
+          "min_s": 0.0886,
           "max_rss_mb": 4.0,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.0659,
-          "min_s": 0.0655,
-          "max_rss_mb": 4.1,
+          "median_s": 0.0663,
+          "min_s": 0.0657,
+          "max_rss_mb": 4.2,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.06,
-          "min_s": 0.0593,
-          "max_rss_mb": 47.9,
+          "median_s": 0.0601,
+          "min_s": 0.0588,
+          "max_rss_mb": 48.1,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.1003,
-          "min_s": 0.0986,
-          "max_rss_mb": 23.5,
+          "median_s": 0.0992,
+          "min_s": 0.0969,
+          "max_rss_mb": 23.6,
           "output": "10485740"
         }
       },
@@ -161,35 +161,35 @@
     "Swift": {
       "version": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
       "loc": 54,
-      "build_s": 0.204,
+      "build_s": 0.205,
       "bench": {
         "noop": {
-          "median_s": 0.0031,
-          "min_s": 0.0029,
+          "median_s": 0.003,
+          "min_s": 0.0028,
           "max_rss_mb": 1.6,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.0896,
+          "median_s": 0.0908,
           "min_s": 0.086,
           "max_rss_mb": 1.6,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.0699,
-          "min_s": 0.0695,
+          "median_s": 0.0702,
+          "min_s": 0.0694,
           "max_rss_mb": 1.6,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.0517,
-          "min_s": 0.0513,
+          "median_s": 0.0518,
+          "min_s": 0.051,
           "max_rss_mb": 66.5,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.2597,
-          "min_s": 0.2547,
+          "median_s": 0.2645,
+          "min_s": 0.2544,
           "max_rss_mb": 17.7,
           "output": "10485740"
         }
@@ -199,36 +199,36 @@
     "Java": {
       "version": "openjdk version \"21.0.11\" 2026-04-21",
       "loc": 55,
-      "build_s": 0.248,
+      "build_s": 0.244,
       "bench": {
         "noop": {
-          "median_s": 0.0279,
-          "min_s": 0.0276,
+          "median_s": 0.0275,
+          "min_s": 0.0222,
           "max_rss_mb": 56.6,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.0797,
-          "min_s": 0.077,
-          "max_rss_mb": 56.9,
+          "median_s": 0.0794,
+          "min_s": 0.0744,
+          "max_rss_mb": 57.0,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.0955,
-          "min_s": 0.0945,
-          "max_rss_mb": 57.5,
+          "median_s": 0.0956,
+          "min_s": 0.0946,
+          "max_rss_mb": 57.4,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.0888,
-          "min_s": 0.0831,
+          "median_s": 0.0895,
+          "min_s": 0.088,
           "max_rss_mb": 159.1,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.0752,
-          "min_s": 0.0746,
-          "max_rss_mb": 195.3,
+          "median_s": 0.0762,
+          "min_s": 0.0757,
+          "max_rss_mb": 195.4,
           "output": "10485740"
         }
       },
@@ -237,35 +237,35 @@
     "Kotlin": {
       "version": "kotlinc-jvm 2.5.0 (JRE 27.0.1.1)",
       "loc": 51,
-      "build_s": 1.952,
+      "build_s": 1.978,
       "bench": {
         "noop": {
-          "median_s": 0.0488,
-          "min_s": 0.0334,
-          "max_rss_mb": 60.2,
+          "median_s": 0.0486,
+          "min_s": 0.0283,
+          "max_rss_mb": 60.3,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.0863,
-          "min_s": 0.0848,
+          "median_s": 0.0862,
+          "min_s": 0.0851,
           "max_rss_mb": 60.5,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.1015,
-          "min_s": 0.1008,
+          "median_s": 0.1018,
+          "min_s": 0.0963,
           "max_rss_mb": 60.6,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.0907,
-          "min_s": 0.0892,
-          "max_rss_mb": 159.9,
+          "median_s": 0.0911,
+          "min_s": 0.0845,
+          "max_rss_mb": 160.0,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.0847,
-          "min_s": 0.0818,
+          "median_s": 0.0857,
+          "min_s": 0.085,
           "max_rss_mb": 223.7,
           "output": "10485740"
         }
@@ -284,27 +284,27 @@
           "output": "0"
         },
         "fib": {
-          "median_s": 0.1993,
-          "min_s": 0.194,
+          "median_s": 0.1987,
+          "min_s": 0.1897,
           "max_rss_mb": 49.8,
           "output": "39088169"
         },
         "mandel": {
           "median_s": 0.0899,
           "min_s": 0.0887,
-          "max_rss_mb": 52.2,
+          "max_rss_mb": 52.3,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.095,
-          "min_s": 0.0916,
+          "median_s": 0.0941,
+          "min_s": 0.0925,
           "max_rss_mb": 126.7,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.0987,
-          "min_s": 0.0971,
-          "max_rss_mb": 208.1,
+          "median_s": 0.0995,
+          "min_s": 0.098,
+          "max_rss_mb": 208.2,
           "output": "10485740"
         }
       },
@@ -317,32 +317,32 @@
       "bench": {
         "noop": {
           "median_s": 0.0259,
-          "min_s": 0.0257,
+          "min_s": 0.0254,
           "max_rss_mb": 25.8,
           "output": "0"
         },
         "fib": {
-          "median_s": 1.6568,
-          "min_s": 1.6265,
+          "median_s": 1.6558,
+          "min_s": 1.6084,
           "max_rss_mb": 25.9,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 1.0307,
-          "min_s": 1.0208,
+          "median_s": 1.0351,
+          "min_s": 1.0109,
           "max_rss_mb": 25.9,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.0663,
-          "min_s": 0.0651,
-          "max_rss_mb": 66.9,
+          "median_s": 0.0669,
+          "min_s": 0.0656,
+          "max_rss_mb": 66.8,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 1.0832,
-          "min_s": 1.075,
-          "max_rss_mb": 76.3,
+          "median_s": 1.0807,
+          "min_s": 1.0663,
+          "max_rss_mb": 76.2,
           "output": "10485740"
         }
       },
@@ -354,32 +354,32 @@
       "build_s": null,
       "bench": {
         "noop": {
-          "median_s": 0.0139,
-          "min_s": 0.0134,
+          "median_s": 0.0137,
+          "min_s": 0.0131,
           "max_rss_mb": 13.9,
           "output": "0"
         },
         "fib": {
-          "median_s": 2.1108,
-          "min_s": 2.0461,
+          "median_s": 2.105,
+          "min_s": 2.0564,
           "max_rss_mb": 13.9,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 2.1241,
-          "min_s": 2.1163,
+          "median_s": 2.1238,
+          "min_s": 2.1068,
           "max_rss_mb": 13.9,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.201,
-          "min_s": 0.1988,
+          "median_s": 0.2022,
+          "min_s": 0.1992,
           "max_rss_mb": 155.1,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 1.4436,
-          "min_s": 1.4353,
+          "median_s": 1.4473,
+          "min_s": 1.4373,
           "max_rss_mb": 37.9,
           "output": "10485740"
         }
@@ -389,36 +389,36 @@
     "suraes": {
       "version": "suraes (self-hosted)",
       "loc": 59,
-      "build_s": 0.026,
+      "build_s": 0.027,
       "bench": {
         "noop": {
-          "median_s": 0.0025,
-          "min_s": 0.0024,
+          "median_s": 0.0029,
+          "min_s": 0.0028,
           "max_rss_mb": 1.4,
           "output": "0"
         },
         "fib": {
-          "median_s": 0.0548,
-          "min_s": 0.0517,
+          "median_s": 0.0578,
+          "min_s": 0.0558,
           "max_rss_mb": 1.4,
           "output": "39088169"
         },
         "mandel": {
-          "median_s": 0.0568,
-          "min_s": 0.0567,
+          "median_s": 0.0593,
+          "min_s": 0.059,
           "max_rss_mb": 1.4,
           "output": "43930374"
         },
         "hashmap": {
-          "median_s": 0.0139,
-          "min_s": 0.0136,
-          "max_rss_mb": 33.9,
+          "median_s": 0.0141,
+          "min_s": 0.0138,
+          "max_rss_mb": 21.5,
           "output": "1000000 499998241935"
         },
         "trees": {
-          "median_s": 0.0432,
-          "min_s": 0.0399,
-          "max_rss_mb": 12.5,
+          "median_s": 0.0266,
+          "min_s": 0.0256,
+          "max_rss_mb": 7.5,
           "output": "10485740"
         }
       },

@@ -22,11 +22,11 @@ struct Model {
     b: Float
 }
 
-fn loss(m: Model, x: Float[?], y: Float[?]) -> Float {
+fun loss(m: Model, x: Float[?], y: Float[?]) -> Float {
     ((x * m.w + m.b - y) ** 2).mean()
 }
 
-fn main() {
+fun main() {
     let x = randn(1000)
     let y = 3 * x + 2
     var m = Model(w=0.0, b=0.0)
@@ -41,7 +41,7 @@ fn main() {
 ```
 
 The example above shows that:
-- The code looks like Python, but every type is checked at compile time.
+- The code is short and readable, and every type is checked at compile time.
 - Tensor shapes (`Float[?]`) are part of the type.
 - Autodiff (`valueAndGrad`) is built in.
 - There are no classes, no `self`, and no boilerplate.
@@ -52,7 +52,7 @@ The example above shows that:
 |---|---|
 | [01 – Lexical structure](01-lexical.md) | Characters, comments, keywords, literals, operators, newline rules |
 | [02 – Grammar](02-grammar.md) | Complete EBNF, operator precedence, disambiguation rules |
-| [03 – Types](03-types.md) | Primitive types, structs, enums, classes, traits, generics, inference |
+| [03 – Types](03-types.md) | Primitive types, structs, enums, classes, protocols, generics, inference |
 | [04 – Memory model](04-memory.md) | Value semantics, CoW, `inout`/`take`, arenas, classes, `unsafe` |
 | [05 – Errors and concurrency](05-errors-concurrency.md) | `T?`, `Result`, `?`, panics, tasks, `scope`, `par for`, channels |
 | [06 – Modules, tooling, C interop](06-modules-tooling.md) | Imports, packages, `suraes.toml`, attributes, tests, editions, C FFI |

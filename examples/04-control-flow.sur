@@ -1,17 +1,17 @@
 // if as an expression, match, for, while, and loop with a value.
 
-fn classify(n: Int) -> String {
+fun classify(n: Int) -> String {
     if n < 0 { "negative" } else if n == 0 { "zero" } else { "positive" }
 }
 
-fn fizzbuzz(n: Int) -> String = match (n % 3, n % 5) {
-    (0, 0) => "FizzBuzz"
-    (0, _) => "Fizz"
-    (_, 0) => "Buzz"
-    _ => "{n}"
+fun fizzbuzz(n: Int) -> String = when (n % 3, n % 5) {
+    (0, 0) -> "FizzBuzz"
+    (0, _) -> "Fizz"
+    (_, 0) -> "Buzz"
+    else -> "{n}"
 }
 
-fn main() {
+fun main() {
     for i in 1..=15 {
         print(fizzbuzz(i))
     }

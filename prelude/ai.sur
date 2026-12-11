@@ -24,7 +24,7 @@
 /// ```
 struct Device {
     /// Returns the GPU with number `index`; this is what `gpu(index)` calls.
-    fn call(index: Int) -> Device
+    fun call(index: Int) -> Device
 }
 
 // std.ai.nn
@@ -66,7 +66,7 @@ struct Linear[I: dim, O: dim] {
     ///
     /// @param inputs the number of inputs, `I`.
     /// @param outputs the number of outputs, `O`.
-    static fn init(inputs: Int = 0, outputs: Int = 0) -> Linear[I, O]
+    static fun init(inputs: Int = 0, outputs: Int = 0) -> Linear[I, O]
 
     /// Applies the layer to a batch of inputs: `layer(x)` computes `x @ w + b`.
     ///
@@ -74,7 +74,7 @@ struct Linear[I: dim, O: dim] {
     /// @return the outputs, one row per example.
     /// @panics if the layer is uninitialized, or if the last dimension of `x` is not `I`
     ///   (when the type checker cannot rule it out, for example with `?` dimensions).
-    fn call[B: dim](x: Float[B, I]) -> Float[B, O]
+    fun call[B: dim](x: Float[B, I]) -> Float[B, O]
 }
 
 // std.ai.optim
@@ -143,7 +143,7 @@ class Adam {
     /// @panics if a gradient has a different number of elements than its parameter, if a
     ///   list in `grads` has a different length than in `model`, or if the model's
     ///   structure changes between steps.
-    fn step[P: Params](inout model: P, grads: P)
+    fun step[P: Params](inout model: P, grads: P)
 }
 
 /// The stochastic gradient descent optimizer, with optional momentum.
@@ -184,7 +184,7 @@ class Sgd {
     /// @panics if a gradient has a different number of elements than its parameter, if a
     ///   list in `grads` has a different length than in `model`, or if the model's
     ///   structure changes between steps.
-    fn step[P: Params](inout model: P, grads: P)
+    fun step[P: Params](inout model: P, grads: P)
 }
 
 // std.ai.data
@@ -216,12 +216,12 @@ struct Dataset[X, Y] {
 
     /// Returns the number of examples: the first dimension of `x` (`0` for a scalar), or
     /// its length if `x` is a list.
-    fn len() -> Int
+    fun len() -> Int
 
     /// Returns the dataset on `device`.
     ///
     /// @panics if `device` is a GPU (GPUs are not supported yet).
-    fn to(device: Device) -> Dataset[X, Y]
+    fun to(device: Device) -> Dataset[X, Y]
 }
 
 /// The tensor library: creating tensors, devices, random numbers, autodiff, and math.
@@ -268,7 +268,7 @@ extension std.ai {
     ///     print(a == b)       // [true, true, true]
     /// }
     /// ```
-    fn seed(n: Int)
+    fun seed(n: Int)
 }
 
 /// Neural network layers and losses: [Linear], [crossEntropy], `mse`, and the activation
@@ -296,7 +296,7 @@ extension std.ai.nn {
     /// @return the mean loss, a scalar.
     /// @panics if the shapes do not match at run time, or if a label is not in `0..<C`
     ///   (`label 2 out of range for classes 0..<2`).
-    fn cross_entropy[B: dim, C: dim](logits: Float[B, C], labels: Int64[B]) -> Float
+    fun cross_entropy[B: dim, C: dim](logits: Float[B, C], labels: Int64[B]) -> Float
 }
 
 /// Datasets and mini-batches: [Dataset], [batches], and the example dataset
@@ -316,7 +316,7 @@ extension std.ai.data {
     /// @return the batches, in order.
     /// @panics if `size` is not greater than 0, or if `x` and `y` have different numbers of
     ///   rows.
-    fn batches[X, Y](data: Dataset[X, Y], size: Int = 32, shuffle: Bool = false, drop_last: Bool = false) -> [(X, Y)]
+    fun batches[X, Y](data: Dataset[X, Y], size: Int = 32, shuffle: Bool = false, drop_last: Bool = false) -> [(X, Y)]
 }
 
 /// The MNIST dataset of handwritten digits.
@@ -349,7 +349,7 @@ extension std.ai.data.mnist {
     /// @return the training and test sets, or `err(…)` if a file is missing
     ///   (`MNIST dataset not found in <dir>: expected the files …`), cannot be read, or is
     ///   not a valid IDX file.
-    fn load(dir: String = "~/.suraes/data") -> Result[(Dataset[Float[?, 784], Int64[?]], Dataset[Float[?, 784], Int64[?]]), Error]
+    fun load(dir: String = "~/.suraes/data") -> Result[(Dataset[Float[?, 784], Int64[?]], Dataset[Float[?, 784], Int64[?]]), Error]
 }
 
 /// Reading and writing tensors in files: NumPy `.npy` files.
@@ -384,7 +384,7 @@ extension std.ai.io {
     /// @return the tensor, or `err(…)` with a message that starts with the path: an I/O
     ///   error (`x.npy: No such file or directory (os error 2)`), a file that is not a
     ///   supported `.npy` file, or a shape that does not match `T`.
-    fn load_npy[T](path: String) -> Result[T, Error]
+    fun load_npy[T](path: String) -> Result[T, Error]
 
     /// Writes a tensor to a NumPy `.npy` file, replacing the file if it exists.
     ///
@@ -394,5 +394,5 @@ extension std.ai.io {
     /// @param path the file to write.
     /// @param x the tensor to write.
     /// @return `ok(())`, or `err(…)` with an I/O error message that starts with the path.
-    fn save_npy[T](path: String, x: T) -> Result[(), Error]
+    fun save_npy[T](path: String, x: T) -> Result[(), Error]
 }

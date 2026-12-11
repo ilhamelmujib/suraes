@@ -4,14 +4,14 @@
 
 - **One `.sur` file = one module.** The module name is the file name without its extension.
 - **A directory = the parent module** of the files it contains. No `mod.sur` or `__init__` file is needed.
-- All items are **private** to their module by default. `pub` makes an item visible from outside.
-- Struct fields are also private by default. A struct whose fields are all `pub` may be built with the automatic constructor from outside its module.
+- All items are **private** to their module by default. `public` makes an item visible from outside.
+- Struct fields are also private by default. A struct whose fields are all `public` may be built with the automatic constructor from outside its module.
 
 ```
 myApp/
 ├── suraes.toml
 ├── src/
-│   ├── main.sur            → module `main` (entry point: fn main)
+│   ├── main.sur            → module `main` (entry point: fun main)
 │   ├── model.sur           → module `model`
 │   └── data/
 │       ├── loader.sur      → module `data.loader`
@@ -38,15 +38,15 @@ import c "math.h"                      // C header (see §6.6)
 > **Implementation status (Phase 3.1):** modules within a program are supported by `suraes run`, `check`, and `build`, and are resolved relative to the directory of the main file; in a `suraes` project (Phase 3b.3) they are resolved relative to `src/`. Since Phase 4.1 each module has its own namespace: the same top-level name may appear in different modules, and `import m.{x as y}` is supported. Field/method visibility is not checked yet.
 - **Prelude** (official list; always imported automatically):
   - the primitive types and `List`, `Map`, `Set`, `Range`;
-  - `Option`/`some`/`none`, `Result`/`ok`/`err`, `Error`;
+  - `Option`/`some`/`nil`, `Result`/`ok`/`err`, `Error`;
   - `print`, `panic`, `assert`, `assertEq`, `debugAssert`;
-  - the built-in traits.
+  - the built-in protocols.
 
 ## 6.2 Entry point
 
 ```suraes
-fn main() { … }                          // exit code 0
-fn main() -> Result[(), Error] { … }     // on err: print the error + cause chain, then exit with code 1
+fun main() { … }                         // exit code 0
+fun main() -> Result[(), Error] { … }    // on err: print the error + cause chain, then exit with code 1
 ```
 
 Command-line arguments: `std.env.args()`, or declaratively with `@derive(Args)` (`std.args`):
@@ -58,12 +58,12 @@ struct Opts {
     /// The training data.                // the option's help text
     data: String                          // required: --data <str>
     epochs: Int = 10                      // optional: --epochs <int>, default 10
-    lr: Double?                           // optional: --lr <float>, none if absent
+    lr: Double?                           // optional: --lr <float>, nil if absent
     verbose: Bool = false                 // a switch: --verbose
     files: [String] = []                  // the positional arguments
 }
 
-fn main() {
+fun main() {
     let opts = Opts.parse_args()
     print("training on {opts.data} for {opts.epochs} epochs")
 }
@@ -79,20 +79,46 @@ fn main() {
 |---|---|
 | `@test` | Test function (run by `suraes test`) |
 | `@bench` | Benchmark function, taking no parameters (run by `suraes bench`) |
-| `@derive(Ord, Json, …)` | Derive traits automatically |
+| `@derive(Comparable, Json, …)` | Derive protocols automatically |
 | `@inline`, `@inline(never)` | Optimization hints |
 | `@deprecated("use x")` | Warning on use |
+| `@allow(slow)` | Turn off the slow-code errors inside this function (see below) |
 | `@allow(lint)`, `@deny(lint)` | Configure lints |
 | `@cfg(os = "linux")` | Conditional compilation |
 | `@no_grad`, `@custom_grad(f)` | Autodiff control (see 07 §7.5) |
 | `@kernel` | **(planned after 0.1)** Function compiled for the GPU ([07 §7.8](07-ai.md#78-custom-gpu-kernels-planned-after-01)) |
 | `@export("name")` | Export a function with the C ABI under the symbol `name` |
 
+### Slow code
+
+Code that makes a program many times slower than it needs to be is a compile error,
+like an unused variable. Each rule is a pattern whose cost was measured, and each error
+names the faster way to write the same thing:
+
+| Pattern | Why it is slow | Write instead |
+|---|---|---|
+| `xs.removeAt(0)` inside a loop | moves every element each time: n² for n elements | a `Deque` and `q.popFront()` |
+| `xs.insert(0, x)` inside a loop | the same, at the front | a `Deque` and `q.pushFront(x)` |
+| `xs.contains(x)` or `xs.indexOf(x)` inside a loop, where the local list `xs` grows in a loop | searches a list that keeps getting longer: n² | a `Set` (or a map from value to index) |
+| `m.keys().contains(k)` | builds a list of every key, then searches it | `m.containsKey(k)` |
+| `s.chars()[i]` inside a loop | builds a list of every character on each iteration | `let cs = s.chars()` before the loop |
+
+The rules look only at the code, never at the machine, so a program compiles the same
+everywhere. A list declared inside the loop, which starts empty on every iteration, and
+a constant index such as `s.chars()[0]` are not reported. Where a slow pattern is
+intended (a test that compares against a simple model, say), `@allow(slow)` on the
+function turns the rules off inside it. The errors are reported only when the program
+has no other error; `suraes repl` does not report them.
+
+The compiler also makes some common patterns fast instead of rejecting them:
+`s += t` on a string and `xs += ys` on a list add in place when the variable is the only
+owner, so building a string or a list in a loop takes linear time.
+
 ## 6.4 Tests
 
 ```suraes
 @test
-fn softmaxSumsToOne() {
+fun softmaxSumsToOne() {
     let p = softmax(tensor([1.0, 2.0, 3.0]))
     assert((p.sum() - 1.0).abs() < 1e-6)
 }
@@ -107,19 +133,19 @@ fn softmaxSumsToOne() {
 ```suraes
 class Store: Drop {
     path: String
-    fn drop() {
+    fun drop() {
         fs.remove(self.path).ok()
     }
 }
 
 @fixture
-fn store() -> Result[Store, Error] {
+fun store() -> Result[Store, Error] {
     fs.writeText("test.db", "")?
     ok(Store(path="test.db"))
 }
 
 @test
-fn saves(store: Store) {
+fun saves(store: Store) {
     assert(fs.exists(store.path))
 }
 ```
@@ -136,7 +162,7 @@ fn saves(store: Store) {
 | `suraes build [--release]` | Binary. `--release` = LLVM backend + full optimization |
 | `suraes build --target wasm32` | For the browser/edge |
 | `suraes test` / `suraes bench` | Tests / benchmarks |
-| `suraes fmt` | The **official formatter, with no options**. One style for everyone. `--migrate` rewrites old syntax the new way (`int` → `Int`, `{k: v}` → `[k: v]`, `0..n` → `0..<n`, `extend` → `extension`, library names such as `xs.len()` → `xs.count`); `--migrate --program main.sur files…` does the same for the modules of one program |
+| `suraes fmt` | The **official formatter, with no options**. One style for everyone. `--migrate` rewrites old syntax the new way (`fn` → `fun`, `match` → `when`, `and` → `&&`, `int` → `Int`, `{k: v}` → `[k: v]`, `0..n` → `0..<n`, `extend` → `extension`, library names such as `xs.len()` → `xs.count`); `--migrate --program main.sur files…` does the same for the modules of one program |
 | `suraes lint` | Linter (including `perf`, `style`, `correctness`) |
 | `suraes add <package>` | Add a dependency |
 | `suraes doc` | Documentation from `///` comments |
@@ -144,7 +170,7 @@ fn saves(store: Store) {
 | `suraes notebook` | **(planned after 0.1)** Jupyter kernel, important for AI users |
 | `suraes lsp` | Language server (VS Code, Neovim, JetBrains, …) |
 
-> **Implementation status (Phase 2.9):** `suraes build <file.sur> [-o output]` exists, with a Cranelift backend (not yet LLVM), for a subset of the language (including closures, generics, `Result`, `dyn`, `class`, `std.fs`, `Set`, `defer`, `arena`, `spawn`, `par for`, `std.json`, `std.http`, tensors and `std.ai`, as well as `import c` and `import py`). Since Phase 3c the Rust compiler (interpreter and Cranelift) has been removed: `suraes build` uses suraes's own backend, `suraes run` builds and then runs, and `suraes repl` compiles each input.
+> **Implementation status (Phase 2.9):** `suraes build <file.sur> [-o output]` exists, with a Cranelift backend (not yet LLVM), for a subset of the language (including closures, generics, `Result`, `any` types, `class`, `std.fs`, `Set`, `defer`, `arena`, `spawn`, `par for`, `std.json`, `std.http`, tensors and `std.ai`, as well as `import c` and `import py`). Since Phase 3c the Rust compiler (interpreter and Cranelift) has been removed: `suraes build` uses suraes's own backend, `suraes run` builds and then runs, and `suraes repl` compiles each input.
 
 ### `suraes.toml`
 
@@ -172,7 +198,7 @@ venv = ".venv"
 ```suraes
 import c "math.h"
 
-fn main() {
+fun main() {
     let x = unsafe { c.cbrt(27.0) }        // C functions are called inside unsafe
     print(x)                               // 3.0
 }
@@ -181,7 +207,7 @@ fn main() {
 - The compiler reads C headers directly, with no hand-written bindings. This follows one of Zig's strengths. The standard C headers (`math.h`, `stdlib.h`, …) come built in; the program's own headers are read for function prototypes, `typedef`s, and `struct`/`enum` names.
 - Type mapping: `int`→`Int32`, `long`→`Int64`, `size_t`→`UInt64`, `ssize_t`→`Int64`, `double`→`Float64`, `char*`→`*UInt8`, `struct`→a struct with C layout, and so on.
 - Linked libraries are listed in `suraes.toml`: `[c] link = ["m", "openblas"]`.
-- Exporting a suraes function to C: `@export("suraes_add") pub fn add(a: Int32, b: Int32) -> Int32`. The argument is the C symbol name; `suraes build --lib` writes an object file with only the exported functions.
+- Exporting a suraes function to C: `@export("suraes_add") public fun add(a: Int32, b: Int32) -> Int32`. The argument is the C symbol name; `suraes build --lib` writes an object file with only the exported functions.
 - Recommended pattern: wrap C calls in safe suraes functions once, in a single module.
 
 ## 6.7 Editions and stability

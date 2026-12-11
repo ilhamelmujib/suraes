@@ -1,14 +1,14 @@
 // Functions: default parameters, named arguments, expression bodies, lambdas.
 
-fn square(x: Double) -> Double = x * x
+fun square(x: Double) -> Double = x * x
 
-fn greet(name: String, greeting: String = "Hello") -> String {
+fun greet(name: String, greeting: String = "Hello") -> String {
     "{greeting}, {name}!"               // the last expression is the return value
 }
 
-fn applyTwice(f: fn(Int) -> Int, x: Int) -> Int = f(f(x))
+fun applyTwice(f: (Int) -> Int, x: Int) -> Int = f(f(x))
 
-fn main() {
+fun main() {
     print(square(3.0))                              // 9.0
     print(greet("Budi"))                            // Hello, Budi!
     print(greet("Ani", greeting="Good morning"))    // Good morning, Ani!

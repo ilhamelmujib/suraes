@@ -1,25 +1,25 @@
 // Memory model: value semantics + CoW, inout with &, take. No lifetimes.
 
-fn addBias(inout xs: [Double], b: Double) {
+fun addBias(inout xs: [Double], b: Double) {
     for i in 0..<xs.count { xs[i] += b }
 }
 
-fn normalized(xs: [Double]) -> [Double] {   // borrowed read-only: no copy
+fun normalized(xs: [Double]) -> [Double] {  // borrowed read-only: no copy
     let m = xs.max() ?? 1.0
     [x / m for x in xs]
 }
 
-fn consume(take data: [Double]) -> Int = data.count
+fun consume(take data: [Double]) -> Int = data.count
 
 class Counter {                             // class = shared reference (rarely needed)
     n: Int = 0
-    fn inc() { n += 1 }
+    fun inc() { n += 1 }
 }
 
-fn main() {
+fun main() {
     var a = [1.0, 2.0, 3.0]
     var b = a                   // a LOGICAL copy; the buffer is shared until someone modifies it (CoW)
-    b.push(4.0)                 // b now has its own buffer; a is unchanged
+    b.append(4.0)               // b now has its own buffer; a is unchanged
     print("a={a} b={b}")        // a=[1.0, 2.0, 3.0] b=[1.0, 2.0, 3.0, 4.0]
 
     addBias(&a, 10.0)          // `&` at the call site: makes it clear that `a` may change

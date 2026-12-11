@@ -6,17 +6,17 @@ struct User {
     email: String?                          // may be absent
 }
 
-fn findUser(users: [User], id: Int) -> User? {
+fun findUser(users: [User], id: Int) -> User? {
     for u in users {
         if u.id == id { return u }          // automatically wrapped as some(u)
     }
-    none
+    nil
 }
 
-fn main() {
+fun main() {
     let users = [
         User(1, "Ani", "ani@example.com"),
-        User(2, "Budi", none),
+        User(2, "Budi", nil),
     ]
 
     // 1. if let: run the block only when there is a value
@@ -29,9 +29,9 @@ fn main() {
     print("Budi's email: {email}")
 
     // 3. match
-    match findUser(users, 3) {
-        some(u) => print("Hello {u.name}")
-        none => print("User 3 not found")
+    when findUser(users, 3) {
+        some(u) -> print("Hello {u.name}")
+        nil -> print("User 3 not found")
     }
 
     // print(findUser(users, 1).name)

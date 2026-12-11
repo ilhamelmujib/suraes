@@ -3,7 +3,7 @@ import py "numpy" as np
 import py "transformers" as hf
 import std.ai.*
 
-fn main() -> Result[(), Error] {
+fun main() -> Result[(), Error] {
     // 1. Call Python: the result is a py.Object (dynamic)
     let arr = np.linspace(0, 1, 5)
     print(arr)                                        // [0.   0.25 0.5  0.75 1.  ]

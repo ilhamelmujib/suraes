@@ -38,7 +38,7 @@
 /// ```
 ///
 /// @return an error for an unterminated quoted field or text after a closing quote.
-pub fn parse(text: String, sep: Char = ',') -> Result[[[String]], Error] {
+public fun parse(text: String, sep: Char = ',') -> Result[[[String]], Error] {
     var rows: [[String]] = []
     var row: [String] = []
     var field = ""
@@ -52,7 +52,7 @@ pub fn parse(text: String, sep: Char = ',') -> Result[[[String]], Error] {
         let c = cs[i]
         if quoted {
             if c == '"' {
-                if i + 1 < cs.count and cs[i + 1] == '"' {
+                if i + 1 < cs.count && cs[i + 1] == '"' {
                     field += "\""
                     i += 1
                 } else {
@@ -66,16 +66,16 @@ pub fn parse(text: String, sep: Char = ',') -> Result[[[String]], Error] {
                 field += c.toString()
             }
         } else if c == sep {
-            row.push(field)
+            row.append(field)
             field = ""
             after_quote = false
             started = true
-        } else if c == '\n' or c == '\r' {
-            if c == '\r' and i + 1 < cs.count and cs[i + 1] == '\n' {
+        } else if c == '\n' || c == '\r' {
+            if c == '\r' && i + 1 < cs.count && cs[i + 1] == '\n' {
                 i += 1
             }
-            row.push(field)
-            rows.push(row)
+            row.append(field)
+            rows.append(row)
             row = []
             field = ""
             after_quote = false
@@ -83,7 +83,7 @@ pub fn parse(text: String, sep: Char = ',') -> Result[[[String]], Error] {
             line += 1
         } else if after_quote {
             return err(Error.msg("line {line}: text after a closing quote"))
-        } else if c == '"' and field.isEmpty {
+        } else if c == '"' && field.isEmpty {
             quoted = true
             started = true
         } else {
@@ -95,19 +95,19 @@ pub fn parse(text: String, sep: Char = ',') -> Result[[[String]], Error] {
     if quoted {
         return err(Error.msg("line {line}: a quoted field is not closed"))
     }
-    if started or not field.isEmpty or not row.isEmpty {
-        row.push(field)
-        rows.push(row)
+    if started || !field.isEmpty || !row.isEmpty {
+        row.append(field)
+        rows.append(row)
     }
     ok(rows)
 }
 
 /// Returns `field` as CSV: in double quotes (with `"` doubled) if it contains
 /// `sep`, a quote, a line break, or leading or trailing spaces; unchanged otherwise.
-pub fn quote(field: String, sep: Char = ',') -> String {
+public fun quote(field: String, sep: Char = ',') -> String {
     var needs = field != field.trim()
     for c in field.chars() {
-        if c == sep or c == '"' or c == '\n' or c == '\r' {
+        if c == sep || c == '"' || c == '\n' || c == '\r' {
             needs = true
         }
     }
@@ -122,12 +122,12 @@ pub fn quote(field: String, sep: Char = ',') -> String {
 /// // name,note
 /// // ana,"a, b"
 /// ```
-pub fn format(rows: [[String]], sep: Char = ',') -> String {
+public fun format(rows: [[String]], sep: Char = ',') -> String {
     var out = ""
     for r in rows {
         var first = true
         for f in r {
-            if not first {
+            if !first {
                 out += sep.toString()
             }
             out += quote(f, sep)
@@ -139,24 +139,24 @@ pub fn format(rows: [[String]], sep: Char = ',') -> String {
 }
 
 /// CSV text with a header row, for `@derive(Csv)`.
-pub struct Table {
+public struct Table {
     /// The column names.
-    pub header: [String]
+    public header: [String]
     /// The records after the header.
-    pub rows: [[String]]
+    public rows: [[String]]
     /// The line on which each record starts.
-    pub lines: [Int]
+    public lines: [Int]
 }
 
 /// Reads CSV text with a header row. Every record must have as many fields as the
 /// header; empty lines are skipped.
-pub fn read_table(text: String) -> Result[Table, Error] {
+public fun read_table(text: String) -> Result[Table, Error] {
     let all = parse(text)?
     var t = Table(header=[], rows=[], lines=[])
     var line = 0
     for r in all {
         line += 1 + newlines(r)
-        if r.count == 1 and r[0].isEmpty {
+        if r.count == 1 && r[0].isEmpty {
             continue
         }
         if t.header.isEmpty {
@@ -166,8 +166,8 @@ pub fn read_table(text: String) -> Result[Table, Error] {
         if r.count != t.header.count {
             return err(Error.msg("line {line}: expected {t.header.count} fields, found {r.count}"))
         }
-        t.rows.push(r)
-        t.lines.push(line)
+        t.rows.append(r)
+        t.lines.append(line)
     }
     if t.header.isEmpty {
         return err(Error.msg("the CSV text has no header row"))
@@ -176,7 +176,7 @@ pub fn read_table(text: String) -> Result[Table, Error] {
 }
 
 /// The number of line breaks inside quoted fields of a record.
-fn newlines(r: [String]) -> Int {
+fun newlines(r: [String]) -> Int {
     var n = 0
     for f in r {
         for c in f.chars() {
@@ -189,10 +189,10 @@ fn newlines(r: [String]) -> Int {
 }
 
 /// The position of column `name`, or -1 if the header does not have it.
-pub fn find_column(t: Table, name: String) -> Int = t.header.indexOf(name) ?? -1
+public fun find_column(t: Table, name: String) -> Int = t.header.indexOf(name) ?? -1
 
 /// The position of column `name`; an error if the header does not have it.
-pub fn column(t: Table, name: String) -> Result[Int, Error] {
+public fun column(t: Table, name: String) -> Result[Int, Error] {
     let i = find_column(t, name)
     if i < 0 {
         return err(Error.msg("missing column `{name}` (the header has: {t.header.join(", ")})"))
@@ -201,39 +201,39 @@ pub fn column(t: Table, name: String) -> Result[Int, Error] {
 }
 
 /// The cell of record `row` in column `col`.
-pub fn cell(t: Table, row: Int, col: Int) -> String = t.rows[row][col]
+public fun cell(t: Table, row: Int, col: Int) -> String = t.rows[row][col]
 
-fn bad(t: Table, row: Int, col: Int, what: String) -> Error = Error.msg("line {t.lines[row]}, column `{t.header[col]}`: `{t.rows[row][col]}` is not {what}")
+fun bad(t: Table, row: Int, col: Int, what: String) -> Error = Error.msg("line {t.lines[row]}, column `{t.header[col]}`: `{t.rows[row][col]}` is not {what}")
 
 /// The cell as an `Int`.
-pub fn cell_int(t: Table, row: Int, col: Int) -> Result[Int, Error] {
-    match t.rows[row][col].trim().parseInt() {
-        ok(v) => ok(v),
-        err(_) => err(bad(t, row, col, "an integer")),
+public fun cell_int(t: Table, row: Int, col: Int) -> Result[Int, Error] {
+    when t.rows[row][col].trim().parseInt() {
+        ok(v) -> ok(v)
+        err(_) -> err(bad(t, row, col, "an integer"))
     }
 }
 
 /// The cell as a `Double`.
-pub fn cell_float(t: Table, row: Int, col: Int) -> Result[Double, Error] {
-    match t.rows[row][col].trim().parseFloat() {
-        ok(v) => ok(v),
-        err(_) => err(bad(t, row, col, "a number")),
+public fun cell_float(t: Table, row: Int, col: Int) -> Result[Double, Error] {
+    when t.rows[row][col].trim().parseDouble() {
+        ok(v) -> ok(v)
+        err(_) -> err(bad(t, row, col, "a number"))
     }
 }
 
 /// The cell as a `Bool`: `true` or `false` (any case), `1` or `0`.
-pub fn cell_bool(t: Table, row: Int, col: Int) -> Result[Bool, Error] {
-    match t.rows[row][col].trim().lower() {
-        "true" => ok(true),
-        "1" => ok(true),
-        "false" => ok(false),
-        "0" => ok(false),
-        _ => err(bad(t, row, col, "`true` or `false`")),
+public fun cell_bool(t: Table, row: Int, col: Int) -> Result[Bool, Error] {
+    when t.rows[row][col].trim().lowercased() {
+        "true" -> ok(true)
+        "1" -> ok(true)
+        "false" -> ok(false)
+        "0" -> ok(false)
+        else -> err(bad(t, row, col, "`true` or `false`"))
     }
 }
 
 /// The cell as a `Char`: exactly one character.
-pub fn cell_char(t: Table, row: Int, col: Int) -> Result[Char, Error] {
+public fun cell_char(t: Table, row: Int, col: Int) -> Result[Char, Error] {
     let cs = t.rows[row][col].chars()
     if cs.count != 1 {
         return err(bad(t, row, col, "one character"))
@@ -242,4 +242,4 @@ pub fn cell_char(t: Table, row: Int, col: Int) -> Result[Char, Error] {
 }
 
 /// Whether the cell is absent (`col` is -1) or empty: `none` for an optional field.
-pub fn cell_empty(t: Table, row: Int, col: Int) -> Bool = col < 0 or t.rows[row][col].trim().isEmpty
+public fun cell_empty(t: Table, row: Int, col: Int) -> Bool = col < 0 || t.rows[row][col].trim().isEmpty

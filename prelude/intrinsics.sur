@@ -40,7 +40,7 @@ extension std.ai {
     /// @return a new tensor holding a copy of the data.
     /// @panics if the nested lists are not rectangular (rows of different lengths), or if
     ///   tensors in a list have different shapes.
-    fn tensor[T](data: [T]) -> Float[?]
+    fun tensor[T](data: [T]) -> Float[?]
 
     /// Creates a tensor filled with zeros.
     ///
@@ -54,7 +54,7 @@ extension std.ai {
     /// @param rows the size of the first dimension.
     /// @param cols the size of the second dimension.
     /// @panics if a size is negative.
-    fn zeros(rows: Int, cols: Int) -> Float[?, ?]
+    fun zeros(rows: Int, cols: Int) -> Float[?, ?]
 
     /// Creates a tensor filled with ones.
     ///
@@ -63,7 +63,7 @@ extension std.ai {
     /// @param rows the size of the first dimension.
     /// @param cols the size of the second dimension.
     /// @panics if a size is negative.
-    fn ones(rows: Int, cols: Int) -> Float[?, ?]
+    fun ones(rows: Int, cols: Int) -> Float[?, ?]
 
     /// Creates a tensor filled with `value`.
     ///
@@ -75,7 +75,7 @@ extension std.ai {
     /// @param cols the size of the second dimension.
     /// @param value the value of every element (required, by name).
     /// @panics if a size is negative.
-    fn full(rows: Int, cols: Int, value: Double) -> Float[?, ?]
+    fun full(rows: Int, cols: Int, value: Double) -> Float[?, ?]
 
     /// Creates a tensor of random numbers from the standard normal distribution (mean 0,
     /// standard deviation 1).
@@ -86,7 +86,7 @@ extension std.ai {
     /// @param rows the size of the first dimension.
     /// @param cols the size of the second dimension.
     /// @panics if a size is negative.
-    fn randn(rows: Int, cols: Int) -> Float[?, ?]
+    fun randn(rows: Int, cols: Int) -> Float[?, ?]
 
     /// Creates a tensor of random numbers drawn uniformly from `0.0..<1.0` (1 excluded).
     ///
@@ -96,7 +96,7 @@ extension std.ai {
     /// @param rows the size of the first dimension.
     /// @param cols the size of the second dimension.
     /// @panics if a size is negative.
-    fn rand(rows: Int, cols: Int) -> Float[?, ?]
+    fun rand(rows: Int, cols: Int) -> Float[?, ?]
 
     /// Creates a tensor of random integers drawn uniformly from `lo..<hi` (`hi` excluded).
     ///
@@ -118,7 +118,7 @@ extension std.ai {
     /// @param hi one more than the largest possible value.
     /// @param size the size of the first dimension.
     /// @panics if `hi <= lo`, or if a size is negative.
-    fn randint(lo: Int, hi: Int, size: Int) -> Int64[?]
+    fun randint(lo: Int, hi: Int, size: Int) -> Int64[?]
 
     /// Creates a one-dimensional tensor of evenly spaced values in a half-open range.
     ///
@@ -144,7 +144,7 @@ extension std.ai {
     ///
     /// @param end the end of the range (excluded), in the one-argument form.
     /// @panics if `step` is 0.
-    fn arange(end: Int) -> Int64[?]
+    fun arange(end: Int) -> Int64[?]
 
     /// Creates a one-dimensional tensor of `n` evenly spaced values from `start` to `end`,
     /// both included.
@@ -157,7 +157,7 @@ extension std.ai {
     /// @param start the first value.
     /// @param end the last value.
     /// @param n the number of values.
-    fn linspace(start: Double, end: Double, n: Int) -> Float[?]
+    fun linspace(start: Double, end: Double, n: Int) -> Float[?]
 
     /// Stacks tensors of the same shape along a new first dimension.
     ///
@@ -176,7 +176,7 @@ extension std.ai {
     /// @param tensors the tensors to stack; at least one.
     /// @panics if the list is empty or the shapes differ.
     /// @see concat
-    fn stack(tensors: [Float[?]]) -> Float[?, ?]
+    fun stack(tensors: [Float[?]]) -> Float[?, ?]
 
     /// Joins tensors along an existing dimension.
     ///
@@ -200,7 +200,7 @@ extension std.ai {
     /// @panics if the list is empty, if `axis` is out of bounds, or if the other sizes
     ///   differ.
     /// @see stack
-    fn concat(tensors: [Float[?, ?]], axis: Int = 0) -> Float[?, ?]
+    fun concat(tensors: [Float[?, ?]], axis: Int = 0) -> Float[?, ?]
 
     /// Returns a function that computes the gradient of `f` (reverse-mode autodiff).
     ///
@@ -243,7 +243,7 @@ extension std.ai {
     /// @return a function with the parameters of `f` that returns the gradient(s).
     /// @panics (in the returned function) if the result of `f` has more than one element.
     /// @see valueAndGrad
-    fn grad[P, A](f: fn(P, A) -> Float, wrt: Int = 0) -> fn(P, A) -> P
+    fun grad[P, A](f: (P, A) -> Float, wrt: Int = 0) -> (P, A) -> P
 
     /// Returns a function that computes both the result of `f` and its gradient.
     ///
@@ -265,25 +265,25 @@ extension std.ai {
     /// @param wrt the argument or arguments to differentiate with respect to.
     /// @return a function with the parameters of `f` that returns the value and the
     ///   gradient(s).
-    fn value_and_grad[P, A](f: fn(P, A) -> Float, wrt: Int = 0) -> fn(P, A) -> (Float, P)
+    fun value_and_grad[P, A](f: (P, A) -> Float, wrt: Int = 0) -> (P, A) -> (Float, P)
 
     /// Returns `x` unchanged, but stops gradients from flowing through it.
     ///
     /// Inside a function differentiated with [grad], the result is treated as a constant.
     /// Outside of `grad` it has no effect. The same as the method [Tensor.detach].
-    fn stop_grad[T](x: T) -> T
+    fun stop_grad[T](x: T) -> T
 
     /// Returns `max(x, 0)` for every element.
     ///
     /// Works on tensors and numbers. The dtype is kept, also for integer tensors. A NaN
     /// element becomes 0.
-    fn relu[T](x: T) -> T
+    fun relu[T](x: T) -> T
 
     /// Returns the logistic sigmoid `1 / (1 + exp(-x))` for every element.
     ///
     /// Works on tensors and numbers. Float dtypes are kept; integer tensors and numbers
     /// give `Float`.
-    fn sigmoid[T](x: T) -> T
+    fun sigmoid[T](x: T) -> T
 
     /// Returns the softmax of `x` along the last dimension: `exp(x)` normalized so that
     /// every row sums to 1.
@@ -303,7 +303,7 @@ extension std.ai {
     /// @param axis the dimension to normalize; only the last one (`-1`, or `rank - 1`) is
     ///   supported yet.
     /// @panics if `axis` is not the last dimension.
-    fn softmax[T](x: T, axis: Int = -1) -> T
+    fun softmax[T](x: T, axis: Int = -1) -> T
 
     /// Returns the logarithm of the softmax of `x` along the last dimension.
     ///
@@ -313,51 +313,51 @@ extension std.ai {
     /// @param x the input; a row is the last dimension.
     /// @param axis the dimension to normalize; only the last one is supported yet.
     /// @panics if `axis` is not the last dimension.
-    fn log_softmax[T](x: T, axis: Int = -1) -> T
+    fun log_softmax[T](x: T, axis: Int = -1) -> T
 
     /// Returns the hyperbolic tangent of every element.
     ///
     /// Works on tensors and numbers. Float dtypes are kept; integer tensors and numbers
     /// give `Float`.
-    fn tanh[T](x: T) -> T
+    fun tanh[T](x: T) -> T
 
     /// Returns *e* raised to the power of every element.
     ///
     /// Works on tensors and numbers. Float dtypes are kept; integer tensors and numbers
     /// give `Float`.
-    fn exp[T](x: T) -> T
+    fun exp[T](x: T) -> T
 
     /// Returns the natural logarithm of every element.
     ///
     /// The logarithm of 0 is negative infinity and of a negative number NaN. Works on
     /// tensors and numbers. Float dtypes are kept; integer tensors and numbers give `Float`.
-    fn log[T](x: T) -> T
+    fun log[T](x: T) -> T
 
     /// Returns the square root of every element.
     ///
     /// The square root of a negative number is NaN. Works on tensors and numbers. Float
     /// dtypes are kept; integer tensors and numbers give `Float`.
-    fn sqrt[T](x: T) -> T
+    fun sqrt[T](x: T) -> T
 
     /// Returns the Euclidean (L2) norm of all elements: the square root of the sum of
     /// their squares.
     ///
     /// The result is a scalar of the tensor's float dtype (`Float` for integer tensors):
     /// `norm(tensor([3.0, 4.0]))` is `5.0`.
-    fn norm(x: Float[?]) -> Float
+    fun norm(x: Float[?]) -> Float
 
     /// The CPU device; a value, used without parentheses: `x.to(cpu)`.
-    fn cpu() -> Device
+    fun cpu() -> Device
 
     /// The GPU with number `index`; used as a value, `gpu` is `gpu(0)`.
     ///
     /// GPUs are not supported yet: moving a tensor or model to a GPU panics.
-    fn gpu(index: Int = 0) -> Device
+    fun gpu(index: Int = 0) -> Device
 
     /// A GPU if one is available, otherwise the CPU; a value, used without parentheses.
     ///
     /// No GPUs are supported yet, so `auto` always means the CPU.
-    fn auto() -> Device
+    fun auto() -> Device
 }
 
 // std.ai.nn also exports relu, sigmoid, softmax, log_softmax, and tanh from std.ai.
@@ -381,7 +381,7 @@ extension std.ai.nn {
     /// @param target the expected values, with the same shape.
     /// @return the mean squared error, a scalar.
     /// @panics if the shapes differ at run time.
-    fn mse(prediction: Float[?], target: Float[?]) -> Float
+    fun mse(prediction: Float[?], target: Float[?]) -> Float
 }
 
 /// A tensor: an n-dimensional array of numbers whose shape is part of its type.
@@ -434,26 +434,26 @@ extension std.ai.nn {
 extension Tensor {
     /// The sizes of the dimensions, as a tuple of `Int64` with one element per dimension;
     /// a property, used without parentheses: `zeros(2, 3).shape` is `(2, 3)`.
-    fn shape() -> (Int64, Int64)
+    fun shape() -> (Int64, Int64)
 
     /// The tensor with its last two dimensions swapped (a copy); a property, used without
     /// parentheses: `x.T`.
     ///
     /// `Float[N, M]` becomes `Float[M, N]`, and `Float[B, N, M]` becomes `Float[B, M, N]`. A tensor
     /// with fewer than two dimensions is returned unchanged.
-    fn T() -> Tensor
+    fun T() -> Tensor
 
     /// The number of dimensions (the rank); a property, used without parentheses:
     /// `zeros(2, 3).ndim` is `2`.
-    fn ndim() -> Int64
+    fun ndim() -> Int64
 
     /// The name of the dtype, such as `"f32"` or `"i64"`; a property, used without
     /// parentheses: `x.dtype`.
-    fn dtype() -> String
+    fun dtype() -> String
 
     /// The device that holds the tensor; a property, used without parentheses:
     /// `x.device`. Always `cpu` until GPUs are supported.
-    fn device() -> Device
+    fun device() -> Device
 
     /// Returns the tensor with a new shape and the same elements, in row-major order.
     ///
@@ -475,10 +475,10 @@ extension Tensor {
     ///
     /// @panics if the number of elements does not match, or if a size is negative other
     ///   than one `-1`.
-    fn reshape(rows: Int, cols: Int) -> Tensor
+    fun reshape(rows: Int, cols: Int) -> Tensor
 
     /// Returns the elements as a one-dimensional tensor: `Float[2, 3]` becomes `Float[6]`.
-    fn flatten() -> Tensor
+    fun flatten() -> Tensor
 
     /// Returns the sum of the elements, or the sums along dimension `axis`.
     ///
@@ -503,7 +503,7 @@ extension Tensor {
     /// @param axis the dimension to reduce; all elements if absent.
     /// @param keepdim whether to keep the reduced dimension with size 1.
     /// @panics if `axis` is out of bounds.
-    fn sum(axis: Int? = none, keepdim: Bool = false) -> Tensor
+    fun sum(axis: Int? = nil, keepdim: Bool = false) -> Tensor
 
     /// Returns the mean of the elements, or the means along dimension `axis`.
     ///
@@ -513,7 +513,7 @@ extension Tensor {
     /// @param axis the dimension to reduce; all elements if absent.
     /// @param keepdim whether to keep the reduced dimension with size 1.
     /// @panics if `axis` is out of bounds.
-    fn mean(axis: Int? = none, keepdim: Bool = false) -> Tensor
+    fun mean(axis: Int? = nil, keepdim: Bool = false) -> Tensor
 
     /// Returns the largest element, or the largest elements along dimension `axis`.
     ///
@@ -524,7 +524,7 @@ extension Tensor {
     /// @param keepdim whether to keep the reduced dimension with size 1.
     /// @panics if the tensor (or the reduced dimension) is empty, or if `axis` is out of
     ///   bounds.
-    fn max(axis: Int? = none, keepdim: Bool = false) -> Tensor
+    fun max(axis: Int? = nil, keepdim: Bool = false) -> Tensor
 
     /// Returns the smallest element, or the smallest elements along dimension `axis`.
     ///
@@ -535,7 +535,7 @@ extension Tensor {
     /// @param keepdim whether to keep the reduced dimension with size 1.
     /// @panics if the tensor (or the reduced dimension) is empty, or if `axis` is out of
     ///   bounds.
-    fn min(axis: Int? = none, keepdim: Bool = false) -> Tensor
+    fun min(axis: Int? = nil, keepdim: Bool = false) -> Tensor
 
     /// Returns the position of the largest element, as `Int64`.
     ///
@@ -557,7 +557,7 @@ extension Tensor {
     /// @param keepdim whether to keep the reduced dimension with size 1.
     /// @panics if the tensor (or the searched dimension) is empty, or if `axis` is out of
     ///   bounds.
-    fn argmax(axis: Int? = none, keepdim: Bool = false) -> Int64[?]
+    fun argmax(axis: Int? = nil, keepdim: Bool = false) -> Int64[?]
 
     /// Returns the position of the smallest element, as `Int64`.
     ///
@@ -567,68 +567,68 @@ extension Tensor {
     /// @param keepdim whether to keep the reduced dimension with size 1.
     /// @panics if the tensor (or the searched dimension) is empty, or if `axis` is out of
     ///   bounds.
-    fn argmin(axis: Int? = none, keepdim: Bool = false) -> Int64[?]
+    fun argmin(axis: Int? = nil, keepdim: Bool = false) -> Int64[?]
 
     /// Returns the softmax along the last dimension; see [std.ai.softmax].
     ///
     /// @param axis the dimension to normalize; only the last one is supported yet.
     /// @panics if `axis` is not the last dimension.
-    fn softmax(axis: Int = -1) -> Tensor
+    fun softmax(axis: Int = -1) -> Tensor
 
     /// Returns the log-softmax along the last dimension; see [std.ai.log_softmax].
     ///
     /// @param axis the dimension to normalize; only the last one is supported yet.
     /// @panics if `axis` is not the last dimension.
-    fn log_softmax(axis: Int = -1) -> Tensor
+    fun log_softmax(axis: Int = -1) -> Tensor
 
     /// Returns the tensor on `device`.
     ///
     /// Only the CPU exists yet, so the tensor itself is returned for `cpu` and `auto`.
     ///
     /// @panics if `device` is a GPU.
-    fn to(device: Device) -> Tensor
+    fun to(device: Device) -> Tensor
 
     /// Returns the tensor on the CPU; currently the tensor itself.
-    fn cpu() -> Tensor
+    fun cpu() -> Tensor
 
     /// Returns `max(x, 0)` for every element; see [std.ai.relu].
-    fn relu() -> Tensor
+    fun relu() -> Tensor
 
     /// Returns the absolute value of every element, keeping the dtype.
-    fn abs() -> Tensor
+    fun abs() -> Tensor
 
     /// Returns every element negated, like `-x`.
-    fn neg() -> Tensor
+    fun neg() -> Tensor
 
     /// Returns the tensor. Tensors are copy-on-write values, so no data is copied.
-    fn clone() -> Tensor
+    fun clone() -> Tensor
 
     /// Returns the tensor; the same as [clone].
-    fn copy() -> Tensor
+    fun copy() -> Tensor
 
     /// Returns the tensor, cut off from gradient tracking; see [std.ai.stop_grad].
-    fn detach() -> Tensor
+    fun detach() -> Tensor
 
     /// Returns *e* raised to the power of every element; see [std.ai.exp].
-    fn exp() -> Tensor
+    fun exp() -> Tensor
 
     /// Returns the natural logarithm of every element; see [std.ai.log].
-    fn log() -> Tensor
+    fun log() -> Tensor
 
     /// Returns the hyperbolic tangent of every element; see [std.ai.tanh].
-    fn tanh() -> Tensor
+    fun tanh() -> Tensor
 
     /// Returns the logistic sigmoid of every element; see [std.ai.sigmoid].
-    fn sigmoid() -> Tensor
+    fun sigmoid() -> Tensor
 
     /// Returns the square root of every element; see [std.ai.sqrt].
-    fn sqrt() -> Tensor
+    fun sqrt() -> Tensor
 
     /// Returns the tensor with its last two dimensions swapped; the same as [T].
-    fn transpose() -> Tensor
+    fun transpose() -> Tensor
 
     /// Returns the Euclidean norm of all elements; see [std.ai.norm].
-    fn norm() -> Float
+    fun norm() -> Float
 
     /// Returns the only element of a one-element tensor as a number of the element type
     /// (`Float` for an `Float` tensor).
@@ -637,13 +637,13 @@ extension Tensor {
     /// method; `Double(x)` works on both.
     ///
     /// @panics if the tensor does not have exactly one element.
-    fn item() -> Float
+    fun item() -> Float
 
     /// Returns the total number of elements: `zeros(2, 3).numel()` is `6`.
-    fn numel() -> Int64
+    fun numel() -> Int64
 
     /// Returns the size of the first dimension: `zeros(2, 3).count` is `2`.
-    fn len() -> Int64
+    fun len() -> Int64
 
     /// Returns the positions that sort a one-dimensional tensor, as `Int64`.
     ///
@@ -661,7 +661,7 @@ extension Tensor {
     ///
     /// @param descending whether to sort from largest to smallest.
     /// @panics if the tensor does not have exactly one dimension.
-    fn argsort(descending: Bool = false) -> Int64[?]
+    fun argsort(descending: Bool = false) -> Int64[?]
 
     /// Returns the elements as nested lists, one level per dimension: `Float[2, 3]` gives a
     /// `[[Double]]`. Integer tensors give `Int` elements, and `Bool` tensors `Bool`.
@@ -669,42 +669,42 @@ extension Tensor {
     /// ```suraes
     /// let xs = tensor([1.0, 2.0]).toList()  // [1.0, 2.0]
     /// ```
-    fn to_list() -> [Double]
+    fun to_list() -> [Double]
 
     /// The same as [to_list].
-    fn tolist() -> [Double]
+    fun tolist() -> [Double]
 
     /// Returns `x == other` element by element, as a `Bool` tensor; see the operators.
-    fn eq(other: Tensor) -> Bool[?]
+    fun eq(other: Tensor) -> Bool[?]
 
     /// Returns `x != other` element by element, as a `Bool` tensor.
-    fn ne(other: Tensor) -> Bool[?]
+    fun ne(other: Tensor) -> Bool[?]
 
     /// Returns `x < other` element by element, as a `Bool` tensor.
-    fn lt(other: Tensor) -> Bool[?]
+    fun lt(other: Tensor) -> Bool[?]
 
     /// Returns `x > other` element by element, as a `Bool` tensor.
-    fn gt(other: Tensor) -> Bool[?]
+    fun gt(other: Tensor) -> Bool[?]
 
     /// Returns `x <= other` element by element, as a `Bool` tensor.
-    fn le(other: Tensor) -> Bool[?]
+    fun le(other: Tensor) -> Bool[?]
 
     /// Returns `x >= other` element by element, as a `Bool` tensor.
-    fn ge(other: Tensor) -> Bool[?]
+    fun ge(other: Tensor) -> Bool[?]
 
     /// Returns the larger of `x` and `other` element by element, with broadcasting.
     ///
     /// If one of two elements is NaN, the other is chosen. `other` may be a number:
     /// `x.maximum(0.0)`.
-    fn maximum(other: Tensor) -> Tensor
+    fun maximum(other: Tensor) -> Tensor
 
     /// Returns the smaller of `x` and `other` element by element, with broadcasting.
     ///
     /// If one of two elements is NaN, the other is chosen.
-    fn minimum(other: Tensor) -> Tensor
+    fun minimum(other: Tensor) -> Tensor
 
     /// Returns `x ** other` element by element, with broadcasting.
-    fn pow(other: Tensor) -> Tensor
+    fun pow(other: Tensor) -> Tensor
 
     /// Returns a copy converted to the dtype given as type argument: `x.cast[Int64]()`.
     ///
@@ -719,7 +719,7 @@ extension Tensor {
     ///     print(x.cast[Int64](), x.cast[Bool]())  // [1, -1, 0] [true, true, false]
     /// }
     /// ```
-    fn cast[D]() -> Tensor
+    fun cast[D]() -> Tensor
 
     /// Checks the run-time shape against the sizes given as type arguments:
     /// `x.expectShape[?, 784]()`.
@@ -745,7 +745,7 @@ extension Tensor {
     ///
     /// @return the tensor with the checked type, or `err(…)` with a message such as
     ///   `shape Float[4, 784] does not match [?, 10]` if the rank or a size differs.
-    fn expect_shape[S]() -> Result[Tensor, Error]
+    fun expect_shape[S]() -> Result[Tensor, Error]
 }
 
 // std.math (its module overview is in prelude.sur)

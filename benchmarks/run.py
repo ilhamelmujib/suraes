@@ -28,6 +28,9 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "src")
 BUILD = os.path.join(ROOT, "build")
 BENCHES = ["noop", "fib", "mandel", "hashmap", "trees"]
+# noop measures process start-up (about a millisecond), where the noise of a single
+# run is as large as the differences between languages: more runs per round
+REPEAT = {"noop": 5}
 # the suraes compiler: $SURAES, the one bootstrap/build.sh builds in the development
 # repository, or `suraes` on the PATH (a release)
 BOOTSTRAP = os.path.join(ROOT, "..", "bootstrap", "build.sh")
@@ -141,8 +144,9 @@ def main():
     samples = {(lang, bench): [] for lang in langs for bench in BENCHES}
     for _ in range(runs):
         for bench in BENCHES:
-            for lang, (_, _, run, _) in langs.items():
-                samples[(lang, bench)].append(run_once(run + [bench]))
+            for _ in range(REPEAT.get(bench, 1)):
+                for lang, (_, _, run, _) in langs.items():
+                    samples[(lang, bench)].append(run_once(run + [bench]))
     for lang in langs:
         info = results["langs"][lang]
         for bench in BENCHES:
@@ -174,7 +178,7 @@ def write_md(r):
         "# Benchmark results",
         "",
         f"Machine: {r['machine']['cpu']}, {r['machine']['ram_gb']} GB RAM, {r['machine']['os']}. "
-        f"Median of {r['runs']} runs, wall-clock time including process startup. The runs are "
+        f"Median of {r['runs']} runs ({r['runs'] * REPEAT['noop']} for noop), wall-clock time including process startup. The runs are "
         "interleaved (each round runs every language once), so a slow moment of the machine "
         "affects all languages alike.",
         "",

@@ -4,13 +4,13 @@ struct Vec2 {
     x: Double
     y: Double
 
-    static fn zero() -> Vec2 = Vec2(0.0, 0.0)
+    static fun zero() -> Vec2 = Vec2(0.0, 0.0)
 
-    fn length() -> Double = (x ** 2 + y ** 2).sqrt()
+    fun length() -> Double = (x ** 2 + y ** 2).sqrt()
 
-    fn add(other: Vec2) -> Vec2 = Vec2(x + other.x, y + other.y)
+    fun add(other: Vec2) -> Vec2 = Vec2(x + other.x, y + other.y)
 
-    mut fn scale(k: Double) {           // a `mut fn` may modify self
+    mutating fun scale(k: Double) {     // a `mut fn` may modify self
         x *= k
         y *= k
     }
@@ -22,7 +22,7 @@ struct Particle {
     mass: Double = 1.0
 }
 
-fn main() {
+fun main() {
     var p = Particle(pos=Vec2(1.0, 2.0))    // vel and mass use their defaults
     p.vel = Vec2(0.5, -0.5)
     p.pos = p.pos.add(p.vel)

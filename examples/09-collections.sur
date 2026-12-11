@@ -1,8 +1,8 @@
 // Lists, maps, sets, list comprehensions, functional-style methods.
 
-fn main() {
+fun main() {
     var nums = [5, 3, 8, 1, 9, 2]                 // [int]
-    nums.push(7)
+    nums.append(7)
     nums.sort()
     print(nums)                                   // [1, 2, 3, 5, 7, 8, 9]
 
@@ -16,7 +16,7 @@ fn main() {
     for word in "the cat and the hat and the bat".split(" ") {
         counts[word] = (counts.get(word) ?? 0) + 1
     }
-    for (word, c) in counts.sortedByKey({ (_, c) -> -c }).take(3) {
+    for (word, c) in counts.sortedBy({ (_, c) -> -c }).take(3) {
         print("{word}: {c}")                      // the: 3, and: 2, cat: 1
     }
 

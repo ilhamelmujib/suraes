@@ -2,7 +2,7 @@
 
 **Goal:** memory safety like Rust, but **without lifetime annotations and without "fighting the borrow checker"**. It should also be fast and memory-efficient, without a garbage collector that pauses the program.
 
-The core idea comes from research on *mutable value semantics* (Swift, Hylo/Val):
+The core idea comes from programming-language research on *mutable value semantics*:
 
 > **Every variable owns its value. References cannot be stored.** Because no reference can "outlive" its owner, lifetimes never need to be written.
 
@@ -11,7 +11,7 @@ The core idea comes from research on *mutable value semantics* (Swift, Hylo/Val)
 ```suraes
 var a = [1, 2, 3]
 var b = a            // LOGICALLY: a copy
-b.push(4)
+b.append(4)
 print(a)             // [1, 2, 3]   ← a is unaffected
 print(b)             // [1, 2, 3, 4]
 ```
@@ -35,12 +35,12 @@ The `perf` lint warns when the compiler is forced to make a real, large copy, fo
 
 | Convention | Declaration | Call | Meaning |
 |---|---|---|---|
-| **borrow** (default) | `fn f(x: T)` | `f(x)` | Read-only, no copy |
-| **inout** | `fn f(inout x: T)` | `f(&x)` | May be modified; changes are visible to the caller |
-| **take** | `fn f(take x: T)` | `f(x)` | The function owns `x`: it may modify or store it, and the caller is unaffected. On last use this is a move; otherwise a copy (cheap, CoW) |
+| **borrow** (default) | `fun f(x: T)` | `f(x)` | Read-only, no copy |
+| **inout** | `fun f(inout x: T)` | `f(&x)` | May be modified; changes are visible to the caller |
+| **take** | `fun f(take x: T)` | `f(x)` | The function owns `x`: it may modify or store it, and the caller is unaffected. On last use this is a move; otherwise a copy (cheap, CoW) |
 
 ```suraes
-fn addBias(inout xs: [Double], b: Double) {
+fun addBias(inout xs: [Double], b: Double) {
     for i in 0..<xs.count { xs[i] += b }
 }
 
@@ -49,7 +49,7 @@ addBias(&data, 0.5)      // `&` is mandatory: the reader sees at once that `data
 ```
 
 - `inout` accepts only `var` variables (or fields/elements of a `var`).
-- A `mut fn` method implicitly receives `self` as `inout`.
+- A `mutating fun` method implicitly receives `self` as `inout`.
 - There is no "use after move": after a `take`, the old variable can still be used (the compiler copies). Programmers never see a "value moved" error.
 
 ## 4.4 The law of exclusivity
@@ -91,11 +91,11 @@ This is the price suraes pays: some patterns that are easy to write in Rust/C++ 
 | **Escaping**: stored (`let`, field, list), returned, or passed to a `take` parameter | `let f = { x -> x * k }` | **Copies** `k` when the closure is created |
 | **`spawn` inside `scope`** | `scope { spawn work(data) }` | Borrows read-only (the scope guarantees the task finishes first) |
 
-A closure value is shared, not copied: like a class object, it is reference counted. When its last reference goes away (the end of a variable's scope, an overwritten field or element, a list that held it freed), the copies it made of its captures are released. A `fn` declared in a block holds no count on itself, so a function that calls itself is still freed.
+A closure value is shared, not copied: like a class object, it is reference counted. When its last reference goes away (the end of a variable's scope, an overwritten field or element, a list that held it freed), the copies it made of its captures are released. A `fun` declared in a block holds no count on itself, so a function that calls itself is still freed.
 
 A non-escaping closure may modify an outer `var` variable (`xs.forEach { x -> total += x }`). An escaping closure may not, because its copy is separate from the original variable. If you need shared mutable state, use a `class` or a `Mutex`.
 
-Function-typed parameters follow the same convention: `f: fn(Int) -> Int` is borrowed, so it may only be called or passed on as an argument. A function that needs to store or return it writes `take f: fn(Int) -> Int`, and a closure passed to such a parameter is considered escaping.
+Function-typed parameters follow the same convention: `f: (Int) -> Int` is borrowed, so it may only be called or passed on as an argument. A function that needs to store or return it writes `take f: (Int) -> Int`, and a closure passed to such a parameter is considered escaping.
 
 ## 4.7 Classes and reference counting
 
@@ -104,7 +104,7 @@ Function-typed parameters follow the same convention: `f: fn(Int) -> Int` is bor
 - Overwriting a field or element (`node.next = other`, `xs[i] = v`, `m[k] = v`) releases the old value, also when it is a list, map, or set. If the old value may still be borrowed by code that is running (it was passed as an argument, is the receiver of a method call, or is an operand waiting for a call to finish), it is released when that borrow ends.
 - A value made by a call or a literal that nothing keeps (it is only lent as an argument or receiver, printed, interpolated, compared, matched, or discarded) is released right after its use: in `total(make(i))`, the list from `make` is freed when `total` returns, and in `if let some(x) = make(i).get(0) { … }`, when the `if` ends.
 - Borrowing does not count: a borrowed parameter, a method's `self`, or a pattern variable reading an object that cannot go away in the meantime uses the reference as it is.
-- `weak T?` fields (only in classes, only of optional class type) break cycles. A weak reference does not keep its object alive; once the object is freed, the field reads `none`.
+- `weak T?` fields (only in classes, only of optional class type) break cycles. A weak reference does not keep its object alive; once the object is freed, the field reads `nil`.
 - Counts are changed without locking while the program has a single thread, and under a lock once tasks have started. Only `Sync` objects can be shared between tasks.
 - Objects created inside an `arena` are not counted; they live as long as the arena.
 - Releases work the same once tasks have started: each thread keeps track of its own borrows. Inside an `arena`, an overwritten value is released at once unless it may still be borrowed; then it stays alive, because it may belong to the arena.
@@ -134,7 +134,7 @@ Rules:
 ```suraes
 class TempFile: Drop {
     path: String
-    fn drop() { let _ = fs.remove(self.path) }     // Result deliberately discarded
+    fun drop() { let _ = fs.remove(self.path) }    // Result deliberately discarded
 }
 ```
 
@@ -146,14 +146,14 @@ class TempFile: Drop {
 ## 4.10 Unsafe
 
 ```suraes
-unsafe fn rawSum(p: *Float, n: Int) -> Float {
+unsafe fun rawSum(p: *Float, n: Int) -> Float {
     var s: Float = 0
     for i in 0..<n { s += p.offset(i).read() }
     s
 }
 ```
 
-- Raw pointers `*T`, pointer arithmetic, and calls to C functions are allowed only inside an `unsafe fn` or an `unsafe { }` block.
+- Raw pointers `*T`, pointer arithmetic, and calls to C functions are allowed only inside an `unsafe fun` or an `unsafe { }` block.
 - The standard library uses `unsafe` internally but wraps it in safe APIs.
 - Packages that use `unsafe` are flagged in the package registry so they are easy to audit.
 

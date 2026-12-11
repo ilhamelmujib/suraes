@@ -251,7 +251,7 @@
     "declarations": {
       "patterns": [
         {
-          "match": "\\b(fn)\\s+([A-Za-z_]\\w*)",
+          "match": "\\b(fun|fn)\\s+([A-Za-z_]\\w*)",
           "captures": {
             "1": {
               "name": "storage.type.function.suraes"
@@ -262,7 +262,7 @@
           }
         },
         {
-          "match": "\\b(struct|enum|trait|class|type)\\s+([A-Za-z_]\\w*)",
+          "match": "\\b(struct|enum|protocol|class|typealias|trait|type)\\s+([A-Za-z_]\\w*)",
           "captures": {
             "1": {
               "name": "storage.type.suraes"
@@ -278,11 +278,11 @@
       "patterns": [
         {
           "name": "keyword.control.suraes",
-          "match": "\\b(?:if|else|for|while|loop|match|select|break|continue|return|defer|in|do)\\b"
+          "match": "\\b(?:if|else|for|while|loop|when|match|select|break|continue|return|defer|in|do)\\b"
         },
         {
           "name": "storage.type.suraes",
-          "match": "\\b(?:fn|struct|enum|trait|class|type)\\b"
+          "match": "\\b(?:fun|fn|struct|enum|protocol|trait|class|typealias|type)\\b"
         },
         {
           "name": "keyword.other.suraes",
@@ -290,7 +290,7 @@
         },
         {
           "name": "storage.modifier.suraes",
-          "match": "\\b(?:pub|static|mut|take|inout|dyn)\\b"
+          "match": "\\b(?:public|pub|static|mutating|mut|take|inout|dyn)\\b"
         },
         {
           "name": "keyword.other.suraes",
@@ -306,7 +306,7 @@
       "patterns": [
         {
           "name": "constant.language.suraes",
-          "match": "\\b(?:true|false|none)\\b"
+          "match": "\\b(?:true|false|nil|none)\\b"
         },
         {
           "name": "variable.language.self.suraes",
@@ -322,7 +322,7 @@
       "patterns": [
         {
           "name": "support.type.primitive.suraes",
-          "match": "\\b(?:int|float|str|bool|char|byte|i8|i16|i32|i64|u8|u16|u32|u64|f16|bf16|f32|f64|dim)\\b"
+          "match": "\\b(?:Int|Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|Double|Float|Float16|BFloat16|String|Bool|Char|dim)\\b"
         },
         {
           "name": "entity.name.type.suraes",
@@ -355,6 +355,10 @@
         {
           "name": "keyword.operator.comparison.suraes",
           "match": "==|!=|<=|>="
+        },
+        {
+          "name": "keyword.operator.logical.suraes",
+          "match": "&&|\\|\\||!"
         },
         {
           "name": "keyword.operator.assignment.suraes",

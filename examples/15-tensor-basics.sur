@@ -1,7 +1,7 @@
 // Tensors: the shape is part of the type.
 import std.ai.*
 
-fn main() {
+fun main() {
     let a = tensor([[1.0, 2.0], [3.0, 4.0]])     // Float[2, 2]
     let b = ones(2, 2)                           // Float[2, 2]
     let c = a @ b                                // matrix multiplication → Float[2, 2]

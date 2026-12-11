@@ -4,21 +4,21 @@ import std.ai.*
 const D = 256
 
 // A toy embedding: bag-of-words hashed into a D-dimensional vector, then normalized
-fn embed(text: String) -> Float[D] {
+fun embed(text: String) -> Float[D] {
     var v = zeros(D)                                  // Float[256]; D is a constant, so the dimension is static
-    for word in text.lower().splitWhitespace() {
+    for word in text.lowercased().splitWhitespace() {
         v[word.hash() % D] += 1
     }
     v / (v.norm() + 1e-8)
 }
 
-fn topK(query: Float[D], docs: Float[?, D], k: Int) -> [(Int, Float)] {
+fun topK(query: Float[D], docs: Float[?, D], k: Int) -> [(Int, Float)] {
     let scores = docs @ query                         // [N, D] @ [D] → Float[?]
     let idx = scores.argsort(descending=true)[:k]
     [(Int(i), scores[i]) for i in idx]
 }
 
-fn main() {
+fun main() {
     let docs = [
         "Python is a popular language for AI",
         "Rust is memory safe without a garbage collector",

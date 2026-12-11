@@ -8,13 +8,13 @@ struct Sample {
     label: Int
 }
 
-fn main() -> Result[(), Error] {
+fun main() -> Result[(), Error] {
     let raw = fs.readText("data/train.jsonl")?
     var samples: [Sample] = []
     for (i, line) in raw.lines().enumerate() {
-        match json.decode[Sample](line) {
-            ok(s) => samples.push(s)
-            err(e) => print("line {i + 1} skipped: {e.message()}")
+        when json.decode[Sample](line) {
+            ok(s) -> samples.append(s)
+            err(e) -> print("line {i + 1} skipped: {e.message()}")
         }
     }
 

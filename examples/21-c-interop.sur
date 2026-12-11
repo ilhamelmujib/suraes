@@ -4,9 +4,9 @@ import c "string.h"
 import c "ctype.h"
 
 // Recommended pattern: wrap each C call once, in a safe suraes function.
-fn squareRoot(x: Double) -> Double = unsafe { c.sqrt(x) }
+fun squareRoot(x: Double) -> Double = unsafe { c.sqrt(x) }
 
-fn upper(s: String) -> String {
+fun upper(s: String) -> String {
     var out = ""
     for ch in s.chars() {
         let code = unsafe { c.toupper(Int32(Int(ch))) }  // ctype.h: int toupper(int) → i32
@@ -15,7 +15,7 @@ fn upper(s: String) -> String {
     out
 }
 
-fn main() {
+fun main() {
     print(squareRoot(9.0))                            // 3.0
     print(unsafe { c.hypot(3.0, 4.0) })               // 5.0
     print(unsafe { c.powf(2.0, 10.0) })               // 1024.0  (C float → f32)

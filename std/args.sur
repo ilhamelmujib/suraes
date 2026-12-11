@@ -40,46 +40,46 @@ import std.env
 import std.process
 
 /// One option, as `@derive(Args)` describes it.
-pub struct Spec {
+public struct Spec {
     /// The field name.
-    pub name: String
+    public name: String
     /// The option as written: `--learning-rate`.
-    pub flag: String
+    public flag: String
     /// `value` (takes a value), `switch` (a `Bool`), or `list` (the positional arguments).
-    pub kind: String
+    public kind: String
     /// The type name shown in the usage.
-    pub ty: String
+    public ty: String
     /// Whether the option must be given.
-    pub required: Bool
+    public required: Bool
     /// The doc comment of the field.
-    pub doc: String
+    public doc: String
     /// The default value as written in the source, if any.
-    pub default: String
+    public default: String
 }
 
 /// A scanned command line.
-pub struct Parsed {
+public struct Parsed {
     /// The values of the `value` options given, by field name.
-    pub values: [String: String] = [:]
+    public values: [String: String] = [:]
     /// The switches given, by field name.
-    pub switches: Set[String] = Set([])
+    public switches: Set[String] = Set([])
     /// The positional arguments.
-    pub rest: [String] = []
+    public rest: [String] = []
 }
 
 /// The program's arguments, without the program name.
-pub fn argv() -> [String] {
+public fun argv() -> [String] {
     let a = env.args()
     if a.isEmpty { [] } else { a[1:] }
 }
 
 /// Whether `-h` or `--help` comes before any `--`.
-pub fn wants_help(argv: [String]) -> Bool {
+public fun wants_help(argv: [String]) -> Bool {
     for a in argv {
         if a == "--" {
             return false
         }
-        if a == "-h" or a == "--help" {
+        if a == "-h" || a == "--help" {
             return true
         }
     }
@@ -91,7 +91,7 @@ pub fn wants_help(argv: [String]) -> Bool {
 /// @return an error for an unknown option, an option without its value, a value
 /// for a switch, a positional argument when no field takes them, or a missing
 /// required option.
-pub fn scan(argv: [String], specs: [Spec]) -> Result[Parsed, Error] {
+public fun scan(argv: [String], specs: [Spec]) -> Result[Parsed, Error] {
     var p = Parsed()
     let takes_rest = specs.any { s -> s.kind == "list" }
     var i = 0
@@ -99,35 +99,35 @@ pub fn scan(argv: [String], specs: [Spec]) -> Result[Parsed, Error] {
     while i < argv.count {
         let a = argv[i]
         i += 1
-        if only_positional or not a.startsWith("--") or a == "--" {
-            if a == "--" and not only_positional {
+        if only_positional || !a.startsWith("--") || a == "--" {
+            if a == "--" && !only_positional {
                 only_positional = true
                 continue
             }
-            if not takes_rest {
+            if !takes_rest {
                 return err(Error.msg("unexpected argument `{a}`"))
             }
-            p.rest.push(a)
+            p.rest.append(a)
             continue
         }
         var flag = a
-        var value: String? = none
+        var value: String? = nil
         if let some(k) = a.find("=") {
             flag = a[:k]
             value = some(a[k + 1:])
         }
-        let spec = match specs.find({ s -> s.kind != "list" and s.flag == flag }) {
-            some(s) => s,
-            none => return err(Error.msg("unknown option `{flag}`")),
+        let spec = when specs.find({ s -> s.kind != "list" && s.flag == flag }) {
+            some(s) -> s
+            nil -> return err(Error.msg("unknown option `{flag}`"))
         }
         if spec.kind == "switch" {
-            if value != none {
+            if value != nil {
                 return err(Error.msg("option `{flag}` does not take a value"))
             }
             p.switches.insert(spec.name)
             continue
         }
-        if value == none {
+        if value == nil {
             if i >= argv.count {
                 return err(Error.msg("option `{flag}` needs a value"))
             }
@@ -137,7 +137,7 @@ pub fn scan(argv: [String], specs: [Spec]) -> Result[Parsed, Error] {
         p.values[spec.name] = value ?? ""
     }
     for s in specs {
-        if s.required and not p.values.containsKey(s.name) {
+        if s.required && !p.values.containsKey(s.name) {
             return err(Error.msg("missing option `{s.flag}`"))
         }
     }
@@ -145,32 +145,32 @@ pub fn scan(argv: [String], specs: [Spec]) -> Result[Parsed, Error] {
 }
 
 /// The value of `flag` as an `Int`.
-pub fn to_int(v: String, flag: String) -> Result[Int, Error] {
-    match v.trim().parseInt() {
-        ok(x) => ok(x),
-        err(_) => err(Error.msg("option `{flag}`: `{v}` is not an integer")),
+public fun to_int(v: String, flag: String) -> Result[Int, Error] {
+    when v.trim().parseInt() {
+        ok(x) -> ok(x)
+        err(_) -> err(Error.msg("option `{flag}`: `{v}` is not an integer"))
     }
 }
 
 /// The value of `flag` as a `Double`.
-pub fn to_float(v: String, flag: String) -> Result[Double, Error] {
-    match v.trim().parseFloat() {
-        ok(x) => ok(x),
-        err(_) => err(Error.msg("option `{flag}`: `{v}` is not a number")),
+public fun to_float(v: String, flag: String) -> Result[Double, Error] {
+    when v.trim().parseDouble() {
+        ok(x) -> ok(x)
+        err(_) -> err(Error.msg("option `{flag}`: `{v}` is not a number"))
     }
 }
 
 /// The value of `flag` as a `Bool`: `true` or `false`.
-pub fn to_bool(v: String, flag: String) -> Result[Bool, Error] {
-    match v.trim().lower() {
-        "true" => ok(true),
-        "false" => ok(false),
-        _ => err(Error.msg("option `{flag}`: `{v}` is not `true` or `false`")),
+public fun to_bool(v: String, flag: String) -> Result[Bool, Error] {
+    when v.trim().lowercased() {
+        "true" -> ok(true)
+        "false" -> ok(false)
+        else -> err(Error.msg("option `{flag}`: `{v}` is not `true` or `false`"))
     }
 }
 
 /// The value of `flag` as a `Char`: exactly one character.
-pub fn to_char(v: String, flag: String) -> Result[Char, Error] {
+public fun to_char(v: String, flag: String) -> Result[Char, Error] {
     let cs = v.chars()
     if cs.count != 1 {
         return err(Error.msg("option `{flag}`: `{v}` is not one character"))
@@ -179,7 +179,7 @@ pub fn to_char(v: String, flag: String) -> Result[Char, Error] {
 }
 
 /// The program name for the usage: the last part of its path.
-fn program() -> String {
+fun program() -> String {
     let a = env.args()
     if a.isEmpty {
         return "program"
@@ -189,7 +189,7 @@ fn program() -> String {
 }
 
 /// The usage text: `about`, the command line, and one line per option.
-pub fn usage(about: String, specs: [Spec]) -> String {
+public fun usage(about: String, specs: [Spec]) -> String {
     var line = "usage: {program()}"
     var rows: [(String, String)] = []
     for s in specs {
@@ -199,17 +199,17 @@ pub fn usage(about: String, specs: [Spec]) -> String {
         let left = if s.kind == "switch" { s.flag } else { "{s.flag} <{s.ty}>" }
         line += if s.required { " {left}" } else { " [{left}]" }
         var doc = s.doc
-        if not s.default.isEmpty {
+        if !s.default.isEmpty {
             doc += if doc.isEmpty { "(default: {s.default})" } else { " (default: {s.default})" }
         }
-        rows.push((left, doc))
+        rows.append((left, doc))
     }
     for s in specs {
         if s.kind == "list" {
             line += " [{s.name}...]"
         }
     }
-    rows.push(("-h, --help", "Print this help."))
+    rows.append(("-h, --help", "Print this help."))
     var width = 0
     for (l, _) in rows {
         width = width.max(l.count)
@@ -224,13 +224,13 @@ pub fn usage(about: String, specs: [Spec]) -> String {
 }
 
 /// Prints `usage` and exits with code 0 (for `--help`).
-pub fn help(usage: String) -> Never {
+public fun help(usage: String) -> Never {
     print(usage.trimEnd())
     process.exit(0)
 }
 
 /// Prints the error `e` and `usage`, and exits with code 2.
-pub fn fail(e: Error, usage: String) -> Never {
+public fun fail(e: Error, usage: String) -> Never {
     print("error: {e.message()}\n\n{usage.trimEnd()}")
     process.exit(2)
 }

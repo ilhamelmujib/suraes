@@ -5,9 +5,9 @@ enum ConfigError: Error {
     missing(key: String)
     invalid(key: String, value: String)
 
-    fn message() -> String = match self {
-        .missing(k) => "key '{k}' is missing"
-        .invalid(k, v) => "invalid value '{v}' for '{k}'"
+    fun message() -> String = when self {
+        .missing(k) -> "key '{k}' is missing"
+        .invalid(k, v) -> "invalid value '{v}' for '{k}'"
     }
 }
 
@@ -16,7 +16,7 @@ struct Config {
     epochs: Int
 }
 
-fn parseConfig(text: String) -> Result[Config, ConfigError] {
+fun parseConfig(text: String) -> Result[Config, ConfigError] {
     var values: [String: String] = [:]
     for line in text.lines() {
         if let (k, v) = line.splitOnce("=") {
@@ -24,17 +24,17 @@ fn parseConfig(text: String) -> Result[Config, ConfigError] {
         }
     }
     let lrText = values.get("lr").orErr(ConfigError.missing("lr"))?
-    let lr = lrText.parseFloat().orErr(ConfigError.invalid("lr", lrText))?
+    let lr = lrText.parseDouble().orErr(ConfigError.invalid("lr", lrText))?
     let epText = values.get("epochs").orErr(ConfigError.missing("epochs"))?
     let epochs = epText.parseInt().orErr(ConfigError.invalid("epochs", epText))?
     ok(Config(lr, epochs))
 }
 
-fn main() -> Result[(), Error] {
+fun main() -> Result[(), Error] {
     // Handle the error explicitly
-    match parseConfig("lr = abc\nepochs = 5") {
-        ok(c) => print("lr={c.lr}")
-        err(e) => print("Failed: {e.message()}")       // Failed: invalid value 'abc' for 'lr'
+    when parseConfig("lr = abc\nepochs = 5") {
+        ok(c) -> print("lr={c.lr}")
+        err(e) -> print("Failed: {e.message()}")       // Failed: invalid value 'abc' for 'lr'
     }
 
     // Or propagate it with `?`: io errors and ConfigError convert to Error automatically

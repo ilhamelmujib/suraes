@@ -52,11 +52,11 @@ import std.ai.*
 
 /// A layer: \`x @ w + b\`.
 @test
-pub fn linear[B: dim](x: f32[B, 4], w: f32[4, 2]) -> f32[B, 2] {
+public fun linear[B: dim](x: Float[B, 4], w: Float[4, 2]) -> Float[B, 2] {
     let n = 0x1F + 1_000 + 2.5e-3
-    var name: str? = none
+    var name: String? = nil
     /* nested /* block */ comment */
-    if not ok and n >= 2 {
+    if !ok && n >= 2 {
         print("loss = {loss:.4}, {{braces}}, \\n {f("x")}")
     }
     let c = '\\u{1F600}'
@@ -64,7 +64,7 @@ pub fn linear[B: dim](x: f32[B, 4], w: f32[4, 2]) -> f32[B, 2] {
     return x @ w
 }
 struct Point {
-    x: float
+    x: Double
 }
 const MAX_LEN = 10
 `;
@@ -74,21 +74,21 @@ expectScope(t, ' Module docs.', 'comment.line.documentation.suraes');
 expectScope(t, 'import', 'keyword.other.suraes');
 expectScope(t, '@', 'punctuation.definition.attribute.suraes');
 expectScope(t, 'test', 'entity.name.function.decorator.suraes');
-expectScope(t, 'pub', 'storage.modifier.suraes');
-expectScope(t, 'fn', 'storage.type.function.suraes');
+expectScope(t, 'public', 'storage.modifier.suraes');
+expectScope(t, 'fun', 'storage.type.function.suraes');
 expectScope(t, 'linear', 'entity.name.function.suraes');
 expectScope(t, 'dim', 'support.type.primitive.suraes');
-expectScope(t, 'f32', 'support.type.primitive.suraes');
+expectScope(t, 'Float', 'support.type.primitive.suraes');
 expectScope(t, '->', 'keyword.operator.arrow.suraes');
 expectScope(t, 'let', 'keyword.other.suraes');
 expectScope(t, '0x1F', 'constant.numeric.hex.suraes');
 expectScope(t, '1_000', 'constant.numeric.integer.suraes');
 expectScope(t, '2.5e-3', 'constant.numeric.float.suraes');
-expectScope(t, 'none', 'constant.language.suraes');
+expectScope(t, 'nil', 'constant.language.suraes');
 expectScope(t, '?', 'keyword.operator.optional.suraes');
 expectScope(t, ' comment ', 'comment.block.suraes');
 expectScope(t, 'if', 'keyword.control.suraes');
-expectScope(t, 'not', 'keyword.operator.word.suraes');
+expectScope(t, '&&', 'keyword.operator.logical.suraes');
 expectScope(t, '>=', 'keyword.operator.comparison.suraes');
 expectScope(t, 'print', 'entity.name.function.call.suraes');
 expectScope(t, 'loss', 'meta.embedded.line.suraes');

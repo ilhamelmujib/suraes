@@ -1,8 +1,8 @@
 # Doc comments
 
 Doc comments document modules and declarations. Editors show them on hover
-(`suraes lsp`), and the API reference is generated from them. The format follows
-[KDoc](https://kotlinlang.org/docs/kotlin-doc.html): Markdown text plus block tags.
+(`suraes lsp`), and the API reference is generated from them. Doc comments are Markdown
+plus block tags (`@param`, `@return`, …).
 
 ## Generating documentation
 
@@ -17,7 +17,7 @@ suraes doc --std               # the standard library
 suraes doc --check             # report problems instead of writing files
 ```
 
-Only `pub` declarations are documented unless `--private` is given. `--check` reports
+Only `public` declarations are documented unless `--private` is given. `--check` reports
 public declarations without documentation, unknown tags, `@param` names that are not
 parameters, and links that do not resolve.
 
@@ -29,14 +29,14 @@ declaration it documents:
 ```suraes
 /// Returns the arithmetic mean of `xs`.
 ///
-/// The mean of an empty list is `none`, not zero, so that callers cannot mistake
+/// The mean of an empty list is `nil`, not zero, so that callers cannot mistake
 /// "no data" for a real average.
 ///
 /// @param xs the values to average.
-/// @return the mean, or `none` if `xs` is empty.
-pub fn mean(xs: [Double]) -> Double? {
+/// @return the mean, or `nil` if `xs` is empty.
+public fun mean(xs: [Double]) -> Double? {
     if xs.isEmpty {
-        return none
+        return nil
     }
     some(xs.sum() / Double(xs.count))
 }
@@ -54,7 +54,7 @@ import std.math
 ```
 
 Doc comments can be attached to modules, functions, methods, `struct`, `enum`, `class`,
-`trait`, `extension` blocks, constants, struct and class fields, and enum variants.
+`protocol`, `extension` blocks, constants, struct and class fields, and enum variants.
 
 ## Content
 
@@ -76,7 +76,7 @@ sparingly, lists and tables where they help.
 | Tag | Use |
 |---|---|
 | `@param name description` | Documents a parameter. Use it when the name and type don't say everything. |
-| `@return description` | Documents the result of a function, including `none` and `err(…)` cases. |
+| `@return description` | Documents the result of a function, including `nil` and `err(…)` cases. |
 | `@panics description` | When the function panics, e.g. "if `i` is out of bounds". |
 | `@see target` | Points to a related declaration or URL. |
 | `@since version` | The version that introduced the declaration. |
@@ -88,7 +88,7 @@ by two spaces.
 
 Tags are optional for simple declarations. A function whose summary already explains its
 parameters and result needs no `@param` or `@return`. Public API in the standard library
-documents every non-obvious parameter, every `none`/`err` result, and every panic.
+documents every non-obvious parameter, every `nil`/`err` result, and every panic.
 
 ## Links
 
@@ -98,7 +98,7 @@ Refer to other declarations in square brackets. Links are resolved like names in
 - `[Point.norm]`: a method or field of a type;
 - `[std.fs.readText]`: a fully qualified name.
 
-Use normal Markdown links for URLs: `[KDoc](https://kotlinlang.org/docs/kotlin-doc.html)`.
+Use normal Markdown links for URLs: `[the guide](https://example.com/guide)`.
 
 ## Fields and variants
 
@@ -106,7 +106,7 @@ Document fields and enum variants with their own `///` comment:
 
 ```suraes
 /// Training configuration.
-pub struct Config {
+public struct Config {
     /// The number of passes over the training set.
     epochs: Int
     /// The step size used by the optimizer.
@@ -114,7 +114,7 @@ pub struct Config {
 }
 
 /// The result of comparing two values.
-pub enum Ordering {
+public enum Ordering {
     /// The left value is smaller.
     less
     /// The values are equal.

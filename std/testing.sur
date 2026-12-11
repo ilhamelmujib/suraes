@@ -32,17 +32,17 @@ import std.fs
 ///   `-`, and `.` only.
 /// @panics if `value` differs from the saved snapshot, if `name` has other
 ///   characters, if the snapshot cannot be written, or outside `suraes test`.
-pub fn snapshot(value: String, name: String = "") {
+public fun snapshot(value: String, name: String = "") {
     let a = env.args()
     var dir = ""
     var test = ""
     var update = false
     var i = 2
     while i < a.count {
-        if a[i] == "--snapshots" and i + 1 < a.count {
+        if a[i] == "--snapshots" && i + 1 < a.count {
             dir = a[i + 1]
             i += 1
-        } else if a[i] == "--test" and i + 1 < a.count {
+        } else if a[i] == "--test" && i + 1 < a.count {
             test = a[i + 1]
             i += 1
         } else if a[i] == "--update" {
@@ -50,17 +50,17 @@ pub fn snapshot(value: String, name: String = "") {
         }
         i += 1
     }
-    if dir == "" or test == "" {
+    if dir == "" || test == "" {
         panic("testing.snapshot() works only in a test run by `suraes test`")
     }
     for c in name.chars() {
-        if not (c.isAlphanumeric() or c == '_' or c == '-' or c == '.') {
+        if !(c.isAlphanumeric() || c == '_' || c == '-' || c == '.') {
             panic("snapshot name `{name}` may only contain letters, digits, `_`, `-`, and `.`")
         }
     }
     let file = if name == "" { "{dir}/{test}.snap" } else { "{dir}/{test}-{name}.snap" }
-    match fs.readText(file) {
-        ok(saved) => {
+    when fs.readText(file) {
+        ok(saved) -> {
             if saved == value {
                 return
             }
@@ -70,15 +70,15 @@ pub fn snapshot(value: String, name: String = "") {
                 return
             }
             panic(mismatch(file, saved, value))
-        },
-        err(_) => {
+        }
+        err(_) -> {
             save(file, dir, value)
             print("new snapshot {file}")
-        },
+        }
     }
 }
 
-fn save(file: String, dir: String, value: String) {
+fun save(file: String, dir: String, value: String) {
     if let err(e) = fs.mkdir(dir) {
         panic("cannot create `{dir}`: {e}")
     }
@@ -88,11 +88,11 @@ fn save(file: String, dir: String, value: String) {
 }
 
 /// The failure message: the first line that differs, as saved and as now.
-fn mismatch(file: String, saved: String, value: String) -> String {
+fun mismatch(file: String, saved: String, value: String) -> String {
     let old = saved.split("\n")
     let new = value.split("\n")
     var line = 0
-    while line < old.count and line < new.count and old[line] == new[line] {
+    while line < old.count && line < new.count && old[line] == new[line] {
         line += 1
     }
     let was = if line < old.count { quote(old[line]) } else { "(end of snapshot)" }
@@ -100,4 +100,4 @@ fn mismatch(file: String, saved: String, value: String) -> String {
     "snapshot `{file}` does not match at line {line + 1}:\n    saved: {was}\n    value: {now}\nrun `suraes test --update` to accept the new value"
 }
 
-fn quote(s: String) -> String = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\t", "\\t") + "\""
+fun quote(s: String) -> String = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\t", "\\t") + "\""

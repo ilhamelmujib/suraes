@@ -2,15 +2,15 @@
 import std.ai.*
 import std.ai.io
 
-fn linear[B: dim, I: dim, O: dim](x: Float[B, I], w: Float[I, O], b: Float[O]) -> Float[B, O] {
+fun linear[B: dim, I: dim, O: dim](x: Float[B, I], w: Float[I, O], b: Float[O]) -> Float[B, O] {
     x @ w + b                    // [B, I] @ [I, O] → [B, O];  + [O] is broadcast → [B, O]
 }
 
-fn flatten[B: dim, H: dim, W: dim](img: Float[B, H, W]) -> Float[B, H * W] {
+fun flatten[B: dim, H: dim, W: dim](img: Float[B, H, W]) -> Float[B, H * W] {
     img.reshape(B, H * W)        // dimension names can also be used as int values
 }
 
-fn main() -> Result[(), Error] {
+fun main() -> Result[(), Error] {
     let images = randn(32, 28, 28)              // Float[32, 28, 28]
     let x = flatten(images)                      // Float[32, 784]
     let w = randn(784, 10)

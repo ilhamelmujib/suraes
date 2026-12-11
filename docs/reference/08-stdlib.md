@@ -7,10 +7,10 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | Module | Main contents |
 |---|---|
 | *prelude* | See the official list in [06 §6.1](06-modules-tooling.md#imports) |
-| `std.str` | `String` methods: `count split splitOnce splitWhitespace lines trim trimStart trimEnd upper lower replace find contains startsWith parseInt parseFloat chars bytes hash` |
-| *(char)* | `Char` methods: `isAlphabetic isAlphanumeric isNumeric isWhitespace isUpper isLower isAscii isAsciiDigit isAsciiAlphanumeric isAsciiHexdigit toString`, and `toDigit(radix) -> Int?` (radix 2..=36; panics otherwise) |
+| `std.str` | `String` methods: `count split splitOnce splitWhitespace lines trim trimStart trimEnd uppercased lowercased replace find contains startsWith parseInt parseDouble chars bytes hash` |
+| *(char)* | `Char` methods: `isLetter isAlphanumeric isNumeric isWhitespace isUpper isLower isAscii isAsciiDigit isAsciiAlphanumeric isAsciiHexdigit toString`, and `digitToInt(radix) -> Int?` (radix 2..=36; panics otherwise) |
 | `std.collections` | `List`, `Map`, `Set` (built in); `Deque`, `Heap`, `SortedMap`, `Counter` (see [below](#stdcollections)) |
-| `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedByKey enumerate zip take skip chunks windows any all count first last join`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
+| `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedBy enumerate zip take skip chunked windowed any all count first last join`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
 | `std.math` | `sqrt exp log sin cos clamp`; constants `PI E INF NAN` |
 | `std.random` | `Rng`, `seed`, `choice`, `shuffle`, `uniform`, `normal` |
 | `std.fs` | `readText writeText readBytes writeBytes exists remove listDir mkdir open` (handles are closed automatically) |
@@ -45,7 +45,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 ```suraes
 import std.collections.{Deque, Heap, SortedMap, Counter}
 
-fn main() {
+fun main() {
     var q = Deque[Int]()
     q.pushBack(2)
     q.pushFront(1)
@@ -71,16 +71,16 @@ fn main() {
 | Type | Methods | Cost |
 |---|---|---|
 | `Deque[T]` | `count isEmpty pushBack pushFront popFront popBack front back get toList` | O(1) at both ends (amortized) |
-| `Heap[T: Ord]` | `count isEmpty push pop peek toList`; `pop` returns the smallest element | O(log n) `push` and `pop` |
-| `SortedMap[K: Ord, V]` | `count isEmpty insert get containsKey remove first last keys values items range(lo, hi)` | O(log n) lookup, O(n) `insert`/`remove` |
-| `Counter[T: Hash]` | `add(x, n=1) addAll get count total mostCommon(n) items` | O(1) `add`/`get` |
+| `Heap[T: Comparable]` | `count isEmpty push pop peek toList`; `pop` returns the smallest element | O(log n) `push` and `pop` |
+| `SortedMap[K: Comparable, V]` | `count isEmpty insert get containsKey remove first last keys values items range(lo, hi)` | O(log n) lookup, O(n) `insert`/`remove` |
+| `Counter[T: Hashable]` | `add(x, n=1) addAll get count total mostCommon(n) items` | O(1) `add`/`get` |
 
 - They are structs written in suraes (`std/collections.sur`, embedded in the compiler),
   so they are values like every struct: a copy is independent of the original, and the
   copy itself is cheap (copy-on-write buffers).
 - `pop`, `peek`, `get`, `front`, `back`, `first`, `last`, and `remove` return an
   optional; none of them panics on an empty collection.
-- Using a type argument that lacks the bound (`Heap[P]` where `P` is not `Ord`) is a
+- Using a type argument that lacks the bound (`Heap[P]` where `P` is not `Comparable`) is a
   type error at the use.
 - They print as `Deque([…])`, `Heap([…])` (smallest first), `SortedMap([(k, v), …])`,
   and `Counter({x: n, …})`.
@@ -94,7 +94,7 @@ import std.json
 struct Sample {
     text: String
     label: Int = 0
-    note: String? = none
+    note: String? = nil
 }
 
 let s = json.decode[Sample](line)?              // Result[Sample, Error]
@@ -105,10 +105,10 @@ let any = json.decode[json.Value](text)?        // schemaless
 
 - `encode[T: Json](value: T, indent: Int = 0) -> String` and `decode[T: Json](text: String) -> Result[T, Error]`.
 - **`Json` is not automatic.** It is satisfied by numbers, `Bool`, `Char` (a one-character string), `String`, `()` (`null`), tensors (nested arrays), and `json.Value`, and then by `[T]`, `Set[T]`, `T?`, tuples (arrays), and `[K: V]` with `String`, integer, or `Char` keys, as long as their parts are also `Json`. A `struct`/`enum` satisfies `Json` only with `@derive(Json)`, and the type checker ensures that all its fields are also `Json`.
-- JSON shape: `struct` → object (fields in declaration order). An `enum` variant without data → `"Name"`, with one datum → `{"Name": x}`, with several → `{"Name": [..]}`, with named fields → `{"Name": {..}}`. `none` → `null`. `NaN`/infinity → `null`.
-- Decoding: unknown keys are ignored; missing fields take their default value (`T?` without a default → `none`), otherwise it is an error. Integers are range-checked (`300` into `UInt8` → error), `1.5` into `Int` → error, and whole numbers into `Double` are allowed.
+- JSON shape: `struct` → object (fields in declaration order). An `enum` variant without data → `"Name"`, with one datum → `{"Name": x}`, with several → `{"Name": [..]}`, with named fields → `{"Name": {..}}`. `nil` → `null`. `NaN`/infinity → `null`.
+- Decoding: unknown keys are ignored; missing fields take their default value (`T?` without a default → `nil`), otherwise it is an error. Integers are range-checked (`300` into `UInt8` → error), `1.5` into `Int` → error, and whole numbers into `Double` are allowed.
 - Error messages point to the location: `$.items[2].label: expected Int, found string "x"`. Malformed JSON: `invalid JSON at line 3 column 14: …`.
-- `json.Value`: `enum { Null, Bool(Bool), Num(Double), Str(String), Arr([Value]), Obj([String: Value]) }` with the methods `get(key) -> Value?`, `at(i) -> Value?`, `asStr/asFloat/asInt/asBool/asList/asMap -> T?`, `isNull`, `count`, `toString`. Printing it produces JSON text.
+- `json.Value`: `enum { Null, Bool(Bool), Num(Double), Str(String), Arr([Value]), Obj([String: Value]) }` with the methods `get(key) -> Value?`, `at(i) -> Value?`, `asStr/asDouble/asInt/asBool/asList/asMap -> T?`, `isNull`, `count`, `toString`. Printing it produces JSON text.
 
 ## `std.csv`
 
@@ -121,10 +121,10 @@ struct Sale {
     item: String
     amount: Double
     qty: Int = 1         // used when the column is missing
-    note: String?        // an empty cell or a missing column is `none`
+    note: String?        // an empty cell or a missing column is `nil`
 }
 
-fn main() -> Result[(), Error] {
+fun main() -> Result[(), Error] {
     let sales = Sale.from_csv(fs.readText("sales.csv")?)?
     fs.writeText("out.csv", Sale.to_csv(sales))?
     let rows = csv.parse("a,b\n1,\"x, y\"\n")?      // [["a", "b"], ["1", "x, y"]]
@@ -147,14 +147,14 @@ import std.http
 let r = http.get("https://example.com", headers=["Accept": "text/html"])?
 print(r.status, r.text()?)
 
-fn handle(req: http.Request) -> http.Response {
+fun handle(req: http.Request) -> http.Response {
     if req.path == "/ping" { return http.reply("pong") }
     http.reply("not found", status=404)
 }
 http.serve("127.0.0.1:8080", handle)?
 ```
 
-- Client: `get(url, headers={}, timeout=30.0)`, `post(url, body, headers={}, timeout=30.0)`, `request(method, url, body="", headers={}, timeout=30.0)`, all `-> Result[Response, Error]`. Any status (including 404/500) is `ok(resp)`; `err` is only for network/protocol failures. Redirects are followed (at most 10).
+- Client: `get(url, headers=[:], timeout=30.0)`, `post(url, body, headers=[:], timeout=30.0)`, `request(method, url, body="", headers=[:], timeout=30.0)`, all `-> Result[Response, Error]`. Any status (including 404/500) is `ok(resp)`; `err` is only for network/protocol failures. Redirects are followed (at most 10).
 - `Response { status: Int, headers: [String: String], body: [UInt8] }` with `text() -> Result[String, Error]` and `isSuccess()`. Header names are always lowercase.
 - Server: `serve(addr, handler, max_requests=0)` calls `handler(Request) -> Response` for each request (`0` = unlimited). Port `0` picks a free port; the actual address is printed to stderr. `Request { method, path, query: [String: String], headers, body: [UInt8] }`; `query` is already decoded (`%21` → `!`).
 - `reply(body, status=200, content_type="text/plain; charset=utf-8") -> Response`.

@@ -2,7 +2,7 @@
 
 const MAX_EPOCHS = 100                  // untyped constant: adapts to its context
 
-fn main() {
+fun main() {
     let name = "suraes"                 // let = immutable; type inferred as str
     var count = 0                       // var = mutable; int (= i64)
     count += 1
@@ -11,7 +11,7 @@ fn main() {
     let big = 1_000_000
     let small: Int32 = 42
     let ratio = Float64(small) / 4      // conversions are always explicit; the literal 4 becomes f64
-    let ready = count > 0 and not name.isEmpty
+    let ready = count > 0 && !name.isEmpty
 
     let point = (3, 4)                  // tuple
     let (x, y) = point                  // destructuring

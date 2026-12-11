@@ -54,24 +54,24 @@ enum Value {
     /// Returns the field `key` of an object.
     ///
     /// @return the field's value, or `none` if this is not an object or has no such field.
-    fn get(key: String) -> Value?
+    fun get(key: String) -> Value?
 
     /// Returns the element at `index` of an array.
     ///
     /// A negative index counts from the end: `at(-1)` is the last element.
     ///
     /// @return the element, or `none` if this is not an array or `index` is out of range.
-    fn at(index: Int) -> Value?
+    fun at(index: Int) -> Value?
 
     /// Returns the text of a string value.
     ///
     /// @return the string, or `none` if this is not [Value.str].
-    fn as_str() -> String?
+    fun as_str() -> String?
 
     /// Returns the number of a number value.
     ///
     /// @return the number, or `none` if this is not [Value.num].
-    fn as_double() -> Double?
+    fun as_double() -> Double?
 
     /// Returns a number value as an `Int`, if it is a whole number.
     ///
@@ -79,37 +79,37 @@ enum Value {
     /// magnitude is below 2^53 (where `Double` is exact) are accepted.
     ///
     /// @return the integer, or `none` if this is not a whole [Value.num].
-    fn as_int() -> Int?
+    fun as_int() -> Int?
 
     /// Returns the value of a boolean value.
     ///
     /// @return the boolean, or `none` if this is not [Value.bool].
-    fn as_bool() -> Bool?
+    fun as_bool() -> Bool?
 
     /// Returns the elements of an array value.
     ///
     /// @return the elements, or `none` if this is not [Value.arr].
-    fn as_list() -> [Value]?
+    fun as_list() -> [Value]?
 
     /// Returns the fields of an object value.
     ///
     /// @return the fields, or `none` if this is not [Value.obj].
-    fn as_map() -> [String: Value]?
+    fun as_map() -> [String: Value]?
 
     /// Whether this is [Value.null].
-    fn is_null() -> Bool
+    fun is_null() -> Bool
 
     /// Returns the size of an array, object, or string value.
     ///
     /// @return the number of elements of an array, the number of fields of an object, the
     ///   number of characters (not bytes) of a string, and `0` for any other value.
-    fn len() -> Int
+    fun len() -> Int
 
     /// Returns the compact JSON text of this value.
     ///
     /// Whole numbers are written without a fraction (`2.0` becomes `2`), and NaN and
     /// infinity become `null`. For indented text use `json.encode(v, indent=2)`.
-    fn to_str() -> String
+    fun to_str() -> String
 }
 
 /// Encoding and decoding of JSON text.
@@ -187,7 +187,7 @@ extension std.json {
     /// @param indent the number of spaces per nesting level; `0` writes compact text on one
     ///   line, without spaces.
     /// @return the JSON text.
-    fn encode[T: Json](value: T, indent: Int = 0) -> String
+    fun encode[T: Json](value: T, indent: Int = 0) -> String
 
     /// Parses JSON text into a value of type `T`.
     ///
@@ -230,7 +230,7 @@ extension std.json {
     ///   valid JSON that does not fit `T` gives a path from the root `$` followed by the
     ///   problem, such as `$.items[2].label: expected Int, found string "x"` or
     ///   ``$: missing field `text` ``.
-    fn decode[T: Json](text: String) -> Result[T, Error]
+    fun decode[T: Json](text: String) -> Result[T, Error]
 }
 
 // ---------- std.http
@@ -258,10 +258,10 @@ struct Response {
     ///
     /// @return the body decoded as UTF-8, or `err(…)` with the message
     ///   `body is not valid UTF-8 (at UInt8 N)` if it is not valid UTF-8.
-    fn text() -> Result[String, Error]
+    fun text() -> Result[String, Error]
 
     /// Whether the status is in the range `200..<300`.
-    fn is_success() -> Bool
+    fun is_success() -> Bool
 }
 
 /// An HTTP request received by a server started with [std.http.serve].
@@ -288,7 +288,7 @@ struct Request {
     ///
     /// @return the body decoded as UTF-8, or `err(…)` with the message
     ///   `body is not valid UTF-8 (at UInt8 N)` if it is not valid UTF-8.
-    fn text() -> Result[String, Error]
+    fun text() -> Result[String, Error]
 }
 
 /// A small HTTP/1.1 client and server.
@@ -330,7 +330,7 @@ extension std.http {
     ///   (with `https://`, for the whole request).
     /// @return the response (whatever its status), or `err(…)` if the request failed.
     /// @panics if `timeout` is not a finite number greater than 0.
-    fn get(url: String, headers: [String: String] = [:], timeout: Double = 30.0) -> Result[Response, Error]
+    fun get(url: String, headers: [String: String] = [:], timeout: Double = 30.0) -> Result[Response, Error]
 
     /// Sends a `POST` request with `body` and returns the response.
     ///
@@ -357,7 +357,7 @@ extension std.http {
     /// @param timeout the time limit in seconds, as for [get].
     /// @return the response (whatever its status), or `err(…)` if the request failed.
     /// @panics if `timeout` is not a finite number greater than 0.
-    fn post(url: String, body: String, headers: [String: String] = [:], timeout: Double = 30.0) -> Result[Response, Error]
+    fun post(url: String, body: String, headers: [String: String] = [:], timeout: Double = 30.0) -> Result[Response, Error]
 
     /// Sends a request with any method and returns the response.
     ///
@@ -371,7 +371,7 @@ extension std.http {
     /// @param timeout the time limit in seconds, as for [get].
     /// @return the response (whatever its status), or `err(…)` if the request failed.
     /// @panics if `timeout` is not a finite number greater than 0.
-    fn request(method: String, url: String, body: String = "", headers: [String: String] = [:], timeout: Double = 30.0) -> Result[Response, Error]
+    fun request(method: String, url: String, body: String = "", headers: [String: String] = [:], timeout: Double = 30.0) -> Result[Response, Error]
 
     /// Creates a response with a text body, for use in a [serve] handler.
     ///
@@ -389,7 +389,7 @@ extension std.http {
     /// @param body the body text, sent as UTF-8.
     /// @param status the status code.
     /// @param content_type the value of the `content-type` header.
-    fn reply(body: String, status: Int = 200, content_type: String = "text/plain; charset=utf-8") -> Response
+    fun reply(body: String, status: Int = 200, content_type: String = "text/plain; charset=utf-8") -> Response
 
     /// Runs an HTTP server that answers every request with `handler`.
     ///
@@ -424,5 +424,5 @@ extension std.http {
     ///   forever.
     /// @return `ok(())` after `max_requests` requests, or `err(…)` if the address cannot be
     ///   opened, with a message like `cannot open 127.0.0.1:80: Permission denied (os error 13)`.
-    fn serve(addr: String, handler: fn(Request) -> Response, max_requests: Int = 0) -> Result[(), Error]
+    fun serve(addr: String, handler: (Request) -> Response, max_requests: Int = 0) -> Result[(), Error]
 }

@@ -18,11 +18,11 @@ fast to run, simple to write, and safe by default.
 import std.ai.*
 
 /// A fully connected layer; the shapes are part of the type.
-fn linear[B: dim, I: dim, O: dim](x: Float[B, I], w: Float[I, O], b: Float[O]) -> Float[B, O] {
+fun linear[B: dim, I: dim, O: dim](x: Float[B, I], w: Float[I, O], b: Float[O]) -> Float[B, O] {
     x @ w + b
 }
 
-fn main() {
+fun main() {
     let x = randn(32, 784)
     let logits = linear(x, randn(784, 10), zeros(10))
     print(logits.shape) // (32, 10)

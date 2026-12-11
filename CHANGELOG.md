@@ -10,14 +10,43 @@ first release.
 
 ### Added
 
+- Slow code is a compile error. Patterns that were measured to make a program tens to
+  hundreds of times slower are rejected with the faster way to write them:
+  `xs.removeAt(0)` or `xs.insert(0, x)` in a loop (use a `Deque`), searching a list that
+  grows in a loop with `contains`/`indexOf` (use a `Set` or a map), `m.keys().contains(k)`
+  (use `m.containsKey(k)`), and `s.chars()[i]` in a loop (call `chars()` once).
+  `@allow(slow)` on a function keeps a slow pattern on purpose. The compiler, its tools,
+  and the libraries pass the check with no exceptions.
+
 - `?.` reads properties too: `name?.count`, `xs?.first`, and computed properties such as
   `shape?.area`. `suraes fmt --migrate` now rewrites `x?.len()` to `x?.count`.
 - `first` and `last` are properties of lists and of `SortedMap`: `xs.first`, `xs.last`.
   On lists, `first()` and `last()` still work, and `suraes fmt --migrate` rewrites them.
   On `SortedMap`, `m.first()` is an error that says to write `m.first`.
 
+### Changed
+
+- `s += t` on a string and `xs += ys` on a list (also written `s = s + t`) add in
+  place when the variable is the only owner, so building a string or a list this way
+  in a loop takes linear time instead of quadratic: 200,000 `s += "x"` take 4 ms
+  instead of 320 ms.
+- Programs use less memory:
+  - Enum cases without fields (`.leaf`, `.red`) are one shared value instead of a
+    new allocation each time.
+  - An `arena` in a loop reuses the memory of the previous rounds instead of giving it
+    back to `malloc` and asking again (which fragmented the heap).
+  - The storage of big maps comes straight from the operating system and goes back to
+    it when the map grows or is freed.
+
+  The `trees` benchmark now peaks at 7.9 MB instead of 12.5 MB and runs in 25 ms
+  instead of 42 ms. The `hashmap` benchmark peaks at 22.6 MB instead of 33.9 MB.
+- Programs that do not use Python no longer link the code that flushes Python's
+  output at exit, so they are smaller.
+
 ### Fixed
 
+- `suraes fmt` indents `when` arms that start with `.case` and the body of a lambda
+  whose parameters end a line (`xs.map { x ->`) correctly.
 - `asStr()`, `asList()`, and `asMap()` on a `json.Value` give the caller its own
   reference. Before, freeing the result freed the text inside the value, so a later
   read of the value could crash (`tools/benchpage.sur`, and with it the website build,
@@ -25,7 +54,7 @@ first release.
 
 ## [0.2.0] - 2026-12-11
 
-The syntax follows Kotlin and Swift: `{ x -> x + 1 }` and trailing lambdas, `Int` and
+A new, easier-to-read syntax: `{ x -> x + 1 }` and trailing lambdas, `Int` and
 `String`, `[k: v]`, `0..<n`, `extension`, lowerCamelCase names, and `let … else`.
 `suraes fmt --migrate` rewrites 0.1 code. Lists, maps, and sets are copy-on-write,
 strings are freed, and suraes is first on every benchmark in `benchmarks/`.
@@ -83,7 +112,7 @@ strings are freed, and suraes is first on every benchmark in `benchmarks/`.
 - Lambdas `{ x -> x + 1 }`, `{ it * 2 }`, and `{ 5 }` can be written wherever an
   expression can (`let f = { x: Int -> x + 1 }`, `apply({ x -> x * 2 }, 4)`), not only
   after a call. An old map literal `{k: v}` there is an error that names `[k: v]`.
-- Swift-style type names: `Int`, `Double`, `Float` (32-bit), `String`, `Bool`, `Char`,
+- Capitalized type names: `Int`, `Double`, `Float` (32-bit), `String`, `Bool`, `Char`,
   `Int8`…`Int64`, `UInt8`…`UInt64`, `Float16`, `BFloat16`, also in conversions
   (`Double(n)`) and tensor types (`Float[B, 784]`).
 - Library names in lowerCamelCase: `s.startsWith(p)`, `m.containsKey(k)`,
@@ -114,8 +143,8 @@ strings are freed, and suraes is first on every benchmark in `benchmarks/`.
   the libraries, the tests, and the documentation use only the new syntax, and the code
   that `@derive` and `suraes test`/`bench` generate does too. A lambda cannot declare its
   return type; use a named `fn` for that.
-- The coding conventions ([docs/coding-conventions.md](docs/coding-conventions.md)) follow
-  Kotlin and Swift: lowerCamelCase names, trailing lambdas with `it` for short ones,
+- The coding conventions ([docs/coding-conventions.md](docs/coding-conventions.md)):
+  lowerCamelCase names, trailing lambdas with `it` for short ones,
   computed properties for cheap values, `let … else` for early exits, and parentheses
   around a trailing lambda in a condition (`if (xs.any { it < 0 }) { … }`).
 - Messages use the new type names: `expected `Int`, found `String``, `[String: Int]`,

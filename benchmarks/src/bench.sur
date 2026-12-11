@@ -6,9 +6,9 @@ enum Tree {
     node(left: Tree, right: Tree)
 }
 
-fn fib(n: Int) -> Int = if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+fun fib(n: Int) -> Int = if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
 
-fn mandel(n: Int, m: Int) -> Int {
+fun mandel(n: Int, m: Int) -> Int {
     var total = 0
     for y in 0..<n {
         let ci = 2.0 * Double(y) / Double(n) - 1.0
@@ -17,7 +17,7 @@ fn mandel(n: Int, m: Int) -> Int {
             var zr = 0.0
             var zi = 0.0
             var i = 0
-            while i < m and zr * zr + zi * zi <= 4.0 {
+            while i < m && zr * zr + zi * zi <= 4.0 {
                 let t = zr * zr - zi * zi + cr
                 zi = 2.0 * zr * zi + ci
                 zr = t
@@ -29,7 +29,7 @@ fn mandel(n: Int, m: Int) -> Int {
     total
 }
 
-fn hashmap(n: Int) -> String {
+fun hashmap(n: Int) -> String {
     var m: [Int: Int] = [:]
     for i in 0..<n { m[(i * 31) % 1000003] = i }
     var s = 0
@@ -39,14 +39,14 @@ fn hashmap(n: Int) -> String {
     "{m.count} {s}"
 }
 
-fn make(d: Int) -> Tree = if d == 0 { .leaf } else { .node(make(d - 1), make(d - 1)) }
+fun make(d: Int) -> Tree = if d == 0 { .leaf } else { .node(make(d - 1), make(d - 1)) }
 
-fn check(t: Tree) -> Int = match t {
-    .leaf => 1
-    .node(l, r) => 1 + check(l) + check(r)
+fun check(t: Tree) -> Int = when t {
+    .leaf -> 1
+    .node(l, r) -> 1 + check(l) + check(r)
 }
 
-fn trees(d: Int, iters: Int) -> Int {
+fun trees(d: Int, iters: Int) -> Int {
     var t = 0
     for _ in 0..<iters {
         t += arena { check(make(d)) }
@@ -54,14 +54,14 @@ fn trees(d: Int, iters: Int) -> Int {
     t
 }
 
-fn main() {
-    let result = match env.args()[1] {
-        "noop" => "0"
-        "fib" => "{fib(38)}"
-        "mandel" => "{mandel(1000, 100)}"
-        "hashmap" => hashmap(1_000_000)
-        "trees" => "{trees(18, 20)}"
-        other => panic("unknown bench {other}")
+fun main() {
+    let result = when env.args()[1] {
+        "noop" -> "0"
+        "fib" -> "{fib(38)}"
+        "mandel" -> "{mandel(1000, 100)}"
+        "hashmap" -> hashmap(1_000_000)
+        "trees" -> "{trees(18, 20)}"
+        other -> panic("unknown bench {other}")
     }
     print(result)
 }
