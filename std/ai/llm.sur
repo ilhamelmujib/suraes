@@ -1,0 +1,501 @@
+//! Language models: transformer layers, and [Llm], which loads a model from a GGUF file
+//! and generates text.
+//!
+//! ```
+//! import std.ai.llm.{Llm}
+//!
+//! fun main() -> Result[(), Error] {
+//!     var model = Llm.load("qwen2.5-0.5b-instruct-fp16.gguf")?
+//!     model.ask("Why is the sky blue?", maxTokens=200) { piece -> print(piece, end="") }
+//!     print()
+//!     ok(())
+//! }
+//! ```
+//!
+//! The model runs on the CPU with float32 weights: a file stored in float16 or bfloat16
+//! is converted when it is loaded, and a float32 file is mapped. The architectures are
+//! `llama` (Llama 2 and 3, SmolLM2, TinyLlama) and `qwen2` (Qwen 2 and 2.5). Prompts for
+//! [Llm.chat] and [Llm.ask] use the ChatML template, which Qwen and SmolLM2 use.
+//!
+//! The layers are ordinary structs of tensors that call the kernels of `std.ai.nn`:
+//! [Embedding], [RmsNorm], [LayerNorm], [Attention] (rotary positions, grouped queries,
+//! a key-value cache), [FeedForward] (SwiGLU), and [Block]. Their sizes are `dim`
+//! generics, so mismatched layers are compile errors when the sizes are known. They run
+//! forward only: they cannot be differentiated yet.
+//!
+//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+
+import std.ai.*
+import std.ai.nn
+import std.ai.io.{Gguf, gguf}
+import std.ai.text.{Message, Tokenizer, chatml}
+import std.math
+import std.time
+
+/// A token embedding: row `i` of `weight` is the vector of token `i`.
+///
+/// ```
+/// let e = Embedding(weight=tensor([[0.0, 1.0], [2.0, 3.0]]))
+/// print(e.call([1, 0]))     // [[2, 3], [0, 1]]
+/// ```
+public struct Embedding[V: dim, D: dim] {
+    /// One row of `D` values for each of the `V` tokens.
+    public weight: Float[V, D]
+
+    /// Returns the rows of the tokens `ids`, in order.
+    public fun call(ids: [Int]) -> Float[?, D] = weight[ids]
+}
+
+/// Root-mean-square normalization: each row divided by its root mean square, times
+/// `weight` (see `nn.rmsNorm`).
+public struct RmsNorm[D: dim] {
+    /// The scale of each column.
+    public weight: Float[D]
+    /// Added to the mean square.
+    public eps: Double = 1e-6
+
+    /// Returns the normalized rows.
+    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] = nn.rmsNorm(x, weight, eps=eps)
+}
+
+/// Layer normalization: each row minus its mean, divided by its standard deviation,
+/// times `weight`, plus `bias` (see `nn.layerNorm`).
+public struct LayerNorm[D: dim] {
+    /// The scale of each column.
+    public weight: Float[D]
+    /// The shift of each column.
+    public bias: Float[D]
+    /// Added to the variance.
+    public eps: Double = 1e-5
+
+    /// Returns the normalized rows.
+    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] = nn.layerNorm(x, weight, bias, eps=eps)
+}
+
+/// The SwiGLU feed-forward block of Llama-style models: `down(silu(gate(x)) * up(x))`.
+/// The weights are stored as `[outputs, inputs]`, as in model files.
+public struct FeedForward[D: dim, F: dim] {
+    /// The gate projection.
+    public gate: Float[F, D]
+    /// The up projection.
+    public up: Float[F, D]
+    /// The down projection.
+    public down: Float[D, F]
+
+    /// Returns the block's output for the rows `x`.
+    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] = nn.linear(nn.silu(nn.linear(x, gate)) * nn.linear(x, up), down)
+}
+
+/// Causal self-attention with rotary positions and grouped queries, as in Llama-style
+/// models. The weights are stored as `[outputs, inputs]`; Qwen models also have biases
+/// for the queries, keys, and values.
+public struct Attention[D: dim] {
+    /// The query projection: `heads * headSize` outputs.
+    public wq: Float[?, D]
+    /// The key projection: `kvHeads * headSize` outputs.
+    public wk: Float[?, D]
+    /// The value projection: `kvHeads * headSize` outputs.
+    public wv: Float[?, D]
+    /// The output projection.
+    public wo: Float[D, ?]
+    /// The query bias, if any.
+    public bq: Float[?]? = nil
+    /// The key bias, if any.
+    public bk: Float[?]? = nil
+    /// The value bias, if any.
+    public bv: Float[?]? = nil
+    /// The number of query heads.
+    public heads: Int
+    /// The number of key and value heads; `heads` is a multiple of it.
+    public kvHeads: Int
+    /// The base of the rotary angles.
+    public theta: Double = 10000.0
+    /// Whether rotary pairs are split across the halves of a head (`nn.rope`).
+    public halves: Bool = false
+
+    /// Returns the attention output for the rows `x`, which are at positions
+    /// `start..<start + T`. Their keys and values are written to rows `start..<start + T`
+    /// of the caches `keys` and `values` (`[S, kvHeads, headSize]`), whose earlier rows
+    /// must hold those of the earlier positions.
+    public fun call[T: dim](x: Float[T, D], start: Int, inout keys: Float[?, ?, ?], inout values: Float[?, ?, ?]) -> Float[T, D] {
+        let t = x.shape[0]
+        let size = wq.shape[0] / heads
+        var q = nn.linear(x, wq)
+        var k = nn.linear(x, wk)
+        var v = nn.linear(x, wv)
+        if let some(b) = bq {
+            q = q + b
+        }
+        if let some(b) = bk {
+            k = k + b
+        }
+        if let some(b) = bv {
+            v = v + b
+        }
+        let q3 = nn.rope(q.reshape(t, heads, size), start=start, theta=theta, halves=halves)
+        let k3 = nn.rope(k.reshape(t, kvHeads, size), start=start, theta=theta, halves=halves)
+        let v3 = v.reshape(t, kvHeads, size)
+        for i in 0..<t {
+            keys[start + i] = k3[i]
+            values[start + i] = v3[i]
+        }
+        let o = nn.attention(q3, keys, values, start=start)
+        nn.linear(o.reshape(t, heads * size), wo)
+    }
+}
+
+/// One transformer block: `h = x + attention(attnNorm(x))`, then
+/// `h + feedForward(ffnNorm(h))`.
+public struct Block[D: dim] {
+    /// The normalization before the attention.
+    public attnNorm: RmsNorm[D]
+    /// The attention.
+    public attention: Attention[D]
+    /// The normalization before the feed-forward block.
+    public ffnNorm: RmsNorm[D]
+    /// The feed-forward block.
+    public feedForward: FeedForward[D, ?]
+
+    /// Returns the block's output for the rows `x` at positions `start..<start + T`
+    /// (see [Attention.call] for the caches).
+    public fun call[T: dim](x: Float[T, D], start: Int, inout keys: Float[?, ?, ?], inout values: Float[?, ?, ?]) -> Float[T, D] {
+        let h = x + attention.call(attnNorm.call(x), start, &keys, &values)
+        h + feedForward.call(ffnNorm.call(h))
+    }
+}
+
+/// How the next token is chosen from the logits.
+///
+/// The steps are those of llama.cpp: the repetition penalty, then `topK`, then the
+/// temperature, then `topP`. A `temperature` of 0 always takes the most likely token
+/// (greedy), which makes the output depend only on the prompt.
+///
+/// ```
+/// let greedy = Sampler(temperature=0.0)
+/// let varied = Sampler(temperature=1.0, topK=50, topP=0.9, seed=42)
+/// ```
+public struct Sampler {
+    /// Divides the logits; 0 takes the most likely token.
+    public temperature: Double = 0.8
+    /// Keeps only the `topK` most likely tokens (0: all of them).
+    public topK: Int = 40
+    /// Keeps the most likely tokens until their probabilities add up to `topP`.
+    public topP: Double = 0.95
+    /// Makes the tokens of the last `repeatWindow` tokens less likely: a positive logit
+    /// is divided by it, a negative one multiplied (1: off).
+    public repetitionPenalty: Double = 1.0
+    /// How many earlier tokens the repetition penalty looks at.
+    public repeatWindow: Int = 64
+    /// The seed of the random choices (`nil`: from the clock).
+    public seed: Int? = nil
+    state: Int = 0
+
+    /// Returns the next token for `logits`, given the tokens so far (`history`, for the
+    /// repetition penalty).
+    public mutating fun sample(logits: Float[?], history: [Int]) -> Int {
+        var xs = logits.toList()
+        if repetitionPenalty != 1.0 {
+            let from = if history.count > repeatWindow { history.count - repeatWindow } else { 0 }
+            var seen = Set[Int]()
+            for i in from..<history.count {
+                let id = history[i]
+                if id >= 0 && id < xs.count && !seen.contains(id) {
+                    seen.insert(id)
+                    xs[id] = if xs[id] > 0.0 { xs[id] / repetitionPenalty } else { xs[id] * repetitionPenalty }
+                }
+            }
+        }
+        if temperature <= 0.0 {
+            return argmax(xs)
+        }
+        // the candidates, most likely first
+        let k = if topK > 0 && topK < xs.count { topK } else { xs.count }
+        let ids = best(xs, k)
+        var ps: [Double] = []
+        let top = xs[ids[0]]
+        var sum = 0.0
+        for id in ids {
+            let p = math.exp((xs[id] - top) / temperature)
+            ps.append(p)
+            sum += p
+        }
+        // top-p: the shortest prefix whose probability reaches topP
+        var keep = ids.count
+        if topP < 1.0 {
+            var acc = 0.0
+            for i in 0..<ids.count {
+                acc += ps[i] / sum
+                if acc >= topP {
+                    keep = i + 1
+                    break
+                }
+            }
+        }
+        var total = 0.0
+        for i in 0..<keep {
+            total += ps[i]
+        }
+        var r = random() * total
+        for i in 0..<keep {
+            r -= ps[i]
+            if r < 0.0 {
+                return ids[i]
+            }
+        }
+        ids[keep - 1]
+    }
+
+    /// A number in `0.0..<1.0` (xorshift64*).
+    mutating fun random() -> Double {
+        if state == 0 {
+            let s = seed ?? Int(time.now() * 1000000.0)
+            state = (s ^ 7046029254386353131) | 1
+        }
+        var x = state
+        x = x ^ ((x >> 12) & 4503599627370495)
+        x = x ^ (x << 25)
+        x = x ^ ((x >> 27) & 137438953471)
+        state = x
+        let r = x.wrappingMul(2685821657736338717)
+        Double((r >> 11) & 9007199254740991) / 9007199254740992.0
+    }
+}
+
+/// The index of the largest value (the first one on ties).
+fun argmax(xs: [Double]) -> Int {
+    var b = 0
+    for i in 1..<xs.count {
+        if xs[i] > xs[b] {
+            b = i
+        }
+    }
+    b
+}
+
+/// The indices of the `k` largest values, largest first (earlier indices first on ties).
+fun best(xs: [Double], k: Int) -> [Int] {
+    if k >= xs.count {
+        var all: [Int] = List.filled(xs.count, 0)
+        for i in 0..<xs.count {
+            all[i] = i
+        }
+        return all.sortedBy { i -> (-xs[i], i) }
+    }
+    // a sorted list of at most k entries, smallest last
+    var top: [Int] = []
+    for i in 0..<xs.count {
+        let x = xs[i]
+        if top.count == k && x <= xs[top[k - 1]] {
+            continue
+        }
+        var at = top.count
+        while at > 0 && xs[top[at - 1]] < x {
+            at -= 1
+        }
+        top.insert(at, i)
+        if top.count > k {
+            top.removeLast()
+        }
+    }
+    top
+}
+
+/// A language model loaded from a GGUF file, with its tokenizer and a key-value cache.
+///
+/// [Llm.generate] continues a text; [Llm.chat] and [Llm.ask] write the messages with the
+/// ChatML template first. Both call a function with each piece of text as soon as it is
+/// decoded, and return the whole answer. The cache keeps the tokens seen so far:
+/// `generate` and `chat` start from an empty cache, [Llm.forward] adds to it.
+///
+/// ```
+/// var model = Llm.load("qwen2.5-0.5b-instruct-fp16.gguf")?
+/// let answer = model.ask("What is 2 + 2?", sampler=Sampler(temperature=0.0)) { _ -> }
+/// print(answer)     // 2 + 2 equals 4.
+/// ```
+public struct Llm {
+    /// The model's tokenizer.
+    public tokenizer: Tokenizer
+    /// The architecture in the file: `llama` or `qwen2`.
+    public architecture: String
+    /// The most tokens the cache holds (the prompt and the answer together).
+    public contextLength: Int
+    /// The number of tokens in the cache.
+    public position: Int = 0
+    embedding: Embedding[?, ?]
+    blocks: [Block[?]]
+    norm: RmsNorm[?]
+    output: Float[?, ?]
+    keys: [Float[?, ?, ?]]
+    values: [Float[?, ?, ?]]
+    stops: Set[Int]
+    history: [Int] = []
+
+    /// Loads a model from a GGUF file.
+    ///
+    /// @param path the model file.
+    /// @param contextLength the size of the cache in tokens (at most the model's own
+    ///   context length); the cache takes `2 * layers * contextLength * kvHeads *
+    ///   headSize * 4` bytes.
+    /// @return the model, or an error that names what is not supported.
+    public static fun load(path: String, contextLength: Int = 4096) -> Result[Llm, Error] {
+        let g = gguf(path)?
+        let arch = g.string("general.architecture") ?? ""
+        if arch != "llama" && arch != "qwen2" {
+            return err(Error.msg("{path}: the architecture `{arch}` is not supported yet (supported: llama, qwen2)"))
+        }
+        let tok = Tokenizer.fromGguf(g)?
+        let layers = need(g, "{arch}.block_count")?
+        let heads = need(g, "{arch}.attention.head_count")?
+        let kvHeads = g.int("{arch}.attention.head_count_kv") ?? heads
+        let width = need(g, "{arch}.embedding_length")?
+        let size = g.int("{arch}.attention.key_length") ?? width / heads
+        let eps = g.double("{arch}.attention.layer_norm_rms_epsilon") ?? 1e-5
+        let theta = g.double("{arch}.rope.freq_base") ?? 10000.0
+        let own = g.int("{arch}.context_length") ?? contextLength
+        let ctx = if contextLength < own { contextLength } else { own }
+        let emb = g.tensor[Float[?, ?]]("token_embd.weight")?
+        var blocks: [Block[?]] = []
+        var keys: [Float[?, ?, ?]] = []
+        var values: [Float[?, ?, ?]] = []
+        for i in 0..<layers {
+            let p = "blk.{i}."
+            let att = Attention(wq=g.tensor[Float[?, ?]](p + "attn_q.weight")?, wk=g.tensor[Float[?, ?]](p + "attn_k.weight")?,
+                wv=g.tensor[Float[?, ?]](p + "attn_v.weight")?, wo=g.tensor[Float[?, ?]](p + "attn_output.weight")?,
+                bq=optional(g, p + "attn_q.bias")?, bk=optional(g, p + "attn_k.bias")?, bv=optional(g, p + "attn_v.bias")?,
+                heads=heads, kvHeads=kvHeads, theta=theta, halves=arch == "qwen2")
+            let ff = FeedForward(gate=g.tensor[Float[?, ?]](p + "ffn_gate.weight")?, up=g.tensor[Float[?, ?]](p + "ffn_up.weight")?,
+                down=g.tensor[Float[?, ?]](p + "ffn_down.weight")?)
+            blocks.append(Block(attnNorm=RmsNorm(weight=g.tensor[Float[?]](p + "attn_norm.weight")?, eps=eps), attention=att,
+                ffnNorm=RmsNorm(weight=g.tensor[Float[?]](p + "ffn_norm.weight")?, eps=eps), feedForward=ff))
+            keys.append(zeros(ctx, kvHeads, size))
+            values.append(zeros(ctx, kvHeads, size))
+        }
+        // without `output.weight`, the output shares the embedding's weight
+        let out = if g.shape("output.weight") != nil { g.tensor[Float[?, ?]]("output.weight")? } else { emb }
+        var stops = Set[Int]()
+        if let some(e) = tok.eos {
+            stops.insert(e)
+        }
+        for name in ["<|im_end|>", "<|endoftext|>", "<|eot_id|>", "<|end_of_text|>", "<|end|>"] {
+            if let some(id) = tok.id(name) {
+                stops.insert(id)
+            }
+        }
+        ok(Llm(tokenizer=tok, architecture=arch, contextLength=ctx, embedding=Embedding(weight=emb), blocks=blocks,
+            norm=RmsNorm(weight=g.tensor[Float[?]]("output_norm.weight")?, eps=eps), output=out, keys=keys, values=values,
+            stops=stops))
+    }
+
+    /// The size of the vocabulary: the length of the logits.
+    public var vocabulary: Int { output.shape[0] }
+
+    /// Empties the cache.
+    public mutating fun reset() {
+        position = 0
+        history = []
+    }
+
+    /// Runs the model on `tokens`, which follow the tokens already in the cache, and
+    /// returns the logits of the token after the last one. The tokens are added to the
+    /// cache.
+    ///
+    /// @panics if `tokens` is empty or does not fit in the cache.
+    public mutating fun forward(tokens: [Int]) -> Float[?] {
+        let t = tokens.count
+        if t == 0 || position + t > contextLength {
+            panic("Llm.forward: {t} tokens after {position} do not fit in the context of {contextLength}")
+        }
+        var x = embedding.call(tokens)
+        for i in 0..<blocks.count {
+            x = blocks[i].call(x, position, &keys[i], &values[i])
+        }
+        position += t
+        history.addAll(tokens)
+        let last = norm.call(x[t - 1:t])
+        nn.linear(last, output)[0]
+    }
+
+    /// Continues `prompt` until a stop token, `maxTokens` tokens, or a full cache, and
+    /// returns the generated text. `onPiece` gets each piece of text as soon as it is
+    /// complete (pieces never split a character). The cache starts empty.
+    ///
+    /// @param prompt the text to continue; control tokens in it, such as `<|im_end|>`,
+    ///   are read as tokens.
+    /// @param maxTokens the most tokens to generate.
+    /// @param sampler how each token is chosen.
+    /// @param onPiece called with each piece of text.
+    public mutating fun generate(prompt: String, maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String {
+        reset()
+        var ids = tokenizer.encode(prompt)
+        if tokenizer.addBos {
+            if let some(b) = tokenizer.bos {
+                ids.insert(0, b)
+            }
+        }
+        var s = sampler
+        var out: [Int] = []
+        var shown = 0
+        var text = ""
+        var next = ids
+        while out.count < maxTokens && position + next.count <= contextLength {
+            let logits = forward(next)
+            let id = s.sample(logits, history)
+            if stops.contains(id) {
+                break
+            }
+            out.append(id)
+            next = [id]
+            // the text of the answer so far: show the characters that are complete
+            let chars = tokenizer.decode(out).chars()
+            var end = chars.count
+            while end > shown && chars[end - 1] == '\u{FFFD}' {
+                end -= 1
+            }
+            if end > shown {
+                var piece = ""
+                for i in shown..<end {
+                    piece += "{chars[i]}"
+                }
+                onPiece(piece)
+                text += piece
+                shown = end
+            }
+        }
+        let all = tokenizer.decode(out)
+        if all.chars().count > shown {
+            var piece = ""
+            let chars = all.chars()
+            for i in shown..<chars.count {
+                piece += "{chars[i]}"
+            }
+            onPiece(piece)
+            text += piece
+        }
+        text
+    }
+
+    /// Answers a conversation: writes `messages` with the ChatML template and generates
+    /// the assistant's reply (see [Llm.generate]).
+    public mutating fun chat(messages: [Message], maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String =
+        generate(chatml(messages), maxTokens=maxTokens, sampler=sampler, onPiece=onPiece)
+
+    /// Answers one question from the user (see [Llm.chat]).
+    public mutating fun ask(question: String, maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String =
+        chat([Message(role="user", content=question)], maxTokens=maxTokens, sampler=sampler, onPiece=onPiece)
+}
+
+/// An int from the metadata, or an error that names the key.
+fun need(g: Gguf, key: String) -> Result[Int, Error] {
+    when g.int(key) {
+        some(x) -> ok(x)
+        nil -> err(Error.msg("the model file has no `{key}`"))
+    }
+}
+
+/// A tensor from the file if it is there (`attn_q.bias`).
+fun optional(g: Gguf, name: String) -> Result[Float[?]?, Error] {
+    if g.shape(name) == nil {
+        return ok(nil)
+    }
+    ok(some(g.tensor[Float[?]](name)?))
+}

@@ -1,0 +1,51 @@
+// A language model on your own computer: it loads a GGUF model file and prints the
+// answer while it is generated. No server and no other runtime.
+//
+// Get a model first, for example Qwen2.5-0.5B-Instruct (Apache 2.0, 1.3 GB):
+//
+//   curl -L -o qwen2.5-0.5b-instruct-fp16.gguf \
+//     https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-fp16.gguf
+//
+// Then: suraes run examples/22-local-llm.sur -- qwen2.5-0.5b-instruct-fp16.gguf "Why is the sky blue?"
+import std.ai.llm.{Llm, Sampler}
+import std.ai.text.{Message}
+import std.env
+import std.fs
+import std.io
+import std.time
+
+fun main() -> Result[(), Error] {
+    let args = env.args()
+    let path = if args.count > 1 { args[1] } else { "qwen2.5-0.5b-instruct-fp16.gguf" }
+    let question = if args.count > 2 { args[2] } else { "Why is the sky blue? Answer in three sentences." }
+    if !fs.exists(path) {
+        print("{path} not found; download a model first:")
+        print("  curl -L -o qwen2.5-0.5b-instruct-fp16.gguf \\")
+        print("    https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-fp16.gguf")
+        return err(Error.msg("no model file"))
+    }
+
+    let t0 = time.now()
+    var model = Llm.load(path)?
+    print("loaded {model.architecture} in {Int((time.now() - t0) * 1000.0)} ms\n")
+
+    // a conversation: the system message sets the tone, the user asks
+    let messages = [
+        Message(role="system", content="You are a helpful assistant. Keep answers short."),
+        Message(role="user", content=question),
+    ]
+    let t1 = time.now()
+    // each piece is printed as soon as it is generated
+    let answer = model.chat(messages, maxTokens=300) { piece ->
+        io.write(piece)
+        io.flush()
+    }
+    let seconds = time.now() - t1
+    let tokens = model.tokenizer.encode(answer).count
+    print("\n\n{tokens} tokens in {Double(Int(seconds * 10.0)) / 10.0} s")
+
+    // greedy sampling: the same question always gets the same answer
+    let greedy = Sampler(temperature=0.0)
+    print(model.ask("What is 17 * 23? Reply with the number only.", sampler=greedy) { _ -> })
+    ok(())
+}

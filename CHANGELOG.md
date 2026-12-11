@@ -10,6 +10,28 @@ first release.
 
 ### Added
 
+- `std.ai.llm`: language models from GGUF files on the CPU. `Llm.load(path)` reads the
+  weights and the tokenizer (architectures `llama` and `qwen2`); `generate(prompt)`,
+  `chat(messages)`, and `ask(question)` pass each piece of text to a lambda as it is
+  generated and return the answer, with a key-value cache so each token costs one step.
+  `Sampler` chooses tokens like llama.cpp (temperature, top-k, top-p, repetition
+  penalty, seed). With greedy sampling, the tokens for 20 prompts equal llama.cpp's on
+  Qwen2.5-0.5B-Instruct and SmolLM2-360M-Instruct (float32), and the first-step logits
+  differ by at most 4.1e-5. The model is built from the layers `Embedding`, `RmsNorm`,
+  `LayerNorm`, `Attention`, `FeedForward`, and `Block`, structs with `dim` generics.
+- Transformer kernels in `std.ai.nn`: `linear(x, w)` (`x @ w.T` without transposing the
+  weight), `rmsNorm`, `layerNorm`, `rope`, `attention` (causal, grouped queries), and
+  `silu`. They read float32 data in place, split the work over the threads, and give the
+  same result for any number of threads.
+- Example 22 (`examples/22-local-llm.sur`) and chapter 13 of the tutorial, "Local
+  language models".
+- The `smollm` pre-tokenizer of SmolLM 2 in `std.ai.text` (equal to Hugging Face
+  `tokenizers` on the 1,000-line test text).
+- A struct or class with a `call` method can be called like a function: `layer(x)`.
+- A trailing lambda goes to the last parameter when the parameters before it have default
+  values, as in Kotlin: `model.ask(question) { piece -> … }` for
+  `ask(question, maxTokens = 256, …, onPiece)`.
+
 - GGUF model files: `io.gguf(path)` maps the file and gives its metadata (`g.string(key)`,
   `g.int(key)`, `g.strings(key)`, …) and tensors (`g.tensor[Float16[?, 896]](name)`, sizes
   outermost first). Tensors in the file's dtype use its bytes; `Q8_0` and `Q4_0` blocks are
@@ -51,6 +73,9 @@ first release.
 
 ### Changed
 
+- Writing a row of a tensor that nothing else holds (`cache[i] = row`) changes it in
+  place instead of copying the whole tensor (2,000 rows of a 4096 × 2 × 64 cache: 0.11 s
+  before, 0.002 s now).
 - Reference 07 §7.6 marks the parts of `std.ai.nn`, `std.ai.optim`, `std.ai.data`, and
   `std.ai.io` that are planned (`Conv2d`, `AdamW`, `npz`, ONNX, …) instead of listing them
   as if they existed.
@@ -188,6 +213,8 @@ first release.
 
 ### Fixed
 
+- Two modules of a program may import the same names from a module (`Gguf` from
+  `std.ai.io` in both); before, the second import was reported as a second definition.
 - A tensor taken from a result and used once, as in `print(io.load_npy[Float[?]](p)?)`,
   is freed.
 - The types of `std.ai` modules can be written with the module name (`io.Gguf`,

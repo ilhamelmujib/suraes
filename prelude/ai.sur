@@ -271,9 +271,10 @@ extension std.ai {
     fun seed(n: Int)
 }
 
-/// Neural network layers and losses: [Linear], [crossEntropy], `mse`, and the activation
+/// Neural network layers and losses: [Linear], [crossEntropy], `mse`, the activation
 /// functions `relu`, `sigmoid`, `tanh`, `softmax`, and `logSoftmax` (the same functions
-/// as in `std.ai`).
+/// as in `std.ai`), and the transformer kernels [linear], [rmsNorm], [layerNorm],
+/// [rope], [attention], and [silu].
 extension std.ai.nn {
     /// Returns the mean cross-entropy loss of `logits` against the class indices `labels`.
     ///
@@ -297,6 +298,137 @@ extension std.ai.nn {
     /// @panics if the shapes do not match at run time, or if a label is not in `0..<C`
     ///   (`label 2 out of range for classes 0..<2`).
     fun cross_entropy[B: dim, C: dim](logits: Float[B, C], labels: Int64[B]) -> Float
+
+    /// Returns `x @ w.T`: the layer of a model file, whose weight is stored as
+    /// `[outputs, inputs]`.
+    ///
+    /// The weight is read in place, without making a transposed copy, so it can be a
+    /// tensor mapped from a model file. The outputs are split over the threads. The result is `Float`, and each
+    /// element is the same for any number of threads.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     let x = tensor([[1.0, 2.0]])
+    ///     let w = tensor([[1.0, 0.0], [1.0, 1.0], [0.0, 2.0]])
+    ///     print(nn.linear(x, w))     // [[1, 3, 4]]
+    /// }
+    /// ```
+    ///
+    /// @param x the inputs, one row of `I` values each.
+    /// @param w the weight, one row of `I` values for each of the `O` outputs.
+    /// @return the outputs, `[B, O]`.
+    /// @panics inside `grad`: it cannot be differentiated yet.
+    fun linear[B: dim, I: dim, O: dim](x: Float[B, I], w: Float[O, I]) -> Float[B, O]
+
+    /// Returns each row of `x` divided by its root mean square, times `weight`: `x /
+    /// sqrt(mean(x * x) + eps) * weight`.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     print(nn.rmsNorm(tensor([[3.0, 4.0]]), ones(2)))     // about [[0.8485, 1.1314]]
+    /// }
+    /// ```
+    ///
+    /// @param x the rows to normalize.
+    /// @param weight the scale of each column.
+    /// @param eps added to the mean square, so that zero rows stay finite.
+    /// @return the normalized rows, as `Float`.
+    /// @panics inside `grad`: it cannot be differentiated yet.
+    fun rms_norm[B: dim, D: dim](x: Float[B, D], weight: Float[D], eps: Double = 1e-6) -> Float[B, D]
+
+    /// Returns each row of `x` minus its mean, divided by its standard deviation, times
+    /// `weight`, plus `bias`.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     print(nn.layerNorm(tensor([[1.0, 3.0]]), ones(2), zeros(2)))     // about [[-1, 1]]
+    /// }
+    /// ```
+    ///
+    /// @param x the rows to normalize.
+    /// @param weight the scale of each column.
+    /// @param bias the shift of each column.
+    /// @param eps added to the variance, so that constant rows stay finite.
+    /// @return the normalized rows, as `Float`.
+    /// @panics inside `grad`: it cannot be differentiated yet.
+    fun layer_norm[B: dim, D: dim](x: Float[B, D], weight: Float[D], bias: Float[D], eps: Double = 1e-5) -> Float[B, D]
+
+    /// Returns `x` with rotary position embeddings: in head `h` of row `t`, each pair of
+    /// values `i` is rotated by the angle `(start + t) * theta ** (-2 * i / D)`.
+    ///
+    /// The pairs are adjacent values (`2i`, `2i + 1`), as in Llama model files, or the
+    /// value `i` of the first half with the value `i` of the second half when `halves`
+    /// is true, as in Qwen and GPT-NeoX model files.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     let x = ones(1, 1, 2)
+    ///     print(nn.rope(x, start=0), nn.rope(x, start=1, theta=1.0))   // [[[1, 1]]] about [[[-0.3012, 1.3818]]]
+    /// }
+    /// ```
+    ///
+    /// @param x the queries or keys: `T` rows (positions) of `H` heads of `D` values.
+    /// @param start the position of the first row.
+    /// @param theta the base of the angles.
+    /// @param halves whether pairs are split across the two halves of a head.
+    /// @return the rotated values, as `Float`.
+    /// @panics if `D` is odd or `start` is negative, and inside `grad`.
+    fun rope[T: dim, H: dim, D: dim](x: Float[T, H, D], start: Int = 0, theta: Double = 10000.0, halves: Bool = false) -> Float[T, H, D]
+
+    /// Returns causal scaled dot-product attention with grouped queries.
+    ///
+    /// Row `t` of `q` is the query at position `start + t`; it attends to the keys and
+    /// values at positions `0...start + t`, so rows of `k` and `v` after `start + T` are
+    /// ignored. A key-value cache can therefore be passed whole. Query head `h` uses key
+    /// head `h / (H / G)`. The scores are scaled by `1 / sqrt(D)`.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     let q = ones(2, 1, 2)
+    ///     let v = tensor([[[1.0, 0.0]], [[0.0, 1.0]]])
+    ///     print(nn.attention(q, q, v))     // [[[1, 0]], [[0.5, 0.5]]]
+    /// }
+    /// ```
+    ///
+    /// @param q the queries: `T` rows of `H` heads of `D` values.
+    /// @param k the keys from position 0: `S` rows of `G` heads (`S >= start + T`).
+    /// @param v the values, with the shape of `k`.
+    /// @param start the position of the first query.
+    /// @return one row of `H` heads for each query, as `Float`.
+    /// @panics if `H` is not a multiple of `G`, if there are fewer than `start + T` keys,
+    ///   and inside `grad`.
+    fun attention[T: dim, H: dim, S: dim, G: dim, D: dim](q: Float[T, H, D], k: Float[S, G, D], v: Float[S, G, D], start: Int = 0) -> Float[T, H, D]
+
+    /// Returns `x * sigmoid(x)` element by element, as `Float`.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     print(nn.silu(tensor([0.0, 1.0])))     // about [0, 0.7311]
+    /// }
+    /// ```
+    ///
+    /// @param x the values.
+    /// @return the activations.
+    /// @panics inside `grad`: it cannot be differentiated yet.
+    fun silu[T](x: T) -> T
 }
 
 /// Datasets and mini-batches: [Dataset], [batches], and the example dataset

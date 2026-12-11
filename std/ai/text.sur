@@ -19,8 +19,8 @@
 //! Two kinds of tokenizers are read from a GGUF file:
 //!
 //! - **Byte-pair encoding over bytes** (`tokenizer.ggml.model` = `gpt2`), as in GPT-2,
-//!   Llama 3, and Qwen 2. The text is split into pieces first (`tokenizer.ggml.pre`:
-//!   `gpt-2`, `llama-bpe`, or `qwen2`), then the bytes of each piece are merged in the
+//!   Llama 3, Qwen 2, and SmolLM 2. The text is split into pieces first (`tokenizer.ggml.pre`:
+//!   `gpt-2`, `llama-bpe`, `qwen2`, or `smollm`), then the bytes of each piece are merged in the
 //!   order of `tokenizer.ggml.merges`.
 //! - **SentencePiece** (`llama`), as in Llama 2: spaces become `▁`, pieces are merged by
 //!   their score, and characters without a token are written as byte tokens (`<0x41>`).
@@ -41,6 +41,7 @@ const PRE_GPT2 = 0
 const PRE_LLAMA3 = 1
 const PRE_QWEN2 = 2
 const PRE_SPM = 3
+const PRE_SMOLLM = 4
 
 // token types (`tokenizer.ggml.token_type`)
 const T_CONTROL = 3
@@ -125,8 +126,10 @@ public struct Tokenizer {
                 t.ignoreMerges = true
             } else if pre == "qwen2" {
                 t.pre = PRE_QWEN2
+            } else if pre == "smollm" {
+                t.pre = PRE_SMOLLM
             } else {
-                return err(Error.msg("the pre-tokenizer `{pre}` is not supported yet (gpt-2, llama-bpe, and qwen2 are)"))
+                return err(Error.msg("the pre-tokenizer `{pre}` is not supported yet (gpt-2, llama-bpe, qwen2, and smollm are)"))
             }
             t.addBos = g.bool("tokenizer.ggml.add_bos_token") ?? false
             t.byteText = byteChars()
@@ -252,7 +255,13 @@ public struct Tokenizer {
             }
             return
         }
-        let ends = if pre == PRE_GPT2 { splitGpt2(cps, lo, hi) } else { splitLlama3(cps, lo, hi, if pre == PRE_QWEN2 { 1 } else { 3 }) }
+        let ends = if pre == PRE_GPT2 {
+            splitGpt2(cps, lo, hi)
+        } else if pre == PRE_SMOLLM {
+            splitSmollm(cps, lo, hi)
+        } else {
+            splitLlama3(cps, lo, hi, if pre == PRE_QWEN2 { 1 } else { 3 })
+        }
         var a = lo
         for b in ends {
             var syms: [String] = []
@@ -609,6 +618,27 @@ fun splitGpt2(cps: [Int], lo: Int, hi: Int) -> [Int] {
             pos += 1
         }
         ends.append(pos)
+    }
+    ends
+}
+
+/// SmolLM's pieces: every digit (`\p{N}`) on its own, then GPT-2's pieces of the text
+/// between them.
+fun splitSmollm(cps: [Int], lo: Int, hi: Int) -> [Int] {
+    let cl = classes(cps, lo, hi)
+    var ends: [Int] = []
+    var a = lo
+    for p in lo..<hi {
+        if cl[p - lo] == C_NUMBER {
+            if a < p {
+                ends.addAll(splitGpt2(cps, a, p))
+            }
+            ends.append(p + 1)
+            a = p + 1
+        }
+    }
+    if a < hi {
+        ends.addAll(splitGpt2(cps, a, hi))
     }
     ends
 }
