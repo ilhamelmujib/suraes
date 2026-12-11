@@ -1,0 +1,1022 @@
+//! Text for language models: tokenizers read from GGUF model files, and chat prompts.
+//!
+//! ```
+//! import std.ai.io
+//! import std.ai.text.{Message, Tokenizer, chatml}
+//!
+//! fun main() -> Result[(), Error] {
+//!     let g = io.gguf("qwen2.5-0.5b-instruct-q8_0.gguf")?
+//!     let tok = Tokenizer.fromGguf(g)?
+//!     let ids = tok.encode("Hello, world!")
+//!     print(ids)                  // [9707, 11, 1879, 0]
+//!     print(tok.decode(ids))      // Hello, world!
+//!     let prompt = chatml([Message(role="user", content="Hi!")])
+//!     print(tok.encode(prompt))   // [151644, 872, 198, 13048, 0, 151645, 198, 151644, 77091, 198]
+//!     ok(())
+//! }
+//! ```
+//!
+//! Two kinds of tokenizers are read from a GGUF file:
+//!
+//! - **Byte-pair encoding over bytes** (`tokenizer.ggml.model` = `gpt2`), as in GPT-2,
+//!   Llama 3, and Qwen 2. The text is split into pieces first (`tokenizer.ggml.pre`:
+//!   `gpt-2`, `llama-bpe`, or `qwen2`), then the bytes of each piece are merged in the
+//!   order of `tokenizer.ggml.merges`.
+//! - **SentencePiece** (`llama`), as in Llama 2: spaces become `▁`, pieces are merged by
+//!   their score, and characters without a token are written as byte tokens (`<0x41>`).
+//!
+//! Control tokens written in the text, such as `<|im_end|>`, become their own ids.
+//! `encode` does not add `bos`; check `addBos` and put it in front where the model
+//! expects it. Text is not normalized: Qwen's own tokenizer applies NFC first, so text in
+//! another Unicode normal form can give different ids than it does (llama.cpp does the
+//! same as this module).
+//!
+//! This module is written in suraes and embedded in the compiler (see
+//! `tools/genstd.sur`); its Unicode tables come from `tools/genunicode.sur`.
+
+import std.ai.io.{Gguf}
+
+// how the text is split before merging
+const PRE_GPT2 = 0
+const PRE_LLAMA3 = 1
+const PRE_QWEN2 = 2
+const PRE_SPM = 3
+
+// token types (`tokenizer.ggml.token_type`)
+const T_CONTROL = 3
+const T_USER = 4
+const T_BYTE = 6
+
+// character classes
+const C_OTHER = 0
+const C_LETTER = 1
+const C_NUMBER = 2
+const C_SPACE = 4
+
+/// `▁`, which stands for a space in SentencePiece tokens.
+const SPM_SPACE = 0x2581
+
+/// A tokenizer: turns text into token ids and back.
+///
+/// Values are cheap to copy (the tables are shared copy-on-write).
+public struct Tokenizer {
+    /// The text of every token, by id, as stored in the file (byte-pair tokens write
+    /// bytes as characters: a space is `Ġ`).
+    public tokens: [String] = []
+
+    /// The id of the token that starts a text, if the model has one.
+    public bos: Int? = nil
+
+    /// The id of the token that ends a text, if the model has one.
+    public eos: Int? = nil
+
+    /// Whether the model expects `bos` in front of every input.
+    public addBos: Bool = false
+
+    types: [Int] = []
+    ids: [String: Int] = [:]
+    ranks: [String: Int] = [:]
+    scores: [Double] = []
+    pre: Int = PRE_GPT2
+    ignoreMerges: Bool = false
+    spacePrefix: Bool = true
+    unk: Int = -1
+    byteIds: [Int] = []
+    byteText: [String] = []
+    charBytes: [Int: Int] = [:]
+    specials: [Int] = []
+    specialCps: [[Int]] = []
+    specialFirst: Set[Int] = Set[Int]()
+
+    /// Reads the tokenizer of a model from its GGUF file.
+    ///
+    /// @return the tokenizer, or `err(…)` if the file has none, or one this module does
+    ///   not support yet (the message names it).
+    public static fun from_gguf(g: Gguf) -> Result[Tokenizer, Error] {
+        let model = g.string("tokenizer.ggml.model") ?? ""
+        let tokens = when g.strings("tokenizer.ggml.tokens") {
+            some(x) -> x
+            nil -> return err(Error.msg("the file has no tokenizer (no tokenizer.ggml.tokens)"))
+        }
+        var t = Tokenizer()
+        t.tokens = tokens
+        t.types = g.ints("tokenizer.ggml.token_type") ?? []
+        for (i, s) in tokens.enumerate() {
+            t.ids[s] = i
+        }
+        t.bos = g.int("tokenizer.ggml.bos_token_id")
+        t.eos = g.int("tokenizer.ggml.eos_token_id")
+        if model == "gpt2" {
+            let merges = when g.strings("tokenizer.ggml.merges") {
+                some(x) -> x
+                nil -> return err(Error.msg("the tokenizer has no merges (tokenizer.ggml.merges)"))
+            }
+            for (i, m) in merges.enumerate() {
+                if !t.ranks.containsKey(m) {
+                    t.ranks[m] = i
+                }
+            }
+            let pre = g.string("tokenizer.ggml.pre") ?? "default"
+            if pre == "default" || pre == "gpt-2" || pre == "gpt2" {
+                t.pre = PRE_GPT2
+            } else if pre == "llama-bpe" || pre == "llama3" {
+                t.pre = PRE_LLAMA3
+                // a piece that is a token is not merged
+                t.ignoreMerges = true
+            } else if pre == "qwen2" {
+                t.pre = PRE_QWEN2
+            } else {
+                return err(Error.msg("the pre-tokenizer `{pre}` is not supported yet (gpt-2, llama-bpe, and qwen2 are)"))
+            }
+            t.addBos = g.bool("tokenizer.ggml.add_bos_token") ?? false
+            t.byteText = byteChars()
+            for (b, s) in t.byteText.enumerate() {
+                t.charBytes[Int(s.chars()[0])] = b
+            }
+        } else if model == "llama" {
+            t.pre = PRE_SPM
+            t.scores = g.doubles("tokenizer.ggml.scores") ?? []
+            if t.scores.count != tokens.count {
+                return err(Error.msg("the tokenizer has no score for every token (tokenizer.ggml.scores)"))
+            }
+            t.spacePrefix = g.bool("tokenizer.ggml.add_space_prefix") ?? true
+            t.addBos = g.bool("tokenizer.ggml.add_bos_token") ?? true
+            t.unk = g.int("tokenizer.ggml.unknown_token_id") ?? -1
+            t.byteIds = List.filled(256, -1)
+            for (i, s) in tokens.enumerate() {
+                if t.typeOf(i) == T_BYTE && s.count == 6 && s.startsWith("<0x") {
+                    let b = hexByte(s)
+                    if b >= 0 {
+                        t.byteIds[b] = i
+                    }
+                }
+            }
+        } else {
+            return err(Error.msg("the tokenizer model `{model}` is not supported yet (gpt2 and llama are)"))
+        }
+        // control and user-defined tokens are found in the text, the longest first
+        var sp: [(Int, Int)] = []
+        for i in 0..<tokens.count {
+            let ty = t.typeOf(i)
+            if (ty == T_CONTROL || ty == T_USER) && !tokens[i].isEmpty {
+                sp.append((0 - tokens[i].count, i))
+            }
+        }
+        sp.sort()
+        for (_, i) in sp {
+            let cps = codePoints(tokens[i])
+            t.specials.append(i)
+            t.specialFirst.insert(cps[0])
+            t.specialCps.append(cps)
+        }
+        ok(t)
+    }
+
+    /// The number of tokens.
+    public var count: Int {
+        tokens.count
+    }
+
+    /// Returns the id of the token whose text is `text` (as stored, see [Tokenizer.tokens]), such as
+    /// `tok.id("<|im_end|>")`.
+    public fun id(text: String) -> Int? = ids.get(text)
+
+    fun typeOf(i: Int) -> Int = if i < types.count { types[i] } else { 1 }
+
+    /// Returns the token ids of `text`.
+    public fun encode(text: String) -> [Int] {
+        let cps = codePoints(text)
+        var out: [Int] = []
+        var start = 0
+        var i = 0
+        while i < cps.count {
+            let s = if specialFirst.contains(cps[i]) { specialAt(cps, i) } else { -1 }
+            if s < 0 {
+                i += 1
+                continue
+            }
+            if i > start {
+                encodeText(cps, start, i, &out)
+            }
+            out.append(specials[s])
+            i += specialCps[s].count
+            start = i
+        }
+        if start < cps.count {
+            encodeText(cps, start, cps.count, &out)
+        }
+        out
+    }
+
+    /// The special token whose text starts at `cps[i]` (an index into `specials`); -1 if
+    /// there is none.
+    fun specialAt(cps: [Int], i: Int) -> Int {
+        for (k, sc) in specialCps.enumerate() {
+            if sc[0] != cps[i] || i + sc.count > cps.count {
+                continue
+            }
+            var same = true
+            for j in 1..<sc.count {
+                if sc[j] != cps[i + j] {
+                    same = false
+                    break
+                }
+            }
+            if same {
+                return k
+            }
+        }
+        -1
+    }
+
+    /// Encodes `cps[lo..<hi]`, text without special tokens.
+    fun encodeText(cps: [Int], lo: Int, hi: Int, inout out: [Int]) {
+        if pre == PRE_SPM {
+            var syms: [String] = []
+            if spacePrefix {
+                syms.append(Char(SPM_SPACE).toStr())
+            }
+            for k in lo..<hi {
+                syms.append(Char(if cps[k] == 32 { SPM_SPACE } else { cps[k] }).toStr())
+            }
+            for s in merge(syms) {
+                when ids.get(s) {
+                    some(id) -> out.append(id)
+                    nil -> {
+                        // a character without a token: its bytes
+                        for b in utf8(codePoints(s), 0, s.count) {
+                            out.append(if byteIds[b] >= 0 { byteIds[b] } else { unk })
+                        }
+                    }
+                }
+            }
+            return
+        }
+        let ends = if pre == PRE_GPT2 { splitGpt2(cps, lo, hi) } else { splitLlama3(cps, lo, hi, if pre == PRE_QWEN2 { 1 } else { 3 }) }
+        var a = lo
+        for b in ends {
+            var syms: [String] = []
+            for x in utf8(cps, a, b) {
+                syms.append(byteText[x])
+            }
+            a = b
+            if ignoreMerges {
+                if let some(id) = ids.get(syms.join("")) {
+                    out.append(id)
+                    continue
+                }
+            }
+            for s in merge(syms) {
+                when ids.get(s) {
+                    some(id) -> out.append(id)
+                    nil -> {
+                        for c in s.chars() {
+                            if let some(id) = ids.get(c.toStr()) {
+                                out.append(id)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Merges neighbouring symbols, the best pair first, until no pair can be merged:
+    /// the pair with the lowest merge rank (byte-pair encoding) or whose token has the
+    /// highest score (SentencePiece); of equal pairs the leftmost.
+    fun merge(syms: [String]) -> [String] {
+        let n = syms.count
+        if n < 2 {
+            return syms
+        }
+        var text = syms
+        var lens: [Int] = List.filled(n, 1)
+        var prev: [Int] = []
+        var next: [Int] = []
+        for i in 0..<n {
+            prev.append(i - 1)
+            next.append(i + 1)
+        }
+        var heap = PairHeap()
+        for i in 0..<(n - 1) {
+            pushPair(&heap, text, lens, i, i + 1)
+        }
+        while heap.size > 0 {
+            let (l, r, ll, lr) = heap.pop()
+            // a pair whose symbols changed since it was added
+            if lens[l] != ll || lens[r] != lr || next[l] != r {
+                continue
+            }
+            text[l] = text[l] + text[r]
+            lens[l] = ll + lr
+            lens[r] = 0
+            next[l] = next[r]
+            if next[r] < n {
+                prev[next[r]] = l
+            }
+            if prev[l] >= 0 {
+                pushPair(&heap, text, lens, prev[l], l)
+            }
+            if next[l] < n {
+                pushPair(&heap, text, lens, l, next[l])
+            }
+        }
+        var out: [String] = []
+        var i = 0
+        while i < n {
+            out.append(text[i])
+            i = next[i]
+        }
+        out
+    }
+
+    fun pushPair(inout heap: PairHeap, text: [String], lens: [Int], l: Int, r: Int) {
+        if pre == PRE_SPM {
+            if let some(id) = ids.get(text[l] + text[r]) {
+                heap.push(0.0 - scores[id], l, r, lens[l], lens[r])
+            }
+        } else if let some(rank) = ranks.get(text[l] + " " + text[r]) {
+            heap.push(Double(rank), l, r, lens[l], lens[r])
+        }
+    }
+
+    /// Returns the bytes of token `id` as they appear in decoded text (empty for an id
+    /// that is not a token). Joined, the pieces of a text's tokens are its UTF-8 bytes; a
+    /// single piece may end inside a character.
+    public fun piece(id: Int) -> [UInt8] {
+        var out: [Int] = []
+        pieceBytes(id, &out)
+        out.map { UInt8(it) }
+    }
+
+    fun pieceBytes(id: Int, inout out: [Int]) {
+        if id < 0 || id >= tokens.count {
+            return
+        }
+        let ty = typeOf(id)
+        let s = tokens[id]
+        if ty == T_CONTROL || ty == T_USER {
+            out.addAll(utf8(codePoints(s), 0, s.count))
+            return
+        }
+        if pre == PRE_SPM {
+            if ty == T_BYTE {
+                let b = hexByte(s)
+                if b >= 0 {
+                    out.append(b)
+                    return
+                }
+            }
+            let cps = codePoints(s).map { if it == SPM_SPACE { 32 } else { it } }
+            out.addAll(utf8(cps, 0, cps.count))
+            return
+        }
+        for c in s.chars() {
+            when charBytes.get(Int(c)) {
+                some(b) -> out.append(b)
+                nil -> out.addAll(utf8([Int(c)], 0, 1))
+            }
+        }
+    }
+
+    /// Returns the text of token ids: bytes that are not valid UTF-8 become `�` (U+FFFD).
+    /// `decode(encode(s))` is `s`.
+    public fun decode(ids: [Int]) -> String {
+        var bs: [Int] = []
+        for id in ids {
+            pieceBytes(id, &bs)
+        }
+        // SentencePiece: the space put in front of the text
+        let skip = if pre == PRE_SPM && spacePrefix && !bs.isEmpty && bs[0] == 32 && !ids.isEmpty && typeOf(ids[0]) != T_CONTROL { 1 } else { 0 }
+        fromUtf8(bs, skip)
+    }
+}
+
+/// A min-heap of merge candidates: `(key, left)` first, with the lengths of the two
+/// symbols when the pair was added.
+struct PairHeap {
+    keys: [Double] = []
+    lefts: [Int] = []
+    rights: [Int] = []
+    llens: [Int] = []
+    rlens: [Int] = []
+
+    var size: Int {
+        keys.count
+    }
+
+    fun less(i: Int, j: Int) -> Bool = keys[i] < keys[j] || (keys[i] == keys[j] && lefts[i] < lefts[j])
+
+    mutating fun swap(i: Int, j: Int) {
+        let k = keys[i]
+        keys[i] = keys[j]
+        keys[j] = k
+        let a = lefts[i]
+        lefts[i] = lefts[j]
+        lefts[j] = a
+        let b = rights[i]
+        rights[i] = rights[j]
+        rights[j] = b
+        let c = llens[i]
+        llens[i] = llens[j]
+        llens[j] = c
+        let d = rlens[i]
+        rlens[i] = rlens[j]
+        rlens[j] = d
+    }
+
+    mutating fun push(key: Double, l: Int, r: Int, ll: Int, lr: Int) {
+        keys.append(key)
+        lefts.append(l)
+        rights.append(r)
+        llens.append(ll)
+        rlens.append(lr)
+        var i = keys.count - 1
+        while i > 0 {
+            let p = (i - 1) / 2
+            if !less(i, p) {
+                break
+            }
+            swap(i, p)
+            i = p
+        }
+    }
+
+    /// Removes the smallest entry: (left, right, left length, right length).
+    mutating fun pop() -> (Int, Int, Int, Int) {
+        let top = (lefts[0], rights[0], llens[0], rlens[0])
+        let last = keys.count - 1
+        swap(0, last)
+        keys.removeLast()
+        lefts.removeLast()
+        rights.removeLast()
+        llens.removeLast()
+        rlens.removeLast()
+        var i = 0
+        while true {
+            let a = 2 * i + 1
+            let b = a + 1
+            var m = i
+            if a < keys.count && less(a, m) {
+                m = a
+            }
+            if b < keys.count && less(b, m) {
+                m = b
+            }
+            if m == i {
+                break
+            }
+            swap(i, m)
+            i = m
+        }
+        top
+    }
+}
+
+/// A message of a conversation, for [chatml].
+public struct Message {
+    /// Who wrote it: `system`, `user`, or `assistant`.
+    public role: String
+
+    /// Its text.
+    public content: String
+}
+
+/// Returns a conversation in the ChatML format, which Qwen and other models were trained
+/// on: each message is `<|im_start|>role\ncontent<|im_end|>\n`.
+///
+/// @param messages the conversation so far.
+/// @param addGenerationPrompt whether to end with `<|im_start|>assistant\n`, so that the
+///   model writes the next message.
+public fun chatml(messages: [Message], addGenerationPrompt: Bool = true) -> String {
+    var s = ""
+    for m in messages {
+        s += "<|im_start|>{m.role}\n{m.content}<|im_end|>\n"
+    }
+    if addGenerationPrompt {
+        s += "<|im_start|>assistant\n"
+    }
+    s
+}
+
+// ---------- splitting text into pieces ----------
+
+/// The class of a character: a letter, a number, white space, or other.
+fun classOf(c: Int) -> Int {
+    if c < 128 {
+        if (c >= 97 && c <= 122) || (c >= 65 && c <= 90) {
+            return C_LETTER
+        }
+        if c >= 48 && c <= 57 {
+            return C_NUMBER
+        }
+        return if (c >= 9 && c <= 13) || c == 32 { C_SPACE } else { C_OTHER }
+    }
+    if inRanges(LETTERS, c) {
+        return C_LETTER
+    }
+    if inRanges(NUMBERS, c) {
+        return C_NUMBER
+    }
+    if inRanges(SPACES, c) { C_SPACE } else { C_OTHER }
+}
+
+fun inRanges(t: [Int], c: Int) -> Bool {
+    var lo = 0
+    var hi = t.count / 2 - 1
+    while lo <= hi {
+        let mid = (lo + hi) / 2
+        if c < t[2 * mid] {
+            hi = mid - 1
+        } else if c > t[2 * mid + 1] {
+            lo = mid + 1
+        } else {
+            return true
+        }
+    }
+    false
+}
+
+/// The classes of `cps[lo..<hi]`.
+fun classes(cps: [Int], lo: Int, hi: Int) -> [Int] {
+    var out: [Int] = []
+    for k in lo..<hi {
+        out.append(classOf(cps[k]))
+    }
+    out
+}
+
+/// A contraction at `cps[pos]`: `'s`, `'t`, `'m`, `'d`, `'re`, `'ve`, or `'ll`
+/// (`fold`: in any case); returns its length, or 0.
+fun contraction(cps: [Int], pos: Int, hi: Int, fold: Bool) -> Int {
+    if cps[pos] != 39 || pos + 1 >= hi {
+        return 0
+    }
+    let c1 = if fold { lower(cps[pos + 1]) } else { cps[pos + 1] }
+    // s t m d
+    if c1 == 115 || c1 == 116 || c1 == 109 || c1 == 100 {
+        return 2
+    }
+    if pos + 2 < hi {
+        let c2 = if fold { lower(cps[pos + 2]) } else { cps[pos + 2] }
+        // re ve ll
+        if (c1 == 114 && c2 == 101) || (c1 == 118 && c2 == 101) || (c1 == 108 && c2 == 108) {
+            return 3
+        }
+    }
+    0
+}
+
+fun lower(c: Int) -> Int = if c >= 65 && c <= 90 { c + 32 } else { c }
+
+/// GPT-2's pieces of `cps[lo..<hi]` (their ends):
+/// `'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+`.
+fun splitGpt2(cps: [Int], lo: Int, hi: Int) -> [Int] {
+    let cl = classes(cps, lo, hi)
+    // the class at `p`, -1 past the end
+    let at = { p: Int -> if p < hi { cl[p - lo] } else { -1 } }
+    var ends: [Int] = []
+    var pos = lo
+    while pos < hi {
+        let k = contraction(cps, pos, hi, false)
+        if k > 0 {
+            pos += k
+            ends.append(pos)
+            continue
+        }
+        let sp = cps[pos] == 32
+        let c2 = if sp { at(pos + 1) } else { at(pos) }
+        if c2 == C_LETTER || c2 == C_NUMBER || c2 == C_OTHER {
+            if sp {
+                pos += 1
+            }
+            while at(pos) == c2 {
+                pos += 1
+            }
+            ends.append(pos)
+            continue
+        }
+        var nws = 0
+        while at(pos + nws) == C_SPACE {
+            nws += 1
+        }
+        if nws > 1 && pos + nws < hi {
+            // white space up to the last before a non-space
+            pos += nws - 1
+        } else if nws > 0 {
+            pos += nws
+        } else {
+            pos += 1
+        }
+        ends.append(pos)
+    }
+    ends
+}
+
+/// The pieces of Llama 3 (`digits` 3) and Qwen 2 (`digits` 1):
+/// `(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}|
+/// ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+`.
+fun splitLlama3(cps: [Int], lo: Int, hi: Int, digits: Int) -> [Int] {
+    let cl = classes(cps, lo, hi)
+    let at = { p: Int -> if p < hi { cl[p - lo] } else { -1 } }
+    let nl = { p: Int -> p < hi && (cps[p] == 13 || cps[p] == 10) }
+    var ends: [Int] = []
+    var pos = lo
+    while pos < hi {
+        let k = contraction(cps, pos, hi, true)
+        if k > 0 {
+            pos += k
+            ends.append(pos)
+            continue
+        }
+        let c = at(pos)
+        // one character that is not a line break or number, then letters
+        if !nl(pos) && c != C_NUMBER && (c == C_LETTER || at(pos + 1) == C_LETTER) {
+            pos += 1
+            while at(pos) == C_LETTER {
+                pos += 1
+            }
+            ends.append(pos)
+            continue
+        }
+        if c == C_NUMBER {
+            var n = 0
+            while at(pos) == C_NUMBER && n < digits {
+                pos += 1
+                n += 1
+            }
+            ends.append(pos)
+            continue
+        }
+        let sp = cps[pos] == 32
+        if (if sp { at(pos + 1) } else { c }) == C_OTHER {
+            if sp {
+                pos += 1
+            }
+            while at(pos) == C_OTHER {
+                pos += 1
+            }
+            while nl(pos) {
+                pos += 1
+            }
+            ends.append(pos)
+            continue
+        }
+        var nws = 0
+        var lastNl = 0
+        while at(pos + nws) == C_SPACE {
+            if nl(pos + nws) {
+                lastNl = pos + nws + 1
+            }
+            nws += 1
+        }
+        if lastNl > 0 {
+            // white space up to the last line break
+            pos = lastNl
+        } else if nws > 1 && pos + nws < hi {
+            pos += nws - 1
+        } else if nws > 0 {
+            pos += nws
+        } else {
+            pos += 1
+        }
+        ends.append(pos)
+    }
+    ends
+}
+
+// ---------- bytes ----------
+
+/// GPT-2's characters for the 256 bytes: printable Latin-1 bytes stand for themselves,
+/// the others for the characters from U+0100 up, in order.
+fun byteChars() -> [String] {
+    var out: [String] = []
+    var n = 0
+    for b in 0..<256 {
+        let printable = (b >= 33 && b <= 126) || (b >= 161 && b <= 172) || (b >= 174 && b <= 255)
+        if printable {
+            out.append(Char(b).toStr())
+        } else {
+            out.append(Char(256 + n).toStr())
+            n += 1
+        }
+    }
+    out
+}
+
+fun codePoints(s: String) -> [Int] = s.chars().map { Int(it) }
+
+/// The UTF-8 bytes of `cps[lo..<hi]`.
+fun utf8(cps: [Int], lo: Int, hi: Int) -> [Int] {
+    var out: [Int] = []
+    for k in lo..<hi {
+        let c = cps[k]
+        if c < 0x80 {
+            out.append(c)
+        } else if c < 0x800 {
+            out.append(0xC0 | (c >> 6))
+            out.append(0x80 | (c & 63))
+        } else if c < 0x10000 {
+            out.append(0xE0 | (c >> 12))
+            out.append(0x80 | ((c >> 6) & 63))
+            out.append(0x80 | (c & 63))
+        } else {
+            out.append(0xF0 | (c >> 18))
+            out.append(0x80 | ((c >> 12) & 63))
+            out.append(0x80 | ((c >> 6) & 63))
+            out.append(0x80 | (c & 63))
+        }
+    }
+    out
+}
+
+/// Text from UTF-8 bytes (from `bs[start]`): each invalid or incomplete sequence becomes
+/// one `�`.
+fun fromUtf8(bs: [Int], start: Int) -> String {
+    var s = ""
+    var i = start
+    let n = bs.count
+    while i < n {
+        let b = bs[i]
+        if b < 0x80 {
+            s += Char(b).toStr()
+            i += 1
+            continue
+        }
+        // the number of continuation bytes, and the range of the first one
+        var need = 0
+        var lo = 0x80
+        var hi = 0xBF
+        if b >= 0xC2 && b <= 0xDF {
+            need = 1
+        } else if b >= 0xE0 && b <= 0xEF {
+            need = 2
+            if b == 0xE0 {
+                lo = 0xA0
+            } else if b == 0xED {
+                hi = 0x9F
+            }
+        } else if b >= 0xF0 && b <= 0xF4 {
+            need = 3
+            if b == 0xF0 {
+                lo = 0x90
+            } else if b == 0xF4 {
+                hi = 0x8F
+            }
+        } else {
+            s += Char(0xFFFD).toStr()
+            i += 1
+            continue
+        }
+        var c = b & (0x3F >> need)
+        var j = i + 1
+        var good = true
+        for k in 0..<need {
+            let lo2 = if k == 0 { lo } else { 0x80 }
+            let hi2 = if k == 0 { hi } else { 0xBF }
+            if j >= n || bs[j] < lo2 || bs[j] > hi2 {
+                good = false
+                break
+            }
+            c = (c << 6) | (bs[j] & 63)
+            j += 1
+        }
+        s += Char(if good { c } else { 0xFFFD }).toStr()
+        i = j
+    }
+    s
+}
+
+/// The byte of a token `<0xAB>`; -1 if it is not one.
+fun hexByte(s: String) -> Int {
+    let cs = s.chars()
+    if cs.count != 6 {
+        return -1
+    }
+    let a = cs[3].digitToInt(16) ?? -1
+    let b = cs[4].digitToInt(16) ?? -1
+    if a < 0 || b < 0 { -1 } else { a * 16 + b }
+}
+
+// ---------- Unicode tables (tools/genunicode.sur, Unicode 16.0) ----------
+
+/// Letters (general category L), as ranges of code points `[first, last, …]`.
+const LETTERS = [
+    0x41, 0x5A, 0x61, 0x7A, 0xAA, 0xAA, 0xB5, 0xB5,
+    0xBA, 0xBA, 0xC0, 0xD6, 0xD8, 0xF6, 0xF8, 0x2C1,
+    0x2C6, 0x2D1, 0x2E0, 0x2E4, 0x2EC, 0x2EC, 0x2EE, 0x2EE,
+    0x370, 0x374, 0x376, 0x377, 0x37A, 0x37D, 0x37F, 0x37F,
+    0x386, 0x386, 0x388, 0x38A, 0x38C, 0x38C, 0x38E, 0x3A1,
+    0x3A3, 0x3F5, 0x3F7, 0x481, 0x48A, 0x52F, 0x531, 0x556,
+    0x559, 0x559, 0x560, 0x588, 0x5D0, 0x5EA, 0x5EF, 0x5F2,
+    0x620, 0x64A, 0x66E, 0x66F, 0x671, 0x6D3, 0x6D5, 0x6D5,
+    0x6E5, 0x6E6, 0x6EE, 0x6EF, 0x6FA, 0x6FC, 0x6FF, 0x6FF,
+    0x710, 0x710, 0x712, 0x72F, 0x74D, 0x7A5, 0x7B1, 0x7B1,
+    0x7CA, 0x7EA, 0x7F4, 0x7F5, 0x7FA, 0x7FA, 0x800, 0x815,
+    0x81A, 0x81A, 0x824, 0x824, 0x828, 0x828, 0x840, 0x858,
+    0x860, 0x86A, 0x870, 0x887, 0x889, 0x88E, 0x8A0, 0x8C9,
+    0x904, 0x939, 0x93D, 0x93D, 0x950, 0x950, 0x958, 0x961,
+    0x971, 0x980, 0x985, 0x98C, 0x98F, 0x990, 0x993, 0x9A8,
+    0x9AA, 0x9B0, 0x9B2, 0x9B2, 0x9B6, 0x9B9, 0x9BD, 0x9BD,
+    0x9CE, 0x9CE, 0x9DC, 0x9DD, 0x9DF, 0x9E1, 0x9F0, 0x9F1,
+    0x9FC, 0x9FC, 0xA05, 0xA0A, 0xA0F, 0xA10, 0xA13, 0xA28,
+    0xA2A, 0xA30, 0xA32, 0xA33, 0xA35, 0xA36, 0xA38, 0xA39,
+    0xA59, 0xA5C, 0xA5E, 0xA5E, 0xA72, 0xA74, 0xA85, 0xA8D,
+    0xA8F, 0xA91, 0xA93, 0xAA8, 0xAAA, 0xAB0, 0xAB2, 0xAB3,
+    0xAB5, 0xAB9, 0xABD, 0xABD, 0xAD0, 0xAD0, 0xAE0, 0xAE1,
+    0xAF9, 0xAF9, 0xB05, 0xB0C, 0xB0F, 0xB10, 0xB13, 0xB28,
+    0xB2A, 0xB30, 0xB32, 0xB33, 0xB35, 0xB39, 0xB3D, 0xB3D,
+    0xB5C, 0xB5D, 0xB5F, 0xB61, 0xB71, 0xB71, 0xB83, 0xB83,
+    0xB85, 0xB8A, 0xB8E, 0xB90, 0xB92, 0xB95, 0xB99, 0xB9A,
+    0xB9C, 0xB9C, 0xB9E, 0xB9F, 0xBA3, 0xBA4, 0xBA8, 0xBAA,
+    0xBAE, 0xBB9, 0xBD0, 0xBD0, 0xC05, 0xC0C, 0xC0E, 0xC10,
+    0xC12, 0xC28, 0xC2A, 0xC39, 0xC3D, 0xC3D, 0xC58, 0xC5A,
+    0xC5D, 0xC5D, 0xC60, 0xC61, 0xC80, 0xC80, 0xC85, 0xC8C,
+    0xC8E, 0xC90, 0xC92, 0xCA8, 0xCAA, 0xCB3, 0xCB5, 0xCB9,
+    0xCBD, 0xCBD, 0xCDD, 0xCDE, 0xCE0, 0xCE1, 0xCF1, 0xCF2,
+    0xD04, 0xD0C, 0xD0E, 0xD10, 0xD12, 0xD3A, 0xD3D, 0xD3D,
+    0xD4E, 0xD4E, 0xD54, 0xD56, 0xD5F, 0xD61, 0xD7A, 0xD7F,
+    0xD85, 0xD96, 0xD9A, 0xDB1, 0xDB3, 0xDBB, 0xDBD, 0xDBD,
+    0xDC0, 0xDC6, 0xE01, 0xE30, 0xE32, 0xE33, 0xE40, 0xE46,
+    0xE81, 0xE82, 0xE84, 0xE84, 0xE86, 0xE8A, 0xE8C, 0xEA3,
+    0xEA5, 0xEA5, 0xEA7, 0xEB0, 0xEB2, 0xEB3, 0xEBD, 0xEBD,
+    0xEC0, 0xEC4, 0xEC6, 0xEC6, 0xEDC, 0xEDF, 0xF00, 0xF00,
+    0xF40, 0xF47, 0xF49, 0xF6C, 0xF88, 0xF8C, 0x1000, 0x102A,
+    0x103F, 0x103F, 0x1050, 0x1055, 0x105A, 0x105D, 0x1061, 0x1061,
+    0x1065, 0x1066, 0x106E, 0x1070, 0x1075, 0x1081, 0x108E, 0x108E,
+    0x10A0, 0x10C5, 0x10C7, 0x10C7, 0x10CD, 0x10CD, 0x10D0, 0x10FA,
+    0x10FC, 0x1248, 0x124A, 0x124D, 0x1250, 0x1256, 0x1258, 0x1258,
+    0x125A, 0x125D, 0x1260, 0x1288, 0x128A, 0x128D, 0x1290, 0x12B0,
+    0x12B2, 0x12B5, 0x12B8, 0x12BE, 0x12C0, 0x12C0, 0x12C2, 0x12C5,
+    0x12C8, 0x12D6, 0x12D8, 0x1310, 0x1312, 0x1315, 0x1318, 0x135A,
+    0x1380, 0x138F, 0x13A0, 0x13F5, 0x13F8, 0x13FD, 0x1401, 0x166C,
+    0x166F, 0x167F, 0x1681, 0x169A, 0x16A0, 0x16EA, 0x16F1, 0x16F8,
+    0x1700, 0x1711, 0x171F, 0x1731, 0x1740, 0x1751, 0x1760, 0x176C,
+    0x176E, 0x1770, 0x1780, 0x17B3, 0x17D7, 0x17D7, 0x17DC, 0x17DC,
+    0x1820, 0x1878, 0x1880, 0x1884, 0x1887, 0x18A8, 0x18AA, 0x18AA,
+    0x18B0, 0x18F5, 0x1900, 0x191E, 0x1950, 0x196D, 0x1970, 0x1974,
+    0x1980, 0x19AB, 0x19B0, 0x19C9, 0x1A00, 0x1A16, 0x1A20, 0x1A54,
+    0x1AA7, 0x1AA7, 0x1B05, 0x1B33, 0x1B45, 0x1B4C, 0x1B83, 0x1BA0,
+    0x1BAE, 0x1BAF, 0x1BBA, 0x1BE5, 0x1C00, 0x1C23, 0x1C4D, 0x1C4F,
+    0x1C5A, 0x1C7D, 0x1C80, 0x1C8A, 0x1C90, 0x1CBA, 0x1CBD, 0x1CBF,
+    0x1CE9, 0x1CEC, 0x1CEE, 0x1CF3, 0x1CF5, 0x1CF6, 0x1CFA, 0x1CFA,
+    0x1D00, 0x1DBF, 0x1E00, 0x1F15, 0x1F18, 0x1F1D, 0x1F20, 0x1F45,
+    0x1F48, 0x1F4D, 0x1F50, 0x1F57, 0x1F59, 0x1F59, 0x1F5B, 0x1F5B,
+    0x1F5D, 0x1F5D, 0x1F5F, 0x1F7D, 0x1F80, 0x1FB4, 0x1FB6, 0x1FBC,
+    0x1FBE, 0x1FBE, 0x1FC2, 0x1FC4, 0x1FC6, 0x1FCC, 0x1FD0, 0x1FD3,
+    0x1FD6, 0x1FDB, 0x1FE0, 0x1FEC, 0x1FF2, 0x1FF4, 0x1FF6, 0x1FFC,
+    0x2071, 0x2071, 0x207F, 0x207F, 0x2090, 0x209C, 0x2102, 0x2102,
+    0x2107, 0x2107, 0x210A, 0x2113, 0x2115, 0x2115, 0x2119, 0x211D,
+    0x2124, 0x2124, 0x2126, 0x2126, 0x2128, 0x2128, 0x212A, 0x212D,
+    0x212F, 0x2139, 0x213C, 0x213F, 0x2145, 0x2149, 0x214E, 0x214E,
+    0x2183, 0x2184, 0x2C00, 0x2CE4, 0x2CEB, 0x2CEE, 0x2CF2, 0x2CF3,
+    0x2D00, 0x2D25, 0x2D27, 0x2D27, 0x2D2D, 0x2D2D, 0x2D30, 0x2D67,
+    0x2D6F, 0x2D6F, 0x2D80, 0x2D96, 0x2DA0, 0x2DA6, 0x2DA8, 0x2DAE,
+    0x2DB0, 0x2DB6, 0x2DB8, 0x2DBE, 0x2DC0, 0x2DC6, 0x2DC8, 0x2DCE,
+    0x2DD0, 0x2DD6, 0x2DD8, 0x2DDE, 0x2E2F, 0x2E2F, 0x3005, 0x3006,
+    0x3031, 0x3035, 0x303B, 0x303C, 0x3041, 0x3096, 0x309D, 0x309F,
+    0x30A1, 0x30FA, 0x30FC, 0x30FF, 0x3105, 0x312F, 0x3131, 0x318E,
+    0x31A0, 0x31BF, 0x31F0, 0x31FF, 0x3400, 0x4DBF, 0x4E00, 0xA48C,
+    0xA4D0, 0xA4FD, 0xA500, 0xA60C, 0xA610, 0xA61F, 0xA62A, 0xA62B,
+    0xA640, 0xA66E, 0xA67F, 0xA69D, 0xA6A0, 0xA6E5, 0xA717, 0xA71F,
+    0xA722, 0xA788, 0xA78B, 0xA7CD, 0xA7D0, 0xA7D1, 0xA7D3, 0xA7D3,
+    0xA7D5, 0xA7DC, 0xA7F2, 0xA801, 0xA803, 0xA805, 0xA807, 0xA80A,
+    0xA80C, 0xA822, 0xA840, 0xA873, 0xA882, 0xA8B3, 0xA8F2, 0xA8F7,
+    0xA8FB, 0xA8FB, 0xA8FD, 0xA8FE, 0xA90A, 0xA925, 0xA930, 0xA946,
+    0xA960, 0xA97C, 0xA984, 0xA9B2, 0xA9CF, 0xA9CF, 0xA9E0, 0xA9E4,
+    0xA9E6, 0xA9EF, 0xA9FA, 0xA9FE, 0xAA00, 0xAA28, 0xAA40, 0xAA42,
+    0xAA44, 0xAA4B, 0xAA60, 0xAA76, 0xAA7A, 0xAA7A, 0xAA7E, 0xAAAF,
+    0xAAB1, 0xAAB1, 0xAAB5, 0xAAB6, 0xAAB9, 0xAABD, 0xAAC0, 0xAAC0,
+    0xAAC2, 0xAAC2, 0xAADB, 0xAADD, 0xAAE0, 0xAAEA, 0xAAF2, 0xAAF4,
+    0xAB01, 0xAB06, 0xAB09, 0xAB0E, 0xAB11, 0xAB16, 0xAB20, 0xAB26,
+    0xAB28, 0xAB2E, 0xAB30, 0xAB5A, 0xAB5C, 0xAB69, 0xAB70, 0xABE2,
+    0xAC00, 0xD7A3, 0xD7B0, 0xD7C6, 0xD7CB, 0xD7FB, 0xF900, 0xFA6D,
+    0xFA70, 0xFAD9, 0xFB00, 0xFB06, 0xFB13, 0xFB17, 0xFB1D, 0xFB1D,
+    0xFB1F, 0xFB28, 0xFB2A, 0xFB36, 0xFB38, 0xFB3C, 0xFB3E, 0xFB3E,
+    0xFB40, 0xFB41, 0xFB43, 0xFB44, 0xFB46, 0xFBB1, 0xFBD3, 0xFD3D,
+    0xFD50, 0xFD8F, 0xFD92, 0xFDC7, 0xFDF0, 0xFDFB, 0xFE70, 0xFE74,
+    0xFE76, 0xFEFC, 0xFF21, 0xFF3A, 0xFF41, 0xFF5A, 0xFF66, 0xFFBE,
+    0xFFC2, 0xFFC7, 0xFFCA, 0xFFCF, 0xFFD2, 0xFFD7, 0xFFDA, 0xFFDC,
+    0x10000, 0x1000B, 0x1000D, 0x10026, 0x10028, 0x1003A, 0x1003C, 0x1003D,
+    0x1003F, 0x1004D, 0x10050, 0x1005D, 0x10080, 0x100FA, 0x10280, 0x1029C,
+    0x102A0, 0x102D0, 0x10300, 0x1031F, 0x1032D, 0x10340, 0x10342, 0x10349,
+    0x10350, 0x10375, 0x10380, 0x1039D, 0x103A0, 0x103C3, 0x103C8, 0x103CF,
+    0x10400, 0x1049D, 0x104B0, 0x104D3, 0x104D8, 0x104FB, 0x10500, 0x10527,
+    0x10530, 0x10563, 0x10570, 0x1057A, 0x1057C, 0x1058A, 0x1058C, 0x10592,
+    0x10594, 0x10595, 0x10597, 0x105A1, 0x105A3, 0x105B1, 0x105B3, 0x105B9,
+    0x105BB, 0x105BC, 0x105C0, 0x105F3, 0x10600, 0x10736, 0x10740, 0x10755,
+    0x10760, 0x10767, 0x10780, 0x10785, 0x10787, 0x107B0, 0x107B2, 0x107BA,
+    0x10800, 0x10805, 0x10808, 0x10808, 0x1080A, 0x10835, 0x10837, 0x10838,
+    0x1083C, 0x1083C, 0x1083F, 0x10855, 0x10860, 0x10876, 0x10880, 0x1089E,
+    0x108E0, 0x108F2, 0x108F4, 0x108F5, 0x10900, 0x10915, 0x10920, 0x10939,
+    0x10980, 0x109B7, 0x109BE, 0x109BF, 0x10A00, 0x10A00, 0x10A10, 0x10A13,
+    0x10A15, 0x10A17, 0x10A19, 0x10A35, 0x10A60, 0x10A7C, 0x10A80, 0x10A9C,
+    0x10AC0, 0x10AC7, 0x10AC9, 0x10AE4, 0x10B00, 0x10B35, 0x10B40, 0x10B55,
+    0x10B60, 0x10B72, 0x10B80, 0x10B91, 0x10C00, 0x10C48, 0x10C80, 0x10CB2,
+    0x10CC0, 0x10CF2, 0x10D00, 0x10D23, 0x10D4A, 0x10D65, 0x10D6F, 0x10D85,
+    0x10E80, 0x10EA9, 0x10EB0, 0x10EB1, 0x10EC2, 0x10EC4, 0x10F00, 0x10F1C,
+    0x10F27, 0x10F27, 0x10F30, 0x10F45, 0x10F70, 0x10F81, 0x10FB0, 0x10FC4,
+    0x10FE0, 0x10FF6, 0x11003, 0x11037, 0x11071, 0x11072, 0x11075, 0x11075,
+    0x11083, 0x110AF, 0x110D0, 0x110E8, 0x11103, 0x11126, 0x11144, 0x11144,
+    0x11147, 0x11147, 0x11150, 0x11172, 0x11176, 0x11176, 0x11183, 0x111B2,
+    0x111C1, 0x111C4, 0x111DA, 0x111DA, 0x111DC, 0x111DC, 0x11200, 0x11211,
+    0x11213, 0x1122B, 0x1123F, 0x11240, 0x11280, 0x11286, 0x11288, 0x11288,
+    0x1128A, 0x1128D, 0x1128F, 0x1129D, 0x1129F, 0x112A8, 0x112B0, 0x112DE,
+    0x11305, 0x1130C, 0x1130F, 0x11310, 0x11313, 0x11328, 0x1132A, 0x11330,
+    0x11332, 0x11333, 0x11335, 0x11339, 0x1133D, 0x1133D, 0x11350, 0x11350,
+    0x1135D, 0x11361, 0x11380, 0x11389, 0x1138B, 0x1138B, 0x1138E, 0x1138E,
+    0x11390, 0x113B5, 0x113B7, 0x113B7, 0x113D1, 0x113D1, 0x113D3, 0x113D3,
+    0x11400, 0x11434, 0x11447, 0x1144A, 0x1145F, 0x11461, 0x11480, 0x114AF,
+    0x114C4, 0x114C5, 0x114C7, 0x114C7, 0x11580, 0x115AE, 0x115D8, 0x115DB,
+    0x11600, 0x1162F, 0x11644, 0x11644, 0x11680, 0x116AA, 0x116B8, 0x116B8,
+    0x11700, 0x1171A, 0x11740, 0x11746, 0x11800, 0x1182B, 0x118A0, 0x118DF,
+    0x118FF, 0x11906, 0x11909, 0x11909, 0x1190C, 0x11913, 0x11915, 0x11916,
+    0x11918, 0x1192F, 0x1193F, 0x1193F, 0x11941, 0x11941, 0x119A0, 0x119A7,
+    0x119AA, 0x119D0, 0x119E1, 0x119E1, 0x119E3, 0x119E3, 0x11A00, 0x11A00,
+    0x11A0B, 0x11A32, 0x11A3A, 0x11A3A, 0x11A50, 0x11A50, 0x11A5C, 0x11A89,
+    0x11A9D, 0x11A9D, 0x11AB0, 0x11AF8, 0x11BC0, 0x11BE0, 0x11C00, 0x11C08,
+    0x11C0A, 0x11C2E, 0x11C40, 0x11C40, 0x11C72, 0x11C8F, 0x11D00, 0x11D06,
+    0x11D08, 0x11D09, 0x11D0B, 0x11D30, 0x11D46, 0x11D46, 0x11D60, 0x11D65,
+    0x11D67, 0x11D68, 0x11D6A, 0x11D89, 0x11D98, 0x11D98, 0x11EE0, 0x11EF2,
+    0x11F02, 0x11F02, 0x11F04, 0x11F10, 0x11F12, 0x11F33, 0x11FB0, 0x11FB0,
+    0x12000, 0x12399, 0x12480, 0x12543, 0x12F90, 0x12FF0, 0x13000, 0x1342F,
+    0x13441, 0x13446, 0x13460, 0x143FA, 0x14400, 0x14646, 0x16100, 0x1611D,
+    0x16800, 0x16A38, 0x16A40, 0x16A5E, 0x16A70, 0x16ABE, 0x16AD0, 0x16AED,
+    0x16B00, 0x16B2F, 0x16B40, 0x16B43, 0x16B63, 0x16B77, 0x16B7D, 0x16B8F,
+    0x16D40, 0x16D6C, 0x16E40, 0x16E7F, 0x16F00, 0x16F4A, 0x16F50, 0x16F50,
+    0x16F93, 0x16F9F, 0x16FE0, 0x16FE1, 0x16FE3, 0x16FE3, 0x17000, 0x187F7,
+    0x18800, 0x18CD5, 0x18CFF, 0x18D08, 0x1AFF0, 0x1AFF3, 0x1AFF5, 0x1AFFB,
+    0x1AFFD, 0x1AFFE, 0x1B000, 0x1B122, 0x1B132, 0x1B132, 0x1B150, 0x1B152,
+    0x1B155, 0x1B155, 0x1B164, 0x1B167, 0x1B170, 0x1B2FB, 0x1BC00, 0x1BC6A,
+    0x1BC70, 0x1BC7C, 0x1BC80, 0x1BC88, 0x1BC90, 0x1BC99, 0x1D400, 0x1D454,
+    0x1D456, 0x1D49C, 0x1D49E, 0x1D49F, 0x1D4A2, 0x1D4A2, 0x1D4A5, 0x1D4A6,
+    0x1D4A9, 0x1D4AC, 0x1D4AE, 0x1D4B9, 0x1D4BB, 0x1D4BB, 0x1D4BD, 0x1D4C3,
+    0x1D4C5, 0x1D505, 0x1D507, 0x1D50A, 0x1D50D, 0x1D514, 0x1D516, 0x1D51C,
+    0x1D51E, 0x1D539, 0x1D53B, 0x1D53E, 0x1D540, 0x1D544, 0x1D546, 0x1D546,
+    0x1D54A, 0x1D550, 0x1D552, 0x1D6A5, 0x1D6A8, 0x1D6C0, 0x1D6C2, 0x1D6DA,
+    0x1D6DC, 0x1D6FA, 0x1D6FC, 0x1D714, 0x1D716, 0x1D734, 0x1D736, 0x1D74E,
+    0x1D750, 0x1D76E, 0x1D770, 0x1D788, 0x1D78A, 0x1D7A8, 0x1D7AA, 0x1D7C2,
+    0x1D7C4, 0x1D7CB, 0x1DF00, 0x1DF1E, 0x1DF25, 0x1DF2A, 0x1E030, 0x1E06D,
+    0x1E100, 0x1E12C, 0x1E137, 0x1E13D, 0x1E14E, 0x1E14E, 0x1E290, 0x1E2AD,
+    0x1E2C0, 0x1E2EB, 0x1E4D0, 0x1E4EB, 0x1E5D0, 0x1E5ED, 0x1E5F0, 0x1E5F0,
+    0x1E7E0, 0x1E7E6, 0x1E7E8, 0x1E7EB, 0x1E7ED, 0x1E7EE, 0x1E7F0, 0x1E7FE,
+    0x1E800, 0x1E8C4, 0x1E900, 0x1E943, 0x1E94B, 0x1E94B, 0x1EE00, 0x1EE03,
+    0x1EE05, 0x1EE1F, 0x1EE21, 0x1EE22, 0x1EE24, 0x1EE24, 0x1EE27, 0x1EE27,
+    0x1EE29, 0x1EE32, 0x1EE34, 0x1EE37, 0x1EE39, 0x1EE39, 0x1EE3B, 0x1EE3B,
+    0x1EE42, 0x1EE42, 0x1EE47, 0x1EE47, 0x1EE49, 0x1EE49, 0x1EE4B, 0x1EE4B,
+    0x1EE4D, 0x1EE4F, 0x1EE51, 0x1EE52, 0x1EE54, 0x1EE54, 0x1EE57, 0x1EE57,
+    0x1EE59, 0x1EE59, 0x1EE5B, 0x1EE5B, 0x1EE5D, 0x1EE5D, 0x1EE5F, 0x1EE5F,
+    0x1EE61, 0x1EE62, 0x1EE64, 0x1EE64, 0x1EE67, 0x1EE6A, 0x1EE6C, 0x1EE72,
+    0x1EE74, 0x1EE77, 0x1EE79, 0x1EE7C, 0x1EE7E, 0x1EE7E, 0x1EE80, 0x1EE89,
+    0x1EE8B, 0x1EE9B, 0x1EEA1, 0x1EEA3, 0x1EEA5, 0x1EEA9, 0x1EEAB, 0x1EEBB,
+    0x20000, 0x2A6DF, 0x2A700, 0x2B739, 0x2B740, 0x2B81D, 0x2B820, 0x2CEA1,
+    0x2CEB0, 0x2EBE0, 0x2EBF0, 0x2EE5D, 0x2F800, 0x2FA1D, 0x30000, 0x3134A,
+    0x31350, 0x323AF,
+]
+
+/// Numbers (general category N).
+const NUMBERS = [
+    0x30, 0x39, 0xB2, 0xB3, 0xB9, 0xB9, 0xBC, 0xBE,
+    0x660, 0x669, 0x6F0, 0x6F9, 0x7C0, 0x7C9, 0x966, 0x96F,
+    0x9E6, 0x9EF, 0x9F4, 0x9F9, 0xA66, 0xA6F, 0xAE6, 0xAEF,
+    0xB66, 0xB6F, 0xB72, 0xB77, 0xBE6, 0xBF2, 0xC66, 0xC6F,
+    0xC78, 0xC7E, 0xCE6, 0xCEF, 0xD58, 0xD5E, 0xD66, 0xD78,
+    0xDE6, 0xDEF, 0xE50, 0xE59, 0xED0, 0xED9, 0xF20, 0xF33,
+    0x1040, 0x1049, 0x1090, 0x1099, 0x1369, 0x137C, 0x16EE, 0x16F0,
+    0x17E0, 0x17E9, 0x17F0, 0x17F9, 0x1810, 0x1819, 0x1946, 0x194F,
+    0x19D0, 0x19DA, 0x1A80, 0x1A89, 0x1A90, 0x1A99, 0x1B50, 0x1B59,
+    0x1BB0, 0x1BB9, 0x1C40, 0x1C49, 0x1C50, 0x1C59, 0x2070, 0x2070,
+    0x2074, 0x2079, 0x2080, 0x2089, 0x2150, 0x2182, 0x2185, 0x2189,
+    0x2460, 0x249B, 0x24EA, 0x24FF, 0x2776, 0x2793, 0x2CFD, 0x2CFD,
+    0x3007, 0x3007, 0x3021, 0x3029, 0x3038, 0x303A, 0x3192, 0x3195,
+    0x3220, 0x3229, 0x3248, 0x324F, 0x3251, 0x325F, 0x3280, 0x3289,
+    0x32B1, 0x32BF, 0xA620, 0xA629, 0xA6E6, 0xA6EF, 0xA830, 0xA835,
+    0xA8D0, 0xA8D9, 0xA900, 0xA909, 0xA9D0, 0xA9D9, 0xA9F0, 0xA9F9,
+    0xAA50, 0xAA59, 0xABF0, 0xABF9, 0xFF10, 0xFF19, 0x10107, 0x10133,
+    0x10140, 0x10178, 0x1018A, 0x1018B, 0x102E1, 0x102FB, 0x10320, 0x10323,
+    0x10341, 0x10341, 0x1034A, 0x1034A, 0x103D1, 0x103D5, 0x104A0, 0x104A9,
+    0x10858, 0x1085F, 0x10879, 0x1087F, 0x108A7, 0x108AF, 0x108FB, 0x108FF,
+    0x10916, 0x1091B, 0x109BC, 0x109BD, 0x109C0, 0x109CF, 0x109D2, 0x109FF,
+    0x10A40, 0x10A48, 0x10A7D, 0x10A7E, 0x10A9D, 0x10A9F, 0x10AEB, 0x10AEF,
+    0x10B58, 0x10B5F, 0x10B78, 0x10B7F, 0x10BA9, 0x10BAF, 0x10CFA, 0x10CFF,
+    0x10D30, 0x10D39, 0x10D40, 0x10D49, 0x10E60, 0x10E7E, 0x10F1D, 0x10F26,
+    0x10F51, 0x10F54, 0x10FC5, 0x10FCB, 0x11052, 0x1106F, 0x110F0, 0x110F9,
+    0x11136, 0x1113F, 0x111D0, 0x111D9, 0x111E1, 0x111F4, 0x112F0, 0x112F9,
+    0x11450, 0x11459, 0x114D0, 0x114D9, 0x11650, 0x11659, 0x116C0, 0x116C9,
+    0x116D0, 0x116E3, 0x11730, 0x1173B, 0x118E0, 0x118F2, 0x11950, 0x11959,
+    0x11BF0, 0x11BF9, 0x11C50, 0x11C6C, 0x11D50, 0x11D59, 0x11DA0, 0x11DA9,
+    0x11F50, 0x11F59, 0x11FC0, 0x11FD4, 0x12400, 0x1246E, 0x16130, 0x16139,
+    0x16A60, 0x16A69, 0x16AC0, 0x16AC9, 0x16B50, 0x16B59, 0x16B5B, 0x16B61,
+    0x16D70, 0x16D79, 0x16E80, 0x16E96, 0x1CCF0, 0x1CCF9, 0x1D2C0, 0x1D2D3,
+    0x1D2E0, 0x1D2F3, 0x1D360, 0x1D378, 0x1D7CE, 0x1D7FF, 0x1E140, 0x1E149,
+    0x1E2F0, 0x1E2F9, 0x1E4F0, 0x1E4F9, 0x1E5F1, 0x1E5FA, 0x1E8C7, 0x1E8CF,
+    0x1E950, 0x1E959, 0x1EC71, 0x1ECAB, 0x1ECAD, 0x1ECAF, 0x1ECB1, 0x1ECB4,
+    0x1ED01, 0x1ED2D, 0x1ED2F, 0x1ED3D, 0x1F100, 0x1F10C, 0x1FBF0, 0x1FBF9,
+]
+
+/// White space (the White_Space property).
+const SPACES = [
+    0x9, 0xD, 0x20, 0x20, 0x85, 0x85, 0xA0, 0xA0,
+    0x1680, 0x1680, 0x2000, 0x200A, 0x2028, 0x2029, 0x202F, 0x202F,
+    0x205F, 0x205F, 0x3000, 0x3000,
+]

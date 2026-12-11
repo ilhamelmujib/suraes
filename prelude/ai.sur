@@ -352,8 +352,89 @@ extension std.ai.data.mnist {
     fun load(dir: String = "~/.suraes/data") -> Result[(Dataset[Float[?, 784], Int64[?]], Dataset[Float[?, 784], Int64[?]]), Error]
 }
 
-/// Reading and writing tensors in files: NumPy `.npy` files.
+/// A GGUF file, the model format of llama.cpp, opened with [std.ai.io.gguf].
+///
+/// The file is mapped into memory, not read: metadata values and tensors are read from it
+/// when they are asked for, and tensors whose dtype is the file's use its bytes directly.
+/// The file stays mapped while the `Gguf` value or any tensor taken from it is alive.
+///
+/// ```suraes
+/// import std.ai.*
+/// import std.ai.io
+///
+/// fun main() -> Result[(), Error] {
+///     let g = io.gguf("qwen2.5-0.5b-instruct-q8_0.gguf")?
+///     print(g.string("general.architecture"))         // some("qwen2")
+///     print(g.int("qwen2.block_count"))                // some(24)
+///     let tokens = g.strings("tokenizer.ggml.tokens") ?? []
+///     let wq = g.tensor[Float[896, 896]]("blk.0.attn_q.weight")?
+///     print(tokens.count, wq.shape)                    // 151936 (896, 896)
+///     ok(())
+/// }
+/// ```
+struct Gguf {
+    /// The metadata keys, in file order.
+    keys: [String]
+
+    /// The names of the tensors, in file order.
+    names: [String]
+
+    /// The whole file, mapped (used by the methods).
+    file: UInt8[?]
+
+    /// Where each key's value starts in the file, then each tensor's record (used by the
+    /// methods).
+    at: [Int]
+
+    /// Where the tensor data starts in the file (used by the methods).
+    data: Int
+
+    /// Returns the metadata value of `key` if it is a string.
+    fun string(key: String) -> String?
+
+    /// Returns the metadata value of `key` if it is an integer (of any width).
+    fun int(key: String) -> Int?
+
+    /// Returns the metadata value of `key` if it is a number (an integer or a float).
+    fun double(key: String) -> Double?
+
+    /// Returns the metadata value of `key` if it is a `Bool`.
+    fun bool(key: String) -> Bool?
+
+    /// Returns the metadata value of `key` if it is an array of strings.
+    fun strings(key: String) -> [String]?
+
+    /// Returns the metadata value of `key` if it is an array of integers.
+    fun ints(key: String) -> [Int]?
+
+    /// Returns the metadata value of `key` if it is an array of numbers.
+    fun doubles(key: String) -> [Double]?
+
+    /// Returns the sizes of tensor `name`, outermost first (a GGUF file lists them
+    /// innermost first); `nil` if there is no such tensor.
+    fun shape(name: String) -> [Int]?
+
+    /// Returns tensor `name` as type `T`, such as `g.tensor[Float16[?, 896]](name)`.
+    ///
+    /// Sizes are outermost first, so a weight matrix of `n` rows of `k` numbers is
+    /// `[n, k]`. If `T`'s dtype is the file's, the tensor uses the file's bytes; otherwise
+    /// the values are converted. Tensors of the block types `Q8_0` and `Q4_0` are converted
+    /// to `T`'s dtype. Sizes written as literals or `const`s are checked against the file.
+    ///
+    /// @return the tensor, or `err(…)` if there is no such tensor, its sizes do not match
+    ///   `T`, or its type is not supported yet (the message names the type, such as `Q4_K`).
+    fun tensor[T](name: String) -> Result[T, Error]
+}
+
+/// Reading and writing tensors in files: NumPy `.npy` files and GGUF model files.
 extension std.ai.io {
+    /// Opens a GGUF file (the model format of llama.cpp, versions 2 and 3).
+    ///
+    /// @param path the file to open.
+    /// @return the file, or `err(…)` with a message that starts with the path: an I/O
+    ///   error, a file that is not a GGUF file, or a truncated header.
+    fun gguf(path: String) -> Result[Gguf, Error]
+
     /// Reads a tensor from a NumPy `.npy` file.
     ///
     /// Give the tensor type as a type argument, `io.load_npy[Float[?, 784]](path)`. If the
@@ -388,8 +469,8 @@ extension std.ai.io {
 
     /// Writes a tensor to a NumPy `.npy` file, replacing the file if it exists.
     ///
-    /// The file keeps the tensor's dtype, except that `Float16` and `BFloat16` tensors are written
-    /// as `f4` (f32).
+    /// The file keeps the tensor's dtype, except that `BFloat16` tensors are written as `f4`
+    /// (f32), which NumPy can read.
     ///
     /// @param path the file to write.
     /// @param x the tensor to write.

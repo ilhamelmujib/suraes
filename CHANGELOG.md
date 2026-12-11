@@ -10,6 +10,15 @@ first release.
 
 ### Added
 
+- GGUF model files: `io.gguf(path)` maps the file and gives its metadata (`g.string(key)`,
+  `g.int(key)`, `g.strings(key)`, …) and tensors (`g.tensor[Float16[?, 896]](name)`, sizes
+  outermost first). Tensors in the file's dtype use its bytes; `Q8_0` and `Q4_0` blocks are
+  converted. Reading the 151,936-token vocabulary of Qwen 2 takes 21 ms.
+- `std.ai.text`: tokenizers read from GGUF files, byte-pair encoding over bytes (GPT-2,
+  Llama 3, Qwen 2) and SentencePiece (Llama 2), with control tokens, `decode`, and
+  `piece(id)` for printing tokens one at a time; and `chatml(messages)` for chat prompts.
+  The ids equal those of Hugging Face `tokenizers` and SentencePiece on 1,000 lines of
+  mixed text for all four vocabularies. It is the first part of std.ai written in suraes.
 - Loading a `.npy` or safetensors file maps it into memory: its tensors use the file's
   bytes, and the operating system reads only the parts that are used. Loading a 16 MB
   `.npy` file 3000 times takes 0.89 s instead of 6.7 s. Saving writes a new file in place
@@ -42,6 +51,9 @@ first release.
 
 ### Changed
 
+- Reference 07 §7.6 marks the parts of `std.ai.nn`, `std.ai.optim`, `std.ai.data`, and
+  `std.ai.io` that are planned (`Conv2d`, `AdamW`, `npz`, ONNX, …) instead of listing them
+  as if they existed.
 - Tensors are stored at the width of their dtype: `Float16` and `BFloat16` in 2 bytes
   per element (rounded to nearest, ties to even, instead of keeping `Float` precision),
   `Int8`, `UInt8`, and `Bool` in 1 byte, `Int16` in 2, `Int32` in 4. A `Float16` model
@@ -176,6 +188,12 @@ first release.
 
 ### Fixed
 
+- A tensor taken from a result and used once, as in `print(io.load_npy[Float[?]](p)?)`,
+  is freed.
+- The types of `std.ai` modules can be written with the module name (`io.Gguf`,
+  `fun f(g: io.Gguf)`) like `json.Value`; before, the type was not found.
+- Static functions of types in standard modules written in suraes are called in
+  lowerCamelCase (`Tokenizer.fromGguf(g)`), like their methods.
 - `T.load(path)` no longer leaks: the tensors read from the file and the default values
   they replace are freed. `io.load_npy` with a different dtype frees the tensor it
   converted from.
