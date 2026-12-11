@@ -26,6 +26,95 @@ first release.
 
 ### Changed
 
+- Faster numeric loops:
+  - Loops over `[Double]` lists in the shape of a matrix product
+    (`c[i * n + j] += a * b[k * n + j]`) run eight elements at a time with arm64
+    vector instructions, after one check that covers every index. The results
+    are the same bits as before, and the loop runs as written when the check
+    fails.
+  - Loop-invariant code moves out of loops.
+  - The copy-on-write check of a list changed in a loop is made once before the
+    loop.
+  - `xs[i] op= v` takes the element's address once.
+  - Division and remainder by a constant are a multiplication on arm64.
+  - `List.filled` fills in one go.
+  - Big lists grow in place.
+
+  A 500 × 500 matrix product went from 561 ms to 16 ms.
+
+- Faster text processing:
+  - `for w in s.split(" ")` (a one-byte separator) makes the parts one at a time
+    instead of a list of all of them first.
+  - `m[w] = f(m.get(w) ?? d)` looks the key up once. In such a split loop, the
+    map is searched with the bytes of the part, and a string for it is made only
+    when the key is new.
+  - `s += t` with a short `t` copies it in place without a call. A growing string
+    keeps its capacity in front of it and grows with `realloc`.
+  - Str keys are hashed and compared eight bytes at a time. A map keeps keys of up
+    to 7 bytes next to its table, so finding one reads no key.
+  - `m.get(k)` returns its value without going through memory.
+  - `s += t` in a row (`s += w`, then `s += " "`) keeps the length in a register.
+  - `x % 2^k` and `x / 2^k` are a mask and a shift when `x` is never negative,
+    and four instructions otherwise.
+
+  Counting the words of a 3-million-word text (the `wordfreq` benchmark) went from
+  165 ms to 32 ms (C: 35 ms).
+
+- Faster loops over lists of structs:
+  - `xs[i] = v` with a struct that holds nothing to release writes the new
+    fields into the element's box instead of making a new box and freeing the
+    old one.
+  - Fields of a list element are read once while nothing writes them, and the
+    element's address is read with one instruction on arm64.
+  - A bounds check is dropped where the index is never negative and already
+    known to be less than the count (`for i in 0..<xs.count`, also through
+    inner loops that change neither), and `i + 1` there is not checked for
+    overflow.
+  - Float constants are made once before a loop instead of at each use, and equal
+    constants are made once.
+  - A small list of 1 to 8 elements made from a list literal (`var b = [...]`) and
+    used only with constant indexes, `count`, `for x in b`, and loops over
+    `0..<b.count` lives in variables instead of memory; those loops (up to 16
+    rounds) are written out. Passing it to a function still passes a list.
+  - A loop without calls works on its own copies of the variables it shares with
+    the rest of the function, so a value that lives across a call elsewhere can
+    still use any register inside the loop.
+  - The register allocator gives registers to the values used most often for the
+    length of their life, so short temporaries are no longer spilled to keep
+    long-lived values in registers.
+
+  - On arm64, pairs of the same float operation in a loop run as one two-lane
+    operation (SLP vectorization): the `x` and `y` of every body in an n-body step
+    live in one vector register, and two square roots or divisions take one
+    instruction. Fused multiply-adds stay fused the same way, so results are
+    exactly those of the scalar code.
+  - Vector registers can use the callee-saved v8–v15 in loops without calls, a
+    loop-carried value gets its new value in a fresh variable so the old and new
+    values never share a register, and liveness is tracked per segment.
+
+  - Unroll-and-jam (arm64): an outer loop over a vectorized inner loop, as in a
+    matrix product (`for k { let aik = a[…]; for j { c[…+ j] += aik * b[…+ j] } }`),
+    runs eight of its iterations at once, so each element of `c` is loaded and
+    stored once for several multiply-adds, and the loop around it does four rows at
+    a time, so each element of `b` is loaded once for all of them (the `aik` of two
+    rows share a vector register: multiply-adds by one lane). Every index is checked
+    before a group of rows is computed, and every element gets the same operations
+    in the same order, so results and panics are those of the loop as written.
+
+  - `for w in s.split(" ")` with a map lookup of `w` finds the next separator and
+    a key of up to 7 bytes inline, a word at a time (the other separators of that
+    word are used for the next parts without reading it again); a short str key's
+    hash takes one multiplication. On arm64, constants that take several
+    instructions to build are made before a loop and kept in a register, and a
+    value live only across calls on slow paths may use a register those calls do
+    not keep (it is stored before such a call and loaded after it). Loops whose
+    calls are all on slow paths get their own copies of the values they use, so
+    those values have registers in the loop.
+
+  The `nbody` benchmark went from 64 ms to 17.4 ms (C: 28 ms, Rust: 18.8 ms), and
+  `matmul` from 17 ms to 7.2 ms (Rust: 16.6 ms), and `wordfreq` from 33.7 ms to
+  25.9 ms (Rust: 49 ms).
+
 - `s += t` on a string and `xs += ys` on a list (also written `s = s + t`) add in
   place when the variable is the only owner, so building a string or a list this way
   in a loop takes linear time instead of quadratic: 200,000 `s += "x"` take 4 ms
@@ -63,6 +152,17 @@ first release.
   same program in C (1.33 MB).
 
 ### Fixed
+
+- Lists and maps of structs, tuples, and other values of more than one word never freed
+  the boxes of their elements: a program that made such lists in a loop kept all of
+  them in memory. Each list or map now owns its elements' boxes; they are copied with
+  it and freed with it, when an element is overwritten, or when it is taken out. A
+  field of such an element (`bodies[i].vx -= d`) is written in its box instead of a
+  new box being made for every write: an n-body simulation of 1,000,000 steps went
+  from 0.86 s and 1.5 GB to 0.10 s and 1.4 MB.
+- `xs.clear()`, `xs.truncate(n)`, and `m.clear()` free the lists and maps inside the
+  elements they remove.
+- `s += xs[i]` builds a string in place like `s += t` (it was quadratic).
 
 - `suraes fmt` indents `when` arms that start with `.case` and the body of a lambda
   whose parameters end a line (`xs.map { x ->`) correctly.

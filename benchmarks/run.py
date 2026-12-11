@@ -31,7 +31,7 @@ import time
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "src")
 BUILD = os.path.join(ROOT, "build")
-BENCHES = ["noop", "fib", "mandel", "hashmap", "trees"]
+BENCHES = ["noop", "fib", "mandel", "hashmap", "trees", "nbody", "wordfreq", "sort", "matmul"]
 # noop measures process start-up (about a millisecond), where the noise of a single
 # run is as large as the differences between languages: more runs per round
 REPEAT = {"noop": 5}

@@ -54,6 +54,169 @@ fun trees(d: Int, iters: Int) -> Int {
     t
 }
 
+// ---- nbody: the Benchmarks Game program (5 bodies, offset momentum) ----
+
+struct Body {
+    x: Double
+    y: Double
+    z: Double
+    vx: Double
+    vy: Double
+    vz: Double
+    m: Double
+}
+
+const SOLAR_MASS = 4.0 * 3.141592653589793 * 3.141592653589793
+const DAYS = 365.24
+
+fun energy(b: [Body]) -> Double {
+    var e = 0.0
+    for i in 0..<b.count {
+        e += 0.5 * b[i].m * (b[i].vx * b[i].vx + b[i].vy * b[i].vy + b[i].vz * b[i].vz)
+        for j in i + 1..<b.count {
+            let dx = b[i].x - b[j].x
+            let dy = b[i].y - b[j].y
+            let dz = b[i].z - b[j].z
+            e -= b[i].m * b[j].m / (dx * dx + dy * dy + dz * dz).sqrt()
+        }
+    }
+    e
+}
+
+fun nbody(steps: Int) -> String {
+    var b = [
+        Body(x=0.0, y=0.0, z=0.0, vx=0.0, vy=0.0, vz=0.0, m=SOLAR_MASS),
+        Body(x=4.84143144246472090e+00, y=-1.16032004402742839e+00, z=-1.03622044471123109e-01,
+            vx=1.66007664274403694e-03 * DAYS, vy=7.69901118419740425e-03 * DAYS, vz=-6.90460016972063023e-05 * DAYS,
+            m=9.54791938424326609e-04 * SOLAR_MASS),
+        Body(x=8.34336671824457987e+00, y=4.12479856412430479e+00, z=-4.03523417114321381e-01,
+            vx=-2.76742510726862411e-03 * DAYS, vy=4.99852801234917238e-03 * DAYS, vz=2.30417297573763929e-05 * DAYS,
+            m=2.85885980666130812e-04 * SOLAR_MASS),
+        Body(x=1.28943695621391310e+01, y=-1.51111514016986312e+01, z=-2.23307578892655734e-01,
+            vx=2.96460137564761618e-03 * DAYS, vy=2.37847173959480950e-03 * DAYS, vz=-2.96589568540237556e-05 * DAYS,
+            m=4.36624404335156298e-05 * SOLAR_MASS),
+        Body(x=1.53796971148509165e+01, y=-2.59193146099879641e+01, z=1.79258772950371181e-01,
+            vx=2.68067772490389322e-03 * DAYS, vy=1.62824170038242295e-03 * DAYS, vz=-9.51592254519715870e-05 * DAYS,
+            m=5.15138902046611451e-05 * SOLAR_MASS),
+    ]
+    var px = 0.0
+    var py = 0.0
+    var pz = 0.0
+    for p in b {
+        px += p.vx * p.m
+        py += p.vy * p.m
+        pz += p.vz * p.m
+    }
+    b[0].vx = -px / SOLAR_MASS
+    b[0].vy = -py / SOLAR_MASS
+    b[0].vz = -pz / SOLAR_MASS
+    let e0 = energy(b)
+    for _ in 0..<steps {
+        for i in 0..<b.count {
+            for j in i + 1..<b.count {
+                let dx = b[i].x - b[j].x
+                let dy = b[i].y - b[j].y
+                let dz = b[i].z - b[j].z
+                let d2 = dx * dx + dy * dy + dz * dz
+                let mag = 0.01 / (d2 * d2.sqrt())
+                let mi = b[i].m * mag
+                let mj = b[j].m * mag
+                b[i].vx -= dx * mj
+                b[i].vy -= dy * mj
+                b[i].vz -= dz * mj
+                b[j].vx += dx * mi
+                b[j].vy += dy * mi
+                b[j].vz += dz * mi
+            }
+        }
+        for i in 0..<b.count {
+            b[i].x += 0.01 * b[i].vx
+            b[i].y += 0.01 * b[i].vy
+            b[i].z += 0.01 * b[i].vz
+        }
+    }
+    "{e0:.9} {energy(b):.9}"
+}
+
+// ---- wordfreq: build a text of n words, count them, the 10 most frequent ----
+
+fun wordfreq(n: Int) -> String {
+    var vocab: [String] = []
+    for k in 0..<5000 {
+        var x = k + 1
+        var w = ""
+        while x > 0 {
+            w += Char(97 + x % 26).toString()
+            x /= 26
+        }
+        vocab.append(w)
+    }
+    var text = ""
+    var s = 42
+    for i in 0..<n {
+        s = (s * 1103515245 + 12345) % 2147483648
+        text += vocab[(s >> 16) % 5000]
+        if i < n - 1 {
+            text += " "
+        }
+    }
+    var counts: [String: Int] = [:]
+    for w in text.split(" ") {
+        counts[w] = (counts.get(w) ?? 0) + 1
+    }
+    var entries: [(String, Int)] = []
+    for (w, c) in counts {
+        entries.append((w, c))
+    }
+    entries.sortBy { it.0 }
+    entries.sortBy { -it.1 }
+    var top: [String] = []
+    for (w, c) in entries[0:10] {
+        top.append("{w}:{c}")
+    }
+    top.join(" ")
+}
+
+// ---- sort: n pseudo-random integers, the standard sort ----
+
+fun sortbench(n: Int) -> String {
+    var v: [Int] = []
+    var s = 42
+    for _ in 0..<n {
+        s = (s * 1103515245 + 12345) % 2147483648
+        v.append(s)
+    }
+    v.sort()
+    "{v[0]} {v[n / 2]} {v[n - 1]}"
+}
+
+// ---- matmul: C = A * B for n x n matrices of doubles (row-major, i-k-j loops) ----
+
+fun matmul(n: Int) -> String {
+    var a: [Double] = []
+    var b: [Double] = []
+    for i in 0..<n {
+        for j in 0..<n {
+            a.append(Double((i * 7 + j * 3) % 11 - 5))
+            b.append(Double((i * 5 + j * 2) % 13 - 6))
+        }
+    }
+    var c = List.filled(n * n, 0.0)
+    for i in 0..<n {
+        for k in 0..<n {
+            let aik = a[i * n + k]
+            for j in 0..<n {
+                c[i * n + j] += aik * b[k * n + j]
+            }
+        }
+    }
+    var sum = 0.0
+    for x in c {
+        sum += x
+    }
+    "{Int(sum)} {Int(c[17 * n + 42])}"
+}
+
 fun main() {
     let result = when env.args()[1] {
         "noop" -> "0"
@@ -61,6 +224,10 @@ fun main() {
         "mandel" -> "{mandel(1000, 100)}"
         "hashmap" -> hashmap(1_000_000)
         "trees" -> "{trees(18, 20)}"
+        "nbody" -> nbody(1_000_000)
+        "wordfreq" -> wordfreq(3_000_000)
+        "sort" -> sortbench(1_000_000)
+        "matmul" -> matmul(500)
         other -> panic("unknown bench {other}")
     }
     print(result)
