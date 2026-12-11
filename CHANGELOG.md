@@ -10,6 +10,10 @@ first release.
 
 ### Added
 
+- Loading a `.npy` or safetensors file maps it into memory: its tensors use the file's
+  bytes, and the operating system reads only the parts that are used. Loading a 16 MB
+  `.npy` file 3000 times takes 0.89 s instead of 6.7 s. Saving writes a new file in place
+  of the old one, so tensors still loaded from the old file are not changed.
 - Tensor operations use every core. Matrix products (split by rows, or by columns for
   a vector times a matrix) and their gradients, element-wise operations, and dtype
   conversions run on a pool of worker threads above a size threshold; the results are
@@ -172,6 +176,9 @@ first release.
 
 ### Fixed
 
+- `T.load(path)` no longer leaks: the tensors read from the file and the default values
+  they replace are freed. `io.load_npy` with a different dtype frees the tensor it
+  converted from.
 - Tensors were never freed: a training loop grew by kilobytes per step, and
   `x = x @ w + b` repeated 100,000 times kept about 100 MB. Tensors are now reference
   counted, and so are their data buffers (a `reshape` or `detach` shares its data
