@@ -159,6 +159,18 @@ first release.
 
 ### Fixed
 
+- Enum values were never freed, and neither were some temporaries, so long-running
+  programs grew without bound; the language server reached tens of gigabytes after a few
+  hours of editing. Enum values with fields are now reference counted (copies share them,
+  the last reference frees them and their fields), and these temporaries are freed once
+  used: an enum value made for a comparison or an argument (`t == Tok.op(".")`), the
+  text appended by `s += "{x}"`, a list made by `map`/`filter`/`sorted`/`chars`/`split`
+  and read once (`xs.map { … }.join("")`, `s.chars()[0]`), an element taken out of a list
+  literal (`[["a"], ["b"]][i]`), the collection of a `for` loop left by `return`, the
+  parts of `let (a, b) = f()`, and `let _ = f()`. Each edit in the language server now
+  keeps about 15 times less memory. `json.Value.get`/`at` give the caller its own
+  reference. Matching an enum value in an immutable variable binds its fields without
+  new references, so recursive enum code (the `trees` benchmark) is as fast as before.
 - Lists and maps of structs, tuples, and other values of more than one word never freed
   the boxes of their elements: a program that made such lists in a loop kept all of
   them in memory. Each list or map now owns its elements' boxes; they are copied with
