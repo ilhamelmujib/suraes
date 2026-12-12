@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 — Errors and Concurrency - suraes</title>
+<link rel="stylesheet" href="../../site.css">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<script defer src="../../site-index.js"></script>
+<script defer src="../../site.js"></script>
+</head>
+<body data-root="../../" data-api="api/">
+<header class="site">
+<a class="brand" href="../../index.html"><img src="../../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../../why.html">Why suraes</a>
+<a href="../../install.html">Install</a>
+<a href="../../learn/">Learn</a>
+<a class="current" href="../../docs/">Docs</a>
+<a href="../../api/">API</a>
+<a href="../../play/">Playground</a>
+<a href="../../benchmarks.html">Benchmarks</a>
+<a href="../../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-lexical.html">01 – Lexical structure</a></li>
+<li><a href="02-grammar.html">02 – Grammar</a></li>
+<li><a href="03-types.html">03 – Types</a></li>
+<li><a href="04-memory.html">04 – Memory model</a></li>
+<li><a class="current" href="05-errors-concurrency.html">05 – Errors and concurrency</a></li>
+<li><a href="06-modules-tooling.html">06 – Modules, tooling, C interop</a></li>
+<li><a href="07-ai.html">07 – AI</a></li>
+<li><a href="08-stdlib.html">08 – Standard library</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="05--errors-and-concurrency">05 — Errors and Concurrency</h1>
+<h2 id="part-a-errors">Part A: Errors</h2>
+<p>suraes distinguishes two kinds of failure:</p>
+<table>
+<thead>
+<tr><th>Kind</th><th>Examples</th><th>Mechanism</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Expected</strong>: a normal part of the program</td><td>Missing file, invalid input, dropped network connection</td><td><code>Result[T, E]</code> or <code>T?</code>. Must be handled</td></tr>
+<tr><td><strong>Bugs</strong>: should never happen</td><td>Out-of-bounds index, overflow, <code>unwrap()</code> on <code>nil</code>, failed assertion</td><td><strong>panic</strong></td></tr>
+</tbody>
+</table>
+<p><strong>There are no exceptions.</strong> Whether a function can fail is always visible from its return type.</p>
+<h3 id="a1-result-and-the--operator">A.1 <code>Result</code> and the <code>?</code> operator</h3>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">readConfig</span>(path: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Config</span>, <span class="ty">Error</span>] {
+    <span class="kw">let</span> text = fs.readText(path)?         <span class="com">// on err → return err from this function immediately</span>
+    <span class="kw">let</span> cfg = parse(text)?
+    ok(cfg)
+}</code></pre>
+<ul>
+<li><code>expr?</code> on a <code>Result[T, E]</code>: if <code>ok(v)</code> → the result is <code>v</code>. If <code>err(e)</code> → the function immediately executes <code>return err(e)</code>. If needed, <code>e</code> is converted to the function's error type through the <code>Into</code> protocol.</li>
+<li><code>expr?</code> on a <code>T?</code> (in a function returning an optional): if <code>nil</code> → <code>return nil</code>.</li>
+<li>Using <code>?</code> on a <code>Result</code> in a function that does not return a <code>Result</code> is a <strong>compile error</strong>, with a suggestion to change the return type.</li>
+<li><strong><code>Result</code> values must be used.</strong> Ignoring one is a compile error. Use <code>let _ = f()</code> to discard it deliberately.</li>
+</ul>
+<h3 id="a2-the-error-protocol-and-the-error-type">A.2 The <code>Error</code> protocol and the <code>Error</code> type</h3>
+<pre class="code"><code class="language-suraes"><span class="kw">protocol</span> <span class="ty">Error</span>: <span class="ty">Debug</span> + <span class="ty">Sendable</span> {         <span class="com">// Display derived automatically from message()</span>
+    <span class="kw">fun</span> <span class="fn">message</span>() -&gt; <span class="ty">String</span>
+    <span class="kw">fun</span> <span class="fn">cause</span>() -&gt; <span class="ty">Error</span>? = <span class="lit">nil</span>
+}</code></pre>
+<ul>
+<li><strong><code>Error</code> as a type</strong> (without <code>any</code>) means &quot;any error&quot;, boxed on the heap like <code>anyhow</code> in Rust. Any error type that satisfies the <code>Error</code> protocol is converted to this type automatically by <code>?</code>.</li>
+<li><code>Result[T]</code> = <code>Result[T, Error]</code>.</li>
+<li>Libraries should use specific error types (enums). Applications usually only need <code>Error</code>.</li>
+<li>Creating an error quickly: <code>err(Error.msg(&quot;age must not be negative&quot;))</code>.</li>
+<li>Adding context: <code>fs.readText(p).context(&quot;reading configuration {p}&quot;)?</code>.</li>
+</ul>
+<h3 id="a3-converting-between-t-and-result">A.3 Converting between <code>T?</code> and <code>Result</code></h3>
+<table>
+<thead>
+<tr><th>From</th><th>To</th><th>How</th></tr>
+</thead>
+<tbody>
+<tr><td><code>T?</code></td><td><code>Result[T, E]</code></td><td><code>x.orErr(e)</code></td></tr>
+<tr><td><code>Result[T, E]</code></td><td><code>T?</code></td><td><code>r.ok()</code></td></tr>
+<tr><td><code>Result[T, E]</code></td><td><code>Result[T, E2]</code></td><td><code>r.mapErr { e -&gt; … }</code> or <code>r.orErr(e2)</code></td></tr>
+</tbody>
+</table>
+<h3 id="a4-panics">A.4 Panics</h3>
+<ul>
+<li><code>panic(&quot;message&quot;)</code> stops the <strong>current task</strong> and prints the message together with a stack trace.</li>
+<li>A panic in <code>main</code> (or in a task joined by main) terminates the program with exit code 101.</li>
+<li><code>defer</code> and <code>drop</code> still run during a panic (unwinding).</li>
+<li>Panics <strong>cannot be caught</strong> in ordinary code. The exception is <code>task.joinResult()</code>, which returns a child task's panic as <code>err(Panic)</code> (§B.2). This rule prevents panics from being abused as exceptions.</li>
+<li><code>assert(cond, &quot;message&quot;)</code> → panics if false. <code>debugAssert(…)</code> is active only in debug builds.</li>
+</ul>
+<h2 id="part-b-concurrency">Part B: Concurrency</h2>
+<p><strong>Principles:</strong></p>
+<ol>
+<li><strong>No data races.</strong> Guaranteed by the compiler, not merely by convention.</li>
+<li><strong>No &quot;function coloring&quot;</strong> (<code>async</code>/<code>await</code>). Every function can be called from any task.</li>
+<li><strong>Structured.</strong> A child task cannot outlive the scope that created it, unless it is explicitly detached.</li>
+</ol>
+<h3 id="b1-execution-model">B.1 Execution model</h3>
+<ul>
+<li>A <strong>task</strong> runs on its own OS thread: <code>spawn</code> starts a thread, and <code>join()</code> (or the end of its <code>scope</code>) waits for it. Thousands of tasks are fine; for many small pieces of work, use <code>par for</code> or <code>parMap</code>, which split the work over as many threads as there are CPU cores.</li>
+<li><strong>Blocking</strong> calls (file and network I/O, a channel <code>receive()</code>) block only the task's own thread, so the other tasks keep running. I/O code is written in the ordinary (synchronous) style, without <code>await</code>.</li>
+<li>A call into C or Python runs on the thread of the task that makes it.</li>
+<li><strong>(planned after 0.1)</strong> Lightweight tasks scheduled over a few OS threads (M:N, like Go), with non-blocking I/O underneath, so that 100,000 tasks are cheap. Programs will not need to change.</li>
+</ul>
+<h3 id="b2-spawn-and-scope">B.2 <code>spawn</code> and <code>scope</code></h3>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> sizes = <span class="kw">scope</span> {
+    <span class="kw">let</span> a = <span class="kw">spawn</span> fetchLen(urlA)          <span class="com">// Task[Result[Int]]</span>
+    <span class="kw">let</span> b = <span class="kw">spawn</span> fetchLen(urlB)
+    [a.join(), b.join()]
+}                                         <span class="com">// ← every task in this scope is GUARANTEED to have finished here</span></code></pre>
+<ul>
+<li><code>spawn expr</code> / <code>spawn { … }</code> creates a task and returns a <code>Task[T]</code>. <strong><code>spawn</code> is valid only inside a <code>scope</code> block.</strong> Elsewhere it is a compile error, with a suggestion to use <code>scope</code>.</li>
+<li><code>task.join()</code> waits for the result:
+<ul>
+<li>if the child task panicked, <code>join()</code> propagates that panic;</li>
+<li><code>task.joinResult()</code> returns a <code>Result[T, Error]</code> (the panic message as the error) if you want to handle the panic.</li>
+</ul>
+</li>
+<li><strong>Inside a <code>scope</code></strong>, tasks may <strong>borrow</strong> outer variables read-only without copying, because the scope guarantees that the tasks finish before those variables go away.</li>
+<li><strong>Outside a <code>scope</code></strong>, <code>task.spawnDetached { … }</code> starts a task that may outlive its creator. Its closure <strong>copies</strong> the variables it captures, and their types must be <code>Sendable</code>. Nothing waits for a detached task unless it is joined; when <code>main</code> returns, the program ends.</li>
+<li>A task may not use a variable from outside whose type is not <code>Sendable</code>, such as a <code>py.Object</code>; this is a compile error.</li>
+<li>If a task in a <code>scope</code> panics, the other tasks of the scope are <strong>cancelled</strong>, and the panic is propagated to the owner of the scope when all of them have ended (or to the task that joins it, with <code>join()</code>).</li>
+<li>Cancellation is cooperative: a cancelled task stops at <code>time.sleep(…)</code> or when it calls <code>task.checkCancel()</code>, unwinding like a panic (its <code>defer</code> blocks run). Tasks in a scope nested inside a cancelled task are cancelled too. <strong>(planned after 0.1)</strong> Stopping at I/O points as well.</li>
+</ul>
+<h3 id="b3-sendable-and-sync">B.3 <code>Sendable</code> and <code>Sync</code></h3>
+<table>
+<thead>
+<tr><th>Protocol</th><th>Meaning</th><th>Implemented by</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Sendable</code></td><td>The value may be moved to another task</td><td><strong>All value types</strong> (structs, enums, lists, tensors, …) automatically. Classes only if <code>Sync</code></td></tr>
+<tr><td><code>Sync</code></td><td>The object may be <strong>shared</strong> by several tasks</td><td><code>Mutex[T]</code>, <code>RwLock[T]</code>, <code>Atomic[T]</code>, <code>Channel[T]</code>, classes whose fields are all immutable or <code>Sync</code></td></tr>
+</tbody>
+</table>
+<p>Because value types are always (logically) copied when they move between tasks, <strong>two tasks can never modify the same data</strong> except through a <code>Sync</code> type. This is the source of the data-race-freedom guarantee.</p>
+<h3 id="b4-data-parallelism-par-for-and-parmap">B.4 Data parallelism: <code>par for</code> and <code>parMap</code></h3>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> out = <span class="ty">List</span>.filled(n, <span class="num">0.0</span>)
+<span class="kw">par</span> <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;n {
+    out[i] = heavy(xs[i])          <span class="com">// OK: each iteration writes to its own index</span>
+}
+
+<span class="kw">var</span> total = <span class="num">0.0</span>
+<span class="kw">par</span> <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;n {
+    total += xs[i]                 <span class="com">// ERROR: `total` is modified by many parallel iterations.</span>
+}                                  <span class="com">//        Use xs.parSum() or .parMap(…).reduce(…)</span></code></pre>
+<p>Rules for the body of a <code>par for</code>:</p>
+<ul>
+<li>Outer variables may be <strong>read</strong>.</li>
+<li>Outer variables may be <strong>written</strong> only in the form <code>v[i] = …</code> or <code>v[i] op= …</code>, where <code>i</code> is the loop variable itself, unmodified. This proves that the written indices do not overlap.</li>
+</ul>
+<p>Functional alternatives: <code>xs.parMap(f)</code>, <code>xs.parFilter(f)</code>, <code>xs.parSum()</code>, <code>xs.parReduce(init, f)</code>. <code>parReduce</code> needs an associative <code>f</code> with <code>init</code> as its identity (<code>0</code> for <code>+</code>); it runs in parallel when the result has the element type and the elements are numbers.</p>
+<p>Tensor operations (<code>@</code>, <code>+</code>, <code>.sum()</code>, …) are <strong>already parallel automatically</strong> on CPU/GPU, so they do not need <code>par for</code>.</p>
+<h3 id="b5-channels-and-shared-state">B.5 Channels and shared state</h3>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> ch = <span class="ty">Channel</span>[<span class="ty">Int</span>](capacity=<span class="num">16</span>)
+<span class="kw">scope</span> {
+    <span class="kw">spawn</span> {
+        <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">5</span> { ch.send(i) }
+        ch.close()
+    }
+    <span class="kw">for</span> v <span class="kw">in</span> ch { print(v) }       <span class="com">// iteration stops when the channel is closed and empty</span>
+}
+
+<span class="kw">let</span> cache = <span class="ty">Mutex</span>[[<span class="ty">String</span>: <span class="ty">Float</span>]]([:])  <span class="com">// a Mutex containing a map</span>
+cache.with { <span class="kw">inout</span> m -&gt; m[<span class="str">&quot;a&quot;</span>] = <span class="num">1.0</span> }  <span class="com">// exclusive access inside the closure; the lock is released automatically</span>
+
+<span class="kw">let</span> hits = <span class="ty">Atomic</span>(<span class="num">0</span>)
+<span class="kw">let</span> config = <span class="ty">RwLock</span>([<span class="str">&quot;mode&quot;</span>: <span class="str">&quot;fast&quot;</span>])
+<span class="kw">let</span> mode = config.read { c -&gt; c[<span class="str">&quot;mode&quot;</span>] }   <span class="com">// many readers at once</span>
+config.write { <span class="kw">inout</span> c -&gt; c[<span class="str">&quot;mode&quot;</span>] = <span class="str">&quot;safe&quot;</span> }  <span class="com">// one writer, alone</span></code></pre>
+<ul>
+<li>
+<p><code>Mutex[T]</code>: the data can be accessed only through <code>.with { inout v -&gt; … }</code>. A lock <strong>cannot be left held by mistake</strong>, because there is no guard object that could leak.</p>
+</li>
+<li>
+<p><code>Atomic[Int]</code>, <code>Atomic[Bool]</code>: <code>.add(1)</code> (returns the previous value), <code>.load()</code>, <code>.store(v)</code>, <code>.compareSwap(current, new)</code> (whether it replaced the value).</p>
+</li>
+<li>
+<p><code>RwLock[T]</code>: <code>.read { v -&gt; … }</code> for many readers at once, <code>.write { inout v -&gt; … }</code> for one writer, and <code>.get()</code>. Waiting writers go before new readers.</p>
+</li>
+<li>
+<p><code>select</code> waits on several channels at once:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">loop</span> {
+    <span class="kw">select</span> {
+        j = jobs.receive() -&gt; <span class="kw">when</span> j {
+            some(job) -&gt; run(job)
+            <span class="lit">nil</span> -&gt; <span class="kw">break</span>             <span class="com">// every channel is closed and empty</span>
+        }
+        c = control.receive() -&gt; apply(c)
+        <span class="kw">else</span> -&gt; idle()               <span class="com">// optional: run this instead of waiting</span>
+    }
+}</code></pre>
+<p>Each arm receives from one channel; its name is <code>T?</code>. The arm of a channel that has an item runs with <code>some(item)</code>; when several have one, the choice rotates so that no arm is always preferred. A name is <code>nil</code> only when every channel of the <code>select</code> is closed and empty; then the first arm runs. With <code>else</code>, <code>select</code> does not wait: <code>else</code> runs when no channel has an item (and not every channel is closed).</p>
+</li>
+</ul>
+<nav class="pager">
+<a class="prev" href="04-memory.html">← 04 – Memory model</a>
+<a class="next" href="06-modules-tooling.html">06 – Modules, tooling, C interop →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#part-a-errors">Part A: Errors</a></li>
+<li class="h3"><a href="#a1-result-and-the--operator">A.1 Result and the ? operator</a></li>
+<li class="h3"><a href="#a2-the-error-protocol-and-the-error-type">A.2 The Error protocol and the Error type</a></li>
+<li class="h3"><a href="#a3-converting-between-t-and-result">A.3 Converting between T? and Result</a></li>
+<li class="h3"><a href="#a4-panics">A.4 Panics</a></li>
+<li class="h2"><a href="#part-b-concurrency">Part B: Concurrency</a></li>
+<li class="h3"><a href="#b1-execution-model">B.1 Execution model</a></li>
+<li class="h3"><a href="#b2-spawn-and-scope">B.2 spawn and scope</a></li>
+<li class="h3"><a href="#b3-sendable-and-sync">B.3 Sendable and Sync</a></li>
+<li class="h3"><a href="#b4-data-parallelism-par-for-and-parmap">B.4 Data parallelism: par for and parMap</a></li>
+<li class="h3"><a href="#b5-channels-and-shared-state">B.5 Channels and shared state</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../../install.html">Install</a>
+<a href="../../learn/">Learn</a>
+<a href="../../docs/reference/">Reference</a>
+<a href="../../play/">Playground</a>
+<a href="../../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

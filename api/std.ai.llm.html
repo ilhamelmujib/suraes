@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.ai.llm - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a class="current" href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.ai.llm</code></h1>
+<div class="doc">
+<p>Language models: transformer layers, and <a href="std.ai.llm.html#struct.Llm"><code>Llm</code></a>, which loads a model from a GGUF file
+and generates text.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.llm.{<span class="ty">Llm</span>}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">var</span> model = <span class="ty">Llm</span>.load(<span class="str">&quot;qwen2.5-0.5b-instruct-q4_k_m.gguf&quot;</span>)?
+    model.ask(<span class="str">&quot;Why is the sky blue?&quot;</span>, maxTokens=<span class="num">200</span>) { piece -&gt; print(piece, end=<span class="str">&quot;&quot;</span>) }
+    print()
+    ok(())
+}</code></pre>
+<p>The model runs on the CPU with float32 weights: a file stored in float16 or bfloat16
+is converted when it is loaded, and a float32 file is mapped. The architectures are
+<code>llama</code> (Llama 2 and 3, SmolLM2, TinyLlama) and <code>qwen2</code> (Qwen 2 and 2.5). Prompts for
+<a href="std.ai.llm.html#Llm.chat"><code>Llm.chat</code></a> and <a href="std.ai.llm.html#Llm.ask"><code>Llm.ask</code></a> use the ChatML template, which Qwen and SmolLM2 use.</p>
+<p>The layers are ordinary structs of tensors that call the kernels of <code>std.ai.nn</code>:
+<a href="std.ai.llm.html#struct.Embedding"><code>Embedding</code></a>, <a href="std.ai.llm.html#struct.RmsNorm"><code>RmsNorm</code></a>, <a href="std.ai.llm.html#struct.LayerNorm"><code>LayerNorm</code></a>, <a href="std.ai.llm.html#struct.Attention"><code>Attention</code></a> (rotary positions, grouped queries,
+a key-value cache), <a href="std.ai.llm.html#struct.FeedForward"><code>FeedForward</code></a> (SwiGLU), and <a href="std.ai.llm.html#struct.Block"><code>Block</code></a>. Their sizes are <code>dim</code>
+generics, so mismatched layers are compile errors when the sizes are known. They run
+forward only: they cannot be differentiated yet.</p>
+<p>This module is written in suraes and embedded in the compiler (see <code>tools/genstd.sur</code>).</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Embedding"><code>Embedding</code></a></td><td>A token embedding: row <code>i</code> of <code>weight</code> is the vector of token <code>i</code>.</td></tr>
+<tr><td><a href="#struct.RmsNorm"><code>RmsNorm</code></a></td><td>Root-mean-square normalization: each row divided by its root mean square, times <code>weight</code> (see <code>nn.rmsNorm</code>).</td></tr>
+<tr><td><a href="#struct.LayerNorm"><code>LayerNorm</code></a></td><td>Layer normalization: each row minus its mean, divided by its standard deviation, times <code>weight</code>, plus <code>bias</code> (see <code>nn.layerNorm</code>).</td></tr>
+<tr><td><a href="#struct.FeedForward"><code>FeedForward</code></a></td><td>The SwiGLU feed-forward block of Llama-style models: <code>down(silu(gate(x)) * up(x))</code>.</td></tr>
+<tr><td><a href="#struct.Attention"><code>Attention</code></a></td><td>Causal self-attention with rotary positions and grouped queries, as in Llama-style models.</td></tr>
+<tr><td><a href="#struct.Block"><code>Block</code></a></td><td>One transformer block: <code>h = x + attention(attnNorm(x))</code>, then <code>h + feedForward(ffnNorm(h))</code>.</td></tr>
+<tr><td><a href="#struct.Sampler"><code>Sampler</code></a></td><td>How the next token is chosen from the logits.</td></tr>
+<tr><td><a href="#struct.Llm"><code>Llm</code></a></td><td>A language model loaded from a GGUF file, with its tokenizer and a key-value cache.</td></tr>
+<tr><td><a href="#struct.Tool"><code>Tool</code></a></td><td>A function that a model may call in a <a href="std.ai.llm.html#struct.Chat"><code>Chat</code></a>: its name, what it does, the JSON Schema of its arguments (an object), and how to run it.</td></tr>
+<tr><td><a href="#struct.Chat"><code>Chat</code></a></td><td>A conversation with a model: the messages so far, kept in the model's cache, so each turn reads only its own new tokens.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.toolParameters"><code>toolParameters</code></a></td><td>The JSON Schema of a tool's arguments: <code>schema</code> (an object's) with the descriptions in <code>docs</code> (by property) added.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Embedding">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Embedding</span>[<span class="ty">V</span>: dim, <span class="ty">D</span>: dim]</code><a class="anchor" href="#struct.Embedding" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A token embedding: row <code>i</code> of <code>weight</code> is the vector of token <code>i</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> e = <span class="ty">Embedding</span>(weight=tensor([[<span class="num">0.0</span>, <span class="num">1.0</span>], [<span class="num">2.0</span>, <span class="num">3.0</span>]]))
+print(e.call([<span class="num">1</span>, <span class="num">0</span>]))     <span class="com">// [[2, 3], [0, 1]]</span></code></pre>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Embedding.weight"><code>weight: <span class="ty">Float</span>[<span class="ty">V</span>, <span class="ty">D</span>]</code></dt>
+<dd><p>One row of <code>D</code> values for each of the <code>V</code> tokens.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Embedding.call">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">call</span>(ids: [<span class="ty">Int</span>]) -&gt; <span class="ty">Float</span>[?, <span class="ty">D</span>]</code><a class="anchor" href="#Embedding.call" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the rows of the tokens <code>ids</code>, in order.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.RmsNorm">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">RmsNorm</span>[<span class="ty">D</span>: dim]</code><a class="anchor" href="#struct.RmsNorm" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Root-mean-square normalization: each row divided by its root mean square, times
+<code>weight</code> (see <code>nn.rmsNorm</code>).</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="RmsNorm.weight"><code>weight: <span class="ty">Float</span>[<span class="ty">D</span>]</code></dt>
+<dd><p>The scale of each column.</p>
+</dd>
+<dt id="RmsNorm.eps"><code>eps: <span class="ty">Double</span> = <span class="num">1e</span>-<span class="num">6</span></code></dt>
+<dd><p>Added to the mean square.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="RmsNorm.call">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">call</span>[<span class="ty">B</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">D</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">D</span>]</code><a class="anchor" href="#RmsNorm.call" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the normalized rows.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.LayerNorm">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">LayerNorm</span>[<span class="ty">D</span>: dim]</code><a class="anchor" href="#struct.LayerNorm" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Layer normalization: each row minus its mean, divided by its standard deviation,
+times <code>weight</code>, plus <code>bias</code> (see <code>nn.layerNorm</code>).</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="LayerNorm.weight"><code>weight: <span class="ty">Float</span>[<span class="ty">D</span>]</code></dt>
+<dd><p>The scale of each column.</p>
+</dd>
+<dt id="LayerNorm.bias"><code>bias: <span class="ty">Float</span>[<span class="ty">D</span>]</code></dt>
+<dd><p>The shift of each column.</p>
+</dd>
+<dt id="LayerNorm.eps"><code>eps: <span class="ty">Double</span> = <span class="num">1e</span>-<span class="num">5</span></code></dt>
+<dd><p>Added to the variance.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="LayerNorm.call">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">call</span>[<span class="ty">B</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">D</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">D</span>]</code><a class="anchor" href="#LayerNorm.call" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the normalized rows.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.FeedForward">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">FeedForward</span>[<span class="ty">D</span>: dim, <span class="ty">F</span>: dim]</code><a class="anchor" href="#struct.FeedForward" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The SwiGLU feed-forward block of Llama-style models: <code>down(silu(gate(x)) * up(x))</code>.
+The weights are stored as <code>[outputs, inputs]</code>, as in model files.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="FeedForward.gate"><code>gate: <span class="ty">Float</span>[<span class="ty">F</span>, <span class="ty">D</span>]</code></dt>
+<dd><p>The gate projection.</p>
+</dd>
+<dt id="FeedForward.up"><code>up: <span class="ty">Float</span>[<span class="ty">F</span>, <span class="ty">D</span>]</code></dt>
+<dd><p>The up projection.</p>
+</dd>
+<dt id="FeedForward.down"><code>down: <span class="ty">Float</span>[<span class="ty">D</span>, <span class="ty">F</span>]</code></dt>
+<dd><p>The down projection.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="FeedForward.call">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">call</span>[<span class="ty">B</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">D</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">D</span>]</code><a class="anchor" href="#FeedForward.call" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the block's output for the rows <code>x</code>.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Attention">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Attention</span>[<span class="ty">D</span>: dim]</code><a class="anchor" href="#struct.Attention" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Causal self-attention with rotary positions and grouped queries, as in Llama-style
+models. The weights are stored as <code>[outputs, inputs]</code>; Qwen models also have biases
+for the queries, keys, and values.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Attention.wq"><code>wq: <span class="ty">Float</span>[?, <span class="ty">D</span>]</code></dt>
+<dd><p>The query projection: <code>heads * headSize</code> outputs.</p>
+</dd>
+<dt id="Attention.wk"><code>wk: <span class="ty">Float</span>[?, <span class="ty">D</span>]</code></dt>
+<dd><p>The key projection: <code>kvHeads * headSize</code> outputs.</p>
+</dd>
+<dt id="Attention.wv"><code>wv: <span class="ty">Float</span>[?, <span class="ty">D</span>]</code></dt>
+<dd><p>The value projection: <code>kvHeads * headSize</code> outputs.</p>
+</dd>
+<dt id="Attention.wo"><code>wo: <span class="ty">Float</span>[<span class="ty">D</span>, ?]</code></dt>
+<dd><p>The output projection.</p>
+</dd>
+<dt id="Attention.bq"><code>bq: <span class="ty">Float</span>[?]? = <span class="lit">nil</span></code></dt>
+<dd><p>The query bias, if any.</p>
+</dd>
+<dt id="Attention.bk"><code>bk: <span class="ty">Float</span>[?]? = <span class="lit">nil</span></code></dt>
+<dd><p>The key bias, if any.</p>
+</dd>
+<dt id="Attention.bv"><code>bv: <span class="ty">Float</span>[?]? = <span class="lit">nil</span></code></dt>
+<dd><p>The value bias, if any.</p>
+</dd>
+<dt id="Attention.heads"><code>heads: <span class="ty">Int</span></code></dt>
+<dd><p>The number of query heads.</p>
+</dd>
+<dt id="Attention.kvHeads"><code>kvHeads: <span class="ty">Int</span></code></dt>
+<dd><p>The number of key and value heads; <code>heads</code> is a multiple of it.</p>
+</dd>
+<dt id="Attention.theta"><code>theta: <span class="ty">Double</span> = <span class="num">10000.0</span></code></dt>
+<dd><p>The base of the rotary angles.</p>
+</dd>
+<dt id="Attention.halves"><code>halves: <span class="ty">Bool</span> = <span class="lit">false</span></code></dt>
+<dd><p>Whether rotary pairs are split across the halves of a head (<code>nn.rope</code>).</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Attention.call">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">call</span>[<span class="ty">T</span>: dim](x: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">D</span>], start: <span class="ty">Int</span>, <span class="kw">inout</span> keys: <span class="ty">Float</span>[?, ?, ?], <span class="kw">inout</span> values: <span class="ty">Float</span>[?, ?, ?]) -&gt; <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">D</span>]</code><a class="anchor" href="#Attention.call" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the attention output for the rows <code>x</code>, which are at positions
+<code>start..&lt;start + T</code>. Their keys and values are written to rows <code>start..&lt;start + T</code>
+of the caches <code>keys</code> and <code>values</code> (<code>[S, kvHeads, headSize]</code>), whose earlier rows
+must hold those of the earlier positions.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Block">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Block</span>[<span class="ty">D</span>: dim]</code><a class="anchor" href="#struct.Block" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>One transformer block: <code>h = x + attention(attnNorm(x))</code>, then
+<code>h + feedForward(ffnNorm(h))</code>.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Block.attnNorm"><code>attnNorm: <span class="ty">RmsNorm</span>[<span class="ty">D</span>]</code></dt>
+<dd><p>The normalization before the attention.</p>
+</dd>
+<dt id="Block.attention"><code>attention: <span class="ty">Attention</span>[<span class="ty">D</span>]</code></dt>
+<dd><p>The attention.</p>
+</dd>
+<dt id="Block.ffnNorm"><code>ffnNorm: <span class="ty">RmsNorm</span>[<span class="ty">D</span>]</code></dt>
+<dd><p>The normalization before the feed-forward block.</p>
+</dd>
+<dt id="Block.feedForward"><code>feedForward: <span class="ty">FeedForward</span>[<span class="ty">D</span>, ?]</code></dt>
+<dd><p>The feed-forward block.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Block.call">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">call</span>[<span class="ty">T</span>: dim](x: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">D</span>], start: <span class="ty">Int</span>, <span class="kw">inout</span> keys: <span class="ty">Float</span>[?, ?, ?], <span class="kw">inout</span> values: <span class="ty">Float</span>[?, ?, ?]) -&gt; <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">D</span>]</code><a class="anchor" href="#Block.call" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the block's output for the rows <code>x</code> at positions <code>start..&lt;start + T</code>
+(see <a href="std.ai.llm.html#Attention.call"><code>Attention.call</code></a> for the caches).</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Sampler">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Sampler</span></code><a class="anchor" href="#struct.Sampler" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>How the next token is chosen from the logits.</p>
+<p>The steps are those of llama.cpp: the repetition penalty, then <code>topK</code>, then the
+temperature, then <code>topP</code>. A <code>temperature</code> of 0 always takes the most likely token
+(greedy), which makes the output depend only on the prompt.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> greedy = <span class="ty">Sampler</span>(temperature=<span class="num">0.0</span>)
+<span class="kw">let</span> varied = <span class="ty">Sampler</span>(temperature=<span class="num">1.0</span>, topK=<span class="num">50</span>, topP=<span class="num">0.9</span>, seed=<span class="num">42</span>)</code></pre>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Sampler.temperature"><code>temperature: <span class="ty">Double</span> = <span class="num">0.8</span></code></dt>
+<dd><p>Divides the logits; 0 takes the most likely token.</p>
+</dd>
+<dt id="Sampler.topK"><code>topK: <span class="ty">Int</span> = <span class="num">40</span></code></dt>
+<dd><p>Keeps only the <code>topK</code> most likely tokens (0: all of them).</p>
+</dd>
+<dt id="Sampler.topP"><code>topP: <span class="ty">Double</span> = <span class="num">0.95</span></code></dt>
+<dd><p>Keeps the most likely tokens until their probabilities add up to <code>topP</code>.</p>
+</dd>
+<dt id="Sampler.repetitionPenalty"><code>repetitionPenalty: <span class="ty">Double</span> = <span class="num">1.0</span></code></dt>
+<dd><p>Makes the tokens of the last <code>repeatWindow</code> tokens less likely: a positive logit
+is divided by it, a negative one multiplied (1: off).</p>
+</dd>
+<dt id="Sampler.repeatWindow"><code>repeatWindow: <span class="ty">Int</span> = <span class="num">64</span></code></dt>
+<dd><p>How many earlier tokens the repetition penalty looks at.</p>
+</dd>
+<dt id="Sampler.seed"><code>seed: <span class="ty">Int</span>? = <span class="lit">nil</span></code></dt>
+<dd><p>The seed of the random choices (<code>nil</code>: from the clock).</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Sampler.sample">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">sample</span>(logits: <span class="ty">Float</span>[?], history: [<span class="ty">Int</span>]) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Sampler.sample" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the next token for <code>logits</code>, given the tokens so far (<code>history</code>, for the
+repetition penalty).</p>
+</div>
+</section>
+<section class="item" id="Sampler.sampleWhere">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">sampleWhere</span>(logits: <span class="ty">Float</span>[?], history: [<span class="ty">Int</span>], allowed: (<span class="ty">Int</span>) -&gt; <span class="ty">Bool</span>) -&gt; <span class="ty">Int</span>?</code><a class="anchor" href="#Sampler.sampleWhere" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the next token like <a href="std.ai.llm.html#Sampler.sample"><code>Sampler.sample</code></a>, among the tokens <code>allowed</code> accepts
+only (nil if it accepts none). The likely tokens are asked first, so <code>allowed</code> is
+called for a few tokens in most steps.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Llm">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Llm</span></code><a class="anchor" href="#struct.Llm" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A language model loaded from a GGUF file, with its tokenizer and a key-value cache.</p>
+<p><a href="std.ai.llm.html#Llm.generate"><code>Llm.generate</code></a> continues a text; <a href="std.ai.llm.html#Llm.chat"><code>Llm.chat</code></a> and <a href="std.ai.llm.html#Llm.ask"><code>Llm.ask</code></a> write the messages with the
+ChatML template first. Both call a function with each piece of text as soon as it is
+decoded, and return the whole answer. The cache keeps the tokens seen so far:
+<code>generate</code> and <code>chat</code> start from an empty cache, <a href="std.ai.llm.html#Llm.forward"><code>Llm.forward</code></a> adds to it.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> model = <span class="ty">Llm</span>.load(<span class="str">&quot;qwen2.5-0.5b-instruct-q4_k_m.gguf&quot;</span>)?
+<span class="kw">let</span> answer = model.ask(<span class="str">&quot;What is 2 + 2?&quot;</span>, sampler=<span class="ty">Sampler</span>(temperature=<span class="num">0.0</span>)) { _ -&gt; }
+print(answer)     <span class="com">// 2 + 2 equals 4.</span></code></pre>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Llm.tokenizer"><code>tokenizer: <span class="ty">Tokenizer</span></code></dt>
+<dd><p>The model's tokenizer.</p>
+</dd>
+<dt id="Llm.architecture"><code>architecture: <span class="ty">String</span></code></dt>
+<dd><p>The architecture in the file: <code>llama</code> or <code>qwen2</code>.</p>
+</dd>
+<dt id="Llm.contextLength"><code>contextLength: <span class="ty">Int</span></code></dt>
+<dd><p>The most tokens the cache holds (the prompt and the answer together).</p>
+</dd>
+<dt id="Llm.position"><code>position: <span class="ty">Int</span> = <span class="num">0</span></code></dt>
+<dd><p>The number of tokens in the cache.</p>
+</dd>
+<dt id="Llm.stop"><code>stop: <span class="ty">Atomic</span>[<span class="ty">Bool</span>]? = <span class="lit">nil</span></code></dt>
+<dd><p>Set to true (from any task) to stop the generation that runs: it returns after the
+token it is on, with what it has so far (<a href="std.ai.llm.html#Llm.generateJson"><code>Llm.generateJson</code></a> with an error). It is
+not set back to false.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Llm.load">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">static</span> <span class="kw">fun</span> <span class="fn">load</span>(path: <span class="ty">String</span>, contextLength: <span class="ty">Int</span> = <span class="num">4096</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Llm</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Llm.load" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Loads a model from a GGUF file.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>path</code>: the model file.</dd>
+<dd><code>contextLength</code>: the size of the cache in tokens (at most the model's own context length); the cache takes <code>2 * layers * contextLength * kvHeads * headSize * 4</code> bytes.</dd>
+<dt>Returns</dt>
+<dd>the model, or an error that names what is not supported.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Llm.reset">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">reset</span>()</code><a class="anchor" href="#Llm.reset" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Empties the cache.</p>
+</div>
+</section>
+<section class="item" id="Llm.forward">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">forward</span>(tokens: [<span class="ty">Int</span>]) -&gt; <span class="ty">Float</span>[?]</code><a class="anchor" href="#Llm.forward" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Runs the model on <code>tokens</code>, which follow the tokens already in the cache, and
+returns the logits of the token after the last one. The tokens are added to the
+cache.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>tokens</code> is empty or does not fit in the cache.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Llm.generate">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">generate</span>(prompt: <span class="ty">String</span>, maxTokens: <span class="ty">Int</span> = <span class="num">256</span>, sampler: <span class="ty">Sampler</span> = <span class="ty">Sampler</span>(), onPiece: (<span class="ty">String</span>) -&gt; ()) -&gt; <span class="ty">String</span></code><a class="anchor" href="#Llm.generate" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Continues <code>prompt</code> until a stop token, <code>maxTokens</code> tokens, or a full cache, and
+returns the generated text. <code>onPiece</code> gets each piece of text as soon as it is
+complete (pieces never split a character). The cache starts empty.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>prompt</code>: the text to continue; control tokens in it, such as <code>&lt;|im_end|&gt;</code>, are read as tokens.</dd>
+<dd><code>maxTokens</code>: the most tokens to generate.</dd>
+<dd><code>sampler</code>: how each token is chosen.</dd>
+<dd><code>onPiece</code>: called with each piece of text.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Llm.chat">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">chat</span>(messages: [<span class="ty">Message</span>], maxTokens: <span class="ty">Int</span> = <span class="num">256</span>, sampler: <span class="ty">Sampler</span> = <span class="ty">Sampler</span>(), onPiece: (<span class="ty">String</span>) -&gt; ()) -&gt; <span class="ty">String</span></code><a class="anchor" href="#Llm.chat" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Answers a conversation: writes <code>messages</code> with the ChatML template and generates
+the assistant's reply (see <a href="std.ai.llm.html#Llm.generate"><code>Llm.generate</code></a>).</p>
+</div>
+</section>
+<section class="item" id="Llm.generateAs">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">generateAs</span>[<span class="ty">T</span>: <span class="ty">Json</span>](prompt: <span class="ty">String</span>, maxTokens: <span class="ty">Int</span> = <span class="num">512</span>, sampler: <span class="ty">Sampler</span> = <span class="ty">Sampler</span>(temperature=<span class="num">0.0</span>)) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Llm.generateAs" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Continues <code>prompt</code> with a value of type <code>T</code>, written as JSON: each token is chosen
+among those that keep the text valid JSON for <code>T</code>, so the result always decodes
+(see <a href="std.ai.llm.html#Llm.generateJson"><code>Llm.generateJson</code></a>).</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the value, or an error if it did not end within <code>maxTokens</code> tokens or the cache.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Llm.askAs">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">askAs</span>[<span class="ty">T</span>: <span class="ty">Json</span>](question: <span class="ty">String</span>, maxTokens: <span class="ty">Int</span> = <span class="num">512</span>, sampler: <span class="ty">Sampler</span> = <span class="ty">Sampler</span>(temperature=<span class="num">0.0</span>)) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Llm.askAs" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Answers a question with a value of type <code>T</code>: the question is asked with the
+ChatML template, after a system message that gives the JSON Schema of <code>T</code>, and
+the answer is generated like <a href="std.ai.llm.html#Llm.generateAs"><code>Llm.generateAs</code></a>.</p>
+<pre class="code"><code class="language-suraes"><span class="attr">@derive</span>(<span class="ty">Json</span>)
+<span class="kw">struct</span> <span class="ty">Capital</span> {
+    country: <span class="ty">String</span>
+    city: <span class="ty">String</span>
+}
+
+<span class="kw">let</span> c = model.askAs[<span class="ty">Capital</span>](<span class="str">&quot;What is the capital of France?&quot;</span>)?
+print(c.city)     <span class="com">// Paris</span></code></pre>
+</div>
+</section>
+<section class="item" id="Llm.generateJson">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">generateJson</span>(prompt: <span class="ty">String</span>, schema: <span class="ty">String</span>, maxTokens: <span class="ty">Int</span> = <span class="num">512</span>, sampler: <span class="ty">Sampler</span> = <span class="ty">Sampler</span>(temperature=<span class="num">0.0</span>), onPiece: (<span class="ty">String</span>) -&gt; ()) -&gt; <span class="ty">Result</span>[<span class="ty">String</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Llm.generateJson" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Continues <code>prompt</code> with JSON text that fits the JSON Schema <code>schema</code> (as
+<code>json.schema</code> writes it): each token is chosen among those that keep the text a
+valid start of such a value, and generation stops when the value is whole. The
+text is compact (one space at most after <code>:</code> and <code>,</code>), and objects have all their
+properties, in the order of the schema. The cache starts empty.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>onPiece</code>: called with each piece of text as it is generated.</dd>
+<dt>Returns</dt>
+<dd>the JSON text, or an error if the value did not end within <code>maxTokens</code> tokens or the cache, or the schema is not one this function reads.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Llm.ask">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">ask</span>(question: <span class="ty">String</span>, maxTokens: <span class="ty">Int</span> = <span class="num">256</span>, sampler: <span class="ty">Sampler</span> = <span class="ty">Sampler</span>(), onPiece: (<span class="ty">String</span>) -&gt; ()) -&gt; <span class="ty">String</span></code><a class="anchor" href="#Llm.ask" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Answers one question from the user (see <a href="std.ai.llm.html#Llm.chat"><code>Llm.chat</code></a>).</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Tool">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Tool</span></code><a class="anchor" href="#struct.Tool" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A function that a model may call in a <a href="std.ai.llm.html#struct.Chat"><code>Chat</code></a>: its name, what it does, the JSON Schema
+of its arguments (an object), and how to run it.</p>
+<p><code>@tool</code> on a function makes one: for <code>fun weather(city: String) -&gt; String</code> the
+compiler adds <code>weatherTool()</code>, which returns a <code>Tool</code> whose description and argument
+descriptions are the function's <code>///</code> comment and its <code>@param</code> lines. The arguments
+and the result go through JSON, so their types must implement <code>Json</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="com">/// Returns the weather in a city.</span>
+<span class="com">/// @param city the city's name in English.</span>
+<span class="attr">@tool</span>
+<span class="kw">fun</span> <span class="fn">weather</span>(city: <span class="ty">String</span>) -&gt; <span class="ty">String</span> = <span class="kw">if</span> city == <span class="str">&quot;Paris&quot;</span> { <span class="str">&quot;sunny, 21 °C&quot;</span> } <span class="kw">else</span> { <span class="str">&quot;rain&quot;</span> }
+
+<span class="kw">var</span> chat = <span class="ty">Chat</span>(model=model, tools=[weatherTool()])</code></pre>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Tool.name"><code>name: <span class="ty">String</span></code></dt>
+<dd><p>The function's name.</p>
+</dd>
+<dt id="Tool.description"><code>description: <span class="ty">String</span></code></dt>
+<dd><p>What it does, for the model.</p>
+</dd>
+<dt id="Tool.parameters"><code>parameters: <span class="ty">String</span></code></dt>
+<dd><p>The JSON Schema of its arguments.</p>
+</dd>
+<dt id="Tool.run"><code>run: (<span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">String</span>, <span class="ty">Error</span>]</code></dt>
+<dd><p>Runs it: the arguments as JSON text in, the result as JSON text out.</p>
+</dd>
+</dl>
+</section>
+<section class="item" id="struct.Chat">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Chat</span></code><a class="anchor" href="#struct.Chat" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A conversation with a model: the messages so far, kept in the model's cache, so each
+turn reads only its own new tokens. With <a href="std.ai.llm.html#struct.Tool"><code>Tool</code></a>s, the model may call them before it
+answers: a call is generated as JSON that fits one of the tools (with
+<a href="std.ai.llm.html#Llm.generateJson"><code>Llm.generateJson</code></a>), the tool runs, and its result goes back to the model. The
+prompts use ChatML, with tools written as Qwen 2.5 expects them.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> chat = <span class="ty">Chat</span>(model=<span class="ty">Llm</span>.load(<span class="str">&quot;qwen2.5-0.5b-instruct-q8_0.gguf&quot;</span>)?)
+chat.send(<span class="str">&quot;My name is Ada.&quot;</span>) { piece -&gt; print(piece, end=<span class="str">&quot;&quot;</span>) }?
+chat.send(<span class="str">&quot;What is my name?&quot;</span>) { piece -&gt; print(piece, end=<span class="str">&quot;&quot;</span>) }?     <span class="com">// Ada</span></code></pre>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Chat.model"><code>model: <span class="ty">Llm</span></code></dt>
+<dd><p>The model, with the conversation in its cache.</p>
+</dd>
+<dt id="Chat.system"><code>system: <span class="ty">String</span>? = <span class="lit">nil</span></code></dt>
+<dd><p>The system message (<code>nil</code>: a short default when there are tools, none otherwise).</p>
+</dd>
+<dt id="Chat.tools"><code>tools: [<span class="ty">Tool</span>] = []</code></dt>
+<dd><p>The functions the model may call.</p>
+</dd>
+<dt id="Chat.sampler"><code>sampler: <span class="ty">Sampler</span> = <span class="ty">Sampler</span>()</code></dt>
+<dd><p>How the tokens of the answers are chosen.</p>
+</dd>
+<dt id="Chat.messages"><code>messages: [<span class="ty">Message</span>] = []</code></dt>
+<dd><p>The messages so far: <code>user</code>, <code>assistant</code>, and <code>tool</code> (a tool's result).</p>
+</dd>
+<dt id="Chat.maxCalls"><code>maxCalls: <span class="ty">Int</span> = <span class="num">8</span></code></dt>
+<dd><p>The most tool calls before an answer.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Chat.send">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">send</span>(text: <span class="ty">String</span>, maxTokens: <span class="ty">Int</span> = <span class="num">512</span>, onPiece: (<span class="ty">String</span>) -&gt; ()) -&gt; <span class="ty">Result</span>[<span class="ty">String</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Chat.send" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sends a message from the user and returns the model's answer; <code>onPiece</code> gets
+the answer's text as it is generated (not the tool calls).</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the answer, or an error if a tool call cannot be made or a tool fails.</dd>
+</dl>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.toolParameters">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">toolParameters</span>(schema: <span class="ty">String</span>, docs: [<span class="ty">String</span>: <span class="ty">String</span>]) -&gt; <span class="ty">String</span></code><a class="anchor" href="#fn.toolParameters" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The JSON Schema of a tool's arguments: <code>schema</code> (an object's) with the descriptions
+in <code>docs</code> (by property) added. Used by the code that <code>@tool</code> makes.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

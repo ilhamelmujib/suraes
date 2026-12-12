@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Functions - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a class="current" href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="3-functions">3. Functions</h1>
+<p>Functions are the main way to organize code in suraes. There are no classes you have to
+put them in. This chapter covers declaring and calling functions, default values and
+named arguments, returning several values, and functions as values: closures and
+higher-order functions.</p>
+<h2 id="declaring-functions">Declaring functions</h2>
+<p>A function is declared with <code>fun</code>, its parameters with their types, and its return type
+after <code>-&gt;</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">add</span>(a: <span class="ty">Int</span>, b: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span> {
+    a + b
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(add(<span class="num">2</span>, <span class="num">3</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGFkZChhOiBJbnQsIGI6IEludCkgLT4gSW50IHsKICAgIGEgKyBiCn0KCmZ1biBtYWluKCkgewogICAgcHJpbnQoYWRkKDIsIDMpKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">5</code></pre>
+<p>The <strong>last expression in the body is the return value</strong>; there's no <code>return</code> needed and
+no semicolon to forget. This works because blocks, <code>if</code>, and <code>when</code> are all
+expressions in suraes. <code>return</code> still exists for leaving a function early:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">firstNegative</span>(xs: [<span class="ty">Int</span>]) -&gt; <span class="ty">Int</span>? {
+    <span class="kw">for</span> x <span class="kw">in</span> xs {
+        <span class="kw">if</span> x &lt; <span class="num">0</span> {
+            <span class="kw">return</span> x
+        }
+    }
+    <span class="lit">nil</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(firstNegative([<span class="num">3</span>, -<span class="num">1</span>, -<span class="num">5</span>]), firstNegative([<span class="num">1</span>, <span class="num">2</span>]))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGZpcnN0TmVnYXRpdmUoeHM6IFtJbnRdKSAtPiBJbnQ_IHsKICAgIGZvciB4IGluIHhzIHsKICAgICAgICBpZiB4IDwgMCB7CiAgICAgICAgICAgIHJldHVybiB4CiAgICAgICAgfQogICAgfQogICAgbmlsCn0KCmZ1biBtYWluKCkgewogICAgcHJpbnQoZmlyc3ROZWdhdGl2ZShbMywgLTEsIC01XSksIGZpcnN0TmVnYXRpdmUoWzEsIDJdKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">some(-1) nil</code></pre>
+<p>(<code>Int?</code> means &quot;an <code>Int</code> or nothing&quot;; optionals are covered in
+<a href="04-data-types.html#optionals">chapter 4</a>.)</p>
+<p>Parameter types are always required. A signature is a contract: it tells callers what
+the function needs and returns without reading the body, and it keeps compiler errors
+local to the place where the mistake is. A function without <code>-&gt;</code> returns nothing (the
+<em>unit</em> type, written <code>()</code>):</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">log</span>(level: <span class="ty">String</span>, msg: <span class="ty">String</span>) {
+    print(<span class="str">&quot;[{level}] {msg}&quot;</span>)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    log(<span class="str">&quot;info&quot;</span>, <span class="str">&quot;starting&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGxvZyhsZXZlbDogU3RyaW5nLCBtc2c6IFN0cmluZykgewogICAgcHJpbnQoIlt7bGV2ZWx9XSB7bXNnfSIpCn0KCmZ1biBtYWluKCkgewogICAgbG9nKCJpbmZvIiwgInN0YXJ0aW5nIikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[info] starting</code></pre>
+<p>Functions can be declared in any order, and they can call themselves:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    print(factorial(<span class="num">20</span>))
+}
+
+<span class="kw">fun</span> <span class="fn">factorial</span>(n: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span> {
+    <span class="kw">if</span> n &lt;= <span class="num">1</span> {
+        <span class="kw">return</span> <span class="num">1</span>
+    }
+    n * factorial(n - <span class="num">1</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBwcmludChmYWN0b3JpYWwoMjApKQp9CgpmdW4gZmFjdG9yaWFsKG46IEludCkgLT4gSW50IHsKICAgIGlmIG4gPD0gMSB7CiAgICAgICAgcmV0dXJuIDEKICAgIH0KICAgIG4gKiBmYWN0b3JpYWwobiAtIDEpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">2432902008176640000</code></pre>
+<h3 id="expression-bodies">Expression bodies</h3>
+<p>When the body is a single expression, write it after <code>=</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">square</span>(x: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span> = x * x
+
+<span class="kw">fun</span> <span class="fn">sign</span>(n: <span class="ty">Int</span>) -&gt; <span class="ty">String</span> = <span class="kw">if</span> n &lt; <span class="num">0</span> { <span class="str">&quot;negative&quot;</span> } <span class="kw">else</span> <span class="kw">if</span> n == <span class="num">0</span> { <span class="str">&quot;zero&quot;</span> } <span class="kw">else</span> { <span class="str">&quot;positive&quot;</span> }
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(square(<span class="num">1.5</span>), sign(-<span class="num">4</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHNxdWFyZSh4OiBEb3VibGUpIC0-IERvdWJsZSA9IHggKiB4CgpmdW4gc2lnbihuOiBJbnQpIC0-IFN0cmluZyA9IGlmIG4gPCAwIHsgIm5lZ2F0aXZlIiB9IGVsc2UgaWYgbiA9PSAwIHsgInplcm8iIH0gZWxzZSB7ICJwb3NpdGl2ZSIgfQoKZnVuIG1haW4oKSB7CiAgICBwcmludChzcXVhcmUoMS41KSwgc2lnbigtNCkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">2.25 negative</code></pre>
+<p>This is the preferred style for one-expression functions. For a private function with
+an expression body, you may even leave out the return type and let the compiler infer it:
+<code>fun double(x: Int) = x * 2</code>. Public (<code>public</code>) functions always spell it out, because their
+signature is part of a module's API.</p>
+<p>Names of functions, parameters, and variables use <code>lowerCamelCase</code>, as in <code>applyTwice</code>
+or <code>learningRate</code>.</p>
+<h2 id="default-values-and-named-arguments">Default values and named arguments</h2>
+<p>A parameter can have a default value. Callers can leave it out, or pass any parameter by
+name:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">connect</span>(host: <span class="ty">String</span>, port: <span class="ty">Int</span> = <span class="num">80</span>, secure: <span class="ty">Bool</span> = <span class="lit">false</span>) -&gt; <span class="ty">String</span> {
+    <span class="kw">let</span> scheme = <span class="kw">if</span> secure { <span class="str">&quot;https&quot;</span> } <span class="kw">else</span> { <span class="str">&quot;http&quot;</span> }
+    <span class="str">&quot;{scheme}://{host}:{port}&quot;</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(connect(<span class="str">&quot;example.com&quot;</span>))
+    print(connect(<span class="str">&quot;example.com&quot;</span>, <span class="num">8080</span>))
+    print(connect(<span class="str">&quot;example.com&quot;</span>, secure=<span class="lit">true</span>, port=<span class="num">443</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGNvbm5lY3QoaG9zdDogU3RyaW5nLCBwb3J0OiBJbnQgPSA4MCwgc2VjdXJlOiBCb29sID0gZmFsc2UpIC0-IFN0cmluZyB7CiAgICBsZXQgc2NoZW1lID0gaWYgc2VjdXJlIHsgImh0dHBzIiB9IGVsc2UgeyAiaHR0cCIgfQogICAgIntzY2hlbWV9Oi8ve2hvc3R9Ontwb3J0fSIKfQoKZnVuIG1haW4oKSB7CiAgICBwcmludChjb25uZWN0KCJleGFtcGxlLmNvbSIpKQogICAgcHJpbnQoY29ubmVjdCgiZXhhbXBsZS5jb20iLCA4MDgwKSkKICAgIHByaW50KGNvbm5lY3QoImV4YW1wbGUuY29tIiwgc2VjdXJlPXRydWUsIHBvcnQ9NDQzKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">http://example.com:80
+http://example.com:8080
+https://example.com:443</code></pre>
+<p>Named arguments make calls readable when the meaning of a literal isn't obvious.
+Compare <code>save(path, true)</code> with <code>save(path, overwrite=true)</code>. suraes uses defaults and
+named arguments instead of function overloading or builder objects; the standard library
+does the same, for example <code>http.get(url, timeout=5.0)</code>. If you know Python, this
+works the way you expect.</p>
+<h2 id="returning-several-values">Returning several values</h2>
+<p>To return more than one value, return a <em>tuple</em> and destructure it at the call site:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">minMax</span>(xs: [<span class="ty">Int</span>]) -&gt; (<span class="ty">Int</span>, <span class="ty">Int</span>) {
+    <span class="kw">var</span> lo = xs[<span class="num">0</span>]
+    <span class="kw">var</span> hi = xs[<span class="num">0</span>]
+    <span class="kw">for</span> x <span class="kw">in</span> xs {
+        <span class="kw">if</span> x &lt; lo {
+            lo = x
+        }
+        <span class="kw">if</span> x &gt; hi {
+            hi = x
+        }
+    }
+    (lo, hi)
+}
+
+<span class="kw">fun</span> <span class="fn">divmod</span>(a: <span class="ty">Int</span>, b: <span class="ty">Int</span>) -&gt; (<span class="ty">Int</span>, <span class="ty">Int</span>) = (a / b, a % b)
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> (lo, hi) = minMax([<span class="num">3</span>, <span class="num">9</span>, <span class="num">1</span>, <span class="num">7</span>])
+    print(<span class="str">&quot;from {lo} to {hi}&quot;</span>)
+    <span class="kw">let</span> result = divmod(<span class="num">17</span>, <span class="num">5</span>)
+    print(result, result.<span class="num">0</span>, result.<span class="num">1</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1pbk1heCh4czogW0ludF0pIC0-IChJbnQsIEludCkgewogICAgdmFyIGxvID0geHNbMF0KICAgIHZhciBoaSA9IHhzWzBdCiAgICBmb3IgeCBpbiB4cyB7CiAgICAgICAgaWYgeCA8IGxvIHsKICAgICAgICAgICAgbG8gPSB4CiAgICAgICAgfQogICAgICAgIGlmIHggPiBoaSB7CiAgICAgICAgICAgIGhpID0geAogICAgICAgIH0KICAgIH0KICAgIChsbywgaGkpCn0KCmZ1biBkaXZtb2QoYTogSW50LCBiOiBJbnQpIC0-IChJbnQsIEludCkgPSAoYSAvIGIsIGEgJSBiKQoKZnVuIG1haW4oKSB7CiAgICBsZXQgKGxvLCBoaSkgPSBtaW5NYXgoWzMsIDksIDEsIDddKQogICAgcHJpbnQoImZyb20ge2xvfSB0byB7aGl9IikKICAgIGxldCByZXN1bHQgPSBkaXZtb2QoMTcsIDUpCiAgICBwcmludChyZXN1bHQsIHJlc3VsdC4wLCByZXN1bHQuMSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">from 1 to 9
+(3, 2) 3 2</code></pre>
+<p>This is like Go's multiple return values or Python's tuples. When the values deserve
+names, or you return them from many places, define a struct instead
+(<a href="04-data-types.html">chapter 4</a>).</p>
+<h2 id="parameters-are-borrowed">Parameters are borrowed</h2>
+<p>By default a function <strong>borrows</strong> its arguments read-only. Nothing is copied when you
+pass a large list, and the function can't modify the caller's value:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">average</span>(xs: [<span class="ty">Double</span>]) -&gt; <span class="ty">Double</span> = xs.sum() / <span class="ty">Double</span>(xs.count)
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> data = [<span class="num">1.0</span>, <span class="num">2.0</span>, <span class="num">4.5</span>]
+    print(average(data))
+    print(data)    <span class="com">// unchanged, and still ours to use</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGF2ZXJhZ2UoeHM6IFtEb3VibGVdKSAtPiBEb3VibGUgPSB4cy5zdW0oKSAvIERvdWJsZSh4cy5jb3VudCkKCmZ1biBtYWluKCkgewogICAgbGV0IGRhdGEgPSBbMS4wLCAyLjAsIDQuNV0KICAgIHByaW50KGF2ZXJhZ2UoZGF0YSkpCiAgICBwcmludChkYXRhKSAgICAvLyB1bmNoYW5nZWQsIGFuZCBzdGlsbCBvdXJzIHRvIHVzZQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">2.5
+[1.0, 2.0, 4.5]</code></pre>
+<p>When a function <em>should</em> change the caller's variable, the parameter is marked <code>inout</code>
+and the caller writes <code>&amp;</code> in front of the argument, so the change is visible at the call
+site:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">addBias</span>(<span class="kw">inout</span> xs: [<span class="ty">Double</span>], b: <span class="ty">Double</span>) {
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;xs.count {
+        xs[i] += b
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> data = [<span class="num">1.0</span>, <span class="num">2.0</span>]
+    addBias(&amp;data, <span class="num">0.5</span>)
+    print(data)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGFkZEJpYXMoaW5vdXQgeHM6IFtEb3VibGVdLCBiOiBEb3VibGUpIHsKICAgIGZvciBpIGluIDAuLjx4cy5jb3VudCB7CiAgICAgICAgeHNbaV0gKz0gYgogICAgfQp9CgpmdW4gbWFpbigpIHsKICAgIHZhciBkYXRhID0gWzEuMCwgMi4wXQogICAgYWRkQmlhcygmZGF0YSwgMC41KQogICAgcHJpbnQoZGF0YSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1.5, 2.5]</code></pre>
+<p>There's a third convention, <code>take</code>, for functions that keep the value. All three are
+explained in <a href="07-ownership.html">chapter 7</a>. For now: plain parameters for reading,
+<code>inout</code> for changing.</p>
+<h2 id="functions-are-values">Functions are values</h2>
+<p>A function can be stored in a variable and passed to another function. The type of a
+function is written <code>(parameter types) -&gt; return type</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">square</span>(x: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span> = x * x
+
+<span class="kw">fun</span> <span class="fn">applyTwice</span>(f: (<span class="ty">Int</span>) -&gt; <span class="ty">Int</span>, x: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span> = f(f(x))
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> op: (<span class="ty">Int</span>) -&gt; <span class="ty">Int</span> = square
+    print(op(<span class="num">4</span>))
+    print(applyTwice(square, <span class="num">3</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHNxdWFyZSh4OiBJbnQpIC0-IEludCA9IHggKiB4CgpmdW4gYXBwbHlUd2ljZShmOiAoSW50KSAtPiBJbnQsIHg6IEludCkgLT4gSW50ID0gZihmKHgpKQoKZnVuIG1haW4oKSB7CiAgICBsZXQgb3A6IChJbnQpIC0-IEludCA9IHNxdWFyZQogICAgcHJpbnQob3AoNCkpCiAgICBwcmludChhcHBseVR3aWNlKHNxdWFyZSwgMykpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">16
+81</code></pre>
+<h2 id="closures">Closures</h2>
+<p>A <em>closure</em> (or lambda) is an anonymous function written inline, in braces, with its
+parameters before an arrow:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">applyTwice</span>(f: (<span class="ty">Int</span>) -&gt; <span class="ty">Int</span>, x: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span> = f(f(x))
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> add3 = { x: <span class="ty">Int</span> -&gt; x + <span class="num">3</span> }
+    print(add3(<span class="num">10</span>))
+    print(applyTwice(add3, <span class="num">10</span>))
+    print(applyTwice({ x -&gt; x * <span class="num">2</span> }, <span class="num">5</span>))
+
+    <span class="kw">let</span> add = { a: <span class="ty">Int</span>, b: <span class="ty">Int</span> -&gt; a + b }
+    <span class="kw">let</span> shout = { s: <span class="ty">String</span> -&gt;
+        <span class="kw">let</span> loud = s.uppercased()
+        loud + <span class="str">&quot;!&quot;</span>
+    }
+    print(add(<span class="num">2</span>, <span class="num">3</span>), shout(<span class="str">&quot;hey&quot;</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGFwcGx5VHdpY2UoZjogKEludCkgLT4gSW50LCB4OiBJbnQpIC0-IEludCA9IGYoZih4KSkKCmZ1biBtYWluKCkgewogICAgbGV0IGFkZDMgPSB7IHg6IEludCAtPiB4ICsgMyB9CiAgICBwcmludChhZGQzKDEwKSkKICAgIHByaW50KGFwcGx5VHdpY2UoYWRkMywgMTApKQogICAgcHJpbnQoYXBwbHlUd2ljZSh7IHggLT4geCAqIDIgfSwgNSkpCgogICAgbGV0IGFkZCA9IHsgYTogSW50LCBiOiBJbnQgLT4gYSArIGIgfQogICAgbGV0IHNob3V0ID0geyBzOiBTdHJpbmcgLT4KICAgICAgICBsZXQgbG91ZCA9IHMudXBwZXJjYXNlZCgpCiAgICAgICAgbG91ZCArICIhIgogICAgfQogICAgcHJpbnQoYWRkKDIsIDMpLCBzaG91dCgiaGV5IikpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">13
+16
+20
+5 HEY!</code></pre>
+<p>The body can be one expression or several statements; the value of the last one is the
+result. Parameter types can be left out when the context determines them. In <code>applyTwice({ x -&gt; x * 2 }, 5)</code>, the compiler knows
+<code>x</code> is an <code>Int</code> because <code>applyTwice</code> expects a <code>(Int) -&gt; Int</code>. When nothing tells it,
+as in <code>let add3 = …</code>, annotate the parameters.</p>
+<p>Closures are used everywhere in the standard library, especially with collections:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> words = [<span class="str">&quot;kiwi&quot;</span>, <span class="str">&quot;fig&quot;</span>, <span class="str">&quot;banana&quot;</span>]
+    print(words.map { it.count })
+    print(words.filter { it.count &gt; <span class="num">3</span> })
+    print(words.sortedBy { it.count })
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgd29yZHMgPSBbImtpd2kiLCAiZmlnIiwgImJhbmFuYSJdCiAgICBwcmludCh3b3Jkcy5tYXAgeyBpdC5jb3VudCB9KQogICAgcHJpbnQod29yZHMuZmlsdGVyIHsgaXQuY291bnQgPiAzIH0pCiAgICBwcmludCh3b3Jkcy5zb3J0ZWRCeSB7IGl0LmNvdW50IH0pCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[4, 3, 6]
+[&quot;kiwi&quot;, &quot;banana&quot;]
+[&quot;fig&quot;, &quot;kiwi&quot;, &quot;banana&quot;]</code></pre>
+<h3 id="capturing-variables">Capturing variables</h3>
+<p>A closure can use variables from the surrounding code. How it <em>captures</em> them depends on
+whether the closure outlives the expression it's written in.</p>
+<p>A closure passed directly to a function call is <strong>non-escaping</strong>: it's only used during
+that call. It borrows the outer variables and may even modify an outer <code>var</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> factor = <span class="num">3</span>
+    print([<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>].map { it * factor })
+
+    <span class="kw">var</span> total = <span class="num">0</span>
+    [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>].forEach { x -&gt; total += x }
+    print(total)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgZmFjdG9yID0gMwogICAgcHJpbnQoWzEsIDIsIDNdLm1hcCB7IGl0ICogZmFjdG9yIH0pCgogICAgdmFyIHRvdGFsID0gMAogICAgWzEsIDIsIDNdLmZvckVhY2ggeyB4IC0-IHRvdGFsICs9IHggfQogICAgcHJpbnQodG90YWwpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[3, 6, 9]
+6</code></pre>
+<p>(The body of a closure is a list of statements, so it can assign:
+<code>{ x -&gt; total += x }</code>.)</p>
+<p>A closure that is stored in a variable, put in a list, or returned is <strong>escaping</strong>. It
+<strong>copies</strong> the outer variables when it's created, so it doesn't see later changes:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> k = <span class="num">1</span>
+    <span class="kw">let</span> addK = { x: <span class="ty">Int</span> -&gt; x + k }
+    k = <span class="num">100</span>
+    print(addK(<span class="num">1</span>))    <span class="com">// uses the k from when addK was created</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgayA9IDEKICAgIGxldCBhZGRLID0geyB4OiBJbnQgLT4geCArIGsgfQogICAgayA9IDEwMAogICAgcHJpbnQoYWRkSygxKSkgICAgLy8gdXNlcyB0aGUgayBmcm9tIHdoZW4gYWRkSyB3YXMgY3JlYXRlZAp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">2</code></pre>
+<p>For the same reason, an escaping closure may not assign to an outer variable. The
+compiler tells you so:</p>
+<pre class="code"><code class="language-text">var count = 0
+let inc = { count += 1 }
+
+error: this closure is stored or returned, so it cannot mutate `count` from outside
+  = an escaping closure copies `count` when it is created (spec 04 §4.6); for shared
+    mutable state, use a class or a Mutex</code></pre>
+<p>This rule is what lets suraes avoid both a garbage collector and Rust-style lifetime
+annotations: a closure can never hold a reference to a variable that might no longer
+exist. When you do want shared, mutable state, use a <code>class</code> (next chapter) or a
+<code>Mutex</code> (<a href="10-concurrency.html">chapter 10</a>).</p>
+<h2 id="higher-order-functions">Higher-order functions</h2>
+<p>A function that takes or returns functions is a <em>higher-order function</em>. Returning a
+closure is a convenient way to build functions on the fly:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">makeAdder</span>(n: <span class="ty">Int</span>) -&gt; (<span class="ty">Int</span>) -&gt; <span class="ty">Int</span> {
+    { x -&gt; x + n }
+}
+
+<span class="kw">fun</span> <span class="fn">compose</span>(<span class="kw">take</span> f: (<span class="ty">Int</span>) -&gt; <span class="ty">Int</span>, <span class="kw">take</span> g: (<span class="ty">Int</span>) -&gt; <span class="ty">Int</span>) -&gt; (<span class="ty">Int</span>) -&gt; <span class="ty">Int</span> = { x -&gt; g(f(x)) }
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> add5 = makeAdder(<span class="num">5</span>)
+    <span class="kw">let</span> add10 = makeAdder(<span class="num">10</span>)
+    print(add5(<span class="num">1</span>), add10(<span class="num">1</span>))
+
+    <span class="kw">let</span> incThenSquare = compose({ x -&gt; x + <span class="num">1</span> }, { x -&gt; x * x })
+    print(incThenSquare(<span class="num">3</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1ha2VBZGRlcihuOiBJbnQpIC0-IChJbnQpIC0-IEludCB7CiAgICB7IHggLT4geCArIG4gfQp9CgpmdW4gY29tcG9zZSh0YWtlIGY6IChJbnQpIC0-IEludCwgdGFrZSBnOiAoSW50KSAtPiBJbnQpIC0-IChJbnQpIC0-IEludCA9IHsgeCAtPiBnKGYoeCkpIH0KCmZ1biBtYWluKCkgewogICAgbGV0IGFkZDUgPSBtYWtlQWRkZXIoNSkKICAgIGxldCBhZGQxMCA9IG1ha2VBZGRlcigxMCkKICAgIHByaW50KGFkZDUoMSksIGFkZDEwKDEpKQoKICAgIGxldCBpbmNUaGVuU3F1YXJlID0gY29tcG9zZSh7IHggLT4geCArIDEgfSwgeyB4IC0-IHggKiB4IH0pCiAgICBwcmludChpbmNUaGVuU3F1YXJlKDMpKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">6 11
+16</code></pre>
+<p>Note the <code>take</code> in <code>compose</code>. A function-typed parameter is borrowed, like any other
+parameter, so the function can call it or pass it on, but not store it or return it.
+<code>compose</code> returns a closure that holds on to <code>f</code> and <code>g</code>, so it needs to own them, and
+<code>take</code> says exactly that. Without it, the compiler explains:</p>
+<pre class="code"><code class="language-text">error: parameter `f` is only borrowed: it may be called or passed on as an argument,
+       but not stored or returned
+  = if this function needs to store `f`, declare `take f: …` (spec 04 §4.5)</code></pre>
+<p>A last example puts the pieces together: a function that takes a transformation and
+applies it a configurable number of times:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">iterate</span>(f: (<span class="ty">Int</span>) -&gt; <span class="ty">Int</span>, x: <span class="ty">Int</span>, times: <span class="ty">Int</span> = <span class="num">2</span>) -&gt; <span class="ty">Int</span> {
+    <span class="kw">var</span> result = x
+    <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;times {
+        result = f(result)
+    }
+    result
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(iterate({ x -&gt; x * <span class="num">2</span> }, <span class="num">1</span>))
+    print(iterate({ x -&gt; x * <span class="num">2</span> }, <span class="num">1</span>, times=<span class="num">10</span>))
+    print(iterate({ x -&gt; x + <span class="num">3</span> }, <span class="num">0</span>, times=<span class="num">4</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGl0ZXJhdGUoZjogKEludCkgLT4gSW50LCB4OiBJbnQsIHRpbWVzOiBJbnQgPSAyKSAtPiBJbnQgewogICAgdmFyIHJlc3VsdCA9IHgKICAgIGZvciBfIGluIDAuLjx0aW1lcyB7CiAgICAgICAgcmVzdWx0ID0gZihyZXN1bHQpCiAgICB9CiAgICByZXN1bHQKfQoKZnVuIG1haW4oKSB7CiAgICBwcmludChpdGVyYXRlKHsgeCAtPiB4ICogMiB9LCAxKSkKICAgIHByaW50KGl0ZXJhdGUoeyB4IC0-IHggKiAyIH0sIDEsIHRpbWVzPTEwKSkKICAgIHByaW50KGl0ZXJhdGUoeyB4IC0-IHggKyAzIH0sIDAsIHRpbWVzPTQpKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">4
+1024
+12</code></pre>
+<h2 id="summary">Summary</h2>
+<ul>
+<li><code>fun name(param: Type) -&gt; Ret { … }</code> declares a function. The last expression is the
+result; <code>return</code> exits early. Without <code>-&gt;</code>, a function returns <code>()</code>.</li>
+<li>One-expression functions use <code>= expr</code>.</li>
+<li>Parameters can have defaults, and arguments can be passed by name:
+<code>connect(host, secure=true)</code>.</li>
+<li>Return several values as a tuple: <code>-&gt; (Int, Int)</code> and <code>let (a, b) = f()</code>.</li>
+<li>Parameters are borrowed read-only; <code>inout</code> plus <code>&amp;arg</code> lets a function change the
+caller's variable.</li>
+<li>Functions are values with types like <code>(Int) -&gt; Int</code>. Closures are written
+<code>{ x -&gt; x + 1 }</code>.</li>
+<li>A closure passed directly to a call borrows outer variables; a stored or returned
+closure copies them. A function that stores a function parameter declares it <code>take</code>.</li>
+</ul>
+<p>For the precise rules, see <a href="../docs/reference/03-types.html#310-functions-and-closures">Functions and closures</a>
+and <a href="../docs/reference/04-memory.html#46-closures">Closures</a> in the language reference.</p>
+<p>Next: <a href="04-data-types.html">Data types</a>.</p>
+<nav class="pager">
+<a class="prev" href="02-basics.html">← Basics</a>
+<a class="next" href="04-data-types.html">Data types →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#declaring-functions">Declaring functions</a></li>
+<li class="h3"><a href="#expression-bodies">Expression bodies</a></li>
+<li class="h2"><a href="#default-values-and-named-arguments">Default values and named arguments</a></li>
+<li class="h2"><a href="#returning-several-values">Returning several values</a></li>
+<li class="h2"><a href="#parameters-are-borrowed">Parameters are borrowed</a></li>
+<li class="h2"><a href="#functions-are-values">Functions are values</a></li>
+<li class="h2"><a href="#closures">Closures</a></li>
+<li class="h3"><a href="#capturing-variables">Capturing variables</a></li>
+<li class="h2"><a href="#higher-order-functions">Higher-order functions</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

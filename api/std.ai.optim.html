@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.ai.optim - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a class="current" href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.ai.optim</code></h1>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#class.Adam"><code>Adam</code></a></td><td>The Adam optimizer, which updates model parameters from their gradients.</td></tr>
+<tr><td><a href="#class.Sgd"><code>Sgd</code></a></td><td>The stochastic gradient descent optimizer, with optional momentum.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="class.Adam">
+<pre class="sig"><code><span class="kw">class</span> <span class="ty">Adam</span></code><a class="anchor" href="#class.Adam" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The Adam optimizer, which updates model parameters from their gradients.</p>
+<p>Create one per model, <code>var opt = Adam(lr=0.001)</code>, and call <a href="std.ai.optim.html#Adam.step"><code>Adam.step</code></a> once per
+training step. The optimizer keeps one pair of moment estimates for every float in the
+model, created by the first <code>step</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.optim.{<span class="ty">Adam</span>}
+
+<span class="kw">struct</span> <span class="ty">Model</span> {
+    w: <span class="ty">Float</span>[<span class="num">3</span>]
+    b: <span class="ty">Float</span>[<span class="num">1</span>]
+}
+
+<span class="kw">fn</span> <span class="fn">loss</span>(m: <span class="ty">Model</span>, x: <span class="ty">Float</span>[?, <span class="num">3</span>], y: <span class="ty">Float</span>[?]) -&gt; <span class="ty">Float</span> = ((x @ m.w + m.b - y) ** <span class="num">2</span>).mean()
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    seed(<span class="num">0</span>)
+    <span class="kw">let</span> x = randn(<span class="num">64</span>, <span class="num">3</span>)
+    <span class="kw">let</span> y = x @ tensor([<span class="num">1.0</span>, -<span class="num">2.0</span>, <span class="num">0.5</span>]) + <span class="num">0.3</span>
+    <span class="kw">var</span> m = <span class="ty">Model</span>(w=zeros(<span class="num">3</span>), b=zeros(<span class="num">1</span>))
+    <span class="kw">var</span> opt = <span class="ty">Adam</span>(lr=<span class="num">0.05</span>)
+    <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">300</span> {
+        <span class="kw">let</span> g = grad(loss)(m, x, y)
+        opt.step(&amp;m, g)
+    }
+    print(loss(m, x, y) &lt; <span class="num">0.001</span>)    <span class="com">// true</span>
+}</code></pre>
+<dl class="tags">
+<dt>See also</dt>
+<dd><a href="std.ai.optim.html#class.Sgd"><code>Sgd</code></a></dd>
+</dl>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Adam.lr"><code>lr: <span class="ty">Double</span> = <span class="num">0.001</span></code></dt>
+<dd><p>The learning rate (step size).</p>
+</dd>
+<dt id="Adam.beta1"><code>beta1: <span class="ty">Double</span> = <span class="num">0.9</span></code></dt>
+<dd><p>The decay rate of the first moment estimate (the running mean of gradients).</p>
+</dd>
+<dt id="Adam.beta2"><code>beta2: <span class="ty">Double</span> = <span class="num">0.999</span></code></dt>
+<dd><p>The decay rate of the second moment estimate (the running mean of squared
+gradients).</p>
+</dd>
+<dt id="Adam.eps"><code>eps: <span class="ty">Double</span> = <span class="num">0.00000001</span></code></dt>
+<dd><p>A small constant added to the denominator for numerical stability.</p>
+</dd>
+<dt id="Adam.weight_decay"><code>weight_decay: <span class="ty">Double</span> = <span class="num">0.0</span></code></dt>
+<dd><p>The L2 penalty: <code>weight_decay * p</code> is added to the gradient of every parameter <code>p</code>
+before the update (as in classic Adam, not the decoupled decay of AdamW).</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Adam.step">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">step</span>[<span class="ty">P</span>: <span class="ty">Params</span>](<span class="kw">inout</span> model: <span class="ty">P</span>, grads: <span class="ty">P</span>)</code><a class="anchor" href="#Adam.step" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Updates <code>model</code> in place with one Adam step, using the bias-corrected moment
+estimates.</p>
+<p>Every float leaf of <code>model</code> (float tensors and float scalars, in fields, tuples, and
+lists, in declaration order) is updated with the leaf at the same position in
+<code>grads</code>. Non-float fields are left unchanged. Use one optimizer for one model: the
+moment estimates are matched to the leaves by position.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>model</code>: the parameters to update, passed as <code>&amp;model</code>.</dd>
+<dd><code>grads</code>: the gradients, usually from <code>grad(loss)(model, …)</code>; same type as <code>model</code>.</dd>
+<dt>Panics</dt>
+<dd>if a gradient has a different number of elements than its parameter, if a list in <code>grads</code> has a different length than in <code>model</code>, or if the model's structure changes between steps.</dd>
+</dl>
+</div>
+</section>
+</section>
+<section class="item" id="class.Sgd">
+<pre class="sig"><code><span class="kw">class</span> <span class="ty">Sgd</span></code><a class="anchor" href="#class.Sgd" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The stochastic gradient descent optimizer, with optional momentum.</p>
+<p>Without momentum, each step computes <code>p = p - lr * g</code>. With momentum, it keeps a
+velocity <code>v = momentum * v + g</code> per float and computes <code>p = p - lr * v</code> (like PyTorch's
+SGD without dampening).</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.optim.{<span class="ty">Sgd</span>}
+
+<span class="kw">fn</span> <span class="fn">f</span>(x: <span class="ty">Float</span>[<span class="num">2</span>]) -&gt; <span class="ty">Float</span> = (x * x).sum()
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> x = tensor([<span class="num">3.0</span>, -<span class="num">4.0</span>])
+    <span class="kw">var</span> opt = <span class="ty">Sgd</span>(lr=<span class="num">0.1</span>)
+    opt.step(&amp;x, grad(f)(x))    <span class="com">// x - 0.1 * 2x</span>
+    print(x)                    <span class="com">// [2.4, -3.2]</span>
+}</code></pre>
+<dl class="tags">
+<dt>See also</dt>
+<dd><a href="std.ai.optim.html#class.Adam"><code>Adam</code></a></dd>
+</dl>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Sgd.lr"><code>lr: <span class="ty">Double</span> = <span class="num">0.01</span></code></dt>
+<dd><p>The learning rate (step size).</p>
+</dd>
+<dt id="Sgd.momentum"><code>momentum: <span class="ty">Double</span> = <span class="num">0.0</span></code></dt>
+<dd><p>The momentum factor; <code>0.0</code> disables momentum.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Sgd.step">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">step</span>[<span class="ty">P</span>: <span class="ty">Params</span>](<span class="kw">inout</span> model: <span class="ty">P</span>, grads: <span class="ty">P</span>)</code><a class="anchor" href="#Sgd.step" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Updates <code>model</code> in place with one SGD step.</p>
+<p>Every float leaf of <code>model</code> is updated with the leaf at the same position in
+<code>grads</code>, as for <a href="std.ai.optim.html#Adam.step"><code>Adam.step</code></a>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>model</code>: the parameters to update, passed as <code>&amp;model</code>.</dd>
+<dd><code>grads</code>: the gradients; same type as <code>model</code>.</dd>
+<dt>Panics</dt>
+<dd>if a gradient has a different number of elements than its parameter, if a list in <code>grads</code> has a different length than in <code>model</code>, or if the model's structure changes between steps.</dd>
+</dl>
+</div>
+</section>
+</section>
+</main>
+</div>
+</body>
+</html>

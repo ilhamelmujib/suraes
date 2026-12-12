@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type String - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a class="current" href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>String</code></h1>
+<div class="doc">
+<p>Methods of <code>String</code>, immutable UTF-8 text.</p>
+<p>Positions and lengths count characters (Unicode code points), not bytes: <code>count</code>,
+<code>find()</code>, and indexing all agree on that. Use <a href="type.String.html#String.bytes"><code>String.bytes</code></a> for the UTF-8 bytes. Text
+is compared byte by byte, which orders it by code point. Methods never change the
+string; those that transform it return a new one.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> s = <span class="str">&quot;héllo wörld&quot;</span>
+print(s.count, s.bytes().count)   <span class="com">// 11 13</span>
+print(s.uppercased(), s.find(<span class="str">&quot;w&quot;</span>))     <span class="com">// HÉLLO WÖRLD some(6)</span>
+print(<span class="str">&quot;a,b,,c&quot;</span>.split(<span class="str">&quot;,&quot;</span>))        <span class="com">// [&quot;a&quot;, &quot;b&quot;, &quot;&quot;, &quot;c&quot;]</span>
+print(<span class="str">&quot; 42 &quot;</span>.parseInt())          <span class="com">// ok(42)</span></code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#String.len"><code>len</code></a></td><td>Returns the number of characters (Unicode code points), not bytes.</td></tr>
+<tr><td><a href="#String.is_empty"><code>is_empty</code></a></td><td>Whether the string is <code>&quot;&quot;</code>.</td></tr>
+<tr><td><a href="#String.uppercased"><code>uppercased</code></a></td><td>Returns the string in uppercase.</td></tr>
+<tr><td><a href="#String.lowercased"><code>lowercased</code></a></td><td>Returns the string in lowercase.</td></tr>
+<tr><td><a href="#String.trim"><code>trim</code></a></td><td>Returns the string without leading and trailing whitespace (Unicode whitespace, as in <a href="type.Char.html#Char.is_whitespace"><code>Char.is_whitespace</code></a>).</td></tr>
+<tr><td><a href="#String.trim_start"><code>trim_start</code></a></td><td>Returns the string without leading whitespace.</td></tr>
+<tr><td><a href="#String.trim_end"><code>trim_end</code></a></td><td>Returns the string without trailing whitespace.</td></tr>
+<tr><td><a href="#String.split"><code>split</code></a></td><td>Splits the string at every occurrence of <code>sep</code>.</td></tr>
+<tr><td><a href="#String.split_once"><code>split_once</code></a></td><td>Splits the string at the first occurrence of <code>sep</code>.</td></tr>
+<tr><td><a href="#String.split_whitespace"><code>split_whitespace</code></a></td><td>Splits the string at runs of whitespace, dropping empty parts.</td></tr>
+<tr><td><a href="#String.lines"><code>lines</code></a></td><td>Splits the string into lines.</td></tr>
+<tr><td><a href="#String.chars"><code>chars</code></a></td><td>Returns the characters (Unicode code points) of the string.</td></tr>
+<tr><td><a href="#String.bytes"><code>bytes</code></a></td><td>Returns the UTF-8 encoding of the string: <code>&quot;é&quot;.bytes() == [195, 169]</code>.</td></tr>
+<tr><td><a href="#String.contains"><code>contains</code></a></td><td>Whether <code>s</code> occurs in the string.</td></tr>
+<tr><td><a href="#String.starts_with"><code>starts_with</code></a></td><td>Whether the string begins with <code>s</code>.</td></tr>
+<tr><td><a href="#String.ends_with"><code>ends_with</code></a></td><td>Whether the string ends with <code>s</code>.</td></tr>
+<tr><td><a href="#String.replace"><code>replace</code></a></td><td>Returns a copy of the string with every occurrence of <code>from</code> replaced by <code>to</code>.</td></tr>
+<tr><td><a href="#String.repeat"><code>repeat</code></a></td><td>Returns the string repeated <code>n</code> times: <code>&quot;ab&quot;.repeat(3)</code> is <code>&quot;ababab&quot;</code>.</td></tr>
+<tr><td><a href="#String.find"><code>find</code></a></td><td>Returns the position of the first occurrence of <code>s</code>, counted in characters.</td></tr>
+<tr><td><a href="#String.parse_int"><code>parse_int</code></a></td><td>Parses the string as a decimal <code>Int</code>.</td></tr>
+<tr><td><a href="#String.parse_double"><code>parse_double</code></a></td><td>Parses the string as a <code>Double</code>.</td></tr>
+<tr><td><a href="#String.hash"><code>hash</code></a></td><td>Returns a non-negative hash of the string (64-bit FNV-1a).</td></tr>
+<tr><td><a href="#String.to_str"><code>to_str</code></a></td><td>Returns the string itself.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="String.len">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#String.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the number of characters (Unicode code points), not bytes.</p>
+<p>This takes time proportional to the length of the string. For the size in bytes,
+use <code>s.bytes().count</code>.</p>
+</div>
+</section>
+<section class="item" id="String.is_empty">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_empty</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#String.is_empty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the string is <code>&quot;&quot;</code>.</p>
+</div>
+</section>
+<section class="item" id="String.uppercased">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">uppercased</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#String.uppercased" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the string in uppercase.</p>
+<p>Latin, Greek, and Cyrillic letters are converted; <code>ß</code> becomes <code>SS</code>. Other
+characters are unchanged.</p>
+</div>
+</section>
+<section class="item" id="String.lowercased">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">lowercased</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#String.lowercased" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the string in lowercase.</p>
+<p>Latin, Greek, and Cyrillic letters are converted. Other characters are unchanged.</p>
+</div>
+</section>
+<section class="item" id="String.trim">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">trim</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#String.trim" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the string without leading and trailing whitespace (Unicode whitespace,
+as in <a href="type.Char.html#Char.is_whitespace"><code>Char.is_whitespace</code></a>).</p>
+</div>
+</section>
+<section class="item" id="String.trim_start">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">trim_start</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#String.trim_start" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the string without leading whitespace.</p>
+</div>
+</section>
+<section class="item" id="String.trim_end">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">trim_end</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#String.trim_end" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the string without trailing whitespace.</p>
+</div>
+</section>
+<section class="item" id="String.split">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">split</span>(sep: <span class="ty">String</span>) -&gt; [<span class="ty">String</span>]</code><a class="anchor" href="#String.split" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Splits the string at every occurrence of <code>sep</code>.</p>
+<p>Adjacent separators produce empty parts, and the result always has at least one
+element. An empty <code>sep</code> splits between characters and adds an empty part at both ends.</p>
+<pre class="code"><code class="language-suraes">print(<span class="str">&quot;a,b,,c&quot;</span>.split(<span class="str">&quot;,&quot;</span>))  <span class="com">// [&quot;a&quot;, &quot;b&quot;, &quot;&quot;, &quot;c&quot;]</span>
+print(<span class="str">&quot;&quot;</span>.split(<span class="str">&quot;,&quot;</span>))        <span class="com">// [&quot;&quot;]</span>
+print(<span class="str">&quot;ab&quot;</span>.split(<span class="str">&quot;&quot;</span>))       <span class="com">// [&quot;&quot;, &quot;a&quot;, &quot;b&quot;, &quot;&quot;]</span></code></pre>
+<dl class="tags">
+<dt>See also</dt>
+<dd>[str.split_whitespace]</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="String.split_once">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">split_once</span>(sep: <span class="ty">String</span>) -&gt; (<span class="ty">String</span>, <span class="ty">String</span>)?</code><a class="anchor" href="#String.split_once" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Splits the string at the first occurrence of <code>sep</code>.</p>
+<pre class="code"><code class="language-suraes">print(<span class="str">&quot;key=a=b&quot;</span>.splitOnce(<span class="str">&quot;=&quot;</span>))   <span class="com">// some((&quot;key&quot;, &quot;a=b&quot;))</span></code></pre>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the parts before and after the separator, or <code>none</code> if <code>sep</code> does not occur.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="String.split_whitespace">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">split_whitespace</span>() -&gt; [<span class="ty">String</span>]</code><a class="anchor" href="#String.split_whitespace" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Splits the string at runs of whitespace, dropping empty parts.</p>
+<p><code>&quot;  a  b\tc\n&quot;.splitWhitespace()</code> is <code>[&quot;a&quot;, &quot;b&quot;, &quot;c&quot;]</code>, and a string that is
+empty or all whitespace gives <code>[]</code>.</p>
+</div>
+</section>
+<section class="item" id="String.lines">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">lines</span>() -&gt; [<span class="ty">String</span>]</code><a class="anchor" href="#String.lines" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Splits the string into lines.</p>
+<p>Lines end with <code>\n</code> or <code>\r\n</code>; the line ending is not included. A final line
+ending does not start another line, so <code>&quot;a\nb\n&quot;.lines()</code> is <code>[&quot;a&quot;, &quot;b&quot;]</code> and
+<code>&quot;&quot;.lines()</code> is <code>[]</code>.</p>
+</div>
+</section>
+<section class="item" id="String.chars">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">chars</span>() -&gt; [<span class="ty">Char</span>]</code><a class="anchor" href="#String.chars" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the characters (Unicode code points) of the string.</p>
+</div>
+</section>
+<section class="item" id="String.bytes">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">bytes</span>() -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#String.bytes" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the UTF-8 encoding of the string: <code>&quot;é&quot;.bytes() == [195, 169]</code>.</p>
+</div>
+</section>
+<section class="item" id="String.contains">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">contains</span>(s: <span class="ty">String</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#String.contains" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>s</code> occurs in the string. Every string contains <code>&quot;&quot;</code>.</p>
+</div>
+</section>
+<section class="item" id="String.starts_with">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">starts_with</span>(s: <span class="ty">String</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#String.starts_with" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the string begins with <code>s</code>.</p>
+</div>
+</section>
+<section class="item" id="String.ends_with">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ends_with</span>(s: <span class="ty">String</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#String.ends_with" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the string ends with <code>s</code>.</p>
+</div>
+</section>
+<section class="item" id="String.replace">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">replace</span>(from: <span class="ty">String</span>, to: <span class="ty">String</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#String.replace" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a copy of the string with every occurrence of <code>from</code> replaced by <code>to</code>.</p>
+<p>Occurrences are found from left to right and do not overlap:
+<code>&quot;aaaa&quot;.replace(&quot;aa&quot;, &quot;b&quot;)</code> is <code>&quot;bb&quot;</code>. An empty <code>from</code> inserts <code>to</code> between all
+characters and at both ends: <code>&quot;abc&quot;.replace(&quot;&quot;, &quot;-&quot;)</code> is <code>&quot;-a-b-c-&quot;</code>.</p>
+</div>
+</section>
+<section class="item" id="String.repeat">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">repeat</span>(n: <span class="ty">Int</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#String.repeat" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the string repeated <code>n</code> times: <code>&quot;ab&quot;.repeat(3)</code> is <code>&quot;ababab&quot;</code>.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>n</code> is negative.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="String.find">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">find</span>(s: <span class="ty">String</span>) -&gt; <span class="ty">Int</span>?</code><a class="anchor" href="#String.find" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the position of the first occurrence of <code>s</code>, counted in characters.</p>
+<pre class="code"><code class="language-suraes">print(<span class="str">&quot;héllo&quot;</span>.find(<span class="str">&quot;l&quot;</span>), <span class="str">&quot;abc&quot;</span>.find(<span class="str">&quot;z&quot;</span>))  <span class="com">// some(2) none</span></code></pre>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the character index where <code>s</code> starts, <code>some(0)</code> for an empty <code>s</code>, or <code>none</code> if <code>s</code> does not occur.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="String.parse_int">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">parse_int</span>() -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#String.parse_int" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Parses the string as a decimal <code>Int</code>.</p>
+<p>Surrounding whitespace is ignored and one leading <code>+</code> or <code>-</code> is allowed. Other
+forms, such as <code>1_000</code>, <code>0x10</code>, or <code>1.0</code>, are rejected.</p>
+<pre class="code"><code class="language-suraes">print(<span class="str">&quot; -42 &quot;</span>.parseInt())        <span class="com">// ok(-42)</span>
+<span class="kw">match</span> <span class="str">&quot;0x10&quot;</span>.parseInt() {
+    ok(n) =&gt; print(n),
+    err(e) =&gt; print(e.message()),  <span class="com">// &quot;0x10&quot; is not an integer</span>
+}</code></pre>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the number, or <code>err</code> with the message <code>&quot;&lt;text&gt;&quot; is not an integer</code> if the text is not an integer or does not fit in <code>Int</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="String.parse_double">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">parse_double</span>() -&gt; <span class="ty">Result</span>[<span class="ty">Double</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#String.parse_double" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Parses the string as a <code>Double</code>.</p>
+<p>Surrounding whitespace is ignored. Accepted are an optional sign, digits with an
+optional <code>.</code> and fraction (<code>1.</code>, <code>.5</code>), an optional exponent (<code>1e3</code>, <code>2.5E-4</code>), and
+<code>inf</code>, <code>infinity</code>, and <code>nan</code> in any case. A comma is not a decimal separator.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the number, or <code>err</code> with the message <code>&quot;&lt;text&gt;&quot; is not a number</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="String.hash">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">hash</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#String.hash" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a non-negative hash of the string (64-bit FNV-1a).</p>
+<p>The hash depends only on the bytes of the string, so it is the same in every run
+and on every platform.</p>
+</div>
+</section>
+<section class="item" id="String.to_str">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">to_str</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#String.to_str" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the string itself.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

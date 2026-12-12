@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Tensor - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a class="current" href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Tensor</code></h1>
+<div class="doc">
+<p>A tensor: an n-dimensional array of numbers whose shape is part of its type.</p>
+<p>A tensor type is a dtype followed by its dimensions: <code>Float[32, 784]</code>, <code>Float[B, 784]</code>
+(with a <code>dim</code> generic <code>B</code>), or <code>Float[?, 784]</code> (<code>?</code> is only known at run time). A tensor
+without dimensions is a plain scalar type such as <code>Float</code>. The dtypes are <code>Float16</code>, <code>BFloat16</code>,
+<code>Float</code>, <code>Float64</code>, <code>Int8</code>, <code>Int16</code>, <code>Int32</code>, <code>Int64</code>, <code>UInt8</code>, and <code>Bool</code>. Tensors are values with
+copy-on-write: <code>let b = a</code> does not copy the data, and changing <code>b</code> does not change <code>a</code>.</p>
+<p><strong>Operators.</strong> <code>+ - * / % **</code> work element by element with NumPy broadcasting:
+dimensions are aligned from the right, and each pair must be equal or one of them must
+be 1 (<code>[B, O] + [O]</code> gives <code>[B, O]</code>). Comparisons <code>== != &lt; &lt;= &gt; &gt;=</code> are also element by
+element and give <code>Bool</code> tensors. <code>@</code> is matrix multiplication: <code>[…, N, K] @ [K, M]</code>
+gives <code>[…, N, M]</code> and <code>[…, K] @ [K]</code> gives <code>[…]</code>; a right-hand side with more than two
+dimensions is not supported yet. Unary <code>-</code> negates. Shape errors are compile errors
+when the sizes are known and panics at run time otherwise.</p>
+<p><strong>Dtypes.</strong> Two tensors in one operation must have the same dtype (there is no implicit
+conversion; use <a href="type.Tensor.html#Tensor.cast"><code>cast</code></a>). A number next to a tensor takes the tensor's dtype, except
+that a float number with an integer tensor gives <code>Float</code>. Arithmetic on <code>Bool</code> tensors
+gives <code>Int64</code>. Integer <code>/</code> rounds toward zero and <code>%</code> takes the sign of the left operand;
+integer division by zero panics, float division by zero gives infinity or NaN.
+Elements are computed in double precision: <code>Float16</code> and <code>BFloat16</code> are currently stored with
+<code>Float</code> precision, and <code>Int64</code> values beyond 2^53 lose precision.</p>
+<p><strong>Indexing.</strong> <code>x[i]</code> removes the first dimension (negative <code>i</code> counts from the end),
+<code>x[i, j]</code> removes two, and <code>x[a:b]</code> or <code>x[a:b:step]</code> keeps the dimension, with bounds
+clamped to its size (<code>step</code> must be positive). An index can also be a list of ints or a
+one-dimensional integer tensor, which selects those positions. <code>x[i] = v</code> and
+<code>x[i, j] = v</code> replace a block with a number or with the same number of elements.
+Out-of-bounds indices panic.</p>
+<p><strong>Other uses.</strong> <code>for row in x</code> iterates over the first dimension; <code>Double(x)</code>, <code>Int(x)</code>,
+and <code>Bool(x)</code> convert a tensor with exactly one element; printing shows nested brackets,
+with whole floats written without <code>.0</code> and long dimensions of large tensors shortened
+with <code>…</code>. <a href="std.json.html#fn.encode"><code>std.json.encode</code></a> writes a tensor as nested arrays.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>], [<span class="num">3.0</span>, <span class="num">4.0</span>]])
+    print(x + tensor([<span class="num">10.0</span>, <span class="num">20.0</span>]))         <span class="com">// [[11, 22], [13, 24]]</span>
+    print(x @ x.<span class="ty">T</span>)                          <span class="com">// [[5, 11], [11, 25]]</span>
+    print(x[<span class="num">1</span>], x[:, <span class="num">0</span>], x &gt; <span class="num">2.0</span>)           <span class="com">// [3, 4] [1, 3] [[false, false], [true, true]]</span>
+    print(tensor([<span class="num">7</span>, -<span class="num">7</span>]) / <span class="num">2</span>)              <span class="com">// [3, -3]</span>
+}</code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Tensor.shape"><code>shape</code></a></td><td>The sizes of the dimensions, as a tuple of <code>Int64</code> with one element per dimension; a property, used without parentheses: <code>zeros(2, 3).shape</code> is <code>(2, 3)</code>.</td></tr>
+<tr><td><a href="#Tensor.T"><code>T</code></a></td><td>The tensor with its last two dimensions swapped (a copy); a property, used without parentheses: <code>x.T</code>.</td></tr>
+<tr><td><a href="#Tensor.ndim"><code>ndim</code></a></td><td>The number of dimensions (the rank); a property, used without parentheses: <code>zeros(2, 3).ndim</code> is <code>2</code>.</td></tr>
+<tr><td><a href="#Tensor.dtype"><code>dtype</code></a></td><td>The name of the dtype, such as <code>&quot;f32&quot;</code> or <code>&quot;i64&quot;</code>; a property, used without parentheses: <code>x.dtype</code>.</td></tr>
+<tr><td><a href="#Tensor.device"><code>device</code></a></td><td>The device that holds the tensor; a property, used without parentheses: <code>x.device</code>.</td></tr>
+<tr><td><a href="#Tensor.reshape"><code>reshape</code></a></td><td>Returns the tensor with a new shape and the same elements, in row-major order.</td></tr>
+<tr><td><a href="#Tensor.flatten"><code>flatten</code></a></td><td>Returns the elements as a one-dimensional tensor: <code>Float[2, 3]</code> becomes <code>Float[6]</code>.</td></tr>
+<tr><td><a href="#Tensor.sum"><code>sum</code></a></td><td>Returns the sum of the elements, or the sums along dimension <code>axis</code>.</td></tr>
+<tr><td><a href="#Tensor.mean"><code>mean</code></a></td><td>Returns the mean of the elements, or the means along dimension <code>axis</code>.</td></tr>
+<tr><td><a href="#Tensor.max"><code>max</code></a></td><td>Returns the largest element, or the largest elements along dimension <code>axis</code>.</td></tr>
+<tr><td><a href="#Tensor.min"><code>min</code></a></td><td>Returns the smallest element, or the smallest elements along dimension <code>axis</code>.</td></tr>
+<tr><td><a href="#Tensor.argmax"><code>argmax</code></a></td><td>Returns the position of the largest element, as <code>Int64</code>.</td></tr>
+<tr><td><a href="#Tensor.argmin"><code>argmin</code></a></td><td>Returns the position of the smallest element, as <code>Int64</code>.</td></tr>
+<tr><td><a href="#Tensor.softmax"><code>softmax</code></a></td><td>Returns the softmax along the last dimension; see <a href="std.ai.html#fn.softmax"><code>std.ai.softmax</code></a>.</td></tr>
+<tr><td><a href="#Tensor.log_softmax"><code>log_softmax</code></a></td><td>Returns the log-softmax along the last dimension; see <a href="std.ai.html#fn.log_softmax"><code>std.ai.log_softmax</code></a>.</td></tr>
+<tr><td><a href="#Tensor.to"><code>to</code></a></td><td>Returns the tensor on <code>device</code>.</td></tr>
+<tr><td><a href="#Tensor.cpu"><code>cpu</code></a></td><td>Returns the tensor on the CPU; currently the tensor itself.</td></tr>
+<tr><td><a href="#Tensor.relu"><code>relu</code></a></td><td>Returns <code>max(x, 0)</code> for every element; see <a href="std.ai.html#fn.relu"><code>std.ai.relu</code></a>.</td></tr>
+<tr><td><a href="#Tensor.abs"><code>abs</code></a></td><td>Returns the absolute value of every element, keeping the dtype.</td></tr>
+<tr><td><a href="#Tensor.neg"><code>neg</code></a></td><td>Returns every element negated, like <code>-x</code>.</td></tr>
+<tr><td><a href="#Tensor.clone"><code>clone</code></a></td><td>Returns the tensor.</td></tr>
+<tr><td><a href="#Tensor.copy"><code>copy</code></a></td><td>Returns the tensor; the same as <a href="type.Tensor.html#Tensor.clone"><code>clone</code></a>.</td></tr>
+<tr><td><a href="#Tensor.detach"><code>detach</code></a></td><td>Returns the tensor, cut off from gradient tracking; see <a href="std.ai.html#fn.stop_grad"><code>std.ai.stop_grad</code></a>.</td></tr>
+<tr><td><a href="#Tensor.exp"><code>exp</code></a></td><td>Returns <em>e</em> raised to the power of every element; see <a href="std.ai.html#fn.exp"><code>std.ai.exp</code></a>.</td></tr>
+<tr><td><a href="#Tensor.log"><code>log</code></a></td><td>Returns the natural logarithm of every element; see <a href="std.ai.html#fn.log"><code>std.ai.log</code></a>.</td></tr>
+<tr><td><a href="#Tensor.tanh"><code>tanh</code></a></td><td>Returns the hyperbolic tangent of every element; see <a href="std.ai.html#fn.tanh"><code>std.ai.tanh</code></a>.</td></tr>
+<tr><td><a href="#Tensor.sigmoid"><code>sigmoid</code></a></td><td>Returns the logistic sigmoid of every element; see <a href="std.ai.html#fn.sigmoid"><code>std.ai.sigmoid</code></a>.</td></tr>
+<tr><td><a href="#Tensor.sqrt"><code>sqrt</code></a></td><td>Returns the square root of every element; see <a href="std.ai.html#fn.sqrt"><code>std.ai.sqrt</code></a>.</td></tr>
+<tr><td><a href="#Tensor.transpose"><code>transpose</code></a></td><td>Returns the tensor with its last two dimensions swapped; the same as <a href="type.Tensor.html#Tensor.T"><code>T</code></a>.</td></tr>
+<tr><td><a href="#Tensor.norm"><code>norm</code></a></td><td>Returns the Euclidean norm of all elements; see <a href="std.ai.html#fn.norm"><code>std.ai.norm</code></a>.</td></tr>
+<tr><td><a href="#Tensor.item"><code>item</code></a></td><td>Returns the only element of a one-element tensor as a number of the element type (<code>Float</code> for an <code>Float</code> tensor).</td></tr>
+<tr><td><a href="#Tensor.numel"><code>numel</code></a></td><td>Returns the total number of elements: <code>zeros(2, 3).numel()</code> is <code>6</code>.</td></tr>
+<tr><td><a href="#Tensor.len"><code>len</code></a></td><td>Returns the size of the first dimension: <code>zeros(2, 3).count</code> is <code>2</code>.</td></tr>
+<tr><td><a href="#Tensor.argsort"><code>argsort</code></a></td><td>Returns the positions that sort a one-dimensional tensor, as <code>Int64</code>.</td></tr>
+<tr><td><a href="#Tensor.to_list"><code>to_list</code></a></td><td>Returns the elements as nested lists, one level per dimension: <code>Float[2, 3]</code> gives a <code>[[Double]]</code>.</td></tr>
+<tr><td><a href="#Tensor.tolist"><code>tolist</code></a></td><td>The same as <a href="type.Tensor.html#Tensor.to_list"><code>to_list</code></a>.</td></tr>
+<tr><td><a href="#Tensor.eq"><code>eq</code></a></td><td>Returns <code>x == other</code> element by element, as a <code>Bool</code> tensor; see the operators.</td></tr>
+<tr><td><a href="#Tensor.ne"><code>ne</code></a></td><td>Returns <code>x != other</code> element by element, as a <code>Bool</code> tensor.</td></tr>
+<tr><td><a href="#Tensor.lt"><code>lt</code></a></td><td>Returns <code>x &lt; other</code> element by element, as a <code>Bool</code> tensor.</td></tr>
+<tr><td><a href="#Tensor.gt"><code>gt</code></a></td><td>Returns <code>x &gt; other</code> element by element, as a <code>Bool</code> tensor.</td></tr>
+<tr><td><a href="#Tensor.le"><code>le</code></a></td><td>Returns <code>x &lt;= other</code> element by element, as a <code>Bool</code> tensor.</td></tr>
+<tr><td><a href="#Tensor.ge"><code>ge</code></a></td><td>Returns <code>x &gt;= other</code> element by element, as a <code>Bool</code> tensor.</td></tr>
+<tr><td><a href="#Tensor.maximum"><code>maximum</code></a></td><td>Returns the larger of <code>x</code> and <code>other</code> element by element, with broadcasting.</td></tr>
+<tr><td><a href="#Tensor.minimum"><code>minimum</code></a></td><td>Returns the smaller of <code>x</code> and <code>other</code> element by element, with broadcasting.</td></tr>
+<tr><td><a href="#Tensor.pow"><code>pow</code></a></td><td>Returns <code>x ** other</code> element by element, with broadcasting.</td></tr>
+<tr><td><a href="#Tensor.cast"><code>cast</code></a></td><td>Returns a copy converted to the dtype given as type argument: <code>x.cast[Int64]()</code>.</td></tr>
+<tr><td><a href="#Tensor.expect_shape"><code>expect_shape</code></a></td><td>Checks the run-time shape against the sizes given as type arguments: <code>x.expectShape[?, 784]()</code>.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Tensor.shape">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">shape</span>() -&gt; (<span class="ty">Int64</span>, <span class="ty">Int64</span>)</code><a class="anchor" href="#Tensor.shape" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The sizes of the dimensions, as a tuple of <code>Int64</code> with one element per dimension;
+a property, used without parentheses: <code>zeros(2, 3).shape</code> is <code>(2, 3)</code>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.T">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">T</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.T" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The tensor with its last two dimensions swapped (a copy); a property, used without
+parentheses: <code>x.T</code>.</p>
+<p><code>Float[N, M]</code> becomes <code>Float[M, N]</code>, and <code>Float[B, N, M]</code> becomes <code>Float[B, M, N]</code>. A tensor
+with fewer than two dimensions is returned unchanged.</p>
+</div>
+</section>
+<section class="item" id="Tensor.ndim">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ndim</span>() -&gt; <span class="ty">Int64</span></code><a class="anchor" href="#Tensor.ndim" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of dimensions (the rank); a property, used without parentheses:
+<code>zeros(2, 3).ndim</code> is <code>2</code>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.dtype">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">dtype</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Tensor.dtype" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The name of the dtype, such as <code>&quot;f32&quot;</code> or <code>&quot;i64&quot;</code>; a property, used without
+parentheses: <code>x.dtype</code>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.device">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">device</span>() -&gt; <span class="ty">Device</span></code><a class="anchor" href="#Tensor.device" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The device that holds the tensor; a property, used without parentheses:
+<code>x.device</code>. Always <code>cpu</code> until GPUs are supported.</p>
+</div>
+</section>
+<section class="item" id="Tensor.reshape">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">reshape</span>(rows: <span class="ty">Int</span>, cols: <span class="ty">Int</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.reshape" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the tensor with a new shape and the same elements, in row-major order.</p>
+<p>Takes the new sizes, one per dimension (shown here with two), or a single tuple of
+sizes. One size may be <code>-1</code>; it is computed from the others. The result type uses
+the sizes as for <a href="std.ai.html#fn.zeros"><code>std.ai.zeros</code></a> (<code>-1</code> gives <code>?</code>); when all sizes are known, the type
+checker verifies that the number of elements stays the same:
+<code>zeros(2, 3).reshape(3, 2)</code> has type <code>Float[3, 2]</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = arange(<span class="num">6</span>)
+    print(x.reshape(<span class="num">2</span>, <span class="num">3</span>))                  <span class="com">// [[0, 1, 2], [3, 4, 5]]</span>
+    print(x.reshape(-<span class="num">1</span>, <span class="num">2</span>).shape)           <span class="com">// (3, 2)</span>
+}</code></pre>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if the number of elements does not match, or if a size is negative other than one <code>-1</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.flatten">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">flatten</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.flatten" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the elements as a one-dimensional tensor: <code>Float[2, 3]</code> becomes <code>Float[6]</code>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.sum">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sum</span>(axis: <span class="ty">Int</span>? = <span class="lit">nil</span>, keepdim: <span class="ty">Bool</span> = <span class="lit">false</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.sum" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the sum of the elements, or the sums along dimension <code>axis</code>.</p>
+<p>Without <code>axis</code>, the result is a scalar (or, with <code>keepdim=true</code>, a tensor whose
+sizes are all 1). With <code>axis</code>, that dimension is removed (or kept with size 1 when
+<code>keepdim=true</code>): <code>Float[B, 10].sum(axis=1)</code> has type <code>Float[B]</code>. <code>axis</code> may be
+negative, counted from the end, and must be an integer literal (otherwise the type
+checker cannot know the result type). The dtype is kept,
+except that the sum of a <code>Bool</code> tensor is <code>Int64</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>], [<span class="num">3.0</span>, <span class="num">4.0</span>]])
+    print(x.sum())                          <span class="com">// 10.0</span>
+    print(x.sum(axis=<span class="num">0</span>))                    <span class="com">// [4, 6]</span>
+    print(x.sum(axis=<span class="num">1</span>, keepdim=<span class="lit">true</span>))      <span class="com">// [[3], [7]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>axis</code>: the dimension to reduce; all elements if absent.</dd>
+<dd><code>keepdim</code>: whether to keep the reduced dimension with size 1.</dd>
+<dt>Panics</dt>
+<dd>if <code>axis</code> is out of bounds.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.mean">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">mean</span>(axis: <span class="ty">Int</span>? = <span class="lit">nil</span>, keepdim: <span class="ty">Bool</span> = <span class="lit">false</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.mean" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the mean of the elements, or the means along dimension <code>axis</code>.</p>
+<p>The shape rules are those of <a href="type.Tensor.html#Tensor.sum"><code>sum</code></a>. The result has the tensor's float dtype, or
+<code>Float</code> for integer and <code>Bool</code> tensors. The mean of an empty tensor is 0.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>axis</code>: the dimension to reduce; all elements if absent.</dd>
+<dd><code>keepdim</code>: whether to keep the reduced dimension with size 1.</dd>
+<dt>Panics</dt>
+<dd>if <code>axis</code> is out of bounds.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.max">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">max</span>(axis: <span class="ty">Int</span>? = <span class="lit">nil</span>, keepdim: <span class="ty">Bool</span> = <span class="lit">false</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.max" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the largest element, or the largest elements along dimension <code>axis</code>.</p>
+<p>The shape rules are those of <a href="type.Tensor.html#Tensor.sum"><code>sum</code></a>, and the dtype is kept. NaN elements are ignored
+unless all elements are NaN. The gradient flows to the selected element.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>axis</code>: the dimension to reduce; all elements if absent.</dd>
+<dd><code>keepdim</code>: whether to keep the reduced dimension with size 1.</dd>
+<dt>Panics</dt>
+<dd>if the tensor (or the reduced dimension) is empty, or if <code>axis</code> is out of bounds.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.min">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">min</span>(axis: <span class="ty">Int</span>? = <span class="lit">nil</span>, keepdim: <span class="ty">Bool</span> = <span class="lit">false</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.min" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the smallest element, or the smallest elements along dimension <code>axis</code>.</p>
+<p>The shape rules are those of <a href="type.Tensor.html#Tensor.sum"><code>sum</code></a>, and the dtype is kept. NaN elements are ignored
+unless all elements are NaN.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>axis</code>: the dimension to reduce; all elements if absent.</dd>
+<dd><code>keepdim</code>: whether to keep the reduced dimension with size 1.</dd>
+<dt>Panics</dt>
+<dd>if the tensor (or the reduced dimension) is empty, or if <code>axis</code> is out of bounds.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.argmax">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">argmax</span>(axis: <span class="ty">Int</span>? = <span class="lit">nil</span>, keepdim: <span class="ty">Bool</span> = <span class="lit">false</span>) -&gt; <span class="ty">Int64</span>[?]</code><a class="anchor" href="#Tensor.argmax" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the position of the largest element, as <code>Int64</code>.</p>
+<p>Without <code>axis</code>, the position is an index into the flattened tensor. With <code>axis</code>,
+the result holds the position along that dimension for every other position, with
+the shape rules of <a href="type.Tensor.html#Tensor.sum"><code>sum</code></a>. The first position wins a tie.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> logits = tensor([[<span class="num">0.1</span>, <span class="num">2.0</span>, <span class="num">0.3</span>], [<span class="num">5.0</span>, <span class="num">1.0</span>, <span class="num">0.0</span>]])
+    print(logits.argmax(axis=<span class="num">1</span>))            <span class="com">// [1, 0]</span>
+    print(logits.argmax())                  <span class="com">// 3</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>axis</code>: the dimension to search; all elements if absent.</dd>
+<dd><code>keepdim</code>: whether to keep the reduced dimension with size 1.</dd>
+<dt>Panics</dt>
+<dd>if the tensor (or the searched dimension) is empty, or if <code>axis</code> is out of bounds.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.argmin">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">argmin</span>(axis: <span class="ty">Int</span>? = <span class="lit">nil</span>, keepdim: <span class="ty">Bool</span> = <span class="lit">false</span>) -&gt; <span class="ty">Int64</span>[?]</code><a class="anchor" href="#Tensor.argmin" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the position of the smallest element, as <code>Int64</code>.</p>
+<p>Works like <a href="type.Tensor.html#Tensor.argmax"><code>argmax</code></a>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>axis</code>: the dimension to search; all elements if absent.</dd>
+<dd><code>keepdim</code>: whether to keep the reduced dimension with size 1.</dd>
+<dt>Panics</dt>
+<dd>if the tensor (or the searched dimension) is empty, or if <code>axis</code> is out of bounds.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.softmax">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">softmax</span>(axis: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.softmax" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the softmax along the last dimension; see <a href="std.ai.html#fn.softmax"><code>std.ai.softmax</code></a>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>axis</code>: the dimension to normalize; only the last one is supported yet.</dd>
+<dt>Panics</dt>
+<dd>if <code>axis</code> is not the last dimension.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.log_softmax">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">log_softmax</span>(axis: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.log_softmax" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the log-softmax along the last dimension; see <a href="std.ai.html#fn.log_softmax"><code>std.ai.log_softmax</code></a>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>axis</code>: the dimension to normalize; only the last one is supported yet.</dd>
+<dt>Panics</dt>
+<dd>if <code>axis</code> is not the last dimension.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.to">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">to</span>(device: <span class="ty">Device</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.to" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the tensor on <code>device</code>.</p>
+<p>Only the CPU exists yet, so the tensor itself is returned for <code>cpu</code> and <code>auto</code>.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>device</code> is a GPU.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.cpu">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">cpu</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.cpu" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the tensor on the CPU; currently the tensor itself.</p>
+</div>
+</section>
+<section class="item" id="Tensor.relu">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">relu</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.relu" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>max(x, 0)</code> for every element; see <a href="std.ai.html#fn.relu"><code>std.ai.relu</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.abs">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">abs</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.abs" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the absolute value of every element, keeping the dtype.</p>
+</div>
+</section>
+<section class="item" id="Tensor.neg">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">neg</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.neg" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns every element negated, like <code>-x</code>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.clone">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">clone</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.clone" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the tensor. Tensors are copy-on-write values, so no data is copied.</p>
+</div>
+</section>
+<section class="item" id="Tensor.copy">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">copy</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.copy" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the tensor; the same as <a href="type.Tensor.html#Tensor.clone"><code>clone</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.detach">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">detach</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.detach" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the tensor, cut off from gradient tracking; see <a href="std.ai.html#fn.stop_grad"><code>std.ai.stop_grad</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.exp">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">exp</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.exp" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <em>e</em> raised to the power of every element; see <a href="std.ai.html#fn.exp"><code>std.ai.exp</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.log">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">log</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.log" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the natural logarithm of every element; see <a href="std.ai.html#fn.log"><code>std.ai.log</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.tanh">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">tanh</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.tanh" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the hyperbolic tangent of every element; see <a href="std.ai.html#fn.tanh"><code>std.ai.tanh</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.sigmoid">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sigmoid</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.sigmoid" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the logistic sigmoid of every element; see <a href="std.ai.html#fn.sigmoid"><code>std.ai.sigmoid</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.sqrt">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sqrt</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.sqrt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the square root of every element; see <a href="std.ai.html#fn.sqrt"><code>std.ai.sqrt</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.transpose">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">transpose</span>() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.transpose" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the tensor with its last two dimensions swapped; the same as <a href="type.Tensor.html#Tensor.T"><code>T</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.norm">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">norm</span>() -&gt; <span class="ty">Float</span></code><a class="anchor" href="#Tensor.norm" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the Euclidean norm of all elements; see <a href="std.ai.html#fn.norm"><code>std.ai.norm</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.item">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">item</span>() -&gt; <span class="ty">Float</span></code><a class="anchor" href="#Tensor.item" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the only element of a one-element tensor as a number of the element type
+(<code>Float</code> for an <code>Float</code> tensor).</p>
+<p>Scalars (rank-0 results such as <code>x.sum()</code>) are already numbers and have no <code>item</code>
+method; <code>Double(x)</code> works on both.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if the tensor does not have exactly one element.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.numel">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">numel</span>() -&gt; <span class="ty">Int64</span></code><a class="anchor" href="#Tensor.numel" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the total number of elements: <code>zeros(2, 3).numel()</code> is <code>6</code>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.len">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int64</span></code><a class="anchor" href="#Tensor.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the size of the first dimension: <code>zeros(2, 3).count</code> is <code>2</code>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.argsort">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">argsort</span>(descending: <span class="ty">Bool</span> = <span class="lit">false</span>) -&gt; <span class="ty">Int64</span>[?]</code><a class="anchor" href="#Tensor.argsort" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the positions that sort a one-dimensional tensor, as <code>Int64</code>.</p>
+<p>The sort is stable: equal elements keep their order.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = tensor([<span class="num">3.0</span>, <span class="num">1.0</span>, <span class="num">2.0</span>])
+    print(x.argsort())                      <span class="com">// [1, 2, 0]</span>
+    print(x.argsort(descending=<span class="lit">true</span>))       <span class="com">// [0, 2, 1]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>descending</code>: whether to sort from largest to smallest.</dd>
+<dt>Panics</dt>
+<dd>if the tensor does not have exactly one dimension.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tensor.to_list">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">to_list</span>() -&gt; [<span class="ty">Double</span>]</code><a class="anchor" href="#Tensor.to_list" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the elements as nested lists, one level per dimension: <code>Float[2, 3]</code> gives a
+<code>[[Double]]</code>. Integer tensors give <code>Int</code> elements, and <code>Bool</code> tensors <code>Bool</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> xs = tensor([<span class="num">1.0</span>, <span class="num">2.0</span>]).toList()  <span class="com">// [1.0, 2.0]</span></code></pre>
+</div>
+</section>
+<section class="item" id="Tensor.tolist">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">tolist</span>() -&gt; [<span class="ty">Double</span>]</code><a class="anchor" href="#Tensor.tolist" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The same as <a href="type.Tensor.html#Tensor.to_list"><code>to_list</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.eq">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">eq</span>(other: <span class="ty">Tensor</span>) -&gt; <span class="ty">Bool</span>[?]</code><a class="anchor" href="#Tensor.eq" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x == other</code> element by element, as a <code>Bool</code> tensor; see the operators.</p>
+</div>
+</section>
+<section class="item" id="Tensor.ne">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ne</span>(other: <span class="ty">Tensor</span>) -&gt; <span class="ty">Bool</span>[?]</code><a class="anchor" href="#Tensor.ne" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x != other</code> element by element, as a <code>Bool</code> tensor.</p>
+</div>
+</section>
+<section class="item" id="Tensor.lt">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">lt</span>(other: <span class="ty">Tensor</span>) -&gt; <span class="ty">Bool</span>[?]</code><a class="anchor" href="#Tensor.lt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x &lt; other</code> element by element, as a <code>Bool</code> tensor.</p>
+</div>
+</section>
+<section class="item" id="Tensor.gt">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">gt</span>(other: <span class="ty">Tensor</span>) -&gt; <span class="ty">Bool</span>[?]</code><a class="anchor" href="#Tensor.gt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x &gt; other</code> element by element, as a <code>Bool</code> tensor.</p>
+</div>
+</section>
+<section class="item" id="Tensor.le">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">le</span>(other: <span class="ty">Tensor</span>) -&gt; <span class="ty">Bool</span>[?]</code><a class="anchor" href="#Tensor.le" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x &lt;= other</code> element by element, as a <code>Bool</code> tensor.</p>
+</div>
+</section>
+<section class="item" id="Tensor.ge">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ge</span>(other: <span class="ty">Tensor</span>) -&gt; <span class="ty">Bool</span>[?]</code><a class="anchor" href="#Tensor.ge" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x &gt;= other</code> element by element, as a <code>Bool</code> tensor.</p>
+</div>
+</section>
+<section class="item" id="Tensor.maximum">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">maximum</span>(other: <span class="ty">Tensor</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.maximum" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the larger of <code>x</code> and <code>other</code> element by element, with broadcasting.</p>
+<p>If one of two elements is NaN, the other is chosen. <code>other</code> may be a number:
+<code>x.maximum(0.0)</code>.</p>
+</div>
+</section>
+<section class="item" id="Tensor.minimum">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">minimum</span>(other: <span class="ty">Tensor</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.minimum" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the smaller of <code>x</code> and <code>other</code> element by element, with broadcasting.</p>
+<p>If one of two elements is NaN, the other is chosen.</p>
+</div>
+</section>
+<section class="item" id="Tensor.pow">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">pow</span>(other: <span class="ty">Tensor</span>) -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.pow" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x ** other</code> element by element, with broadcasting.</p>
+</div>
+</section>
+<section class="item" id="Tensor.cast">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">cast</span>[<span class="ty">D</span>]() -&gt; <span class="ty">Tensor</span></code><a class="anchor" href="#Tensor.cast" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a copy converted to the dtype given as type argument: <code>x.cast[Int64]()</code>.</p>
+<p>The shape is kept. Converting floats to integers rounds toward zero, to <code>UInt8</code> also
+clamps to <code>0..=255</code>, and to <code>Bool</code> gives <code>true</code> for every non-zero element.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = tensor([<span class="num">1.7</span>, -<span class="num">1.7</span>, <span class="num">0.0</span>])
+    print(x.cast[<span class="ty">Int64</span>](), x.cast[<span class="ty">Bool</span>]())  <span class="com">// [1, -1, 0] [true, true, false]</span>
+}</code></pre>
+</div>
+</section>
+<section class="item" id="Tensor.expect_shape">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">expect_shape</span>[<span class="ty">S</span>]() -&gt; <span class="ty">Result</span>[<span class="ty">Tensor</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Tensor.expect_shape" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Checks the run-time shape against the sizes given as type arguments:
+<code>x.expectShape[?, 784]()</code>.</p>
+<p>Use it to turn a tensor with <code>?</code> dimensions, such as data read from a file, into a
+tensor with static dimensions. On success, the result has the given dimensions in
+its type; <code>?</code> accepts any size. The native compiler supports only integer literals
+and <code>?</code> as sizes yet.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> n = <span class="num">4</span>
+    <span class="kw">let</span> x = zeros(n, <span class="num">784</span>)                   <span class="com">// Float[?, 784]</span>
+    <span class="kw">let</span> y = x.expectShape[<span class="num">4</span>, <span class="num">784</span>]()?        <span class="com">// Float[4, 784]</span>
+    print(y.shape)                          <span class="com">// (4, 784)</span>
+    <span class="com">// err(Error(&quot;shape Float[4, 784] does not match [?, 10]&quot;))</span>
+    print(x.expectShape[?, <span class="num">10</span>]())
+    ok(())
+}</code></pre>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the tensor with the checked type, or <code>err(…)</code> with a message such as <code>shape Float[4, 784] does not match [?, 10]</code> if the rank or a size differs.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

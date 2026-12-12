@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Data types - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a class="current" href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="4-data-types">4. Data types</h1>
+<p>Real programs need their own types. suraes has three ways to define one:</p>
+<ul>
+<li>a <strong>struct</strong> groups named fields into one value (a point, a user, a configuration);</li>
+<li>an <strong>enum</strong> is a value that is one of several <em>variants</em>, each with its own data (a
+shape that is a circle <em>or</em> a rectangle);</li>
+<li>a <strong>class</strong> is like a struct, but it is shared by reference instead of copied.</li>
+</ul>
+<p>This chapter also covers two built-in types you'll use constantly: <strong>optionals</strong> (<code>T?</code>),
+suraes's replacement for <code>null</code>, and <strong>tuples</strong>.</p>
+<h2 id="structs">Structs</h2>
+<p>A struct is declared with its fields and their types. Type names use <code>PascalCase</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Point</span> {
+    x: <span class="ty">Double</span>
+    y: <span class="ty">Double</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> p = <span class="ty">Point</span>(<span class="num">3.0</span>, <span class="num">4.0</span>)
+    print(p)
+    print(p.x + p.y)
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFBvaW50IHsKICAgIHg6IERvdWJsZQogICAgeTogRG91YmxlCn0KCmZ1biBtYWluKCkgewogICAgbGV0IHAgPSBQb2ludCgzLjAsIDQuMCkKICAgIHByaW50KHApCiAgICBwcmludChwLnggKyBwLnkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Point(x: 3.0, y: 4.0)
+7.0</code></pre>
+<p>Every struct gets a constructor automatically: call the type's name with the fields in
+order, <code>Point(3.0, 4.0)</code>. There's no <code>new</code> keyword and no constructor to write. You can
+also pass fields by name, and fields can have <strong>default values</strong>, which makes structs
+convenient for configuration:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Config</span> {
+    name: <span class="ty">String</span>
+    debug: <span class="ty">Bool</span> = <span class="lit">false</span>
+    retries: <span class="ty">Int</span> = <span class="num">3</span>
+    timeout: <span class="ty">Double</span> = <span class="num">30.0</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = <span class="ty">Config</span>(<span class="str">&quot;server&quot;</span>)
+    <span class="kw">let</span> b = <span class="ty">Config</span>(<span class="str">&quot;worker&quot;</span>, retries=<span class="num">5</span>)
+    <span class="kw">let</span> c = <span class="ty">Config</span>(name=<span class="str">&quot;test&quot;</span>, debug=<span class="lit">true</span>, timeout=<span class="num">1.5</span>)
+    print(a)
+    print(b.retries, c.debug, c.timeout)
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IENvbmZpZyB7CiAgICBuYW1lOiBTdHJpbmcKICAgIGRlYnVnOiBCb29sID0gZmFsc2UKICAgIHJldHJpZXM6IEludCA9IDMKICAgIHRpbWVvdXQ6IERvdWJsZSA9IDMwLjAKfQoKZnVuIG1haW4oKSB7CiAgICBsZXQgYSA9IENvbmZpZygic2VydmVyIikKICAgIGxldCBiID0gQ29uZmlnKCJ3b3JrZXIiLCByZXRyaWVzPTUpCiAgICBsZXQgYyA9IENvbmZpZyhuYW1lPSJ0ZXN0IiwgZGVidWc9dHJ1ZSwgdGltZW91dD0xLjUpCiAgICBwcmludChhKQogICAgcHJpbnQoYi5yZXRyaWVzLCBjLmRlYnVnLCBjLnRpbWVvdXQpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Config(name: &quot;server&quot;, debug: false, retries: 3, timeout: 30.0)
+5 true 1.5</code></pre>
+<p>As you can see, <code>print</code> shows any struct with its field names, with no extra code.
+Structs also get <code>==</code> for free (two values are equal when all their fields are equal).</p>
+<h3 id="methods">Methods</h3>
+<p>Functions declared inside a struct are <strong>methods</strong>. Inside a method, the value it was
+called on is <code>self</code>, and fields are always accessed as <code>self.x</code>, never as plain <code>x</code>. That
+way you can always tell a field from a local variable:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Vec2</span> {
+    x: <span class="ty">Double</span>
+    y: <span class="ty">Double</span>
+
+    <span class="kw">static</span> <span class="kw">fun</span> <span class="fn">zero</span>() -&gt; <span class="ty">Vec2</span> = <span class="ty">Vec2</span>(<span class="num">0.0</span>, <span class="num">0.0</span>)
+
+    <span class="kw">fun</span> <span class="fn">length</span>() -&gt; <span class="ty">Double</span> = (x ** <span class="num">2</span> + y ** <span class="num">2</span>).sqrt()
+
+    <span class="kw">fun</span> <span class="fn">add</span>(other: <span class="ty">Vec2</span>) -&gt; <span class="ty">Vec2</span> = <span class="ty">Vec2</span>(x + other.x, y + other.y)
+
+    <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">scale</span>(k: <span class="ty">Double</span>) {
+        x *= k
+        y *= k
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> v = <span class="ty">Vec2</span>(<span class="num">3.0</span>, <span class="num">4.0</span>)
+    print(v.length())
+    v.scale(<span class="num">2.0</span>)
+    print(v, v.add(<span class="ty">Vec2</span>(<span class="num">1.0</span>, <span class="num">1.0</span>)))
+    print(<span class="ty">Vec2</span>.zero() == <span class="ty">Vec2</span>(<span class="num">0.0</span>, <span class="num">0.0</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFZlYzIgewogICAgeDogRG91YmxlCiAgICB5OiBEb3VibGUKCiAgICBzdGF0aWMgZnVuIHplcm8oKSAtPiBWZWMyID0gVmVjMigwLjAsIDAuMCkKCiAgICBmdW4gbGVuZ3RoKCkgLT4gRG91YmxlID0gKHggKiogMiArIHkgKiogMikuc3FydCgpCgogICAgZnVuIGFkZChvdGhlcjogVmVjMikgLT4gVmVjMiA9IFZlYzIoeCArIG90aGVyLngsIHkgKyBvdGhlci55KQoKICAgIG11dGF0aW5nIGZ1biBzY2FsZShrOiBEb3VibGUpIHsKICAgICAgICB4ICo9IGsKICAgICAgICB5ICo9IGsKICAgIH0KfQoKZnVuIG1haW4oKSB7CiAgICB2YXIgdiA9IFZlYzIoMy4wLCA0LjApCiAgICBwcmludCh2Lmxlbmd0aCgpKQogICAgdi5zY2FsZSgyLjApCiAgICBwcmludCh2LCB2LmFkZChWZWMyKDEuMCwgMS4wKSkpCiAgICBwcmludChWZWMyLnplcm8oKSA9PSBWZWMyKDAuMCwgMC4wKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">5.0
+Vec2(x: 6.0, y: 8.0) Vec2(x: 7.0, y: 9.0)
+true</code></pre>
+<p>There are three kinds of functions in a struct:</p>
+<table>
+<thead>
+<tr><th>Declaration</th><th>Called as</th><th><code>self</code></th></tr>
+</thead>
+<tbody>
+<tr><td><code>fun length()</code></td><td><code>v.length()</code></td><td>read-only</td></tr>
+<tr><td><code>mutating fun scale(k)</code></td><td><code>v.scale(2.0)</code>, only on a <code>var</code></td><td>can be modified</td></tr>
+<tr><td><code>static fun zero()</code></td><td><code>Vec2.zero()</code></td><td>none: it belongs to the type</td></tr>
+</tbody>
+</table>
+<p>A regular method can't change <code>self</code>; only a <code>mutating fun</code> can. That makes it obvious which
+methods modify a value, and the compiler enforces it in both directions:</p>
+<pre class="code"><code class="language-text">error: cannot mutate this value: `self` can only be mutated inside a `mutating fun`</code></pre>
+<pre class="code"><code class="language-text">let v = Vec2(3.0, 4.0)
+v.scale(2.0)
+
+error: method `scale` mutates its receiver: `v` is declared with `let`; use `var` to make it mutable</code></pre>
+<p><code>static fun</code> is where alternative constructors go, like <code>Vec2.zero()</code> or
+<code>Config.fromFile(path)</code>.</p>
+<h3 id="structs-are-values">Structs are values</h3>
+<p>When you assign a struct to another variable or pass it to a function, you get an
+independent <strong>copy</strong>. Changing one doesn't affect the other:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Particle</span> {
+    x: <span class="ty">Double</span>
+    mass: <span class="ty">Double</span> = <span class="num">1.0</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> a = <span class="ty">Particle</span>(<span class="num">0.0</span>)
+    <span class="kw">var</span> b = a          <span class="com">// b is a copy of a</span>
+    b.mass = <span class="num">10.0</span>
+    b.x = <span class="num">5.0</span>
+    print(a)
+    print(b)
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFBhcnRpY2xlIHsKICAgIHg6IERvdWJsZQogICAgbWFzczogRG91YmxlID0gMS4wCn0KCmZ1biBtYWluKCkgewogICAgdmFyIGEgPSBQYXJ0aWNsZSgwLjApCiAgICB2YXIgYiA9IGEgICAgICAgICAgLy8gYiBpcyBhIGNvcHkgb2YgYQogICAgYi5tYXNzID0gMTAuMAogICAgYi54ID0gNS4wCiAgICBwcmludChhKQogICAgcHJpbnQoYikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Particle(x: 0.0, mass: 1.0)
+Particle(x: 5.0, mass: 10.0)</code></pre>
+<p>This is like structs in Go or C, and unlike objects in Python, Java, or
+JavaScript, where <code>b = a</code> makes <code>b</code> another name for the same object. Value semantics
+remove a whole class of bugs (&quot;who else changed my object?&quot;), and they're cheap: suraes
+doesn't actually copy data until one of the copies is modified. <a href="07-ownership.html">Chapter 7</a>
+explains how.</p>
+<p>A struct can contain other structs, and nested fields can be modified through a <code>var</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Vec2</span> {
+    x: <span class="ty">Double</span>
+    y: <span class="ty">Double</span>
+}
+
+<span class="kw">struct</span> <span class="ty">Body</span> {
+    pos: <span class="ty">Vec2</span>
+    vel: <span class="ty">Vec2</span> = <span class="ty">Vec2</span>(<span class="num">0.0</span>, <span class="num">0.0</span>)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> body = <span class="ty">Body</span>(<span class="ty">Vec2</span>(<span class="num">1.0</span>, <span class="num">2.0</span>))
+    body.vel.x = <span class="num">0.5</span>
+    body.pos.x += body.vel.x
+    print(body)
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFZlYzIgewogICAgeDogRG91YmxlCiAgICB5OiBEb3VibGUKfQoKc3RydWN0IEJvZHkgewogICAgcG9zOiBWZWMyCiAgICB2ZWw6IFZlYzIgPSBWZWMyKDAuMCwgMC4wKQp9CgpmdW4gbWFpbigpIHsKICAgIHZhciBib2R5ID0gQm9keShWZWMyKDEuMCwgMi4wKSkKICAgIGJvZHkudmVsLnggPSAwLjUKICAgIGJvZHkucG9zLnggKz0gYm9keS52ZWwueAogICAgcHJpbnQoYm9keSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Body(pos: Vec2(x: 1.5, y: 2.0), vel: Vec2(x: 0.5, y: 0.0))</code></pre>
+<h2 id="enums">Enums</h2>
+<p>An enum is a type whose value is exactly one of a list of <strong>variants</strong>. In the simplest
+case, the variants are just names:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">enum</span> <span class="ty">Light</span> {
+    red
+    yellow
+    green
+}
+
+<span class="kw">fun</span> <span class="fn">next</span>(l: <span class="ty">Light</span>) -&gt; <span class="ty">Light</span> = <span class="kw">when</span> l {
+    .red -&gt; .green
+    .green -&gt; .yellow
+    .yellow -&gt; .red
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> l = <span class="ty">Light</span>.red
+    print(l, next(l), next(next(l)))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZW51bSBMaWdodCB7CiAgICByZWQKICAgIHllbGxvdwogICAgZ3JlZW4KfQoKZnVuIG5leHQobDogTGlnaHQpIC0-IExpZ2h0ID0gd2hlbiBsIHsKICAgIC5yZWQgLT4gLmdyZWVuCiAgICAuZ3JlZW4gLT4gLnllbGxvdwogICAgLnllbGxvdyAtPiAucmVkCn0KCmZ1biBtYWluKCkgewogICAgbGV0IGwgPSBMaWdodC5yZWQKICAgIHByaW50KGwsIG5leHQobCksIG5leHQobmV4dChsKSkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Red Green Yellow</code></pre>
+<p>A variant is written <code>Light.red</code>, or just <code>.red</code> when the type is already known from the
+context: here, in the <code>when</code> on a <code>Light</code> and in the return value of a function that
+returns a <code>Light</code>.</p>
+<h3 id="variants-with-data">Variants with data</h3>
+<p>Unlike enums in C, Java, or Go, suraes variants can carry data, and each variant can carry
+different data. (These are the &quot;algebraic data types&quot; of Rust and functional
+languages.)</p>
+<pre class="code"><code class="language-suraes"><span class="kw">enum</span> <span class="ty">Shape</span> {
+    circle(radius: <span class="ty">Double</span>)
+    rect(w: <span class="ty">Double</span>, h: <span class="ty">Double</span>)
+    triangle(a: <span class="ty">Double</span>, b: <span class="ty">Double</span>, c: <span class="ty">Double</span>)
+
+    <span class="kw">fun</span> <span class="fn">area</span>() -&gt; <span class="ty">Double</span> = <span class="kw">when</span> <span class="kw">self</span> {
+        .circle(r) -&gt; <span class="num">3.14159</span> * r * r
+        .rect(w, h) -&gt; w * h
+        .triangle(a, b, c) -&gt; {
+            <span class="kw">let</span> s = (a + b + c) / <span class="num">2.0</span>    <span class="com">// Heron's formula</span>
+            (s * (s - a) * (s - b) * (s - c)).sqrt()
+        }
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> shapes = [<span class="ty">Shape</span>.circle(<span class="num">1.0</span>), <span class="ty">Shape</span>.rect(<span class="num">2.0</span>, <span class="num">3.0</span>), <span class="ty">Shape</span>.triangle(<span class="num">3.0</span>, <span class="num">4.0</span>, <span class="num">5.0</span>)]
+    <span class="kw">for</span> s <span class="kw">in</span> shapes {
+        print(<span class="str">&quot;{s}: area {s.area():.2}&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZW51bSBTaGFwZSB7CiAgICBjaXJjbGUocmFkaXVzOiBEb3VibGUpCiAgICByZWN0KHc6IERvdWJsZSwgaDogRG91YmxlKQogICAgdHJpYW5nbGUoYTogRG91YmxlLCBiOiBEb3VibGUsIGM6IERvdWJsZSkKCiAgICBmdW4gYXJlYSgpIC0-IERvdWJsZSA9IHdoZW4gc2VsZiB7CiAgICAgICAgLmNpcmNsZShyKSAtPiAzLjE0MTU5ICogciAqIHIKICAgICAgICAucmVjdCh3LCBoKSAtPiB3ICogaAogICAgICAgIC50cmlhbmdsZShhLCBiLCBjKSAtPiB7CiAgICAgICAgICAgIGxldCBzID0gKGEgKyBiICsgYykgLyAyLjAgICAgLy8gSGVyb24ncyBmb3JtdWxhCiAgICAgICAgICAgIChzICogKHMgLSBhKSAqIChzIC0gYikgKiAocyAtIGMpKS5zcXJ0KCkKICAgICAgICB9CiAgICB9Cn0KCmZ1biBtYWluKCkgewogICAgbGV0IHNoYXBlcyA9IFtTaGFwZS5jaXJjbGUoMS4wKSwgU2hhcGUucmVjdCgyLjAsIDMuMCksIFNoYXBlLnRyaWFuZ2xlKDMuMCwgNC4wLCA1LjApXQogICAgZm9yIHMgaW4gc2hhcGVzIHsKICAgICAgICBwcmludCgie3N9OiBhcmVhIHtzLmFyZWEoKTouMn0iKQogICAgfQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Circle(radius: 1.0): area 3.14
+Rect(w: 2.0, h: 3.0): area 6.00
+Triangle(a: 3.0, b: 4.0, c: 5.0): area 6.00</code></pre>
+<p>A <code>Shape</code> is <em>either</em> a circle with a radius <em>or</em> a rectangle with a width and height,
+never a mix, and there's no way to read a radius from a rectangle by mistake. To get the
+data out, you <strong>match</strong> on the variant with <code>when</code>, and the pattern binds the fields to names:
+<code>.rect(w, h)</code>. Enums can have methods too, declared after the variants.</p>
+<p>Variant fields can be named, as above, or positional, as in <code>say(String)</code> below. Enums with
+data are ideal for messages, commands, tokens, and states:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">enum</span> <span class="ty">Command</span> {
+    quit
+    move(x: <span class="ty">Int</span>, y: <span class="ty">Int</span>)
+    say(<span class="ty">String</span>)
+}
+
+<span class="kw">fun</span> <span class="fn">run</span>(c: <span class="ty">Command</span>) -&gt; <span class="ty">String</span> = <span class="kw">when</span> c {
+    .quit -&gt; <span class="str">&quot;bye&quot;</span>
+    .move(x, y) <span class="kw">if</span> x == <span class="num">0</span> &amp;&amp; y == <span class="num">0</span> -&gt; <span class="str">&quot;stay&quot;</span>
+    .move(x, y) -&gt; <span class="str">&quot;move to ({x}, {y})&quot;</span>
+    .say(text) -&gt; <span class="str">&quot;say \&quot;{text}\&quot;&quot;</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> commands = [<span class="ty">Command</span>.say(<span class="str">&quot;hello&quot;</span>), <span class="ty">Command</span>.move(<span class="num">0</span>, <span class="num">0</span>), <span class="ty">Command</span>.move(<span class="num">3</span>, <span class="num">4</span>), <span class="ty">Command</span>.quit]
+    <span class="kw">for</span> c <span class="kw">in</span> commands {
+        print(run(c))
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZW51bSBDb21tYW5kIHsKICAgIHF1aXQKICAgIG1vdmUoeDogSW50LCB5OiBJbnQpCiAgICBzYXkoU3RyaW5nKQp9CgpmdW4gcnVuKGM6IENvbW1hbmQpIC0-IFN0cmluZyA9IHdoZW4gYyB7CiAgICAucXVpdCAtPiAiYnllIgogICAgLm1vdmUoeCwgeSkgaWYgeCA9PSAwICYmIHkgPT0gMCAtPiAic3RheSIKICAgIC5tb3ZlKHgsIHkpIC0-ICJtb3ZlIHRvICh7eH0sIHt5fSkiCiAgICAuc2F5KHRleHQpIC0-ICJzYXkgXCJ7dGV4dH1cIiIKfQoKZnVuIG1haW4oKSB7CiAgICBsZXQgY29tbWFuZHMgPSBbQ29tbWFuZC5zYXkoImhlbGxvIiksIENvbW1hbmQubW92ZSgwLCAwKSwgQ29tbWFuZC5tb3ZlKDMsIDQpLCBDb21tYW5kLnF1aXRdCiAgICBmb3IgYyBpbiBjb21tYW5kcyB7CiAgICAgICAgcHJpbnQocnVuKGMpKQogICAgfQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">say &quot;hello&quot;
+stay
+move to (3, 4)
+bye</code></pre>
+<p>Some more patterns you can use with enums: <code>.move(..)</code> matches a variant without
+looking at its fields, <code>.move(x, _)</code> ignores one field, and <code>.move(x: a, y: b)</code> binds
+fields by name.</p>
+<h3 id="exhaustiveness">Exhaustiveness</h3>
+<p>A <code>when</code> must handle every variant. If you add a variant to an enum and forget to
+handle it somewhere, the program doesn't compile, and the error tells you exactly what's
+missing. Leaving out <code>.yellow</code> in <code>next</code> above gives:</p>
+<pre class="code"><code class="language-text">error: non-exhaustive `when`: pattern `.yellow` is not covered
+  = add an arm for that pattern, or `else -&gt; …` for the rest</code></pre>
+<p>That's the main reason to prefer an enum over, say, a string or an integer code: the
+compiler keeps track of all the cases for you. An <code>else -&gt; …</code> arm handles &quot;everything else&quot;,
+but use it sparingly, because it also silences this check for variants you add later.</p>
+<h3 id="recursive-enums">Recursive enums</h3>
+<p>An enum can refer to itself, which is the natural way to describe trees and expressions.
+No <code>Box</code> or pointer is needed (the compiler handles that):</p>
+<pre class="code"><code class="language-suraes"><span class="kw">enum</span> <span class="ty">Expr</span> {
+    num(<span class="ty">Double</span>)
+    add(<span class="ty">Expr</span>, <span class="ty">Expr</span>)
+    mul(<span class="ty">Expr</span>, <span class="ty">Expr</span>)
+
+    <span class="kw">fun</span> <span class="fn">eval</span>() -&gt; <span class="ty">Double</span> = <span class="kw">when</span> <span class="kw">self</span> {
+        .num(n) -&gt; n
+        .add(a, b) -&gt; a.eval() + b.eval()
+        .mul(a, b) -&gt; a.eval() * b.eval()
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="com">// (2 + 3) * 4</span>
+    <span class="kw">let</span> e = <span class="ty">Expr</span>.mul(<span class="ty">Expr</span>.add(<span class="ty">Expr</span>.num(<span class="num">2.0</span>), <span class="ty">Expr</span>.num(<span class="num">3.0</span>)), <span class="ty">Expr</span>.num(<span class="num">4.0</span>))
+    print(e.eval())
+}</code></pre>
+<p class="run"><a href="../play/#code=ZW51bSBFeHByIHsKICAgIG51bShEb3VibGUpCiAgICBhZGQoRXhwciwgRXhwcikKICAgIG11bChFeHByLCBFeHByKQoKICAgIGZ1biBldmFsKCkgLT4gRG91YmxlID0gd2hlbiBzZWxmIHsKICAgICAgICAubnVtKG4pIC0-IG4KICAgICAgICAuYWRkKGEsIGIpIC0-IGEuZXZhbCgpICsgYi5ldmFsKCkKICAgICAgICAubXVsKGEsIGIpIC0-IGEuZXZhbCgpICogYi5ldmFsKCkKICAgIH0KfQoKZnVuIG1haW4oKSB7CiAgICAvLyAoMiArIDMpICogNAogICAgbGV0IGUgPSBFeHByLm11bChFeHByLmFkZChFeHByLm51bSgyLjApLCBFeHByLm51bSgzLjApKSwgRXhwci5udW0oNC4wKSkKICAgIHByaW50KGUuZXZhbCgpKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">20.0</code></pre>
+<h2 id="optionals">Optionals</h2>
+<p>suraes has <strong>no <code>null</code></strong>. A value that may be absent has an <em>optional</em> type, written
+<code>T?</code>: an <code>Int?</code> is either <code>some(n)</code> for some <code>Int</code> <code>n</code>, or <code>nil</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">findIndex</span>(xs: [<span class="ty">String</span>], target: <span class="ty">String</span>) -&gt; <span class="ty">Int</span>? {
+    <span class="kw">for</span> (i, x) <span class="kw">in</span> xs.enumerate() {
+        <span class="kw">if</span> x == target {
+            <span class="kw">return</span> i      <span class="com">// automatically wrapped as some(i)</span>
+        }
+    }
+    <span class="lit">nil</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> names = [<span class="str">&quot;ani&quot;</span>, <span class="str">&quot;budi&quot;</span>, <span class="str">&quot;citra&quot;</span>]
+    print(findIndex(names, <span class="str">&quot;budi&quot;</span>))
+    print(findIndex(names, <span class="str">&quot;zed&quot;</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGZpbmRJbmRleCh4czogW1N0cmluZ10sIHRhcmdldDogU3RyaW5nKSAtPiBJbnQ_IHsKICAgIGZvciAoaSwgeCkgaW4geHMuZW51bWVyYXRlKCkgewogICAgICAgIGlmIHggPT0gdGFyZ2V0IHsKICAgICAgICAgICAgcmV0dXJuIGkgICAgICAvLyBhdXRvbWF0aWNhbGx5IHdyYXBwZWQgYXMgc29tZShpKQogICAgICAgIH0KICAgIH0KICAgIG5pbAp9CgpmdW4gbWFpbigpIHsKICAgIGxldCBuYW1lcyA9IFsiYW5pIiwgImJ1ZGkiLCAiY2l0cmEiXQogICAgcHJpbnQoZmluZEluZGV4KG5hbWVzLCAiYnVkaSIpKQogICAgcHJpbnQoZmluZEluZGV4KG5hbWVzLCAiemVkIikpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">some(1)
+nil</code></pre>
+<p>The key rule: <strong>you can't use a <code>T?</code> as a <code>T</code> without checking it first.</strong> Forgetting
+the check is a compile error, not a crash in production:</p>
+<pre class="code"><code class="language-text">let u = findUser(users, 1)     // User?
+print(u.name)
+
+error: a value of type `User?` may be nil, so field `name` cannot be accessed directly
+  = use `if let`, `??`, `?.`, or `when`</code></pre>
+<p>Tony Hoare called null references his &quot;billion-dollar mistake&quot;. Rust and many other modern
+languages fix it with optional types, and so does suraes. The error message lists the four ways to
+handle an optional, and we'll look at each.</p>
+<h3 id="if-let"><code>if let</code></h3>
+<p><code>if let</code> runs a block only when there is a value, and binds it to a name:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> scores = [<span class="str">&quot;ani&quot;</span>: <span class="num">90</span>, <span class="str">&quot;budi&quot;</span>: <span class="num">75</span>]
+    <span class="kw">if</span> <span class="kw">let</span> s = scores.get(<span class="str">&quot;ani&quot;</span>) {
+        print(<span class="str">&quot;ani scored {s}&quot;</span>)
+    }
+    <span class="kw">if</span> <span class="kw">let</span> s = scores.get(<span class="str">&quot;zed&quot;</span>) {
+        print(<span class="str">&quot;zed scored {s}&quot;</span>)
+    } <span class="kw">else</span> {
+        print(<span class="str">&quot;no score for zed&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgc2NvcmVzID0gWyJhbmkiOiA5MCwgImJ1ZGkiOiA3NV0KICAgIGlmIGxldCBzID0gc2NvcmVzLmdldCgiYW5pIikgewogICAgICAgIHByaW50KCJhbmkgc2NvcmVkIHtzfSIpCiAgICB9CiAgICBpZiBsZXQgcyA9IHNjb3Jlcy5nZXQoInplZCIpIHsKICAgICAgICBwcmludCgiemVkIHNjb3JlZCB7c30iKQogICAgfSBlbHNlIHsKICAgICAgICBwcmludCgibm8gc2NvcmUgZm9yIHplZCIpCiAgICB9Cn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">ani scored 90
+no score for zed</code></pre>
+<p>(<code>Map.get</code> returns an optional, because the key may be missing. Maps are covered in
+<a href="05-collections.html">chapter 5</a>.)</p>
+<h3 id="-a-default-value"><code>??</code>: a default value</h3>
+<p><code>x ?? default</code> gives the value if there is one, and the default otherwise:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> scores = [<span class="str">&quot;ani&quot;</span>: <span class="num">90</span>]
+    <span class="kw">let</span> a = scores.get(<span class="str">&quot;ani&quot;</span>) ?? <span class="num">0</span>
+    <span class="kw">let</span> z = scores.get(<span class="str">&quot;zed&quot;</span>) ?? <span class="num">0</span>
+    print(a, z)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgc2NvcmVzID0gWyJhbmkiOiA5MF0KICAgIGxldCBhID0gc2NvcmVzLmdldCgiYW5pIikgPz8gMAogICAgbGV0IHogPSBzY29yZXMuZ2V0KCJ6ZWQiKSA_PyAwCiAgICBwcmludChhLCB6KQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">90 0</code></pre>
+<p><code>??</code> has the lowest precedence of all operators, so <code>x ?? 0 + 1</code> means <code>x ?? (0 + 1)</code>.
+Write <code>(x ?? 0) + 1</code> when you mean that.</p>
+<h3 id="-optional-chaining"><code>?.</code>: optional chaining</h3>
+<p><code>x?.field</code> reads a field only if <code>x</code> has a value; if <code>x</code> is <code>nil</code>, the whole expression
+is <code>nil</code>. It works the same for properties and methods: <code>name?.count</code>, <code>xs?.first</code>,
+<code>shape?.area</code>, <code>user?.describe()</code>. Chains of optional fields collapse into a single
+optional, so they combine nicely with <code>??</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">User</span> {
+    name: <span class="ty">String</span>
+    email: <span class="ty">String</span>?
+}
+
+<span class="kw">fun</span> <span class="fn">findUser</span>(users: [<span class="ty">User</span>], name: <span class="ty">String</span>) -&gt; <span class="ty">User</span>? {
+    <span class="kw">for</span> u <span class="kw">in</span> users {
+        <span class="kw">if</span> u.name == name {
+            <span class="kw">return</span> u
+        }
+    }
+    <span class="lit">nil</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> users = [<span class="ty">User</span>(<span class="str">&quot;ani&quot;</span>, <span class="str">&quot;ani@example.com&quot;</span>), <span class="ty">User</span>(<span class="str">&quot;budi&quot;</span>, <span class="lit">nil</span>)]
+    print(findUser(users, <span class="str">&quot;ani&quot;</span>)?.email)
+    print(findUser(users, <span class="str">&quot;budi&quot;</span>)?.email ?? <span class="str">&quot;(no email)&quot;</span>)
+    print(findUser(users, <span class="str">&quot;zed&quot;</span>)?.name ?? <span class="str">&quot;(no such user)&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFVzZXIgewogICAgbmFtZTogU3RyaW5nCiAgICBlbWFpbDogU3RyaW5nPwp9CgpmdW4gZmluZFVzZXIodXNlcnM6IFtVc2VyXSwgbmFtZTogU3RyaW5nKSAtPiBVc2VyPyB7CiAgICBmb3IgdSBpbiB1c2VycyB7CiAgICAgICAgaWYgdS5uYW1lID09IG5hbWUgewogICAgICAgICAgICByZXR1cm4gdQogICAgICAgIH0KICAgIH0KICAgIG5pbAp9CgpmdW4gbWFpbigpIHsKICAgIGxldCB1c2VycyA9IFtVc2VyKCJhbmkiLCAiYW5pQGV4YW1wbGUuY29tIiksIFVzZXIoImJ1ZGkiLCBuaWwpXQogICAgcHJpbnQoZmluZFVzZXIodXNlcnMsICJhbmkiKT8uZW1haWwpCiAgICBwcmludChmaW5kVXNlcih1c2VycywgImJ1ZGkiKT8uZW1haWwgPz8gIihubyBlbWFpbCkiKQogICAgcHJpbnQoZmluZFVzZXIodXNlcnMsICJ6ZWQiKT8ubmFtZSA_PyAiKG5vIHN1Y2ggdXNlcikiKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">some(&quot;ani@example.com&quot;)
+(no email)
+(no such user)</code></pre>
+<p>Note that a field of type <code>String?</code> is set with a plain value or with <code>nil</code>; a <code>T</code> is
+converted to <code>T?</code> automatically wherever a <code>T?</code> is expected.</p>
+<h3 id="when"><code>when</code></h3>
+<p>An optional is an enum with two cases, <code>some</code> and <code>nil</code>, so you can match on it with
+<code>when</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> words = [<span class="str">&quot;apple&quot;</span>, <span class="str">&quot;fig&quot;</span>]
+    <span class="kw">for</span> i <span class="kw">in</span> [<span class="num">0</span>, <span class="num">5</span>] {
+        <span class="kw">when</span> words.get(i) {
+            some(w) -&gt; print(<span class="str">&quot;word {i} is {w}&quot;</span>)
+            <span class="lit">nil</span> -&gt; print(<span class="str">&quot;there is no word {i}&quot;</span>)
+        }
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgd29yZHMgPSBbImFwcGxlIiwgImZpZyJdCiAgICBmb3IgaSBpbiBbMCwgNV0gewogICAgICAgIHdoZW4gd29yZHMuZ2V0KGkpIHsKICAgICAgICAgICAgc29tZSh3KSAtPiBwcmludCgid29yZCB7aX0gaXMge3d9IikKICAgICAgICAgICAgbmlsIC0-IHByaW50KCJ0aGVyZSBpcyBubyB3b3JkIHtpfSIpCiAgICAgICAgfQogICAgfQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">word 0 is apple
+there is no word 5</code></pre>
+<h3 id="-return-early"><code>?</code>: return early</h3>
+<p>Inside a function that itself returns an optional, <code>x?</code> gives the value of <code>x</code>, or
+returns <code>nil</code> from the function immediately. This avoids a pyramid of nested <code>if let</code>s:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">domainOf</span>(emails: [<span class="ty">String</span>: <span class="ty">String</span>], user: <span class="ty">String</span>) -&gt; <span class="ty">String</span>? {
+    <span class="kw">let</span> email = emails.get(user)?
+    <span class="kw">let</span> (_, domain) = email.splitOnce(<span class="str">&quot;@&quot;</span>)?
+    domain
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> emails = [<span class="str">&quot;ani&quot;</span>: <span class="str">&quot;ani@example.com&quot;</span>, <span class="str">&quot;budi&quot;</span>: <span class="str">&quot;budi-at-home&quot;</span>]
+    print(domainOf(emails, <span class="str">&quot;ani&quot;</span>), domainOf(emails, <span class="str">&quot;budi&quot;</span>), domainOf(emails, <span class="str">&quot;zed&quot;</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGRvbWFpbk9mKGVtYWlsczogW1N0cmluZzogU3RyaW5nXSwgdXNlcjogU3RyaW5nKSAtPiBTdHJpbmc_IHsKICAgIGxldCBlbWFpbCA9IGVtYWlscy5nZXQodXNlcik_CiAgICBsZXQgKF8sIGRvbWFpbikgPSBlbWFpbC5zcGxpdE9uY2UoIkAiKT8KICAgIGRvbWFpbgp9CgpmdW4gbWFpbigpIHsKICAgIGxldCBlbWFpbHMgPSBbImFuaSI6ICJhbmlAZXhhbXBsZS5jb20iLCAiYnVkaSI6ICJidWRpLWF0LWhvbWUiXQogICAgcHJpbnQoZG9tYWluT2YoZW1haWxzLCAiYW5pIiksIGRvbWFpbk9mKGVtYWlscywgImJ1ZGkiKSwgZG9tYWluT2YoZW1haWxzLCAiemVkIikpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">some(&quot;example.com&quot;) nil nil</code></pre>
+<p>The same <code>?</code> works with errors; that's the subject of <a href="06-errors.html">chapter 6</a>.</p>
+<h3 id="other-methods">Other methods</h3>
+<p><code>x.isSome()</code> and <code>x.isNone()</code> test an optional, <code>x.map(f)</code> transforms the value if
+there is one, and <code>x.unwrap()</code> takes the value or <strong>panics</strong> (stops the program) if
+there is none. Use <code>unwrap</code> only when <code>nil</code> would be a bug; <code>x.expect(&quot;reason&quot;)</code> does
+the same with a better message. The full list is in the
+<a href="../api/type.Option.html">API docs for <code>Option</code></a>.</p>
+<h2 id="tuples">Tuples</h2>
+<p>A tuple groups a fixed number of values of possibly different types, without naming
+them. You've already seen them returned from functions:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> entry = (<span class="str">&quot;ani&quot;</span>, <span class="num">90</span>, <span class="lit">true</span>)
+    print(entry, entry.<span class="num">0</span>, entry.<span class="num">1</span>)
+
+    <span class="kw">let</span> (name, score, _) = entry
+    print(<span class="str">&quot;{name}: {score}&quot;</span>)
+
+    <span class="kw">let</span> pairs = [(<span class="num">1</span>, <span class="str">&quot;one&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;two&quot;</span>)]
+    <span class="kw">for</span> (n, word) <span class="kw">in</span> pairs {
+        print(<span class="str">&quot;{n} is written {word}&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgZW50cnkgPSAoImFuaSIsIDkwLCB0cnVlKQogICAgcHJpbnQoZW50cnksIGVudHJ5LjAsIGVudHJ5LjEpCgogICAgbGV0IChuYW1lLCBzY29yZSwgXykgPSBlbnRyeQogICAgcHJpbnQoIntuYW1lfToge3Njb3JlfSIpCgogICAgbGV0IHBhaXJzID0gWygxLCAib25lIiksICgyLCAidHdvIildCiAgICBmb3IgKG4sIHdvcmQpIGluIHBhaXJzIHsKICAgICAgICBwcmludCgie259IGlzIHdyaXR0ZW4ge3dvcmR9IikKICAgIH0KfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">(&quot;ani&quot;, 90, true) ani 90
+ani: 90
+1 is written one
+2 is written two</code></pre>
+<p>Fields are accessed by position (<code>t.0</code>, <code>t.1</code>) or by destructuring with <code>let (a, b) = t</code>,
+where <code>_</code> skips a value. Destructuring also works in <code>for</code> loops and <code>when</code> arms. Use
+tuples for small, short-lived groupings; once the values need names, a struct is
+clearer.</p>
+<h2 id="classes">Classes</h2>
+<p>Structs are values, and that's what you want most of the time. Sometimes, though, you
+need several parts of a program to share <strong>one</strong> object and see each other's changes:
+the nodes of a graph, a cache, a connection. That's what a <code>class</code> is for:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">class</span> <span class="ty">Account</span> {
+    owner: <span class="ty">String</span>
+    balance: <span class="ty">Double</span> = <span class="num">0.0</span>
+
+    <span class="kw">fun</span> <span class="fn">deposit</span>(amount: <span class="ty">Double</span>) {
+        balance += amount
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">paySalary</span>(acc: <span class="ty">Account</span>) {
+    acc.deposit(<span class="num">100.0</span>)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> acc = <span class="ty">Account</span>(<span class="str">&quot;ani&quot;</span>)
+    <span class="kw">let</span> same = acc         <span class="com">// same and acc are the same object</span>
+    same.deposit(<span class="num">10.0</span>)
+    paySalary(acc)
+    print(acc.balance, same.balance)
+}</code></pre>
+<p class="run"><a href="../play/#code=Y2xhc3MgQWNjb3VudCB7CiAgICBvd25lcjogU3RyaW5nCiAgICBiYWxhbmNlOiBEb3VibGUgPSAwLjAKCiAgICBmdW4gZGVwb3NpdChhbW91bnQ6IERvdWJsZSkgewogICAgICAgIGJhbGFuY2UgKz0gYW1vdW50CiAgICB9Cn0KCmZ1biBwYXlTYWxhcnkoYWNjOiBBY2NvdW50KSB7CiAgICBhY2MuZGVwb3NpdCgxMDAuMCkKfQoKZnVuIG1haW4oKSB7CiAgICBsZXQgYWNjID0gQWNjb3VudCgiYW5pIikKICAgIGxldCBzYW1lID0gYWNjICAgICAgICAgLy8gc2FtZSBhbmQgYWNjIGFyZSB0aGUgc2FtZSBvYmplY3QKICAgIHNhbWUuZGVwb3NpdCgxMC4wKQogICAgcGF5U2FsYXJ5KGFjYykKICAgIHByaW50KGFjYy5iYWxhbmNlLCBzYW1lLmJhbGFuY2UpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">110.0 110.0</code></pre>
+<p>Compare that with a struct:</p>
+<table>
+<thead>
+<tr><th></th><th><code>struct</code></th><th><code>class</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Assignment and passing</td><td><strong>copies</strong> the value</td><td>shares the <strong>same object</strong></td></tr>
+<tr><td>Methods that modify fields</td><td>need <code>mutating fun</code> and a <code>var</code></td><td>any method, even through a <code>let</code></td></tr>
+<tr><td>Memory</td><td>owned by its variable</td><td>reference counted</td></tr>
+<tr><td>Use for</td><td>data: points, records, configurations, messages</td><td>identity: graph nodes, caches, connections</td></tr>
+</tbody>
+</table>
+<p>A class object is freed when the last reference to it goes away (reference
+counting). There is no garbage collector. Notice that <code>let acc</code> doesn't stop
+<code>acc.deposit</code> from changing the balance: <code>let</code> only means that <code>acc</code> will always refer
+to the same object.</p>
+<p>A class field can refer to another object of the same class, which makes linked
+structures easy:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">class</span> <span class="ty">Node</span> {
+    value: <span class="ty">Int</span>
+    next: <span class="ty">Node</span>?
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> last = <span class="ty">Node</span>(<span class="num">3</span>, <span class="lit">nil</span>)
+    <span class="kw">let</span> first = <span class="ty">Node</span>(<span class="num">1</span>, <span class="ty">Node</span>(<span class="num">2</span>, last))
+    <span class="kw">var</span> cur: <span class="ty">Node</span>? = first
+    <span class="kw">while</span> <span class="kw">let</span> n = cur {
+        print(n.value)
+        cur = n.next
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=Y2xhc3MgTm9kZSB7CiAgICB2YWx1ZTogSW50CiAgICBuZXh0OiBOb2RlPwp9CgpmdW4gbWFpbigpIHsKICAgIGxldCBsYXN0ID0gTm9kZSgzLCBuaWwpCiAgICBsZXQgZmlyc3QgPSBOb2RlKDEsIE5vZGUoMiwgbGFzdCkpCiAgICB2YXIgY3VyOiBOb2RlPyA9IGZpcnN0CiAgICB3aGlsZSBsZXQgbiA9IGN1ciB7CiAgICAgICAgcHJpbnQobi52YWx1ZSkKICAgICAgICBjdXIgPSBuLm5leHQKICAgIH0KfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">1
+2
+3</code></pre>
+<p><strong>Default to <code>struct</code>.</strong> Reach for <code>class</code> only when shared identity is what you really
+need. Value types are easier to reason about, safe to send to other threads, and usually
+faster. <a href="07-ownership.html">Chapter 7</a> covers how classes
+are freed and how to avoid reference cycles with <code>weak</code>.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A <code>struct</code> groups named fields. It gets a constructor (<code>Point(1.0, 2.0)</code>,
+<code>Config(retries=5)</code>), <code>==</code>, and printing for free. Fields may have defaults.</li>
+<li>Methods use <code>self.field</code>. A <code>mutating fun</code> may modify <code>self</code> and can only be called on
+a <code>var</code>; a <code>static fun</code> belongs to the type.</li>
+<li>Structs are values: assignment copies them.</li>
+<li>An <code>enum</code> is one of several variants, which may carry data. <code>when</code> takes them apart
+and must be exhaustive. Enums may be recursive.</li>
+<li>There is no <code>null</code>. <code>T?</code> is either <code>some(x)</code> or <code>nil</code> and must be checked with
+<code>if let</code>, <code>??</code>, <code>?.</code>, <code>when</code>, or <code>?</code> before use.</li>
+<li>Tuples group values by position: <code>(1, &quot;a&quot;)</code>, <code>t.0</code>, <code>let (a, b) = t</code>.</li>
+<li>A <code>class</code> is shared by reference and reference counted. Prefer structs unless you need
+shared identity.</li>
+</ul>
+<p>For the precise rules, see <a href="../docs/reference/03-types.html">The type system</a> in the
+language reference, and the API docs for <a href="../api/type.Option.html"><code>Option</code></a>.</p>
+<p>Next: <a href="05-collections.html">Collections</a>.</p>
+<nav class="pager">
+<a class="prev" href="03-functions.html">← Functions</a>
+<a class="next" href="05-collections.html">Collections →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#structs">Structs</a></li>
+<li class="h3"><a href="#methods">Methods</a></li>
+<li class="h3"><a href="#structs-are-values">Structs are values</a></li>
+<li class="h2"><a href="#enums">Enums</a></li>
+<li class="h3"><a href="#variants-with-data">Variants with data</a></li>
+<li class="h3"><a href="#exhaustiveness">Exhaustiveness</a></li>
+<li class="h3"><a href="#recursive-enums">Recursive enums</a></li>
+<li class="h2"><a href="#optionals">Optionals</a></li>
+<li class="h3"><a href="#if-let">if let</a></li>
+<li class="h3"><a href="#-a-default-value">??: a default value</a></li>
+<li class="h3"><a href="#-optional-chaining">?.: optional chaining</a></li>
+<li class="h3"><a href="#when">when</a></li>
+<li class="h3"><a href="#-return-early">?: return early</a></li>
+<li class="h3"><a href="#other-methods">Other methods</a></li>
+<li class="h2"><a href="#tuples">Tuples</a></li>
+<li class="h2"><a href="#classes">Classes</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

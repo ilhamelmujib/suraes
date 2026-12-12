@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.args - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a class="current" href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.args</code></h1>
+<div class="doc">
+<p>Command-line arguments, declared as a struct.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.args
+
+<span class="com">/// Trains a small model.</span>
+<span class="attr">@derive</span>(<span class="ty">Args</span>)
+<span class="kw">struct</span> <span class="ty">Opts</span> {
+    <span class="com">/// The training data (CSV).</span>
+    data: <span class="ty">String</span>
+    <span class="com">/// Number of passes over the data.</span>
+    epochs: <span class="ty">Int</span> = <span class="num">10</span>
+    <span class="com">/// The learning rate.</span>
+    lr: <span class="ty">Double</span>?
+    <span class="com">/// Print the loss after every epoch.</span>
+    verbose: <span class="ty">Bool</span> = <span class="lit">false</span>
+    <span class="com">/// More input files.</span>
+    files: [<span class="ty">String</span>] = []
+}
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> opts = <span class="ty">Opts</span>.parseArgs()
+    print(opts.data, opts.epochs, opts.lr, opts.verbose, opts.files)
+}</code></pre>
+<p><code>@derive(Args)</code> gives the struct <code>parse_args()</code>, <code>from_args(argv)</code>, and
+<code>usage()</code>. Every field is an option named after it, with <code>_</code> written as <code>-</code>
+(<code>--data file.csv</code> or <code>--data=file.csv</code>):</p>
+<ul>
+<li>a field without a default value, and not optional, is a required option;</li>
+<li>a <code>Bool</code> field is a switch (<code>--verbose</code>), <code>false</code> unless given;</li>
+<li>a <code>[String]</code> field receives the positional arguments (at most one such field);</li>
+<li>other fields are optional and keep their default value, or <code>none</code>.</li>
+</ul>
+<p><code>--help</code> (or <code>-h</code>) prints the usage, built from the doc comments; <code>--</code> ends the
+options. Fields may be numbers, <code>Bool</code>, <code>Char</code>, <code>String</code>, or optionals of them.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Spec"><code>Spec</code></a></td><td>One option, as <code>@derive(Args)</code> describes it.</td></tr>
+<tr><td><a href="#struct.Parsed"><code>Parsed</code></a></td><td>A scanned command line.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.argv"><code>argv</code></a></td><td>The program's arguments, without the program name.</td></tr>
+<tr><td><a href="#fn.wants_help"><code>wants_help</code></a></td><td>Whether <code>-h</code> or <code>--help</code> comes before any <code>--</code>.</td></tr>
+<tr><td><a href="#fn.scan"><code>scan</code></a></td><td>Sorts <code>argv</code> into option values, switches, and positional arguments.</td></tr>
+<tr><td><a href="#fn.to_int"><code>to_int</code></a></td><td>The value of <code>flag</code> as an <code>Int</code>.</td></tr>
+<tr><td><a href="#fn.to_float"><code>to_float</code></a></td><td>The value of <code>flag</code> as a <code>Double</code>.</td></tr>
+<tr><td><a href="#fn.to_bool"><code>to_bool</code></a></td><td>The value of <code>flag</code> as a <code>Bool</code>: <code>true</code> or <code>false</code>.</td></tr>
+<tr><td><a href="#fn.to_char"><code>to_char</code></a></td><td>The value of <code>flag</code> as a <code>Char</code>: exactly one character.</td></tr>
+<tr><td><a href="#fn.usage"><code>usage</code></a></td><td>The usage text: <code>about</code>, the command line, and one line per option.</td></tr>
+<tr><td><a href="#fn.help"><code>help</code></a></td><td>Prints <code>usage</code> and exits with code 0 (for <code>--help</code>).</td></tr>
+<tr><td><a href="#fn.fail"><code>fail</code></a></td><td>Prints the error <code>e</code> and <code>usage</code>, and exits with code 2.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Spec">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Spec</span></code><a class="anchor" href="#struct.Spec" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>One option, as <code>@derive(Args)</code> describes it.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Spec.name"><code>name: <span class="ty">String</span></code></dt>
+<dd><p>The field name.</p>
+</dd>
+<dt id="Spec.flag"><code>flag: <span class="ty">String</span></code></dt>
+<dd><p>The option as written: <code>--learning-rate</code>.</p>
+</dd>
+<dt id="Spec.kind"><code>kind: <span class="ty">String</span></code></dt>
+<dd><p><code>value</code> (takes a value), <code>switch</code> (a <code>Bool</code>), or <code>list</code> (the positional arguments).</p>
+</dd>
+<dt id="Spec.ty"><code>ty: <span class="ty">String</span></code></dt>
+<dd><p>The type name shown in the usage.</p>
+</dd>
+<dt id="Spec.required"><code>required: <span class="ty">Bool</span></code></dt>
+<dd><p>Whether the option must be given.</p>
+</dd>
+<dt id="Spec.doc"><code>doc: <span class="ty">String</span></code></dt>
+<dd><p>The doc comment of the field.</p>
+</dd>
+<dt id="Spec.default"><code>default: <span class="ty">String</span></code></dt>
+<dd><p>The default value as written in the source, if any.</p>
+</dd>
+</dl>
+</section>
+<section class="item" id="struct.Parsed">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Parsed</span></code><a class="anchor" href="#struct.Parsed" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A scanned command line.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Parsed.values"><code>values: [<span class="ty">String</span>: <span class="ty">String</span>] = [:]</code></dt>
+<dd><p>The values of the <code>value</code> options given, by field name.</p>
+</dd>
+<dt id="Parsed.switches"><code>switches: <span class="ty">Set</span>[<span class="ty">String</span>] = <span class="ty">Set</span>([])</code></dt>
+<dd><p>The switches given, by field name.</p>
+</dd>
+<dt id="Parsed.rest"><code>rest: [<span class="ty">String</span>] = []</code></dt>
+<dd><p>The positional arguments.</p>
+</dd>
+</dl>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.argv">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">argv</span>() -&gt; [<span class="ty">String</span>]</code><a class="anchor" href="#fn.argv" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The program's arguments, without the program name.</p>
+</div>
+</section>
+<section class="item" id="fn.wants_help">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">wants_help</span>(argv: [<span class="ty">String</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.wants_help" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>-h</code> or <code>--help</code> comes before any <code>--</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.scan">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">scan</span>(argv: [<span class="ty">String</span>], specs: [<span class="ty">Spec</span>]) -&gt; <span class="ty">Result</span>[<span class="ty">Parsed</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.scan" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sorts <code>argv</code> into option values, switches, and positional arguments.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>an error for an unknown option, an option without its value, a value for a switch, a positional argument when no field takes them, or a missing required option.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.to_int">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">to_int</span>(v: <span class="ty">String</span>, flag: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.to_int" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The value of <code>flag</code> as an <code>Int</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.to_float">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">to_float</span>(v: <span class="ty">String</span>, flag: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Double</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.to_float" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The value of <code>flag</code> as a <code>Double</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.to_bool">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">to_bool</span>(v: <span class="ty">String</span>, flag: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Bool</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.to_bool" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The value of <code>flag</code> as a <code>Bool</code>: <code>true</code> or <code>false</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.to_char">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">to_char</span>(v: <span class="ty">String</span>, flag: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Char</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.to_char" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The value of <code>flag</code> as a <code>Char</code>: exactly one character.</p>
+</div>
+</section>
+<section class="item" id="fn.usage">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">usage</span>(about: <span class="ty">String</span>, specs: [<span class="ty">Spec</span>]) -&gt; <span class="ty">String</span></code><a class="anchor" href="#fn.usage" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The usage text: <code>about</code>, the command line, and one line per option.</p>
+</div>
+</section>
+<section class="item" id="fn.help">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">help</span>(usage: <span class="ty">String</span>) -&gt; <span class="ty">Never</span></code><a class="anchor" href="#fn.help" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Prints <code>usage</code> and exits with code 0 (for <code>--help</code>).</p>
+</div>
+</section>
+<section class="item" id="fn.fail">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">fail</span>(e: <span class="ty">Error</span>, usage: <span class="ty">String</span>) -&gt; <span class="ty">Never</span></code><a class="anchor" href="#fn.fail" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Prints the error <code>e</code> and <code>usage</code>, and exits with code 2.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

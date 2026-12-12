@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Ownership and memory - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a class="current" href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="7-ownership-and-memory">7. Ownership and memory</h1>
+<p>Every language has to answer one question: when is a piece of memory no longer needed?
+Python and Go answer it with a garbage collector, which is convenient but uses extra
+memory and pauses the program now and then. C leaves it to you, which is fast but easy to
+get wrong. Rust answers it with ownership and borrowing, which is fast and safe, but asks
+you to write lifetime annotations and to argue with the borrow checker.</p>
+<p>suraes takes a fourth path, <em>mutable value semantics</em>, an approach from programming-language
+research.
+It rests on one rule:</p>
+<blockquote>
+<p>Every variable owns its value, and references cannot be stored.</p>
+</blockquote>
+<p>From that rule you get memory safety and deterministic freeing without a garbage
+collector, and you never write a lifetime. This chapter shows what the rule means in
+everyday code: what assignment does, how functions receive their arguments, when to
+reach for a <code>class</code>, and how memory is released.</p>
+<h2 id="values-behave-like-numbers">Values behave like numbers</h2>
+<p>When you assign an <code>Int</code> to another variable and then change the copy, the original
+stays the same. Nobody finds that surprising. In suraes, <em>every</em> type except <code>class</code>
+works this way: strings, lists, maps, sets, structs, enums, and tensors.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Point</span> {
+    x: <span class="ty">Int</span>
+    y: <span class="ty">Int</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> a = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]
+    <span class="kw">var</span> b = a           <span class="com">// b is a copy of a</span>
+    b.append(<span class="num">4</span>)
+    print(a)
+    print(b)
+
+    <span class="kw">var</span> p = <span class="ty">Point</span>(<span class="num">1</span>, <span class="num">2</span>)
+    <span class="kw">var</span> q = p           <span class="com">// also a copy</span>
+    q.x = <span class="num">10</span>
+    print(p, q)
+
+    <span class="kw">var</span> m = [<span class="str">&quot;x&quot;</span>: <span class="num">1</span>]
+    <span class="kw">var</span> n = m
+    n[<span class="str">&quot;y&quot;</span>] = <span class="num">2</span>
+    print(m, n)
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFBvaW50IHsKICAgIHg6IEludAogICAgeTogSW50Cn0KCmZ1biBtYWluKCkgewogICAgdmFyIGEgPSBbMSwgMiwgM10KICAgIHZhciBiID0gYSAgICAgICAgICAgLy8gYiBpcyBhIGNvcHkgb2YgYQogICAgYi5hcHBlbmQoNCkKICAgIHByaW50KGEpCiAgICBwcmludChiKQoKICAgIHZhciBwID0gUG9pbnQoMSwgMikKICAgIHZhciBxID0gcCAgICAgICAgICAgLy8gYWxzbyBhIGNvcHkKICAgIHEueCA9IDEwCiAgICBwcmludChwLCBxKQoKICAgIHZhciBtID0gWyJ4IjogMV0KICAgIHZhciBuID0gbQogICAgblsieSJdID0gMgogICAgcHJpbnQobSwgbikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1, 2, 3]
+[1, 2, 3, 4]
+Point(x: 1, y: 2) Point(x: 10, y: 2)
+{&quot;x&quot;: 1} {&quot;x&quot;: 1, &quot;y&quot;: 2}</code></pre>
+<p>In Python, <code>b = a</code> makes both names point to the <em>same</em> list, so <code>b.append(4)</code> changes
+<code>a</code> too. That kind of &quot;spooky action at a distance&quot; is a classic source of bugs: a
+function modifies a list it was given, and some unrelated part of the program sees the
+change. In suraes it can't happen. If you can see a variable, you can see everything
+that can change it.</p>
+<h3 id="why-copying-is-cheap">Why copying is cheap</h3>
+<p>&quot;Behaves like a copy&quot; doesn't mean &quot;is copied&quot;. The compiler uses a few techniques to
+avoid real copies:</p>
+<ul>
+<li><strong>Copy-on-write.</strong> Strings, lists, maps, sets, and tensors keep their data in a shared
+buffer. <code>var b = a</code> only shares the buffer. The data is copied the first time one of
+them is <em>modified</em> while the buffer is still shared. Above, <code>b.append(4)</code> made the copy;
+if <code>b</code> had never been changed, no copy would ever have happened.</li>
+<li><strong>Move on last use.</strong> If a variable is not used again after it's passed or assigned,
+the value is moved instead of copied.</li>
+<li><strong>Borrowed parameters.</strong> Ordinary function parameters are borrowed, as the next
+section shows, so passing even a huge list to a function costs nothing.</li>
+</ul>
+<p>So you get the simple mental model of copies and, most of the time, the performance of
+references.</p>
+<h2 id="borrowed-parameters">Borrowed parameters</h2>
+<p>By default, a function parameter is <em>borrowed</em>: the function can read it, but not change
+it, and nothing is copied.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">normalized</span>(xs: [<span class="ty">Double</span>]) -&gt; [<span class="ty">Double</span>] {
+    <span class="kw">let</span> m = xs.max() ?? <span class="num">1.0</span>
+    [x / m <span class="kw">for</span> x <span class="kw">in</span> xs]
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> data = [<span class="num">2.0</span>, <span class="num">4.0</span>, <span class="num">8.0</span>]
+    print(normalized(data))
+    print(data)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG5vcm1hbGl6ZWQoeHM6IFtEb3VibGVdKSAtPiBbRG91YmxlXSB7CiAgICBsZXQgbSA9IHhzLm1heCgpID8_IDEuMAogICAgW3ggLyBtIGZvciB4IGluIHhzXQp9CgpmdW4gbWFpbigpIHsKICAgIGxldCBkYXRhID0gWzIuMCwgNC4wLCA4LjBdCiAgICBwcmludChub3JtYWxpemVkKGRhdGEpKQogICAgcHJpbnQoZGF0YSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[0.25, 0.5, 1.0]
+[2.0, 4.0, 8.0]</code></pre>
+<p>Trying to modify a borrowed parameter is a compile error:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">addOne</span>(xs: [<span class="ty">Int</span>]) {
+    xs.append(<span class="num">1</span>)
+}</code></pre>
+<pre class="code"><code class="language-text">error: method `append` mutates its receiver: `xs` is declared with `let`; use `var` to make it mutable
+ --&gt; add.sur:2:5
+  |
+2 |     xs.append(1)
+  |     ^</code></pre>
+<p>A borrowed parameter behaves like a <code>let</code> variable. This is the default because it's
+what most functions need, and because it makes the call site honest: <code>normalized(data)</code>
+can't change <code>data</code>, and you know it without reading the function.</p>
+<h2 id="inout-changing-the-callers-variable"><code>inout</code>: changing the caller's variable</h2>
+<p>When a function really should change a variable that belongs to its caller, declare the
+parameter <code>inout</code>, and write <code>&amp;</code> in front of the argument:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">addBias</span>(<span class="kw">inout</span> xs: [<span class="ty">Double</span>], b: <span class="ty">Double</span>) {
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;xs.count {
+        xs[i] += b
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> data = [<span class="num">1.0</span>, <span class="num">2.0</span>, <span class="num">3.0</span>]
+    addBias(&amp;data, <span class="num">0.5</span>)
+    print(data)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGFkZEJpYXMoaW5vdXQgeHM6IFtEb3VibGVdLCBiOiBEb3VibGUpIHsKICAgIGZvciBpIGluIDAuLjx4cy5jb3VudCB7CiAgICAgICAgeHNbaV0gKz0gYgogICAgfQp9CgpmdW4gbWFpbigpIHsKICAgIHZhciBkYXRhID0gWzEuMCwgMi4wLCAzLjBdCiAgICBhZGRCaWFzKCZkYXRhLCAwLjUpCiAgICBwcmludChkYXRhKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1.5, 2.5, 3.5]</code></pre>
+<p>The <code>&amp;</code> is required. Forget it (<code>addBias(data, 0.5)</code>), and the compiler tells you:</p>
+<pre class="code"><code class="language-text">error: parameter `xs` is `inout`
+ --&gt; bias.sur:9:13
+  |
+9 |     addBias(data, 0.5)
+  |             ^
+  = write `&amp;` before the argument, to make it visible that its value may change</code></pre>
+<p>So a reader can spot every place where a variable may change just by looking for <code>&amp;</code>.
+Only a <code>var</code> (or a field or element of a <code>var</code>) can be passed with <code>&amp;</code>; passing a <code>let</code>
+variable is an error.</p>
+<p>This looks like <code>&amp;mut</code> in Rust, but the <code>&amp;</code> here is not a pointer you can keep. It lasts
+exactly as long as the call. Go programmers can think of it as passing a pointer that
+the function is not allowed to save anywhere.</p>
+<p>You have already used <code>inout</code> without noticing: a <code>mutating fun</code> method receives <code>self</code> as
+<code>inout</code>, which is why <code>p.scale(2.0)</code> only works when <code>p</code> is a <code>var</code> (see
+<a href="04-data-types.html">chapter 4</a>).</p>
+<h2 id="take-keeping-the-value"><code>take</code>: keeping the value</h2>
+<p>Sometimes a function needs to <em>keep</em> what it's given, for example to store it in a
+struct. A borrowed parameter can't be stored, so the function declares it <code>take</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Inbox</span> {
+    messages: [<span class="ty">String</span>] = []
+
+    <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">add</span>(<span class="kw">take</span> msg: <span class="ty">String</span>) {
+        messages.append(msg)
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">shout</span>(<span class="kw">take</span> s: <span class="ty">String</span>) -&gt; <span class="ty">String</span> {
+    s += <span class="str">&quot;!&quot;</span>
+    s
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> inbox = <span class="ty">Inbox</span>()
+    <span class="kw">let</span> greeting = <span class="str">&quot;hello&quot;</span>
+    inbox.add(greeting)
+    print(greeting, inbox.messages)
+    print(shout(greeting), greeting)
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IEluYm94IHsKICAgIG1lc3NhZ2VzOiBbU3RyaW5nXSA9IFtdCgogICAgbXV0YXRpbmcgZnVuIGFkZCh0YWtlIG1zZzogU3RyaW5nKSB7CiAgICAgICAgbWVzc2FnZXMuYXBwZW5kKG1zZykKICAgIH0KfQoKZnVuIHNob3V0KHRha2UgczogU3RyaW5nKSAtPiBTdHJpbmcgewogICAgcyArPSAiISIKICAgIHMKfQoKZnVuIG1haW4oKSB7CiAgICB2YXIgaW5ib3ggPSBJbmJveCgpCiAgICBsZXQgZ3JlZXRpbmcgPSAiaGVsbG8iCiAgICBpbmJveC5hZGQoZ3JlZXRpbmcpCiAgICBwcmludChncmVldGluZywgaW5ib3gubWVzc2FnZXMpCiAgICBwcmludChzaG91dChncmVldGluZyksIGdyZWV0aW5nKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">hello [&quot;hello&quot;]
+hello! hello</code></pre>
+<p>A <code>take</code> parameter is the function's own value: it can store it, return it, or change
+it, as <code>shout</code> does. The caller is never affected. If the caller doesn't use its
+variable again, the value is moved; otherwise it's copied (cheaply, through
+copy-on-write). That is why <code>greeting</code> can still be used after <code>inbox.add(greeting)</code>.</p>
+<p>There are no &quot;value moved&quot; errors in suraes. Rust programmers will know the message
+<code>borrow of moved value</code>; here the compiler simply copies when you keep using a variable.</p>
+<p>Here are the three conventions side by side:</p>
+<table>
+<thead>
+<tr><th>Declaration</th><th>Call</th><th>The function may…</th><th>The caller sees changes?</th></tr>
+</thead>
+<tbody>
+<tr><td><code>fun f(x: T)</code></td><td><code>f(x)</code></td><td>read <code>x</code></td><td>no changes possible</td></tr>
+<tr><td><code>fun f(inout x: T)</code></td><td><code>f(&amp;x)</code></td><td>read and change <code>x</code></td><td>yes</td></tr>
+<tr><td><code>fun f(take x: T)</code></td><td><code>f(x)</code></td><td>read, change, store, or return <code>x</code></td><td>no</td></tr>
+</tbody>
+</table>
+<p>Choose the first one unless you need one of the others. The standard library follows
+the same rule: <code>List.append</code> is declared <code>mutating fun append(take x: T)</code>, because the list keeps
+the element.</p>
+<h2 id="closures">Closures</h2>
+<p>A closure that's passed straight to a function and only called there is
+<em>non-escaping</em>. It borrows the variables it uses and may even change them:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> total = <span class="num">0</span>
+    [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>].forEach { x -&gt; total += x }
+    print(total)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgdG90YWwgPSAwCiAgICBbMSwgMiwgM10uZm9yRWFjaCB7IHggLT4gdG90YWwgKz0geCB9CiAgICBwcmludCh0b3RhbCkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">6</code></pre>
+<p>A closure that is stored in a variable, a field, or a list, or returned from a
+function, is <em>escaping</em>. It copies the variables it uses when it's created:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> step = <span class="num">10</span>
+    <span class="kw">let</span> addStep = { x: <span class="ty">Int</span> -&gt; x + step }
+    step = <span class="num">1000</span>
+    print(addStep(<span class="num">1</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgc3RlcCA9IDEwCiAgICBsZXQgYWRkU3RlcCA9IHsgeDogSW50IC0-IHggKyBzdGVwIH0KICAgIHN0ZXAgPSAxMDAwCiAgICBwcmludChhZGRTdGVwKDEpKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">11</code></pre>
+<p>The closure captured <code>step</code> when its value was 10. Changing <code>step</code> afterwards doesn't
+affect it. For the same reason, an escaping closure can't change an outer variable,
+because it would only change its own copy:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> count = <span class="num">0</span>
+    <span class="kw">let</span> inc = { count += <span class="num">1</span> }
+    inc()
+    print(count)
+}</code></pre>
+<pre class="code"><code class="language-text">error: this closure is stored or returned, so it cannot mutate `count` from outside
+ --&gt; counter.sur:3:17
+  |
+3 |     let inc = { count += 1 }
+  |                 ^
+  = an escaping closure copies `count` when it is created (spec 04 §4.6); for shared mutable state, use a class or a Mutex</code></pre>
+<p>Function parameters follow the conventions you already know. A parameter
+<code>f: (Int) -&gt; Int</code> is borrowed, so the function may call it but not store it. To store
+it, declare it <code>take</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Button</span> {
+    label: <span class="ty">String</span>
+    onClick: (<span class="ty">Int</span>) -&gt; <span class="ty">Int</span>
+}
+
+<span class="kw">fun</span> <span class="fn">makeButton</span>(label: <span class="ty">String</span>, <span class="kw">take</span> f: (<span class="ty">Int</span>) -&gt; <span class="ty">Int</span>) -&gt; <span class="ty">Button</span> = <span class="ty">Button</span>(label, f)
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> b = makeButton(<span class="str">&quot;add&quot;</span>) { it + <span class="num">1</span> }
+    print(b.label, b.onClick(<span class="num">41</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IEJ1dHRvbiB7CiAgICBsYWJlbDogU3RyaW5nCiAgICBvbkNsaWNrOiAoSW50KSAtPiBJbnQKfQoKZnVuIG1ha2VCdXR0b24obGFiZWw6IFN0cmluZywgdGFrZSBmOiAoSW50KSAtPiBJbnQpIC0-IEJ1dHRvbiA9IEJ1dHRvbihsYWJlbCwgZikKCmZ1biBtYWluKCkgewogICAgbGV0IGIgPSBtYWtlQnV0dG9uKCJhZGQiKSB7IGl0ICsgMSB9CiAgICBwcmludChiLmxhYmVsLCBiLm9uQ2xpY2soNDEpKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">add 42</code></pre>
+<h2 id="classes-when-you-need-sharing">Classes: when you need sharing</h2>
+<p>Sometimes sharing is exactly what you want: a node in a graph that several other nodes
+point to, a cache used from many places, a connection. For that, suraes has <code>class</code>.
+A class is the one <em>reference type</em>: assigning it copies the reference, not the object.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">class</span> <span class="ty">Counter</span> {
+    n: <span class="ty">Int</span> = <span class="num">0</span>
+
+    <span class="kw">fun</span> <span class="fn">inc</span>() {
+        n += <span class="num">1</span>
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = <span class="ty">Counter</span>()
+    <span class="kw">let</span> b = a           <span class="com">// b and a are the same object</span>
+    b.inc()
+    b.inc()
+    print(a.n)
+}</code></pre>
+<p class="run"><a href="../play/#code=Y2xhc3MgQ291bnRlciB7CiAgICBuOiBJbnQgPSAwCgogICAgZnVuIGluYygpIHsKICAgICAgICBuICs9IDEKICAgIH0KfQoKZnVuIG1haW4oKSB7CiAgICBsZXQgYSA9IENvdW50ZXIoKQogICAgbGV0IGIgPSBhICAgICAgICAgICAvLyBiIGFuZCBhIGFyZSB0aGUgc2FtZSBvYmplY3QKICAgIGIuaW5jKCkKICAgIGIuaW5jKCkKICAgIHByaW50KGEubikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">2</code></pre>
+<p>Methods of a class may change fields without <code>mutating fun</code>, and a <code>let</code> variable holding a
+class can still have its fields changed: <code>let</code> fixes <em>which object</em> the variable refers
+to, not the object's contents. This is how classes work in Python and Java.</p>
+<p>Two objects that refer to each other form a cycle. Break cycles by making the &quot;back&quot;
+pointer <code>weak</code>, as in this tree where children point to their parent:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">class</span> <span class="ty">Node</span> {
+    name: <span class="ty">String</span>
+    children: [<span class="ty">Node</span>] = []
+    parent: weak <span class="ty">Node</span>? = <span class="lit">nil</span>
+
+    <span class="kw">fun</span> <span class="fn">add</span>(child: <span class="ty">Node</span>) {
+        child.parent = <span class="kw">self</span>
+        children.append(child)
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> root = <span class="ty">Node</span>(<span class="str">&quot;root&quot;</span>)
+    <span class="kw">let</span> leaf = <span class="ty">Node</span>(<span class="str">&quot;leaf&quot;</span>)
+    root.add(leaf)
+    print(root.children.count)
+    <span class="kw">if</span> <span class="kw">let</span> p = leaf.parent {
+        print(<span class="str">&quot;parent of leaf: {p.name}&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=Y2xhc3MgTm9kZSB7CiAgICBuYW1lOiBTdHJpbmcKICAgIGNoaWxkcmVuOiBbTm9kZV0gPSBbXQogICAgcGFyZW50OiB3ZWFrIE5vZGU_ID0gbmlsCgogICAgZnVuIGFkZChjaGlsZDogTm9kZSkgewogICAgICAgIGNoaWxkLnBhcmVudCA9IHNlbGYKICAgICAgICBjaGlsZHJlbi5hcHBlbmQoY2hpbGQpCiAgICB9Cn0KCmZ1biBtYWluKCkgewogICAgbGV0IHJvb3QgPSBOb2RlKCJyb290IikKICAgIGxldCBsZWFmID0gTm9kZSgibGVhZiIpCiAgICByb290LmFkZChsZWFmKQogICAgcHJpbnQocm9vdC5jaGlsZHJlbi5jb3VudCkKICAgIGlmIGxldCBwID0gbGVhZi5wYXJlbnQgewogICAgICAgIHByaW50KCJwYXJlbnQgb2YgbGVhZjoge3AubmFtZX0iKQogICAgfQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">1
+parent of leaf: root</code></pre>
+<p>A weak reference doesn't keep its object alive. Once the last ordinary reference is
+gone, the object is freed and the weak field reads <code>nil</code>.</p>
+<p>A class object is freed when its last reference goes away. A class that implements the
+<code>Drop</code> protocol gets a say in that moment: its <code>drop()</code> method runs first, which is the
+place to close a file or release some other resource:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">class</span> <span class="ty">Connection</span>: <span class="ty">Drop</span> {
+    name: <span class="ty">String</span>
+    <span class="kw">fun</span> <span class="fn">drop</span>() {
+        print(<span class="str">&quot;closing {name}&quot;</span>)
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = <span class="ty">Connection</span>(<span class="str">&quot;db&quot;</span>)
+    <span class="kw">if</span> <span class="lit">true</span> {
+        <span class="kw">let</span> b = a                  <span class="com">// a second reference to the same object</span>
+        print(<span class="str">&quot;using {b.name}&quot;</span>)
+    }                              <span class="com">// b is gone, but a still refers to the object</span>
+    print(<span class="str">&quot;still open&quot;</span>)
+}                                  <span class="com">// the last reference: drop() runs</span></code></pre>
+<p class="run"><a href="../play/#code=Y2xhc3MgQ29ubmVjdGlvbjogRHJvcCB7CiAgICBuYW1lOiBTdHJpbmcKICAgIGZ1biBkcm9wKCkgewogICAgICAgIHByaW50KCJjbG9zaW5nIHtuYW1lfSIpCiAgICB9Cn0KCmZ1biBtYWluKCkgewogICAgbGV0IGEgPSBDb25uZWN0aW9uKCJkYiIpCiAgICBpZiB0cnVlIHsKICAgICAgICBsZXQgYiA9IGEgICAgICAgICAgICAgICAgICAvLyBhIHNlY29uZCByZWZlcmVuY2UgdG8gdGhlIHNhbWUgb2JqZWN0CiAgICAgICAgcHJpbnQoInVzaW5nIHtiLm5hbWV9IikKICAgIH0gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAvLyBiIGlzIGdvbmUsIGJ1dCBhIHN0aWxsIHJlZmVycyB0byB0aGUgb2JqZWN0CiAgICBwcmludCgic3RpbGwgb3BlbiIpCn0gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgLy8gdGhlIGxhc3QgcmVmZXJlbmNlOiBkcm9wKCkgcnVucw">Run in the playground</a></p>
+<pre class="code"><code class="language-text">using db
+still open
+closing db</code></pre>
+<p>Only classes can implement <code>Drop</code>. A struct is a value that may be copied many times,
+so it has no single &quot;last owner&quot;; use <code>defer</code> to clean up after one.</p>
+<p>Use classes sparingly. <strong>The default is <code>struct</code>.</strong> A class brings back the aliasing that
+value semantics removes, and the compiler can check less about it, as the next section
+shows.</p>
+<h2 id="the-law-of-exclusivity">The law of exclusivity</h2>
+<p>Value semantics would be undermined if one value could be changed through two names at
+the same time. So suraes enforces the <em>law of exclusivity</em>: while a variable is being
+accessed with <code>&amp;</code>, no other access to the same variable may happen.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">swap</span>(<span class="kw">inout</span> a: <span class="ty">Int</span>, <span class="kw">inout</span> b: <span class="ty">Int</span>) {
+    <span class="kw">let</span> t = a
+    a = b
+    b = t
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> x = <span class="num">1</span>
+    swap(&amp;x, &amp;x)
+}</code></pre>
+<pre class="code"><code class="language-text">error: `x` is accessed inout twice at the same time
+ --&gt; swap.sur:9:15
+  |
+9 |     swap(&amp;x, &amp;x)
+  |               ^
+  = law of exclusivity (spec 04 §4.4): while one `&amp;` access is in progress, there must be no other `&amp;` access to the same place</code></pre>
+<p>Mixing an <code>&amp;</code> access with a plain read is fine: the read happens first, or is copied.
+Both of these are correct and do what you'd expect:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">addBias</span>(<span class="kw">inout</span> xs: [<span class="ty">Double</span>], b: <span class="ty">Double</span>) {
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;xs.count {
+        xs[i] += b
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> xs = [<span class="num">1.0</span>, <span class="num">2.0</span>]
+    addBias(&amp;xs, xs[<span class="num">0</span>])    <span class="com">// xs[0] is read before the inout access starts</span>
+    print(xs)
+
+    <span class="kw">var</span> ys = [<span class="num">1</span>, <span class="num">2</span>]
+    ys.addAll(ys)           <span class="com">// the argument is copied, because ys itself is changing</span>
+    print(ys)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGFkZEJpYXMoaW5vdXQgeHM6IFtEb3VibGVdLCBiOiBEb3VibGUpIHsKICAgIGZvciBpIGluIDAuLjx4cy5jb3VudCB7CiAgICAgICAgeHNbaV0gKz0gYgogICAgfQp9CgpmdW4gbWFpbigpIHsKICAgIHZhciB4cyA9IFsxLjAsIDIuMF0KICAgIGFkZEJpYXMoJnhzLCB4c1swXSkgICAgLy8geHNbMF0gaXMgcmVhZCBiZWZvcmUgdGhlIGlub3V0IGFjY2VzcyBzdGFydHMKICAgIHByaW50KHhzKQoKICAgIHZhciB5cyA9IFsxLCAyXQogICAgeXMuYWRkQWxsKHlzKSAgICAgICAgICAgLy8gdGhlIGFyZ3VtZW50IGlzIGNvcGllZCwgYmVjYXVzZSB5cyBpdHNlbGYgaXMgY2hhbmdpbmcKICAgIHByaW50KHlzKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[2.0, 3.0]
+[1, 2, 1, 2]</code></pre>
+<p>For local variables and structs, the check is done at compile time. With classes, two
+variables can hold the same object, and the compiler can't always know. So for class
+fields the check happens when the program runs:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">class</span> <span class="ty">Account</span> {
+    balance: <span class="ty">Int</span> = <span class="num">0</span>
+}
+
+<span class="kw">fun</span> <span class="fn">transfer</span>(<span class="kw">inout</span> from: <span class="ty">Int</span>, <span class="kw">inout</span> to: <span class="ty">Int</span>, amount: <span class="ty">Int</span>) {
+    from -= amount
+    to += amount
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = <span class="ty">Account</span>(<span class="num">100</span>)
+    <span class="kw">let</span> b = <span class="ty">Account</span>(<span class="num">0</span>)
+    transfer(&amp;a.balance, &amp;b.balance, <span class="num">30</span>)
+    print(a.balance, b.balance)
+
+    <span class="kw">let</span> c = a
+    transfer(&amp;a.balance, &amp;c.balance, <span class="num">10</span>)    <span class="com">// a and c are the same account</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=Y2xhc3MgQWNjb3VudCB7CiAgICBiYWxhbmNlOiBJbnQgPSAwCn0KCmZ1biB0cmFuc2Zlcihpbm91dCBmcm9tOiBJbnQsIGlub3V0IHRvOiBJbnQsIGFtb3VudDogSW50KSB7CiAgICBmcm9tIC09IGFtb3VudAogICAgdG8gKz0gYW1vdW50Cn0KCmZ1biBtYWluKCkgewogICAgbGV0IGEgPSBBY2NvdW50KDEwMCkKICAgIGxldCBiID0gQWNjb3VudCgwKQogICAgdHJhbnNmZXIoJmEuYmFsYW5jZSwgJmIuYmFsYW5jZSwgMzApCiAgICBwcmludChhLmJhbGFuY2UsIGIuYmFsYW5jZSkKCiAgICBsZXQgYyA9IGEKICAgIHRyYW5zZmVyKCZhLmJhbGFuY2UsICZjLmJhbGFuY2UsIDEwKSAgICAvLyBhIGFuZCBjIGFyZSB0aGUgc2FtZSBhY2NvdW50Cn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">70 30
+panic: overlapping inout access: `&amp;a.balance` and `&amp;c.balance` refer to the same place (law of exclusivity, spec 04 §4.4)
+ --&gt; account.sur:17:28</code></pre>
+<p>This is one more reason to prefer structs.</p>
+<h2 id="references-cannot-be-stored">References cannot be stored</h2>
+<p>The rule from the start of the chapter, &quot;references cannot be stored&quot;, is what makes
+lifetimes unnecessary. A borrow (<code>x: T</code> or <code>inout x: T</code>) lives only for the duration of
+a call. It can't be put in a field, returned, or captured by an escaping closure.
+There isn't even a type for it:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">View</span> {
+    data: &amp;[<span class="ty">Double</span>]
+}</code></pre>
+<pre class="code"><code class="language-text">error: suraes has no storable reference types
+ --&gt; view.sur:2:11
+  |
+2 |     data: &amp;[Double]
+  |           ^
+  = store a copy (cheap: copy-on-write), store the index, or use a class (spec 04 §4.5)</code></pre>
+<p>This is the price suraes pays. A few patterns that are natural in Rust or C++, like a
+struct holding a view into another struct, are written differently: store a copy (it
+shares the buffer, so it's cheap), store an index, or use a class. In return, there is
+not a single lifetime annotation in the whole language.</p>
+<h2 id="how-memory-is-freed">How memory is freed</h2>
+<p>There is no garbage collector. Because every value has exactly one owner, the compiler
+knows where each value stops being needed and inserts the code to free it there:</p>
+<ul>
+<li>A local variable's value is freed when the variable goes out of scope: at the end of
+its block, or at a <code>return</code>, <code>break</code>, <code>continue</code>, or <code>?</code> that leaves the block.</li>
+<li>Assigning a new value to a variable frees the old one.</li>
+<li>A class object is freed when the last variable, field, or element referring to it
+lets go (reference counting).</li>
+<li><code>return x</code> and the last expression of a block move the value out, so nothing is
+copied or freed.</li>
+</ul>
+<p>You never write <code>free</code>, and there are no pauses. This is the same idea as RAII in C++
+and drop in Rust.</p>
+<blockquote>
+<p><strong>Current status.</strong> The compiler frees lists, maps, sets, and class objects (and
+structs, tuples, and optionals that contain them) this way. Strings and enums are
+shared immutably and are not freed yet. A few references to class objects are not
+released yet either, for example objects captured by a closure that outlives its
+function; see
+<a href="../docs/reference/04-memory.html#47-classes-and-reference-counting">the reference</a>.</p>
+</blockquote>
+<h3 id="arena-blocks"><code>arena</code> blocks</h3>
+<p>Allocating and freeing many small objects one at a time is slow, and that is where
+garbage collectors are actually fast. suraes gives you the same speed with an <code>arena</code>
+block. Every allocation inside the block, including inside the functions it calls, is
+taken from one region of memory with a simple bump pointer, and the whole region is
+freed at once when the block ends:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">enum</span> <span class="ty">Tree</span> {
+    leaf
+    node(left: <span class="ty">Tree</span>, right: <span class="ty">Tree</span>)
+}
+
+<span class="kw">fun</span> <span class="fn">make</span>(depth: <span class="ty">Int</span>) -&gt; <span class="ty">Tree</span> {
+    <span class="kw">if</span> depth == <span class="num">0</span> { .leaf } <span class="kw">else</span> { .node(make(depth - <span class="num">1</span>), make(depth - <span class="num">1</span>)) }
+}
+
+<span class="kw">fun</span> <span class="fn">count</span>(t: <span class="ty">Tree</span>) -&gt; <span class="ty">Int</span> = <span class="kw">when</span> t {
+    .leaf -&gt; <span class="num">1</span>
+    .node(l, r) -&gt; <span class="num">1</span> + count(l) + count(r)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> total = <span class="num">0</span>
+    <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">10</span> {
+        total += <span class="kw">arena</span> {
+            count(make(<span class="num">16</span>))     <span class="com">// 131,071 nodes, all in the arena</span>
+        }                       <span class="com">// freed here, all at once</span>
+    }
+    print(total)
+
+    <span class="kw">let</span> small = <span class="kw">arena</span> { make(<span class="num">2</span>) }   <span class="com">// a value leaving the arena is copied out</span>
+    print(count(small))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZW51bSBUcmVlIHsKICAgIGxlYWYKICAgIG5vZGUobGVmdDogVHJlZSwgcmlnaHQ6IFRyZWUpCn0KCmZ1biBtYWtlKGRlcHRoOiBJbnQpIC0-IFRyZWUgewogICAgaWYgZGVwdGggPT0gMCB7IC5sZWFmIH0gZWxzZSB7IC5ub2RlKG1ha2UoZGVwdGggLSAxKSwgbWFrZShkZXB0aCAtIDEpKSB9Cn0KCmZ1biBjb3VudCh0OiBUcmVlKSAtPiBJbnQgPSB3aGVuIHQgewogICAgLmxlYWYgLT4gMQogICAgLm5vZGUobCwgcikgLT4gMSArIGNvdW50KGwpICsgY291bnQocikKfQoKZnVuIG1haW4oKSB7CiAgICB2YXIgdG90YWwgPSAwCiAgICBmb3IgXyBpbiAwLi48MTAgewogICAgICAgIHRvdGFsICs9IGFyZW5hIHsKICAgICAgICAgICAgY291bnQobWFrZSgxNikpICAgICAvLyAxMzEsMDcxIG5vZGVzLCBhbGwgaW4gdGhlIGFyZW5hCiAgICAgICAgfSAgICAgICAgICAgICAgICAgICAgICAgLy8gZnJlZWQgaGVyZSwgYWxsIGF0IG9uY2UKICAgIH0KICAgIHByaW50KHRvdGFsKQoKICAgIGxldCBzbWFsbCA9IGFyZW5hIHsgbWFrZSgyKSB9ICAgLy8gYSB2YWx1ZSBsZWF2aW5nIHRoZSBhcmVuYSBpcyBjb3BpZWQgb3V0CiAgICBwcmludChjb3VudChzbWFsbCkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">1310710
+7</code></pre>
+<p>The value of the block (here an <code>Int</code>, and then a small tree) is copied to the normal
+heap before the arena is freed, so it's safe to use afterwards. A <code>class</code> object can't
+leave an arena, because its identity can't be copied:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">class</span> <span class="ty">Cache</span> {
+    hits: <span class="ty">Int</span> = <span class="num">0</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> c = <span class="kw">arena</span> {
+        <span class="ty">Cache</span>()
+    }
+}</code></pre>
+<pre class="code"><code class="language-text">error: class object `Cache` cannot escape the `arena`
+ --&gt; cache.sur:7:14
+  |
+7 |         Cache()
+  |              ^
+  = arena memory is freed at the end of the block, and a class object's identity cannot be copied; return a plain value (struct, number, list) from this block</code></pre>
+<p>Use <code>arena</code> around hot code that builds a lot of temporary data: parsing a file,
+building a tree, one step of a simulation. You don't need it anywhere else.</p>
+<h3 id="defer"><code>defer</code></h3>
+<p>For cleanup that isn't memory, such as printing a closing line, restoring a setting, or
+deleting a temporary file, use <code>defer</code>. The deferred block runs when the enclosing scope
+ends, however it ends: normally, through <code>return</code> or <code>?</code>, or by a panic.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">risky</span>(xs: [<span class="ty">Int</span>]) -&gt; <span class="ty">Int</span> {
+    <span class="kw">defer</span> { print(<span class="str">&quot;risky: cleanup&quot;</span>) }
+    xs[<span class="num">10</span>]
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(<span class="str">&quot;start&quot;</span>)
+    print(risky([<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHJpc2t5KHhzOiBbSW50XSkgLT4gSW50IHsKICAgIGRlZmVyIHsgcHJpbnQoInJpc2t5OiBjbGVhbnVwIikgfQogICAgeHNbMTBdCn0KCmZ1biBtYWluKCkgewogICAgcHJpbnQoInN0YXJ0IikKICAgIHByaW50KHJpc2t5KFsxLCAyLCAzXSkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">start
+panic: index 10 out of bounds (length 3)
+ --&gt; defer.sur:3:7
+risky: cleanup</code></pre>
+<p>(The panic message goes to standard error, so your terminal may show the lines in a
+slightly different order.) <a href="06-errors.html">Chapter 6</a> shows more of <code>defer</code>. It replaces
+<code>try</code>/<code>finally</code> in Java and <code>with</code> in Python, and it works like <code>defer</code> in Go, except
+that it runs at the end of the <em>block</em>, not the function.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Every type except <code>class</code> has value semantics: assignment and argument passing behave
+like copies. Copy-on-write and moves make that cheap.</li>
+<li>Parameters are borrowed (read-only) by default. <code>inout</code> with <code>&amp;</code> lets a function change
+the caller's variable; <code>take</code> gives the function its own value to keep.</li>
+<li>Non-escaping closures borrow outer variables; escaping closures copy them. Store a
+function parameter only if it's declared <code>take</code>.</li>
+<li><code>class</code> is the one reference type. Use it only when you need shared identity, and
+break cycles with <code>weak</code>. A class object is freed with its last reference, after its
+<code>drop()</code> method if it implements <code>Drop</code>.</li>
+<li>The law of exclusivity forbids two simultaneous <code>&amp;</code> accesses to the same variable:
+checked at compile time for values, at run time for class fields.</li>
+<li>References can't be stored, so there are no lifetimes.</li>
+<li>Memory is freed when its owner goes out of scope, with no garbage collector. <code>arena</code>
+frees many allocations at once, and <code>defer</code> runs cleanup code at the end of a scope.</li>
+</ul>
+<p>Next, <a href="08-generics-traits.html">chapter 8</a> shows how to write code that works for many
+types, with generics and protocols.</p>
+<nav class="pager">
+<a class="prev" href="06-errors.html">← Errors</a>
+<a class="next" href="08-generics-traits.html">Generics and protocols →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#values-behave-like-numbers">Values behave like numbers</a></li>
+<li class="h3"><a href="#why-copying-is-cheap">Why copying is cheap</a></li>
+<li class="h2"><a href="#borrowed-parameters">Borrowed parameters</a></li>
+<li class="h2"><a href="#inout-changing-the-callers-variable">inout: changing the caller's variable</a></li>
+<li class="h2"><a href="#take-keeping-the-value">take: keeping the value</a></li>
+<li class="h2"><a href="#closures">Closures</a></li>
+<li class="h2"><a href="#classes-when-you-need-sharing">Classes: when you need sharing</a></li>
+<li class="h2"><a href="#the-law-of-exclusivity">The law of exclusivity</a></li>
+<li class="h2"><a href="#references-cannot-be-stored">References cannot be stored</a></li>
+<li class="h2"><a href="#how-memory-is-freed">How memory is freed</a></li>
+<li class="h3"><a href="#arena-blocks">arena blocks</a></li>
+<li class="h3"><a href="#defer">defer</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

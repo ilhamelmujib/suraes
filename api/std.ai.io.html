@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.ai.io - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a class="current" href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.ai.io</code></h1>
+<div class="doc">
+<p>Reading and writing tensors in files: NumPy <code>.npy</code> files and GGUF model files.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Gguf"><code>Gguf</code></a></td><td>A GGUF file, the model format of llama.cpp, opened with <a href="std.ai.io.html#fn.gguf"><code>std.ai.io.gguf</code></a>.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.gguf"><code>gguf</code></a></td><td>Opens a GGUF file (the model format of llama.cpp, versions 2 and 3).</td></tr>
+<tr><td><a href="#fn.load_npy"><code>load_npy</code></a></td><td>Reads a tensor from a NumPy <code>.npy</code> file.</td></tr>
+<tr><td><a href="#fn.save_npy"><code>save_npy</code></a></td><td>Writes a tensor to a NumPy <code>.npy</code> file, replacing the file if it exists.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Gguf">
+<pre class="sig"><code><span class="kw">struct</span> <span class="ty">Gguf</span></code><a class="anchor" href="#struct.Gguf" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A GGUF file, the model format of llama.cpp, opened with <a href="std.ai.io.html#fn.gguf"><code>std.ai.io.gguf</code></a>.</p>
+<p>The file is mapped into memory, not read: metadata values and tensors are read from it
+when they are asked for, and tensors whose dtype is the file's use its bytes directly.
+The file stays mapped while the <code>Gguf</code> value or any tensor taken from it is alive.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.io
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> g = io.gguf(<span class="str">&quot;qwen2.5-0.5b-instruct-q8_0.gguf&quot;</span>)?
+    print(g.string(<span class="str">&quot;general.architecture&quot;</span>))         <span class="com">// some(&quot;qwen2&quot;)</span>
+    print(g.<span class="ty">int</span>(<span class="str">&quot;qwen2.block_count&quot;</span>))                <span class="com">// some(24)</span>
+    <span class="kw">let</span> tokens = g.strings(<span class="str">&quot;tokenizer.ggml.tokens&quot;</span>) ?? []
+    <span class="kw">let</span> wq = g.tensor[<span class="ty">Float</span>[<span class="num">896</span>, <span class="num">896</span>]](<span class="str">&quot;blk.0.attn_q.weight&quot;</span>)?
+    print(tokens.count, wq.shape)                    <span class="com">// 151936 (896, 896)</span>
+    ok(())
+}</code></pre>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Gguf.keys"><code>keys: [<span class="ty">String</span>]</code></dt>
+<dd><p>The metadata keys, in file order.</p>
+</dd>
+<dt id="Gguf.names"><code>names: [<span class="ty">String</span>]</code></dt>
+<dd><p>The names of the tensors, in file order.</p>
+</dd>
+<dt id="Gguf.file"><code>file: <span class="ty">UInt8</span>[?]</code></dt>
+<dd><p>The whole file, mapped (used by the methods).</p>
+</dd>
+<dt id="Gguf.at"><code>at: [<span class="ty">Int</span>]</code></dt>
+<dd><p>Where each key's value starts in the file, then each tensor's record (used by the
+methods).</p>
+</dd>
+<dt id="Gguf.data"><code>data: <span class="ty">Int</span></code></dt>
+<dd><p>Where the tensor data starts in the file (used by the methods).</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Gguf.string">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">string</span>(key: <span class="ty">String</span>) -&gt; <span class="ty">String</span>?</code><a class="anchor" href="#Gguf.string" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the metadata value of <code>key</code> if it is a string.</p>
+</div>
+</section>
+<section class="item" id="Gguf.int">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">int</span>(key: <span class="ty">String</span>) -&gt; <span class="ty">Int</span>?</code><a class="anchor" href="#Gguf.int" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the metadata value of <code>key</code> if it is an integer (of any width).</p>
+</div>
+</section>
+<section class="item" id="Gguf.double">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">double</span>(key: <span class="ty">String</span>) -&gt; <span class="ty">Double</span>?</code><a class="anchor" href="#Gguf.double" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the metadata value of <code>key</code> if it is a number (an integer or a float).</p>
+</div>
+</section>
+<section class="item" id="Gguf.bool">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">bool</span>(key: <span class="ty">String</span>) -&gt; <span class="ty">Bool</span>?</code><a class="anchor" href="#Gguf.bool" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the metadata value of <code>key</code> if it is a <code>Bool</code>.</p>
+</div>
+</section>
+<section class="item" id="Gguf.strings">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">strings</span>(key: <span class="ty">String</span>) -&gt; [<span class="ty">String</span>]?</code><a class="anchor" href="#Gguf.strings" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the metadata value of <code>key</code> if it is an array of strings.</p>
+</div>
+</section>
+<section class="item" id="Gguf.ints">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ints</span>(key: <span class="ty">String</span>) -&gt; [<span class="ty">Int</span>]?</code><a class="anchor" href="#Gguf.ints" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the metadata value of <code>key</code> if it is an array of integers.</p>
+</div>
+</section>
+<section class="item" id="Gguf.doubles">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">doubles</span>(key: <span class="ty">String</span>) -&gt; [<span class="ty">Double</span>]?</code><a class="anchor" href="#Gguf.doubles" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the metadata value of <code>key</code> if it is an array of numbers.</p>
+</div>
+</section>
+<section class="item" id="Gguf.shape">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">shape</span>(name: <span class="ty">String</span>) -&gt; [<span class="ty">Int</span>]?</code><a class="anchor" href="#Gguf.shape" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the sizes of tensor <code>name</code>, outermost first (a GGUF file lists them
+innermost first); <code>nil</code> if there is no such tensor.</p>
+</div>
+</section>
+<section class="item" id="Gguf.tensor">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">tensor</span>[<span class="ty">T</span>](name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Gguf.tensor" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns tensor <code>name</code> as type <code>T</code>, such as <code>g.tensor[Float16[?, 896]](name)</code>.</p>
+<p>Sizes are outermost first, so a weight matrix of <code>n</code> rows of <code>k</code> numbers is
+<code>[n, k]</code>. If <code>T</code>'s dtype is the file's, the tensor uses the file's bytes; otherwise
+the values are converted. Tensors of the block types <code>Q8_0</code> and <code>Q4_0</code> are converted
+to <code>T</code>'s dtype. Sizes written as literals or <code>const</code>s are checked against the file.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the tensor, or <code>err(…)</code> if there is no such tensor, its sizes do not match <code>T</code>, or its type is not supported yet (the message names the type, such as <code>Q4_K</code>).</dd>
+</dl>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.gguf">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">gguf</span>(path: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Gguf</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.gguf" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Opens a GGUF file (the model format of llama.cpp, versions 2 and 3).</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>path</code>: the file to open.</dd>
+<dt>Returns</dt>
+<dd>the file, or <code>err(…)</code> with a message that starts with the path: an I/O error, a file that is not a GGUF file, or a truncated header.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.load_npy">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">load_npy</span>[<span class="ty">T</span>](path: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.load_npy" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reads a tensor from a NumPy <code>.npy</code> file.</p>
+<p>Give the tensor type as a type argument, <code>io.load_npy[Float[?, 784]](path)</code>. If the
+file's dtype differs from the type's dtype, the values are converted. Sizes written
+as literals or <code>const</code>s are checked against the file; <code>?</code> and <code>dim</code> names accept any
+size. Supported files are little-endian, C-ordered arrays of <code>f4</code>, <code>f8</code>, <code>i1</code>, <code>i2</code>,
+<code>i4</code>, <code>Int8</code>, <code>u1</code>, or <code>b1</code>.</p>
+<p>When <code>T</code> is inferred from the context instead of written as a type argument
+(<code>let x: Float[?, 784] = io.loadNpy(path)?</code>), the file is read as it is: its dtype is
+not converted and its shape is not checked.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.io
+
+<span class="kw">fn</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    io.saveNpy(<span class="str">&quot;x.npy&quot;</span>, tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>], [<span class="num">3.0</span>, <span class="num">4.0</span>]]))?
+    <span class="kw">let</span> x = io.load_npy[<span class="ty">Float</span>[?, <span class="num">2</span>]](<span class="str">&quot;x.npy&quot;</span>)?
+    print(x.shape)                              <span class="com">// (2, 2)</span>
+    <span class="com">// err(Error(&quot;x.npy: shape Float[2, 2] does not match the requested type Float[?, 3]&quot;))</span>
+    print(io.load_npy[<span class="ty">Float</span>[?, <span class="num">3</span>]](<span class="str">&quot;x.npy&quot;</span>))
+    ok(())
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>path</code>: the file to read.</dd>
+<dt>Returns</dt>
+<dd>the tensor, or <code>err(…)</code> with a message that starts with the path: an I/O error (<code>x.npy: No such file or directory (os error 2)</code>), a file that is not a supported <code>.npy</code> file, or a shape that does not match <code>T</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.save_npy">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">save_npy</span>[<span class="ty">T</span>](path: <span class="ty">String</span>, x: <span class="ty">T</span>) -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>]</code><a class="anchor" href="#fn.save_npy" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes a tensor to a NumPy <code>.npy</code> file, replacing the file if it exists.</p>
+<p>The file keeps the tensor's dtype, except that <code>BFloat16</code> tensors are written as <code>f4</code>
+(f32), which NumPy can read.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>path</code>: the file to write.</dd>
+<dd><code>x</code>: the tensor to write.</dd>
+<dt>Returns</dt>
+<dd><code>ok(())</code>, or <code>err(…)</code> with an I/O error message that starts with the path.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

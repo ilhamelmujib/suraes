@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install - suraes</title>
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script defer src="site-index.js"></script>
+<script defer src="site.js"></script>
+</head>
+<body data-root="" data-api="api/">
+<header class="site">
+<a class="brand" href="index.html"><img src="assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="why.html">Why suraes</a>
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/">Docs</a>
+<a href="api/">API</a>
+<a href="play/">Playground</a>
+<a href="benchmarks.html">Benchmarks</a>
+<a href="compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<main class="content">
+<h1 id="install">Install</h1>
+<p>Install a prebuilt release. <code>suraes</code> uses the system C toolchain (<code>cc</code>) as its linker, so install one first: the Xcode Command Line
+Tools on macOS (<code>xcode-select --install</code>), or <code>gcc</code> on Linux (<code>apt install gcc</code>).</p>
+<h2 id="supported-platforms">Supported platforms</h2>
+<table>
+<thead>
+<tr><th>Platform</th><th>Architectures</th></tr>
+</thead>
+<tbody>
+<tr><td>macOS</td><td>AArch64 (Apple silicon), x86-64</td></tr>
+<tr><td>Linux</td><td>AArch64, x86-64</td></tr>
+<tr><td>WebAssembly (<code>wasm32-wasi</code>)</td><td>runs in browsers and Node.js</td></tr>
+</tbody>
+</table>
+<h2 id="prebuilt-releases">Prebuilt releases</h2>
+<p>Every <a href="https://github.com/ilhamelmujib/suraes/releases">release</a> has an archive per
+platform, <code>suraes-&lt;version&gt;-&lt;target&gt;.tar.gz</code>, and a <code>SHA256SUMS</code> file. The targets are
+<code>aarch64-macos</code>, <code>x86_64-macos</code>, <code>aarch64-linux</code>, <code>x86_64-linux</code>, and <code>wasm32-wasi</code>.</p>
+<pre class="code"><code class="language-sh">tar xzf suraes-&lt;version&gt;-&lt;target&gt;.tar.gz
+export PATH=&quot;$PWD/suraes-&lt;version&gt;-&lt;target&gt;/bin:$PATH&quot;
+suraes version</code></pre>
+<p>The archive holds <code>bin/suraes</code>, the example programs, the license, and the changelog.
+The <code>wasm32-wasi</code> archive is the compiler as WebAssembly with a launcher for Node.js 18
+or newer; it builds WebAssembly programs and runs on any platform with Node.js.</p>
+<p>On macOS, <code>suraes</code> is not notarized, so a copy downloaded with a browser may be blocked
+on its first run. Allow it with <code>xattr -dr com.apple.quarantine suraes-&lt;version&gt;-&lt;target&gt;</code>.</p>
+<p>Optional dependencies:</p>
+<ul>
+<li>Python 3, for <a href="learn/12-interop.html">Python interop</a>;</li>
+<li><code>libcurl</code>, for HTTPS requests in <code>std.http</code>;</li>
+<li>Node.js, to run WebAssembly programs outside a browser.</li>
+</ul>
+<h2 id="checking-the-installation">Checking the installation</h2>
+<pre class="code"><code class="language-sh">suraes new hello
+cd hello
+suraes run       # Hello, world!
+suraes test      # 1 passed, 0 failed</code></pre>
+<h2 id="editor-support">Editor support</h2>
+<p><code>suraes lsp</code> is a language server: it reports errors as you type, shows types and
+documentation on hover, jumps to definitions, and formats files.</p>
+<ul>
+<li><strong>VS Code:</strong> install <code>suraes-&lt;version&gt;.vsix</code> from a release with <strong>Extensions: Install
+from VSIX…</strong>. The extension highlights <code>.sur</code> files, starts the language server, and
+adds <strong>suraes: Run File</strong> and <strong>suraes: Test File</strong>.</li>
+<li><strong>Other editors:</strong> start <code>suraes lsp</code> for <code>.sur</code> files. Examples for Neovim and Helix
+are in <a href="learn/01-getting-started.html#editor-support">Getting started</a>.</li>
+</ul>
+<h2 id="webassembly">WebAssembly</h2>
+<p>Programs can be compiled to WebAssembly:</p>
+<pre class="code"><code class="language-sh">suraes build program.sur --target wasm32-wasi -o program.wasm
+node suraes-&lt;version&gt;-&lt;target&gt;/wasm/run.mjs program.wasm</code></pre>
+<p>The module contains the program and the runtime and uses WASI, so it also runs in a
+browser with the small host in <code>wasm/host.mjs</code> (in every release archive, and in
+<a href="https://github.com/ilhamelmujib/suraes/tree/main/tools/wasm"><code>tools/wasm/</code></a>), which is how the
+<a href="play/">playground</a> works. Threads, networking, processes, and C or Python interop are
+not available in WebAssembly.</p>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#supported-platforms">Supported platforms</a></li>
+<li class="h2"><a href="#prebuilt-releases">Prebuilt releases</a></li>
+<li class="h2"><a href="#checking-the-installation">Checking the installation</a></li>
+<li class="h2"><a href="#editor-support">Editor support</a></li>
+<li class="h2"><a href="#webassembly">WebAssembly</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/reference/">Reference</a>
+<a href="play/">Playground</a>
+<a href="benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

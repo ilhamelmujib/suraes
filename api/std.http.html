@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.http - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a class="current" href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.http</code></h1>
+<div class="doc">
+<p>A small HTTP/1.1 client and server.</p>
+<p>The client functions <a href="std.http.html#fn.get"><code>get</code></a>, <a href="std.http.html#fn.post"><code>post</code></a>, and <a href="std.http.html#fn.request"><code>request</code></a> return <code>ok(response)</code> for every
+response the server sends, whatever its status; <code>err(…)</code> means the request failed
+(an invalid URL, a name that cannot be resolved, a refused connection, a timeout, or a
+malformed response). Error messages start with the method and URL:
+<code>GET http://no-such-host.invalid/: host `no-such-host.invalid` not found: …</code>.</p>
+<ul>
+<li><code>http://</code> URLs are handled by the runtime itself; <code>https://</code> URLs use the system's
+libcurl, loaded when first needed. Without libcurl, HTTPS requests fail with an error.</li>
+<li>Redirects (301, 302, 303, 307, 308) are followed, at most 10 times. A 303, or a 301
+or 302 after a <code>POST</code>, continues as a <code>GET</code> without a body.</li>
+<li>The client sends <code>User-Agent</code> and <code>Accept: */*</code> unless the given headers contain
+them, and asks the server to close the connection after the response.</li>
+</ul>
+<p><a href="std.http.html#fn.serve"><code>serve</code></a> runs a blocking server that calls a handler function for each request.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.http
+
+<span class="kw">fn</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> r = http.get(<span class="str">&quot;https://example.com&quot;</span>, headers=[<span class="str">&quot;Accept&quot;</span>: <span class="str">&quot;text/html&quot;</span>])?
+    <span class="kw">if</span> r.isSuccess() {
+        print(r.text()?)
+    } <span class="kw">else</span> {
+        print(<span class="str">&quot;HTTP {r.status}&quot;</span>)
+    }
+    ok(())
+}</code></pre>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Response"><code>Response</code></a></td><td>An HTTP response: the result of the client functions, and what a server handler returns.</td></tr>
+<tr><td><a href="#struct.Request"><code>Request</code></a></td><td>An HTTP request received by a server started with <a href="std.http.html#fn.serve"><code>std.http.serve</code></a>.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.get"><code>get</code></a></td><td>Sends a <code>GET</code> request and returns the response.</td></tr>
+<tr><td><a href="#fn.post"><code>post</code></a></td><td>Sends a <code>POST</code> request with <code>body</code> and returns the response.</td></tr>
+<tr><td><a href="#fn.request"><code>request</code></a></td><td>Sends a request with any method and returns the response.</td></tr>
+<tr><td><a href="#fn.reply"><code>reply</code></a></td><td>Creates a response with a text body, for use in a <a href="std.http.html#fn.serve"><code>serve</code></a> handler.</td></tr>
+<tr><td><a href="#fn.serve"><code>serve</code></a></td><td>Runs an HTTP server that answers every request with <code>handler</code>.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Response">
+<pre class="sig"><code><span class="kw">struct</span> <span class="ty">Response</span></code><a class="anchor" href="#struct.Response" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An HTTP response: the result of the client functions, and what a server handler
+returns.</p>
+<p>Every status, including <code>404</code> and <code>500</code>, is a normal response; check
+<a href="std.http.html#Response.is_success"><code>Response.is_success</code></a> or <a href="std.http.html#Response.status"><code>Response.status</code></a> to tell success from failure. In a server,
+build responses with <a href="std.http.html#fn.reply"><code>std.http.reply</code></a>.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Response.status"><code>status: <span class="ty">Int</span> = <span class="num">200</span></code></dt>
+<dd><p>The status code, such as <code>200</code> or <code>404</code>.</p>
+</dd>
+<dt id="Response.headers"><code>headers: [<span class="ty">String</span>: <span class="ty">String</span>] = [:]</code></dt>
+<dd><p>The response headers. In responses received by the client, names are lowercase and
+repeated headers are joined with <code>, </code>. In responses sent by a server, names are sent
+as written; <code>content-length</code> and <code>connection</code> are always set by the server and
+cannot be overridden.</p>
+</dd>
+<dt id="Response.body"><code>body: [<span class="ty">UInt8</span>] = []</code></dt>
+<dd><p>The raw body bytes.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Response.text">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">text</span>() -&gt; <span class="ty">Result</span>[<span class="ty">String</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Response.text" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the body as text.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the body decoded as UTF-8, or <code>err(…)</code> with the message <code>body is not valid UTF-8 (at UInt8 N)</code> if it is not valid UTF-8.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Response.is_success">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_success</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Response.is_success" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the status is in the range <code>200..&lt;300</code>.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Request">
+<pre class="sig"><code><span class="kw">struct</span> <span class="ty">Request</span></code><a class="anchor" href="#struct.Request" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An HTTP request received by a server started with <a href="std.http.html#fn.serve"><code>std.http.serve</code></a>.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Request.method"><code>method: <span class="ty">String</span></code></dt>
+<dd><p>The request method as sent by the client, such as <code>&quot;GET&quot;</code> or <code>&quot;POST&quot;</code>.</p>
+</dd>
+<dt id="Request.path"><code>path: <span class="ty">String</span></code></dt>
+<dd><p>The path, without the query string, with <code>%XX</code> escapes and <code>+</code> decoded:
+<code>/a%20b?x=1</code> gives <code>&quot;/a b&quot;</code>.</p>
+</dd>
+<dt id="Request.query"><code>query: [<span class="ty">String</span>: <span class="ty">String</span>]</code></dt>
+<dd><p>The query parameters, with <code>%XX</code> escapes and <code>+</code> decoded: <code>?q=a+b%21</code> gives
+<code>{&quot;q&quot;: &quot;a b!&quot;}</code>. A parameter without <code>=</code> maps to <code>&quot;&quot;</code>; if a name repeats, the last
+value wins.</p>
+</dd>
+<dt id="Request.headers"><code>headers: [<span class="ty">String</span>: <span class="ty">String</span>]</code></dt>
+<dd><p>The request headers, with lowercase names. Repeated headers are joined with <code>, </code>.</p>
+</dd>
+<dt id="Request.body"><code>body: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>The raw body bytes (empty if the request has no <code>Content-Length</code>).</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Request.text">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">text</span>() -&gt; <span class="ty">Result</span>[<span class="ty">String</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Request.text" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the body as text.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the body decoded as UTF-8, or <code>err(…)</code> with the message <code>body is not valid UTF-8 (at UInt8 N)</code> if it is not valid UTF-8.</dd>
+</dl>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.get">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">get</span>(url: <span class="ty">String</span>, headers: [<span class="ty">String</span>: <span class="ty">String</span>] = [:], timeout: <span class="ty">Double</span> = <span class="num">30.0</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Response</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.get" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sends a <code>GET</code> request and returns the response.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>url</code>: the URL, starting with <code>http://</code> or <code>https://</code>.</dd>
+<dd><code>headers</code>: extra request headers. Names and values must not contain line breaks.</dd>
+<dd><code>timeout</code>: the time limit in seconds for connecting and for each read or write (with <code>https://</code>, for the whole request).</dd>
+<dt>Returns</dt>
+<dd>the response (whatever its status), or <code>err(…)</code> if the request failed.</dd>
+<dt>Panics</dt>
+<dd>if <code>timeout</code> is not a finite number greater than 0.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.post">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">post</span>(url: <span class="ty">String</span>, body: <span class="ty">String</span>, headers: [<span class="ty">String</span>: <span class="ty">String</span>] = [:], timeout: <span class="ty">Double</span> = <span class="num">30.0</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Response</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.post" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sends a <code>POST</code> request with <code>body</code> and returns the response.</p>
+<p>The body is sent as is, with a <code>Content-Length</code> header. Set the content type with
+<code>headers</code>, for example <code>{&quot;Content-Type&quot;: &quot;application/json&quot;}</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.http
+
+<span class="kw">fn</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> body = <span class="str">&quot;{{\&quot;name\&quot;: \&quot;Ada\&quot;}}&quot;</span>
+    <span class="kw">let</span> headers = [<span class="str">&quot;Content-Type&quot;</span>: <span class="str">&quot;application/json&quot;</span>]
+    <span class="kw">let</span> r = http.post(<span class="str">&quot;http://127.0.0.1:8080/users&quot;</span>, body, headers=headers)?
+    print(r.status)
+    <span class="kw">let</span> d = http.request(<span class="str">&quot;DELETE&quot;</span>, <span class="str">&quot;http://127.0.0.1:8080/users/1&quot;</span>, timeout=<span class="num">5.0</span>)?
+    print(d.isSuccess())
+    ok(())
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>url</code>: the URL, starting with <code>http://</code> or <code>https://</code>.</dd>
+<dd><code>body</code>: the request body.</dd>
+<dd><code>headers</code>: extra request headers. Names and values must not contain line breaks.</dd>
+<dd><code>timeout</code>: the time limit in seconds, as for <a href="std.http.html#fn.get"><code>get</code></a>.</dd>
+<dt>Returns</dt>
+<dd>the response (whatever its status), or <code>err(…)</code> if the request failed.</dd>
+<dt>Panics</dt>
+<dd>if <code>timeout</code> is not a finite number greater than 0.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.request">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">request</span>(method: <span class="ty">String</span>, url: <span class="ty">String</span>, body: <span class="ty">String</span> = <span class="str">&quot;&quot;</span>, headers: [<span class="ty">String</span>: <span class="ty">String</span>] = [:], timeout: <span class="ty">Double</span> = <span class="num">30.0</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Response</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.request" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sends a request with any method and returns the response.</p>
+<p>The method is converted to uppercase (<code>&quot;delete&quot;</code> sends <code>DELETE</code>). A <code>Content-Length</code>
+header is sent when <code>body</code> is not empty and for <code>POST</code>, <code>PUT</code>, and <code>PATCH</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>method</code>: the HTTP method, such as <code>&quot;PUT&quot;</code>, <code>&quot;DELETE&quot;</code>, or <code>&quot;HEAD&quot;</code>.</dd>
+<dd><code>url</code>: the URL, starting with <code>http://</code> or <code>https://</code>.</dd>
+<dd><code>body</code>: the request body; empty for no body.</dd>
+<dd><code>headers</code>: extra request headers. Names and values must not contain line breaks.</dd>
+<dd><code>timeout</code>: the time limit in seconds, as for <a href="std.http.html#fn.get"><code>get</code></a>.</dd>
+<dt>Returns</dt>
+<dd>the response (whatever its status), or <code>err(…)</code> if the request failed.</dd>
+<dt>Panics</dt>
+<dd>if <code>timeout</code> is not a finite number greater than 0.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.reply">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">reply</span>(body: <span class="ty">String</span>, status: <span class="ty">Int</span> = <span class="num">200</span>, content_type: <span class="ty">String</span> = <span class="str">&quot;text/plain; charset=utf-8&quot;</span>) -&gt; <span class="ty">Response</span></code><a class="anchor" href="#fn.reply" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a response with a text body, for use in a <a href="std.http.html#fn.serve"><code>serve</code></a> handler.</p>
+<p>The response has a single header, <code>content-type</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.http
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> r = http.reply(<span class="str">&quot;{{\&quot;ok\&quot;: true}}&quot;</span>, status=<span class="num">201</span>, content_type=<span class="str">&quot;application/json&quot;</span>)
+    print(r.status, r.headers)      <span class="com">// 201 [&quot;content-type&quot;: &quot;application/json&quot;]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>body</code>: the body text, sent as UTF-8.</dd>
+<dd><code>status</code>: the status code.</dd>
+<dd><code>content_type</code>: the value of the <code>content-type</code> header.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.serve">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">serve</span>(addr: <span class="ty">String</span>, handler: (<span class="ty">Request</span>) -&gt; <span class="ty">Response</span>, max_requests: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>]</code><a class="anchor" href="#fn.serve" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Runs an HTTP server that answers every request with <code>handler</code>.</p>
+<p>The server listens on <code>addr</code>, prints the address it serves on to stderr
+(<code>suraes: serving http://127.0.0.1:8080 …</code>), and handles one request at a time on
+the calling thread: it reads the request, calls <code>handler</code>, sends the response, and
+closes the connection. A request that cannot be read (malformed, timed out after
+30 seconds, or with a body over 64 MiB) is answered with <code>400 Bad Request</code> without
+calling the handler. The body of a response to a <code>HEAD</code> request is not sent.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.http
+
+<span class="kw">fn</span> <span class="fn">handle</span>(req: http.<span class="ty">Request</span>) -&gt; http.<span class="ty">Response</span> {
+    <span class="kw">if</span> req.path == <span class="str">&quot;/hello&quot;</span> {
+        <span class="kw">let</span> name = req.query.get(<span class="str">&quot;name&quot;</span>) ?? <span class="str">&quot;world&quot;</span>
+        <span class="kw">return</span> http.reply(<span class="str">&quot;hello, {name}&quot;</span>)
+    }
+    http.reply(<span class="str">&quot;not found&quot;</span>, status=<span class="num">404</span>)
+}
+
+<span class="kw">fn</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    http.serve(<span class="str">&quot;127.0.0.1:8080&quot;</span>, handle)?
+    ok(())
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>addr</code>: the address to listen on, <code>host:port</code>, for example <code>&quot;127.0.0.1:8080&quot;</code> or <code>&quot;[::1]:8080&quot;</code>. Port <code>0</code> picks a free port; the printed address shows which.</dd>
+<dd><code>handler</code>: the function called for each request.</dd>
+<dd><code>max_requests</code>: the number of requests to serve before returning; <code>0</code> serves forever.</dd>
+<dt>Returns</dt>
+<dd><code>ok(())</code> after <code>max_requests</code> requests, or <code>err(…)</code> if the address cannot be opened, with a message like <code>cannot open 127.0.0.1:80: Permission denied (os error 13)</code>.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

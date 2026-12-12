@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Getting started - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a class="current" href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="1-getting-started">1. Getting started</h1>
+<p>In this chapter you'll install the suraes compiler, write and run your first program,
+create a project, and set up your editor. If you just want to try the language, skip
+the installation and open the <a href="../play/">playground</a>: every example in this tutorial
+runs there too.</p>
+<h2 id="installing-suraes">Installing suraes</h2>
+<p><strong>Supported platforms:</strong> macOS and Linux, on AArch64 (arm64) and x86-64.</p>
+<p><strong>Requirements:</strong> a C toolchain (<code>cc</code>, from Xcode Command Line Tools on macOS, or
+<code>gcc</code>/<code>clang</code> on Linux). suraes does not compile through C; <code>cc</code> is only used as the
+<em>linker</em>. Optional: Python 3 if you want to call Python libraries
+(<a href="12-interop.html">chapter 12</a>), and <code>libcurl</code> for HTTPS in <code>std.http</code>.</p>
+<p>Download the archive for your platform from the
+<a href="https://github.com/ilhamelmujib/suraes/releases">releases</a>, unpack it, and put its
+<code>bin/</code> folder on your <code>PATH</code> (the <a href="../install.html">install page</a> has the details):</p>
+<pre class="code"><code class="language-sh">tar xzf suraes-&lt;version&gt;-aarch64-macos.tar.gz
+export PATH=&quot;$PWD/suraes-&lt;version&gt;-aarch64-macos/bin:$PATH&quot;   # add this to ~/.zshrc or ~/.bashrc
+suraes                            # prints the list of commands</code></pre>
+<p><code>suraes</code> is a single executable, and it is the only tool you need: it compiles, runs,
+checks, tests, formats, and documents code, manages packages, and serves as a language
+server.</p>
+<h2 id="hello-world">Hello, world</h2>
+<p>Create a file called <code>hello.sur</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    print(<span class="str">&quot;Hello, world!&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBwcmludCgiSGVsbG8sIHdvcmxkISIpCn0">Run in the playground</a></p>
+<p>And run it:</p>
+<pre class="code"><code class="language-sh">$ suraes run hello.sur
+Hello, world!</code></pre>
+<p>That's a whole program. A few things to notice:</p>
+<ul>
+<li><code>fun</code> declares a function. <code>main</code> is where every program starts.</li>
+<li>There's no class to wrap it in, no <code>import</code> for <code>print</code>, and no semicolons. A newline
+ends a statement.</li>
+<li><code>print</code> is part of the <em>prelude</em>, a small set of names (<code>print</code>, <code>assert</code>, <code>List</code>,
+<code>Result</code>, …) that every file can use without importing them.</li>
+<li>Source files use the <code>.sur</code> extension and are UTF-8.</li>
+</ul>
+<p><code>print</code> accepts any number of values and separates them with spaces:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> name = <span class="str">&quot;suraes&quot;</span>
+    print(<span class="str">&quot;Hello,&quot;</span>, name, <span class="num">2027</span>)
+    print(<span class="str">&quot;{name} has {name.count} letters&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgbmFtZSA9ICJzdXJhZXMiCiAgICBwcmludCgiSGVsbG8sIiwgbmFtZSwgMjAyNykKICAgIHByaW50KCJ7bmFtZX0gaGFzIHtuYW1lLmNvdW50fSBsZXR0ZXJzIikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Hello, suraes 2027
+suraes has 6 letters</code></pre>
+<p>The second line uses <em>string interpolation</em>: <code>{…}</code> inside a string is replaced by the
+value of the expression. You'll see more of it in <a href="02-basics.html">chapter 2</a>.</p>
+<h2 id="compiling-run-build-and-check">Compiling: <code>run</code>, <code>build</code>, and <code>check</code></h2>
+<p>suraes is a compiled language. There is no interpreter: <code>suraes run</code> compiles your
+program to native machine code in a temporary file and then runs it. The three commands
+you'll use most are:</p>
+<table>
+<thead>
+<tr><th>Command</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>suraes run file.sur [-- args…]</code></td><td>Compile and run. Arguments after <code>--</code> go to the program.</td></tr>
+<tr><td><code>suraes build file.sur [-o name]</code></td><td>Compile to an executable (by default named after the file).</td></tr>
+<tr><td><code>suraes check file.sur</code></td><td>Only parse and type-check; build nothing. The fastest way to find errors.</td></tr>
+</tbody>
+</table>
+<pre class="code"><code class="language-sh">$ suraes build hello.sur
+$ ./hello
+Hello, world!</code></pre>
+<p>The executable is self-contained: you can copy it to another machine with the same
+operating system and processor and run it there, without installing suraes.</p>
+<p><code>suraes build</code> can also produce WebAssembly with <code>--target wasm32-wasi</code>. That's how
+the playground runs your code in the browser.</p>
+<h3 id="reading-compiler-errors">Reading compiler errors</h3>
+<p>Because suraes is statically typed, many mistakes are caught before the program runs.
+Suppose <code>count.sur</code> contains:</p>
+<pre class="code"><code class="language-text">fun main() {
+    let n: Int = &quot;five&quot;
+    print(n)
+}</code></pre>
+<p><code>suraes check</code> (or <code>run</code>, or <code>build</code>) reports:</p>
+<pre class="code"><code class="language-text">error: mismatched types: expected `Int`, found `String`
+ --&gt; count.sur:2:18
+  |
+2 |     let n: Int = &quot;five&quot;
+  |                  ^</code></pre>
+<p>Every error has a file, line, and column, and many come with a hint on how to fix them.
+We'll see plenty of these, because the compiler's messages are a good way to learn what
+the language allows.</p>
+<h3 id="command-line-arguments">Command-line arguments</h3>
+<p><code>std.env.args()</code> returns the program's arguments. The first one is the path of the
+program itself:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.env
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> args = env.args()
+    print(<span class="str">&quot;{args.count - 1} arguments: {args[1:]}&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5lbnYKCmZ1biBtYWluKCkgewogICAgbGV0IGFyZ3MgPSBlbnYuYXJncygpCiAgICBwcmludCgie2FyZ3MuY291bnQgLSAxfSBhcmd1bWVudHM6IHthcmdzWzE6XX0iKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-sh">$ suraes run args.sur -- one two
+2 arguments: [&quot;one&quot;, &quot;two&quot;]</code></pre>
+<p><code>import std.env</code> makes the module available under its last name, <code>env</code>. Modules are
+covered in <a href="09-modules-tooling.html">chapter 9</a>.</p>
+<h2 id="creating-a-project">Creating a project</h2>
+<p>A single file is fine for small programs and experiments. For anything bigger, create a
+<em>project</em>:</p>
+<pre class="code"><code class="language-sh">$ suraes new hello
+created project `hello`; run: cd hello &amp;&amp; suraes run</code></pre>
+<p>This creates the following layout:</p>
+<pre class="code"><code class="language-text">hello/
+├── suraes.toml          the project file: name, version, dependencies
+├── .gitignore
+├── src/
+│   ├── main.sur         the program's entry point (fun main)
+│   └── greet.sur        a module, imported by main.sur
+└── tests/
+    └── greet_test.sur   a test for greet.sur</code></pre>
+<p><code>suraes.toml</code> describes the project:</p>
+<pre class="code"><code class="language-toml">[package]
+name = &quot;hello&quot;
+version = &quot;0.1.0&quot;</code></pre>
+<p><code>src/greet.sur</code> is a module with one public function. <code>public</code> makes it visible to other
+modules, and the <code>///</code> comment above it is its documentation:</p>
+<pre class="code"><code class="language-suraes"><span class="com">/// Returns a greeting for `name`.</span>
+<span class="kw">public</span> <span class="kw">fun</span> <span class="fn">greeting</span>(name: <span class="ty">String</span>) -&gt; <span class="ty">String</span> = <span class="str">&quot;Hello, {name}!&quot;</span></code></pre>
+<p><code>src/main.sur</code> imports it:</p>
+<pre class="code"><code class="language-text">import greet.{greeting}
+
+fun main() {
+    print(greeting(&quot;world&quot;))
+}</code></pre>
+<p>Inside a project, the commands don't need a file name. They find <code>suraes.toml</code> in the
+current directory or one of its parents:</p>
+<pre class="code"><code class="language-sh">$ cd hello
+$ suraes run            # builds build/hello and runs it
+Hello, world!
+$ suraes test           # runs every @test function in src/ and tests/
+ok    tests/greet_test.sur: greets
+1 passed, 0 failed
+$ suraes check          # type-checks src/main.sur
+ok: src/main.sur
+$ suraes build          # writes the executable build/hello</code></pre>
+<p>Two more commands are worth knowing from day one: <code>suraes fmt</code> formats your code in the
+one official style (there are no options to argue about), and <code>suraes repl</code> starts an
+interactive session where you can type expressions and see their values:</p>
+<pre class="code"><code class="language-text">$ suraes repl
+suraes, interactive mode (type :help)
+&gt;&gt;&gt; let x = 21
+&gt;&gt;&gt; x * 2
+42</code></pre>
+<p>Testing, formatting, documentation, and packages are covered in
+<a href="09-modules-tooling.html">chapter 9</a>.</p>
+<h2 id="the-playground">The playground</h2>
+<p>The <a href="../play/">playground</a> runs suraes in your browser, with nothing to install. It
+compiles your program to WebAssembly and runs it on the page. Complete programs in this
+tutorial (the ones with a <code>fun main</code>) have a <strong>Run</strong> button that opens them there, so you
+can experiment as you read.</p>
+<h2 id="editor-support">Editor support</h2>
+<p><code>suraes lsp</code> is a language server. Any editor that speaks the Language Server Protocol
+can use it to show errors as you type, the type of any expression on hover, and the
+documentation of functions, and to jump to definitions and format the file. It needs no
+configuration; your editor just has to run <code>suraes lsp</code> for <code>*.sur</code> files.</p>
+<p><strong>Neovim</strong> (0.10 or later), in <code>init.lua</code>:</p>
+<pre class="code"><code class="language-lua">vim.filetype.add({ extension = { sur = &quot;suraes&quot; } })
+vim.api.nvim_create_autocmd(&quot;FileType&quot;, { pattern = &quot;suraes&quot;, callback = function(ev)
+  vim.lsp.start({ name = &quot;suraes&quot;, cmd = { &quot;suraes&quot;, &quot;lsp&quot; },
+    root_dir = vim.fs.root(ev.buf, { &quot;suraes.toml&quot;, &quot;.git&quot; }) })
+end })</code></pre>
+<p><strong>Helix</strong>, in <code>languages.toml</code>:</p>
+<pre class="code"><code class="language-toml">[language-server.suraes]
+command = &quot;suraes&quot;
+args = [&quot;lsp&quot;]
+
+[[language]]
+name = &quot;suraes&quot;
+scope = &quot;source.suraes&quot;
+file-types = [&quot;sur&quot;]
+language-servers = [&quot;suraes&quot;]</code></pre>
+<p><strong>VS Code:</strong> install the suraes extension (<code>suraes-&lt;version&gt;.vsix</code>, attached to each
+<a href="https://github.com/ilhamelmujib/suraes/releases">release</a>) with <strong>Extensions: Install
+from VSIX…</strong>. It highlights <code>.sur</code> files, starts <code>suraes lsp</code>, and adds <strong>suraes: Run
+File</strong>. Its source is in
+<a href="https://github.com/ilhamelmujib/suraes/tree/main/editors/vscode"><code>editors/vscode/</code></a>.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Install <code>suraes</code> from a release; besides it, you need only <code>cc</code> as the linker.
+<code>suraes</code> is the one tool for everything.</li>
+<li>A program is a <code>.sur</code> file with a <code>fun main()</code>. <code>print</code> and the rest of the prelude
+need no import.</li>
+<li><code>suraes run</code> compiles and runs, <code>suraes build</code> produces an executable, and
+<code>suraes check</code> only type-checks.</li>
+<li><code>suraes new</code> creates a project with <code>suraes.toml</code>, <code>src/</code>, and <code>tests/</code>; inside it,
+commands need no file name.</li>
+<li>Use the <a href="../play/">playground</a> to experiment, and <code>suraes lsp</code> for editor support.</li>
+</ul>
+<p>For all the commands and options, see
+<a href="../docs/reference/06-modules-tooling.html">Modules, packages, and tooling</a> in the language
+reference.</p>
+<p>Next: <a href="02-basics.html">Basics</a>.</p>
+<nav class="pager">
+<a class="next" href="02-basics.html">Basics →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#installing-suraes">Installing suraes</a></li>
+<li class="h2"><a href="#hello-world">Hello, world</a></li>
+<li class="h2"><a href="#compiling-run-build-and-check">Compiling: run, build, and check</a></li>
+<li class="h3"><a href="#reading-compiler-errors">Reading compiler errors</a></li>
+<li class="h3"><a href="#command-line-arguments">Command-line arguments</a></li>
+<li class="h2"><a href="#creating-a-project">Creating a project</a></li>
+<li class="h2"><a href="#the-playground">The playground</a></li>
+<li class="h2"><a href="#editor-support">Editor support</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

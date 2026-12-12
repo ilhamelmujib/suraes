@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Result[T, E] - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a class="current" href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Result[T, E]</code></h1>
+<div class="doc">
+<p>Methods of <code>Result[T, E]</code>: the value of an operation that can fail.</p>
+<p>A <code>Result</code> is either <code>ok(value)</code> or <code>err(error)</code>; <code>E</code> is <a href="type.Error.html"><code>Error</code></a> unless written
+otherwise. Inside a function that returns a <code>Result</code>, <code>r?</code> gives the value or returns
+the error early. A <code>Result</code> must be used: ignoring one is a compile error.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> r = <span class="str">&quot;42&quot;</span>.parseInt()
+print(r.isOk(), r.unwrapOr(<span class="num">0</span>))    <span class="com">// true 42</span>
+<span class="kw">let</span> bad = <span class="str">&quot;x&quot;</span>.parseInt().context(<span class="str">&quot;reading the count&quot;</span>)
+<span class="kw">match</span> bad {
+    ok(n) =&gt; print(n),
+    err(e) =&gt; print(e.message()),  <span class="com">// reading the count: &quot;x&quot; is not an integer</span>
+}</code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Result.is_ok"><code>is_ok</code></a></td><td>Whether the result is <code>ok</code>.</td></tr>
+<tr><td><a href="#Result.is_err"><code>is_err</code></a></td><td>Whether the result is <code>err</code>.</td></tr>
+<tr><td><a href="#Result.unwrap"><code>unwrap</code></a></td><td>Returns the value.</td></tr>
+<tr><td><a href="#Result.expect"><code>expect</code></a></td><td>Returns the value, or panics with <code>msg</code> and the error.</td></tr>
+<tr><td><a href="#Result.unwrap_or"><code>unwrap_or</code></a></td><td>Returns the value, or <code>default</code> if the result is <code>err</code>.</td></tr>
+<tr><td><a href="#Result.ok"><code>ok</code></a></td><td>Returns the value as an optional, discarding any error.</td></tr>
+<tr><td><a href="#Result.err"><code>err</code></a></td><td>Returns the error as an optional.</td></tr>
+<tr><td><a href="#Result.map"><code>map</code></a></td><td>Applies <code>f</code> to the value of an <code>ok</code> result; an <code>err</code> is passed through unchanged.</td></tr>
+<tr><td><a href="#Result.map_err"><code>map_err</code></a></td><td>Applies <code>f</code> to the error of an <code>err</code> result; an <code>ok</code> is passed through unchanged.</td></tr>
+<tr><td><a href="#Result.or_err"><code>or_err</code></a></td><td>Replaces the error of an <code>err</code> result with <code>e</code>; an <code>ok</code> is passed through unchanged.</td></tr>
+<tr><td><a href="#Result.context"><code>context</code></a></td><td>Adds context to the error of an <code>err</code> result.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Result.is_ok">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_ok</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Result.is_ok" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the result is <code>ok</code>.</p>
+</div>
+</section>
+<section class="item" id="Result.is_err">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_err</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Result.is_err" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the result is <code>err</code>.</p>
+</div>
+</section>
+<section class="item" id="Result.unwrap">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">unwrap</span>() -&gt; <span class="ty">T</span></code><a class="anchor" href="#Result.unwrap" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the value.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if the result is <code>err(e)</code>, with the message <code>`unwrap()` on err: &lt;e&gt;</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Result.expect">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">expect</span>(msg: <span class="ty">String</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#Result.expect" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the value, or panics with <code>msg</code> and the error.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if the result is <code>err(e)</code>, with the message <code>&lt;msg&gt;: &lt;e&gt;</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Result.unwrap_or">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">unwrap_or</span>(default: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#Result.unwrap_or" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the value, or <code>default</code> if the result is <code>err</code>.</p>
+<p><code>default</code> is evaluated even when the result is <code>ok</code>.</p>
+</div>
+</section>
+<section class="item" id="Result.ok">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ok</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#Result.ok" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the value as an optional, discarding any error.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd><code>some(x)</code> for <code>ok(x)</code>, or <code>none</code> for <code>err</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Result.err">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">err</span>() -&gt; <span class="ty">E</span>?</code><a class="anchor" href="#Result.err" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the error as an optional.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd><code>some(e)</code> for <code>err(e)</code>, or <code>none</code> for <code>ok</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Result.map">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">map</span>[<span class="ty">U</span>](f: (<span class="ty">T</span>) -&gt; <span class="ty">U</span>) -&gt; <span class="ty">Result</span>[<span class="ty">U</span>, <span class="ty">E</span>]</code><a class="anchor" href="#Result.map" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Applies <code>f</code> to the value of an <code>ok</code> result; an <code>err</code> is passed through unchanged.</p>
+</div>
+</section>
+<section class="item" id="Result.map_err">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">map_err</span>[<span class="ty">F</span>](f: (<span class="ty">E</span>) -&gt; <span class="ty">F</span>) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">F</span>]</code><a class="anchor" href="#Result.map_err" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Applies <code>f</code> to the error of an <code>err</code> result; an <code>ok</code> is passed through unchanged.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> r: <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">String</span>] = err(<span class="str">&quot;boom&quot;</span>)
+print(r.mapErr { it.count })   <span class="com">// err(4)</span></code></pre>
+</div>
+</section>
+<section class="item" id="Result.or_err">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">or_err</span>[<span class="ty">F</span>](e: <span class="ty">F</span>) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">F</span>]</code><a class="anchor" href="#Result.or_err" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Replaces the error of an <code>err</code> result with <code>e</code>; an <code>ok</code> is passed through unchanged.</p>
+</div>
+</section>
+<section class="item" id="Result.context">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">context</span>(msg: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Result.context" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds context to the error of an <code>err</code> result.</p>
+<p>The new error's message is <code>&lt;msg&gt;: &lt;original message&gt;</code>, so context added at
+several levels reads from the outermost to the innermost cause. An <code>ok</code> is passed
+through unchanged.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> r = <span class="str">&quot;x&quot;</span>.parseInt().context(<span class="str">&quot;parsing the count&quot;</span>)
+print(r)  <span class="com">// err(Error(&quot;parsing the count: \&quot;x\&quot; is not an integer&quot;))</span></code></pre>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

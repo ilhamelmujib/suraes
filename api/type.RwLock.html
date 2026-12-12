@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type RwLock[T] - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a class="current" href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>RwLock[T]</code></h1>
+<div class="doc">
+<p>Methods of <code>RwLock[T]</code>, a value that many tasks can read at the same time, and one
+task at a time can change.</p>
+<p>A lock is created with <code>RwLock(value)</code>. As with <a href="type.Mutex.html"><code>Mutex</code></a>, the value is reached only
+inside a closure, so a lock can never be left held. Readers wait while a writer holds
+the lock or is waiting for it, so writers are not starved.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> config = <span class="ty">RwLock</span>([<span class="str">&quot;mode&quot;</span>: <span class="str">&quot;fast&quot;</span>])
+<span class="kw">scope</span> {
+    <span class="kw">spawn</span> print(config.read { c -&gt; c[<span class="str">&quot;mode&quot;</span>] })
+    <span class="kw">spawn</span> config.write { <span class="kw">inout</span> c -&gt; c[<span class="str">&quot;mode&quot;</span>] = <span class="str">&quot;safe&quot;</span> }
+}</code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#RwLock.read"><code>read</code></a></td><td>Calls <code>f</code> with the value while holding the lock for reading; other readers may run at the same time.</td></tr>
+<tr><td><a href="#RwLock.write"><code>write</code></a></td><td>Calls <code>f</code> with the value while holding the lock for writing, alone.</td></tr>
+<tr><td><a href="#RwLock.get"><code>get</code></a></td><td>Returns a copy of the value, taken while holding the lock for reading.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="RwLock.read">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">read</span>[<span class="ty">R</span>](f: (<span class="ty">T</span>) -&gt; <span class="ty">R</span>) -&gt; <span class="ty">R</span></code><a class="anchor" href="#RwLock.read" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Calls <code>f</code> with the value while holding the lock for reading; other readers may
+run at the same time. <code>suraes</code> requires <code>f</code> to be a closure literal.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the result of <code>f</code>, copied.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="RwLock.write">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">write</span>[<span class="ty">R</span>](f: (<span class="ty">T</span>) -&gt; <span class="ty">R</span>) -&gt; <span class="ty">R</span></code><a class="anchor" href="#RwLock.write" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Calls <code>f</code> with the value while holding the lock for writing, alone. Declare the
+parameter <code>inout</code> to change the value: <code>l.write(|inout v| { v += 1 })</code>.
+<code>suraes</code> requires <code>f</code> to be a closure literal.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the result of <code>f</code>, copied.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="RwLock.get">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">get</span>() -&gt; <span class="ty">T</span></code><a class="anchor" href="#RwLock.get" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a copy of the value, taken while holding the lock for reading.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type List[T] - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a class="current" href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>List[T]</code></h1>
+<div class="doc">
+<p>Methods of <code>List[T]</code>, written <code>[T]</code>: a growable list.</p>
+<p>Assigning or passing a list from a variable copies it (copy-on-write), so a list is
+never shared by accident. Methods declared <code>mut</code> change the list in place and need a
+<code>var</code>; the others return a new value. Indices may be negative to count from the end
+(<code>xs[-1]</code> is the last element). Indexing out of bounds panics with
+<code>index 5 out of bounds (length 3)</code>; <a href="type.List.html#List.get"><code>List.get</code></a> returns <code>none</code> instead.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> xs = [<span class="num">3</span>, <span class="num">1</span>, <span class="num">2</span>]
+xs.append(<span class="num">4</span>)
+xs.sort()
+print(xs, xs.get(-<span class="num">1</span>), xs.get(<span class="num">10</span>))        <span class="com">// [1, 2, 3, 4] some(4) none</span>
+print(xs.filter { it % <span class="num">2</span> == <span class="num">0</span> }.map { it * <span class="num">10</span> }, xs.sum())  <span class="com">// [20, 40] 10</span></code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#List.append"><code>append</code></a></td><td>Adds <code>x</code> at the end of the list, in amortized constant time.</td></tr>
+<tr><td><a href="#List.remove_last"><code>remove_last</code></a></td><td>Removes the last element and returns it.</td></tr>
+<tr><td><a href="#List.insert"><code>insert</code></a></td><td>Inserts <code>x</code> before the element at index <code>i</code>, shifting the following elements.</td></tr>
+<tr><td><a href="#List.remove_at"><code>remove_at</code></a></td><td>Removes the element at index <code>i</code> and returns it, shifting the following elements.</td></tr>
+<tr><td><a href="#List.clear"><code>clear</code></a></td><td>Removes all elements.</td></tr>
+<tr><td><a href="#List.truncate"><code>truncate</code></a></td><td>Shortens the list to its first <code>n</code> elements.</td></tr>
+<tr><td><a href="#List.add_all"><code>add_all</code></a></td><td>Appends all elements of <code>other</code>.</td></tr>
+<tr><td><a href="#List.sort"><code>sort</code></a></td><td>Sorts the list in ascending order, in place.</td></tr>
+<tr><td><a href="#List.sort_by"><code>sort_by</code></a></td><td>Sorts the list in place by the key that <code>key</code> computes for each element.</td></tr>
+<tr><td><a href="#List.reverse"><code>reverse</code></a></td><td>Reverses the order of the elements in place.</td></tr>
+<tr><td><a href="#List.len"><code>len</code></a></td><td>Returns the number of elements.</td></tr>
+<tr><td><a href="#List.is_empty"><code>is_empty</code></a></td><td>Whether the list has no elements.</td></tr>
+<tr><td><a href="#List.get"><code>get</code></a></td><td>Returns the element at index <code>i</code>, if there is one.</td></tr>
+<tr><td><a href="#List.first"><code>first</code></a></td><td>Returns the first element, or <code>none</code> if the list is empty.</td></tr>
+<tr><td><a href="#List.last"><code>last</code></a></td><td>Returns the last element, or <code>none</code> if the list is empty.</td></tr>
+<tr><td><a href="#List.contains"><code>contains</code></a></td><td>Whether some element equals <code>x</code>, comparing with <code>==</code> from the start.</td></tr>
+<tr><td><a href="#List.index_of"><code>index_of</code></a></td><td>Returns the index of the first element equal to <code>x</code>, or <code>none</code> if there is none.</td></tr>
+<tr><td><a href="#List.sum"><code>sum</code></a></td><td>Returns the sum of the elements, <code>0</code> for an empty list.</td></tr>
+<tr><td><a href="#List.par_sum"><code>par_sum</code></a></td><td>Returns the sum of the elements, like <a href="type.List.html#List.sum"><code>List.sum</code></a>, computed on several threads.</td></tr>
+<tr><td><a href="#List.min"><code>min</code></a></td><td>Returns the smallest element, or <code>none</code> if the list is empty.</td></tr>
+<tr><td><a href="#List.max"><code>max</code></a></td><td>Returns the largest element, or <code>none</code> if the list is empty.</td></tr>
+<tr><td><a href="#List.map"><code>map</code></a></td><td>Returns a new list with <code>f</code> applied to each element, in order.</td></tr>
+<tr><td><a href="#List.par_map"><code>par_map</code></a></td><td>Returns a new list with <code>f</code> applied to each element, like <a href="type.List.html#List.map"><code>List.map</code></a>, computed in parallel.</td></tr>
+<tr><td><a href="#List.filter"><code>filter</code></a></td><td>Returns a new list with the elements for which <code>f</code> returns <code>true</code>, in order.</td></tr>
+<tr><td><a href="#List.par_filter"><code>par_filter</code></a></td><td>Returns the elements for which <code>f</code> returns <code>true</code>, like <a href="type.List.html#List.filter"><code>List.filter</code></a>, computed in parallel.</td></tr>
+<tr><td><a href="#List.for_each"><code>for_each</code></a></td><td>Calls <code>f</code> on each element, in order.</td></tr>
+<tr><td><a href="#List.any"><code>any</code></a></td><td>Whether <code>f</code> returns <code>true</code> for at least one element.</td></tr>
+<tr><td><a href="#List.all"><code>all</code></a></td><td>Whether <code>f</code> returns <code>true</code> for every element.</td></tr>
+<tr><td><a href="#List.count"><code>count</code></a></td><td>Returns the number of elements for which <code>f</code> returns <code>true</code>.</td></tr>
+<tr><td><a href="#List.find"><code>find</code></a></td><td>Returns the first element for which <code>f</code> returns <code>true</code>, or <code>none</code> if there is none.</td></tr>
+<tr><td><a href="#List.group_by"><code>group_by</code></a></td><td>Groups the elements by the key <code>key</code> returns for each.</td></tr>
+<tr><td><a href="#List.reduce"><code>reduce</code></a></td><td>Combines the elements from left to right, starting from <code>init</code>.</td></tr>
+<tr><td><a href="#List.fold"><code>fold</code></a></td><td>Combines the elements from left to right, starting from <code>init</code>; the same as <a href="type.List.html#List.reduce"><code>List.reduce</code></a>.</td></tr>
+<tr><td><a href="#List.par_reduce"><code>par_reduce</code></a></td><td>Combines the elements like <a href="type.List.html#List.reduce"><code>List.reduce</code></a>, on several threads.</td></tr>
+<tr><td><a href="#List.enumerate"><code>enumerate</code></a></td><td>Returns each element paired with its index: <code>[&quot;a&quot;, &quot;b&quot;].enumerate()</code> is <code>[(0, &quot;a&quot;), (1, &quot;b&quot;)]</code>.</td></tr>
+<tr><td><a href="#List.zip"><code>zip</code></a></td><td>Pairs the elements of both lists by position.</td></tr>
+<tr><td><a href="#List.take"><code>take</code></a></td><td>Returns the first <code>n</code> elements, written <code>xs.take(n)</code>.</td></tr>
+<tr><td><a href="#List.skip"><code>skip</code></a></td><td>Returns the elements after the first <code>n</code>.</td></tr>
+<tr><td><a href="#List.sorted"><code>sorted</code></a></td><td>Returns a sorted copy of the list, leaving the list unchanged.</td></tr>
+<tr><td><a href="#List.sorted_by"><code>sorted_by</code></a></td><td>Returns a copy of the list sorted by the key that <code>key</code> computes, leaving the list unchanged.</td></tr>
+<tr><td><a href="#List.reversed"><code>reversed</code></a></td><td>Returns a copy of the list in reverse order, leaving the list unchanged.</td></tr>
+<tr><td><a href="#List.join"><code>join</code></a></td><td>Joins the elements into one string, with <code>sep</code> between them.</td></tr>
+<tr><td><a href="#List.chunked"><code>chunked</code></a></td><td>Splits the list into consecutive pieces of <code>n</code> elements.</td></tr>
+<tr><td><a href="#List.windowed"><code>windowed</code></a></td><td>Returns every run of <code>n</code> consecutive elements, in order.</td></tr>
+<tr><td><a href="#List.copy"><code>copy</code></a></td><td>Returns a deep copy of the list: nested lists, maps, and sets are copied too.</td></tr>
+<tr><td><a href="#List.clone"><code>clone</code></a></td><td>Returns a deep copy of the list, the same as <a href="type.List.html#List.copy"><code>List.copy</code></a>.</td></tr>
+<tr><td><a href="#List.to_list"><code>to_list</code></a></td><td>Returns a deep copy of the list, the same as <a href="type.List.html#List.copy"><code>List.copy</code></a>.</td></tr>
+<tr><td><a href="#List.filled"><code>filled</code></a></td><td>Creates a list of <code>n</code> elements equal to <code>x</code>.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="List.append">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">append</span>(<span class="kw">take</span> x: <span class="ty">T</span>)</code><a class="anchor" href="#List.append" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds <code>x</code> at the end of the list, in amortized constant time.</p>
+</div>
+</section>
+<section class="item" id="List.remove_last">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">remove_last</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#List.remove_last" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes the last element and returns it.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the removed element, or <code>none</code> if the list is empty.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.insert">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">insert</span>(i: <span class="ty">Int</span>, <span class="kw">take</span> x: <span class="ty">T</span>)</code><a class="anchor" href="#List.insert" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Inserts <code>x</code> before the element at index <code>i</code>, shifting the following elements.</p>
+<p><code>i</code> may be equal to the length to insert at the end. A negative <code>i</code> counts from
+the end, so <code>xs.insert(-1, x)</code> inserts before the last element. Takes time
+proportional to the number of elements after <code>i</code>.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>i</code> is out of bounds, with the message <code>index 5 out of bounds for insert (length 3)</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.remove_at">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">remove_at</span>(i: <span class="ty">Int</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#List.remove_at" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes the element at index <code>i</code> and returns it, shifting the following elements.</p>
+<p>A negative <code>i</code> counts from the end. Takes time proportional to the number of
+elements after <code>i</code>.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>i</code> is out of bounds, with the message <code>index 3 out of bounds (length 3)</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.clear">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">clear</span>()</code><a class="anchor" href="#List.clear" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes all elements.</p>
+</div>
+</section>
+<section class="item" id="List.truncate">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">truncate</span>(n: <span class="ty">Int</span>)</code><a class="anchor" href="#List.truncate" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Shortens the list to its first <code>n</code> elements.</p>
+<p>Nothing changes if <code>n</code> is at least the length; a negative <code>n</code> removes all elements.</p>
+</div>
+</section>
+<section class="item" id="List.add_all">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">add_all</span>(other: [<span class="ty">T</span>])</code><a class="anchor" href="#List.add_all" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Appends all elements of <code>other</code>.</p>
+<p><code>other</code> is copied first, so <code>xs.addAll(xs)</code> doubles the list.</p>
+</div>
+</section>
+<section class="item" id="List.sort">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">sort</span>()</code><a class="anchor" href="#List.sort" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sorts the list in ascending order, in place.</p>
+<p>The sort is stable (equal elements keep their order) and takes O(n log n) time.
+Elements must be <code>Int</code>, <code>Double</code>, <code>String</code>, or <code>Bool</code>; sorting other element types is a
+compile error, so use <a href="type.List.html#List.sort_by"><code>List.sort_by</code></a> for them. Strings are ordered by code
+point, and <code>false</code> comes before <code>true</code>. NaN compares equal to every float, so the
+position of NaN values is unspecified.</p>
+<dl class="tags">
+<dt>See also</dt>
+<dd><a href="type.List.html#List.sorted"><code>List.sorted</code></a></dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.sort_by">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">sort_by</span>[<span class="ty">O</span>: <span class="ty">Comparable</span>](key: (<span class="ty">T</span>) -&gt; <span class="ty">O</span>)</code><a class="anchor" href="#List.sort_by" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sorts the list in place by the key that <code>key</code> computes for each element.</p>
+<p><code>key</code> is called once per element, and the sort is stable.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> words = [<span class="str">&quot;kiwi&quot;</span>, <span class="str">&quot;fig&quot;</span>, <span class="str">&quot;banana&quot;</span>]
+words.sortBy { it.count }
+print(words)  <span class="com">// [&quot;fig&quot;, &quot;kiwi&quot;, &quot;banana&quot;]</span></code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>key</code>: returns the sort key; it must be an <code>int</code>, <code>float</code>, <code>str</code>, or <code>bool</code>.</dd>
+<dt>See also</dt>
+<dd><a href="type.List.html#List.sorted_by"><code>List.sorted_by</code></a></dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.reverse">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">reverse</span>()</code><a class="anchor" href="#List.reverse" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reverses the order of the elements in place.</p>
+<dl class="tags">
+<dt>See also</dt>
+<dd><a href="type.List.html#List.reversed"><code>List.reversed</code></a></dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.len">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#List.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the number of elements.</p>
+</div>
+</section>
+<section class="item" id="List.is_empty">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_empty</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#List.is_empty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the list has no elements.</p>
+</div>
+</section>
+<section class="item" id="List.get">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">get</span>(i: <span class="ty">Int</span>) -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#List.get" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the element at index <code>i</code>, if there is one.</p>
+<p>A negative <code>i</code> counts from the end: <code>xs.get(-1)</code> is the last element.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the element, or <code>none</code> if <code>i</code> is out of bounds.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.first">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">first</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#List.first" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the first element, or <code>none</code> if the list is empty. Read it as the
+property <code>xs.first</code>.</p>
+</div>
+</section>
+<section class="item" id="List.last">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">last</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#List.last" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the last element, or <code>none</code> if the list is empty. Read it as the
+property <code>xs.last</code>.</p>
+</div>
+</section>
+<section class="item" id="List.contains">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">contains</span>(x: <span class="ty">T</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#List.contains" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether some element equals <code>x</code>, comparing with <code>==</code> from the start.</p>
+</div>
+</section>
+<section class="item" id="List.index_of">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">index_of</span>(x: <span class="ty">T</span>) -&gt; <span class="ty">Int</span>?</code><a class="anchor" href="#List.index_of" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the index of the first element equal to <code>x</code>, or <code>none</code> if there is none.</p>
+</div>
+</section>
+<section class="item" id="List.sum">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sum</span>() -&gt; <span class="ty">T</span></code><a class="anchor" href="#List.sum" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the sum of the elements, <code>0</code> for an empty list.</p>
+<p>Only lists of numbers have a sum.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if an integer sum overflows the element type.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.par_sum">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">par_sum</span>() -&gt; <span class="ty">T</span></code><a class="anchor" href="#List.par_sum" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the sum of the elements, like <a href="type.List.html#List.sum"><code>List.sum</code></a>, computed on several threads.</p>
+<p>The list is cut into 64 chunks that are summed in parallel, and the chunk sums are
+then added in order. For floats the result can differ from <a href="type.List.html#List.sum"><code>List.sum</code></a> in the last
+bits, because the additions are grouped differently; it does not depend on the
+number of processors.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if an integer sum overflows the element type.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.min">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">min</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#List.min" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the smallest element, or <code>none</code> if the list is empty.</p>
+<p>Elements must be <code>Int</code>, <code>Double</code>, or <code>String</code>. Of several equal smallest elements, the
+first is returned. The result is unspecified if the list contains NaN.</p>
+</div>
+</section>
+<section class="item" id="List.max">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">max</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#List.max" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the largest element, or <code>none</code> if the list is empty.</p>
+<p>Elements must be <code>Int</code>, <code>Double</code>, or <code>String</code>. Of several equal largest elements, the
+first is returned. The result is unspecified if the list contains NaN.</p>
+</div>
+</section>
+<section class="item" id="List.map">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">map</span>[<span class="ty">U</span>](f: (<span class="ty">T</span>) -&gt; <span class="ty">U</span>) -&gt; [<span class="ty">U</span>]</code><a class="anchor" href="#List.map" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a new list with <code>f</code> applied to each element, in order.</p>
+</div>
+</section>
+<section class="item" id="List.par_map">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">par_map</span>[<span class="ty">U</span>](f: (<span class="ty">T</span>) -&gt; <span class="ty">U</span>) -&gt; [<span class="ty">U</span>]</code><a class="anchor" href="#List.par_map" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a new list with <code>f</code> applied to each element, like <a href="type.List.html#List.map"><code>List.map</code></a>, computed
+in parallel.</p>
+<p><code>suraes</code> currently computes it on the calling thread; the result is the same.</p>
+</div>
+</section>
+<section class="item" id="List.filter">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">filter</span>(f: (<span class="ty">T</span>) -&gt; <span class="ty">Bool</span>) -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.filter" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a new list with the elements for which <code>f</code> returns <code>true</code>, in order.</p>
+</div>
+</section>
+<section class="item" id="List.par_filter">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">par_filter</span>(f: (<span class="ty">T</span>) -&gt; <span class="ty">Bool</span>) -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.par_filter" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the elements for which <code>f</code> returns <code>true</code>, like <a href="type.List.html#List.filter"><code>List.filter</code></a>, computed in
+parallel.</p>
+<p><code>suraes</code> currently computes it on the calling thread; the result is the same.</p>
+</div>
+</section>
+<section class="item" id="List.for_each">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">for_each</span>(f: (<span class="ty">T</span>) -&gt; ())</code><a class="anchor" href="#List.for_each" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Calls <code>f</code> on each element, in order.</p>
+</div>
+</section>
+<section class="item" id="List.any">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">any</span>(f: (<span class="ty">T</span>) -&gt; <span class="ty">Bool</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#List.any" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>f</code> returns <code>true</code> for at least one element.</p>
+<p>Stops at the first match; <code>false</code> for an empty list.</p>
+</div>
+</section>
+<section class="item" id="List.all">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">all</span>(f: (<span class="ty">T</span>) -&gt; <span class="ty">Bool</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#List.all" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>f</code> returns <code>true</code> for every element.</p>
+<p>Stops at the first mismatch; <code>true</code> for an empty list.</p>
+</div>
+</section>
+<section class="item" id="List.count">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">count</span>(f: (<span class="ty">T</span>) -&gt; <span class="ty">Bool</span> = <span class="lit">nil</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#List.count" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the number of elements for which <code>f</code> returns <code>true</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>f</code>: the condition; without it, every element is counted, like <a href="type.List.html#List.len"><code>List.len</code></a>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.find">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">find</span>(f: (<span class="ty">T</span>) -&gt; <span class="ty">Bool</span>) -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#List.find" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the first element for which <code>f</code> returns <code>true</code>, or <code>none</code> if there is none.</p>
+</div>
+</section>
+<section class="item" id="List.group_by">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">group_by</span>[<span class="ty">K</span>: <span class="ty">Hashable</span>](key: (<span class="ty">T</span>) -&gt; <span class="ty">K</span>) -&gt; [<span class="ty">K</span>: [<span class="ty">T</span>]]</code><a class="anchor" href="#List.group_by" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Groups the elements by the key <code>key</code> returns for each.</p>
+<p>The groups appear in the order of their first element, and each group keeps
+the order of the list.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> words = [<span class="str">&quot;apple&quot;</span>, <span class="str">&quot;fig&quot;</span>, <span class="str">&quot;avocado&quot;</span>, <span class="str">&quot;kiwi&quot;</span>]
+print(words.groupBy { it.count })            <span class="com">// [5: [&quot;apple&quot;], 3: [&quot;fig&quot;], 7: [&quot;avocado&quot;], 4: [&quot;kiwi&quot;]]</span>
+print([<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>].groupBy { it % <span class="num">2</span> == <span class="num">0</span> })  <span class="com">// [false: [1, 3], true: [2, 4]]</span></code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>key</code>: returns the group of an element; it must be hashable.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.reduce">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">reduce</span>[<span class="ty">A</span>](init: <span class="ty">A</span>, f: (<span class="ty">A</span>, <span class="ty">T</span>) -&gt; <span class="ty">A</span>) -&gt; <span class="ty">A</span></code><a class="anchor" href="#List.reduce" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Combines the elements from left to right, starting from <code>init</code>.</p>
+<p>The result is <code>f(…f(f(init, xs[0]), xs[1])…, xs[n-1])</code>, or <code>init</code> for an empty
+list. Same as <a href="type.List.html#List.fold"><code>List.fold</code></a>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> xs = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]
+print(xs.reduce(<span class="num">0</span>) { acc, x -&gt; acc + x * x })  <span class="com">// 14</span></code></pre>
+</div>
+</section>
+<section class="item" id="List.fold">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">fold</span>[<span class="ty">A</span>](init: <span class="ty">A</span>, f: (<span class="ty">A</span>, <span class="ty">T</span>) -&gt; <span class="ty">A</span>) -&gt; <span class="ty">A</span></code><a class="anchor" href="#List.fold" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Combines the elements from left to right, starting from <code>init</code>; the same as
+<a href="type.List.html#List.reduce"><code>List.reduce</code></a>.</p>
+</div>
+</section>
+<section class="item" id="List.par_reduce">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">par_reduce</span>[<span class="ty">A</span>](init: <span class="ty">A</span>, f: (<span class="ty">A</span>, <span class="ty">T</span>) -&gt; <span class="ty">A</span>) -&gt; <span class="ty">A</span></code><a class="anchor" href="#List.par_reduce" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Combines the elements like <a href="type.List.html#List.reduce"><code>List.reduce</code></a>, on several threads.</p>
+<p>The list is cut into 64 chunks; each is combined from <code>init</code>, and the chunk results
+are then combined in order with <code>f</code>. So <code>f</code> must be associative and <code>init</code> its
+identity (<code>0</code> for <code>+</code>, <code>1</code> for <code>*</code>), or the result differs from <a href="type.List.html#List.reduce"><code>List.reduce</code></a>.
+When <code>A</code> is not the element type, or the elements are not numbers, it runs on the
+calling thread, from left to right.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> biggest = xs.parReduce(<span class="num">0</span>) { a, b -&gt; a.max(b) }</code></pre>
+</div>
+</section>
+<section class="item" id="List.enumerate">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">enumerate</span>() -&gt; [(<span class="ty">Int</span>, <span class="ty">T</span>)]</code><a class="anchor" href="#List.enumerate" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns each element paired with its index: <code>[&quot;a&quot;, &quot;b&quot;].enumerate()</code> is
+<code>[(0, &quot;a&quot;), (1, &quot;b&quot;)]</code>.</p>
+</div>
+</section>
+<section class="item" id="List.zip">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">zip</span>[<span class="ty">U</span>](other: [<span class="ty">U</span>]) -&gt; [(<span class="ty">T</span>, <span class="ty">U</span>)]</code><a class="anchor" href="#List.zip" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Pairs the elements of both lists by position.</p>
+<p>The result is as long as the shorter list: <code>[1, 2, 3].zip([&quot;a&quot;, &quot;b&quot;])</code> is
+<code>[(1, &quot;a&quot;), (2, &quot;b&quot;)]</code>.</p>
+</div>
+</section>
+<section class="item" id="List.take">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">take</span>(n: <span class="ty">Int</span>) -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.take" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the first <code>n</code> elements, written <code>xs.take(n)</code>.</p>
+<p>The result is the whole list if <code>n</code> is at least its length, and empty if <code>n</code> is
+zero or negative.</p>
+</div>
+</section>
+<section class="item" id="List.skip">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">skip</span>(n: <span class="ty">Int</span>) -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.skip" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the elements after the first <code>n</code>.</p>
+<p>The result is empty if <code>n</code> is at least the length, and the whole list if <code>n</code> is
+zero or negative.</p>
+</div>
+</section>
+<section class="item" id="List.sorted">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sorted</span>() -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.sorted" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a sorted copy of the list, leaving the list unchanged.</p>
+<p>The same rules as for <a href="type.List.html#List.sort"><code>List.sort</code></a> apply.</p>
+</div>
+</section>
+<section class="item" id="List.sorted_by">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sorted_by</span>[<span class="ty">O</span>: <span class="ty">Comparable</span>](key: (<span class="ty">T</span>) -&gt; <span class="ty">O</span>) -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.sorted_by" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a copy of the list sorted by the key that <code>key</code> computes, leaving the list
+unchanged.</p>
+<p>The same rules as for <a href="type.List.html#List.sort_by"><code>List.sort_by</code></a> apply.</p>
+</div>
+</section>
+<section class="item" id="List.reversed">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">reversed</span>() -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.reversed" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a copy of the list in reverse order, leaving the list unchanged.</p>
+</div>
+</section>
+<section class="item" id="List.join">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">join</span>(sep: <span class="ty">String</span> = <span class="str">&quot;&quot;</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#List.join" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Joins the elements into one string, with <code>sep</code> between them.</p>
+<p>Elements that are not strings are converted as in <code>print</code> and string
+interpolation: <code>[1, 2, 3].join(&quot;, &quot;)</code> is <code>&quot;1, 2, 3&quot;</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>sep</code>: the separator; empty by default.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.chunked">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">chunked</span>(n: <span class="ty">Int</span>) -&gt; [[<span class="ty">T</span>]]</code><a class="anchor" href="#List.chunked" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Splits the list into consecutive pieces of <code>n</code> elements.</p>
+<p>The last piece is shorter if the length is not a multiple of <code>n</code>:
+<code>[1, 2, 3, 4, 5].chunked(2)</code> is <code>[[1, 2], [3, 4], [5]]</code>.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>n</code> is zero or negative, with the message <code>`chunked` size must be &gt; 0</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.windowed">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">windowed</span>(n: <span class="ty">Int</span>) -&gt; [[<span class="ty">T</span>]]</code><a class="anchor" href="#List.windowed" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns every run of <code>n</code> consecutive elements, in order.</p>
+<p><code>[1, 2, 3, 4].windowed(3)</code> is <code>[[1, 2, 3], [2, 3, 4]]</code>. The result is empty if <code>n</code>
+is greater than the length.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>n</code> is zero or negative, with the message <code>`windowed` size must be &gt; 0</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="List.copy">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">copy</span>() -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.copy" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a deep copy of the list: nested lists, maps, and sets are copied too.</p>
+<p>An explicit copy is rarely needed, because assigning a list already copies it.</p>
+</div>
+</section>
+<section class="item" id="List.clone">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">clone</span>() -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.clone" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a deep copy of the list, the same as <a href="type.List.html#List.copy"><code>List.copy</code></a>.</p>
+</div>
+</section>
+<section class="item" id="List.to_list">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">to_list</span>() -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.to_list" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a deep copy of the list, the same as <a href="type.List.html#List.copy"><code>List.copy</code></a>.</p>
+</div>
+</section>
+<section class="item" id="List.filled">
+<pre class="sig"><code><span class="kw">static</span> <span class="kw">fun</span> <span class="fn">filled</span>(n: <span class="ty">Int</span>, x: <span class="ty">T</span>) -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#List.filled" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a list of <code>n</code> elements equal to <code>x</code>.</p>
+<p>Each element is its own copy of <code>x</code>, so changing one nested list does not change
+the others. The list is empty if <code>n</code> is zero or negative.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> grid = <span class="ty">List</span>.filled(<span class="num">2</span>, [<span class="num">0</span>, <span class="num">0</span>])
+grid[<span class="num">0</span>][<span class="num">1</span>] = <span class="num">5</span>
+print(grid)  <span class="com">// [[0, 5], [0, 0]]</span></code></pre>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

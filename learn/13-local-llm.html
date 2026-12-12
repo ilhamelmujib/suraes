@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. Local language models - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a class="current" href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="13-local-language-models">13. Local language models</h1>
+<p><code>std.ai.llm</code> runs a language model on your own computer. It reads a model file in the
+GGUF format, the format of llama.cpp, and generates text on the CPU. You don't need a
+server, an API key, or Python. This chapter loads a small chat model, streams its
+answers, controls how tokens are chosen, and then looks at the layers the model is made
+of.</p>
+<p>The programs here need a model file, so they don't run in the playground.</p>
+<h2 id="getting-a-model">Getting a model</h2>
+<p>Any GGUF file of the <code>llama</code> or <code>qwen2</code> architecture works: Llama 2 and 3, SmolLM 2,
+TinyLlama, Qwen 2 and 2.5, as float32, float16, or quantized (<code>Q8_0</code>, <code>Q4_K_M</code>, and the
+other files whose blocks are <code>Q4_0</code>, <code>Q5_0</code>, <code>Q8_0</code>, <code>Q4_K</code>, or <code>Q6_K</code>). A good first
+model is Qwen2.5-0.5B-Instruct. It is small (about 500 MB as <code>Q4_K_M</code>), answers
+questions well for its size, and is published under the Apache 2.0 license:</p>
+<pre class="code"><code class="language-text">curl -L -o qwen2.5-0.5b-instruct-q4_k_m.gguf \
+  https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf</code></pre>
+<p>The weights stay in the file as they are, so the model takes about the size of the file
+in memory.</p>
+<h2 id="asking-a-question">Asking a question</h2>
+<p><code>Llm.load</code> reads the weights and the tokenizer. <code>ask</code> sends one question and calls the
+lambda with each piece of the answer as soon as it is generated:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.llm.{<span class="ty">Llm</span>}
+<span class="kw">import</span> std.io
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">var</span> model = <span class="ty">Llm</span>.load(<span class="str">&quot;qwen2.5-0.5b-instruct-q4_k_m.gguf&quot;</span>)?
+    model.ask(<span class="str">&quot;Why is the sky blue?&quot;</span>, maxTokens=<span class="num">200</span>) { piece -&gt;
+        io.write(piece)
+        io.flush()
+    }
+    print()
+    ok(())
+}</code></pre>
+<pre class="code"><code class="language-text">The sky is blue because of the scattering of sunlight by tiny particles in the
+Earth's atmosphere. …</code></pre>
+<p><code>io.write</code> prints without a newline and <code>io.flush</code> shows the text right away, so the
+answer appears word by word, as in a chat app. A piece never splits a character, even
+when a character takes several tokens. <code>ask</code> also returns the whole answer, so you can
+ignore the pieces with <code>{ _ -&gt; }</code> and use the result.</p>
+<p>The model is a <code>var</code> because it changes as it runs: it keeps a <em>key-value cache</em> of the
+tokens it has seen, so each new token costs the same small amount of work instead of
+reading the whole text again.</p>
+<h2 id="conversations">Conversations</h2>
+<p><code>chat</code> takes the whole conversation as a list of messages. A <code>system</code> message sets the
+assistant's behavior, and earlier <code>user</code> and <code>assistant</code> messages give the context:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.llm.{<span class="ty">Llm</span>}
+<span class="kw">import</span> std.ai.text.{<span class="ty">Message</span>}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">var</span> model = <span class="ty">Llm</span>.load(<span class="str">&quot;qwen2.5-0.5b-instruct-q4_k_m.gguf&quot;</span>)?
+    <span class="kw">let</span> messages = [
+        <span class="ty">Message</span>(role=<span class="str">&quot;system&quot;</span>, content=<span class="str">&quot;You answer in one short sentence.&quot;</span>),
+        <span class="ty">Message</span>(role=<span class="str">&quot;user&quot;</span>, content=<span class="str">&quot;What is the capital of France?&quot;</span>),
+        <span class="ty">Message</span>(role=<span class="str">&quot;assistant&quot;</span>, content=<span class="str">&quot;The capital of France is Paris.&quot;</span>),
+        <span class="ty">Message</span>(role=<span class="str">&quot;user&quot;</span>, content=<span class="str">&quot;And of Italy?&quot;</span>),
+    ]
+    print(model.chat(messages) { _ -&gt; })
+    ok(())
+}</code></pre>
+<p>The messages are written with the ChatML template, the format Qwen and SmolLM 2 were
+trained on. <code>generate(prompt)</code> continues a text exactly as you give it, without a
+template.</p>
+<h2 id="answers-as-values">Answers as values</h2>
+<p>A program usually wants a value it can use, not a sentence. <code>askAs[T]</code> returns a <code>T</code>
+of any type that JSON can hold: the model is shown the JSON Schema of <code>T</code>, and each
+token is chosen only among those that keep the answer valid JSON for <code>T</code>. The answer
+always decodes, whatever the model would have preferred:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.llm.{<span class="ty">Llm</span>}
+<span class="kw">import</span> std.json
+
+<span class="attr">@derive</span>(<span class="ty">Json</span>)
+<span class="kw">struct</span> <span class="ty">Capital</span> {
+    country: <span class="ty">String</span>
+    <span class="com">/// The capital city.</span>
+    city: <span class="ty">String</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">var</span> model = <span class="ty">Llm</span>.load(<span class="str">&quot;qwen2.5-0.5b-instruct-q4_k_m.gguf&quot;</span>)?
+    <span class="kw">let</span> c = model.askAs[<span class="ty">Capital</span>](<span class="str">&quot;What is the capital of France?&quot;</span>)?
+    print(c.city)     <span class="com">// Paris</span>
+    print(json.schema[<span class="ty">Capital</span>]())
+    ok(())
+}</code></pre>
+<p><code>json.schema[T]()</code> is the schema the model sees; the <code>///</code> comments of the fields
+become their descriptions, so they are a good place to say what you want.</p>
+<h2 id="tools-and-chats">Tools and chats</h2>
+<p>A model can also call your functions. <code>@tool</code> makes a tool from a function, named after
+it with <code>Tool</code> at the end; its <code>///</code> comment tells the model what it does and its
+<code>@param</code> lines what each argument means. A <code>Chat</code> keeps the conversation in the model's
+cache and runs the tools when the model calls them:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.llm.{<span class="ty">Llm</span>, <span class="ty">Chat</span>}
+<span class="kw">import</span> std.io
+
+<span class="com">/// Returns the current weather in a city.</span>
+<span class="com">/// @param city the city's name in English.</span>
+<span class="attr">@tool</span>
+<span class="kw">fun</span> <span class="fn">weather</span>(city: <span class="ty">String</span>) -&gt; <span class="ty">String</span> = <span class="kw">if</span> city == <span class="str">&quot;Paris&quot;</span> { <span class="str">&quot;sunny, 21 °C&quot;</span> } <span class="kw">else</span> { <span class="str">&quot;rain, 9 °C&quot;</span> }
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> model = <span class="ty">Llm</span>.load(<span class="str">&quot;qwen2.5-0.5b-instruct-q4_k_m.gguf&quot;</span>)?
+    <span class="kw">var</span> chat = <span class="ty">Chat</span>(model=model, tools=[weatherTool()])
+    chat.send(<span class="str">&quot;What's the weather in Paris?&quot;</span>) { piece -&gt; io.write(piece) }?
+    print()
+    chat.send(<span class="str">&quot;And in London?&quot;</span>) { piece -&gt; io.write(piece) }?
+    print()
+    ok(())
+}</code></pre>
+<p>The model writes each call as JSON that must fit one of the tools, so a call never fails
+to parse; the function's result goes back to the model, which then answers. Every
+message, the calls included, is in <code>chat.messages</code>.</p>
+<h2 id="choosing-tokens">Choosing tokens</h2>
+<p>At every step the model gives a score, a <em>logit</em>, to each token of its vocabulary. A
+<code>Sampler</code> turns the scores into a choice:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.llm.{<span class="ty">Llm</span>, <span class="ty">Sampler</span>}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">var</span> model = <span class="ty">Llm</span>.load(<span class="str">&quot;qwen2.5-0.5b-instruct-q4_k_m.gguf&quot;</span>)?
+    <span class="kw">let</span> question = <span class="str">&quot;Suggest a name for a bakery.&quot;</span>
+
+    <span class="com">// always the most likely token: the same answer every time</span>
+    <span class="kw">let</span> greedy = <span class="ty">Sampler</span>(temperature=<span class="num">0.0</span>)
+    print(model.ask(question, sampler=greedy) { _ -&gt; })
+
+    <span class="com">// more varied, and repeatable with a seed</span>
+    <span class="kw">let</span> creative = <span class="ty">Sampler</span>(temperature=<span class="num">1.0</span>, topK=<span class="num">50</span>, topP=<span class="num">0.9</span>, seed=<span class="num">42</span>)
+    print(model.ask(question, sampler=creative) { _ -&gt; })
+    ok(())
+}</code></pre>
+<ul>
+<li><code>temperature</code> divides the scores: lower is more predictable, higher more varied. 0
+always takes the most likely token (greedy).</li>
+<li><code>topK</code> keeps only the k most likely tokens, and <code>topP</code> the most likely ones until
+their probabilities add up to p.</li>
+<li><code>repetitionPenalty</code> makes recent tokens less likely, which helps small models that
+repeat themselves.</li>
+<li><code>seed</code> makes the random choices the same on every run.</li>
+</ul>
+<p>The defaults are those of llama.cpp: temperature 0.8, top-k 40, top-p 0.95, and no
+repetition penalty. With greedy sampling, suraes gives the same tokens as llama.cpp on the
+same model file.</p>
+<h2 id="inside-the-model">Inside the model</h2>
+<p>The model is ordinary suraes code: structs of tensors in <code>std.ai.llm</code>, which call the
+transformer kernels of <code>std.ai.nn</code>. A transformer block normalizes its input, lets
+every token look at the tokens before it (attention), and passes the result through a
+small feed-forward network:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Block</span>[<span class="ty">D</span>: dim] {
+    <span class="kw">public</span> attnNorm: <span class="ty">RmsNorm</span>[<span class="ty">D</span>]
+    <span class="kw">public</span> attention: <span class="ty">Attention</span>[<span class="ty">D</span>]
+    <span class="kw">public</span> ffnNorm: <span class="ty">RmsNorm</span>[<span class="ty">D</span>]
+    <span class="kw">public</span> feedForward: <span class="ty">FeedForward</span>[<span class="ty">D</span>, ?]
+
+    <span class="kw">public</span> <span class="kw">fun</span> <span class="fn">call</span>[<span class="ty">T</span>: dim](x: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">D</span>], start: <span class="ty">Int</span>, <span class="kw">inout</span> keys: <span class="ty">Float</span>[?, ?, ?], <span class="kw">inout</span> values: <span class="ty">Float</span>[?, ?, ?]) -&gt; <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">D</span>] {
+        <span class="kw">let</span> h = x + attention.call(attnNorm.call(x), start, &amp;keys, &amp;values)
+        h + feedForward.call(ffnNorm.call(h))
+    }
+}</code></pre>
+<p><code>D</code> is the width of the model, a <code>dim</code> generic, so layers of different widths can't be
+connected by mistake. The kernels work on any tensors, so you can use them in your own
+models:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>]])
+    <span class="kw">let</span> w = tensor([[<span class="num">1.0</span>, <span class="num">0.0</span>], [<span class="num">1.0</span>, <span class="num">1.0</span>], [<span class="num">0.0</span>, <span class="num">2.0</span>]])
+    print(nn.linear(x, w))                  <span class="com">// x @ w.T, for weights stored as [outputs, inputs]</span>
+    print(nn.rmsNorm(tensor([[<span class="num">3.0</span>, <span class="num">4.0</span>]]), ones(<span class="num">2</span>)))
+    print(nn.silu(tensor([<span class="num">0.0</span>, <span class="num">1.0</span>])))
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCmltcG9ydCBzdGQuYWkubm4KCmZ1biBtYWluKCkgewogICAgbGV0IHggPSB0ZW5zb3IoW1sxLjAsIDIuMF1dKQogICAgbGV0IHcgPSB0ZW5zb3IoW1sxLjAsIDAuMF0sIFsxLjAsIDEuMF0sIFswLjAsIDIuMF1dKQogICAgcHJpbnQobm4ubGluZWFyKHgsIHcpKSAgICAgICAgICAgICAgICAgIC8vIHggQCB3LlQsIGZvciB3ZWlnaHRzIHN0b3JlZCBhcyBbb3V0cHV0cywgaW5wdXRzXQogICAgcHJpbnQobm4ucm1zTm9ybSh0ZW5zb3IoW1szLjAsIDQuMF1dKSwgb25lcygyKSkpCiAgICBwcmludChubi5zaWx1KHRlbnNvcihbMC4wLCAxLjBdKSkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[[1, 3, 4]]
+[[0.8485281, 1.1313708]]
+[0, 0.7310586]</code></pre>
+<p>The others are <code>nn.layerNorm</code>, <code>nn.rope</code> (rotary positions), and <code>nn.attention</code>
+(causal attention with grouped queries, reading a key-value cache). They run forward
+only for now: they can't be used inside <code>grad</code>.</p>
+<blockquote>
+<p><strong>Not yet available.</strong> Mobile targets and the GPU are the next steps.</p>
+</blockquote>
+<h2 id="summary">Summary</h2>
+<ul>
+<li><code>Llm.load(path)</code> loads a GGUF model of the <code>llama</code> or <code>qwen2</code> architecture.</li>
+<li><code>ask(question)</code>, <code>chat(messages)</code>, and <code>generate(prompt)</code> stream pieces of text to a
+lambda and return the whole answer.</li>
+<li><code>askAs[T](question)</code> returns a value of type <code>T</code> whose JSON always decodes, and
+<code>json.schema[T]()</code> is its JSON Schema.</li>
+<li><code>@tool</code> makes a tool from a function, and a <code>Chat</code> remembers the conversation and runs
+the tools the model calls.</li>
+<li>A <code>Sampler</code> chooses the tokens: <code>temperature</code>, <code>topK</code>, <code>topP</code>, <code>repetitionPenalty</code>,
+and <code>seed</code>; temperature 0 is greedy.</li>
+<li>The layers (<code>Embedding</code>, <code>RmsNorm</code>, <code>Attention</code>, <code>FeedForward</code>, <code>Block</code>) are structs
+with <code>dim</code> generics, and the kernels in <code>std.ai.nn</code> work on any tensors.</li>
+</ul>
+<p>The <a href="../docs/reference/07-ai.html#language-models">AI chapter of the reference</a> has the
+details, and <code>examples/22-local-llm.sur</code> and <code>examples/23-agent.sur</code> are complete
+programs.</p>
+<nav class="pager">
+<a class="prev" href="12-interop.html">← Interop</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#getting-a-model">Getting a model</a></li>
+<li class="h2"><a href="#asking-a-question">Asking a question</a></li>
+<li class="h2"><a href="#conversations">Conversations</a></li>
+<li class="h2"><a href="#answers-as-values">Answers as values</a></li>
+<li class="h2"><a href="#tools-and-chats">Tools and chats</a></li>
+<li class="h2"><a href="#choosing-tokens">Choosing tokens</a></li>
+<li class="h2"><a href="#inside-the-model">Inside the model</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

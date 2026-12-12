@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1>suraes standard library</h1>
+<h2>Modules</h2>
+<table class="summary">
+<tr><td><a href="builtins.html"><code>Built-in functions</code></a></td><td>Functions and types that are available in every module without an <code>import</code>.</td></tr>
+<tr><td><a href="std.fs.html"><code>std.fs</code></a></td><td>File system access: reading and writing files and directories.</td></tr>
+<tr><td><a href="std.env.html"><code>std.env</code></a></td><td>The process environment: command-line arguments and environment variables.</td></tr>
+<tr><td><a href="std.io.html"><code>std.io</code></a></td><td>Standard input and output.</td></tr>
+<tr><td><a href="std.process.html"><code>std.process</code></a></td><td>Running other programs.</td></tr>
+<tr><td><a href="std.time.html"><code>std.time</code></a></td><td>Clock time and sleeping.</td></tr>
+<tr><td><a href="std.math.html"><code>std.math</code></a></td><td>Mathematical functions on <code>Double</code>, plus the constants <code>PI</code>, <code>E</code>, <code>INF</code>, and <code>NAN</code>.</td></tr>
+<tr><td><a href="std.json.html"><code>std.json</code></a></td><td>Encoding and decoding of JSON text.</td></tr>
+<tr><td><a href="std.http.html"><code>std.http</code></a></td><td>A small HTTP/1.1 client and server.</td></tr>
+<tr><td><a href="std.ai.html"><code>std.ai</code></a></td><td>The tensor library: creating tensors, devices, random numbers, autodiff, and math.</td></tr>
+<tr><td><a href="std.ai.nn.html"><code>std.ai.nn</code></a></td><td>Neural network layers and losses: <a href="std.ai.nn.html#struct.Linear"><code>Linear</code></a>, [crossEntropy], <code>mse</code>, the activation functions <code>relu</code>, <code>sigmoid</code>, <code>tanh</code>, <code>softmax</code>, and <code>logSoftmax</code> (the same functions as in <code>std.ai</code>), and the transformer kernels <a href="std.ai.nn.html#fn.linear"><code>linear</code></a>, <a href="std.ai.nn.html#fn.linears"><code>linears</code></a>, [rmsNorm], [layerNorm], <a href="std.ai.nn.html#fn.rope"><code>rope</code></a>, <a href="std.ai.nn.html#fn.attention"><code>attention</code></a>, <a href="std.ai.nn.html#fn.silu"><code>silu</code></a>, and <a href="std.ai.nn.html#fn.swiglu"><code>swiglu</code></a>.</td></tr>
+<tr><td><a href="std.ai.optim.html"><code>std.ai.optim</code></a></td><td></td></tr>
+<tr><td><a href="std.ai.data.html"><code>std.ai.data</code></a></td><td>Datasets and mini-batches: <a href="std.ai.data.html#struct.Dataset"><code>Dataset</code></a>, <a href="std.ai.data.html#fn.batches"><code>batches</code></a>, and the example dataset <a href="std.ai.data.mnist.html"><code>std.ai.data.mnist</code></a>.</td></tr>
+<tr><td><a href="std.ai.data.mnist.html"><code>std.ai.data.mnist</code></a></td><td>The MNIST dataset of handwritten digits.</td></tr>
+<tr><td><a href="std.ai.io.html"><code>std.ai.io</code></a></td><td>Reading and writing tensors in files: NumPy <code>.npy</code> files and GGUF model files.</td></tr>
+<tr><td><a href="std.ai.llm.html"><code>std.ai.llm</code></a></td><td>Language models: transformer layers, and <a href="std.ai.llm.html#struct.Llm"><code>Llm</code></a>, which loads a model from a GGUF file and generates text.</td></tr>
+<tr><td><a href="std.ai.text.html"><code>std.ai.text</code></a></td><td>Text for language models: tokenizers read from GGUF model files, and chat prompts.</td></tr>
+<tr><td><a href="std.args.html"><code>std.args</code></a></td><td>Command-line arguments, declared as a struct.</td></tr>
+<tr><td><a href="std.collections.html"><code>std.collections</code></a></td><td>Collections beyond <code>List</code>, <code>Map</code>, and <code>Set</code>: <code>Deque</code>, <code>Heap</code>, <code>SortedMap</code>, and <code>Counter</code>.</td></tr>
+<tr><td><a href="std.csv.html"><code>std.csv</code></a></td><td>Reading and writing CSV (comma-separated values, RFC 4180).</td></tr>
+<tr><td><a href="std.testing.html"><code>std.testing</code></a></td><td>Snapshot tests for <code>suraes test</code>.</td></tr>
+</table>
+<h2>Built-in types</h2>
+<table class="summary">
+<tr><td><a href="type.List.html"><code>List[T]</code></a></td><td>Methods of <code>List[T]</code>, written <code>[T]</code>: a growable list.</td></tr>
+<tr><td><a href="type.Map.html"><code>Map[K, V]</code></a></td><td>Methods of <code>Map[K, V]</code>, written <code>[K: V]</code>: a hash map that keeps insertion order.</td></tr>
+<tr><td><a href="type.Set.html"><code>Set[T]</code></a></td><td>Methods of <code>Set[T]</code>: a hash set of distinct values that keeps insertion order.</td></tr>
+<tr><td><a href="type.Range.html"><code>Range</code></a></td><td>Methods of <code>Range</code>, a range of integers: <code>a..&lt;b</code> excludes <code>b</code>, <code>a..=b</code> includes it.</td></tr>
+<tr><td><a href="type.Option.html"><code>Option[T]</code></a></td><td>Methods of <code>Option[T]</code>, written <code>T?</code>: a value that may be absent.</td></tr>
+<tr><td><a href="type.Result.html"><code>Result[T, E]</code></a></td><td>Methods of <code>Result[T, E]</code>: the value of an operation that can fail.</td></tr>
+<tr><td><a href="type.Error.html"><code>Error</code></a></td><td>Methods of <code>Error</code>, the type of any error: the default <code>E</code> in <code>Result[T, E]</code>.</td></tr>
+<tr><td><a href="type.Task.html"><code>Task[T]</code></a></td><td>Methods of <code>Task[T]</code>, a task started with <code>spawn</code> that produces a <code>T</code>.</td></tr>
+<tr><td><a href="type.Mutex.html"><code>Mutex[T]</code></a></td><td>Methods of <code>Mutex[T]</code>, a value that several tasks can share and change safely.</td></tr>
+<tr><td><a href="type.Channel.html"><code>Channel[T]</code></a></td><td>Methods of <code>Channel[T]</code>, a first-in, first-out queue for passing values between tasks.</td></tr>
+<tr><td><a href="type.Tensor.html"><code>Tensor</code></a></td><td>A tensor: an n-dimensional array of numbers whose shape is part of its type.</td></tr>
+<tr><td><a href="type.Int.html"><code>Int</code></a></td><td>Methods of the integer types <code>Int8</code>, <code>Int16</code>, <code>Int32</code>, <code>Int64</code> (= <code>Int</code>), <code>UInt8</code>, <code>UInt16</code>, <code>UInt32</code>, and <code>UInt64</code>.</td></tr>
+<tr><td><a href="type.Double.html"><code>Double</code></a></td><td>Methods of the floating-point types <code>Float16</code>, <code>BFloat16</code>, <code>Float</code>, and <code>Float64</code> (= <code>Double</code>).</td></tr>
+<tr><td><a href="type.Char.html"><code>Char</code></a></td><td>Methods of <code>Char</code>, a Unicode scalar value.</td></tr>
+<tr><td><a href="type.String.html"><code>String</code></a></td><td>Methods of <code>String</code>, immutable UTF-8 text.</td></tr>
+<tr><td><a href="type.Atomic.html"><code>Atomic[T]</code></a></td><td>Methods of <code>Atomic[T]</code>, an <code>Int</code> or <code>Bool</code> that several tasks can read and change without a data race.</td></tr>
+<tr><td><a href="type.RwLock.html"><code>RwLock[T]</code></a></td><td>Methods of <code>RwLock[T]</code>, a value that many tasks can read at the same time, and one task at a time can change.</td></tr>
+</table>
+</main>
+</div>
+</body>
+</html>

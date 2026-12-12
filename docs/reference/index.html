@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The suraes Language Reference — Phase 0 (draft v0.1) - suraes</title>
+<link rel="stylesheet" href="../../site.css">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<script defer src="../../site-index.js"></script>
+<script defer src="../../site.js"></script>
+</head>
+<body data-root="../../" data-api="api/">
+<header class="site">
+<a class="brand" href="../../index.html"><img src="../../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../../why.html">Why suraes</a>
+<a href="../../install.html">Install</a>
+<a href="../../learn/">Learn</a>
+<a class="current" href="../../docs/">Docs</a>
+<a href="../../api/">API</a>
+<a href="../../play/">Playground</a>
+<a href="../../benchmarks.html">Benchmarks</a>
+<a href="../../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-lexical.html">01 – Lexical structure</a></li>
+<li><a href="02-grammar.html">02 – Grammar</a></li>
+<li><a href="03-types.html">03 – Types</a></li>
+<li><a href="04-memory.html">04 – Memory model</a></li>
+<li><a href="05-errors-concurrency.html">05 – Errors and concurrency</a></li>
+<li><a href="06-modules-tooling.html">06 – Modules, tooling, C interop</a></li>
+<li><a href="07-ai.html">07 – AI</a></li>
+<li><a href="08-stdlib.html">08 – Standard library</a></li>
+</ul>
+</nav>
+<main class="content">
+<h1 id="the-suraes-language-reference--phase-0-draft-v01">The suraes Language Reference — Phase 0 (draft v0.1)</h1>
+<blockquote>
+<p>Status: <strong>draft for discussion</strong>. Every rule here may still change until Phase 1 (the interpreter) validates it with code that actually runs.</p>
+</blockquote>
+<h2 id="decisions-made">Decisions made</h2>
+<table>
+<thead>
+<tr><th>Decision</th><th>Choice</th><th>Date</th></tr>
+</thead>
+<tbody>
+<tr><td>Focus domain</td><td><strong>AI</strong>: tensors, autodiff, Python interop</td><td>2026-12-08</td></tr>
+<tr><td>Keywords</td><td><strong>English</strong></td><td>2026-12-08</td></tr>
+<tr><td>File extension</td><td><strong><code>.sur</code></strong></td><td>2026-12-08</td></tr>
+<tr><td>Code blocks</td><td>Curly braces <code>{}</code>; statements end at a newline (no <code>;</code>)</td><td>2026-12-08</td></tr>
+<tr><td>License</td><td>Binaries free to use under the <strong>suraes Binary License</strong>; library, examples, and docs under <strong>Apache 2.0</strong></td><td>2026-12-11</td></tr>
+</tbody>
+</table>
+<h2 id="overview">Overview</h2>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">struct</span> <span class="ty">Model</span> {
+    w: <span class="ty">Float</span>
+    b: <span class="ty">Float</span>
+}
+
+<span class="kw">fun</span> <span class="fn">loss</span>(m: <span class="ty">Model</span>, x: <span class="ty">Float</span>[?], y: <span class="ty">Float</span>[?]) -&gt; <span class="ty">Float</span> {
+    ((x * m.w + m.b - y) ** <span class="num">2</span>).mean()
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = randn(<span class="num">1000</span>)
+    <span class="kw">let</span> y = <span class="num">3</span> * x + <span class="num">2</span>
+    <span class="kw">var</span> m = <span class="ty">Model</span>(w=<span class="num">0.0</span>, b=<span class="num">0.0</span>)
+    <span class="kw">for</span> epoch <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">100</span> {
+        <span class="kw">let</span> (l, g) = valueAndGrad(loss)(m, x, y)
+        m.w -= <span class="num">0.1</span> * g.w
+        m.b -= <span class="num">0.1</span> * g.b
+        <span class="kw">if</span> epoch % <span class="num">25</span> == <span class="num">0</span> { print(<span class="str">&quot;epoch {epoch}: loss {l:.4}&quot;</span>) }
+    }
+    print(<span class="str">&quot;w={m.w:.2} b={m.b:.2}&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../../play/#code=aW1wb3J0IHN0ZC5haS4qCgpzdHJ1Y3QgTW9kZWwgewogICAgdzogRmxvYXQKICAgIGI6IEZsb2F0Cn0KCmZ1biBsb3NzKG06IE1vZGVsLCB4OiBGbG9hdFs_XSwgeTogRmxvYXRbP10pIC0-IEZsb2F0IHsKICAgICgoeCAqIG0udyArIG0uYiAtIHkpICoqIDIpLm1lYW4oKQp9CgpmdW4gbWFpbigpIHsKICAgIGxldCB4ID0gcmFuZG4oMTAwMCkKICAgIGxldCB5ID0gMyAqIHggKyAyCiAgICB2YXIgbSA9IE1vZGVsKHc9MC4wLCBiPTAuMCkKICAgIGZvciBlcG9jaCBpbiAwLi48MTAwIHsKICAgICAgICBsZXQgKGwsIGcpID0gdmFsdWVBbmRHcmFkKGxvc3MpKG0sIHgsIHkpCiAgICAgICAgbS53IC09IDAuMSAqIGcudwogICAgICAgIG0uYiAtPSAwLjEgKiBnLmIKICAgICAgICBpZiBlcG9jaCAlIDI1ID09IDAgeyBwcmludCgiZXBvY2gge2Vwb2NofTogbG9zcyB7bDouNH0iKSB9CiAgICB9CiAgICBwcmludCgidz17bS53Oi4yfSBiPXttLmI6LjJ9IikKfQ">Run in the playground</a></p>
+<p>The example above shows that:</p>
+<ul>
+<li>The code is short and readable, and every type is checked at compile time.</li>
+<li>Tensor shapes (<code>Float[?]</code>) are part of the type.</li>
+<li>Autodiff (<code>valueAndGrad</code>) is built in.</li>
+<li>There are no classes, no <code>self</code>, and no boilerplate.</li>
+</ul>
+<h2 id="contents">Contents</h2>
+<table>
+<thead>
+<tr><th>Chapter</th><th>Contents</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="01-lexical.html">01 – Lexical structure</a></td><td>Characters, comments, keywords, literals, operators, newline rules</td></tr>
+<tr><td><a href="02-grammar.html">02 – Grammar</a></td><td>Complete EBNF, operator precedence, disambiguation rules</td></tr>
+<tr><td><a href="03-types.html">03 – Types</a></td><td>Primitive types, structs, enums, classes, protocols, generics, inference</td></tr>
+<tr><td><a href="04-memory.html">04 – Memory model</a></td><td>Value semantics, CoW, <code>inout</code>/<code>take</code>, arenas, classes, <code>unsafe</code></td></tr>
+<tr><td><a href="05-errors-concurrency.html">05 – Errors and concurrency</a></td><td><code>T?</code>, <code>Result</code>, <code>?</code>, panics, tasks, <code>scope</code>, <code>par for</code>, channels</td></tr>
+<tr><td><a href="06-modules-tooling.html">06 – Modules, tooling, C interop</a></td><td>Imports, packages, <code>suraes.toml</code>, attributes, tests, editions, C FFI</td></tr>
+<tr><td><a href="07-ai.html">07 – AI</a></td><td>Shape-typed tensors, devices, autodiff, <code>nn</code>/<code>optim</code>/<code>data</code>, the Python bridge</td></tr>
+<tr><td><a href="08-stdlib.html">08 – Standard library</a></td><td>Outline of the <code>std</code> modules</td></tr>
+</tbody>
+</table>
+<p>Example programs: <a href="https://github.com/ilhamelmujib/suraes/tree/main/examples">examples/</a>. There are 21 programs, ranging from &quot;hello&quot; to MLP training, semantic search, and C interop.</p>
+<h2 id="design-principles-in-priority-order-when-they-conflict">Design principles (in priority order when they conflict)</h2>
+<ol>
+<li><strong>Correct.</strong> A program that compiles must not crash because of <code>null</code>, a data race, or an illegal memory access (outside <code>unsafe</code>).</li>
+<li><strong>Readable.</strong> Code is read far more often than it is written.</li>
+<li><strong>Fast by default.</strong> Ordinary, unremarkable code already runs within 1.5× the speed of C (demonstrated by the <a href="https://ilhamelmujib.github.io/suraes/benchmarks.html">benchmarks</a>).</li>
+<li><strong>Easy to learn.</strong> Advanced features (<code>inout</code>, <code>arena</code>, <code>unsafe</code>, generic dimensions) are not required for a first program.</li>
+<li><strong>One obvious way.</strong> A mandatory formatter, one tool, one package manager.</li>
+</ol>
+<h2 id="document-conventions">Document conventions</h2>
+<ul>
+<li><strong>Must / must not</strong> denotes a rule checked by the compiler. <strong>Should</strong> denotes a lint or style rule.</li>
+<li><code>// ERROR:</code> in a code example marks a line the compiler rejects, together with its error message.</li>
+<li>Parts marked <strong>(planned after 0.1)</strong> are designed but not built in 0.1.0; they may still change.</li>
+</ul>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#decisions-made">Decisions made</a></li>
+<li class="h2"><a href="#overview">Overview</a></li>
+<li class="h2"><a href="#contents">Contents</a></li>
+<li class="h2"><a href="#design-principles-in-priority-order-when-they-conflict">Design principles (in priority order when they conflict)</a></li>
+<li class="h2"><a href="#document-conventions">Document conventions</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../../install.html">Install</a>
+<a href="../../learn/">Learn</a>
+<a href="../../docs/reference/">Reference</a>
+<a href="../../play/">Playground</a>
+<a href="../../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

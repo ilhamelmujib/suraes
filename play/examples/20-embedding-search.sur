@@ -1,0 +1,34 @@
+// Simple semantic search (the basis of RAG): embeddings + cosine similarity.
+import std.ai.*
+
+const D = 256
+
+// A toy embedding: bag-of-words hashed into a D-dimensional vector, then normalized
+fun embed(text: String) -> Float[D] {
+    var v = zeros(D)                                  // Float[256]; D is a constant, so the dimension is static
+    for word in text.lowercased().splitWhitespace() {
+        v[word.hash() % D] += 1
+    }
+    v / (v.norm() + 1e-8)
+}
+
+fun topK(query: Float[D], docs: Float[?, D], k: Int) -> [(Int, Float)] {
+    let scores = docs @ query                         // [N, D] @ [D] → Float[?]
+    let idx = scores.argsort(descending=true)[:k]
+    [(Int(i), scores[i]) for i in idx]
+}
+
+fun main() {
+    let docs = [
+        "Python is a popular language for AI",
+        "Rust is memory safe without a garbage collector",
+        "suraes combines ease of use and speed for AI",
+        "A tensor is a multidimensional array",
+    ]
+    let matrix = stack([embed(d) for d in docs])      // Float[?, 256]
+    let query = embed("a language that is easy and fast for AI")
+
+    for (i, score) in topK(query, matrix, k=2) {
+        print("{score:.3}  {docs[i]}")
+    }
+}

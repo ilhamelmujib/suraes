@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doc comments - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="coding-conventions.html">Coding conventions</a></li>
+<li><a class="current" href="doc-comments.html">Doc comments</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="doc-comments">Doc comments</h1>
+<p>Doc comments document modules and declarations. Editors show them on hover
+(<code>suraes lsp</code>), and the API reference is generated from them. Doc comments are Markdown
+plus block tags (<code>@param</code>, <code>@return</code>, …).</p>
+<h2 id="generating-documentation">Generating documentation</h2>
+<p><code>suraes doc</code> writes a static HTML site to <code>build/doc/</code>: an index, one page per module
+with a summary table and the details of every declaration, highlighted signatures, and a
+search box (press <code>/</code>).</p>
+<pre class="code"><code class="language-sh">suraes doc                     # the project's src/ modules
+suraes doc src/geometry -o out # the modules in a folder, into out/
+suraes doc --std               # the standard library
+suraes doc --check             # report problems instead of writing files</code></pre>
+<p>Only <code>public</code> declarations are documented unless <code>--private</code> is given. <code>--check</code> reports
+public declarations without documentation, unknown tags, <code>@param</code> names that are not
+parameters, and links that do not resolve.</p>
+<h2 id="syntax">Syntax</h2>
+<p>A doc comment is a run of lines starting with <code>///</code>, placed directly before the
+declaration it documents:</p>
+<pre class="code"><code class="language-suraes"><span class="com">/// Returns the arithmetic mean of `xs`.</span>
+<span class="com">///</span>
+<span class="com">/// The mean of an empty list is `nil`, not zero, so that callers cannot mistake</span>
+<span class="com">/// &quot;no data&quot; for a real average.</span>
+<span class="com">///</span>
+<span class="com">/// @param xs the values to average.</span>
+<span class="com">/// @return the mean, or `nil` if `xs` is empty.</span>
+<span class="kw">public</span> <span class="kw">fun</span> <span class="fn">mean</span>(xs: [<span class="ty">Double</span>]) -&gt; <span class="ty">Double</span>? {
+    <span class="kw">if</span> xs.isEmpty {
+        <span class="kw">return</span> <span class="lit">nil</span>
+    }
+    some(xs.sum() / <span class="ty">Double</span>(xs.count))
+}</code></pre>
+<p>A <strong>module doc comment</strong> uses <code>//!</code> lines at the very top of the file and describes the
+module as a whole:</p>
+<pre class="code"><code class="language-suraes"><span class="com">//! Statistics helpers: mean, variance, and histograms.</span>
+<span class="com">//!</span>
+<span class="com">//! All functions take borrowed lists and never modify them.</span>
+
+<span class="kw">import</span> std.math</code></pre>
+<p>Doc comments can be attached to modules, functions, methods, <code>struct</code>, <code>enum</code>, <code>class</code>,
+<code>protocol</code>, <code>extension</code> blocks, constants, struct and class fields, and enum variants.</p>
+<h2 id="content">Content</h2>
+<ol>
+<li><strong>Summary.</strong> The first paragraph is one sentence that summarizes the declaration. It is
+shown in lists and on hover, so it must stand alone.
+<ul>
+<li>Functions: third person, starting with a verb: &quot;Returns …&quot;, &quot;Parses …&quot;, &quot;Creates …&quot;.</li>
+<li>Predicates: &quot;Whether …&quot; or &quot;Returns <code>true</code> if …&quot;.</li>
+<li>Types and fields: a noun phrase: &quot;A dynamic JSON value.&quot; &quot;The number of training epochs.&quot;</li>
+</ul>
+</li>
+<li><strong>Details.</strong> Further paragraphs explain behavior, edge cases, complexity, and anything
+a caller must know. Don't repeat the signature.</li>
+<li><strong>Examples.</strong> Use fenced code blocks marked <code>suraes</code>. Examples must compile.</li>
+<li><strong>Block tags</strong> come last, one per line, in the order listed below.</li>
+</ol>
+<p>Write in English, in full sentences, using Markdown: backticks for code, <code>*emphasis*</code>
+sparingly, lists and tables where they help.</p>
+<h2 id="block-tags">Block tags</h2>
+<table>
+<thead>
+<tr><th>Tag</th><th>Use</th></tr>
+</thead>
+<tbody>
+<tr><td><code>@param name description</code></td><td>Documents a parameter. Use it when the name and type don't say everything.</td></tr>
+<tr><td><code>@return description</code></td><td>Documents the result of a function, including <code>nil</code> and <code>err(…)</code> cases.</td></tr>
+<tr><td><code>@panics description</code></td><td>When the function panics, e.g. &quot;if <code>i</code> is out of bounds&quot;.</td></tr>
+<tr><td><code>@see target</code></td><td>Points to a related declaration or URL.</td></tr>
+<tr><td><code>@since version</code></td><td>The version that introduced the declaration.</td></tr>
+<tr><td><code>@deprecated description</code></td><td>Marks the declaration as deprecated and says what to use instead.</td></tr>
+</tbody>
+</table>
+<p>Tag descriptions start with a lowercase letter (they continue the sentence &quot;<code>name</code> is …&quot;)
+and end with a period. A description may continue on the following <code>///</code> lines, indented
+by two spaces.</p>
+<p>Tags are optional for simple declarations. A function whose summary already explains its
+parameters and result needs no <code>@param</code> or <code>@return</code>. Public API in the standard library
+documents every non-obvious parameter, every <code>nil</code>/<code>err</code> result, and every panic.</p>
+<h2 id="links">Links</h2>
+<p>Refer to other declarations in square brackets. Links are resolved like names in code:</p>
+<ul>
+<li><code>[mean]</code>: a declaration in the same module or imported into it;</li>
+<li><code>[Point.norm]</code>: a method or field of a type;</li>
+<li><code>[std.fs.readText]</code>: a fully qualified name.</li>
+</ul>
+<p>Use normal Markdown links for URLs: <code>[the guide](https://example.com/guide)</code>.</p>
+<h2 id="fields-and-variants">Fields and variants</h2>
+<p>Document fields and enum variants with their own <code>///</code> comment:</p>
+<pre class="code"><code class="language-suraes"><span class="com">/// Training configuration.</span>
+<span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Config</span> {
+    <span class="com">/// The number of passes over the training set.</span>
+    epochs: <span class="ty">Int</span>
+    <span class="com">/// The step size used by the optimizer.</span>
+    learningRate: <span class="ty">Double</span> = <span class="num">0.001</span>
+}
+
+<span class="com">/// The result of comparing two values.</span>
+<span class="kw">public</span> <span class="kw">enum</span> <span class="ty">Ordering</span> {
+    <span class="com">/// The left value is smaller.</span>
+    less
+    <span class="com">/// The values are equal.</span>
+    equal
+    <span class="com">/// The left value is greater.</span>
+    greater
+}</code></pre>
+<h2 id="comments-that-are-not-documentation">Comments that are not documentation</h2>
+<p>Ordinary <code>//</code> comments explain implementation details and are not part of the API
+reference. See <a href="coding-conventions.html#comments">Coding conventions</a>.</p>
+<nav class="pager">
+<a class="prev" href="coding-conventions.html">← Coding conventions</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#generating-documentation">Generating documentation</a></li>
+<li class="h2"><a href="#syntax">Syntax</a></li>
+<li class="h2"><a href="#content">Content</a></li>
+<li class="h2"><a href="#block-tags">Block tags</a></li>
+<li class="h2"><a href="#links">Links</a></li>
+<li class="h2"><a href="#fields-and-variants">Fields and variants</a></li>
+<li class="h2"><a href="#comments-that-are-not-documentation">Comments that are not documentation</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

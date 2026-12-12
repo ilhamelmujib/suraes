@@ -1,0 +1,49 @@
+// Expected errors are Results. No hidden exceptions.
+import std.fs
+
+enum ConfigError: Error {
+    missing(key: String)
+    invalid(key: String, value: String)
+
+    fun message() -> String = when self {
+        .missing(k) -> "key '{k}' is missing"
+        .invalid(k, v) -> "invalid value '{v}' for '{k}'"
+    }
+}
+
+struct Config {
+    lr: Double
+    epochs: Int
+}
+
+fun parseConfig(text: String) -> Result[Config, ConfigError] {
+    var values: [String: String] = [:]
+    for line in text.lines() {
+        if let (k, v) = line.splitOnce("=") {
+            values[k.trim()] = v.trim()
+        }
+    }
+    let lrText = values.get("lr").orErr(ConfigError.missing("lr"))?
+    let lr = lrText.parseDouble().orErr(ConfigError.invalid("lr", lrText))?
+    let epText = values.get("epochs").orErr(ConfigError.missing("epochs"))?
+    let epochs = epText.parseInt().orErr(ConfigError.invalid("epochs", epText))?
+    ok(Config(lr, epochs))
+}
+
+fun main() -> Result[(), Error] {
+    // Handle the error explicitly
+    when parseConfig("lr = abc\nepochs = 5") {
+        ok(c) -> print("lr={c.lr}")
+        err(e) -> print("Failed: {e.message()}")       // Failed: invalid value 'abc' for 'lr'
+    }
+
+    // Or propagate it with `?`: io errors and ConfigError convert to Error automatically
+    let text = fs.readText("config.txt").context("reading config.txt")?
+    let cfg = parseConfig(text)?
+    print("lr={cfg.lr}, epochs={cfg.epochs}")
+
+    // A bug (not an ordinary error) is a panic:
+    // let xs = [1, 2, 3]
+    // print(xs[10])                 // panic: index 10 out of bounds (length 3)
+    ok(())
+}

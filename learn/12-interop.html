@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. Interop: C and Python - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a class="current" href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="12-interop-c-and-python">12. Interop: C and Python</h1>
+<p>No language starts with every library it needs. Decades of work are available as C
+libraries (compression, databases, numerics, operating-system APIs), and most of the AI
+ecosystem lives in Python. suraes can call both directly:</p>
+<ul>
+<li><code>import c &quot;header.h&quot;</code> reads a C header and lets you call its functions, with no
+binding code to write.</li>
+<li><code>import py &quot;numpy&quot; as np</code> imports a Python module and lets you call it as if it
+were suraes.</li>
+</ul>
+<p>Interop is where suraes's guarantees end, so this chapter also shows how to keep the
+unsafe parts small.</p>
+<blockquote>
+<p><strong>Native builds only.</strong> The playground runs WebAssembly, which can't load C libraries
+or start Python. Every program in this chapter needs a native build: run it with
+<code>suraes run</code> on your own machine. The last section lists what else is unavailable in
+WebAssembly.</p>
+</blockquote>
+<h2 id="calling-c">Calling C</h2>
+<p>Import a header with <code>import c</code>, and its functions appear under the name <code>c</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> c <span class="str">&quot;math.h&quot;</span>
+<span class="kw">import</span> c <span class="str">&quot;stdlib.h&quot;</span>
+<span class="kw">import</span> c <span class="str">&quot;string.h&quot;</span>
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(<span class="kw">unsafe</span> { c.cbrt(<span class="num">27.0</span>) })
+    print(<span class="kw">unsafe</span> { c.hypot(<span class="num">3.0</span>, <span class="num">4.0</span>) })
+    print(<span class="kw">unsafe</span> { c.abs(-<span class="num">5</span>) })
+    print(<span class="kw">unsafe</span> { c.strlen(<span class="str">&quot;suraes&quot;</span>) })
+    print(<span class="kw">unsafe</span> { c.strstr(<span class="str">&quot;the suraes language&quot;</span>, <span class="str">&quot;sur&quot;</span>) })
+    print(<span class="kw">unsafe</span> { c.strstr(<span class="str">&quot;abc&quot;</span>, <span class="str">&quot;xyz&quot;</span>) })
+}</code></pre>
+<pre class="code"><code class="language-text">3.0
+5.0
+5
+6
+some(&quot;suraes language&quot;)
+nil</code></pre>
+<p>The compiler reads the header itself and works out the types: there is no <code>bindgen</code>
+step as in Rust, and no <code>ctypes</code> declarations as in Python. Zig does the same with
+<code>@cImport</code>. The C types map to suraes types like this:</p>
+<table>
+<thead>
+<tr><th>C</th><th>suraes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>int</code>, <code>int32_t</code></td><td><code>Int32</code></td></tr>
+<tr><td><code>long</code>, <code>int64_t</code></td><td><code>Int</code> (<code>Int64</code>)</td></tr>
+<tr><td><code>size_t</code></td><td><code>UInt64</code></td></tr>
+<tr><td><code>float</code> / <code>double</code></td><td><code>Float</code> / <code>Double</code></td></tr>
+<tr><td><code>const char*</code> parameter</td><td><code>String</code> (converted for the call)</td></tr>
+<tr><td><code>char*</code> result</td><td><code>String?</code> (<code>nil</code> for a null pointer)</td></tr>
+<tr><td>other pointers</td><td><code>*T</code></td></tr>
+</tbody>
+</table>
+<p>There are no implicit numeric conversions in suraes, so a C <code>int</code> parameter needs an
+<code>Int32</code>. A literal like <code>-5</code> adapts by itself, but an <code>Int</code> variable must be converted
+with <code>Int32(n)</code>:</p>
+<pre class="code"><code class="language-text">error: mismatched types in argument `arg1`: expected `Int32`, found `Int`
+  = there is no implicit numeric conversion; write `Int32(…)`</code></pre>
+<h3 id="why-unsafe">Why <code>unsafe</code>?</h3>
+<p>C code can do anything: write past the end of a buffer, free memory twice, keep a
+pointer that's no longer valid. The suraes compiler can't check any of that, so every
+call to C must be inside an <code>unsafe { … }</code> block or an <code>unsafe fun</code>:</p>
+<pre class="code"><code class="language-text">error: C function `cbrt` can only be called inside `unsafe { … }`
+  = C does not guarantee memory safety; wrap the call once in a safe suraes function</code></pre>
+<p><code>unsafe</code> doesn't turn off the type checker. It marks the places where <em>you</em> promise
+that the code is correct, so that a reviewer knows where to look. The recommended
+pattern is to wrap each C function once in a safe suraes function, ideally in one
+module, and use only the wrapper everywhere else:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> c <span class="str">&quot;math.h&quot;</span>
+
+<span class="com">/// Returns the cube root of `x`.</span>
+<span class="kw">fun</span> <span class="fn">cubeRoot</span>(x: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span> = <span class="kw">unsafe</span> { c.cbrt(x) }
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> xs = [<span class="num">8.0</span>, <span class="num">27.0</span>, <span class="num">64.0</span>]
+    print(xs.map(cubeRoot))
+}</code></pre>
+<pre class="code"><code class="language-text">[2.0, 3.0, 4.0]</code></pre>
+<p>Functions from the C standard library and the system's math library are found
+automatically. Inside <code>unsafe</code>, you can also use raw pointers (<code>*T</code>), with
+<code>p.offset(n)</code>, <code>p.read()</code>, and <code>p.write(v)</code>; see <a href="../docs/reference/04-memory.html">the reference</a>
+for these low-level features.</p>
+<h3 id="your-own-c-library">Your own C library</h3>
+<p>To use your own library, give the compiler the header and the compiled library. Say you
+have this small library:</p>
+<pre class="code"><code class="language-c">// mathx.h
+#include &lt;stdint.h&gt;
+int32_t clamp_int(int32_t x, int32_t lo, int32_t hi);
+double lerp(double a, double b, double t);
+const char* mathx_version(void);</code></pre>
+<p>Build it as a shared library (<code>cc -shared -fPIC -o libmathx.dylib mathx.c</code> on macOS;
+use <code>libmathx.so</code> on Linux) and put it, with the header, in a <code>native/</code> directory of
+your project. Then tell <code>suraes</code> where they are, in <code>suraes.toml</code>:</p>
+<pre class="code"><code class="language-toml">[package]
+name = &quot;app&quot;
+version = &quot;0.1.0&quot;
+
+[c]
+link = [&quot;native/libmathx.dylib&quot;]
+include = [&quot;native&quot;]</code></pre>
+<p><code>import c &quot;…&quot; as name</code> gives the header its own name, which reads better when you use
+several:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> c <span class="str">&quot;mathx.h&quot;</span> <span class="kw">as</span> mx
+
+<span class="com">/// Clamps `x` to `lo..=hi`, using the C implementation.</span>
+<span class="kw">fun</span> <span class="fn">clamp</span>(x: <span class="ty">Int</span>, lo: <span class="ty">Int</span>, hi: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span> = <span class="ty">Int</span>(<span class="kw">unsafe</span> { mx.clamp_int(<span class="ty">Int32</span>(x), <span class="ty">Int32</span>(lo), <span class="ty">Int32</span>(hi)) })
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(clamp(<span class="num">150</span>, <span class="num">0</span>, <span class="num">100</span>))
+    print(<span class="kw">unsafe</span> { mx.lerp(<span class="num">0.0</span>, <span class="num">10.0</span>, <span class="num">0.25</span>) })
+    print(<span class="kw">unsafe</span> { mx.mathx_version() } ?? <span class="str">&quot;unknown&quot;</span>)
+}</code></pre>
+<pre class="code"><code class="language-text">100
+2.5
+mathx 1.0</code></pre>
+<p>For a single file outside a project, it's enough to put <code>libmathx.dylib</code> next to
+<code>mathx.h</code>. If the library can't be found, the first call panics with a message that
+says what to add: <code>C symbol `clamp_int` not found. Add the library to suraes.toml: [c] link = [&quot;name&quot;]</code>.</p>
+<h3 id="extern-and-export"><code>@extern</code> and <code>@export</code></h3>
+<p>Instead of importing a header, you can declare a single C function yourself with
+<code>@extern</code>. The declaration has no body; the attribute names the C symbol:</p>
+<pre class="code"><code class="language-suraes"><span class="attr">@extern</span>(<span class="str">&quot;labs&quot;</span>)
+<span class="kw">unsafe</span> <span class="kw">fun</span> <span class="fn">cLabs</span>(x: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span>
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(<span class="kw">unsafe</span> { cLabs(-<span class="num">42</span>) })
+}</code></pre>
+<pre class="code"><code class="language-text">42</code></pre>
+<p>The other direction also works: <code>@export(&quot;symbol&quot;)</code> gives a suraes function a fixed C
+symbol name, and <code>suraes build --lib file.sur -o file.o</code> writes an object file that
+contains only the exported functions. This is mainly used for the suraes runtime itself,
+which is written in suraes.</p>
+<h2 id="calling-python">Calling Python</h2>
+<p>Python modules are imported with <code>import py</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> py <span class="str">&quot;numpy&quot;</span> <span class="kw">as</span> np
+<span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> arr = np.linspace(<span class="num">0</span>, <span class="num">1</span>, <span class="num">5</span>)          <span class="com">// a Python object</span>
+    print(arr)
+
+    <span class="kw">let</span> t = arr.to[<span class="ty">Float64</span>[?]]()?           <span class="com">// Python → suraes: explicit</span>
+    print(t * <span class="num">2</span>)
+
+    <span class="kw">let</span> total = np.sum(t * <span class="num">2</span>)               <span class="com">// suraes → Python: automatic</span>
+    print(total.to[<span class="ty">Double</span>]()?)
+
+    <span class="kw">let</span> m = np.array([[<span class="num">1</span>, <span class="num">2</span>], [<span class="num">3</span>, <span class="num">4</span>]])
+    print(np.dot(m, m).tolist().to[[[<span class="ty">Int</span>]]]()?)
+    ok(())
+}</code></pre>
+<pre class="code"><code class="language-text">[0.   0.25 0.5  0.75 1.  ]
+[0, 0.5, 1, 1.5, 2]
+5.0
+[[7, 10], [15, 22]]</code></pre>
+<p>This needs Python 3 with NumPy installed (see below for choosing the interpreter).</p>
+<h3 id="pyobject-is-dynamic"><code>py.Object</code> is dynamic</h3>
+<p>Everything that comes back from Python has the type <code>py.Object</code>. Attribute access,
+calls, indexing, and operators on a <code>py.Object</code> produce another <code>py.Object</code>, without any
+type checking; it works like Python itself. <code>print</code> shows a Python object the way
+Python's <code>str()</code> would, which is why the first line above looks like NumPy output.</p>
+<h3 id="converting-values">Converting values</h3>
+<p><strong>suraes to Python is automatic.</strong> Numbers, <code>Bool</code>, <code>String</code>, lists, maps, tuples, <code>nil</code>,
+and tensors are converted when you pass them as arguments. Tensors are passed without
+copying their data when possible.</p>
+<p><strong>Python to suraes is explicit</strong>, with <code>.to[T]()</code>, because that's where the types can
+be wrong. It returns a <code>Result</code>, so you handle a mismatch like any other error:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> py <span class="str">&quot;collections&quot;</span> <span class="kw">as</span> col
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> counts = col.<span class="ty">Counter</span>(<span class="str">&quot;mississippi&quot;</span>)
+    print(counts.most_common(<span class="num">2</span>))
+    <span class="kw">let</span> top = counts.most_common(<span class="num">1</span>)[<span class="num">0</span>][<span class="num">0</span>].to[<span class="ty">String</span>]()?
+    print(top)
+    counts.update(<span class="str">&quot;sss&quot;</span>).check()?
+    print(counts[<span class="str">&quot;s&quot;</span>].to[<span class="ty">Int</span>]()?)
+    ok(())
+}</code></pre>
+<pre class="code"><code class="language-text">[('i', 4), ('s', 4)]
+i
+7</code></pre>
+<h3 id="python-errors">Python errors</h3>
+<p>A Python exception doesn't stop your program at once. The failed operation returns a
+<code>py.Object</code> that carries the error, and further operations on it carry the error along,
+much like NaN in floating point. The error surfaces as an <code>err</code> when you convert the
+value with <code>.to[T]()</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> py <span class="str">&quot;math&quot;</span> <span class="kw">as</span> pymath
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> r = pymath.sqrt(-<span class="num">1.0</span>)
+    <span class="kw">when</span> r.to[<span class="ty">Double</span>]() {
+        ok(v) -&gt; print(v)
+        err(e) -&gt; print(<span class="str">&quot;python error: {e}&quot;</span>)
+    }
+}</code></pre>
+<pre class="code"><code class="language-text">python error: ValueError: expected a nonnegative input, got -1.0</code></pre>
+<p>For calls whose result you don't need, like <code>counts.update(…)</code> above, call <code>.check()</code>,
+which returns a <code>Result</code> too. This design keeps Python code readable (no <code>?</code> after
+every attribute access) while making sure errors can't be silently lost when a value
+comes back into typed suraes code.</p>
+<h3 id="choosing-the-python-interpreter">Choosing the Python interpreter</h3>
+<p>The Python runtime is loaded only when a program uses <code>import py</code>; other programs don't
+depend on Python at all. To choose which Python (and which installed packages) to use,
+set <code>[python] venv</code> in <code>suraes.toml</code>:</p>
+<pre class="code"><code class="language-toml">[python]
+venv = &quot;.venv&quot;</code></pre>
+<p>Outside a project, <code>suraes</code> uses <code>$VIRTUAL_ENV</code> if a virtual environment is active,
+and otherwise <code>python3</code> from your <code>PATH</code>. <code>SURAES_PYTHON=/path/to/python</code> overrides all
+of these.</p>
+<p>A good way to divide the work: use Python for the <em>ecosystem</em>, such as pretrained
+models, tokenizers, and dataset downloads, and suraes for <em>your own code</em>, such as data
+preparation, training loops, and inference in production. Convert data at the boundary
+and keep Python objects out of your core logic. In particular, don't share <code>py.Object</code>
+values between tasks (<a href="10-concurrency.html">chapter 10</a>): all Python calls run under
+Python's global interpreter lock, so convert to suraes values first.</p>
+<h2 id="what-doesnt-work-in-webassembly">What doesn't work in WebAssembly</h2>
+<p>Programs can be compiled to WebAssembly with
+<code>suraes build file.sur --target wasm32-wasi</code>, which is how the <a href="../play/">playground</a>
+runs your code in the browser. Most of the language works the same there, including
+tensors, autodiff, <code>defer</code>, and panics. A few things need the operating system and are
+not available:</p>
+<table>
+<thead>
+<tr><th>Feature</th><th>In WebAssembly</th></tr>
+</thead>
+<tbody>
+<tr><td><code>import c</code></td><td>the call panics: <code>C symbol `…` not found</code></td></tr>
+<tr><td><code>@extern</code> functions</td><td>the program stops: <code>the host does not provide env.…</code></td></tr>
+<tr><td><code>import py</code></td><td>fails: Python can't be started</td></tr>
+<tr><td><code>std.http</code> (the network)</td><td>returns an <code>err</code></td></tr>
+<tr><td><code>process.run</code></td><td>returns an <code>err</code></td></tr>
+<tr><td>Tasks (<code>spawn</code>, <code>par for</code>)</td><td>run one after another, not in parallel</td></tr>
+<tr><td>Tasks that wait for each other (channels)</td><td>panic: <code>this would wait forever: WebAssembly has no threads, so no other task can run</code></td></tr>
+<tr><td>Files (<code>std.fs</code>)</td><td>work, in an in-memory file system</td></tr>
+</tbody>
+</table>
+<p>So a program that works in the playground also works natively, but not always the
+other way round.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li><code>import c &quot;header.h&quot;</code> makes a C library's functions callable as <code>c.name(…)</code>, with
+types read from the header. <code>import c &quot;x.h&quot; as x</code> names it.</li>
+<li>C calls must be inside <code>unsafe</code>. Wrap each one once in a safe suraes function.</li>
+<li>Your own C libraries are listed in <code>suraes.toml</code> under <code>[c] link</code> and <code>include</code>.
+<code>@extern</code> declares a single C function by hand.</li>
+<li><code>import py &quot;module&quot; as name</code> imports Python. Results are dynamic <code>py.Object</code>s;
+suraes values convert to Python automatically, and Python values convert back with
+<code>.to[T]()</code>, which returns a <code>Result</code>. Python errors surface there or at <code>.check()</code>.</li>
+<li><code>[python] venv</code>, <code>$VIRTUAL_ENV</code>, or <code>SURAES_PYTHON</code> choose the interpreter.</li>
+<li>WebAssembly (and the playground) has no C, Python, network, processes, or threads.</li>
+</ul>
+<p>Next, <a href="13-local-llm.html">chapter 13</a> runs a language model on your own computer. After
+that, the
+<a href="../docs/reference/index.html">language reference</a> has the precise rules, the
+<a href="../api/">API documentation</a> covers the standard library, and the
+<a href="../play/">playground</a> is the fastest place to try an idea. Have fun building with
+suraes!</p>
+<nav class="pager">
+<a class="prev" href="11-tensors-ai.html">← Tensors and AI</a>
+<a class="next" href="13-local-llm.html">Local language models →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#calling-c">Calling C</a></li>
+<li class="h3"><a href="#why-unsafe">Why unsafe?</a></li>
+<li class="h3"><a href="#your-own-c-library">Your own C library</a></li>
+<li class="h3"><a href="#extern-and-export">@extern and @export</a></li>
+<li class="h2"><a href="#calling-python">Calling Python</a></li>
+<li class="h3"><a href="#pyobject-is-dynamic">py.Object is dynamic</a></li>
+<li class="h3"><a href="#converting-values">Converting values</a></li>
+<li class="h3"><a href="#python-errors">Python errors</a></li>
+<li class="h3"><a href="#choosing-the-python-interpreter">Choosing the Python interpreter</a></li>
+<li class="h2"><a href="#what-doesnt-work-in-webassembly">What doesn't work in WebAssembly</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

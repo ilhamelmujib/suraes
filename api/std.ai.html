@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.ai - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a class="current" href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.ai</code></h1>
+<div class="doc">
+<p>The tensor library: creating tensors, devices, random numbers, autodiff, and math.</p>
+<p>Tensor types carry their shape, <code>Float[B, 784]</code>, and the type checker verifies shapes at
+compile time; dimensions written <code>?</code> are checked when the program runs. Most of this
+module consists of compiler intrinsics whose result shape depends on their arguments
+(<code>zeros</code>, <code>tensor</code>, <code>arange</code>, <code>grad</code>, and all tensor methods); they are documented in
+<code>prelude/intrinsics.sur</code>. Import the whole module with <code>import std.ai.*</code>.</p>
+<p>Every struct whose float fields are all <code>Params</code> (float tensors, floats, or such
+structs, tuples, and lists) automatically gets <code>m.to(device)</code>, <code>m.numParams()</code>,
+<code>m.save(path)</code> and <code>T.load(path)</code> (safetensors files), and arithmetic with numbers and
+other values of its type (<code>m - lr * g</code>).</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>], [<span class="num">3.0</span>, <span class="num">4.0</span>]])   <span class="com">// Float[2, 2]</span>
+    <span class="kw">let</span> w = ones(<span class="num">2</span>, <span class="num">3</span>)                          <span class="com">// Float[2, 3]</span>
+    <span class="kw">let</span> y = x @ w + <span class="num">1.0</span>                         <span class="com">// Float[2, 3]</span>
+    print(y)                                    <span class="com">// [[4, 4, 4], [8, 8, 8]]</span>
+    print(y.sum(axis=<span class="num">1</span>))                        <span class="com">// [12, 24]</span>
+    print(y.shape, y.dtype)                     <span class="com">// (2, 3) f32</span>
+}</code></pre>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Device"><code>Device</code></a></td><td>A compute device that tensors and models can be moved to with <code>.to(device)</code>.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.seed"><code>seed</code></a></td><td>Seeds the random number generator of the current thread.</td></tr>
+<tr><td><a href="#fn.tensor"><code>tensor</code></a></td><td>Creates a tensor from a (nested) list of numbers, a number, or another tensor.</td></tr>
+<tr><td><a href="#fn.zeros"><code>zeros</code></a></td><td>Creates a tensor filled with zeros.</td></tr>
+<tr><td><a href="#fn.ones"><code>ones</code></a></td><td>Creates a tensor filled with ones.</td></tr>
+<tr><td><a href="#fn.full"><code>full</code></a></td><td>Creates a tensor filled with <code>value</code>.</td></tr>
+<tr><td><a href="#fn.randn"><code>randn</code></a></td><td>Creates a tensor of random numbers from the standard normal distribution (mean 0, standard deviation 1).</td></tr>
+<tr><td><a href="#fn.rand"><code>rand</code></a></td><td>Creates a tensor of random numbers drawn uniformly from <code>0.0..&lt;1.0</code> (1 excluded).</td></tr>
+<tr><td><a href="#fn.randint"><code>randint</code></a></td><td>Creates a tensor of random integers drawn uniformly from <code>lo..&lt;hi</code> (<code>hi</code> excluded).</td></tr>
+<tr><td><a href="#fn.arange"><code>arange</code></a></td><td>Creates a one-dimensional tensor of evenly spaced values in a half-open range.</td></tr>
+<tr><td><a href="#fn.linspace"><code>linspace</code></a></td><td>Creates a one-dimensional tensor of <code>n</code> evenly spaced values from <code>start</code> to <code>end</code>, both included.</td></tr>
+<tr><td><a href="#fn.stack"><code>stack</code></a></td><td>Stacks tensors of the same shape along a new first dimension.</td></tr>
+<tr><td><a href="#fn.concat"><code>concat</code></a></td><td>Joins tensors along an existing dimension.</td></tr>
+<tr><td><a href="#fn.grad"><code>grad</code></a></td><td>Returns a function that computes the gradient of <code>f</code> (reverse-mode autodiff).</td></tr>
+<tr><td><a href="#fn.value_and_grad"><code>value_and_grad</code></a></td><td>Returns a function that computes both the result of <code>f</code> and its gradient.</td></tr>
+<tr><td><a href="#fn.stop_grad"><code>stop_grad</code></a></td><td>Returns <code>x</code> unchanged, but stops gradients from flowing through it.</td></tr>
+<tr><td><a href="#fn.relu"><code>relu</code></a></td><td>Returns <code>max(x, 0)</code> for every element.</td></tr>
+<tr><td><a href="#fn.sigmoid"><code>sigmoid</code></a></td><td>Returns the logistic sigmoid <code>1 / (1 + exp(-x))</code> for every element.</td></tr>
+<tr><td><a href="#fn.softmax"><code>softmax</code></a></td><td>Returns the softmax of <code>x</code> along the last dimension: <code>exp(x)</code> normalized so that every row sums to 1.</td></tr>
+<tr><td><a href="#fn.log_softmax"><code>log_softmax</code></a></td><td>Returns the logarithm of the softmax of <code>x</code> along the last dimension.</td></tr>
+<tr><td><a href="#fn.tanh"><code>tanh</code></a></td><td>Returns the hyperbolic tangent of every element.</td></tr>
+<tr><td><a href="#fn.exp"><code>exp</code></a></td><td>Returns <em>e</em> raised to the power of every element.</td></tr>
+<tr><td><a href="#fn.log"><code>log</code></a></td><td>Returns the natural logarithm of every element.</td></tr>
+<tr><td><a href="#fn.sqrt"><code>sqrt</code></a></td><td>Returns the square root of every element.</td></tr>
+<tr><td><a href="#fn.norm"><code>norm</code></a></td><td>Returns the Euclidean (L2) norm of all elements: the square root of the sum of their squares.</td></tr>
+<tr><td><a href="#fn.cpu"><code>cpu</code></a></td><td>The CPU device; a value, used without parentheses: <code>x.to(cpu)</code>.</td></tr>
+<tr><td><a href="#fn.gpu"><code>gpu</code></a></td><td>The GPU with number <code>index</code>; used as a value, <code>gpu</code> is <code>gpu(0)</code>.</td></tr>
+<tr><td><a href="#fn.auto"><code>auto</code></a></td><td>A GPU if one is available, otherwise the CPU; a value, used without parentheses.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Device">
+<pre class="sig"><code><span class="kw">struct</span> <span class="ty">Device</span></code><a class="anchor" href="#struct.Device" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A compute device that tensors and models can be moved to with <code>.to(device)</code>.</p>
+<p>The device values are <code>cpu</code>, <code>gpu</code> (the same as <code>gpu(0)</code>), <code>gpu(i)</code>, and <code>auto</code> (a GPU
+if one is available, otherwise the CPU). The device is a run-time property, not part
+of a tensor's type. Printing a device shows <code>cpu</code>, <code>auto</code>, or <code>gpu(i)</code>.</p>
+<p>GPUs are not supported yet: moving anything to <code>gpu</code> or <code>gpu(i)</code> panics, and <code>auto</code>
+always means the CPU.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = randn(<span class="num">4</span>, <span class="num">4</span>).to(auto)    <span class="com">// the CPU until GPUs are supported</span>
+    print(x.device, gpu, gpu(<span class="num">1</span>))    <span class="com">// cpu gpu(0) gpu(1)</span>
+}</code></pre>
+</div>
+<h4>Methods</h4>
+<section class="item" id="Device.call">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">call</span>(index: <span class="ty">Int</span>) -&gt; <span class="ty">Device</span></code><a class="anchor" href="#Device.call" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the GPU with number <code>index</code>; this is what <code>gpu(index)</code> calls.</p>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.seed">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">seed</span>(n: <span class="ty">Int</span>)</code><a class="anchor" href="#fn.seed" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Seeds the random number generator of the current thread.</p>
+<p>The generator is used by <code>randn</code>, <code>rand</code>, <code>randint</code>, <a href="std.ai.nn.html#Linear.init"><code>Linear.init</code></a>, and
+<code>batches(…, shuffle=true)</code>. Each thread has its own generator, seeded from the
+clock until <code>seed</code> is called, so results are reproducible only after calling <code>seed</code>
+on the thread that draws the numbers.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    seed(<span class="num">42</span>)
+    <span class="kw">let</span> a = randn(<span class="num">3</span>)
+    seed(<span class="num">42</span>)
+    <span class="kw">let</span> b = randn(<span class="num">3</span>)
+    print(a == b)       <span class="com">// [true, true, true]</span>
+}</code></pre>
+</div>
+</section>
+<section class="item" id="fn.tensor">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">tensor</span>[<span class="ty">T</span>](data: [<span class="ty">T</span>]) -&gt; <span class="ty">Float</span>[?]</code><a class="anchor" href="#fn.tensor" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a tensor from a (nested) list of numbers, a number, or another tensor.</p>
+<p>The shape follows the nesting: <code>tensor([[1.0, 2.0], [3.0, 4.0]])</code> has type
+<code>Float[2, 2]</code>. Sizes are static when the lists are literals, and <code>?</code> otherwise. The
+dtype follows the elements: float elements give <code>Float</code>, integer elements <code>Int64</code>, and
+<code>Bool</code> elements <code>Bool</code>; choose another with a type argument, <code>tensor[Float64](xs)</code>.
+A single number gives a rank-0 tensor, which has a plain scalar type (<code>Float</code> or
+<code>Int64</code>). A list of tensors gives a tensor with one more dimension; a tensor argument
+is copied (and converted to the dtype given as type argument, if any).</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>], [<span class="num">3.0</span>, <span class="num">4.0</span>]])
+    print(a, a.dtype)                       <span class="com">// [[1, 2], [3, 4]] f32</span>
+    print(tensor([<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]).dtype)          <span class="com">// i64</span>
+    print(tensor[<span class="ty">Float64</span>]([<span class="num">0.5</span>]).dtype)     <span class="com">// f64</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>data</code>: the elements: nested lists of numbers or <code>bool</code>s, a number, a tensor, or a list of tensors.</dd>
+<dt>Returns</dt>
+<dd>a new tensor holding a copy of the data.</dd>
+<dt>Panics</dt>
+<dd>if the nested lists are not rectangular (rows of different lengths), or if tensors in a list have different shapes.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.zeros">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">zeros</span>(rows: <span class="ty">Int</span>, cols: <span class="ty">Int</span>) -&gt; <span class="ty">Float</span>[?, ?]</code><a class="anchor" href="#fn.zeros" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a tensor filled with zeros.</p>
+<p>Takes any number of sizes, one per dimension (shown here with two), or a single
+tuple of sizes such as <code>x.shape</code>. A size that is a literal, a <code>const</code>, a <code>dim</code>
+generic, or an expression of those with <code>+ - *</code> gives a static dimension:
+<code>zeros(2, 3)</code> has type <code>Float[2, 3]</code> and <code>zeros(B, 784)</code> has type <code>Float[B, 784]</code>. Any
+other size gives <code>?</code>. The dtype is <code>Float</code> unless given as a type argument,
+<code>zeros[Int64](3)</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>rows</code>: the size of the first dimension.</dd>
+<dd><code>cols</code>: the size of the second dimension.</dd>
+<dt>Panics</dt>
+<dd>if a size is negative.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.ones">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ones</span>(rows: <span class="ty">Int</span>, cols: <span class="ty">Int</span>) -&gt; <span class="ty">Float</span>[?, ?]</code><a class="anchor" href="#fn.ones" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a tensor filled with ones.</p>
+<p>The sizes and dtype work as for <a href="std.ai.html#fn.zeros"><code>zeros</code></a>: <code>ones(3)</code> has type <code>Float[3]</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>rows</code>: the size of the first dimension.</dd>
+<dd><code>cols</code>: the size of the second dimension.</dd>
+<dt>Panics</dt>
+<dd>if a size is negative.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.full">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">full</span>(rows: <span class="ty">Int</span>, cols: <span class="ty">Int</span>, value: <span class="ty">Double</span>) -&gt; <span class="ty">Float</span>[?, ?]</code><a class="anchor" href="#fn.full" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a tensor filled with <code>value</code>.</p>
+<p>The sizes and dtype work as for <a href="std.ai.html#fn.zeros"><code>zeros</code></a>; <code>value</code> must be passed by name:
+<code>full(2, 2, value=0.5)</code> has type <code>Float[2, 2]</code>. A <code>Bool</code> value is stored as <code>1</code> or
+<code>0</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>rows</code>: the size of the first dimension.</dd>
+<dd><code>cols</code>: the size of the second dimension.</dd>
+<dd><code>value</code>: the value of every element (required, by name).</dd>
+<dt>Panics</dt>
+<dd>if a size is negative.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.randn">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">randn</span>(rows: <span class="ty">Int</span>, cols: <span class="ty">Int</span>) -&gt; <span class="ty">Float</span>[?, ?]</code><a class="anchor" href="#fn.randn" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a tensor of random numbers from the standard normal distribution (mean 0,
+standard deviation 1).</p>
+<p>The sizes and dtype work as for <a href="std.ai.html#fn.zeros"><code>zeros</code></a>. The numbers come from the current thread's
+generator; call <a href="std.ai.html#fn.seed"><code>seed</code></a> first for reproducible results.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>rows</code>: the size of the first dimension.</dd>
+<dd><code>cols</code>: the size of the second dimension.</dd>
+<dt>Panics</dt>
+<dd>if a size is negative.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.rand">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">rand</span>(rows: <span class="ty">Int</span>, cols: <span class="ty">Int</span>) -&gt; <span class="ty">Float</span>[?, ?]</code><a class="anchor" href="#fn.rand" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a tensor of random numbers drawn uniformly from <code>0.0..&lt;1.0</code> (1 excluded).</p>
+<p>The sizes and dtype work as for <a href="std.ai.html#fn.zeros"><code>zeros</code></a>. The numbers come from the current thread's
+generator; call <a href="std.ai.html#fn.seed"><code>seed</code></a> first for reproducible results.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>rows</code>: the size of the first dimension.</dd>
+<dd><code>cols</code>: the size of the second dimension.</dd>
+<dt>Panics</dt>
+<dd>if a size is negative.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.randint">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">randint</span>(lo: <span class="ty">Int</span>, hi: <span class="ty">Int</span>, size: <span class="ty">Int</span>) -&gt; <span class="ty">Int64</span>[?]</code><a class="anchor" href="#fn.randint" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a tensor of random integers drawn uniformly from <code>lo..&lt;hi</code> (<code>hi</code> excluded).</p>
+<p>The sizes follow <code>lo</code> and <code>hi</code>, any number of them (shown here with one), and give
+static or <code>?</code> dimensions as for <a href="std.ai.html#fn.zeros"><code>zeros</code></a>: <code>randint(0, 10, 5)</code> has type <code>Int64[5]</code>.
+The dtype is <code>Int64</code> unless given as a type argument.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    seed(<span class="num">1</span>)
+    <span class="kw">let</span> dice = randint(<span class="num">1</span>, <span class="num">7</span>, <span class="num">4</span>)
+    print(dice.shape, dice.dtype)           <span class="com">// (4,) i64</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>lo</code>: the smallest possible value.</dd>
+<dd><code>hi</code>: one more than the largest possible value.</dd>
+<dd><code>size</code>: the size of the first dimension.</dd>
+<dt>Panics</dt>
+<dd>if <code>hi &lt;= lo</code>, or if a size is negative.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.arange">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">arange</span>(end: <span class="ty">Int</span>) -&gt; <span class="ty">Int64</span>[?]</code><a class="anchor" href="#fn.arange" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a one-dimensional tensor of evenly spaced values in a half-open range.</p>
+<p>There are three forms: <code>arange(n)</code> gives <code>0, 1, …, n - 1</code>; <code>arange(a, b)</code> gives
+<code>a, a + 1, …</code> up to but excluding <code>b</code>; <code>arange(a, b, step)</code> uses <code>step</code> as the
+distance, which may be negative. The length is <code>ceil((b - a) / step)</code>, or 0 if that
+is negative.</p>
+<p>The dtype is <code>Int64</code> when all arguments are integers and <code>Float</code> when any is a float,
+unless given as a type argument. The length is static for <code>arange(n)</code> with a static
+<code>n</code> (as for <a href="std.ai.html#fn.zeros"><code>zeros</code></a>) and for integer literal arguments; otherwise it is <code>?</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    print(arange(<span class="num">5</span>))                        <span class="com">// [0, 1, 2, 3, 4]</span>
+    print(arange(<span class="num">1</span>, <span class="num">4</span>))                     <span class="com">// [1, 2, 3]</span>
+    print(arange(<span class="num">0.0</span>, <span class="num">1.0</span>, <span class="num">0.25</span>))           <span class="com">// [0, 0.25, 0.5, 0.75]</span>
+    print(arange(<span class="num">5</span>, <span class="num">0</span>, -<span class="num">2</span>))                 <span class="com">// [5, 3, 1]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>end</code>: the end of the range (excluded), in the one-argument form.</dd>
+<dt>Panics</dt>
+<dd>if <code>step</code> is 0.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.linspace">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">linspace</span>(start: <span class="ty">Double</span>, end: <span class="ty">Double</span>, n: <span class="ty">Int</span>) -&gt; <span class="ty">Float</span>[?]</code><a class="anchor" href="#fn.linspace" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a one-dimensional tensor of <code>n</code> evenly spaced values from <code>start</code> to <code>end</code>,
+both included.</p>
+<p><code>linspace(0.0, 1.0, 5)</code> gives <code>[0, 0.25, 0.5, 0.75, 1]</code> with type <code>Float[5]</code>. The
+length is static when <code>n</code> is (as for <a href="std.ai.html#fn.zeros"><code>zeros</code></a>). With <code>n == 1</code> the result is
+<code>[start]</code>, and a negative <code>n</code> gives an empty tensor. The dtype is <code>Float</code> unless
+given as a type argument.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>start</code>: the first value.</dd>
+<dd><code>end</code>: the last value.</dd>
+<dd><code>n</code>: the number of values.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.stack">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">stack</span>(tensors: [<span class="ty">Float</span>[?]]) -&gt; <span class="ty">Float</span>[?, ?]</code><a class="anchor" href="#fn.stack" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Stacks tensors of the same shape along a new first dimension.</p>
+<p>Stacking <code>n</code> tensors of shape <code>[D]</code> gives shape <code>[n, D]</code>. The new dimension is
+static when the argument is a list literal, <code>stack([a, b])</code>, and <code>?</code> otherwise.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = tensor([<span class="num">1.0</span>, <span class="num">2.0</span>])
+    print(stack([a, a * <span class="num">10.0</span>]))             <span class="com">// [[1, 2], [10, 20]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>tensors</code>: the tensors to stack; at least one.</dd>
+<dt>Panics</dt>
+<dd>if the list is empty or the shapes differ.</dd>
+<dt>See also</dt>
+<dd><a href="std.ai.html#fn.concat"><code>concat</code></a></dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.concat">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">concat</span>(tensors: [<span class="ty">Float</span>[?, ?]], axis: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; <span class="ty">Float</span>[?, ?]</code><a class="anchor" href="#fn.concat" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Joins tensors along an existing dimension.</p>
+<p>All tensors must have the same rank and the same sizes outside dimension <code>axis</code>;
+in the result type, dimension <code>axis</code> becomes <code>?</code>. <code>axis</code> may be negative (counted
+from the end) and must be an integer literal for the type checker to know the result
+shape.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = zeros(<span class="num">2</span>, <span class="num">3</span>)
+    print(concat([a, a]).shape)             <span class="com">// (4, 3)</span>
+    print(concat([a, a], axis=<span class="num">1</span>).shape)     <span class="com">// (2, 6)</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>tensors</code>: the tensors to join; at least one, each with at least one dimension.</dd>
+<dd><code>axis</code>: the dimension to join along.</dd>
+<dt>Panics</dt>
+<dd>if the list is empty, if <code>axis</code> is out of bounds, or if the other sizes differ.</dd>
+<dt>See also</dt>
+<dd><a href="std.ai.html#fn.stack"><code>stack</code></a></dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.grad">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">grad</span>[<span class="ty">P</span>, <span class="ty">A</span>](f: (<span class="ty">P</span>, <span class="ty">A</span>) -&gt; <span class="ty">Float</span>, wrt: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; (<span class="ty">P</span>, <span class="ty">A</span>) -&gt; <span class="ty">P</span></code><a class="anchor" href="#fn.grad" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a function that computes the gradient of <code>f</code> (reverse-mode autodiff).</p>
+<p><code>grad(f)(args…)</code> calls <code>f</code> while recording its operations, then returns the
+gradient of its result with respect to argument 0. A gradient has the same type as
+its argument: for a model struct, the gradient is a struct of the same type whose
+float fields hold the gradients (non-float fields are copied unchanged). With
+<code>wrt=k</code>, the gradient is taken with respect to argument <code>k</code>; with <code>wrt=(0, 2)</code>, the
+result is a tuple of gradients.</p>
+<p>Rules and current limits:</p>
+<ul>
+<li><code>f</code> must return a float scalar (<code>Float</code> or <code>Double</code>); reduce a tensor with <code>.sum()</code>
+or <code>.mean()</code> first.</li>
+<li>The differentiated arguments must be <code>Params</code>: floats, float tensors, or structs,
+tuples, and lists of them.</li>
+<li><code>f</code> must be a top-level function, and <code>grad(f)</code> must be called immediately:
+<code>let g = grad(f)</code> is not supported yet. <code>f</code> cannot be generic, have <code>inout</code>
+parameters, or be called with named or default arguments, and <code>grad</code> cannot be
+used inside a differentiated function.</li>
+<li>Control flow (<code>if</code>, loops, recursion) and calls to other functions are allowed
+inside <code>f</code>. Converting a value to a plain number inside <code>f</code> (<code>Double(x)</code>,
+<code>Float(x)</code>) cuts it off from the gradient.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">f</span>(x: <span class="ty">Double</span>, y: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span> = x * x * y
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    print(grad(f)(<span class="num">3.0</span>, <span class="num">2.0</span>))                <span class="com">// 12.0</span>
+    print(grad(f, wrt=<span class="num">1</span>)(<span class="num">3.0</span>, <span class="num">2.0</span>))         <span class="com">// 9.0</span>
+    print(grad(f, wrt=(<span class="num">0</span>, <span class="num">1</span>))(<span class="num">3.0</span>, <span class="num">2.0</span>))    <span class="com">// (12.0, 9.0)</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>f</code>: the function to differentiate.</dd>
+<dd><code>wrt</code>: the argument (an integer literal) or arguments (a tuple of integer literals) to differentiate with respect to.</dd>
+<dt>Returns</dt>
+<dd>a function with the parameters of <code>f</code> that returns the gradient(s).</dd>
+<dt>Panics</dt>
+<dd>(in the returned function) if the result of <code>f</code> has more than one element.</dd>
+<dt>See also</dt>
+<dd>[valueAndGrad]</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.value_and_grad">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">value_and_grad</span>[<span class="ty">P</span>, <span class="ty">A</span>](f: (<span class="ty">P</span>, <span class="ty">A</span>) -&gt; <span class="ty">Float</span>, wrt: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; (<span class="ty">P</span>, <span class="ty">A</span>) -&gt; (<span class="ty">Float</span>, <span class="ty">P</span>)</code><a class="anchor" href="#fn.value_and_grad" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a function that computes both the result of <code>f</code> and its gradient.</p>
+<p><code>valueAndGrad(f)(args…)</code> returns <code>(f(args…), grad(f)(args…))</code> while running <code>f</code>
+only once. The rules of <a href="std.ai.html#fn.grad"><code>grad</code></a> apply, including <code>wrt</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">f</span>(x: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span> = x * x
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> (y, dy) = valueAndGrad(f)(<span class="num">3.0</span>)
+    print(y, dy)                            <span class="com">// 9.0 6.0</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>f</code>: the function to differentiate.</dd>
+<dd><code>wrt</code>: the argument or arguments to differentiate with respect to.</dd>
+<dt>Returns</dt>
+<dd>a function with the parameters of <code>f</code> that returns the value and the gradient(s).</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.stop_grad">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">stop_grad</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.stop_grad" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x</code> unchanged, but stops gradients from flowing through it.</p>
+<p>Inside a function differentiated with <a href="std.ai.html#fn.grad"><code>grad</code></a>, the result is treated as a constant.
+Outside of <code>grad</code> it has no effect. The same as the method <a href="type.Tensor.html#Tensor.detach"><code>Tensor.detach</code></a>.</p>
+</div>
+</section>
+<section class="item" id="fn.relu">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">relu</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.relu" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>max(x, 0)</code> for every element.</p>
+<p>Works on tensors and numbers. The dtype is kept, also for integer tensors. A NaN
+element becomes 0.</p>
+</div>
+</section>
+<section class="item" id="fn.sigmoid">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sigmoid</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.sigmoid" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the logistic sigmoid <code>1 / (1 + exp(-x))</code> for every element.</p>
+<p>Works on tensors and numbers. Float dtypes are kept; integer tensors and numbers
+give <code>Float</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.softmax">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">softmax</span>[<span class="ty">T</span>](x: <span class="ty">T</span>, axis: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.softmax" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the softmax of <code>x</code> along the last dimension: <code>exp(x)</code> normalized so that
+every row sums to 1.</p>
+<p>Computed stably (the row maximum is subtracted first). Float dtypes are kept;
+integer tensors give <code>Float</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    print(softmax(tensor([[<span class="num">1.0</span>, <span class="num">1.0</span>], [<span class="num">0.0</span>, <span class="num">0.0</span>]])))   <span class="com">// [[0.5, 0.5], [0.5, 0.5]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the input; a row is the last dimension.</dd>
+<dd><code>axis</code>: the dimension to normalize; only the last one (<code>-1</code>, or <code>rank - 1</code>) is supported yet.</dd>
+<dt>Panics</dt>
+<dd>if <code>axis</code> is not the last dimension.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.log_softmax">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">log_softmax</span>[<span class="ty">T</span>](x: <span class="ty">T</span>, axis: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.log_softmax" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the logarithm of the softmax of <code>x</code> along the last dimension.</p>
+<p>More accurate than <code>log(softmax(x))</code> for very small probabilities. Float dtypes are
+kept; integer tensors give <code>Float</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the input; a row is the last dimension.</dd>
+<dd><code>axis</code>: the dimension to normalize; only the last one is supported yet.</dd>
+<dt>Panics</dt>
+<dd>if <code>axis</code> is not the last dimension.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.tanh">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">tanh</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.tanh" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the hyperbolic tangent of every element.</p>
+<p>Works on tensors and numbers. Float dtypes are kept; integer tensors and numbers
+give <code>Float</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.exp">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">exp</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.exp" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <em>e</em> raised to the power of every element.</p>
+<p>Works on tensors and numbers. Float dtypes are kept; integer tensors and numbers
+give <code>Float</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.log">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">log</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.log" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the natural logarithm of every element.</p>
+<p>The logarithm of 0 is negative infinity and of a negative number NaN. Works on
+tensors and numbers. Float dtypes are kept; integer tensors and numbers give <code>Float</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.sqrt">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sqrt</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.sqrt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the square root of every element.</p>
+<p>The square root of a negative number is NaN. Works on tensors and numbers. Float
+dtypes are kept; integer tensors and numbers give <code>Float</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.norm">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">norm</span>(x: <span class="ty">Float</span>[?]) -&gt; <span class="ty">Float</span></code><a class="anchor" href="#fn.norm" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the Euclidean (L2) norm of all elements: the square root of the sum of
+their squares.</p>
+<p>The result is a scalar of the tensor's float dtype (<code>Float</code> for integer tensors):
+<code>norm(tensor([3.0, 4.0]))</code> is <code>5.0</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.cpu">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">cpu</span>() -&gt; <span class="ty">Device</span></code><a class="anchor" href="#fn.cpu" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The CPU device; a value, used without parentheses: <code>x.to(cpu)</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.gpu">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">gpu</span>(index: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; <span class="ty">Device</span></code><a class="anchor" href="#fn.gpu" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The GPU with number <code>index</code>; used as a value, <code>gpu</code> is <code>gpu(0)</code>.</p>
+<p>GPUs are not supported yet: moving a tensor or model to a GPU panics.</p>
+</div>
+</section>
+<section class="item" id="fn.auto">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">auto</span>() -&gt; <span class="ty">Device</span></code><a class="anchor" href="#fn.auto" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A GPU if one is available, otherwise the CPU; a value, used without parentheses.</p>
+<p>No GPUs are supported yet, so <code>auto</code> always means the CPU.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Channel[T] - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a class="current" href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Channel[T]</code></h1>
+<div class="doc">
+<p>Methods of <code>Channel[T]</code>, a first-in, first-out queue for passing values between tasks.</p>
+<p><code>Channel[T]()</code> creates an unbounded channel and <code>Channel[T](capacity=n)</code> one that holds
+at most <code>n</code> values. A <code>for v in ch</code> loop receives values until the channel is closed
+and empty.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> ch = <span class="ty">Channel</span>[<span class="ty">Int</span>](capacity=<span class="num">2</span>)
+<span class="kw">scope</span> {
+    <span class="kw">spawn</span> {
+        <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">5</span> {
+            ch.send(i)
+        }
+        ch.close()
+    }
+    <span class="kw">var</span> sum = <span class="num">0</span>
+    <span class="kw">for</span> v <span class="kw">in</span> ch {
+        sum += v
+    }
+    print(sum)  <span class="com">// 10</span>
+}</code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Channel.send"><code>send</code></a></td><td>Sends <code>x</code> to the channel, waiting while a bounded channel is full.</td></tr>
+<tr><td><a href="#Channel.close"><code>close</code></a></td><td>Closes the channel.</td></tr>
+<tr><td><a href="#Channel.receive"><code>receive</code></a></td><td>Receives the next value, waiting until one is available.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Channel.send">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">send</span>(x: <span class="ty">T</span>)</code><a class="anchor" href="#Channel.send" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sends <code>x</code> to the channel, waiting while a bounded channel is full.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if the channel is closed (<a href="type.Channel.html#Channel.close"><code>Channel.close</code></a>), also when the channel is closed while this call is waiting.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Channel.close">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">close</span>()</code><a class="anchor" href="#Channel.close" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Closes the channel.</p>
+<p>Receivers still get the values already sent; after that, <a href="type.Channel.html#Channel.receive"><code>Channel.receive</code></a> returns
+<code>none</code> and <code>for</code> loops over the channel end. Closing a closed channel does nothing.</p>
+</div>
+</section>
+<section class="item" id="Channel.receive">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">receive</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#Channel.receive" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Receives the next value, waiting until one is available.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the value, or <code>none</code> once the channel is closed and empty.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

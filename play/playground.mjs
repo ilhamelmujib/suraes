@@ -1,0 +1,89 @@
+// The playground's logic, without the user interface: compiling a program
+// with the WebAssembly build of `suraes` and running the result. It runs in
+// a browser worker (worker.mjs) and in Node.js (tests).
+
+import { MemFS, runWasi } from './host.mjs';
+
+/** The most output a program may write before it is stopped, in bytes. */
+export const MAX_OUTPUT = 1 << 20;
+
+/**
+ * Thrown from an output callback when a program writes more than `MAX_OUTPUT`;
+ * the host stops the program and reports `error: the program stopped: …`.
+ */
+export class OutputLimit extends Error {
+  constructor() {
+    super(`the program wrote more than ${MAX_OUTPUT >> 20} MB of output`);
+  }
+}
+
+/**
+ * Encodes source code for a URL fragment: UTF-8, then base64url without padding.
+ *
+ * @param {string} text the source code.
+ * @returns {string} the encoded text.
+ */
+export function encodeSource(text) {
+  let bin = '';
+  for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
+ * Decodes the result of `encodeSource`.
+ *
+ * @param {string} code the encoded text.
+ * @returns {string|null} the source code, or `null` if `code` is not valid.
+ */
+export function decodeSource(code) {
+  try {
+    const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+}
+
+/** Wraps an output callback so that it stops the program after `MAX_OUTPUT` bytes. */
+function limited(write) {
+  let total = 0;
+  return (bytes) => {
+    total += bytes.length;
+    if (total > MAX_OUTPUT) throw new OutputLimit();
+    write(bytes);
+  };
+}
+
+/**
+ * Compiles a program to WebAssembly.
+ *
+ * @param {WebAssembly.Module} compiler the compiled `suraes.wasm`.
+ * @param {string} source the program, a single file `main.sur`.
+ * @param {(bytes: Uint8Array) => void} stderr receives the compiler's messages.
+ * @returns {Promise<Uint8Array|null>} the program, or `null` if it has errors.
+ */
+export async function compile(compiler, source, stderr) {
+  const fs = new MemFS({ '/play/main.sur': source });
+  const code = await runWasi(compiler, {
+    args: ['suraes', 'build', 'main.sur', '--target', 'wasm32-wasi', '-o', 'main.wasm'],
+    fs,
+    cwd: '/play',
+    stdout: limited(stderr),
+    stderr: limited(stderr),
+  });
+  return code === 0 ? fs.read('/play/main.wasm') ?? null : null;
+}
+
+/**
+ * Runs a compiled program.
+ *
+ * @param {BufferSource|WebAssembly.Module} program the program from `compile`.
+ * @param {(bytes: Uint8Array) => void} stdout receives the standard output.
+ * @param {(bytes: Uint8Array) => void} stderr receives the standard error.
+ * @returns {Promise<number>} the exit code (134 if the program was stopped).
+ */
+export async function run(program, stdout, stderr) {
+  const out = limited(stdout);
+  const err = limited(stderr);
+  return runWasi(program, { args: ['main'], fs: new MemFS(), cwd: '/', stdout: out, stderr: err });
+}

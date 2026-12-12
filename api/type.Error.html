@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Error - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a class="current" href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Error</code></h1>
+<div class="doc">
+<p>Methods of <code>Error</code>, the type of any error: the default <code>E</code> in <code>Result[T, E]</code>.</p>
+<p>Any type that implements the <code>Error</code> trait converts to <code>Error</code> automatically when <code>?</code>
+propagates it. <code>print</code> shows an error as its message.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> e = <span class="ty">Error</span>.msg(<span class="str">&quot;age must not be negative&quot;</span>)
+print(e.message())  <span class="com">// age must not be negative</span>
+<span class="kw">let</span> r: <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>] = err(e)
+print(r.isErr())    <span class="com">// true</span></code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Error.message"><code>message</code></a></td><td>Returns the error message.</td></tr>
+<tr><td><a href="#Error.msg"><code>msg</code></a></td><td>Creates an error with the message <code>m</code>.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Error.message">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">message</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Error.message" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the error message.</p>
+</div>
+</section>
+<section class="item" id="Error.msg">
+<pre class="sig"><code><span class="kw">static</span> <span class="kw">fun</span> <span class="fn">msg</span>[<span class="ty">T</span>](m: <span class="ty">T</span>) -&gt; <span class="ty">Error</span></code><a class="anchor" href="#Error.msg" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates an error with the message <code>m</code>.</p>
+<p><code>m</code> may be any value; it is converted to text as in <code>print</code>, so <code>Error.msg(42)</code> has
+the message <code>&quot;42&quot;</code>.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

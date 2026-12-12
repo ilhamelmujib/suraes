@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Int - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a class="current" href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Int</code></h1>
+<div class="doc">
+<p>Methods of the integer types <code>Int8</code>, <code>Int16</code>, <code>Int32</code>, <code>Int64</code> (= <code>Int</code>), <code>UInt8</code>, <code>UInt16</code>, <code>UInt32</code>, and <code>UInt64</code>.</p>
+<p>Integer arithmetic panics on overflow, in every build mode. <code>/</code> rounds toward zero
+and <code>%</code> takes the sign of the dividend; division by zero panics. Use the
+<code>wrapping_*</code> methods when wrap-around is intended.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> big = <span class="num">9223372036854775807</span>
+print(<span class="num">7</span> / <span class="num">2</span>, -<span class="num">7</span> % <span class="num">3</span>)             <span class="com">// 3 -1</span>
+print(big.wrappingAdd(<span class="num">1</span>))        <span class="com">// -9223372036854775808</span>
+print((-<span class="num">5</span>).abs(), <span class="num">3</span>.min(<span class="num">4</span>), <span class="num">16</span>.sqrt())  <span class="com">// 5 3 4.0</span></code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Int.abs"><code>abs</code></a></td><td>Returns the absolute value.</td></tr>
+<tr><td><a href="#Int.mod"><code>mod</code></a></td><td>Returns the mathematical (Euclidean) remainder of <code>self / n</code>, which is never negative for a positive <code>n</code>: <code>(-7).mod(3) == 2</code>, while <code>-7 % 3 == -1</code>; also <code>7.mod(-3) == 1</code>.</td></tr>
+<tr><td><a href="#Int.pow"><code>pow</code></a></td><td>Returns <code>self</code> raised to the power <code>n</code>, like <code>self ** n</code>: <code>2.pow(10) == 1024</code>.</td></tr>
+<tr><td><a href="#Int.min"><code>min</code></a></td><td>Returns the smaller of <code>self</code> and <code>other</code>.</td></tr>
+<tr><td><a href="#Int.max"><code>max</code></a></td><td>Returns the larger of <code>self</code> and <code>other</code>.</td></tr>
+<tr><td><a href="#Int.clamp"><code>clamp</code></a></td><td>Returns <code>self</code> limited to the range <code>lo..=hi</code>: <code>15.clamp(0, 10) == 10</code>.</td></tr>
+<tr><td><a href="#Int.wrapping_add"><code>wrapping_add</code></a></td><td>Returns <code>self + n</code>, wrapping around instead of panicking on overflow.</td></tr>
+<tr><td><a href="#Int.wrapping_sub"><code>wrapping_sub</code></a></td><td>Returns <code>self - n</code>, wrapping around instead of panicking on overflow.</td></tr>
+<tr><td><a href="#Int.wrapping_mul"><code>wrapping_mul</code></a></td><td>Returns <code>self * n</code>, wrapping around instead of panicking on overflow.</td></tr>
+<tr><td><a href="#Int.saturating_add"><code>saturating_add</code></a></td><td>Returns <code>self + n</code>, or the largest or smallest value of <code>Self</code> if the sum overflows: for a <code>UInt8</code>, <code>250.saturatingAdd(10) == 255</code>.</td></tr>
+<tr><td><a href="#Int.saturating_sub"><code>saturating_sub</code></a></td><td>Returns <code>self - n</code>, or the largest or smallest value of <code>Self</code> if the difference overflows.</td></tr>
+<tr><td><a href="#Int.to_str"><code>to_str</code></a></td><td>Returns the decimal text of the number, such as <code>&quot;-42&quot;</code>.</td></tr>
+<tr><td><a href="#Int.sqrt"><code>sqrt</code></a></td><td>Returns the square root as a <code>Double</code>; the square root of a negative number is NaN.</td></tr>
+<tr><td><a href="#Int.hash"><code>hash</code></a></td><td>Returns a hash of the value, for use in hash tables.</td></tr>
+<tr><td><a href="#Int.wrap"><code>wrap</code></a></td><td>Converts <code>n</code> to <code>Self</code>, keeping only the low bits: <code>UInt8.wrap(300) == 44</code>.</td></tr>
+<tr><td><a href="#Int.try_from"><code>try_from</code></a></td><td>Converts <code>n</code> to <code>Self</code>, failing if it is out of range.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Int.abs">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">abs</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.abs" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the absolute value.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>on overflow, when <code>self</code> is the smallest value of a signed type (<code>-9223372036854775808</code> for <code>Int</code>).</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Int.mod">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">mod</span>(n: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.mod" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the mathematical (Euclidean) remainder of <code>self / n</code>, which is never negative
+for a positive <code>n</code>: <code>(-7).mod(3) == 2</code>, while <code>-7 % 3 == -1</code>; also <code>7.mod(-3) == 1</code>.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>n</code> is zero (<code>division by zero</code>).</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Int.pow">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">pow</span>(n: <span class="ty">Int</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.pow" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>self</code> raised to the power <code>n</code>, like <code>self ** n</code>: <code>2.pow(10) == 1024</code>.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>on overflow, and if <code>n</code> is negative (use <code>Double</code> for negative exponents).</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Int.min">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">min</span>(other: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.min" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the smaller of <code>self</code> and <code>other</code>.</p>
+</div>
+</section>
+<section class="item" id="Int.max">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">max</span>(other: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.max" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the larger of <code>self</code> and <code>other</code>.</p>
+</div>
+</section>
+<section class="item" id="Int.clamp">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">clamp</span>(lo: <span class="kw">Self</span>, hi: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.clamp" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>self</code> limited to the range <code>lo..=hi</code>: <code>15.clamp(0, 10) == 10</code>.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>lo</code> is greater than <code>hi</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Int.wrapping_add">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">wrapping_add</span>(n: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.wrapping_add" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>self + n</code>, wrapping around instead of panicking on overflow.</p>
+<p>The result wraps at the width of <code>Self</code>: for a <code>UInt8</code>, <code>250.wrappingAdd(10) == 4</code>;
+for an <code>Int32</code>, <code>2147483647.wrappingAdd(1) == -2147483648</code>.</p>
+</div>
+</section>
+<section class="item" id="Int.wrapping_sub">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">wrapping_sub</span>(n: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.wrapping_sub" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>self - n</code>, wrapping around instead of panicking on overflow.</p>
+<p>Like <a href="type.Int.html#Int.wrapping_add"><code>Int.wrapping_add</code></a>, the result wraps at the width of <code>Self</code>.</p>
+</div>
+</section>
+<section class="item" id="Int.wrapping_mul">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">wrapping_mul</span>(n: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.wrapping_mul" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>self * n</code>, wrapping around instead of panicking on overflow.</p>
+<p>Like <a href="type.Int.html#Int.wrapping_add"><code>Int.wrapping_add</code></a>, the result wraps at the width of <code>Self</code>.</p>
+</div>
+</section>
+<section class="item" id="Int.saturating_add">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">saturating_add</span>(n: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.saturating_add" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>self + n</code>, or the largest or smallest value of <code>Self</code> if the sum overflows:
+for a <code>UInt8</code>, <code>250.saturatingAdd(10) == 255</code>.</p>
+</div>
+</section>
+<section class="item" id="Int.saturating_sub">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">saturating_sub</span>(n: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.saturating_sub" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>self - n</code>, or the largest or smallest value of <code>Self</code> if the difference
+overflows.</p>
+</div>
+</section>
+<section class="item" id="Int.to_str">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">to_str</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Int.to_str" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the decimal text of the number, such as <code>&quot;-42&quot;</code>.</p>
+</div>
+</section>
+<section class="item" id="Int.sqrt">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sqrt</span>() -&gt; <span class="ty">Double</span></code><a class="anchor" href="#Int.sqrt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the square root as a <code>Double</code>; the square root of a negative number is NaN.</p>
+</div>
+</section>
+<section class="item" id="Int.hash">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">hash</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Int.hash" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a hash of the value, for use in hash tables.</p>
+<p>Equal values have equal hashes. All bits are mixed, so nearby numbers give unrelated
+hashes; maps use the same function for <code>Int</code> keys.</p>
+</div>
+</section>
+<section class="item" id="Int.wrap">
+<pre class="sig"><code><span class="kw">static</span> <span class="kw">fun</span> <span class="fn">wrap</span>(n: <span class="ty">Int</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Int.wrap" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Converts <code>n</code> to <code>Self</code>, keeping only the low bits: <code>UInt8.wrap(300) == 44</code>.</p>
+<p>Use it when truncation is intended; the conversion <code>UInt8(300)</code> panics instead. Signed
+types wrap the same way: <code>Int8.wrap(200) == -56</code>.</p>
+</div>
+</section>
+<section class="item" id="Int.try_from">
+<pre class="sig"><code><span class="kw">static</span> <span class="kw">fun</span> <span class="fn">try_from</span>(n: <span class="ty">Int</span>) -&gt; <span class="ty">Result</span>[<span class="kw">Self</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Int.try_from" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Converts <code>n</code> to <code>Self</code>, failing if it is out of range.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the converted value, or <code>err</code> if <code>n</code> does not fit in <code>Self</code>, with a message such as <code>-1 does not fit in UInt8 (range 0..=255)</code>.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Double - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a class="current" href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Double</code></h1>
+<div class="doc">
+<p>Methods of the floating-point types <code>Float16</code>, <code>BFloat16</code>, <code>Float</code>, and <code>Float64</code> (= <code>Double</code>).</p>
+<p>Floats follow IEEE 754: operations never panic, and invalid results are NaN or
+infinite. The math methods call the C math library.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> x = <span class="num">2.5</span>
+print(x.floor(), x.ceil(), x.round(), (-x).round())  <span class="com">// 2.0 3.0 3.0 -3.0</span>
+print(<span class="num">2.0</span>.sqrt(), <span class="num">2.0</span>.pow(<span class="num">10.0</span>))       <span class="com">// 1.4142135623730951 1024.0</span>
+print((<span class="num">0.0</span> / <span class="num">0.0</span>).isNan(), (-<span class="num">1.0</span>).sqrt())   <span class="com">// true nan</span></code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Double.sqrt"><code>sqrt</code></a></td><td>Returns the square root; the square root of a negative number is NaN.</td></tr>
+<tr><td><a href="#Double.abs"><code>abs</code></a></td><td>Returns the absolute value.</td></tr>
+<tr><td><a href="#Double.floor"><code>floor</code></a></td><td>Returns the largest whole number less than or equal to <code>self</code>.</td></tr>
+<tr><td><a href="#Double.ceil"><code>ceil</code></a></td><td>Returns the smallest whole number greater than or equal to <code>self</code>.</td></tr>
+<tr><td><a href="#Double.round"><code>round</code></a></td><td>Returns the nearest whole number, rounding halfway cases away from zero (<code>2.5.round() == 3.0</code>, <code>(-2.5).round() == -3.0</code>).</td></tr>
+<tr><td><a href="#Double.trunc"><code>trunc</code></a></td><td>Returns the whole-number part, rounding toward zero (<code>(-2.7).trunc() == -2.0</code>).</td></tr>
+<tr><td><a href="#Double.exp"><code>exp</code></a></td><td>Returns <em>e</em> raised to the power <code>self</code>.</td></tr>
+<tr><td><a href="#Double.ln"><code>ln</code></a></td><td>Returns the natural logarithm; <code>0.0.ln()</code> is negative infinity and the logarithm of a negative number is NaN.</td></tr>
+<tr><td><a href="#Double.log"><code>log</code></a></td><td>Returns the natural logarithm, the same as <a href="type.Double.html#Double.ln"><code>Double.ln</code></a>.</td></tr>
+<tr><td><a href="#Double.log10"><code>log10</code></a></td><td>Returns the base-10 logarithm.</td></tr>
+<tr><td><a href="#Double.sin"><code>sin</code></a></td><td>Returns the sine of <code>self</code> (in radians).</td></tr>
+<tr><td><a href="#Double.cos"><code>cos</code></a></td><td>Returns the cosine of <code>self</code> (in radians).</td></tr>
+<tr><td><a href="#Double.tan"><code>tan</code></a></td><td>Returns the tangent of <code>self</code> (in radians).</td></tr>
+<tr><td><a href="#Double.tanh"><code>tanh</code></a></td><td>Returns the hyperbolic tangent.</td></tr>
+<tr><td><a href="#Double.pow"><code>pow</code></a></td><td>Returns <code>self</code> raised to the power <code>e</code>.</td></tr>
+<tr><td><a href="#Double.min"><code>min</code></a></td><td>Returns the smaller of <code>self</code> and <code>other</code>.</td></tr>
+<tr><td><a href="#Double.max"><code>max</code></a></td><td>Returns the larger of <code>self</code> and <code>other</code>.</td></tr>
+<tr><td><a href="#Double.clamp"><code>clamp</code></a></td><td>Returns <code>self</code> limited to the range <code>lo..=hi</code>: <code>1.5.clamp(0.0, 1.0) == 1.0</code>.</td></tr>
+<tr><td><a href="#Double.is_nan"><code>is_nan</code></a></td><td>Whether the value is NaN (&quot;not a number&quot;).</td></tr>
+<tr><td><a href="#Double.is_finite"><code>is_finite</code></a></td><td>Whether the value is neither infinite nor NaN.</td></tr>
+<tr><td><a href="#Double.to_bits"><code>to_bits</code></a></td><td>Returns the raw IEEE 754 bits of the value: <code>1.0.toBits() == 4607182418800017408</code>.</td></tr>
+<tr><td><a href="#Double.to_str"><code>to_str</code></a></td><td>Returns the shortest text that reads back as the same value.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Double.sqrt">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sqrt</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.sqrt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the square root; the square root of a negative number is NaN.</p>
+</div>
+</section>
+<section class="item" id="Double.abs">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">abs</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.abs" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the absolute value.</p>
+</div>
+</section>
+<section class="item" id="Double.floor">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">floor</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.floor" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the largest whole number less than or equal to <code>self</code>.</p>
+</div>
+</section>
+<section class="item" id="Double.ceil">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ceil</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.ceil" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the smallest whole number greater than or equal to <code>self</code>.</p>
+</div>
+</section>
+<section class="item" id="Double.round">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">round</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.round" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the nearest whole number, rounding halfway cases away from zero
+(<code>2.5.round() == 3.0</code>, <code>(-2.5).round() == -3.0</code>).</p>
+</div>
+</section>
+<section class="item" id="Double.trunc">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">trunc</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.trunc" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the whole-number part, rounding toward zero (<code>(-2.7).trunc() == -2.0</code>).</p>
+</div>
+</section>
+<section class="item" id="Double.exp">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">exp</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.exp" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <em>e</em> raised to the power <code>self</code>.</p>
+</div>
+</section>
+<section class="item" id="Double.ln">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ln</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.ln" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the natural logarithm; <code>0.0.ln()</code> is negative infinity and the logarithm
+of a negative number is NaN.</p>
+</div>
+</section>
+<section class="item" id="Double.log">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">log</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.log" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the natural logarithm, the same as <a href="type.Double.html#Double.ln"><code>Double.ln</code></a>.</p>
+<dl class="tags">
+<dt>See also</dt>
+<dd>[float.log10]</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Double.log10">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">log10</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.log10" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the base-10 logarithm.</p>
+</div>
+</section>
+<section class="item" id="Double.sin">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sin</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.sin" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the sine of <code>self</code> (in radians).</p>
+</div>
+</section>
+<section class="item" id="Double.cos">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">cos</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.cos" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the cosine of <code>self</code> (in radians).</p>
+</div>
+</section>
+<section class="item" id="Double.tan">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">tan</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.tan" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the tangent of <code>self</code> (in radians).</p>
+</div>
+</section>
+<section class="item" id="Double.tanh">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">tanh</span>() -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.tanh" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the hyperbolic tangent.</p>
+</div>
+</section>
+<section class="item" id="Double.pow">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">pow</span>(e: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.pow" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>self</code> raised to the power <code>e</code>.</p>
+</div>
+</section>
+<section class="item" id="Double.min">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">min</span>(other: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.min" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the smaller of <code>self</code> and <code>other</code>.</p>
+<p>If one of the values is NaN, the other one is returned.</p>
+</div>
+</section>
+<section class="item" id="Double.max">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">max</span>(other: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.max" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the larger of <code>self</code> and <code>other</code>.</p>
+<p>If one of the values is NaN, the other one is returned.</p>
+</div>
+</section>
+<section class="item" id="Double.clamp">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">clamp</span>(lo: <span class="kw">Self</span>, hi: <span class="kw">Self</span>) -&gt; <span class="kw">Self</span></code><a class="anchor" href="#Double.clamp" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>self</code> limited to the range <code>lo..=hi</code>: <code>1.5.clamp(0.0, 1.0) == 1.0</code>.</p>
+<p>A NaN <code>self</code> gives <code>hi</code>.</p>
+</div>
+</section>
+<section class="item" id="Double.is_nan">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_nan</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Double.is_nan" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the value is NaN (&quot;not a number&quot;).</p>
+</div>
+</section>
+<section class="item" id="Double.is_finite">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_finite</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Double.is_finite" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the value is neither infinite nor NaN.</p>
+</div>
+</section>
+<section class="item" id="Double.to_bits">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">to_bits</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Double.to_bits" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the raw IEEE 754 bits of the value: <code>1.0.toBits() == 4607182418800017408</code>.</p>
+</div>
+</section>
+<section class="item" id="Double.to_str">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">to_str</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Double.to_str" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the shortest text that reads back as the same value.</p>
+<p>Whole numbers keep a <code>.0</code> (<code>&quot;1.0&quot;</code>), very large and very small magnitudes use an
+exponent (<code>&quot;1e16&quot;</code>, <code>&quot;1e-5&quot;</code>), and the special values are <code>&quot;nan&quot;</code>, <code>&quot;inf&quot;</code>, and <code>&quot;-inf&quot;</code>.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.ai.data.mnist - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a class="current" href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.ai.data.mnist</code></h1>
+<div class="doc">
+<p>The MNIST dataset of handwritten digits.</p>
+</div>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.load"><code>load</code></a></td><td>Loads the MNIST training and test sets from <code>dir</code>.</td></tr>
+</table>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.load">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">load</span>(dir: <span class="ty">String</span> = <span class="str">&quot;~/.suraes/data&quot;</span>) -&gt; <span class="ty">Result</span>[(<span class="ty">Dataset</span>[<span class="ty">Float</span>[?, <span class="num">784</span>], <span class="ty">Int64</span>[?]], <span class="ty">Dataset</span>[<span class="ty">Float</span>[?, <span class="num">784</span>], <span class="ty">Int64</span>[?]]), <span class="ty">Error</span>]</code><a class="anchor" href="#fn.load" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Loads the MNIST training and test sets from <code>dir</code>.</p>
+<p>The directory must contain the four uncompressed IDX files
+<code>train-images-idx3-ubyte</code>, <code>train-labels-idx1-ubyte</code>, <code>t10k-images-idx3-ubyte</code>, and
+<code>t10k-labels-idx1-ubyte</code>; they are not downloaded automatically. Images become rows
+of 784 floats scaled to <code>0.0..=1.0</code>, and labels are the digits <code>0</code> to <code>9</code>. The
+training set has 60,000 rows and the test set 10,000.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.data.{batches}
+<span class="kw">import</span> std.ai.data.mnist
+
+<span class="kw">fn</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> (train, test) = mnist.load()?
+    print(train.len(), test.len())              <span class="com">// 60000 10000</span>
+    <span class="kw">for</span> (x, y) <span class="kw">in</span> batches(train, size=<span class="num">64</span>, shuffle=<span class="lit">true</span>) {
+        print(x.shape, y.shape)                 <span class="com">// (64, 784) (64,)</span>
+        <span class="kw">break</span>
+    }
+    ok(())
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>dir</code>: the directory with the files; a leading <code>~</code> stands for <code>$HOME</code>.</dd>
+<dt>Returns</dt>
+<dd>the training and test sets, or <code>err(…)</code> if a file is missing (<code>MNIST dataset not found in &lt;dir&gt;: expected the files …</code>), cannot be read, or is not a valid IDX file.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

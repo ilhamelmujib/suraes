@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.ai.data - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a class="current" href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.ai.data</code></h1>
+<div class="doc">
+<p>Datasets and mini-batches: <a href="std.ai.data.html#struct.Dataset"><code>Dataset</code></a>, <a href="std.ai.data.html#fn.batches"><code>batches</code></a>, and the example dataset
+<a href="std.ai.data.mnist.html"><code>std.ai.data.mnist</code></a>.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Dataset"><code>Dataset</code></a></td><td>A dataset of inputs <code>x</code> and targets <code>y</code>, with one example per row.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.batches"><code>batches</code></a></td><td>Splits a dataset into mini-batches of <code>size</code> rows.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Dataset">
+<pre class="sig"><code><span class="kw">struct</span> <span class="ty">Dataset</span>[<span class="ty">X</span>, <span class="ty">Y</span>]</code><a class="anchor" href="#struct.Dataset" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A dataset of inputs <code>x</code> and targets <code>y</code>, with one example per row.</p>
+<p>Create one with <code>Dataset(x=…, y=…)</code>; row <code>i</code> of <code>x</code> belongs to row <code>i</code> of <code>y</code>. Iterate
+over it in mini-batches with <a href="std.ai.data.html#fn.batches"><code>std.ai.data.batches</code></a>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.data.{<span class="ty">Dataset</span>, batches}
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> ds = <span class="ty">Dataset</span>(x=randn(<span class="num">10</span>, <span class="num">4</span>), y=arange(<span class="num">10</span>))
+    print(ds.len())                                     <span class="com">// 10</span>
+    <span class="kw">for</span> (x, y) <span class="kw">in</span> batches(ds, size=<span class="num">4</span>) {
+        print(x.shape, y)                               <span class="com">// (4, 4) [0, 1, 2, 3] … (2, 4) [8, 9]</span>
+    }
+    print(batches(ds, size=<span class="num">4</span>, drop_last=<span class="lit">true</span>).count)    <span class="com">// 2</span>
+}</code></pre>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Dataset.x"><code>x: <span class="ty">X</span></code></dt>
+<dd><p>The inputs, one example per row (the first dimension).</p>
+</dd>
+<dt id="Dataset.y"><code>y: <span class="ty">Y</span></code></dt>
+<dd><p>The targets, one per row of <code>x</code>.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Dataset.len">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Dataset.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the number of examples: the first dimension of <code>x</code> (<code>0</code> for a scalar), or
+its length if <code>x</code> is a list.</p>
+</div>
+</section>
+<section class="item" id="Dataset.to">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">to</span>(device: <span class="ty">Device</span>) -&gt; <span class="ty">Dataset</span>[<span class="ty">X</span>, <span class="ty">Y</span>]</code><a class="anchor" href="#Dataset.to" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the dataset on <code>device</code>.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>device</code> is a GPU (GPUs are not supported yet).</dd>
+</dl>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.batches">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">batches</span>[<span class="ty">X</span>, <span class="ty">Y</span>](data: <span class="ty">Dataset</span>[<span class="ty">X</span>, <span class="ty">Y</span>], size: <span class="ty">Int</span> = <span class="num">32</span>, shuffle: <span class="ty">Bool</span> = <span class="lit">false</span>, drop_last: <span class="ty">Bool</span> = <span class="lit">false</span>) -&gt; [(<span class="ty">X</span>, <span class="ty">Y</span>)]</code><a class="anchor" href="#fn.batches" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Splits a dataset into mini-batches of <code>size</code> rows.</p>
+<p>All batches are created at once, as a list of <code>(x, y)</code> pairs that hold copies of
+the rows. The last batch is smaller when the number of rows is not a multiple of
+<code>size</code>, unless <code>drop_last</code> is set.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>data</code>: the dataset; its <code>x</code> and <code>y</code> must be tensors with the same number of rows.</dd>
+<dd><code>size</code>: the number of rows per batch.</dd>
+<dd><code>shuffle</code>: whether to visit the rows in a random order (from the generator set by <a href="std.ai.html#fn.seed"><code>std.ai.seed</code></a>) instead of in order.</dd>
+<dd><code>drop_last</code>: whether to leave out a last batch that has fewer than <code>size</code> rows.</dd>
+<dt>Returns</dt>
+<dd>the batches, in order.</dd>
+<dt>Panics</dt>
+<dd>if <code>size</code> is not greater than 0, or if <code>x</code> and <code>y</code> have different numbers of rows.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Built-in functions - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a class="current" href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>builtins</code></h1>
+<div class="doc">
+<p>Functions and types that are available in every module without an <code>import</code>.</p>
+</div>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.panic"><code>panic</code></a></td><td>Stops the current task with a panic that prints <code>msg</code>.</td></tr>
+<tr><td><a href="#fn.assert"><code>assert</code></a></td><td>Panics if <code>cond</code> is <code>false</code>.</td></tr>
+<tr><td><a href="#fn.debug_assert"><code>debug_assert</code></a></td><td>Panics if <code>cond</code> is <code>false</code>, like <a href="builtins.html#fn.assert"><code>assert</code></a>, but meant for checks that are too costly to keep in production builds.</td></tr>
+<tr><td><a href="#fn.assert_eq"><code>assert_eq</code></a></td><td>Panics if <code>a != b</code>, printing both values.</td></tr>
+<tr><td><a href="#fn.assert_close"><code>assert_close</code></a></td><td>Panics unless <code>a</code> and <code>b</code> differ by at most <code>tol</code>, printing both values.</td></tr>
+<tr><td><a href="#fn.some"><code>some</code></a></td><td>Wraps <code>x</code> in an optional that holds a value.</td></tr>
+<tr><td><a href="#fn.ok"><code>ok</code></a></td><td>Creates a successful <a href="type.Result.html"><code>Result</code></a> holding <code>x</code>.</td></tr>
+<tr><td><a href="#fn.err"><code>err</code></a></td><td>Creates a failed <a href="type.Result.html"><code>Result</code></a> holding the error <code>e</code>.</td></tr>
+</table>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.panic">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">panic</span>(msg: <span class="ty">String</span> = <span class="str">&quot;&quot;</span>) -&gt; <span class="ty">Never</span></code><a class="anchor" href="#fn.panic" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Stops the current task with a panic that prints <code>msg</code>.</p>
+<p>The message is printed to stderr as <code>panic: &lt;msg&gt;</code> followed by the source location.
+A panic cannot be caught; it ends the whole program with exit code 101, also when
+it happens in a spawned task. Use panics for bugs only; report expected failures
+with <code>Result</code> or <code>T?</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>msg</code>: the message; empty by default.</dd>
+<dt>Panics</dt>
+<dd>always.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.assert">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">assert</span>(cond: <span class="ty">Bool</span>, msg: <span class="ty">String</span> = <span class="str">&quot;&quot;</span>)</code><a class="anchor" href="#fn.assert" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Panics if <code>cond</code> is <code>false</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> xs = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]
+assert(xs.count == <span class="num">3</span>, <span class="str">&quot;expected three items&quot;</span>)</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>msg</code>: the panic message; <code>assert failed</code> if empty.</dd>
+<dt>Panics</dt>
+<dd>if <code>cond</code> is <code>false</code>.</dd>
+<dt>See also</dt>
+<dd>[assertEq]</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.debug_assert">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">debug_assert</span>(cond: <span class="ty">Bool</span>, msg: <span class="ty">String</span> = <span class="str">&quot;&quot;</span>)</code><a class="anchor" href="#fn.debug_assert" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Panics if <code>cond</code> is <code>false</code>, like <a href="builtins.html#fn.assert"><code>assert</code></a>, but meant for checks that are too costly
+to keep in production builds.</p>
+<p><code>suraes</code> has no release mode yet, so <code>debugAssert</code> is currently always checked.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>msg</code>: the panic message; <code>assert failed</code> if empty.</dd>
+<dt>Panics</dt>
+<dd>if <code>cond</code> is <code>false</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.assert_eq">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">assert_eq</span>[<span class="ty">T</span>: <span class="ty">Equatable</span>](a: <span class="ty">T</span>, b: <span class="ty">T</span>)</code><a class="anchor" href="#fn.assert_eq" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Panics if <code>a != b</code>, printing both values.</p>
+<p>Prefer it to <code>assert(a == b)</code> in tests: the failure message shows both sides in
+their debug form (strings quoted), for example:</p>
+<pre class="code"><code class="language-text">panic: assertEq failed:
+    left : 2
+    right: 3</code></pre>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if <code>a != b</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.assert_close">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">assert_close</span>[<span class="ty">T</span>](a: <span class="ty">T</span>, b: <span class="ty">T</span>, tol: <span class="ty">Double</span> = <span class="num">0.00001</span>)</code><a class="anchor" href="#fn.assert_close" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Panics unless <code>a</code> and <code>b</code> differ by at most <code>tol</code>, printing both values.</p>
+<p>Works on floats and on tensors; tensors must have the same shape, and every pair
+of elements must be within <code>tol</code>. NaN is never close to anything.</p>
+<pre class="code"><code class="language-suraes">assertClose(<span class="num">0.1</span> + <span class="num">0.2</span>, <span class="num">0.3</span>)
+assertClose(<span class="num">1.0</span> / <span class="num">3.0</span>, <span class="num">0.333</span>, tol=<span class="num">0.001</span>)</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>tol</code>: the largest allowed absolute difference.</dd>
+<dt>Panics</dt>
+<dd>if a difference is more than <code>tol</code>, or if tensor shapes differ.</dd>
+<dt>See also</dt>
+<dd>[assertEq]</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.some">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">some</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#fn.some" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Wraps <code>x</code> in an optional that holds a value.</p>
+<p>A plain <code>T</code> is converted to <code>T?</code> automatically where a <code>T?</code> is expected, so <code>some</code>
+is mostly needed when nothing gives the type, as in <code>let x = some(5)</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.ok">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ok</span>[<span class="ty">T</span>, <span class="ty">E</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">E</span>]</code><a class="anchor" href="#fn.ok" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a successful <a href="type.Result.html"><code>Result</code></a> holding <code>x</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.err">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">err</span>[<span class="ty">T</span>, <span class="ty">E</span>](e: <span class="ty">E</span>) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">E</span>]</code><a class="anchor" href="#fn.err" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a failed <a href="type.Result.html"><code>Result</code></a> holding the error <code>e</code>.</p>
+<p>For a quick error message, use <code>err(Error.msg(&quot;…&quot;))</code>.</p>
+<dl class="tags">
+<dt>See also</dt>
+<dd><a href="type.Error.html#Error.msg"><code>Error.msg</code></a></dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

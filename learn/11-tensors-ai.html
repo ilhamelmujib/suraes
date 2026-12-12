@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. Tensors and AI - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a class="current" href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="11-tensors-and-ai">11. Tensors and AI</h1>
+<p>suraes was designed with machine learning in mind. Three things set it apart from
+&quot;Python plus a tensor library&quot;:</p>
+<ol>
+<li><strong>Tensor shapes are part of the type.</strong> Shape mismatches, the most common bug in ML
+code, are caught by the compiler instead of after an hour of training.</li>
+<li><strong>Automatic differentiation is built in.</strong> <code>grad</code> works on ordinary suraes functions
+and structs.</li>
+<li><strong>The training loop is compiled.</strong> Your own code (data preparation, the loop, the
+metrics) runs at native speed, not in an interpreter between library calls.</li>
+</ol>
+<p>This chapter starts with tensors and their shapes, then builds up to training a small
+neural network with <code>std.ai</code>. Every program here runs in the playground.</p>
+<h2 id="tensors">Tensors</h2>
+<p>A tensor is an n-dimensional array of numbers. The tensor functions live in <code>std.ai</code>;
+<code>import std.ai.*</code> brings them all in:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>, <span class="num">3.0</span>], [<span class="num">4.0</span>, <span class="num">5.0</span>, <span class="num">6.0</span>]])
+    print(a)
+    print(a.shape, a.dtype)
+
+    print(zeros(<span class="num">2</span>, <span class="num">3</span>))
+    print(ones(<span class="num">3</span>))
+    print(arange(<span class="num">6</span>))
+    print(linspace(<span class="num">0.0</span>, <span class="num">1.0</span>, <span class="num">5</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpmdW4gbWFpbigpIHsKICAgIGxldCBhID0gdGVuc29yKFtbMS4wLCAyLjAsIDMuMF0sIFs0LjAsIDUuMCwgNi4wXV0pCiAgICBwcmludChhKQogICAgcHJpbnQoYS5zaGFwZSwgYS5kdHlwZSkKCiAgICBwcmludCh6ZXJvcygyLCAzKSkKICAgIHByaW50KG9uZXMoMykpCiAgICBwcmludChhcmFuZ2UoNikpCiAgICBwcmludChsaW5zcGFjZSgwLjAsIDEuMCwgNSkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[[1, 2, 3], [4, 5, 6]]
+(2, 3) f32
+[[0, 0, 0], [0, 0, 0]]
+[1, 1, 1]
+[0, 1, 2, 3, 4, 5]
+[0, 0.25, 0.5, 0.75, 1]</code></pre>
+<p>The type of <code>a</code> is <code>Float[2, 3]</code>: a dtype, then the size of each dimension. Floats in
+tensor literals become <code>Float</code> and integers <code>Int64</code>; other dtypes include <code>Float64</code>, <code>Float16</code>,
+<code>BFloat16</code>, <code>Int32</code>, <code>UInt8</code>, and <code>Bool</code>. <code>x.cast[Int64]()</code> converts between them. Whole numbers
+print without <code>.0</code>, which keeps big tensors readable.</p>
+<p>Other ways to create tensors are <code>full(2, 2, value=0.5)</code>, <code>randn(…)</code> (normal
+distribution), <code>rand(…)</code> (uniform), <code>randint(lo, hi, …)</code>, <code>stack([…])</code>, and
+<code>concat([…])</code>. Call <code>seed(42)</code> first to make random numbers reproducible.</p>
+<h3 id="operations">Operations</h3>
+<p>Arithmetic works element by element, <code>@</code> multiplies matrices, and reductions like
+<code>sum</code>, <code>mean</code>, and <code>max</code> work on the whole tensor or along one axis:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>, <span class="num">3.0</span>], [<span class="num">4.0</span>, <span class="num">5.0</span>, <span class="num">6.0</span>]])
+    print(a * <span class="num">2</span> + <span class="num">1</span>)
+    print(a.<span class="ty">T</span>)
+    print(a @ a.<span class="ty">T</span>)
+    print(a.sum(), a.sum(axis=<span class="num">0</span>), a.mean(axis=<span class="num">1</span>))
+    print(a[<span class="num">1</span>], a[:, <span class="num">2</span>], a[<span class="num">0</span>, <span class="num">1</span>])
+    print(a.reshape(<span class="num">3</span>, <span class="num">2</span>))
+    print(a.max(), a.argmax(axis=<span class="num">1</span>))
+    print(a &gt; <span class="num">2.5</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpmdW4gbWFpbigpIHsKICAgIGxldCBhID0gdGVuc29yKFtbMS4wLCAyLjAsIDMuMF0sIFs0LjAsIDUuMCwgNi4wXV0pCiAgICBwcmludChhICogMiArIDEpCiAgICBwcmludChhLlQpCiAgICBwcmludChhIEAgYS5UKQogICAgcHJpbnQoYS5zdW0oKSwgYS5zdW0oYXhpcz0wKSwgYS5tZWFuKGF4aXM9MSkpCiAgICBwcmludChhWzFdLCBhWzosIDJdLCBhWzAsIDFdKQogICAgcHJpbnQoYS5yZXNoYXBlKDMsIDIpKQogICAgcHJpbnQoYS5tYXgoKSwgYS5hcmdtYXgoYXhpcz0xKSkKICAgIHByaW50KGEgPiAyLjUpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[[3, 5, 7], [9, 11, 13]]
+[[1, 4], [2, 5], [3, 6]]
+[[14, 32], [32, 77]]
+21.0 [5, 7, 9] [2, 5]
+[4, 5, 6] [3, 6] 2.0
+[[1, 2], [3, 4], [5, 6]]
+6.0 [2, 2]
+[[false, false, true], [true, true, true]]</code></pre>
+<p>A reduction over everything gives a plain scalar (<code>a.sum()</code> is a <code>Float</code>), and so does
+indexing every dimension (<code>a[0, 1]</code>). <code>Double(x)</code> converts a one-element tensor to a
+<code>Double</code>. The <a href="../api/type.Tensor.html">API page for <code>Tensor</code></a> lists all methods.</p>
+<h3 id="tensors-are-values">Tensors are values</h3>
+<p>Like lists, tensors have value semantics with copy-on-write (<a href="07-ownership.html">chapter 7</a>).
+<code>let b = a</code> doesn't copy any data, and changing <code>b</code> never changes <code>a</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>], [<span class="num">3.0</span>, <span class="num">4.0</span>]])
+    <span class="kw">var</span> b = a
+    b[<span class="num">0</span>, <span class="num">0</span>] = <span class="num">100.0</span>
+    print(a[<span class="num">0</span>], b[<span class="num">0</span>])
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpmdW4gbWFpbigpIHsKICAgIGxldCBhID0gdGVuc29yKFtbMS4wLCAyLjBdLCBbMy4wLCA0LjBdXSkKICAgIHZhciBiID0gYQogICAgYlswLCAwXSA9IDEwMC4wCiAgICBwcmludChhWzBdLCBiWzBdKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1, 2] [100, 2]</code></pre>
+<p>In NumPy and PyTorch, <code>b = a</code> shares the data, and <code>b[0, 0] = 100</code> changes <code>a</code> as well,
+which is one of the more confusing parts of those libraries.</p>
+<h2 id="shapes-in-types">Shapes in types</h2>
+<p>Because the shape is part of the type, the compiler can check every operation. Multiply
+matrices with incompatible sizes:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = ones(<span class="num">2</span>, <span class="num">3</span>)
+    <span class="kw">let</span> b = ones(<span class="num">4</span>, <span class="num">5</span>)
+    print(a @ b)
+}</code></pre>
+<pre class="code"><code class="language-text">error: matmul expects [N, K] @ [K, M], but found Float[2, 3] @ Float[4, 5] (K: 3 ≠ 4)
+ --&gt; shapes.sur:6:13
+  |
+6 |     print(a @ b)
+  |             ^</code></pre>
+<p>The same goes for reshapes that change the number of elements, and for annotations
+that don't match:</p>
+<pre class="code"><code class="language-text">error: reshape: `Float[2, 3]` (6 elements) cannot become [4, 2] (8 elements)</code></pre>
+<pre class="code"><code class="language-text">error: mismatched shapes: expected `Float[2, 3]`, found `Float[3, 2]`</code></pre>
+<p>In PyTorch, each of these is a run-time exception, raised when that line runs: perhaps
+in the evaluation code at the end of a long training run.</p>
+<h3 id="dimension-generics">Dimension generics</h3>
+<p>A function can be generic over dimensions. A parameter declared <code>[B: dim]</code> stands for a
+size that the compiler works out at each call, just like a type parameter:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">linear</span>[<span class="ty">B</span>: dim, <span class="ty">I</span>: dim, <span class="ty">O</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">I</span>], w: <span class="ty">Float</span>[<span class="ty">I</span>, <span class="ty">O</span>], b: <span class="ty">Float</span>[<span class="ty">O</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">O</span>] {
+    x @ w + b
+}
+
+<span class="kw">fun</span> <span class="fn">flatten</span>[<span class="ty">B</span>: dim, <span class="ty">H</span>: dim, <span class="ty">W</span>: dim](img: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">H</span>, <span class="ty">W</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">H</span> * <span class="ty">W</span>] {
+    img.reshape(<span class="ty">B</span>, <span class="ty">H</span> * <span class="ty">W</span>)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> images = randn(<span class="num">32</span>, <span class="num">28</span>, <span class="num">28</span>)
+    <span class="kw">let</span> x = flatten(images)                          <span class="com">// Float[32, 784]</span>
+    <span class="kw">let</span> logits = linear(x, randn(<span class="num">784</span>, <span class="num">10</span>), zeros(<span class="num">10</span>))
+    print(x.shape, logits.shape)
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpmdW4gbGluZWFyW0I6IGRpbSwgSTogZGltLCBPOiBkaW1dKHg6IEZsb2F0W0IsIEldLCB3OiBGbG9hdFtJLCBPXSwgYjogRmxvYXRbT10pIC0-IEZsb2F0W0IsIE9dIHsKICAgIHggQCB3ICsgYgp9CgpmdW4gZmxhdHRlbltCOiBkaW0sIEg6IGRpbSwgVzogZGltXShpbWc6IEZsb2F0W0IsIEgsIFddKSAtPiBGbG9hdFtCLCBIICogV10gewogICAgaW1nLnJlc2hhcGUoQiwgSCAqIFcpCn0KCmZ1biBtYWluKCkgewogICAgbGV0IGltYWdlcyA9IHJhbmRuKDMyLCAyOCwgMjgpCiAgICBsZXQgeCA9IGZsYXR0ZW4oaW1hZ2VzKSAgICAgICAgICAgICAgICAgICAgICAgICAgLy8gRmxvYXRbMzIsIDc4NF0KICAgIGxldCBsb2dpdHMgPSBsaW5lYXIoeCwgcmFuZG4oNzg0LCAxMCksIHplcm9zKDEwKSkKICAgIHByaW50KHguc2hhcGUsIGxvZ2l0cy5zaGFwZSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">(32, 784) (32, 10)</code></pre>
+<p>The signature of <code>linear</code> documents and enforces that the inner dimensions agree and
+that the bias matches the output size. Inside the body, a dimension name is also an
+<code>Int</code> with the actual size, so <code>img.reshape(B, H * W)</code> works. Pass a wrong weight matrix,
+<code>randn(100, 10)</code>, and the error explains which dimension is wrong and why:</p>
+<pre class="code"><code class="language-text">error: mismatched shapes in argument `w`: expected `Float[784, O]`, found `Float[100, 10]`
+ --&gt; linear.sur:14:33
+   |
+14 |     let logits = linear(x, randn(100, 10), zeros(10))
+   |                                 ^
+   = dimension 0: expected 784, found 100</code></pre>
+<p>Unlike C++ templates, a generic dimension does not make a new copy of the function for
+every size: the same machine code serves all sizes.</p>
+<h3 id="unknown-sizes-">Unknown sizes: <code>?</code></h3>
+<p>Sizes aren't always known at compile time. Data read from a file, or a tensor created
+with a size held in a variable, has a <em>dynamic</em> dimension, written <code>?</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">features</span>(n: <span class="ty">Int</span>) -&gt; <span class="ty">Float</span>[?, <span class="num">3</span>] = ones(n, <span class="num">3</span>)
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = features(<span class="num">4</span>)            <span class="com">// Float[?, 3]</span>
+    <span class="kw">let</span> w = ones(<span class="num">3</span>, <span class="num">2</span>)
+    print((a @ w).shape)           <span class="com">// the 3 is still checked at compile time</span>
+    <span class="kw">let</span> b = features(<span class="num">5</span>)
+    print((a + b).shape)           <span class="com">// 4 vs 5 is only known at run time</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpmdW4gZmVhdHVyZXMobjogSW50KSAtPiBGbG9hdFs_LCAzXSA9IG9uZXMobiwgMykKCmZ1biBtYWluKCkgewogICAgbGV0IGEgPSBmZWF0dXJlcyg0KSAgICAgICAgICAgIC8vIEZsb2F0Wz8sIDNdCiAgICBsZXQgdyA9IG9uZXMoMywgMikKICAgIHByaW50KChhIEAgdykuc2hhcGUpICAgICAgICAgICAvLyB0aGUgMyBpcyBzdGlsbCBjaGVja2VkIGF0IGNvbXBpbGUgdGltZQogICAgbGV0IGIgPSBmZWF0dXJlcyg1KQogICAgcHJpbnQoKGEgKyBiKS5zaGFwZSkgICAgICAgICAgIC8vIDQgdnMgNSBpcyBvbmx5IGtub3duIGF0IHJ1biB0aW1lCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">(4, 2)
+panic: shapes do not match for `+`: Float[4, 3] and Float[5, 3] cannot be broadcast
+ --&gt; dynamic.sur:10:14</code></pre>
+<p>The known dimensions are still checked by the compiler; only the <code>?</code> ones are checked
+when the program runs, and a mismatch panics with a clear message. A static size can be
+used where <code>?</code> is expected. To go the other way, check the shape once with
+<code>expectShape</code>, which returns a <code>Result</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">rowsFromInput</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">Float</span>[?, ?] = zeros(text.count, <span class="num">4</span>)
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> data = rowsFromInput(<span class="str">&quot;abc&quot;</span>)                <span class="com">// Float[?, ?]</span>
+    <span class="kw">let</span> checked = data.expectShape[?, <span class="num">4</span>]()?        <span class="com">// Float[?, 4]</span>
+    print(checked.shape)
+    print(data.expectShape[?, <span class="num">5</span>]())
+    ok(())
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpmdW4gcm93c0Zyb21JbnB1dCh0ZXh0OiBTdHJpbmcpIC0-IEZsb2F0Wz8sID9dID0gemVyb3ModGV4dC5jb3VudCwgNCkKCmZ1biBtYWluKCkgLT4gUmVzdWx0WygpLCBFcnJvcl0gewogICAgbGV0IGRhdGEgPSByb3dzRnJvbUlucHV0KCJhYmMiKSAgICAgICAgICAgICAgICAvLyBGbG9hdFs_LCA_XQogICAgbGV0IGNoZWNrZWQgPSBkYXRhLmV4cGVjdFNoYXBlWz8sIDRdKCk_ICAgICAgICAvLyBGbG9hdFs_LCA0XQogICAgcHJpbnQoY2hlY2tlZC5zaGFwZSkKICAgIHByaW50KGRhdGEuZXhwZWN0U2hhcGVbPywgNV0oKSkKICAgIG9rKCgpKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">(3, 4)
+err(Error(&quot;shape Float[3, 4] does not match [?, 5]&quot;))</code></pre>
+<p>A size that is a literal or a <code>const</code> is static, so a constant makes a good name for a
+fixed dimension. Type aliases can name tensor types:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">const</span> <span class="ty">D</span> = <span class="num">4</span>
+
+<span class="kw">typealias</span> <span class="ty">Embedding</span> = <span class="ty">Float</span>[<span class="ty">D</span>]
+
+<span class="kw">fun</span> <span class="fn">normalize</span>(v: <span class="ty">Embedding</span>) -&gt; <span class="ty">Embedding</span> = v / (v.norm() + <span class="num">1e</span>-<span class="num">8</span>)
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(normalize(tensor([<span class="num">3.0</span>, <span class="num">0.0</span>, <span class="num">4.0</span>, <span class="num">0.0</span>])))
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpjb25zdCBEID0gNAoKdHlwZWFsaWFzIEVtYmVkZGluZyA9IEZsb2F0W0RdCgpmdW4gbm9ybWFsaXplKHY6IEVtYmVkZGluZykgLT4gRW1iZWRkaW5nID0gdiAvICh2Lm5vcm0oKSArIDFlLTgpCgpmdW4gbWFpbigpIHsKICAgIHByaW50KG5vcm1hbGl6ZSh0ZW5zb3IoWzMuMCwgMC4wLCA0LjAsIDAuMF0pKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[0.6, 0, 0.8, 0]</code></pre>
+<h3 id="broadcasting">Broadcasting</h3>
+<p>When the two sides of an element-wise operation have different shapes, the smaller one
+is <em>broadcast</em>, following NumPy's rules: dimensions are lined up from the right, and
+each pair must be equal or one of them must be 1. A scalar broadcasts to anything.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>, <span class="num">3.0</span>], [<span class="num">4.0</span>, <span class="num">5.0</span>, <span class="num">6.0</span>]])     <span class="com">// Float[2, 3]</span>
+    print(x * <span class="num">10</span>)                                         <span class="com">// scalar</span>
+    print(x + tensor([<span class="num">100.0</span>, <span class="num">200.0</span>, <span class="num">300.0</span>]))              <span class="com">// [3]: added to every row</span>
+    print(x + tensor([[<span class="num">10.0</span>], [<span class="num">20.0</span>]]))                   <span class="com">// [2, 1]: added to every column</span>
+    <span class="kw">let</span> mean = x.mean(axis=<span class="num">0</span>, keepdim=<span class="lit">true</span>)               <span class="com">// Float[1, 3]</span>
+    print(x - mean)
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpmdW4gbWFpbigpIHsKICAgIGxldCB4ID0gdGVuc29yKFtbMS4wLCAyLjAsIDMuMF0sIFs0LjAsIDUuMCwgNi4wXV0pICAgICAvLyBGbG9hdFsyLCAzXQogICAgcHJpbnQoeCAqIDEwKSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgLy8gc2NhbGFyCiAgICBwcmludCh4ICsgdGVuc29yKFsxMDAuMCwgMjAwLjAsIDMwMC4wXSkpICAgICAgICAgICAgICAvLyBbM106IGFkZGVkIHRvIGV2ZXJ5IHJvdwogICAgcHJpbnQoeCArIHRlbnNvcihbWzEwLjBdLCBbMjAuMF1dKSkgICAgICAgICAgICAgICAgICAgLy8gWzIsIDFdOiBhZGRlZCB0byBldmVyeSBjb2x1bW4KICAgIGxldCBtZWFuID0geC5tZWFuKGF4aXM9MCwga2VlcGRpbT10cnVlKSAgICAgICAgICAgICAgIC8vIEZsb2F0WzEsIDNdCiAgICBwcmludCh4IC0gbWVhbikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[[10, 20, 30], [40, 50, 60]]
+[[101, 202, 303], [104, 205, 306]]
+[[11, 12, 13], [24, 25, 26]]
+[[-1.5, -1.5, -1.5], [1.5, 1.5, 1.5]]</code></pre>
+<p>Shapes that can't be broadcast are a compile error when the sizes are known:</p>
+<pre class="code"><code class="language-text">error: mismatched shapes for `+`: `Float[2, 3]` and `Float[2]` cannot be broadcast (3 ≠ 2)
+  = broadcasting aligns dimensions from the right; each pair must be equal or one of them must be 1</code></pre>
+<h2 id="automatic-differentiation">Automatic differentiation</h2>
+<p>Training a model means following the gradient of a loss downhill. <code>grad(f)</code> returns a
+function that computes the gradient of <code>f</code> with respect to its first argument:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">f</span>(x: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span> = x * x + <span class="num">3.0</span> * x
+
+<span class="kw">fun</span> <span class="fn">g</span>(x: <span class="ty">Double</span>, y: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span> = x * x * y
+
+<span class="kw">fun</span> <span class="fn">sumSq</span>(v: <span class="ty">Float</span>[<span class="num">3</span>]) -&gt; <span class="ty">Float</span> = (v * v).sum()
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(grad(f)(<span class="num">2.0</span>))                         <span class="com">// 2x + 3</span>
+    print(grad(g, wrt=<span class="num">1</span>)(<span class="num">3.0</span>, <span class="num">2.0</span>))             <span class="com">// x * x</span>
+    print(grad(g, wrt=(<span class="num">0</span>, <span class="num">1</span>))(<span class="num">3.0</span>, <span class="num">2.0</span>))        <span class="com">// both</span>
+    <span class="kw">let</span> (y, dy) = valueAndGrad(f)(<span class="num">2.0</span>)
+    print(y, dy)
+    print(grad(sumSq)(tensor([<span class="num">1.0</span>, <span class="num">2.0</span>, <span class="num">3.0</span>])))
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpmdW4gZih4OiBEb3VibGUpIC0-IERvdWJsZSA9IHggKiB4ICsgMy4wICogeAoKZnVuIGcoeDogRG91YmxlLCB5OiBEb3VibGUpIC0-IERvdWJsZSA9IHggKiB4ICogeQoKZnVuIHN1bVNxKHY6IEZsb2F0WzNdKSAtPiBGbG9hdCA9ICh2ICogdikuc3VtKCkKCmZ1biBtYWluKCkgewogICAgcHJpbnQoZ3JhZChmKSgyLjApKSAgICAgICAgICAgICAgICAgICAgICAgICAvLyAyeCArIDMKICAgIHByaW50KGdyYWQoZywgd3J0PTEpKDMuMCwgMi4wKSkgICAgICAgICAgICAgLy8geCAqIHgKICAgIHByaW50KGdyYWQoZywgd3J0PSgwLCAxKSkoMy4wLCAyLjApKSAgICAgICAgLy8gYm90aAogICAgbGV0ICh5LCBkeSkgPSB2YWx1ZUFuZEdyYWQoZikoMi4wKQogICAgcHJpbnQoeSwgZHkpCiAgICBwcmludChncmFkKHN1bVNxKSh0ZW5zb3IoWzEuMCwgMi4wLCAzLjBdKSkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">7.0
+9.0
+(12.0, 9.0)
+10.0 7.0
+[2, 4, 6]</code></pre>
+<p><code>valueAndGrad</code> returns the value and the gradient together, computing <code>f</code> only once,
+which is what a training loop needs. The function being differentiated may use <code>if</code>,
+loops, recursion, and calls to other functions. It must return a single float; anything
+else is a compile error:</p>
+<pre class="code"><code class="language-text">error: `grad` expects a function that returns a float scalar; this function returns `Float[3]`
+  = reduce it to a single number first, for example with `.mean()` or `.sum()`</code></pre>
+<h3 id="models-are-structs">Models are structs</h3>
+<p>A model is an ordinary struct of tensors and floats. Such a struct automatically has the
+<code>Params</code> protocol, and <strong>its gradient has the same type as the model itself</strong>: one gradient
+per field. <code>Params</code> types also get arithmetic for free, so a gradient descent step is
+one line:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">struct</span> <span class="ty">Line</span> {
+    w: <span class="ty">Float</span>
+    b: <span class="ty">Float</span>
+}
+
+<span class="kw">fun</span> <span class="fn">loss</span>(m: <span class="ty">Line</span>, x: <span class="ty">Float</span>[?], y: <span class="ty">Float</span>[?]) -&gt; <span class="ty">Float</span> = ((x * m.w + m.b - y) ** <span class="num">2</span>).mean()
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    seed(<span class="num">0</span>)
+    <span class="kw">let</span> x = randn(<span class="num">200</span>)
+    <span class="kw">let</span> y = <span class="num">3</span> * x + <span class="num">2</span>                    <span class="com">// the line we want to find</span>
+    <span class="kw">var</span> m = <span class="ty">Line</span>(w=<span class="num">0.0</span>, b=<span class="num">0.0</span>)
+    <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">50</span> {
+        <span class="kw">let</span> g = grad(loss)(m, x, y)      <span class="com">// g is a Line too</span>
+        m = m - <span class="num">0.1</span> * g
+    }
+    print(<span class="str">&quot;w = {m.w:.3}, b = {m.b:.3}&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpzdHJ1Y3QgTGluZSB7CiAgICB3OiBGbG9hdAogICAgYjogRmxvYXQKfQoKZnVuIGxvc3MobTogTGluZSwgeDogRmxvYXRbP10sIHk6IEZsb2F0Wz9dKSAtPiBGbG9hdCA9ICgoeCAqIG0udyArIG0uYiAtIHkpICoqIDIpLm1lYW4oKQoKZnVuIG1haW4oKSB7CiAgICBzZWVkKDApCiAgICBsZXQgeCA9IHJhbmRuKDIwMCkKICAgIGxldCB5ID0gMyAqIHggKyAyICAgICAgICAgICAgICAgICAgICAvLyB0aGUgbGluZSB3ZSB3YW50IHRvIGZpbmQKICAgIHZhciBtID0gTGluZSh3PTAuMCwgYj0wLjApCiAgICBmb3IgXyBpbiAwLi48NTAgewogICAgICAgIGxldCBnID0gZ3JhZChsb3NzKShtLCB4LCB5KSAgICAgIC8vIGcgaXMgYSBMaW5lIHRvbwogICAgICAgIG0gPSBtIC0gMC4xICogZwogICAgfQogICAgcHJpbnQoIncgPSB7bS53Oi4zfSwgYiA9IHttLmI6LjN9IikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">w = 3.000, b = 2.000</code></pre>
+<p>Compare this with PyTorch, where parameters must be registered with a <code>Module</code>, marked
+with <code>requires_grad</code>, and their gradients read from <code>.grad</code> fields after
+<code>loss.backward()</code>. Here there is no hidden state: the gradient is a value returned by a
+function.</p>
+<p>Current limits: the function passed to <code>grad</code> must be a top-level function, and
+<code>grad(f)</code> must be called right away (<code>let g = grad(f)</code> isn't supported yet). Converting
+a value to a plain number inside it, with <code>Double(x)</code>, cuts it off from the gradient. Use
+<code>stopGrad(x)</code> when you want that on purpose.</p>
+<h2 id="the-stdai-library">The <code>std.ai</code> library</h2>
+<p><code>std.ai</code> and its modules provide what you need for training:</p>
+<table>
+<thead>
+<tr><th>Module</th><th>Contents</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="../api/std.ai.html"><code>std.ai</code></a></td><td>tensors, <code>grad</code>, <code>valueAndGrad</code>, <code>seed</code>, devices, <code>relu</code>, <code>sigmoid</code>, <code>softmax</code>, <code>logSoftmax</code>, <code>tanh</code>, <code>exp</code>, <code>log</code>, <code>sqrt</code>, <code>norm</code></td></tr>
+<tr><td><a href="../api/std.ai.nn.html"><code>std.ai.nn</code></a></td><td>the <code>Linear</code> layer, and the losses <code>crossEntropy</code> and <code>mse</code></td></tr>
+<tr><td><a href="../api/std.ai.optim.html"><code>std.ai.optim</code></a></td><td>the optimizers <code>Adam</code> and <code>Sgd</code></td></tr>
+<tr><td><a href="../api/std.ai.data.html"><code>std.ai.data</code></a></td><td><code>Dataset</code>, <code>batches</code>, and the MNIST loader <code>mnist.load</code></td></tr>
+<tr><td><a href="../api/std.ai.io.html"><code>std.ai.io</code></a></td><td><code>loadNpy</code> and <code>saveNpy</code> for NumPy files</td></tr>
+</tbody>
+</table>
+<p>A <code>Linear[I, O]</code> layer is a struct with weights <code>w: Float[I, O]</code> and a bias <code>b: Float[O]</code>.
+It implements the <code>Call</code> protocol, so you apply it like a function: <code>layer(x)</code>.
+<code>Linear.init()</code> creates it with random weights, taking the sizes from the declared type.</p>
+<p>An optimizer is created once and then updates the model in place with
+<code>opt.step(&amp;model, grads)</code>; the <code>&amp;</code> shows that the model changes. <code>Adam(lr=0.001)</code> and
+<code>Sgd(lr=0.1, momentum=0.9)</code> take their settings as named arguments.</p>
+<p><code>Dataset(x=…, y=…)</code> pairs inputs with targets, and <code>batches(data, size=64, shuffle=true)</code>
+splits it into mini-batches.</p>
+<h2 id="a-small-training-loop">A small training loop</h2>
+<p>Here is everything together: a two-layer network that learns whether a point lies
+above the line y = x.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn.{<span class="ty">Linear</span>, crossEntropy}
+<span class="kw">import</span> std.ai.optim.{<span class="ty">Adam</span>}
+<span class="kw">import</span> std.ai.data.{<span class="ty">Dataset</span>, batches}
+
+<span class="kw">struct</span> <span class="ty">Classifier</span> {
+    hidden: <span class="ty">Linear</span>[<span class="num">2</span>, <span class="num">16</span>] = <span class="ty">Linear</span>.init()
+    out: <span class="ty">Linear</span>[<span class="num">16</span>, <span class="num">2</span>] = <span class="ty">Linear</span>.init()
+
+    <span class="kw">fun</span> <span class="fn">forward</span>[<span class="ty">B</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="num">2</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="num">2</span>] = out(hidden(x).relu())
+}
+
+<span class="kw">fun</span> <span class="fn">loss</span>(m: <span class="ty">Classifier</span>, x: <span class="ty">Float</span>[?, <span class="num">2</span>], y: <span class="ty">Int64</span>[?]) -&gt; <span class="ty">Float</span> = crossEntropy(m.forward(x), y)
+
+<span class="kw">fun</span> <span class="fn">accuracy</span>(m: <span class="ty">Classifier</span>, x: <span class="ty">Float</span>[?, <span class="num">2</span>], y: <span class="ty">Int64</span>[?]) -&gt; <span class="ty">Double</span> {
+    <span class="kw">let</span> pred = m.forward(x).argmax(axis=<span class="num">1</span>)
+    <span class="ty">Double</span>(pred.eq(y).mean())
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    seed(<span class="num">7</span>)
+    <span class="kw">let</span> x = randn(<span class="num">512</span>, <span class="num">2</span>)
+    <span class="kw">let</span> y = (x[:, <span class="num">1</span>] &gt; x[:, <span class="num">0</span>]).cast[<span class="ty">Int64</span>]()    <span class="com">// class 1 above the line, 0 below</span>
+    <span class="kw">let</span> data = <span class="ty">Dataset</span>(x=x, y=y)
+
+    <span class="kw">var</span> model = <span class="ty">Classifier</span>()
+    <span class="kw">var</span> opt = <span class="ty">Adam</span>(lr=<span class="num">0.01</span>)
+    print(<span class="str">&quot;parameters: {model.num_params()}&quot;</span>)
+
+    <span class="kw">for</span> epoch <span class="kw">in</span> <span class="num">1</span>..=<span class="num">5</span> {
+        <span class="kw">var</span> total = <span class="num">0.0</span>
+        <span class="kw">for</span> (bx, by) <span class="kw">in</span> batches(data, size=<span class="num">64</span>, shuffle=<span class="lit">true</span>) {
+            <span class="kw">let</span> (l, g) = valueAndGrad(loss)(model, bx, by)
+            opt.step(&amp;model, g)
+            total += <span class="ty">Double</span>(l)
+        }
+        print(<span class="str">&quot;epoch {epoch}: loss {total:.3}, accuracy {accuracy(model, x, y) * 100:.1}%&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCmltcG9ydCBzdGQuYWkubm4ue0xpbmVhciwgY3Jvc3NFbnRyb3B5fQppbXBvcnQgc3RkLmFpLm9wdGltLntBZGFtfQppbXBvcnQgc3RkLmFpLmRhdGEue0RhdGFzZXQsIGJhdGNoZXN9CgpzdHJ1Y3QgQ2xhc3NpZmllciB7CiAgICBoaWRkZW46IExpbmVhclsyLCAxNl0gPSBMaW5lYXIuaW5pdCgpCiAgICBvdXQ6IExpbmVhclsxNiwgMl0gPSBMaW5lYXIuaW5pdCgpCgogICAgZnVuIGZvcndhcmRbQjogZGltXSh4OiBGbG9hdFtCLCAyXSkgLT4gRmxvYXRbQiwgMl0gPSBvdXQoaGlkZGVuKHgpLnJlbHUoKSkKfQoKZnVuIGxvc3MobTogQ2xhc3NpZmllciwgeDogRmxvYXRbPywgMl0sIHk6IEludDY0Wz9dKSAtPiBGbG9hdCA9IGNyb3NzRW50cm9weShtLmZvcndhcmQoeCksIHkpCgpmdW4gYWNjdXJhY3kobTogQ2xhc3NpZmllciwgeDogRmxvYXRbPywgMl0sIHk6IEludDY0Wz9dKSAtPiBEb3VibGUgewogICAgbGV0IHByZWQgPSBtLmZvcndhcmQoeCkuYXJnbWF4KGF4aXM9MSkKICAgIERvdWJsZShwcmVkLmVxKHkpLm1lYW4oKSkKfQoKZnVuIG1haW4oKSB7CiAgICBzZWVkKDcpCiAgICBsZXQgeCA9IHJhbmRuKDUxMiwgMikKICAgIGxldCB5ID0gKHhbOiwgMV0gPiB4WzosIDBdKS5jYXN0W0ludDY0XSgpICAgIC8vIGNsYXNzIDEgYWJvdmUgdGhlIGxpbmUsIDAgYmVsb3cKICAgIGxldCBkYXRhID0gRGF0YXNldCh4PXgsIHk9eSkKCiAgICB2YXIgbW9kZWwgPSBDbGFzc2lmaWVyKCkKICAgIHZhciBvcHQgPSBBZGFtKGxyPTAuMDEpCiAgICBwcmludCgicGFyYW1ldGVyczoge21vZGVsLm51bV9wYXJhbXMoKX0iKQoKICAgIGZvciBlcG9jaCBpbiAxLi49NSB7CiAgICAgICAgdmFyIHRvdGFsID0gMC4wCiAgICAgICAgZm9yIChieCwgYnkpIGluIGJhdGNoZXMoZGF0YSwgc2l6ZT02NCwgc2h1ZmZsZT10cnVlKSB7CiAgICAgICAgICAgIGxldCAobCwgZykgPSB2YWx1ZUFuZEdyYWQobG9zcykobW9kZWwsIGJ4LCBieSkKICAgICAgICAgICAgb3B0LnN0ZXAoJm1vZGVsLCBnKQogICAgICAgICAgICB0b3RhbCArPSBEb3VibGUobCkKICAgICAgICB9CiAgICAgICAgcHJpbnQoImVwb2NoIHtlcG9jaH06IGxvc3Mge3RvdGFsOi4zfSwgYWNjdXJhY3kge2FjY3VyYWN5KG1vZGVsLCB4LCB5KSAqIDEwMDouMX0lIikKICAgIH0KfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">parameters: 82
+epoch 1: loss 7.456, accuracy 79.7%
+epoch 2: loss 3.844, accuracy 88.1%
+epoch 3: loss 2.360, accuracy 93.8%
+epoch 4: loss 1.609, accuracy 97.3%
+epoch 5: loss 1.252, accuracy 98.2%</code></pre>
+<p>Notice what the types do here. <code>forward</code> promises <code>Float[B, 2]</code> in and <code>Float[B, 2]</code> out, for
+any batch size <code>B</code>; the layer sizes in <code>Classifier</code> must chain correctly (<code>Linear[2, 16]</code>
+then <code>Linear[16, 2]</code>), or <code>forward</code> doesn't compile. The gradient <code>g</code> is a
+<code>Classifier</code>, and <code>opt.step(&amp;model, g)</code> updates every weight. The same structure scales
+to MNIST: see
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/examples/18-mlp-classifier.sur">example 18</a>
+in the repository, which uses <code>mnist.load()</code> and needs the MNIST files on disk.</p>
+<h3 id="saving-and-loading">Saving and loading</h3>
+<p>Every <code>Params</code> struct can be saved to and loaded from a
+<a href="https://huggingface.co/docs/safetensors">safetensors</a> file, the format used by
+Hugging Face:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">struct</span> <span class="ty">Model</span> {
+    w: <span class="ty">Float</span>[<span class="num">2</span>] = zeros(<span class="num">2</span>)
+    b: <span class="ty">Float</span> = <span class="num">0.0</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> m = <span class="ty">Model</span>(w=tensor([<span class="num">1.0</span>, <span class="num">2.0</span>]), b=<span class="num">0.5</span>)
+    m.save(<span class="str">&quot;model.safetensors&quot;</span>)?
+    <span class="kw">let</span> back = <span class="ty">Model</span>.load(<span class="str">&quot;model.safetensors&quot;</span>)?
+    print(back, back.num_params())
+    ok(())
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpzdHJ1Y3QgTW9kZWwgewogICAgdzogRmxvYXRbMl0gPSB6ZXJvcygyKQogICAgYjogRmxvYXQgPSAwLjAKfQoKZnVuIG1haW4oKSAtPiBSZXN1bHRbKCksIEVycm9yXSB7CiAgICBsZXQgbSA9IE1vZGVsKHc9dGVuc29yKFsxLjAsIDIuMF0pLCBiPTAuNSkKICAgIG0uc2F2ZSgibW9kZWwuc2FmZXRlbnNvcnMiKT8KICAgIGxldCBiYWNrID0gTW9kZWwubG9hZCgibW9kZWwuc2FmZXRlbnNvcnMiKT8KICAgIHByaW50KGJhY2ssIGJhY2subnVtX3BhcmFtcygpKQogICAgb2soKCkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Model(w: [1, 2], b: 0.5) 3</code></pre>
+<p><code>Model.load</code> currently needs every field of the struct to have a default value. For
+NumPy files, use <code>io.saveNpy</code> and <code>io.loadNpy[Float[?, 784]](path)</code> from <code>std.ai.io</code>;
+the type argument says what shape to expect, and a file that doesn't match is an <code>err</code>.</p>
+<h2 id="devices">Devices</h2>
+<p>Where a tensor lives, on the CPU or a GPU, is a run-time property, not part of its
+type. Move tensors and whole models with <code>.to(device)</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = randn(<span class="num">4</span>, <span class="num">4</span>).to(auto)        <span class="com">// a GPU if there is one, otherwise the CPU</span>
+    print(x.device)
+    print(cpu, gpu, gpu(<span class="num">1</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpmdW4gbWFpbigpIHsKICAgIGxldCB4ID0gcmFuZG4oNCwgNCkudG8oYXV0bykgICAgICAgIC8vIGEgR1BVIGlmIHRoZXJlIGlzIG9uZSwgb3RoZXJ3aXNlIHRoZSBDUFUKICAgIHByaW50KHguZGV2aWNlKQogICAgcHJpbnQoY3B1LCBncHUsIGdwdSgxKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">cpu
+cpu gpu(0) gpu(1)</code></pre>
+<p>The device values are <code>cpu</code>, <code>gpu</code> (the same as <code>gpu(0)</code>), <code>gpu(i)</code>, and <code>auto</code>. Write
+<code>.to(auto)</code> in your programs, and they'll use a GPU when one is available.</p>
+<blockquote>
+<p><strong>Not yet available.</strong> GPU support is not implemented yet: <code>auto</code> always means the
+CPU, and moving a tensor to <code>gpu</code> panics with <code>GPU is not supported yet</code>.</p>
+</blockquote>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Tensor types carry their shape: <code>Float[32, 784]</code>. Literal and <code>const</code> sizes are static,
+<code>[B: dim]</code> parameters are generic, and <code>?</code> is known only at run time.</li>
+<li>Shape errors in <code>@</code>, broadcasting, reshapes, and function calls are compile errors when
+the sizes are known, and clear panics otherwise. <code>expectShape</code> checks once and gives
+you a static type.</li>
+<li>Tensors are values with copy-on-write; <code>let b = a</code> never makes them share changes.</li>
+<li><code>grad</code> and <code>valueAndGrad</code> differentiate ordinary functions. A model is a struct, and
+its gradient has the same type.</li>
+<li><code>std.ai</code> provides <code>Linear</code>, <code>crossEntropy</code>, <code>mse</code>, <code>Adam</code>, <code>Sgd</code>, <code>Dataset</code>, and
+<code>batches</code>; models can be saved as safetensors.</li>
+<li>Devices are run-time values (<code>cpu</code>, <code>gpu</code>, <code>auto</code>); GPUs are not supported yet.</li>
+</ul>
+<p>The <a href="../docs/reference/07-ai.html">AI chapter of the reference</a> has the full shape rules.
+Next, <a href="12-interop.html">chapter 12</a> shows how to use C and Python libraries from suraes.</p>
+<nav class="pager">
+<a class="prev" href="10-concurrency.html">← Concurrency</a>
+<a class="next" href="12-interop.html">Interop →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#tensors">Tensors</a></li>
+<li class="h3"><a href="#operations">Operations</a></li>
+<li class="h3"><a href="#tensors-are-values">Tensors are values</a></li>
+<li class="h2"><a href="#shapes-in-types">Shapes in types</a></li>
+<li class="h3"><a href="#dimension-generics">Dimension generics</a></li>
+<li class="h3"><a href="#unknown-sizes-">Unknown sizes: ?</a></li>
+<li class="h3"><a href="#broadcasting">Broadcasting</a></li>
+<li class="h2"><a href="#automatic-differentiation">Automatic differentiation</a></li>
+<li class="h3"><a href="#models-are-structs">Models are structs</a></li>
+<li class="h2"><a href="#the-stdai-library">The std.ai library</a></li>
+<li class="h2"><a href="#a-small-training-loop">A small training loop</a></li>
+<li class="h3"><a href="#saving-and-loading">Saving and loading</a></li>
+<li class="h2"><a href="#devices">Devices</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

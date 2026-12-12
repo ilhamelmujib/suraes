@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.math - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a class="current" href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.math</code></h1>
+<div class="doc">
+<p>Mathematical functions on <code>Double</code>, plus the constants <code>PI</code>, <code>E</code>, <code>INF</code>, and <code>NAN</code>.</p>
+<p>The same functions are available as methods, for example <code>x.sqrt()</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.math
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    print(math.sqrt(<span class="num">2.0</span>), math.cos(math.<span class="ty">PI</span>))  <span class="com">// 1.4142135623730951 -1.0</span>
+}</code></pre>
+</div>
+<h2 id="constants">Constants</h2>
+<table class="summary">
+<tr><td><a href="#const.PI"><code>PI</code></a></td><td>The ratio of a circle's circumference to its diameter, π ≈ 3.14159.</td></tr>
+<tr><td><a href="#const.E"><code>E</code></a></td><td>Euler's number <em>e</em> ≈ 2.71828, the base of the natural logarithm.</td></tr>
+<tr><td><a href="#const.INF"><code>INF</code></a></td><td>Positive infinity.</td></tr>
+<tr><td><a href="#const.NAN"><code>NAN</code></a></td><td>A NaN (&quot;not a number&quot;) value.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.sqrt"><code>sqrt</code></a></td><td>Returns the square root of <code>x</code>; the square root of a negative number is NaN.</td></tr>
+<tr><td><a href="#fn.exp"><code>exp</code></a></td><td>Returns <em>e</em> raised to the power <code>x</code>.</td></tr>
+<tr><td><a href="#fn.log"><code>log</code></a></td><td>Returns the natural logarithm of <code>x</code>.</td></tr>
+<tr><td><a href="#fn.sin"><code>sin</code></a></td><td>Returns the sine of <code>x</code> (in radians).</td></tr>
+<tr><td><a href="#fn.cos"><code>cos</code></a></td><td>Returns the cosine of <code>x</code> (in radians).</td></tr>
+</table>
+<h2>Constants in detail</h2>
+<section class="item" id="const.PI">
+<pre class="sig"><code><span class="kw">const</span> <span class="ty">PI</span>: <span class="ty">Double</span> = <span class="num">3.141592653589793</span></code><a class="anchor" href="#const.PI" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The ratio of a circle's circumference to its diameter, π ≈ 3.14159.</p>
+</div>
+</section>
+<section class="item" id="const.E">
+<pre class="sig"><code><span class="kw">const</span> <span class="ty">E</span>: <span class="ty">Double</span> = <span class="num">2.718281828459045</span></code><a class="anchor" href="#const.E" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Euler's number <em>e</em> ≈ 2.71828, the base of the natural logarithm.</p>
+</div>
+</section>
+<section class="item" id="const.INF">
+<pre class="sig"><code><span class="kw">const</span> <span class="ty">INF</span>: <span class="ty">Double</span> = <span class="num">1.0</span> / <span class="num">0.0</span></code><a class="anchor" href="#const.INF" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Positive infinity. <code>-INF</code> is negative infinity.</p>
+</div>
+</section>
+<section class="item" id="const.NAN">
+<pre class="sig"><code><span class="kw">const</span> <span class="ty">NAN</span>: <span class="ty">Double</span> = <span class="num">0.0</span> / <span class="num">0.0</span></code><a class="anchor" href="#const.NAN" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A NaN (&quot;not a number&quot;) value.</p>
+<p>NaN is not equal to anything, itself included: <code>NAN == NAN</code> is <code>false</code>. Test for it
+with <code>x.isNan()</code>.</p>
+</div>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.sqrt">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sqrt</span>(x: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span></code><a class="anchor" href="#fn.sqrt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the square root of <code>x</code>; the square root of a negative number is NaN.</p>
+</div>
+</section>
+<section class="item" id="fn.exp">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">exp</span>(x: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span></code><a class="anchor" href="#fn.exp" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <em>e</em> raised to the power <code>x</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.log">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">log</span>(x: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span></code><a class="anchor" href="#fn.log" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the natural logarithm of <code>x</code>.</p>
+<p><code>log(0.0)</code> is negative infinity, and the logarithm of a negative number is NaN.</p>
+</div>
+</section>
+<section class="item" id="fn.sin">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sin</span>(x: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span></code><a class="anchor" href="#fn.sin" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the sine of <code>x</code> (in radians).</p>
+</div>
+</section>
+<section class="item" id="fn.cos">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">cos</span>(x: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span></code><a class="anchor" href="#fn.cos" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the cosine of <code>x</code> (in radians).</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

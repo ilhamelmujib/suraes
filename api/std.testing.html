@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.testing - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a class="current" href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.testing</code></h1>
+<div class="doc">
+<p>Snapshot tests for <code>suraes test</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.testing
+
+<span class="kw">fn</span> <span class="fn">render</span>(names: [<span class="ty">String</span>]) -&gt; <span class="ty">String</span> = names.map { n -&gt; <span class="str">&quot;- {n}&quot;</span> }.join(<span class="str">&quot;\n&quot;</span>)
+
+<span class="attr">@test</span>
+<span class="kw">fn</span> <span class="fn">renders_a_list</span>() {
+    testing.snapshot(render([<span class="str">&quot;ada&quot;</span>, <span class="str">&quot;grace&quot;</span>]))
+}</code></pre>
+<p>The first run saves the value in <code>snapshots/&lt;file&gt;/&lt;test&gt;.snap</code> next to the
+test file and passes. Later runs compare the value with the saved one and fail
+with the first line that differs. <code>suraes test --update</code> saves the new values
+instead. Review new and changed <code>.snap</code> files and commit them with the tests.</p>
+</div>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.snapshot"><code>snapshot</code></a></td><td>Checks <code>value</code> against the snapshot saved for the running test.</td></tr>
+</table>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.snapshot">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">snapshot</span>(value: <span class="ty">String</span>, name: <span class="ty">String</span> = <span class="str">&quot;&quot;</span>)</code><a class="anchor" href="#fn.snapshot" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Checks <code>value</code> against the snapshot saved for the running test.</p>
+<p>The snapshot is the file <code>snapshots/&lt;file&gt;/&lt;test&gt;.snap</code>, or
+<code>snapshots/&lt;file&gt;/&lt;test&gt;-&lt;name&gt;.snap</code> when <code>name</code> is given, in the folder of
+the test file. Give each snapshot of a test its own <code>name</code>.</p>
+<p>If the file does not exist yet, it is created and the check passes. When
+<code>suraes test --update</code> runs, a value that differs replaces the saved one.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>name</code>: tells several snapshots of one test apart; letters, digits, <code>_</code>, <code>-</code>, and <code>.</code> only.</dd>
+<dt>Panics</dt>
+<dd>if <code>value</code> differs from the saved snapshot, if <code>name</code> has other characters, if the snapshot cannot be written, or outside <code>suraes test</code>.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Task[T] - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a class="current" href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Task[T]</code></h1>
+<div class="doc">
+<p>Methods of <code>Task[T]</code>, a task started with <code>spawn</code> that produces a <code>T</code>.</p>
+<p><code>spawn</code> is allowed only inside a <code>scope</code> block, and every task started in a scope has
+finished when the block ends. <code>suraes</code> runs each task on its own OS thread.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> total = <span class="kw">scope</span> {
+    <span class="kw">let</span> a = <span class="kw">spawn</span> <span class="num">3</span> * <span class="num">3</span>
+    <span class="kw">let</span> b = <span class="kw">spawn</span> <span class="num">4</span> * <span class="num">4</span>
+    a.join() + b.join()
+}
+print(total)  <span class="com">// 25</span></code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Task.join"><code>join</code></a></td><td>Waits for the task to finish and returns its result.</td></tr>
+<tr><td><a href="#Task.join_result"><code>join_result</code></a></td><td>Waits for the task to finish and returns its result, or the task's panic as <code>err</code>.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Task.join">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">join</span>() -&gt; <span class="ty">T</span></code><a class="anchor" href="#Task.join" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Waits for the task to finish and returns its result.</p>
+<p>A task may be joined more than once; each call returns the same result.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if the task panicked: the panic propagates to the joining task, with the message <code>a task panicked: &lt;message&gt;</code>. The end of a <code>scope</code> joins its tasks the same way.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Task.join_result">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">join_result</span>() -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Task.join_result" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Waits for the task to finish and returns its result, or the task's panic as <code>err</code>.</p>
+<p>A panic in a task unwinds that task only (running its <code>defer</code> blocks), so the
+joining task can recover from it. Once handled here, the panic is not propagated
+again at the end of the <code>scope</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">scope</span> {
+    <span class="kw">let</span> t = <span class="kw">spawn</span> {
+        panic(<span class="str">&quot;boom&quot;</span>)
+    }
+    <span class="kw">match</span> t.joinResult() {
+        ok(_) =&gt; print(<span class="str">&quot;done&quot;</span>),
+        err(e) =&gt; print(<span class="str">&quot;task failed: {e}&quot;</span>),  <span class="com">// task failed: boom</span>
+    }
+}</code></pre>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the result, or <code>err</code> with the panic message.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

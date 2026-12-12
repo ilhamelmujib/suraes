@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Range - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a class="current" href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Range</code></h1>
+<div class="doc">
+<p>Methods of <code>Range</code>, a range of integers: <code>a..&lt;b</code> excludes <code>b</code>, <code>a..=b</code> includes it.</p>
+<p>A range is a value of type <code>Range[Int]</code>: it can be stored, passed, and printed
+(<code>0..&lt;10</code>, <code>1..=6</code>). <code>5..</code> goes up to the largest <code>Int</code>, and <code>..&lt;3</code> starts at 0.
+Besides <a href="type.Range.html#Range.len"><code>Range.len</code></a> and <a href="type.Range.html#Range.contains"><code>Range.contains</code></a>, a range has the methods of a list of its
+values, such as <code>sum</code>, <code>map</code>, and <code>filter</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> dice = <span class="num">1</span>..=<span class="num">6</span>
+<span class="kw">var</span> total = <span class="num">0</span>
+<span class="kw">for</span> i <span class="kw">in</span> dice {
+    total += i
+}
+print(dice, total, (<span class="num">1</span>..=<span class="num">4</span>).map { it * it })  <span class="com">// 1..=6 21 [1, 4, 9, 16]</span></code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Range.len"><code>len</code></a></td><td>Returns the number of integers in the range; zero if the end is before the start: <code>(0..&lt;10).count == 10</code>, <code>(0..=10).count == 11</code>, <code>(5..&lt;2).count == 0</code>.</td></tr>
+<tr><td><a href="#Range.contains"><code>contains</code></a></td><td>Whether <code>x</code> lies in the range: <code>(0..&lt;10).contains(10)</code> is <code>false</code>, <code>(0..=10).contains(10)</code> is <code>true</code>.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Range.len">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Range.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the number of integers in the range; zero if the end is before the start:
+<code>(0..&lt;10).count == 10</code>, <code>(0..=10).count == 11</code>, <code>(5..&lt;2).count == 0</code>.</p>
+</div>
+</section>
+<section class="item" id="Range.contains">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">contains</span>(x: <span class="ty">Int</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Range.contains" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>x</code> lies in the range: <code>(0..&lt;10).contains(10)</code> is <code>false</code>,
+<code>(0..=10).contains(10)</code> is <code>true</code>.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

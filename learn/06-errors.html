@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Errors - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a class="current" href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="6-errors">6. Errors</h1>
+<p>Programs fail in two very different ways, and suraes handles them differently:</p>
+<table>
+<thead>
+<tr><th>Kind</th><th>Examples</th><th>Mechanism</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Expected failures</strong>, a normal part of running a program</td><td>A missing file, invalid user input, a dropped connection</td><td><code>Result[T, E]</code> (or <code>T?</code>): a value the caller must handle</td></tr>
+<tr><td><strong>Bugs</strong>, which should never happen</td><td>An index out of bounds, integer overflow, a broken invariant</td><td>A <strong>panic</strong>, which stops the program</td></tr>
+</tbody>
+</table>
+<p>There are <strong>no exceptions</strong>. Whether a function can fail is visible in its return type,
+so you can't forget that a call might fail, and there are no hidden jumps out of the
+middle of your code. If you know Rust, this will feel familiar; Go programmers will
+recognize the &quot;errors are values&quot; idea, with much less boilerplate.</p>
+<h2 id="result"><code>Result</code></h2>
+<p>A function that can fail returns a <code>Result[T, E]</code>, which is either <code>ok(value)</code> with a
+<code>T</code>, or <code>err(error)</code> with an <code>E</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">parseAge</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>] {
+    <span class="kw">let</span> n = text.trim().parseInt()?
+    <span class="kw">if</span> n &lt; <span class="num">0</span> {
+        <span class="kw">return</span> err(<span class="ty">Error</span>.msg(<span class="str">&quot;age must not be negative&quot;</span>))
+    }
+    ok(n)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(parseAge(<span class="str">&quot;42&quot;</span>))
+    print(parseAge(<span class="str">&quot;-1&quot;</span>))
+    print(parseAge(<span class="str">&quot;forty&quot;</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHBhcnNlQWdlKHRleHQ6IFN0cmluZykgLT4gUmVzdWx0W0ludCwgRXJyb3JdIHsKICAgIGxldCBuID0gdGV4dC50cmltKCkucGFyc2VJbnQoKT8KICAgIGlmIG4gPCAwIHsKICAgICAgICByZXR1cm4gZXJyKEVycm9yLm1zZygiYWdlIG11c3Qgbm90IGJlIG5lZ2F0aXZlIikpCiAgICB9CiAgICBvayhuKQp9CgpmdW4gbWFpbigpIHsKICAgIHByaW50KHBhcnNlQWdlKCI0MiIpKQogICAgcHJpbnQocGFyc2VBZ2UoIi0xIikpCiAgICBwcmludChwYXJzZUFnZSgiZm9ydHkiKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">ok(42)
+err(Error(&quot;age must not be negative&quot;))
+err(Error(&quot;\&quot;forty\&quot; is not an integer&quot;))</code></pre>
+<p><code>Result</code> is an enum (it's defined in the prelude as <code>enum Result[T, E] { ok(T), err(E) }</code>),
+so the usual tools work on it. The most explicit way to handle one is <code>when</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">parseAge</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>] {
+    <span class="kw">let</span> n = text.trim().parseInt()?
+    <span class="kw">if</span> n &lt; <span class="num">0</span> {
+        <span class="kw">return</span> err(<span class="ty">Error</span>.msg(<span class="str">&quot;age must not be negative&quot;</span>))
+    }
+    ok(n)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">for</span> input <span class="kw">in</span> [<span class="str">&quot;42&quot;</span>, <span class="str">&quot;forty&quot;</span>] {
+        <span class="kw">when</span> parseAge(input) {
+            ok(age) -&gt; print(<span class="str">&quot;age: {age}&quot;</span>)
+            err(e) -&gt; print(<span class="str">&quot;invalid age: {e.message()}&quot;</span>)
+        }
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHBhcnNlQWdlKHRleHQ6IFN0cmluZykgLT4gUmVzdWx0W0ludCwgRXJyb3JdIHsKICAgIGxldCBuID0gdGV4dC50cmltKCkucGFyc2VJbnQoKT8KICAgIGlmIG4gPCAwIHsKICAgICAgICByZXR1cm4gZXJyKEVycm9yLm1zZygiYWdlIG11c3Qgbm90IGJlIG5lZ2F0aXZlIikpCiAgICB9CiAgICBvayhuKQp9CgpmdW4gbWFpbigpIHsKICAgIGZvciBpbnB1dCBpbiBbIjQyIiwgImZvcnR5Il0gewogICAgICAgIHdoZW4gcGFyc2VBZ2UoaW5wdXQpIHsKICAgICAgICAgICAgb2soYWdlKSAtPiBwcmludCgiYWdlOiB7YWdlfSIpCiAgICAgICAgICAgIGVycihlKSAtPiBwcmludCgiaW52YWxpZCBhZ2U6IHtlLm1lc3NhZ2UoKX0iKQogICAgICAgIH0KICAgIH0KfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">age: 42
+invalid age: &quot;forty&quot; is not an integer</code></pre>
+<p><code>if let</code> works too, when you're only interested in one case:
+<code>if let ok(age) = parseAge(input) { … }</code>.</p>
+<h3 id="the-error-type">The <code>Error</code> type</h3>
+<p><code>Error</code> is the general-purpose error type: &quot;any error, with a message&quot;. Create one with
+<code>Error.msg(…)</code>, and read its message with <code>.message()</code> (printing an error also shows its
+message):</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> e = <span class="ty">Error</span>.msg(<span class="str">&quot;disk is full&quot;</span>)
+    print(e)
+    print(e.message().uppercased())
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgZSA9IEVycm9yLm1zZygiZGlzayBpcyBmdWxsIikKICAgIHByaW50KGUpCiAgICBwcmludChlLm1lc3NhZ2UoKS51cHBlcmNhc2VkKCkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">disk is full
+DISK IS FULL</code></pre>
+<p><code>Error</code> is so common that it's the default: <code>Result[Int]</code> means <code>Result[Int, Error]</code>.
+Applications rarely need anything else. Libraries often define their own, more precise
+error types, which we'll get to below.</p>
+<p>By convention, error messages are lowercase, have no trailing period, and quote code
+with backticks, like the compiler's own messages: <code>invalid value `abc` for `lr` </code>.</p>
+<h2 id="the--operator">The <code>?</code> operator</h2>
+<p>Handling every error with <code>when</code> gets tedious quickly, and most of the time a function
+can't do anything useful with an error except pass it on to its caller. That's what the
+<code>?</code> operator does:</p>
+<ul>
+<li><code>expr?</code> on an <code>ok(v)</code> gives <code>v</code>;</li>
+<li>on an <code>err(e)</code>, it <strong>returns <code>err(e)</code> from the current function</strong> immediately.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">parsePoint</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[(<span class="ty">Int</span>, <span class="ty">Int</span>)] {
+    <span class="kw">let</span> parts = text.split(<span class="str">&quot;,&quot;</span>)
+    <span class="kw">if</span> parts.count != <span class="num">2</span> {
+        <span class="kw">return</span> err(<span class="ty">Error</span>.msg(<span class="str">&quot;expected `x,y`, found `{text}`&quot;</span>))
+    }
+    <span class="kw">let</span> x = parts[<span class="num">0</span>].trim().parseInt()?
+    <span class="kw">let</span> y = parts[<span class="num">1</span>].trim().parseInt()?
+    ok((x, y))
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(parsePoint(<span class="str">&quot;3, 4&quot;</span>))
+    print(parsePoint(<span class="str">&quot;3, four&quot;</span>))
+    print(parsePoint(<span class="str">&quot;3&quot;</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHBhcnNlUG9pbnQodGV4dDogU3RyaW5nKSAtPiBSZXN1bHRbKEludCwgSW50KV0gewogICAgbGV0IHBhcnRzID0gdGV4dC5zcGxpdCgiLCIpCiAgICBpZiBwYXJ0cy5jb3VudCAhPSAyIHsKICAgICAgICByZXR1cm4gZXJyKEVycm9yLm1zZygiZXhwZWN0ZWQgYHgseWAsIGZvdW5kIGB7dGV4dH1gIikpCiAgICB9CiAgICBsZXQgeCA9IHBhcnRzWzBdLnRyaW0oKS5wYXJzZUludCgpPwogICAgbGV0IHkgPSBwYXJ0c1sxXS50cmltKCkucGFyc2VJbnQoKT8KICAgIG9rKCh4LCB5KSkKfQoKZnVuIG1haW4oKSB7CiAgICBwcmludChwYXJzZVBvaW50KCIzLCA0IikpCiAgICBwcmludChwYXJzZVBvaW50KCIzLCBmb3VyIikpCiAgICBwcmludChwYXJzZVBvaW50KCIzIikpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">ok((3, 4))
+err(Error(&quot;\&quot;four\&quot; is not an integer&quot;))
+err(Error(&quot;expected `x,y`, found `3`&quot;))</code></pre>
+<p>Each <code>?</code> marks a point where the function may stop early, so the error path is visible
+without getting in the way of the normal path. Compare it with Go, where each call is
+followed by <code>if err != nil { return err }</code>, or with exceptions, where any call may throw
+and nothing in the code tells you which ones do.</p>
+<p><code>?</code> only works in a function that returns a <code>Result</code>. Elsewhere it's a compile error,
+with a suggestion:</p>
+<pre class="code"><code class="language-text">error: `?` is only allowed in a function that returns `Result`; this function returns `()`
+  = change the return type to `Result[…, Error]`, or handle the error with `when`</code></pre>
+<p>(In a function that returns an optional, <code>?</code> works on optionals instead, as you saw in
+<a href="04-data-types.html#optionals">chapter 4</a>.)</p>
+<h3 id="adding-context">Adding context</h3>
+<p>An error such as <code>&quot;four&quot; is not an integer</code> says what went wrong, but not where or why
+the program was doing it. <code>.context(…)</code> adds that, in front of the original message:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">parsePoint</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[(<span class="ty">Int</span>, <span class="ty">Int</span>)] {
+    <span class="kw">let</span> parts = text.split(<span class="str">&quot;,&quot;</span>)
+    <span class="kw">let</span> x = parts[<span class="num">0</span>].trim().parseInt().context(<span class="str">&quot;reading x&quot;</span>)?
+    <span class="kw">let</span> y = parts[<span class="num">1</span>].trim().parseInt().context(<span class="str">&quot;reading y&quot;</span>)?
+    ok((x, y))
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> r = parsePoint(<span class="str">&quot;3, four&quot;</span>).context(<span class="str">&quot;parsing the start point&quot;</span>)
+    print(r)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHBhcnNlUG9pbnQodGV4dDogU3RyaW5nKSAtPiBSZXN1bHRbKEludCwgSW50KV0gewogICAgbGV0IHBhcnRzID0gdGV4dC5zcGxpdCgiLCIpCiAgICBsZXQgeCA9IHBhcnRzWzBdLnRyaW0oKS5wYXJzZUludCgpLmNvbnRleHQoInJlYWRpbmcgeCIpPwogICAgbGV0IHkgPSBwYXJ0c1sxXS50cmltKCkucGFyc2VJbnQoKS5jb250ZXh0KCJyZWFkaW5nIHkiKT8KICAgIG9rKCh4LCB5KSkKfQoKZnVuIG1haW4oKSB7CiAgICBsZXQgciA9IHBhcnNlUG9pbnQoIjMsIGZvdXIiKS5jb250ZXh0KCJwYXJzaW5nIHRoZSBzdGFydCBwb2ludCIpCiAgICBwcmludChyKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">err(Error(&quot;parsing the start point: reading y: \&quot;four\&quot; is not an integer&quot;))</code></pre>
+<p>When context is added at several levels, the message reads from the outermost operation
+to the innermost cause. That's usually all you need to understand an error without a
+debugger.</p>
+<h2 id="main-can-return-a-result"><code>main</code> can return a <code>Result</code></h2>
+<p>When <code>main</code> returns <code>Result[(), Error]</code>, you can use <code>?</code> right in <code>main</code>. If it returns
+an error, the program prints the message and exits with code 1:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.fs
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> path = <span class="str">&quot;/no/such/settings.txt&quot;</span>
+    <span class="kw">let</span> text = fs.readText(path).context(<span class="str">&quot;reading settings&quot;</span>)?
+    print(text)
+    ok(())
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5mcwoKZnVuIG1haW4oKSAtPiBSZXN1bHRbKCksIEVycm9yXSB7CiAgICBsZXQgcGF0aCA9ICIvbm8vc3VjaC9zZXR0aW5ncy50eHQiCiAgICBsZXQgdGV4dCA9IGZzLnJlYWRUZXh0KHBhdGgpLmNvbnRleHQoInJlYWRpbmcgc2V0dGluZ3MiKT8KICAgIHByaW50KHRleHQpCiAgICBvaygoKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">error: reading settings: /no/such/settings.txt: No such file or directory (os error 2)</code></pre>
+<p>This is the typical shape of a command-line program: errors bubble up with <code>?</code>, each
+level adds context, and <code>main</code> reports the result. Functions in <code>std.fs</code>, <code>std.http</code>,
+and other modules that touch the outside world all return <code>Result</code>. Note the <code>ok(())</code> at
+the end: <code>()</code> is the &quot;nothing&quot; value, so <code>ok(())</code> means &quot;succeeded, with no result&quot;.</p>
+<p>To exit with a specific code, use <code>process.exit</code> from <code>std.process</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.process
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> input = <span class="str">&quot;x&quot;</span>
+    <span class="kw">if</span> input.parseInt().isErr() {
+        print(<span class="str">&quot;usage: give a number&quot;</span>)
+        process.exit(<span class="num">2</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5wcm9jZXNzCgpmdW4gbWFpbigpIHsKICAgIGxldCBpbnB1dCA9ICJ4IgogICAgaWYgaW5wdXQucGFyc2VJbnQoKS5pc0VycigpIHsKICAgICAgICBwcmludCgidXNhZ2U6IGdpdmUgYSBudW1iZXIiKQogICAgICAgIHByb2Nlc3MuZXhpdCgyKQogICAgfQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">usage: give a number</code></pre>
+<h2 id="other-ways-to-handle-a-result">Other ways to handle a <code>Result</code></h2>
+<p>Besides <code>when</code>, <code>if let</code>, and <code>?</code>, <code>Result</code> has methods for common cases:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> good = <span class="str">&quot;42&quot;</span>.parseInt()
+    <span class="kw">let</span> bad = <span class="str">&quot;x&quot;</span>.parseInt()
+    print(good.isOk(), bad.isErr())
+    print(good.unwrapOr(<span class="num">0</span>), bad.unwrapOr(<span class="num">0</span>))     <span class="com">// a default value</span>
+    print(good.ok(), bad.ok())                   <span class="com">// Result -&gt; optional</span>
+    print(good.map { it * <span class="num">2</span> })                   <span class="com">// transform the ok value</span>
+    print(bad.mapErr { it.message().count })     <span class="com">// transform the error</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgZ29vZCA9ICI0MiIucGFyc2VJbnQoKQogICAgbGV0IGJhZCA9ICJ4Ii5wYXJzZUludCgpCiAgICBwcmludChnb29kLmlzT2soKSwgYmFkLmlzRXJyKCkpCiAgICBwcmludChnb29kLnVud3JhcE9yKDApLCBiYWQudW53cmFwT3IoMCkpICAgICAvLyBhIGRlZmF1bHQgdmFsdWUKICAgIHByaW50KGdvb2Qub2soKSwgYmFkLm9rKCkpICAgICAgICAgICAgICAgICAgIC8vIFJlc3VsdCAtPiBvcHRpb25hbAogICAgcHJpbnQoZ29vZC5tYXAgeyBpdCAqIDIgfSkgICAgICAgICAgICAgICAgICAgLy8gdHJhbnNmb3JtIHRoZSBvayB2YWx1ZQogICAgcHJpbnQoYmFkLm1hcEVyciB7IGl0Lm1lc3NhZ2UoKS5jb3VudCB9KSAgICAgLy8gdHJhbnNmb3JtIHRoZSBlcnJvcgp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">true true
+42 0
+some(42) nil
+ok(84)
+err(21)</code></pre>
+<p>Going the other way, <code>orErr</code> turns an optional into a <code>Result</code>, which lets you use <code>?</code>
+on a missing value in a function that returns a <code>Result</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">portOf</span>(config: [<span class="ty">String</span>: <span class="ty">String</span>]) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>] {
+    <span class="kw">let</span> text = config.get(<span class="str">&quot;port&quot;</span>).orErr(<span class="ty">Error</span>.msg(<span class="str">&quot;`port` is missing&quot;</span>))?
+    text.parseInt().context(<span class="str">&quot;reading `port`&quot;</span>)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(portOf([<span class="str">&quot;port&quot;</span>: <span class="str">&quot;8080&quot;</span>]))
+    print(portOf([<span class="str">&quot;host&quot;</span>: <span class="str">&quot;localhost&quot;</span>]))
+    print(portOf([<span class="str">&quot;port&quot;</span>: <span class="str">&quot;eighty&quot;</span>]))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHBvcnRPZihjb25maWc6IFtTdHJpbmc6IFN0cmluZ10pIC0-IFJlc3VsdFtJbnRdIHsKICAgIGxldCB0ZXh0ID0gY29uZmlnLmdldCgicG9ydCIpLm9yRXJyKEVycm9yLm1zZygiYHBvcnRgIGlzIG1pc3NpbmciKSk_CiAgICB0ZXh0LnBhcnNlSW50KCkuY29udGV4dCgicmVhZGluZyBgcG9ydGAiKQp9CgpmdW4gbWFpbigpIHsKICAgIHByaW50KHBvcnRPZihbInBvcnQiOiAiODA4MCJdKSkKICAgIHByaW50KHBvcnRPZihbImhvc3QiOiAibG9jYWxob3N0Il0pKQogICAgcHJpbnQocG9ydE9mKFsicG9ydCI6ICJlaWdodHkiXSkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">ok(8080)
+err(Error(&quot;`port` is missing&quot;))
+err(Error(&quot;reading `port`: \&quot;eighty\&quot; is not an integer&quot;))</code></pre>
+<p><code>unwrap()</code> and <code>expect(msg)</code> take the value out of an <code>ok</code> and <strong>panic</strong> on an <code>err</code>.
+Use them only when an error would be a bug in your program, never for errors caused by
+input or the environment. <code>expect</code> is better, because its message explains <em>why</em> you
+were sure:</p>
+<pre class="code"><code class="language-text">let n = &quot;x&quot;.parseInt().expect(&quot;reading n&quot;)
+
+panic: reading n: &quot;x&quot; is not an integer</code></pre>
+<p>A <code>Result</code> is meant to be used. If you call a function only for its effect and
+deliberately don't care whether it fails, say so with <code>let _ = …</code>:</p>
+<pre class="code"><code class="language-text">let _ = fs.remove(temp_path)    // fine if it was already gone</code></pre>
+<h2 id="defining-your-own-error-types">Defining your own error types</h2>
+<p>A library usually wants errors that callers can tell apart, not just a message. Define
+an enum that implements the <code>Error</code> protocol by providing a <code>message</code> method:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">enum</span> <span class="ty">ConfigError</span>: <span class="ty">Error</span> {
+    missing(key: <span class="ty">String</span>)
+    invalid(key: <span class="ty">String</span>, value: <span class="ty">String</span>)
+
+    <span class="kw">fun</span> <span class="fn">message</span>() -&gt; <span class="ty">String</span> = <span class="kw">when</span> <span class="kw">self</span> {
+        .missing(k) -&gt; <span class="str">&quot;key `{k}` is missing&quot;</span>
+        .invalid(k, v) -&gt; <span class="str">&quot;invalid value `{v}` for `{k}`&quot;</span>
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">getInt</span>(config: [<span class="ty">String</span>: <span class="ty">String</span>], key: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">ConfigError</span>] {
+    <span class="kw">let</span> text = config.get(key).orErr(<span class="ty">ConfigError</span>.missing(key))?
+    text.parseInt().orErr(<span class="ty">ConfigError</span>.invalid(key, text))
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> config = [<span class="str">&quot;epochs&quot;</span>: <span class="str">&quot;ten&quot;</span>]
+    <span class="kw">when</span> getInt(config, <span class="str">&quot;epochs&quot;</span>) {
+        ok(n) -&gt; print(<span class="str">&quot;epochs: {n}&quot;</span>)
+        err(.missing(k)) -&gt; print(<span class="str">&quot;please set `{k}`&quot;</span>)
+        err(e) -&gt; print(<span class="str">&quot;error: {e}&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZW51bSBDb25maWdFcnJvcjogRXJyb3IgewogICAgbWlzc2luZyhrZXk6IFN0cmluZykKICAgIGludmFsaWQoa2V5OiBTdHJpbmcsIHZhbHVlOiBTdHJpbmcpCgogICAgZnVuIG1lc3NhZ2UoKSAtPiBTdHJpbmcgPSB3aGVuIHNlbGYgewogICAgICAgIC5taXNzaW5nKGspIC0-ICJrZXkgYHtrfWAgaXMgbWlzc2luZyIKICAgICAgICAuaW52YWxpZChrLCB2KSAtPiAiaW52YWxpZCB2YWx1ZSBge3Z9YCBmb3IgYHtrfWAiCiAgICB9Cn0KCmZ1biBnZXRJbnQoY29uZmlnOiBbU3RyaW5nOiBTdHJpbmddLCBrZXk6IFN0cmluZykgLT4gUmVzdWx0W0ludCwgQ29uZmlnRXJyb3JdIHsKICAgIGxldCB0ZXh0ID0gY29uZmlnLmdldChrZXkpLm9yRXJyKENvbmZpZ0Vycm9yLm1pc3Npbmcoa2V5KSk_CiAgICB0ZXh0LnBhcnNlSW50KCkub3JFcnIoQ29uZmlnRXJyb3IuaW52YWxpZChrZXksIHRleHQpKQp9CgpmdW4gbWFpbigpIHsKICAgIGxldCBjb25maWcgPSBbImVwb2NocyI6ICJ0ZW4iXQogICAgd2hlbiBnZXRJbnQoY29uZmlnLCAiZXBvY2hzIikgewogICAgICAgIG9rKG4pIC0-IHByaW50KCJlcG9jaHM6IHtufSIpCiAgICAgICAgZXJyKC5taXNzaW5nKGspKSAtPiBwcmludCgicGxlYXNlIHNldCBge2t9YCIpCiAgICAgICAgZXJyKGUpIC0-IHByaW50KCJlcnJvcjoge2V9IikKICAgIH0KfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">error: invalid value `ten` for `epochs`</code></pre>
+<p>The caller can match on specific variants (here, it treats a missing key differently
+from an invalid one) and still print any error with its message. (<code>: Error</code> means
+&quot;implements the <code>Error</code> protocol&quot;; protocols are covered in
+<a href="08-generics-traits.html">chapter 8</a>.)</p>
+<p>Any such error converts to the general <code>Error</code> type automatically when it goes through
+<code>?</code> in a function that returns <code>Result[T, Error]</code>, so specific and general errors mix
+freely:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">enum</span> <span class="ty">ConfigError</span>: <span class="ty">Error</span> {
+    missing(key: <span class="ty">String</span>)
+
+    <span class="kw">fun</span> <span class="fn">message</span>() -&gt; <span class="ty">String</span> = <span class="kw">when</span> <span class="kw">self</span> {
+        .missing(k) -&gt; <span class="str">&quot;key `{k}` is missing&quot;</span>
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">get</span>(config: [<span class="ty">String</span>: <span class="ty">String</span>], key: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">String</span>, <span class="ty">ConfigError</span>] {
+    config.get(key).orErr(<span class="ty">ConfigError</span>.missing(key))
+}
+
+<span class="kw">fun</span> <span class="fn">load</span>(config: [<span class="ty">String</span>: <span class="ty">String</span>]) -&gt; <span class="ty">Result</span>[<span class="ty">Double</span>, <span class="ty">Error</span>] {
+    <span class="kw">let</span> lr = get(config, <span class="str">&quot;lr&quot;</span>)?                     <span class="com">// ConfigError -&gt; Error</span>
+    <span class="kw">let</span> value = lr.parseDouble().context(<span class="str">&quot;reading `lr`&quot;</span>)?
+    ok(value)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(load([<span class="str">&quot;lr&quot;</span>: <span class="str">&quot;0.01&quot;</span>]))
+    print(load([:]))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZW51bSBDb25maWdFcnJvcjogRXJyb3IgewogICAgbWlzc2luZyhrZXk6IFN0cmluZykKCiAgICBmdW4gbWVzc2FnZSgpIC0-IFN0cmluZyA9IHdoZW4gc2VsZiB7CiAgICAgICAgLm1pc3NpbmcoaykgLT4gImtleSBge2t9YCBpcyBtaXNzaW5nIgogICAgfQp9CgpmdW4gZ2V0KGNvbmZpZzogW1N0cmluZzogU3RyaW5nXSwga2V5OiBTdHJpbmcpIC0-IFJlc3VsdFtTdHJpbmcsIENvbmZpZ0Vycm9yXSB7CiAgICBjb25maWcuZ2V0KGtleSkub3JFcnIoQ29uZmlnRXJyb3IubWlzc2luZyhrZXkpKQp9CgpmdW4gbG9hZChjb25maWc6IFtTdHJpbmc6IFN0cmluZ10pIC0-IFJlc3VsdFtEb3VibGUsIEVycm9yXSB7CiAgICBsZXQgbHIgPSBnZXQoY29uZmlnLCAibHIiKT8gICAgICAgICAgICAgICAgICAgICAvLyBDb25maWdFcnJvciAtPiBFcnJvcgogICAgbGV0IHZhbHVlID0gbHIucGFyc2VEb3VibGUoKS5jb250ZXh0KCJyZWFkaW5nIGBscmAiKT8KICAgIG9rKHZhbHVlKQp9CgpmdW4gbWFpbigpIHsKICAgIHByaW50KGxvYWQoWyJsciI6ICIwLjAxIl0pKQogICAgcHJpbnQobG9hZChbOl0pKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">ok(0.01)
+err(Error(&quot;key `lr` is missing&quot;))</code></pre>
+<p>A good rule of thumb: libraries return specific error enums, applications use <code>Error</code>.</p>
+<h2 id="panics">Panics</h2>
+<p>A <strong>panic</strong> means &quot;this program has a bug&quot;. It prints a message and the source location
+and stops the program with exit code 101. Panics come from:</p>
+<ul>
+<li>indexing a list out of bounds, or a map with a missing key;</li>
+<li>integer overflow and division by zero;</li>
+<li><code>unwrap()</code> on <code>nil</code> or <code>err</code>, and <code>expect(…)</code>;</li>
+<li>a failed <code>assert(cond, msg)</code> or <code>assertEq(a, b)</code>;</li>
+<li>calling <code>panic(msg)</code> yourself.</li>
+</ul>
+<p>Saved as <code>average.sur</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">average</span>(xs: [<span class="ty">Double</span>]) -&gt; <span class="ty">Double</span> {
+    assert(!xs.isEmpty, <span class="str">&quot;average of an empty list&quot;</span>)
+    xs.sum() / <span class="ty">Double</span>(xs.count)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(average([<span class="num">1.0</span>, <span class="num">2.0</span>, <span class="num">6.0</span>]))
+    print(average([]))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGF2ZXJhZ2UoeHM6IFtEb3VibGVdKSAtPiBEb3VibGUgewogICAgYXNzZXJ0KCF4cy5pc0VtcHR5LCAiYXZlcmFnZSBvZiBhbiBlbXB0eSBsaXN0IikKICAgIHhzLnN1bSgpIC8gRG91YmxlKHhzLmNvdW50KQp9CgpmdW4gbWFpbigpIHsKICAgIHByaW50KGF2ZXJhZ2UoWzEuMCwgMi4wLCA2LjBdKSkKICAgIHByaW50KGF2ZXJhZ2UoW10pKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">3.0
+panic: average of an empty list
+ --&gt; average.sur:2:11</code></pre>
+<p>Use <code>assert</code> to state the assumptions your code relies on. A failed assertion close to
+the cause is much easier to debug than wrong results far away. <code>assertEq(a, b)</code> prints
+both values when they differ, which is why tests use it:</p>
+<pre class="code"><code class="language-text">panic: assertEq failed:
+    left : 2
+    right: 3</code></pre>
+<p>Panics <strong>cannot be caught</strong>. That's deliberate: if they could, they would end up being
+used as exceptions, and you'd be back to invisible control flow. If a failure is
+something a caller could reasonably handle, return a <code>Result</code> instead.</p>
+<p>How do you decide? Ask whether the failure can happen in a correct program:</p>
+<ul>
+<li><em>The file the user named doesn't exist</em>: yes, it can. Return a <code>Result</code>.</li>
+<li><em>The list I just checked is non-empty turned out to be empty</em>: no, that's a bug. Panic.</li>
+<li><em>A lookup may find nothing</em>: that's normal. Return an optional.</li>
+</ul>
+<p>The standard library follows the same rule, and often offers both versions: <code>xs[i]</code>
+panics and <code>xs.get(i)</code> returns an optional; <code>m[k]</code> panics and <code>m.get(k)</code> returns an
+optional.</p>
+<h2 id="defer"><code>defer</code></h2>
+<p><code>defer</code> schedules code to run when the current block ends, however it ends: normally,
+through <code>return</code> or <code>?</code>, or with a panic. It's the place for cleanup that must always
+happen:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">process</span>(name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    print(<span class="str">&quot;open {name}&quot;</span>)
+    <span class="kw">defer</span> print(<span class="str">&quot;close {name}&quot;</span>)
+    <span class="kw">if</span> name == <span class="str">&quot;broken&quot;</span> {
+        <span class="kw">return</span> err(<span class="ty">Error</span>.msg(<span class="str">&quot;cannot read `{name}`&quot;</span>))
+    }
+    print(<span class="str">&quot;read {name}&quot;</span>)
+    ok(())
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">for</span> name <span class="kw">in</span> [<span class="str">&quot;data&quot;</span>, <span class="str">&quot;broken&quot;</span>] {
+        <span class="kw">if</span> <span class="kw">let</span> err(e) = process(name) {
+            print(<span class="str">&quot;error: {e}&quot;</span>)
+        }
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHByb2Nlc3MobmFtZTogU3RyaW5nKSAtPiBSZXN1bHRbKCksIEVycm9yXSB7CiAgICBwcmludCgib3BlbiB7bmFtZX0iKQogICAgZGVmZXIgcHJpbnQoImNsb3NlIHtuYW1lfSIpCiAgICBpZiBuYW1lID09ICJicm9rZW4iIHsKICAgICAgICByZXR1cm4gZXJyKEVycm9yLm1zZygiY2Fubm90IHJlYWQgYHtuYW1lfWAiKSkKICAgIH0KICAgIHByaW50KCJyZWFkIHtuYW1lfSIpCiAgICBvaygoKSkKfQoKZnVuIG1haW4oKSB7CiAgICBmb3IgbmFtZSBpbiBbImRhdGEiLCAiYnJva2VuIl0gewogICAgICAgIGlmIGxldCBlcnIoZSkgPSBwcm9jZXNzKG5hbWUpIHsKICAgICAgICAgICAgcHJpbnQoImVycm9yOiB7ZX0iKQogICAgICAgIH0KICAgIH0KfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">open data
+read data
+close data
+open broken
+close broken
+error: cannot read `broken`</code></pre>
+<p>Writing the cleanup right next to the setup makes it hard to forget, even when a
+function has many exits. Several <code>defer</code>s run in reverse order, so things are torn down
+in the opposite order to how they were set up:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">defer</span> print(<span class="str">&quot;third&quot;</span>)
+    <span class="kw">defer</span> {
+        print(<span class="str">&quot;second&quot;</span>)
+    }
+    print(<span class="str">&quot;first&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBkZWZlciBwcmludCgidGhpcmQiKQogICAgZGVmZXIgewogICAgICAgIHByaW50KCJzZWNvbmQiKQogICAgfQogICAgcHJpbnQoImZpcnN0IikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">first
+second
+third</code></pre>
+<p><code>defer</code> works in any block, not just a function body: in a loop body it runs at the end
+of each iteration. (Go also has <code>defer</code>, but it always runs at the end of the function.)
+Python's <code>with</code> and Java's <code>try</code>/<code>finally</code> cover the same need. In practice you need
+<code>defer</code> less often than you might think: files and other resources in suraes close
+themselves when their owner goes out of scope (<a href="07-ownership.html">chapter 7</a>).</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Expected failures are values: <code>Result[T, E]</code> is <code>ok(value)</code> or <code>err(error)</code>.
+<code>Result[T]</code> means <code>Result[T, Error]</code>. There are no exceptions.</li>
+<li><code>Error.msg(&quot;…&quot;)</code> creates an error; <code>.message()</code> reads it.</li>
+<li><code>expr?</code> unwraps an <code>ok</code> or returns the <code>err</code> from the current function.
+<code>.context(&quot;…&quot;)</code> adds a description of what was being done.</li>
+<li><code>main</code> may return <code>Result[(), Error]</code>; an error is printed and the program exits with
+code 1.</li>
+<li><code>unwrapOr</code>, <code>ok()</code>, <code>map</code>, <code>mapErr</code>, and <code>orErr</code> convert and transform results and
+optionals.</li>
+<li>Custom error enums implement <code>Error</code> with a <code>message()</code> method and convert to <code>Error</code>
+automatically through <code>?</code>.</li>
+<li>Bugs panic: out-of-bounds indexes, overflow, <code>unwrap</code> on nothing, failed <code>assert</code>s.
+Panics can't be caught.</li>
+<li><code>defer</code> runs code when the block ends, in reverse order, even on early returns.</li>
+</ul>
+<p>For the precise rules, see <a href="../docs/reference/05-errors-concurrency.html">Errors and concurrency</a>
+in the language reference, and the API docs for <a href="../api/type.Result.html"><code>Result</code></a> and
+<a href="../api/type.Error.html"><code>Error</code></a>.</p>
+<p>Next: <a href="07-ownership.html">Ownership</a>.</p>
+<nav class="pager">
+<a class="prev" href="05-collections.html">← Collections</a>
+<a class="next" href="07-ownership.html">Ownership →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#result">Result</a></li>
+<li class="h3"><a href="#the-error-type">The Error type</a></li>
+<li class="h2"><a href="#the--operator">The ? operator</a></li>
+<li class="h3"><a href="#adding-context">Adding context</a></li>
+<li class="h2"><a href="#main-can-return-a-result">main can return a Result</a></li>
+<li class="h2"><a href="#other-ways-to-handle-a-result">Other ways to handle a Result</a></li>
+<li class="h2"><a href="#defining-your-own-error-types">Defining your own error types</a></li>
+<li class="h2"><a href="#panics">Panics</a></li>
+<li class="h2"><a href="#defer">defer</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

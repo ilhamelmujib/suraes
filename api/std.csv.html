@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.csv - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a class="current" href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.csv</code></h1>
+<div class="doc">
+<p>Reading and writing CSV (comma-separated values, RFC 4180).</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.csv
+
+<span class="attr">@derive</span>(<span class="ty">Csv</span>)
+<span class="kw">struct</span> <span class="ty">Sale</span> {
+    item: <span class="ty">String</span>
+    amount: <span class="ty">Double</span>
+}
+
+<span class="kw">fn</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> sales = <span class="ty">Sale</span>.fromCsv(<span class="str">&quot;item,amount\napple,1.5\npear,2\n&quot;</span>)?
+    print(sales[<span class="num">1</span>].amount)   <span class="com">// 2.0</span>
+    print(<span class="ty">Sale</span>.toCsv(sales))
+    ok(())
+}</code></pre>
+<p><code>@derive(Csv)</code> on a struct gives it <code>from_csv(text)</code>, which reads a header row
+and one value per record, and <code>to_csv(rows)</code>. The header names the fields; the
+order of the columns does not matter, and extra columns are ignored. A field
+may be a number, <code>Bool</code>, <code>Char</code>, or <code>String</code>, or an optional of one of them (an
+empty cell is <code>none</code>). A missing column is an error unless the field is optional
+or has a default value.</p>
+<p>Without a struct, <a href="std.csv.html#fn.parse"><code>parse</code></a> and <a href="std.csv.html#fn.format"><code>format</code></a> work on records of strings.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Table"><code>Table</code></a></td><td>CSV text with a header row, for <code>@derive(Csv)</code>.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.parse"><code>parse</code></a></td><td>Splits CSV text into records of fields.</td></tr>
+<tr><td><a href="#fn.quote"><code>quote</code></a></td><td>Returns <code>field</code> as CSV: in double quotes (with <code>&quot;</code> doubled) if it contains <code>sep</code>, a quote, a line break, or leading or trailing spaces; unchanged otherwise.</td></tr>
+<tr><td><a href="#fn.format"><code>format</code></a></td><td>Joins records into CSV text, quoting fields where needed.</td></tr>
+<tr><td><a href="#fn.read_table"><code>read_table</code></a></td><td>Reads CSV text with a header row.</td></tr>
+<tr><td><a href="#fn.find_column"><code>find_column</code></a></td><td>The position of column <code>name</code>, or -1 if the header does not have it.</td></tr>
+<tr><td><a href="#fn.column"><code>column</code></a></td><td>The position of column <code>name</code>; an error if the header does not have it.</td></tr>
+<tr><td><a href="#fn.cell"><code>cell</code></a></td><td>The cell of record <code>row</code> in column <code>col</code>.</td></tr>
+<tr><td><a href="#fn.cell_int"><code>cell_int</code></a></td><td>The cell as an <code>Int</code>.</td></tr>
+<tr><td><a href="#fn.cell_float"><code>cell_float</code></a></td><td>The cell as a <code>Double</code>.</td></tr>
+<tr><td><a href="#fn.cell_bool"><code>cell_bool</code></a></td><td>The cell as a <code>Bool</code>: <code>true</code> or <code>false</code> (any case), <code>1</code> or <code>0</code>.</td></tr>
+<tr><td><a href="#fn.cell_char"><code>cell_char</code></a></td><td>The cell as a <code>Char</code>: exactly one character.</td></tr>
+<tr><td><a href="#fn.cell_empty"><code>cell_empty</code></a></td><td>Whether the cell is absent (<code>col</code> is -1) or empty: <code>none</code> for an optional field.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Table">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Table</span></code><a class="anchor" href="#struct.Table" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>CSV text with a header row, for <code>@derive(Csv)</code>.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Table.header"><code>header: [<span class="ty">String</span>]</code></dt>
+<dd><p>The column names.</p>
+</dd>
+<dt id="Table.rows"><code>rows: [[<span class="ty">String</span>]]</code></dt>
+<dd><p>The records after the header.</p>
+</dd>
+<dt id="Table.lines"><code>lines: [<span class="ty">Int</span>]</code></dt>
+<dd><p>The line on which each record starts.</p>
+</dd>
+</dl>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.parse">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">parse</span>(text: <span class="ty">String</span>, sep: <span class="ty">Char</span> = <span class="str">','</span>) -&gt; <span class="ty">Result</span>[[[<span class="ty">String</span>]], <span class="ty">Error</span>]</code><a class="anchor" href="#fn.parse" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Splits CSV text into records of fields.</p>
+<p>Fields are separated by <code>sep</code>, and records by <code>\n</code> or <code>\r\n</code>. A field in double
+quotes may contain <code>sep</code>, line breaks, and <code>&quot;&quot;</code> (one quote). A final line break
+does not start a new record.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> rows = csv.parse(<span class="str">&quot;a,b\n1,\&quot;x, y\&quot;\n&quot;</span>)?
+print(rows)   <span class="com">// [[&quot;a&quot;, &quot;b&quot;], [&quot;1&quot;, &quot;x, y&quot;]]</span></code></pre>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>an error for an unterminated quoted field or text after a closing quote.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.quote">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">quote</span>(field: <span class="ty">String</span>, sep: <span class="ty">Char</span> = <span class="str">','</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#fn.quote" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>field</code> as CSV: in double quotes (with <code>&quot;</code> doubled) if it contains
+<code>sep</code>, a quote, a line break, or leading or trailing spaces; unchanged otherwise.</p>
+</div>
+</section>
+<section class="item" id="fn.format">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">format</span>(rows: [[<span class="ty">String</span>]], sep: <span class="ty">Char</span> = <span class="str">','</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#fn.format" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Joins records into CSV text, quoting fields where needed. Every record ends
+with <code>\n</code>.</p>
+<pre class="code"><code class="language-suraes">print(csv.format([[<span class="str">&quot;name&quot;</span>, <span class="str">&quot;note&quot;</span>], [<span class="str">&quot;ana&quot;</span>, <span class="str">&quot;a, b&quot;</span>]]))
+<span class="com">// name,note</span>
+<span class="com">// ana,&quot;a, b&quot;</span></code></pre>
+</div>
+</section>
+<section class="item" id="fn.read_table">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">read_table</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Table</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.read_table" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reads CSV text with a header row. Every record must have as many fields as the
+header; empty lines are skipped.</p>
+</div>
+</section>
+<section class="item" id="fn.find_column">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">find_column</span>(t: <span class="ty">Table</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.find_column" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The position of column <code>name</code>, or -1 if the header does not have it.</p>
+</div>
+</section>
+<section class="item" id="fn.column">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">column</span>(t: <span class="ty">Table</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.column" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The position of column <code>name</code>; an error if the header does not have it.</p>
+</div>
+</section>
+<section class="item" id="fn.cell">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">cell</span>(t: <span class="ty">Table</span>, row: <span class="ty">Int</span>, col: <span class="ty">Int</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#fn.cell" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The cell of record <code>row</code> in column <code>col</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.cell_int">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">cell_int</span>(t: <span class="ty">Table</span>, row: <span class="ty">Int</span>, col: <span class="ty">Int</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.cell_int" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The cell as an <code>Int</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.cell_float">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">cell_float</span>(t: <span class="ty">Table</span>, row: <span class="ty">Int</span>, col: <span class="ty">Int</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Double</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.cell_float" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The cell as a <code>Double</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.cell_bool">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">cell_bool</span>(t: <span class="ty">Table</span>, row: <span class="ty">Int</span>, col: <span class="ty">Int</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Bool</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.cell_bool" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The cell as a <code>Bool</code>: <code>true</code> or <code>false</code> (any case), <code>1</code> or <code>0</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.cell_char">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">cell_char</span>(t: <span class="ty">Table</span>, row: <span class="ty">Int</span>, col: <span class="ty">Int</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Char</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.cell_char" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The cell as a <code>Char</code>: exactly one character.</p>
+</div>
+</section>
+<section class="item" id="fn.cell_empty">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">cell_empty</span>(t: <span class="ty">Table</span>, row: <span class="ty">Int</span>, col: <span class="ty">Int</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.cell_empty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the cell is absent (<code>col</code> is -1) or empty: <code>none</code> for an optional field.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

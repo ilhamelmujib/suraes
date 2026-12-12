@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Map[K, V] - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a class="current" href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Map[K, V]</code></h1>
+<div class="doc">
+<p>Methods of <code>Map[K, V]</code>, written <code>[K: V]</code>: a hash map that keeps insertion order.</p>
+<p>Iterating a map, and <a href="type.Map.html#Map.keys"><code>Map.keys</code></a>, <a href="type.Map.html#Map.values"><code>Map.values</code></a>, and <a href="type.Map.html#Map.items"><code>Map.items</code></a>, go through the entries
+in the order in which their keys were first inserted. Lookup and insertion take
+constant time on average. Indexing with a missing key, <code>m[k]</code>, panics with
+<code>key &quot;x&quot; not found in map (use .get(k) for a safe version)</code>; <a href="type.Map.html#Map.get"><code>Map.get</code></a> returns <code>none</code>
+instead. Like lists, maps are copied when assigned.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> ages = [<span class="str">&quot;bob&quot;</span>: <span class="num">31</span>, <span class="str">&quot;alice&quot;</span>: <span class="num">27</span>]
+ages.insert(<span class="str">&quot;carol&quot;</span>, <span class="num">45</span>)
+ages.insert(<span class="str">&quot;bob&quot;</span>, <span class="num">32</span>)
+print(ages.keys())            <span class="com">// [&quot;bob&quot;, &quot;alice&quot;, &quot;carol&quot;]</span>
+print(ages.get(<span class="str">&quot;dave&quot;</span>) ?? <span class="num">0</span>)  <span class="com">// 0</span>
+<span class="kw">for</span> (name, age) <span class="kw">in</span> ages {
+    print(<span class="str">&quot;{name}: {age}&quot;</span>)
+}</code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Map.len"><code>len</code></a></td><td>Returns the number of entries.</td></tr>
+<tr><td><a href="#Map.clone"><code>clone</code></a></td><td>Returns a copy of the map; changing one does not change the other.</td></tr>
+<tr><td><a href="#Map.is_empty"><code>is_empty</code></a></td><td>Whether the map has no entries.</td></tr>
+<tr><td><a href="#Map.get"><code>get</code></a></td><td>Returns the value for key <code>k</code>, or <code>none</code> if the key is absent.</td></tr>
+<tr><td><a href="#Map.contains"><code>contains</code></a></td><td>Whether the map has an entry for key <code>k</code>; the same as <a href="type.Map.html#Map.contains_key"><code>Map.contains_key</code></a>.</td></tr>
+<tr><td><a href="#Map.contains_key"><code>contains_key</code></a></td><td>Whether the map has an entry for key <code>k</code>.</td></tr>
+<tr><td><a href="#Map.keys"><code>keys</code></a></td><td>Returns the keys, in insertion order.</td></tr>
+<tr><td><a href="#Map.values"><code>values</code></a></td><td>Returns the values, in the insertion order of their keys.</td></tr>
+<tr><td><a href="#Map.items"><code>items</code></a></td><td>Returns the entries as <code>(key, value)</code> pairs, in insertion order.</td></tr>
+<tr><td><a href="#Map.insert"><code>insert</code></a></td><td>Sets the value for key <code>k</code>.</td></tr>
+<tr><td><a href="#Map.remove"><code>remove</code></a></td><td>Removes the entry for key <code>k</code> and returns its value.</td></tr>
+<tr><td><a href="#Map.clear"><code>clear</code></a></td><td>Removes all entries.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Map.len">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Map.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the number of entries.</p>
+</div>
+</section>
+<section class="item" id="Map.clone">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">clone</span>() -&gt; [<span class="ty">K</span>: <span class="ty">V</span>]</code><a class="anchor" href="#Map.clone" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a copy of the map; changing one does not change the other.</p>
+</div>
+</section>
+<section class="item" id="Map.is_empty">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_empty</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Map.is_empty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the map has no entries.</p>
+</div>
+</section>
+<section class="item" id="Map.get">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">get</span>(k: <span class="ty">K</span>) -&gt; <span class="ty">V</span>?</code><a class="anchor" href="#Map.get" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the value for key <code>k</code>, or <code>none</code> if the key is absent.</p>
+</div>
+</section>
+<section class="item" id="Map.contains">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">contains</span>(k: <span class="ty">K</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Map.contains" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the map has an entry for key <code>k</code>; the same as <a href="type.Map.html#Map.contains_key"><code>Map.contains_key</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Map.contains_key">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">contains_key</span>(k: <span class="ty">K</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Map.contains_key" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the map has an entry for key <code>k</code>.</p>
+</div>
+</section>
+<section class="item" id="Map.keys">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">keys</span>() -&gt; [<span class="ty">K</span>]</code><a class="anchor" href="#Map.keys" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the keys, in insertion order.</p>
+</div>
+</section>
+<section class="item" id="Map.values">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">values</span>() -&gt; [<span class="ty">V</span>]</code><a class="anchor" href="#Map.values" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the values, in the insertion order of their keys.</p>
+</div>
+</section>
+<section class="item" id="Map.items">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">items</span>() -&gt; [(<span class="ty">K</span>, <span class="ty">V</span>)]</code><a class="anchor" href="#Map.items" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the entries as <code>(key, value)</code> pairs, in insertion order.</p>
+</div>
+</section>
+<section class="item" id="Map.insert">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">insert</span>(k: <span class="ty">K</span>, <span class="kw">take</span> v: <span class="ty">V</span>)</code><a class="anchor" href="#Map.insert" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sets the value for key <code>k</code>.</p>
+<p>A new key is added at the end of the order. For an existing key, the value is
+replaced and the key keeps its position.</p>
+</div>
+</section>
+<section class="item" id="Map.remove">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">remove</span>(k: <span class="ty">K</span>) -&gt; <span class="ty">V</span>?</code><a class="anchor" href="#Map.remove" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes the entry for key <code>k</code> and returns its value.</p>
+<p>The other entries keep their order. Removal takes time proportional to the size of
+the map.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the removed value, or <code>none</code> if the key was absent.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Map.clear">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">clear</span>()</code><a class="anchor" href="#Map.clear" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes all entries.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

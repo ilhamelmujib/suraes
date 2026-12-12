@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 — Modules, Packages, Tooling, and C Interop - suraes</title>
+<link rel="stylesheet" href="../../site.css">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<script defer src="../../site-index.js"></script>
+<script defer src="../../site.js"></script>
+</head>
+<body data-root="../../" data-api="api/">
+<header class="site">
+<a class="brand" href="../../index.html"><img src="../../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../../why.html">Why suraes</a>
+<a href="../../install.html">Install</a>
+<a href="../../learn/">Learn</a>
+<a class="current" href="../../docs/">Docs</a>
+<a href="../../api/">API</a>
+<a href="../../play/">Playground</a>
+<a href="../../benchmarks.html">Benchmarks</a>
+<a href="../../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-lexical.html">01 – Lexical structure</a></li>
+<li><a href="02-grammar.html">02 – Grammar</a></li>
+<li><a href="03-types.html">03 – Types</a></li>
+<li><a href="04-memory.html">04 – Memory model</a></li>
+<li><a href="05-errors-concurrency.html">05 – Errors and concurrency</a></li>
+<li><a class="current" href="06-modules-tooling.html">06 – Modules, tooling, C interop</a></li>
+<li><a href="07-ai.html">07 – AI</a></li>
+<li><a href="08-stdlib.html">08 – Standard library</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="06--modules-packages-tooling-and-c-interop">06 — Modules, Packages, Tooling, and C Interop</h1>
+<h2 id="61-modules">6.1 Modules</h2>
+<ul>
+<li><strong>One <code>.sur</code> file = one module.</strong> The module name is the file name without its extension.</li>
+<li><strong>A directory = the parent module</strong> of the files it contains. No <code>mod.sur</code> or <code>__init__</code> file is needed.</li>
+<li>All items are <strong>private</strong> to their module by default. <code>public</code> makes an item visible from outside.</li>
+<li>Struct fields are also private by default. A struct whose fields are all <code>public</code> may be built with the automatic constructor from outside its module.</li>
+</ul>
+<pre class="code"><code class="language-suraes">myApp/
+├── suraes.toml
+├── src/
+│   ├── main.sur            → module `main` (entry point: <span class="kw">fun</span> <span class="fn">main</span>)
+│   ├── model.sur           → module `model`
+│   └── data/
+│       ├── loader.sur      → module `data.loader`
+│       └── augment.sur     → module `data.augment`
+└── tests/
+    └── model_test.sur</code></pre>
+<p class="run"><a href="../../play/#code=bXlBcHAvCuKUnOKUgOKUgCBzdXJhZXMudG9tbArilJzilIDilIAgc3JjLwrilIIgICDilJzilIDilIAgbWFpbi5zdXIgICAgICAgICAgICDihpIgbW9kdWxlIGBtYWluYCAoZW50cnkgcG9pbnQ6IGZ1biBtYWluKQrilIIgICDilJzilIDilIAgbW9kZWwuc3VyICAgICAgICAgICDihpIgbW9kdWxlIGBtb2RlbGAK4pSCICAg4pSU4pSA4pSAIGRhdGEvCuKUgiAgICAgICDilJzilIDilIAgbG9hZGVyLnN1ciAgICAgIOKGkiBtb2R1bGUgYGRhdGEubG9hZGVyYArilIIgICAgICAg4pSU4pSA4pSAIGF1Z21lbnQuc3VyICAgICDihpIgbW9kdWxlIGBkYXRhLmF1Z21lbnRgCuKUlOKUgOKUgCB0ZXN0cy8KICAgIOKUlOKUgOKUgCBtb2RlbF90ZXN0LnN1cg">Run in the playground</a></p>
+<h3 id="imports">Imports</h3>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.fs                          <span class="com">// usage: fs.readText(…)</span>
+<span class="kw">import</span> std.ai.{<span class="ty">Tensor</span>, randn, zeros}   <span class="com">// names used directly</span>
+<span class="kw">import</span> std.ai.nn <span class="kw">as</span> nn                 <span class="com">// alias</span>
+<span class="kw">import</span> std.ai.*                        <span class="com">// all pub items (lint: avoid in libraries)</span>
+<span class="kw">import</span> data.loader                     <span class="com">// module in the same package (relative to src/)</span>
+<span class="kw">import</span> pkg.tokenizers.{<span class="ty">Bpe</span>}            <span class="com">// third-party package (from suraes.toml)</span>
+<span class="kw">import</span> py <span class="str">&quot;numpy&quot;</span> <span class="kw">as</span> np                <span class="com">// Python module (see 07)</span>
+<span class="kw">import</span> c <span class="str">&quot;math.h&quot;</span>                      <span class="com">// C header (see §6.6)</span></code></pre>
+<ul>
+<li><strong>Circular imports</strong> between modules are not allowed. The compiler reports the cycle.</li>
+</ul>
+<blockquote>
+<p><strong>Implementation status (Phase 3.1):</strong> modules within a program are supported by <code>suraes run</code>, <code>check</code>, and <code>build</code>, and are resolved relative to the directory of the main file; in a <code>suraes</code> project (Phase 3b.3) they are resolved relative to <code>src/</code>. Since Phase 4.1 each module has its own namespace: the same top-level name may appear in different modules, and <code>import m.{x as y}</code> is supported. Field/method visibility is not checked yet.</p>
+</blockquote>
+<ul>
+<li><strong>Prelude</strong> (official list; always imported automatically):
+<ul>
+<li>the primitive types and <code>List</code>, <code>Map</code>, <code>Set</code>, <code>Range</code>;</li>
+<li><code>Option</code>/<code>some</code>/<code>nil</code>, <code>Result</code>/<code>ok</code>/<code>err</code>, <code>Error</code>;</li>
+<li><code>print</code>, <code>panic</code>, <code>assert</code>, <code>assertEq</code>, <code>debugAssert</code>;</li>
+<li>the built-in protocols.</li>
+</ul>
+</li>
+</ul>
+<h2 id="62-entry-point">6.2 Entry point</h2>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() { … }                         <span class="com">// exit code 0</span>
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] { … }    <span class="com">// on err: print the error + cause chain, then exit with code 1</span></code></pre>
+<p class="run"><a href="../../play/#code=ZnVuIG1haW4oKSB7IOKApiB9ICAgICAgICAgICAgICAgICAgICAgICAgIC8vIGV4aXQgY29kZSAwCmZ1biBtYWluKCkgLT4gUmVzdWx0WygpLCBFcnJvcl0geyDigKYgfSAgICAvLyBvbiBlcnI6IHByaW50IHRoZSBlcnJvciArIGNhdXNlIGNoYWluLCB0aGVuIGV4aXQgd2l0aCBjb2RlIDE">Run in the playground</a></p>
+<p>Command-line arguments: <code>std.env.args()</code>, or declaratively with <code>@derive(Args)</code> (<code>std.args</code>):</p>
+<pre class="code"><code class="language-suraes"><span class="com">/// Trains a model.                       // the description in `--help`</span>
+<span class="attr">@derive</span>(<span class="ty">Args</span>)
+<span class="kw">struct</span> <span class="ty">Opts</span> {
+    <span class="com">/// The training data.                // the option's help text</span>
+    data: <span class="ty">String</span>                          <span class="com">// required: --data &lt;str&gt;</span>
+    epochs: <span class="ty">Int</span> = <span class="num">10</span>                      <span class="com">// optional: --epochs &lt;int&gt;, default 10</span>
+    lr: <span class="ty">Double</span>?                           <span class="com">// optional: --lr &lt;float&gt;, nil if absent</span>
+    verbose: <span class="ty">Bool</span> = <span class="lit">false</span>                 <span class="com">// a switch: --verbose</span>
+    files: [<span class="ty">String</span>] = []                  <span class="com">// the positional arguments</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> opts = <span class="ty">Opts</span>.parse_args()
+    print(<span class="str">&quot;training on {opts.data} for {opts.epochs} epochs&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../../play/#code=Ly8vIFRyYWlucyBhIG1vZGVsLiAgICAgICAgICAgICAgICAgICAgICAgLy8gdGhlIGRlc2NyaXB0aW9uIGluIGAtLWhlbHBgCkBkZXJpdmUoQXJncykKc3RydWN0IE9wdHMgewogICAgLy8vIFRoZSB0cmFpbmluZyBkYXRhLiAgICAgICAgICAgICAgICAvLyB0aGUgb3B0aW9uJ3MgaGVscCB0ZXh0CiAgICBkYXRhOiBTdHJpbmcgICAgICAgICAgICAgICAgICAgICAgICAgIC8vIHJlcXVpcmVkOiAtLWRhdGEgPHN0cj4KICAgIGVwb2NoczogSW50ID0gMTAgICAgICAgICAgICAgICAgICAgICAgLy8gb3B0aW9uYWw6IC0tZXBvY2hzIDxpbnQ-LCBkZWZhdWx0IDEwCiAgICBscjogRG91YmxlPyAgICAgICAgICAgICAgICAgICAgICAgICAgIC8vIG9wdGlvbmFsOiAtLWxyIDxmbG9hdD4sIG5pbCBpZiBhYnNlbnQKICAgIHZlcmJvc2U6IEJvb2wgPSBmYWxzZSAgICAgICAgICAgICAgICAgLy8gYSBzd2l0Y2g6IC0tdmVyYm9zZQogICAgZmlsZXM6IFtTdHJpbmddID0gW10gICAgICAgICAgICAgICAgICAvLyB0aGUgcG9zaXRpb25hbCBhcmd1bWVudHMKfQoKZnVuIG1haW4oKSB7CiAgICBsZXQgb3B0cyA9IE9wdHMucGFyc2VfYXJncygpCiAgICBwcmludCgidHJhaW5pbmcgb24ge29wdHMuZGF0YX0gZm9yIHtvcHRzLmVwb2Noc30gZXBvY2hzIikKfQ">Run in the playground</a></p>
+<ul>
+<li>The option of a field is its name with <code>_</code> written as <code>-</code>, given as <code>--name value</code> or <code>--name=value</code>. <code>--</code> ends the options.</li>
+<li><code>parse_args()</code> prints the usage and exits with code 0 for <code>-h</code> or <code>--help</code>; for an invalid command line it prints the error and the usage and exits with code 2. <code>from_args(argv)</code> returns a <code>Result</code> instead, and <code>usage()</code> returns the help text.</li>
+<li>Fields may be numbers, <code>Bool</code>, <code>Char</code>, <code>String</code>, optionals of them, and one <code>[String]</code> field. A field without a default value that is not optional (and not <code>Bool</code>) is required.</li>
+</ul>
+<h2 id="63-attributes">6.3 Attributes</h2>
+<table>
+<thead>
+<tr><th>Attribute</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>@test</code></td><td>Test function (run by <code>suraes test</code>)</td></tr>
+<tr><td><code>@bench</code></td><td>Benchmark function, taking no parameters (run by <code>suraes bench</code>)</td></tr>
+<tr><td><code>@derive(Comparable, Json, …)</code></td><td>Derive protocols automatically</td></tr>
+<tr><td><code>@inline</code>, <code>@inline(never)</code></td><td>Optimization hints</td></tr>
+<tr><td><code>@deprecated(&quot;use x&quot;)</code></td><td>Warning on use</td></tr>
+<tr><td><code>@allow(slow)</code></td><td>Turn off the slow-code errors inside this function (see below)</td></tr>
+<tr><td><code>@allow(lint)</code>, <code>@deny(lint)</code></td><td>Configure lints</td></tr>
+<tr><td><code>@cfg(os = &quot;linux&quot;)</code></td><td>Conditional compilation</td></tr>
+<tr><td><code>@no_grad</code>, <code>@custom_grad(f)</code></td><td>Autodiff control (see 07 §7.5)</td></tr>
+<tr><td><code>@kernel</code></td><td><strong>(planned after 0.1)</strong> Function compiled for the GPU (<a href="07-ai.html#78-custom-gpu-kernels-planned-after-01">07 §7.8</a>)</td></tr>
+<tr><td><code>@export(&quot;name&quot;)</code></td><td>Export a function with the C ABI under the symbol <code>name</code></td></tr>
+<tr><td><code>@tool</code></td><td>Make a tool for a language model from a function: <code>fun f(…)</code> gets <code>fTool()</code> (<a href="07-ai.html#typed-output-tools-and-chats">07 §7.6</a>)</td></tr>
+</tbody>
+</table>
+<h3 id="slow-code">Slow code</h3>
+<p>Code that makes a program many times slower than it needs to be is a compile error,
+like an unused variable. Each rule is a pattern whose cost was measured, and each error
+names the faster way to write the same thing:</p>
+<table>
+<thead>
+<tr><th>Pattern</th><th>Why it is slow</th><th>Write instead</th></tr>
+</thead>
+<tbody>
+<tr><td><code>xs.removeAt(0)</code> inside a loop</td><td>moves every element each time: n² for n elements</td><td>a <code>Deque</code> and <code>q.popFront()</code></td></tr>
+<tr><td><code>xs.insert(0, x)</code> inside a loop</td><td>the same, at the front</td><td>a <code>Deque</code> and <code>q.pushFront(x)</code></td></tr>
+<tr><td><code>xs.contains(x)</code> or <code>xs.indexOf(x)</code> inside a loop, where the local list <code>xs</code> grows in a loop</td><td>searches a list that keeps getting longer: n²</td><td>a <code>Set</code> (or a map from value to index)</td></tr>
+<tr><td><code>m.keys().contains(k)</code></td><td>builds a list of every key, then searches it</td><td><code>m.containsKey(k)</code></td></tr>
+<tr><td><code>s.chars()[i]</code> inside a loop</td><td>builds a list of every character on each iteration</td><td><code>let cs = s.chars()</code> before the loop</td></tr>
+</tbody>
+</table>
+<p>The rules look only at the code, never at the machine, so a program compiles the same
+everywhere. A list declared inside the loop, which starts empty on every iteration, and
+a constant index such as <code>s.chars()[0]</code> are not reported. Where a slow pattern is
+intended (a test that compares against a simple model, say), <code>@allow(slow)</code> on the
+function turns the rules off inside it. The errors are reported only when the program
+has no other error; <code>suraes repl</code> does not report them.</p>
+<p>The compiler also makes some common patterns fast instead of rejecting them:
+<code>s += t</code> on a string and <code>xs += ys</code> on a list add in place when the variable is the only
+owner, so building a string or a list in a loop takes linear time.</p>
+<h2 id="64-tests">6.4 Tests</h2>
+<pre class="code"><code class="language-suraes"><span class="attr">@test</span>
+<span class="kw">fun</span> <span class="fn">softmaxSumsToOne</span>() {
+    <span class="kw">let</span> p = softmax(tensor([<span class="num">1.0</span>, <span class="num">2.0</span>, <span class="num">3.0</span>]))
+    assert((p.sum() - <span class="num">1.0</span>).abs() &lt; <span class="num">1e</span>-<span class="num">6</span>)
+}</code></pre>
+<ul>
+<li>Tests may live in the same file (compiled only for <code>suraes test</code>) or in the <code>tests/</code> directory.</li>
+<li><code>assertEq(a, b)</code> shows a readable diff on failure.</li>
+<li><code>assertClose(a, b, tol=1e-5)</code> compares floats, or tensors of the same shape element by element, with an absolute tolerance; NaN is never close.</li>
+</ul>
+<p><strong>Fixtures.</strong> A test's parameters are filled by <code>@fixture</code> functions of the same file with the same names. A fixture may itself take fixtures; each one a test needs is created once, before the test, and dropped after it, so a fixture that holds a <code>Drop</code> class cleans up after every test. A fixture that returns <code>Result</code> and fails stops the test with its error.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">class</span> <span class="ty">Store</span>: <span class="ty">Drop</span> {
+    path: <span class="ty">String</span>
+    <span class="kw">fun</span> <span class="fn">drop</span>() {
+        fs.remove(<span class="kw">self</span>.path).ok()
+    }
+}
+
+<span class="attr">@fixture</span>
+<span class="kw">fun</span> <span class="fn">store</span>() -&gt; <span class="ty">Result</span>[<span class="ty">Store</span>, <span class="ty">Error</span>] {
+    fs.writeText(<span class="str">&quot;test.db&quot;</span>, <span class="str">&quot;&quot;</span>)?
+    ok(<span class="ty">Store</span>(path=<span class="str">&quot;test.db&quot;</span>))
+}
+
+<span class="attr">@test</span>
+<span class="kw">fun</span> <span class="fn">saves</span>(store: <span class="ty">Store</span>) {
+    assert(fs.exists(store.path))
+}</code></pre>
+<p><strong>Snapshots.</strong> <code>testing.snapshot(value)</code> (<code>import std.testing</code>) compares a string with the one saved in <code>snapshots/&lt;file&gt;/&lt;test&gt;.snap</code> next to the test file. The first run saves it; later runs fail on the first line that differs. <code>suraes test --update</code> saves the new values instead. Give each snapshot of one test its own <code>name=</code>.</p>
+<ul>
+<li><code>suraes bench</code> runs every <code>@bench</code> function in batches that grow until a batch takes at least 0.5 s, and prints the time per call. In a project it uses the files in <code>src/</code>, <code>tests/</code>, and <code>benches/</code> that contain <code>@bench</code>.</li>
+</ul>
+<h2 id="65-tooling-a-single-suraes-command">6.5 Tooling: a single <code>suraes</code> command</h2>
+<table>
+<thead>
+<tr><th>Command</th><th>Purpose</th></tr>
+</thead>
+<tbody>
+<tr><td><code>suraes new &lt;name&gt;</code></td><td>Create a new project</td></tr>
+<tr><td><code>suraes run [file.sur]</code></td><td>Compile (fast backend) and run. A single file without a project also works</td></tr>
+<tr><td><code>suraes build [--release]</code></td><td>Binary. <code>--release</code> = LLVM backend + full optimization</td></tr>
+<tr><td><code>suraes build --target wasm32</code></td><td>For the browser/edge</td></tr>
+<tr><td><code>suraes build --target x86_64-windows</code></td><td>A Windows <code>.exe</code> (x86-64), linked with MinGW-w64: <code>x86_64-w64-mingw32-gcc</code> when building on Linux or macOS, <code>gcc</code> on Windows (MSYS2), or <code>$CC</code>. The executable needs no MinGW DLLs</td></tr>
+<tr><td><code>suraes test</code> / <code>suraes bench</code></td><td>Tests / benchmarks</td></tr>
+<tr><td><code>suraes fmt</code></td><td>The <strong>official formatter, with no options</strong>. One style for everyone. <code>--migrate</code> rewrites old syntax the new way (<code>fn</code> → <code>fun</code>, <code>match</code> → <code>when</code>, <code>and</code> → <code>&amp;&amp;</code>, <code>int</code> → <code>Int</code>, <code>{k: v}</code> → <code>[k: v]</code>, <code>0..n</code> → <code>0..&lt;n</code>, <code>extend</code> → <code>extension</code>, library names such as <code>xs.len()</code> → <code>xs.count</code>); <code>--migrate --program main.sur files…</code> does the same for the modules of one program</td></tr>
+<tr><td><code>suraes lint</code></td><td>Linter (including <code>perf</code>, <code>style</code>, <code>correctness</code>)</td></tr>
+<tr><td><code>suraes add &lt;package&gt;</code></td><td>Add a dependency</td></tr>
+<tr><td><code>suraes doc</code></td><td>Documentation from <code>///</code> comments</td></tr>
+<tr><td><code>suraes repl</code></td><td>Interactive REPL (since Phase 1)</td></tr>
+<tr><td><code>suraes notebook</code></td><td><strong>(planned after 0.1)</strong> Jupyter kernel, important for AI users</td></tr>
+<tr><td><code>suraes lsp</code></td><td>Language server (VS Code, Neovim, JetBrains, …)</td></tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Implementation status (Phase 2.9):</strong> <code>suraes build &lt;file.sur&gt; [-o output]</code> exists, with a Cranelift backend (not yet LLVM), for a subset of the language (including closures, generics, <code>Result</code>, <code>any</code> types, <code>class</code>, <code>std.fs</code>, <code>Set</code>, <code>defer</code>, <code>arena</code>, <code>spawn</code>, <code>par for</code>, <code>std.json</code>, <code>std.http</code>, tensors and <code>std.ai</code>, as well as <code>import c</code> and <code>import py</code>). Since Phase 3c the Rust compiler (interpreter and Cranelift) has been removed: <code>suraes build</code> uses suraes's own backend, <code>suraes run</code> builds and then runs, and <code>suraes repl</code> compiles each input.</p>
+</blockquote>
+<h3 id="suraestoml"><code>suraes.toml</code></h3>
+<pre class="code"><code class="language-toml">[package]
+name = &quot;sentiment&quot;
+version = &quot;0.1.0&quot;
+edition = &quot;2027&quot;
+license = &quot;MIT&quot;
+
+[dependencies]
+tokenizers = &quot;1.2&quot;
+
+[python]                      # optional: only when using import py
+requires = [&quot;numpy&gt;=2.0&quot;, &quot;transformers&gt;=4.50&quot;]
+venv = &quot;.venv&quot;</code></pre>
+<ul>
+<li>The lock file <code>suraes.lock</code> is generated automatically for reproducible builds.</li>
+<li><strong>Implementation status (Phase 3b.5):</strong> dependencies from git (<code>tok = { git = &quot;URL&quot;, tag = &quot;v1&quot; }</code>, also <code>branch</code>/<code>rev</code>) or from a directory (<code>{ path = &quot;../x&quot; }</code>), with <code>suraes add</code>/<code>update</code> and <code>suraes.lock</code>; packages are cloned into <code>build/deps/</code>. Registry versions (<code>tokenizers = &quot;1.2&quot;</code>) are not supported yet.</li>
+<li>Official package registry: <strong>(planned after 0.1)</strong> (for example, <code>pkg.suraes.dev</code>). Until then, packages come from git or a local folder (<code>suraes add</code>).</li>
+</ul>
+<h2 id="66-c-interop">6.6 C interop</h2>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> c <span class="str">&quot;math.h&quot;</span>
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = <span class="kw">unsafe</span> { c.cbrt(<span class="num">27.0</span>) }        <span class="com">// C functions are called inside unsafe</span>
+    print(x)                               <span class="com">// 3.0</span>
+}</code></pre>
+<p class="run"><a href="../../play/#code=aW1wb3J0IGMgIm1hdGguaCIKCmZ1biBtYWluKCkgewogICAgbGV0IHggPSB1bnNhZmUgeyBjLmNicnQoMjcuMCkgfSAgICAgICAgLy8gQyBmdW5jdGlvbnMgYXJlIGNhbGxlZCBpbnNpZGUgdW5zYWZlCiAgICBwcmludCh4KSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAvLyAzLjAKfQ">Run in the playground</a></p>
+<ul>
+<li>The compiler reads C headers directly, with no hand-written bindings. This follows one of Zig's strengths. The standard C headers (<code>math.h</code>, <code>stdlib.h</code>, …) come built in; the program's own headers are read for function prototypes, <code>typedef</code>s, and <code>struct</code>/<code>enum</code> names.</li>
+<li>Type mapping: <code>int</code>→<code>Int32</code>, <code>long</code>→<code>Int64</code>, <code>size_t</code>→<code>UInt64</code>, <code>ssize_t</code>→<code>Int64</code>, <code>double</code>→<code>Float64</code>, <code>char*</code>→<code>*UInt8</code>, <code>struct</code>→a struct with C layout, and so on.</li>
+<li>Linked libraries are listed in <code>suraes.toml</code>: <code>[c] link = [&quot;m&quot;, &quot;openblas&quot;]</code>.</li>
+<li>Exporting a suraes function to C: <code>@export(&quot;suraes_add&quot;) public fun add(a: Int32, b: Int32) -&gt; Int32</code>. The argument is the C symbol name; <code>suraes build --lib</code> writes an object file with only the exported functions.</li>
+<li>Recommended pattern: wrap C calls in safe suraes functions once, in a single module.</li>
+</ul>
+<h2 id="67-editions-and-stability">6.7 Editions and stability</h2>
+<ul>
+<li>Every package declares <code>edition = &quot;2027&quot;</code>. <strong>Breaking changes may only be introduced in a new edition.</strong> Packages from different editions can still use each other.</li>
+<li><code>suraes fix --edition 2030</code> migrates code automatically.</li>
+<li>There is no stability guarantee before 1.0. After 1.0, code that compiles under edition X <strong>continues to compile</strong> with every later compiler version.</li>
+</ul>
+<nav class="pager">
+<a class="prev" href="05-errors-concurrency.html">← 05 – Errors and concurrency</a>
+<a class="next" href="07-ai.html">07 – AI →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#61-modules">6.1 Modules</a></li>
+<li class="h3"><a href="#imports">Imports</a></li>
+<li class="h2"><a href="#62-entry-point">6.2 Entry point</a></li>
+<li class="h2"><a href="#63-attributes">6.3 Attributes</a></li>
+<li class="h3"><a href="#slow-code">Slow code</a></li>
+<li class="h2"><a href="#64-tests">6.4 Tests</a></li>
+<li class="h2"><a href="#65-tooling-a-single-suraes-command">6.5 Tooling: a single suraes command</a></li>
+<li class="h3"><a href="#suraestoml">suraes.toml</a></li>
+<li class="h2"><a href="#66-c-interop">6.6 C interop</a></li>
+<li class="h2"><a href="#67-editions-and-stability">6.7 Editions and stability</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../../install.html">Install</a>
+<a href="../../learn/">Learn</a>
+<a href="../../docs/reference/">Reference</a>
+<a href="../../play/">Playground</a>
+<a href="../../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

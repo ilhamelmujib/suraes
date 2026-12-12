@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 — AI: Tensors, Autodiff, and the Python Bridge - suraes</title>
+<link rel="stylesheet" href="../../site.css">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<script defer src="../../site-index.js"></script>
+<script defer src="../../site.js"></script>
+</head>
+<body data-root="../../" data-api="api/">
+<header class="site">
+<a class="brand" href="../../index.html"><img src="../../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../../why.html">Why suraes</a>
+<a href="../../install.html">Install</a>
+<a href="../../learn/">Learn</a>
+<a class="current" href="../../docs/">Docs</a>
+<a href="../../api/">API</a>
+<a href="../../play/">Playground</a>
+<a href="../../benchmarks.html">Benchmarks</a>
+<a href="../../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-lexical.html">01 – Lexical structure</a></li>
+<li><a href="02-grammar.html">02 – Grammar</a></li>
+<li><a href="03-types.html">03 – Types</a></li>
+<li><a href="04-memory.html">04 – Memory model</a></li>
+<li><a href="05-errors-concurrency.html">05 – Errors and concurrency</a></li>
+<li><a href="06-modules-tooling.html">06 – Modules, tooling, C interop</a></li>
+<li><a class="current" href="07-ai.html">07 – AI</a></li>
+<li><a href="08-stdlib.html">08 – Standard library</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="07--ai-tensors-autodiff-and-the-python-bridge">07 — AI: Tensors, Autodiff, and the Python Bridge</h1>
+<p>suraes focuses on AI. This chapter describes the three things that set suraes apart from &quot;Python + PyTorch&quot;:</p>
+<ol>
+<li><strong>Tensor shapes are part of the type.</strong> Shape errors (the number one bug in ML code) are caught at compile time, not after 3 hours of training.</li>
+<li><strong>Autodiff is built into the language</strong> and works on ordinary suraes functions and structs.</li>
+<li><strong>A first-class Python bridge</strong>, so the whole ecosystem (NumPy, PyTorch, HuggingFace) is usable from day one.</li>
+</ol>
+<h2 id="71-tensor-types">7.1 Tensor types</h2>
+<pre class="code"><code class="language-suraes"><span class="ty">DTYPE</span>[dim, dim, …]</code></pre>
+<table>
+<thead>
+<tr><th>Type</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Float</code></td><td>A 32-bit float scalar (a 0-dimensional tensor, the same as an ordinary number)</td></tr>
+<tr><td><code>Float[10]</code></td><td>A 10-element vector</td></tr>
+<tr><td><code>Float[32, 784]</code></td><td>A 32×784 matrix</td></tr>
+<tr><td><code>Float[B, 784]</code></td><td><code>B</code> = a <strong>symbolic dimension</strong> (generic parameter)</td></tr>
+<tr><td><code>Float[?, 784]</code></td><td><code>?</code> = a <strong>dynamic dimension</strong>, known only at runtime</td></tr>
+<tr><td><code>Float[B, H * W]</code></td><td>Dimension expressions: <code>*</code>, <code>+</code>, <code>-</code></td></tr>
+<tr><td><code>BFloat16[…]</code>, <code>Float16[…]</code>, <code>Int64[…]</code>, <code>Bool[…]</code></td><td>Other dtypes</td></tr>
+</tbody>
+</table>
+<p>Tensors are <strong>value types with CoW</strong> (<a href="04-memory.html">04</a>): <code>let b = a</code> does not copy the data, and modifying <code>b</code> does not modify <code>a</code>. In-place operations (<code>a += 1</code>) modify the buffer directly if it is not shared.</p>
+<h3 id="generic-dimensions">Generic dimensions</h3>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">linear</span>[<span class="ty">B</span>: dim, <span class="ty">I</span>: dim, <span class="ty">O</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">I</span>], w: <span class="ty">Float</span>[<span class="ty">I</span>, <span class="ty">O</span>], b: <span class="ty">Float</span>[<span class="ty">O</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">O</span>] {
+    x @ w + b
+}</code></pre>
+<ul>
+<li><code>[N: dim]</code> parameters are resolved at compile time, by unification like generic types.</li>
+<li>Inside the function body, a dimension name can also be used as an <code>Int</code> value, namely its runtime size: <code>x.reshape(B, H * W)</code>.</li>
+<li>Generic dimensions are <strong>not</strong> monomorphized per size, so there is no code-size explosion. A single piece of machine code serves every size. The exception is small literal sizes, which the optimizer may specialize.</li>
+</ul>
+<h3 id="the-dynamic-dimension-">The dynamic dimension <code>?</code></h3>
+<ul>
+<li>External data (files, Python, the network) usually has <code>?</code> dimensions.</li>
+<li>A static dimension can be used <strong>automatically</strong> where <code>?</code> is expected: a <code>Float[1000]</code> can be passed to a <code>Float[?]</code> parameter. The opposite direction requires <code>expectShape</code>.</li>
+<li>Operations between a static dimension and <code>?</code> are <strong>checked at runtime</strong>. On a mismatch, the program panics with a clear shape message.</li>
+<li>Asserting a shape: <code>x.expectShape[?, 784]()</code> → <code>Result</code>. It can also be done with a type argument when loading: <code>io.loadNpy[Float[?, 784]](&quot;x.npy&quot;)?</code>.</li>
+<li>The <code>shapes</code> lint (optional, for serious projects) warns at every place where <code>?</code> triggers a runtime check.</li>
+</ul>
+<h2 id="72-shape-rules-checked-at-compile-time">7.2 Shape rules (checked at compile time)</h2>
+<table>
+<thead>
+<tr><th>Operation</th><th>Rule</th><th>Example</th></tr>
+</thead>
+<tbody>
+<tr><td>Elementwise <code>+ - * / **</code></td><td>NumPy-style broadcasting: dimensions are aligned from the right; they must be equal or one of them must be 1</td><td><code>[B, O] + [O]</code> → <code>[B, O]</code></td></tr>
+<tr><td>Matmul <code>@</code></td><td><code>[…, N, K] @ [K, M]</code> → <code>[…, N, M]</code>; <code>[N, K] @ [K]</code> → <code>[N]</code></td><td><code>[32, 784] @ [784, 10]</code> → <code>[32, 10]</code></td></tr>
+<tr><td>Reductions <code>.sum(axis=k)</code>, <code>.mean</code>, <code>.max</code>, <code>.argmax</code></td><td>Remove dimension k (<code>keepdim=true</code> keeps it)</td><td><code>[B, 10].sum(axis=1)</code> → <code>[B]</code></td></tr>
+<tr><td><code>.reshape(d1, d2, …)</code></td><td>The product of the dimensions must match (checked statically when known, otherwise at runtime)</td><td><code>[B, 28, 28]</code> → <code>[B, 784]</code></td></tr>
+<tr><td><code>.T</code></td><td>Swap the last two dimensions</td><td><code>[N, M]</code> → <code>[M, N]</code></td></tr>
+<tr><td>Index <code>x[i]</code></td><td>Remove the first dimension</td><td><code>[B, 784][0]</code> → <code>[784]</code></td></tr>
+<tr><td>Slice <code>x[a:b]</code></td><td>The dimension becomes <code>?</code>, unless <code>a</code> and <code>b</code> are literals</td><td><code>x[:, 0:10]</code> → <code>[B, 10]</code></td></tr>
+<tr><td><code>stack([…])</code> / <code>concat</code></td><td>Element shapes must match</td><td><code>[[D]] × n</code> → <code>[?, D]</code></td></tr>
+</tbody>
+</table>
+<p>Example error message:</p>
+<pre class="code"><code class="language-suraes">error: mismatched shapes <span class="kw">in</span> argument `w`: expected `<span class="ty">Float</span>[<span class="num">784</span>, <span class="ty">O</span>]`, found `<span class="ty">Float</span>[<span class="num">100</span>, <span class="num">10</span>]`
+  --&gt; train.sur:<span class="num">10</span>:<span class="num">28</span>
+   |
+<span class="num">10</span> |     <span class="kw">let</span> y = linear(x, randn(<span class="num">100</span>, <span class="num">10</span>), b)
+   |                            ^
+   = dimension <span class="num">0</span>: expected <span class="num">784</span>, found <span class="num">100</span></code></pre>
+<h2 id="73-creating-tensors">7.3 Creating tensors</h2>
+<table>
+<thead>
+<tr><th>Function</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td><code>tensor([[1.0, 2.0], [3.0, 4.0]])</code></td><td><code>Float[2, 2]</code> (nested float literals → <code>Float</code>; int literals → <code>Int64</code>)</td></tr>
+<tr><td><code>zeros(3, 4)</code>, <code>ones(…)</code>, <code>full(…, value=v)</code></td><td><code>Float[3, 4]</code></td></tr>
+<tr><td><code>randn(…)</code>, <code>rand(…)</code>, <code>randint(lo, hi, …)</code></td><td>Random (seed: <code>seed(42)</code>)</td></tr>
+<tr><td><code>arange(n)</code>, <code>arange(a, b, step)</code>, <code>linspace(a, b, n)</code></td><td><code>Int64[n]</code> / <code>Float[?]</code></td></tr>
+<tr><td><code>zeros[BFloat16](3, 4)</code></td><td>Explicit dtype via a type argument</td></tr>
+<tr><td><code>stack(list)</code>, <code>concat(list, axis=k)</code></td><td>Combine tensors</td></tr>
+</tbody>
+</table>
+<p>If a size argument is a <strong>compile-time constant</strong> (a literal or <code>const</code>), the dimension is static. If it is a <strong>generic dimension name</strong> (<code>randn(I, O)</code>, <code>reshape(B, H * W)</code>), the dimension is symbolic (<code>Float[I, O]</code>). If it is an ordinary runtime variable, the dimension is <code>?</code>.</p>
+<p>Dtype conversion: <code>x.cast[Float16]()</code>. Extracting a scalar: <code>Double(x)</code> or <code>x.item()</code>. Nested lists: <code>x.toList()</code> (<code>Float[2, 3]</code> → <code>[[Double]]</code>).</p>
+<p>Each dtype is stored at its own width: <code>Float16</code>, <code>BFloat16</code>, and <code>Int16</code> take 2 bytes per element, <code>Int8</code>, <code>UInt8</code>, and <code>Bool</code> 1 byte. Storing a value rounds it to the nearest value of the dtype (ties to even); a float too large for <code>Float16</code> or <code>BFloat16</code> becomes infinity, and a value outside the range of an int dtype is saturated (<code>tensor([300.0]).cast[Int8]()</code> is <code>[127]</code>); unlike <code>Int8(x)</code> on a number, which panics, a tensor is not checked element by element. <code>.npy</code> and safetensors files keep the dtype (<code>BFloat16</code> is written to <code>.npy</code> as f32, which NumPy can read).</p>
+<p>Loading a <code>.npy</code> or safetensors file (<code>io.load_npy</code>, <code>T.load(path)</code>) maps the file into memory instead of reading it: the tensors use the file's bytes directly, the operating system reads a part only when it is first used, and the file stays mapped until the last tensor from it is freed. A tensor whose data is not aligned in the file for its dtype, or a <code>Bool</code> tensor with bytes other than 0 and 1, is copied instead. Saving to a path writes a new file and puts it in place of the old one, so tensors still loaded from the old file keep their values. A file that another program changes in place while it is mapped can change those tensors or crash the program, as with other programs that map model files. On Windows a file cannot be replaced while tensors from it are alive: saving to it returns an error. WebAssembly reads the file.</p>
+<p>On the CPU, arithmetic widens: <code>Float16</code> and <code>BFloat16</code> are computed with <code>Float</code> precision and the result is rounded to the dtype, and integer tensors are computed through <code>Float64</code>, so integers beyond 2^53 lose precision. Integer <code>%</code> follows the sign of the dividend, like <code>%</code> on <code>Int</code>. <strong>(planned)</strong> Exact integer tensor arithmetic.</p>
+<p>Large operations use several cores: matrix products and their gradients, element-wise operations, and dtype conversions are split over one thread per performance core (on Apple chips, the cores of the fast cluster; elsewhere every core), from about 65,000 elements, or 260,000 multiply-adds for <code>@</code>. The result is the same, bit for bit, as on one thread, because each element is computed in the same order whichever thread computes it. The environment variable <code>SURAES_THREADS=n</code> sets the number of threads (<code>SURAES_THREADS=1</code>: one). Reductions (<code>sum</code>, <code>mean</code>, …) run on one thread. WebAssembly has no threads.</p>
+<h2 id="74-devices">7.4 Devices</h2>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> x = randn(<span class="num">4096</span>, <span class="num">4096</span>).to(gpu)      <span class="com">// gpu = the default GPU</span>
+<span class="kw">let</span> y = x @ x.<span class="ty">T</span>                        <span class="com">// runs on the GPU</span>
+<span class="kw">let</span> z = y.to(cpu)</code></pre>
+<ul>
+<li>The device is a <strong>runtime property</strong>, not part of the type. Including the device in the type would make signatures too cluttered.</li>
+<li>Available values: <code>cpu</code>, <code>gpu</code> (the same as <code>gpu(0)</code>), <code>gpu(i)</code>, and <code>auto</code> (the GPU if present, otherwise the CPU).</li>
+<li>An operation between two different devices → panic with a clear message. The linter warns when this is detectable statically.</li>
+<li>Backends: 0.1 has the CPU backend only; moving a tensor to <code>gpu</code> panics. <strong>(planned after 0.1)</strong> GPU backends: Metal and CUDA first, then ROCm.</li>
+</ul>
+<h2 id="75-autodiff">7.5 Autodiff</h2>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">loss</span>(m: <span class="ty">Model</span>, x: <span class="ty">Float</span>[?], y: <span class="ty">Float</span>[?]) -&gt; <span class="ty">Float</span> = ((x * m.w + m.b - y) ** <span class="num">2</span>).mean()
+
+<span class="kw">let</span> g = grad(loss)(m, x, y)                    <span class="com">// g: Model (gradient with respect to the first argument)</span>
+<span class="kw">let</span> (l, g) = valueAndGrad(loss)(m, x, y)     <span class="com">// value + gradient at once</span></code></pre>
+<ul>
+<li><code>grad(f)</code> and <code>valueAndGrad(f)</code> take a function that returns a <strong>float scalar</strong>. The gradient is computed with respect to the <strong>first argument</strong>. For other arguments: <code>grad(f, wrt=(0, 2))</code>.</li>
+<li>Differentiated arguments must satisfy the <strong><code>Params</code></strong> protocol, which is satisfied <strong>automatically</strong> by float tensors, float scalars, and structs/enums/tuples/lists whose float fields all satisfy <code>Params</code>. Non-float fields (<code>Int</code>, <code>String</code>, <code>Bool</code>) are ignored.</li>
+<li><strong>A gradient has the same type as its parameter.</strong> For a <code>Model</code>, the gradient is also a <code>Model</code>. An update can therefore be written <code>m.w -= lr * g.w</code>, or for the whole structure at once: <code>m = m - lr * g</code>. Arithmetic <code>+ - *</code> with scalars is available automatically for <code>Params</code> types.</li>
+<li>Control flow (<code>if</code>, <code>for</code>, <code>while</code>, recursion) may be used inside a differentiated function.</li>
+<li><code>stopGrad(x)</code> stops the gradient. <code>@no_grad fun</code> marks a function that never needs gradients.</li>
+<li>Custom derivatives: <code>@custom_grad(myBackward) fun …</code>.</li>
+</ul>
+<p><strong>Implementation.</strong> There are two options:</p>
+<ul>
+<li>(a) <strong>A runtime tape</strong> like PyTorch: simple and flexible. This is the first path.</li>
+<li>(b) <strong>Compile-time code transformation</strong> like JAX/Enzyme: faster and optimizable.</li>
+</ul>
+<p>suraes starts with (a) to prove its usefulness first, then moves to (b) for speed.</p>
+<blockquote>
+<p><strong>Implementation status:</strong> <code>suraes build</code> uses (a); (b) is planned after 0.1. In the native backend, a differentiated function is compiled in a second, &quot;traced&quot; version: floats inside it become scalar tensors recorded on the tape, while the ordinary version keeps using machine floats.</p>
+</blockquote>
+<h2 id="76-the-stdai-library">7.6 The <code>std.ai</code> library</h2>
+<table>
+<thead>
+<tr><th>Module</th><th>Contents</th></tr>
+</thead>
+<tbody>
+<tr><td><code>std.ai</code></td><td><code>Tensor</code>, tensor creation, <code>grad</code>, <code>valueAndGrad</code>, <code>stopGrad</code>, devices, <code>seed</code>, math operations (<code>relu</code>, <code>softmax</code>, <code>logSoftmax</code>, <code>tanh</code>, <code>exp</code>, <code>norm</code>, …)</td></tr>
+<tr><td><code>std.ai.nn</code></td><td><code>Linear[I, O]</code>, losses (<code>crossEntropy</code>, <code>mse</code>), transformer kernels (<code>linear</code>, <code>linears</code>, <code>rmsNorm</code>, <code>layerNorm</code>, <code>rope</code>, <code>attention</code>, <code>silu</code>, <code>swiglu</code>); <strong>(planned)</strong> <code>Conv2d</code>, <code>Dropout</code>, and gradients for the transformer kernels</td></tr>
+<tr><td><code>std.ai.optim</code></td><td><code>Sgd</code>, <code>Adam</code>; <strong>(planned)</strong> <code>AdamW</code>, LR schedulers</td></tr>
+<tr><td><code>std.ai.data</code></td><td><code>Dataset</code>, <code>batches(…)</code> (shuffle, <code>drop_last</code>), the example dataset <code>mnist</code>; <strong>(planned)</strong> parallel loading, <code>cifar10</code></td></tr>
+<tr><td><code>std.ai.io</code></td><td><code>npy</code> files (<code>load_npy</code>, <code>saveNpy</code>), safetensors (<code>T.load(path)</code>, <code>.save(path)</code>), GGUF files (<code>gguf(path)</code>, read); <strong>(planned)</strong> <code>npz</code>, ONNX</td></tr>
+<tr><td><code>std.ai.text</code></td><td>Tokenizers read from GGUF files (<code>Tokenizer.fromGguf</code>), ChatML prompts (<code>chatml</code>)</td></tr>
+<tr><td><code>std.ai.llm</code></td><td>Language models from GGUF files (<code>Llm.load</code>, <code>generate</code>, <code>chat</code>, <code>ask</code>), sampling (<code>Sampler</code>), transformer layers (<code>Embedding</code>, <code>RmsNorm</code>, <code>LayerNorm</code>, <code>Attention</code>, <code>FeedForward</code>, <code>Block</code>)</td></tr>
+</tbody>
+</table>
+<p>Layers are <strong>ordinary structs that implement the <code>Call</code> protocol</strong>, so they can be called like functions:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Linear</span>[<span class="ty">I</span>: dim, <span class="ty">O</span>: dim]: <span class="ty">Call</span> {
+    w: <span class="ty">Float</span>[<span class="ty">I</span>, <span class="ty">O</span>]
+    b: <span class="ty">Float</span>[<span class="ty">O</span>]
+
+    <span class="kw">static</span> <span class="kw">fun</span> <span class="fn">init</span>() -&gt; <span class="ty">Linear</span>[<span class="ty">I</span>, <span class="ty">O</span>] = <span class="ty">Linear</span>(randn(<span class="ty">I</span>, <span class="ty">O</span>) * (<span class="num">2.0</span> / <span class="ty">Float</span>(<span class="ty">I</span>)).sqrt(), zeros(<span class="ty">O</span>))
+    <span class="kw">fun</span> <span class="fn">call</span>[<span class="ty">B</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">I</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">O</span>] = x @ <span class="kw">self</span>.w + <span class="kw">self</span>.b
+}</code></pre>
+<p>Optimizers hold state (momentum, and so on) and update parameters through <code>inout</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> opt = <span class="ty">Adam</span>(lr=<span class="num">1e</span>-<span class="num">3</span>)
+opt.step(&amp;model, grads)         <span class="com">// model: Params, grads: the same type as model</span></code></pre>
+<p>Every <code>Params</code> type also gets <code>.to(device)</code>, <code>.save(path)</code>, <code>T.load(path)</code>, and <code>.num_params()</code> automatically.</p>
+<h3 id="model-files-and-tokenizers">Model files and tokenizers</h3>
+<p><code>io.gguf(path)</code> opens a GGUF file, the model format of llama.cpp. The file is mapped, not read: metadata values are read when asked for (<code>g.string(key)</code>, <code>g.int(key)</code>, <code>g.double(key)</code>, <code>g.bool(key)</code>, and the arrays <code>g.strings(key)</code>, <code>g.ints(key)</code>, <code>g.doubles(key)</code>, each <code>nil</code> if the key is missing or holds another kind of value), and <code>g.tensor[T](name)</code> returns a tensor. Sizes are outermost first (GGUF lists them innermost first), so a weight matrix of <code>n</code> rows of <code>k</code> numbers is <code>[n, k]</code>. A tensor whose dtype is the file's uses the file's bytes; other dtypes are converted. <code>F32</code>, <code>F16</code>, <code>BF16</code>, <code>F64</code>, and the integer types are read as they are. The block types <code>Q4_0</code>, <code>Q5_0</code>, <code>Q8_0</code>, <code>Q4_K</code>, and <code>Q6_K</code> (and <code>F16</code> and <code>BF16</code>) asked for as <code>Float</code> stay in their blocks in the mapped file: <code>nn.linear</code> reads the blocks directly, taking rows (<code>table[ids]</code>) unpacks only those rows, and any other operation unpacks the whole tensor to float32 once. Asked for as another dtype, they are converted. <strong>(planned)</strong> Other block types (<code>Q4_1</code>, <code>Q5_1</code>, <code>Q2_K</code>, <code>Q3_K</code>, <code>Q5_K</code>, the <code>IQ</code> types).</p>
+<p><code>std.ai.text</code> reads a model's tokenizer from the same file: byte-pair encoding over bytes (GPT-2, Llama 3, Qwen 2, SmolLM 2) and SentencePiece (Llama 2). <code>tok.encode(text)</code> gives token ids, <code>tok.decode(ids)</code> the text again (<code>decode(encode(s)) == s</code>), and <code>tok.piece(id)</code> the bytes of one token for printing tokens as they are generated. Control tokens written in the text, such as <code>&lt;|im_end|&gt;</code>, become their own ids. <code>encode</code> does not add <code>tok.bos</code>; <code>tok.addBos</code> says whether the model expects it.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.io
+<span class="kw">import</span> std.ai.text.{<span class="ty">Message</span>, <span class="ty">Tokenizer</span>, chatml}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> g = io.gguf(<span class="str">&quot;qwen2.5-0.5b-instruct-q8_0.gguf&quot;</span>)?
+    <span class="kw">let</span> tok = <span class="ty">Tokenizer</span>.fromGguf(g)?
+    <span class="kw">let</span> prompt = chatml([<span class="ty">Message</span>(role=<span class="str">&quot;user&quot;</span>, content=<span class="str">&quot;Hi!&quot;</span>)])
+    <span class="kw">let</span> ids = tok.encode(prompt)                     <span class="com">// [151644, 872, 198, 13048, 0, 151645, 198, 151644, 77091, 198]</span>
+    <span class="kw">let</span> emb = g.tensor[<span class="ty">Float16</span>[?, <span class="num">896</span>]](<span class="str">&quot;token_embd.weight&quot;</span>)?
+    print(g.<span class="ty">int</span>(<span class="str">&quot;qwen2.block_count&quot;</span>), emb.shape)     <span class="com">// some(24) (151936, 896)</span>
+    ok(())
+}</code></pre>
+<p class="run"><a href="../../play/#code=aW1wb3J0IHN0ZC5haS4qCmltcG9ydCBzdGQuYWkuaW8KaW1wb3J0IHN0ZC5haS50ZXh0LntNZXNzYWdlLCBUb2tlbml6ZXIsIGNoYXRtbH0KCmZ1biBtYWluKCkgLT4gUmVzdWx0WygpLCBFcnJvcl0gewogICAgbGV0IGcgPSBpby5nZ3VmKCJxd2VuMi41LTAuNWItaW5zdHJ1Y3QtcThfMC5nZ3VmIik_CiAgICBsZXQgdG9rID0gVG9rZW5pemVyLmZyb21HZ3VmKGcpPwogICAgbGV0IHByb21wdCA9IGNoYXRtbChbTWVzc2FnZShyb2xlPSJ1c2VyIiwgY29udGVudD0iSGkhIildKQogICAgbGV0IGlkcyA9IHRvay5lbmNvZGUocHJvbXB0KSAgICAgICAgICAgICAgICAgICAgIC8vIFsxNTE2NDQsIDg3MiwgMTk4LCAxMzA0OCwgMCwgMTUxNjQ1LCAxOTgsIDE1MTY0NCwgNzcwOTEsIDE5OF0KICAgIGxldCBlbWIgPSBnLnRlbnNvcltGbG9hdDE2Wz8sIDg5Nl1dKCJ0b2tlbl9lbWJkLndlaWdodCIpPwogICAgcHJpbnQoZy5pbnQoInF3ZW4yLmJsb2NrX2NvdW50IiksIGVtYi5zaGFwZSkgICAgIC8vIHNvbWUoMjQpICgxNTE5MzYsIDg5NikKICAgIG9rKCgpKQp9">Run in the playground</a></p>
+<p>The tokens equal those of the models' own tokenizers (Hugging Face <code>tokenizers</code> and SentencePiece) on 1,000 lines of text in many scripts, with emoji, code, numbers, and runs of white space. Qwen's tokenizer applies Unicode NFC to the text first and suraes does not (llama.cpp does not either), so text in another normal form can get other ids.</p>
+<h3 id="language-models">Language models</h3>
+<p><code>std.ai.llm</code> runs a language model from a GGUF file on the CPU (typed answers, tools, and chats are <a href="#typed-output-tools-and-chats">below</a>). <code>Llm.load(path)</code> reads the weights and the tokenizer; <code>model.generate(prompt) { piece -&gt; … }</code> continues a text, <code>model.chat(messages) { … }</code> and <code>model.ask(question) { … }</code> first write the conversation with the ChatML template. Each piece of text is passed to the lambda as soon as it is complete (a piece never splits a character), and the whole answer is returned. Generation stops at the model's end tokens, after <code>maxTokens</code> tokens, or when the cache is full (<code>contextLength</code>, 4096 tokens by default).</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.llm.{<span class="ty">Llm</span>, <span class="ty">Sampler</span>}
+<span class="kw">import</span> std.io
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">var</span> model = <span class="ty">Llm</span>.load(<span class="str">&quot;qwen2.5-0.5b-instruct-q4_k_m.gguf&quot;</span>)?
+    model.ask(<span class="str">&quot;Why is the sky blue?&quot;</span>, maxTokens=<span class="num">200</span>) { piece -&gt;
+        io.write(piece)
+        io.flush()
+    }
+    print()
+    <span class="kw">let</span> greedy = <span class="ty">Sampler</span>(temperature=<span class="num">0.0</span>)    <span class="com">// always the most likely token</span>
+    print(model.ask(<span class="str">&quot;What is 17 * 23?&quot;</span>, sampler=greedy) { _ -&gt; })
+    ok(())
+}</code></pre>
+<p class="run"><a href="../../play/#code=aW1wb3J0IHN0ZC5haS5sbG0ue0xsbSwgU2FtcGxlcn0KaW1wb3J0IHN0ZC5pbwoKZnVuIG1haW4oKSAtPiBSZXN1bHRbKCksIEVycm9yXSB7CiAgICB2YXIgbW9kZWwgPSBMbG0ubG9hZCgicXdlbjIuNS0wLjViLWluc3RydWN0LXE0X2tfbS5nZ3VmIik_CiAgICBtb2RlbC5hc2soIldoeSBpcyB0aGUgc2t5IGJsdWU_IiwgbWF4VG9rZW5zPTIwMCkgeyBwaWVjZSAtPgogICAgICAgIGlvLndyaXRlKHBpZWNlKQogICAgICAgIGlvLmZsdXNoKCkKICAgIH0KICAgIHByaW50KCkKICAgIGxldCBncmVlZHkgPSBTYW1wbGVyKHRlbXBlcmF0dXJlPTAuMCkgICAgLy8gYWx3YXlzIHRoZSBtb3N0IGxpa2VseSB0b2tlbgogICAgcHJpbnQobW9kZWwuYXNrKCJXaGF0IGlzIDE3ICogMjM_Iiwgc2FtcGxlcj1ncmVlZHkpIHsgXyAtPiB9KQogICAgb2soKCkpCn0">Run in the playground</a></p>
+<p>A <code>Sampler</code> chooses each token like llama.cpp: the repetition penalty (<code>repetitionPenalty</code>, over the last <code>repeatWindow</code> tokens), then <code>topK</code>, the <code>temperature</code>, and <code>topP</code>; <code>seed</code> makes the choices repeatable. The defaults are those of llama.cpp (<code>temperature</code> 0.8, <code>topK</code> 40, <code>topP</code> 0.95, no penalty).</p>
+<p>The architectures are <code>llama</code> (Llama 2 and 3, SmolLM 2, TinyLlama) and <code>qwen2</code> (Qwen 2 and 2.5); another one is an error that names it. The weights stay in the mapped file, in its format (float32, float16, bfloat16, or one of the block types above), so a model takes about the size of its file: Qwen2.5-0.5B-Instruct as <code>Q4_K_M</code> about 500 MB.</p>
+<p>With greedy sampling, the tokens for 20 prompts were the same as llama.cpp's on the same float32 files (Qwen2.5-0.5B-Instruct and SmolLM2-360M-Instruct), and the logits of the first step differed by at most 8e-5. Quantized files compute as llama.cpp does when generating (each input row quantized to 8 bits, integer sums per block), but the sums are added in another order, and that small difference grows through the layers: on the <code>Q8_0</code> and <code>Q4_K_M</code> files, between 12 and 15 of the 20 answers are the same as llama.cpp's, about as many as llama.cpp's own answers with and without flash attention (11 to 15). On arm64 the dot products, the input quantization, block decoding, <code>swiglu</code>, and the attention run hand-written vector code (<code>sdot</code>). A prompt (8 rows or more) runs on the matrix unit of chips that have one (SME, Apple M4 and later): each group of 32 weight rows is decoded to float32 and multiplied by the whole prompt with float32 outer products, so the prompt is computed in float32 rather than from 8-bit inputs. On the four performance cores of an Apple M5, Qwen2.5-0.5B-Instruct <code>Q4_K_M</code> reads a 64-token prompt at about 930 tokens per second (llama.cpp with Accelerate: about 740) and generates about 175 tokens per second (llama.cpp: about 165); the <code>Q8_0</code> files of Qwen2.5-0.5B-Instruct and SmolLM2-360M-Instruct generate about 151 and 200 tokens per second (llama.cpp: about 149 and 195). Generation reads every weight once per token, so its speed is bounded by the memory bandwidth of the cores; while one thread works between two linears, the others read the next weights into the cache. <strong>(planned)</strong> <code>for piece in model.generate(…)</code> once user types can be iterated; templates other than ChatML.</p>
+<p>The model is made of the layers in <code>std.ai.llm</code>, ordinary structs of tensors with <code>dim</code> generics: <code>Embedding[V, D]</code>, <code>RmsNorm[D]</code>, <code>LayerNorm[D]</code>, <code>Attention[D]</code> (rotary positions, grouped queries, and a key-value cache passed as <code>inout</code> tensors), <code>FeedForward[D, F]</code> (SwiGLU), and <code>Block[D]</code>. They call the kernels of <code>std.ai.nn</code>, which read float32 data (and the weights' blocks) in place and split their work over the threads:</p>
+<table>
+<thead>
+<tr><th>Kernel</th><th>Computes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>nn.linear(x, w)</code></td><td><code>x @ w.T</code> for a weight stored as <code>[outputs, inputs]</code>, without transposing it</td></tr>
+<tr><td><code>nn.linears(x, [w1, w2, …])</code></td><td>the <code>nn.linear</code> of each weight, as a list of tensors, in one pass over the threads (the queries, keys, and values of a layer at once)</td></tr>
+<tr><td><code>nn.rmsNorm(x, weight, eps=1e-6)</code></td><td>each row divided by its root mean square, times <code>weight</code></td></tr>
+<tr><td><code>nn.layerNorm(x, weight, bias, eps=1e-5)</code></td><td>each row minus its mean, divided by its standard deviation, times <code>weight</code>, plus <code>bias</code></td></tr>
+<tr><td><code>nn.rope(x, start=0, theta=10000.0, halves=false)</code></td><td>rotary positions for <code>x: [T, H, D]</code> at positions <code>start..&lt;start + T</code>; pairs are adjacent values, or the two halves of a head</td></tr>
+<tr><td><code>nn.attention(q, k, v, start=0)</code></td><td>causal attention of <code>q: [T, H, D]</code> over <code>k, v: [S, G, D]</code> (<code>H</code> a multiple of <code>G</code>), scaled by <code>1 / sqrt(D)</code></td></tr>
+<tr><td><code>nn.silu(x)</code></td><td><code>x * sigmoid(x)</code></td></tr>
+<tr><td><code>nn.swiglu(gate, up)</code></td><td><code>silu(gate) * up</code>, in one pass</td></tr>
+</tbody>
+</table>
+<p>Two kernels written inside each other run as one: <code>nn.swiglu(nn.linear(x, a), nn.linear(x, b))</code> (with <code>x</code> a variable) makes the same outputs of both linears and their <code>swiglu</code> on each thread, and <code>nn.linear(nn.swiglu(gate, up), w)</code> gives the <code>swiglu</code> to the linear without a tensor of its own. The results are the same as one kernel at a time.</p>
+<p>The kernels cannot be differentiated yet: inside <code>grad</code> they panic. Writing a row of a tensor that nothing else holds (<code>cache[i] = row</code>) changes it in place, so filling the cache costs one row per token.</p>
+<h3 id="typed-output-tools-and-chats">Typed output, tools, and chats</h3>
+<p>A program around a model needs values, not text. <code>model.askAs[T](question)</code> returns a <code>T</code> (any <code>Json</code> type): the question is asked after a system message with <code>json.schema[T]()</code>, and each token is chosen only among those that keep the text valid JSON for <code>T</code>, so the answer always decodes. Generation stops when the value is whole; the only errors left are a value that does not end within <code>maxTokens</code> or the cache. <code>generateAs[T](prompt)</code> does the same after a raw prompt, and <code>generateJson(prompt, schema) { piece -&gt; … }</code> for a schema given as text. The JSON is compact (one space at most after <code>:</code> and <code>,</code>), with all of an object's properties in order; numbers have at most 18 digits before the point, 17 after it, and 2 in the exponent, so they always end.</p>
+<pre class="code"><code class="language-suraes"><span class="attr">@derive</span>(<span class="ty">Json</span>)
+<span class="kw">struct</span> <span class="ty">Plan</span> {
+    <span class="com">/// The city to visit.</span>
+    city: <span class="ty">String</span>
+    umbrella: <span class="ty">Bool</span>
+    ideas: [<span class="ty">String</span>]
+}
+
+<span class="kw">let</span> plan = model.askAs[<span class="ty">Plan</span>](<span class="str">&quot;Plan a rainy afternoon in London.&quot;</span>)?
+print(plan.city, plan.umbrella)</code></pre>
+<p><code>@tool</code> on a function makes a tool the model can call: for <code>fun weather(city: String) -&gt; String</code> the compiler adds <code>weatherTool()</code>, a <code>Tool</code> with the function's name, its <code>///</code> comment as the description, and the JSON Schema of its parameters with their <code>@param</code> lines. The parameters and the result go through JSON, so their types must be <code>Json</code>; a function that returns <code>Result</code> passes its error on. A <code>Chat</code> keeps a conversation in the model's cache, so each turn reads only its new tokens, and runs the tools: when the model starts a call (<code>&lt;tool_call&gt;</code>, as Qwen 2.5 writes it), the call is generated as JSON that fits one of the tools, the function runs, and its result goes back to the model before it answers.</p>
+<pre class="code"><code class="language-suraes"><span class="com">/// Returns the current weather in a city.</span>
+<span class="com">/// @param city the city's name in English.</span>
+<span class="attr">@tool</span>
+<span class="kw">fun</span> <span class="fn">weather</span>(city: <span class="ty">String</span>) -&gt; <span class="ty">String</span> = <span class="kw">if</span> city == <span class="str">&quot;Paris&quot;</span> { <span class="str">&quot;sunny, 21 °C&quot;</span> } <span class="kw">else</span> { <span class="str">&quot;rain&quot;</span> }
+
+<span class="kw">var</span> chat = <span class="ty">Chat</span>(model=model, tools=[weatherTool()])
+chat.send(<span class="str">&quot;What's the weather in Paris?&quot;</span>) { piece -&gt; io.write(piece) }?</code></pre>
+<p><code>chat.messages</code> holds the conversation, the calls and the tools' results included. Pieces of text can go to another task through a <code>Channel</code> (<code>spawn { model.ask(q) { p -&gt; ch.send(p) }; ch.close() }</code>), and <code>model.stop = some(flag)</code> with an <code>Atomic[Bool]</code> lets any task stop the generation that runs after its current token. <code>examples/23-agent.sur</code> is a complete program.</p>
+<h2 id="77-the-python-bridge">7.7 The Python bridge</h2>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> py <span class="str">&quot;numpy&quot;</span> <span class="kw">as</span> np
+<span class="kw">import</span> py <span class="str">&quot;transformers&quot;</span> <span class="kw">as</span> hf
+
+<span class="kw">let</span> arr = np.linspace(<span class="num">0</span>, <span class="num">1</span>, <span class="num">5</span>)                 <span class="com">// py.Object</span>
+<span class="kw">let</span> t = arr.to[<span class="ty">Float64</span>[?]]()?                  <span class="com">// Result: conversion to a suraes tensor</span>
+<span class="kw">let</span> clf = hf.pipeline(<span class="str">&quot;sentiment-analysis&quot;</span>)
+<span class="kw">let</span> label = clf(<span class="str">&quot;suraes is great!&quot;</span>)[<span class="num">0</span>][<span class="str">&quot;label&quot;</span>].to[<span class="ty">String</span>]()?</code></pre>
+<h3 id="rules">Rules</h3>
+<ol>
+<li>
+<p><strong><code>py.Object</code> is dynamic.</strong> Attribute access, calls, indexing, and operators on a <code>py.Object</code> yield another <code>py.Object</code>, without compile-time type checking.</p>
+</li>
+<li>
+<p><strong>Errors are deferred until conversion.</strong> If a Python operation raises an exception, the result is a <code>py.Object</code> carrying that error (like NaN, the error &quot;propagates&quot; to subsequent operations). The error surfaces as a <code>Result</code> only when:</p>
+<ul>
+<li>converting with <code>.to[T]()</code>;</li>
+<li>calling <code>.check()</code> (for calls whose result is unused, for example <code>model.train().check()?</code>);</li>
+<li>the value is printed (which prints the Python traceback).</li>
+</ul>
+<p>The <code>py_unchecked</code> lint requires <code>.check()</code> on Python calls whose result is discarded.</p>
+</li>
+<li>
+<p><strong>suraes → Python is automatic.</strong> <code>Int</code>, <code>Double</code>, <code>String</code>, <code>Bool</code>, lists, maps, tuples, <code>nil</code>, and tensors are converted automatically when passed as arguments.</p>
+</li>
+<li>
+<p><strong>Python → suraes is explicit</strong> through <code>.to[T]()</code>, because this is where types can be wrong.</p>
+</li>
+<li>
+<p><strong>Zero-copy tensors.</strong> NumPy arrays and torch tensors ↔ suraes tensors use the <strong>DLPack</strong> protocol / buffer protocol. Data is copied only if the dtype or device differs.</p>
+</li>
+<li>
+<p><strong>The GIL.</strong> All Python calls run under the CPython GIL (or without the GIL when a free-threaded CPython is available). <code>py.Object</code> is <strong>not <code>Sendable</code></strong>, so it cannot be moved to another task. Convert it to a suraes type first.</p>
+</li>
+<li>
+<p><strong>The Python runtime is loaded only when used.</strong> A program without <code>import py</code> does not depend on Python at all.</p>
+</li>
+<li>
+<p>The Python environment is configured in the <code>[python]</code> section of <code>suraes.toml</code> (see <a href="06-modules-tooling.html">06</a>).</p>
+</li>
+</ol>
+<p><strong>Strategy:</strong> use Python for the <strong>ecosystem</strong> (pretrained models, tokenizers, datasets). Use suraes for <strong>your own code</strong> (training loops, preprocessing, production inference). This way the slow and error-prone parts move to suraes, little by little.</p>
+<h2 id="78-custom-gpu-kernels-planned-after-01">7.8 Custom GPU kernels (planned after 0.1)</h2>
+<pre class="code"><code class="language-suraes"><span class="attr">@kernel</span>
+<span class="kw">fun</span> <span class="fn">saxpy</span>[<span class="ty">N</span>: dim](a: <span class="ty">Float</span>, x: <span class="ty">Float</span>[<span class="ty">N</span>], <span class="kw">inout</span> y: <span class="ty">Float</span>[<span class="ty">N</span>]) {
+    <span class="kw">let</span> i = kernel.globalId(<span class="num">0</span>)
+    <span class="kw">if</span> i &lt; <span class="ty">N</span> { y[i] = a * x[i] + y[i] }
+}</code></pre>
+<p>This will be compiled through MLIR to PTX/Metal/SPIR-V. GPU kernels are planned after 0.1, because most users are well served by the built-in tensor operations.</p>
+<h2 id="79-risks-and-open-questions">7.9 Risks and open questions</h2>
+<table>
+<thead>
+<tr><th>Risk</th><th>Mitigation</th></tr>
+</thead>
+<tbody>
+<tr><td>Shape types may feel &quot;fussy&quot; for quick exploration</td><td><code>?</code> can always be used. Shape types are optional, but worthwhile</td></tr>
+<tr><td>Inferring dimension expressions (<code>H * W</code>) can be complex</td><td>Restrict to <code>* + -</code> with constants/dimensions. Anything else → <code>?</code></td></tr>
+<tr><td>Compiler-level autodiff is expensive to build</td><td>Start with a runtime tape (§7.5)</td></tr>
+<tr><td>GPU performance must compete with mature PyTorch</td><td>Early phases: delegate to existing libraries (cuBLAS, cuDNN, MPS)</td></tr>
+<tr><td>The Python bridge brings version/venv problems</td><td><code>[python]</code> in <code>suraes.toml</code> + <code>suraes</code> manages the venv</td></tr>
+</tbody>
+</table>
+<nav class="pager">
+<a class="prev" href="06-modules-tooling.html">← 06 – Modules, tooling, C interop</a>
+<a class="next" href="08-stdlib.html">08 – Standard library →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#71-tensor-types">7.1 Tensor types</a></li>
+<li class="h3"><a href="#generic-dimensions">Generic dimensions</a></li>
+<li class="h3"><a href="#the-dynamic-dimension-">The dynamic dimension ?</a></li>
+<li class="h2"><a href="#72-shape-rules-checked-at-compile-time">7.2 Shape rules (checked at compile time)</a></li>
+<li class="h2"><a href="#73-creating-tensors">7.3 Creating tensors</a></li>
+<li class="h2"><a href="#74-devices">7.4 Devices</a></li>
+<li class="h2"><a href="#75-autodiff">7.5 Autodiff</a></li>
+<li class="h2"><a href="#76-the-stdai-library">7.6 The std.ai library</a></li>
+<li class="h3"><a href="#model-files-and-tokenizers">Model files and tokenizers</a></li>
+<li class="h3"><a href="#language-models">Language models</a></li>
+<li class="h3"><a href="#typed-output-tools-and-chats">Typed output, tools, and chats</a></li>
+<li class="h2"><a href="#77-the-python-bridge">7.7 The Python bridge</a></li>
+<li class="h3"><a href="#rules">Rules</a></li>
+<li class="h2"><a href="#78-custom-gpu-kernels-planned-after-01">7.8 Custom GPU kernels (planned after 0.1)</a></li>
+<li class="h2"><a href="#79-risks-and-open-questions">7.9 Risks and open questions</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../../install.html">Install</a>
+<a href="../../learn/">Learn</a>
+<a href="../../docs/reference/">Reference</a>
+<a href="../../play/">Playground</a>
+<a href="../../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.io - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a class="current" href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.io</code></h1>
+<div class="doc">
+<p>Standard input and output.</p>
+<p>Output from <code>print</code> and <a href="std.io.html#fn.write"><code>std.io.write</code></a> is buffered; the buffer is flushed when the
+program ends, before reading from stdin, and by <a href="std.io.html#fn.flush"><code>std.io.flush</code></a>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.io
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    io.write(<span class="str">&quot;name? &quot;</span>)
+    io.flush()
+    <span class="kw">let</span> name = io.readLine() ?? <span class="str">&quot;&quot;</span>
+    print(<span class="str">&quot;hello, {name}&quot;</span>)
+}</code></pre>
+</div>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.read_line"><code>read_line</code></a></td><td>Reads one line from stdin.</td></tr>
+<tr><td><a href="#fn.read"><code>read</code></a></td><td>Reads exactly <code>n</code> bytes from stdin.</td></tr>
+<tr><td><a href="#fn.write"><code>write</code></a></td><td>Writes <code>s</code> to stdout, like <code>print</code> without the newline.</td></tr>
+<tr><td><a href="#fn.flush"><code>flush</code></a></td><td>Flushes buffered output to stdout, for example after a prompt written with <a href="std.io.html#fn.write"><code>std.io.write</code></a>.</td></tr>
+</table>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.read_line">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">read_line</span>() -&gt; <span class="ty">String</span>?</code><a class="anchor" href="#fn.read_line" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reads one line from stdin.</p>
+<p>The line is returned without its <code>\n</code>; a <code>\r</code> before it is kept. A last line
+without <code>\n</code> is returned as well.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the line, or <code>none</code> at the end of input or if the line is not valid UTF-8.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.read">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">read</span>(n: <span class="ty">Int</span>) -&gt; <span class="ty">String</span>?</code><a class="anchor" href="#fn.read" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reads exactly <code>n</code> bytes from stdin.</p>
+<p>The bytes are consumed even if the read fails.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the text, or <code>none</code> if <code>n</code> is negative, the input ends before <code>n</code> bytes, or the bytes are not valid UTF-8 (for example when <code>n</code> ends in the middle of a character).</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.write">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">write</span>(s: <span class="ty">String</span>)</code><a class="anchor" href="#fn.write" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes <code>s</code> to stdout, like <code>print</code> without the newline.</p>
+</div>
+</section>
+<section class="item" id="fn.flush">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">flush</span>()</code><a class="anchor" href="#fn.flush" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Flushes buffered output to stdout, for example after a prompt written with
+<a href="std.io.html#fn.write"><code>std.io.write</code></a>.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

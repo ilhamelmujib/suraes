@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Generics and protocols - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a class="current" href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="8-generics-and-protocols">8. Generics and protocols</h1>
+<p>Good code avoids repeating itself. A function that finds the largest element of a list
+shouldn't have to be written once for <code>Int</code>, once for <code>Double</code>, and once for <code>String</code>. This
+chapter covers the two tools suraes gives you for that: <em>generics</em>, which let code work
+for many types, and <em>protocols</em>, which describe what those types must be able to do.</p>
+<p>Protocols play the role of Rust's traits or Go's interfaces; generics are specialized at
+compile time. Coming from Python, think of protocols as abstract base classes
+that the compiler checks. Coming from Go or Java, think of them as interfaces.</p>
+<h2 id="generic-functions">Generic functions</h2>
+<p>A generic function has <em>type parameters</em> in square brackets after its name:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">firstOr</span>[<span class="ty">T</span>](items: [<span class="ty">T</span>], fallback: <span class="ty">T</span>) -&gt; <span class="ty">T</span> = items.first ?? fallback
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(firstOr([<span class="num">3</span>, <span class="num">1</span>, <span class="num">2</span>], <span class="num">0</span>))
+    print(firstOr([], <span class="str">&quot;empty&quot;</span>))
+    print(firstOr([[<span class="num">1</span>, <span class="num">2</span>], [<span class="num">3</span>]], []))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGZpcnN0T3JbVF0oaXRlbXM6IFtUXSwgZmFsbGJhY2s6IFQpIC0-IFQgPSBpdGVtcy5maXJzdCA_PyBmYWxsYmFjawoKZnVuIG1haW4oKSB7CiAgICBwcmludChmaXJzdE9yKFszLCAxLCAyXSwgMCkpCiAgICBwcmludChmaXJzdE9yKFtdLCAiZW1wdHkiKSkKICAgIHByaW50KGZpcnN0T3IoW1sxLCAyXSwgWzNdXSwgW10pKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">3
+empty
+[1, 2]</code></pre>
+<p><code>T</code> stands for &quot;any type&quot;. The compiler works out <code>T</code> from the arguments at each call:
+<code>Int</code> in the first call, <code>String</code> in the second, <code>[Int]</code> in the third. You don't write
+it at the call site.</p>
+<p>Generics in suraes are <em>monomorphized</em>, as in Rust and C++: each combination of types
+gets its own compiled copy of the function. Generic code is therefore exactly as fast as
+code written by hand for one type. (Java and Go take a different approach, sharing one
+copy and paying for it with boxing or dictionaries at run time.)</p>
+<h2 id="generic-types">Generic types</h2>
+<p>Structs and enums can have type parameters too. Here is a small stack that works for any
+element type:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Stack</span>[<span class="ty">T</span>] {
+    items: [<span class="ty">T</span>] = []
+
+    <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">push</span>(<span class="kw">take</span> x: <span class="ty">T</span>) {
+        items.append(x)
+    }
+
+    <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">pop</span>() -&gt; <span class="ty">T</span>? = items.removeLast()
+
+    <span class="kw">var</span> count: <span class="ty">Int</span> { items.count }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> s = <span class="ty">Stack</span>[<span class="ty">Int</span>]()
+    s.push(<span class="num">1</span>)
+    s.push(<span class="num">2</span>)
+    print(<span class="str">&quot;pop = {s.pop() ?? -1}, left = {s.count}&quot;</span>)
+
+    <span class="kw">var</span> words = <span class="ty">Stack</span>[<span class="ty">String</span>]()
+    words.push(<span class="str">&quot;hello&quot;</span>)
+    print(words.items)
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFN0YWNrW1RdIHsKICAgIGl0ZW1zOiBbVF0gPSBbXQoKICAgIG11dGF0aW5nIGZ1biBwdXNoKHRha2UgeDogVCkgewogICAgICAgIGl0ZW1zLmFwcGVuZCh4KQogICAgfQoKICAgIG11dGF0aW5nIGZ1biBwb3AoKSAtPiBUPyA9IGl0ZW1zLnJlbW92ZUxhc3QoKQoKICAgIHZhciBjb3VudDogSW50IHsgaXRlbXMuY291bnQgfQp9CgpmdW4gbWFpbigpIHsKICAgIHZhciBzID0gU3RhY2tbSW50XSgpCiAgICBzLnB1c2goMSkKICAgIHMucHVzaCgyKQogICAgcHJpbnQoInBvcCA9IHtzLnBvcCgpID8_IC0xfSwgbGVmdCA9IHtzLmNvdW50fSIpCgogICAgdmFyIHdvcmRzID0gU3RhY2tbU3RyaW5nXSgpCiAgICB3b3Jkcy5wdXNoKCJoZWxsbyIpCiAgICBwcmludCh3b3Jkcy5pdGVtcykKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">pop = 2, left = 1
+[&quot;hello&quot;]</code></pre>
+<p><code>Stack[Int]()</code> creates an empty stack and fixes <code>T = Int</code>. When the element type can be
+inferred from the arguments, you can leave it out, as with this pair:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Pair</span>[<span class="ty">A</span>, <span class="ty">B</span>] {
+    first: <span class="ty">A</span>
+    second: <span class="ty">B</span>
+
+    <span class="kw">fun</span> <span class="fn">swap</span>() -&gt; <span class="ty">Pair</span>[<span class="ty">B</span>, <span class="ty">A</span>] = <span class="ty">Pair</span>(second, first)
+}
+
+<span class="kw">enum</span> <span class="ty">Tree</span>[<span class="ty">T</span>] {
+    leaf
+    node(left: <span class="ty">Tree</span>[<span class="ty">T</span>], value: <span class="ty">T</span>, right: <span class="ty">Tree</span>[<span class="ty">T</span>])
+}
+
+<span class="kw">fun</span> <span class="fn">size</span>[<span class="ty">T</span>](t: <span class="ty">Tree</span>[<span class="ty">T</span>]) -&gt; <span class="ty">Int</span> = <span class="kw">when</span> t {
+    .leaf -&gt; <span class="num">0</span>
+    .node(l, _, r) -&gt; size(l) + <span class="num">1</span> + size(r)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> p = <span class="ty">Pair</span>(<span class="str">&quot;one&quot;</span>, <span class="num">1</span>)
+    print(p.swap())
+
+    <span class="kw">let</span> t: <span class="ty">Tree</span>[<span class="ty">String</span>] = .node(.leaf, <span class="str">&quot;root&quot;</span>, .node(.leaf, <span class="str">&quot;child&quot;</span>, .leaf))
+    print(size(t))
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFBhaXJbQSwgQl0gewogICAgZmlyc3Q6IEEKICAgIHNlY29uZDogQgoKICAgIGZ1biBzd2FwKCkgLT4gUGFpcltCLCBBXSA9IFBhaXIoc2Vjb25kLCBmaXJzdCkKfQoKZW51bSBUcmVlW1RdIHsKICAgIGxlYWYKICAgIG5vZGUobGVmdDogVHJlZVtUXSwgdmFsdWU6IFQsIHJpZ2h0OiBUcmVlW1RdKQp9CgpmdW4gc2l6ZVtUXSh0OiBUcmVlW1RdKSAtPiBJbnQgPSB3aGVuIHQgewogICAgLmxlYWYgLT4gMAogICAgLm5vZGUobCwgXywgcikgLT4gc2l6ZShsKSArIDEgKyBzaXplKHIpCn0KCmZ1biBtYWluKCkgewogICAgbGV0IHAgPSBQYWlyKCJvbmUiLCAxKQogICAgcHJpbnQocC5zd2FwKCkpCgogICAgbGV0IHQ6IFRyZWVbU3RyaW5nXSA9IC5ub2RlKC5sZWFmLCAicm9vdCIsIC5ub2RlKC5sZWFmLCAiY2hpbGQiLCAubGVhZikpCiAgICBwcmludChzaXplKHQpKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Pair(first: 1, second: &quot;one&quot;)
+2</code></pre>
+<p>You have been using generic types since chapter 5: <code>[T]</code> is short for <code>List[T]</code>,
+<code>[K: V]</code> for <code>Map[K, V]</code>, and <code>T?</code> for <code>Option[T]</code>.</p>
+<h2 id="protocols">Protocols</h2>
+<p>A generic function can only do with <code>T</code> what works for <em>every</em> type. Try to compare two
+values of an unknown type:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">largest</span>[<span class="ty">T</span>](items: [<span class="ty">T</span>]) -&gt; <span class="ty">T</span>? {
+    <span class="kw">var</span> best = items.first?
+    <span class="kw">for</span> x <span class="kw">in</span> items {
+        <span class="kw">if</span> x &gt; best {
+            best = x
+        }
+    }
+    best
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(largest([<span class="num">1</span>, <span class="num">2</span>]))
+}</code></pre>
+<pre class="code"><code class="language-text">error: values of type `T` cannot be ordered with `&gt;`
+ --&gt; largest.sur:4:14
+  |
+4 |         if x &gt; best {
+  |              ^
+  = that type needs protocol `Comparable` (for example `@derive(Comparable)` or a `[T: Comparable]` bound)</code></pre>
+<p>The compiler is right: not every type can be ordered. A <em>protocol</em> names a capability, and
+a <em>protocol bound</em> (<code>[T: Comparable]</code>) restricts <code>T</code> to types that have it. With the bound, the
+function compiles:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">largest</span>[<span class="ty">T</span>: <span class="ty">Comparable</span>](items: [<span class="ty">T</span>]) -&gt; <span class="ty">T</span>? {
+    <span class="kw">var</span> best = items.first?
+    <span class="kw">for</span> x <span class="kw">in</span> items {
+        <span class="kw">if</span> x &gt; best {
+            best = x
+        }
+    }
+    best
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(largest([<span class="num">3</span>, <span class="num">9</span>, <span class="num">2</span>]) ?? <span class="num">0</span>)
+    print(largest([<span class="str">&quot;apple&quot;</span>, <span class="str">&quot;zebra&quot;</span>, <span class="str">&quot;mango&quot;</span>]) ?? <span class="str">&quot;&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGxhcmdlc3RbVDogQ29tcGFyYWJsZV0oaXRlbXM6IFtUXSkgLT4gVD8gewogICAgdmFyIGJlc3QgPSBpdGVtcy5maXJzdD8KICAgIGZvciB4IGluIGl0ZW1zIHsKICAgICAgICBpZiB4ID4gYmVzdCB7CiAgICAgICAgICAgIGJlc3QgPSB4CiAgICAgICAgfQogICAgfQogICAgYmVzdAp9CgpmdW4gbWFpbigpIHsKICAgIHByaW50KGxhcmdlc3QoWzMsIDksIDJdKSA_PyAwKQogICAgcHJpbnQobGFyZ2VzdChbImFwcGxlIiwgInplYnJhIiwgIm1hbmdvIl0pID8_ICIiKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">9
+zebra</code></pre>
+<p>Unlike C++ templates, the body of a generic function is checked once, against its
+bounds, not separately at every call. Errors point at your code, not deep inside a
+library.</p>
+<h3 id="defining-a-protocol">Defining a protocol</h3>
+<p>A protocol lists methods. A type that implements the protocol must provide them. A method can
+also have a default implementation, which implementing types get for free:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">protocol</span> <span class="ty">Shape</span> {
+    <span class="kw">fun</span> <span class="fn">area</span>() -&gt; <span class="ty">Double</span>
+    <span class="kw">fun</span> <span class="fn">name</span>() -&gt; <span class="ty">String</span> = <span class="str">&quot;shape&quot;</span>
+}
+
+<span class="kw">struct</span> <span class="ty">Circle</span>: <span class="ty">Shape</span> {
+    r: <span class="ty">Double</span>
+
+    <span class="kw">fun</span> <span class="fn">area</span>() -&gt; <span class="ty">Double</span> = <span class="num">3.14159</span> * r * r
+    <span class="kw">fun</span> <span class="fn">name</span>() -&gt; <span class="ty">String</span> = <span class="str">&quot;circle&quot;</span>
+}
+
+<span class="kw">struct</span> <span class="ty">Square</span>: <span class="ty">Shape</span> {
+    side: <span class="ty">Double</span>
+
+    <span class="kw">fun</span> <span class="fn">area</span>() -&gt; <span class="ty">Double</span> = side * side
+}
+
+<span class="kw">fun</span> <span class="fn">describe</span>[<span class="ty">T</span>: <span class="ty">Shape</span>](s: <span class="ty">T</span>) -&gt; <span class="ty">String</span> = <span class="str">&quot;{s.name()} with area {s.area():.2}&quot;</span>
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(describe(<span class="ty">Circle</span>(<span class="num">1.0</span>)))
+    print(describe(<span class="ty">Square</span>(<span class="num">2.0</span>)))
+}</code></pre>
+<p class="run"><a href="../play/#code=cHJvdG9jb2wgU2hhcGUgewogICAgZnVuIGFyZWEoKSAtPiBEb3VibGUKICAgIGZ1biBuYW1lKCkgLT4gU3RyaW5nID0gInNoYXBlIgp9CgpzdHJ1Y3QgQ2lyY2xlOiBTaGFwZSB7CiAgICByOiBEb3VibGUKCiAgICBmdW4gYXJlYSgpIC0-IERvdWJsZSA9IDMuMTQxNTkgKiByICogcgogICAgZnVuIG5hbWUoKSAtPiBTdHJpbmcgPSAiY2lyY2xlIgp9CgpzdHJ1Y3QgU3F1YXJlOiBTaGFwZSB7CiAgICBzaWRlOiBEb3VibGUKCiAgICBmdW4gYXJlYSgpIC0-IERvdWJsZSA9IHNpZGUgKiBzaWRlCn0KCmZ1biBkZXNjcmliZVtUOiBTaGFwZV0oczogVCkgLT4gU3RyaW5nID0gIntzLm5hbWUoKX0gd2l0aCBhcmVhIHtzLmFyZWEoKTouMn0iCgpmdW4gbWFpbigpIHsKICAgIHByaW50KGRlc2NyaWJlKENpcmNsZSgxLjApKSkKICAgIHByaW50KGRlc2NyaWJlKFNxdWFyZSgyLjApKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">circle with area 3.14
+shape with area 4.00</code></pre>
+<p><code>struct Circle: Shape</code> says that <code>Circle</code> implements <code>Shape</code>, and its methods are written
+in the struct's body as usual. <code>Square</code> doesn't define <code>name</code>, so it uses the default.</p>
+<p>The compiler checks both sides. A type that claims a protocol must have every required
+method:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">protocol</span> <span class="ty">Shape</span> {
+    <span class="kw">fun</span> <span class="fn">area</span>() -&gt; <span class="ty">Double</span>
+}
+
+<span class="kw">struct</span> <span class="ty">Square</span>: <span class="ty">Shape</span> {
+    side: <span class="ty">Double</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(<span class="ty">Square</span>(<span class="num">2.0</span>).side)
+}</code></pre>
+<pre class="code"><code class="language-text">error: `Square` implements protocol `Shape` but does not have method `area` yet
+ --&gt; shapes.sur:5:1
+  |
+5 | struct Square: Shape {
+  | ^
+  = add `fun area(…)` to `Square` or to `extension Square: Shape`</code></pre>
+<p>And a caller must pass a type that implements it. <code>describe(&quot;not a shape&quot;)</code> gives:</p>
+<pre class="code"><code class="language-text">error: type `String` does not implement protocol `Shape`, required by `describe`</code></pre>
+<p>This is <em>nominal</em> typing, as in Rust and Java: a type implements a protocol because it
+says so, not just because it happens to have a method called <code>area</code>. (Go's interfaces
+and Python's protocols are structural; there, having the method is enough.)</p>
+<h3 id="several-bounds-and-where">Several bounds and <code>where</code></h3>
+<p>A type parameter can need more than one protocol. Join them with <code>+</code>. When the list of
+bounds gets long, move it to a <code>where</code> clause after the return type:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">countUnique</span>[<span class="ty">T</span>: <span class="ty">Equatable</span> + <span class="ty">Hashable</span>](xs: [<span class="ty">T</span>]) -&gt; <span class="ty">Int</span> {
+    <span class="kw">var</span> seen: <span class="ty">Set</span>[<span class="ty">T</span>] = <span class="ty">Set</span>()
+    <span class="kw">for</span> x <span class="kw">in</span> xs {
+        seen.insert(x)
+    }
+    seen.count
+}
+
+<span class="kw">fun</span> <span class="fn">larger</span>[<span class="ty">T</span>](a: <span class="ty">T</span>, b: <span class="ty">T</span>) -&gt; <span class="ty">T</span> <span class="kw">where</span> <span class="ty">T</span>: <span class="ty">Comparable</span> {
+    <span class="kw">if</span> a &gt; b { a } <span class="kw">else</span> { b }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(countUnique([<span class="num">1</span>, <span class="num">2</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">3</span>, <span class="num">3</span>]))
+    print(countUnique([<span class="str">&quot;a&quot;</span>, <span class="str">&quot;b&quot;</span>, <span class="str">&quot;a&quot;</span>]))
+    print(larger(<span class="num">3</span>, <span class="num">8</span>), larger(<span class="str">&quot;pear&quot;</span>, <span class="str">&quot;apple&quot;</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGNvdW50VW5pcXVlW1Q6IEVxdWF0YWJsZSArIEhhc2hhYmxlXSh4czogW1RdKSAtPiBJbnQgewogICAgdmFyIHNlZW46IFNldFtUXSA9IFNldCgpCiAgICBmb3IgeCBpbiB4cyB7CiAgICAgICAgc2Vlbi5pbnNlcnQoeCkKICAgIH0KICAgIHNlZW4uY291bnQKfQoKZnVuIGxhcmdlcltUXShhOiBULCBiOiBUKSAtPiBUIHdoZXJlIFQ6IENvbXBhcmFibGUgewogICAgaWYgYSA-IGIgeyBhIH0gZWxzZSB7IGIgfQp9CgpmdW4gbWFpbigpIHsKICAgIHByaW50KGNvdW50VW5pcXVlKFsxLCAyLCAyLCAzLCAzLCAzXSkpCiAgICBwcmludChjb3VudFVuaXF1ZShbImEiLCAiYiIsICJhIl0pKQogICAgcHJpbnQobGFyZ2VyKDMsIDgpLCBsYXJnZXIoInBlYXIiLCAiYXBwbGUiKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">3
+2
+8 pear</code></pre>
+<h2 id="extension-adding-to-existing-types"><code>extension</code>: adding to existing types</h2>
+<p><code>extension</code> adds methods to a type after its declaration, possibly in another part of the
+file. With a protocol name, it implements that protocol. This keeps a type's core definition
+short, and lets you implement your own protocols for types you didn't write:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">protocol</span> <span class="ty">Describe</span> {
+    <span class="kw">fun</span> <span class="fn">describe</span>() -&gt; <span class="ty">String</span>
+    <span class="kw">fun</span> <span class="fn">shout</span>() -&gt; <span class="ty">String</span> = describe().uppercased()
+}
+
+<span class="kw">struct</span> <span class="ty">Robot</span> {
+    model: <span class="ty">Int</span>
+}
+
+<span class="kw">extension</span> <span class="ty">Robot</span> {
+    <span class="kw">fun</span> <span class="fn">isNew</span>() -&gt; <span class="ty">Bool</span> = model &gt;= <span class="num">100</span>
+}
+
+<span class="kw">extension</span> <span class="ty">Robot</span>: <span class="ty">Describe</span> {
+    <span class="kw">fun</span> <span class="fn">describe</span>() -&gt; <span class="ty">String</span> = <span class="str">&quot;robot model {model}&quot;</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> r = <span class="ty">Robot</span>(<span class="num">42</span>)
+    print(r.isNew())
+    print(r.shout())
+}</code></pre>
+<p class="run"><a href="../play/#code=cHJvdG9jb2wgRGVzY3JpYmUgewogICAgZnVuIGRlc2NyaWJlKCkgLT4gU3RyaW5nCiAgICBmdW4gc2hvdXQoKSAtPiBTdHJpbmcgPSBkZXNjcmliZSgpLnVwcGVyY2FzZWQoKQp9CgpzdHJ1Y3QgUm9ib3QgewogICAgbW9kZWw6IEludAp9CgpleHRlbnNpb24gUm9ib3QgewogICAgZnVuIGlzTmV3KCkgLT4gQm9vbCA9IG1vZGVsID49IDEwMAp9CgpleHRlbnNpb24gUm9ib3Q6IERlc2NyaWJlIHsKICAgIGZ1biBkZXNjcmliZSgpIC0-IFN0cmluZyA9ICJyb2JvdCBtb2RlbCB7bW9kZWx9Igp9CgpmdW4gbWFpbigpIHsKICAgIGxldCByID0gUm9ib3QoNDIpCiAgICBwcmludChyLmlzTmV3KCkpCiAgICBwcmludChyLnNob3V0KCkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">false
+ROBOT MODEL 42</code></pre>
+<p>To keep packages from stepping on each other, there is a <em>coherence rule</em>:
+<code>extension X: T</code> is only allowed in the module that defines <code>X</code> or the module that
+defines <code>T</code>. Rust has the same rule (&quot;orphan rule&quot;).</p>
+<p>Built-in types can be extended too: after <code>extension Int: Describe { … }</code>, the call
+<code>5.describe()</code> works.</p>
+<h3 id="operators-are-protocols">Operators are protocols</h3>
+<p>Arithmetic operators are protocol methods too: <code>a + b</code> calls <code>Add.add</code>, <code>a * b</code> calls
+<code>Mul.mul</code>, and so on. Implement the protocol, and the operator works for your type:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Vec2</span> {
+    x: <span class="ty">Double</span>
+    y: <span class="ty">Double</span>
+}
+
+<span class="kw">extension</span> <span class="ty">Vec2</span>: <span class="ty">Add</span> {
+    <span class="kw">fun</span> <span class="fn">add</span>(other: <span class="ty">Vec2</span>) -&gt; <span class="ty">Vec2</span> = <span class="ty">Vec2</span>(x + other.x, y + other.y)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> v = <span class="ty">Vec2</span>(<span class="num">1.0</span>, <span class="num">2.0</span>) + <span class="ty">Vec2</span>(<span class="num">3.0</span>, <span class="num">4.0</span>)
+    print(v)
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFZlYzIgewogICAgeDogRG91YmxlCiAgICB5OiBEb3VibGUKfQoKZXh0ZW5zaW9uIFZlYzI6IEFkZCB7CiAgICBmdW4gYWRkKG90aGVyOiBWZWMyKSAtPiBWZWMyID0gVmVjMih4ICsgb3RoZXIueCwgeSArIG90aGVyLnkpCn0KCmZ1biBtYWluKCkgewogICAgbGV0IHYgPSBWZWMyKDEuMCwgMi4wKSArIFZlYzIoMy4wLCA0LjApCiAgICBwcmludCh2KQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Vec2(x: 4.0, y: 6.0)</code></pre>
+<p>The same mechanism lets layers in <code>std.ai</code> be called like functions: they implement the
+<code>Call</code> protocol (<a href="11-tensors-ai.html">chapter 11</a>).</p>
+<h2 id="any-mixing-types-at-run-time"><code>any</code>: mixing types at run time</h2>
+<p>A list holds values of one type. So how do you keep circles and squares in the same
+list? With <code>any Shape</code>, a type that means &quot;some value that implements <code>Shape</code>, decided
+at run time&quot;:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">protocol</span> <span class="ty">Shape</span> {
+    <span class="kw">fun</span> <span class="fn">area</span>() -&gt; <span class="ty">Double</span>
+    <span class="kw">fun</span> <span class="fn">name</span>() -&gt; <span class="ty">String</span> = <span class="str">&quot;shape&quot;</span>
+}
+
+<span class="kw">struct</span> <span class="ty">Circle</span>: <span class="ty">Shape</span> {
+    r: <span class="ty">Double</span>
+
+    <span class="kw">fun</span> <span class="fn">area</span>() -&gt; <span class="ty">Double</span> = <span class="num">3.14159</span> * r * r
+    <span class="kw">fun</span> <span class="fn">name</span>() -&gt; <span class="ty">String</span> = <span class="str">&quot;circle&quot;</span>
+}
+
+<span class="kw">struct</span> <span class="ty">Square</span>: <span class="ty">Shape</span> {
+    side: <span class="ty">Double</span>
+
+    <span class="kw">fun</span> <span class="fn">area</span>() -&gt; <span class="ty">Double</span> = side * side
+}
+
+<span class="kw">struct</span> <span class="ty">Scene</span> {
+    shapes: [any <span class="ty">Shape</span>] = []
+
+    <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">add</span>(<span class="kw">take</span> s: any <span class="ty">Shape</span>) {
+        shapes.append(s)
+    }
+
+    <span class="kw">fun</span> <span class="fn">totalArea</span>() -&gt; <span class="ty">Double</span> = shapes.map { it.area() }.sum()
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> scene = <span class="ty">Scene</span>()
+    scene.add(<span class="ty">Circle</span>(<span class="num">1.0</span>))
+    scene.add(<span class="ty">Square</span>(<span class="num">2.0</span>))
+    <span class="kw">for</span> s <span class="kw">in</span> scene.shapes {
+        print(<span class="str">&quot;{s.name()}: {s.area():.2}&quot;</span>)
+    }
+    print(<span class="str">&quot;total: {scene.totalArea():.2}&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=cHJvdG9jb2wgU2hhcGUgewogICAgZnVuIGFyZWEoKSAtPiBEb3VibGUKICAgIGZ1biBuYW1lKCkgLT4gU3RyaW5nID0gInNoYXBlIgp9CgpzdHJ1Y3QgQ2lyY2xlOiBTaGFwZSB7CiAgICByOiBEb3VibGUKCiAgICBmdW4gYXJlYSgpIC0-IERvdWJsZSA9IDMuMTQxNTkgKiByICogcgogICAgZnVuIG5hbWUoKSAtPiBTdHJpbmcgPSAiY2lyY2xlIgp9CgpzdHJ1Y3QgU3F1YXJlOiBTaGFwZSB7CiAgICBzaWRlOiBEb3VibGUKCiAgICBmdW4gYXJlYSgpIC0-IERvdWJsZSA9IHNpZGUgKiBzaWRlCn0KCnN0cnVjdCBTY2VuZSB7CiAgICBzaGFwZXM6IFthbnkgU2hhcGVdID0gW10KCiAgICBtdXRhdGluZyBmdW4gYWRkKHRha2UgczogYW55IFNoYXBlKSB7CiAgICAgICAgc2hhcGVzLmFwcGVuZChzKQogICAgfQoKICAgIGZ1biB0b3RhbEFyZWEoKSAtPiBEb3VibGUgPSBzaGFwZXMubWFwIHsgaXQuYXJlYSgpIH0uc3VtKCkKfQoKZnVuIG1haW4oKSB7CiAgICB2YXIgc2NlbmUgPSBTY2VuZSgpCiAgICBzY2VuZS5hZGQoQ2lyY2xlKDEuMCkpCiAgICBzY2VuZS5hZGQoU3F1YXJlKDIuMCkpCiAgICBmb3IgcyBpbiBzY2VuZS5zaGFwZXMgewogICAgICAgIHByaW50KCJ7cy5uYW1lKCl9OiB7cy5hcmVhKCk6LjJ9IikKICAgIH0KICAgIHByaW50KCJ0b3RhbDoge3NjZW5lLnRvdGFsQXJlYSgpOi4yfSIpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">circle: 3.14
+shape: 4.00
+total: 7.14</code></pre>
+<p>A <code>Circle</code> converts to <code>any Shape</code> automatically wherever an <code>any Shape</code> is expected.
+Each call through <code>any</code> looks up the method in a table (a <em>vtable</em>), so it's a little
+slower than a generic call, and the compiler can't inline it.</p>
+<p>So which should you use?</p>
+<table>
+<thead>
+<tr><th></th><th>Generic <code>[T: Shape]</code></th><th><code>any Shape</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Decided</td><td>at compile time</td><td>at run time</td></tr>
+<tr><td>One list with mixed types</td><td>no</td><td>yes</td></tr>
+<tr><td>Speed</td><td>as fast as hand-written code</td><td>one indirect call per method</td></tr>
+<tr><td>Compiled code</td><td>one copy per type</td><td>one copy</td></tr>
+</tbody>
+</table>
+<p>Use generics by default. Reach for <code>any</code> when you need a collection of different types,
+or when the set of types isn't known in advance, such as plugins. This is the same
+trade-off as <code>impl Trait</code> versus <code>dyn Trait</code> in Rust.</p>
+<h2 id="built-in-and-derived-protocols">Built-in and derived protocols</h2>
+<p>Some protocols are so common that suraes provides them without any code from you. A struct
+or enum whose fields all have these protocols gets them automatically:</p>
+<ul>
+<li><code>Equatable</code>: comparing with <code>==</code> and <code>!=</code>;</li>
+<li><code>Hashable</code>: use as a set element or a map key;</li>
+<li><code>Debug</code>: printing with <code>print</code>, which shows <code>Point(x: 1, y: 2)</code>;</li>
+<li><code>Copy</code>, <code>Sendable</code>, and <code>Params</code>, which matter for performance,
+<a href="10-concurrency.html">concurrency</a>, and <a href="11-tensors-ai.html">autodiff</a>.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Version</span> {
+    major: <span class="ty">Int</span>
+    minor: <span class="ty">Int</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = <span class="ty">Version</span>(<span class="num">1</span>, <span class="num">2</span>)
+    print(a == <span class="ty">Version</span>(<span class="num">1</span>, <span class="num">2</span>), a != <span class="ty">Version</span>(<span class="num">2</span>, <span class="num">0</span>))
+    print([<span class="ty">Version</span>(<span class="num">0</span>, <span class="num">9</span>), a].contains(a))
+    print(a)
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFZlcnNpb24gewogICAgbWFqb3I6IEludAogICAgbWlub3I6IEludAp9CgpmdW4gbWFpbigpIHsKICAgIGxldCBhID0gVmVyc2lvbigxLCAyKQogICAgcHJpbnQoYSA9PSBWZXJzaW9uKDEsIDIpLCBhICE9IFZlcnNpb24oMiwgMCkpCiAgICBwcmludChbVmVyc2lvbigwLCA5KSwgYV0uY29udGFpbnMoYSkpCiAgICBwcmludChhKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">true true
+true
+Version(major: 1, minor: 2)</code></pre>
+<p>Other protocols must be requested with <code>@derive</code>, because not every type should have them.
+The most useful one today is <code>Json</code> from <code>std.json</code>, which lets a type be converted to
+and from JSON:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.json
+
+<span class="attr">@derive</span>(<span class="ty">Json</span>)
+<span class="kw">struct</span> <span class="ty">Config</span> {
+    name: <span class="ty">String</span> = <span class="str">&quot;demo&quot;</span>
+    epochs: <span class="ty">Int</span> = <span class="num">10</span>
+    tags: [<span class="ty">String</span>] = []
+    note: <span class="ty">String</span>? = <span class="lit">nil</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> c = <span class="ty">Config</span>(name=<span class="str">&quot;mlp&quot;</span>, tags=[<span class="str">&quot;fast&quot;</span>])
+    print(json.encode(c))
+
+    <span class="kw">when</span> json.decode[<span class="ty">Config</span>](<span class="str">&quot;{{\&quot;epochs\&quot;: 3}}&quot;</span>) {
+        ok(c2) -&gt; print(c2)
+        err(e) -&gt; print(<span class="str">&quot;bad config: {e}&quot;</span>)
+    }
+    <span class="kw">when</span> json.decode[<span class="ty">Config</span>](<span class="str">&quot;{{\&quot;epochs\&quot;: \&quot;many\&quot;}}&quot;</span>) {
+        ok(c3) -&gt; print(c3)
+        err(e) -&gt; print(<span class="str">&quot;bad config: {e}&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5qc29uCgpAZGVyaXZlKEpzb24pCnN0cnVjdCBDb25maWcgewogICAgbmFtZTogU3RyaW5nID0gImRlbW8iCiAgICBlcG9jaHM6IEludCA9IDEwCiAgICB0YWdzOiBbU3RyaW5nXSA9IFtdCiAgICBub3RlOiBTdHJpbmc_ID0gbmlsCn0KCmZ1biBtYWluKCkgewogICAgbGV0IGMgPSBDb25maWcobmFtZT0ibWxwIiwgdGFncz1bImZhc3QiXSkKICAgIHByaW50KGpzb24uZW5jb2RlKGMpKQoKICAgIHdoZW4ganNvbi5kZWNvZGVbQ29uZmlnXSgie3tcImVwb2Noc1wiOiAzfX0iKSB7CiAgICAgICAgb2soYzIpIC0-IHByaW50KGMyKQogICAgICAgIGVycihlKSAtPiBwcmludCgiYmFkIGNvbmZpZzoge2V9IikKICAgIH0KICAgIHdoZW4ganNvbi5kZWNvZGVbQ29uZmlnXSgie3tcImVwb2Noc1wiOiBcIm1hbnlcIn19IikgewogICAgICAgIG9rKGMzKSAtPiBwcmludChjMykKICAgICAgICBlcnIoZSkgLT4gcHJpbnQoImJhZCBjb25maWc6IHtlfSIpCiAgICB9Cn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">{&quot;name&quot;:&quot;mlp&quot;,&quot;epochs&quot;:10,&quot;tags&quot;:[&quot;fast&quot;],&quot;note&quot;:null}
+Config(name: &quot;demo&quot;, epochs: 3, tags: [], note: nil)
+bad config: $.epochs: expected int, found string &quot;many&quot;</code></pre>
+<p>(In a string, <code>{{</code> and <code>}}</code> stand for literal braces, because <code>{…}</code> is interpolation.)
+Missing fields take their default values, and errors say exactly where the problem is.
+Using <code>json.encode</code> on a type without <code>@derive(Json)</code> is a compile error that tells you
+to add it. The derive is explicit because converting to JSON exposes every field, which
+is a decision you should make on purpose, not by accident.</p>
+<p><code>@derive(Comparable)</code> orders a type field by field, in declaration order, so <code>&lt;</code> and
+<code>sorted()</code> work on it. Because <code>Hashable</code> comes automatically, a struct can also be a map
+key or a set element:</p>
+<pre class="code"><code class="language-suraes"><span class="attr">@derive</span>(<span class="ty">Comparable</span>)
+<span class="kw">struct</span> <span class="ty">Version</span> {
+    major: <span class="ty">Int</span>
+    minor: <span class="ty">Int</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> vs = [<span class="ty">Version</span>(<span class="num">2</span>, <span class="num">0</span>), <span class="ty">Version</span>(<span class="num">1</span>, <span class="num">10</span>), <span class="ty">Version</span>(<span class="num">1</span>, <span class="num">2</span>)]
+    print(<span class="ty">Version</span>(<span class="num">1</span>, <span class="num">2</span>) &lt; <span class="ty">Version</span>(<span class="num">1</span>, <span class="num">10</span>))
+    print(vs.sorted())
+
+    <span class="kw">var</span> notes: [<span class="ty">Version</span>: <span class="ty">String</span>] = [:]
+    notes[<span class="ty">Version</span>(<span class="num">1</span>, <span class="num">2</span>)] = <span class="str">&quot;first release&quot;</span>
+    <span class="kw">var</span> seen: <span class="ty">Set</span>[<span class="ty">Version</span>] = <span class="ty">Set</span>()
+    seen.insert(<span class="ty">Version</span>(<span class="num">1</span>, <span class="num">2</span>))
+    seen.insert(<span class="ty">Version</span>(<span class="num">1</span>, <span class="num">2</span>))
+    print(notes[<span class="ty">Version</span>(<span class="num">1</span>, <span class="num">2</span>)], seen.count)
+}</code></pre>
+<p class="run"><a href="../play/#code=QGRlcml2ZShDb21wYXJhYmxlKQpzdHJ1Y3QgVmVyc2lvbiB7CiAgICBtYWpvcjogSW50CiAgICBtaW5vcjogSW50Cn0KCmZ1biBtYWluKCkgewogICAgbGV0IHZzID0gW1ZlcnNpb24oMiwgMCksIFZlcnNpb24oMSwgMTApLCBWZXJzaW9uKDEsIDIpXQogICAgcHJpbnQoVmVyc2lvbigxLCAyKSA8IFZlcnNpb24oMSwgMTApKQogICAgcHJpbnQodnMuc29ydGVkKCkpCgogICAgdmFyIG5vdGVzOiBbVmVyc2lvbjogU3RyaW5nXSA9IFs6XQogICAgbm90ZXNbVmVyc2lvbigxLCAyKV0gPSAiZmlyc3QgcmVsZWFzZSIKICAgIHZhciBzZWVuOiBTZXRbVmVyc2lvbl0gPSBTZXQoKQogICAgc2Vlbi5pbnNlcnQoVmVyc2lvbigxLCAyKSkKICAgIHNlZW4uaW5zZXJ0KFZlcnNpb24oMSwgMikpCiAgICBwcmludChub3Rlc1tWZXJzaW9uKDEsIDIpXSwgc2Vlbi5jb3VudCkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">true
+[Version(major: 1, minor: 2), Version(major: 1, minor: 10), Version(major: 2, minor: 0)]
+first release 1</code></pre>
+<p>The other derivable protocols are <code>Default</code> (<code>T.default()</code> builds a value from the
+default of each field), and <code>Csv</code> and <code>Args</code> for reading CSV rows and command-line
+options (see <a href="../docs/reference/03-types.html#automatically-derived-built-in-protocols">the type system</a>).</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Type parameters in square brackets make functions and types generic: <code>fun f[T](…)</code>,
+<code>struct Stack[T]</code>. They're monomorphized, so generic code is as fast as specific code.</li>
+<li>A protocol describes capabilities. Types implement it by naming it (<code>struct Dog: Describe</code>)
+or with <code>extension Dog: Describe</code>. Methods may have default implementations.</li>
+<li>Bounds (<code>[T: Comparable + Hashable]</code> or <code>where T: Comparable</code>) say what a generic function needs; the
+body is checked against them once.</li>
+<li>Operators are protocol methods (<code>Add</code>, <code>Mul</code>, <code>Call</code>, …).</li>
+<li><code>any Protocol</code> gives run-time polymorphism for mixed collections, at the cost of an
+indirect call.</li>
+<li><code>Equatable</code>, <code>Hashable</code>, <code>Debug</code>, <code>Copy</code>, <code>Sendable</code>, and <code>Params</code> are automatic; <code>Json</code> is
+requested with <code>@derive(Json)</code>.</li>
+</ul>
+<p>The <a href="../docs/reference/03-types.html">reference</a> has the complete rules. Next,
+<a href="09-modules-tooling.html">chapter 9</a> shows how to split a program into modules and use the
+<code>suraes</code> tools.</p>
+<nav class="pager">
+<a class="prev" href="07-ownership.html">← Ownership</a>
+<a class="next" href="09-modules-tooling.html">Modules and tooling →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#generic-functions">Generic functions</a></li>
+<li class="h2"><a href="#generic-types">Generic types</a></li>
+<li class="h2"><a href="#protocols">Protocols</a></li>
+<li class="h3"><a href="#defining-a-protocol">Defining a protocol</a></li>
+<li class="h3"><a href="#several-bounds-and-where">Several bounds and where</a></li>
+<li class="h2"><a href="#extension-adding-to-existing-types">extension: adding to existing types</a></li>
+<li class="h3"><a href="#operators-are-protocols">Operators are protocols</a></li>
+<li class="h2"><a href="#any-mixing-types-at-run-time">any: mixing types at run time</a></li>
+<li class="h2"><a href="#built-in-and-derived-protocols">Built-in and derived protocols</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.fs - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a class="current" href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.fs</code></h1>
+<div class="doc">
+<p>File system access: reading and writing files and directories.</p>
+<p>Paths are strings, relative to the current directory unless absolute. Failures are
+returned as <code>err</code> with the message <code>&lt;path&gt;: &lt;reason&gt; (os error N)</code>, for example
+<code>data.txt: No such file or directory (os error 2)</code>. A path containing a NUL byte is an
+error too.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.fs
+
+<span class="kw">fn</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    fs.mkdir(<span class="str">&quot;out/logs&quot;</span>)?
+    fs.writeText(<span class="str">&quot;out/logs/run.txt&quot;</span>, <span class="str">&quot;loss 0.25\n&quot;</span>)?
+    <span class="kw">let</span> text = fs.readText(<span class="str">&quot;out/logs/run.txt&quot;</span>)?
+    print(text.trim())              <span class="com">// loss 0.25</span>
+    print(fs.listDir(<span class="str">&quot;out/logs&quot;</span>)?)   <span class="com">// [&quot;run.txt&quot;]</span>
+    fs.remove(<span class="str">&quot;out/logs/run.txt&quot;</span>)?
+    print(fs.exists(<span class="str">&quot;out/logs/run.txt&quot;</span>))  <span class="com">// false</span>
+    ok(())
+}</code></pre>
+</div>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.read_text"><code>read_text</code></a></td><td>Reads a whole file as text.</td></tr>
+<tr><td><a href="#fn.write_text"><code>write_text</code></a></td><td>Writes <code>text</code> to a file, creating it or replacing its contents.</td></tr>
+<tr><td><a href="#fn.write_bytes"><code>write_bytes</code></a></td><td>Writes bytes to a file, creating it or replacing its contents.</td></tr>
+<tr><td><a href="#fn.exists"><code>exists</code></a></td><td>Whether a file or directory exists at <code>path</code>.</td></tr>
+<tr><td><a href="#fn.remove"><code>remove</code></a></td><td>Deletes a file.</td></tr>
+<tr><td><a href="#fn.list_dir"><code>list_dir</code></a></td><td>Returns the names of the entries in a directory.</td></tr>
+<tr><td><a href="#fn.mkdir"><code>mkdir</code></a></td><td>Creates a directory, together with any missing parent directories.</td></tr>
+</table>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.read_text">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">read_text</span>(path: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">String</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.read_text" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reads a whole file as text.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the contents, or <code>err</code> if the file cannot be read or is not valid UTF-8 (<code>&lt;path&gt;: stream did not contain valid UTF-8</code>).</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.write_text">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">write_text</span>(path: <span class="ty">String</span>, text: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>]</code><a class="anchor" href="#fn.write_text" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes <code>text</code> to a file, creating it or replacing its contents.</p>
+<p>The parent directory must exist. A new file gets permissions <code>0666</code>, reduced by the
+process umask.</p>
+</div>
+</section>
+<section class="item" id="fn.write_bytes">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">write_bytes</span>(path: <span class="ty">String</span>, data: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>]</code><a class="anchor" href="#fn.write_bytes" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes bytes to a file, creating it or replacing its contents.</p>
+<p>The same rules as for <a href="std.fs.html#fn.write_text"><code>std.fs.write_text</code></a> apply.</p>
+</div>
+</section>
+<section class="item" id="fn.exists">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">exists</span>(path: <span class="ty">String</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.exists" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether a file or directory exists at <code>path</code>.</p>
+<p>Returns <code>false</code> also when the path cannot be checked, for example when it contains
+a NUL byte.</p>
+</div>
+</section>
+<section class="item" id="fn.remove">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">remove</span>(path: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>]</code><a class="anchor" href="#fn.remove" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Deletes a file.</p>
+<p>Directories cannot be removed with this function; removing one is an error.</p>
+</div>
+</section>
+<section class="item" id="fn.list_dir">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">list_dir</span>(path: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[[<span class="ty">String</span>], <span class="ty">Error</span>]</code><a class="anchor" href="#fn.list_dir" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the names of the entries in a directory.</p>
+<p>The names do not include the directory path, and <code>.</code> and <code>..</code> are left out. They
+are sorted by byte value, so the result does not depend on the file system.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the sorted names, or <code>err</code> if <code>path</code> is not a readable directory.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.mkdir">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">mkdir</span>(path: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>]</code><a class="anchor" href="#fn.mkdir" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a directory, together with any missing parent directories.</p>
+<p>It is not an error if the directory already exists.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd><code>ok(())</code>, or <code>err</code> if a directory cannot be created or the path exists as a file.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

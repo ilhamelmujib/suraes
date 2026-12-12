@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.ai.text - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a class="current" href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.ai.text</code></h1>
+<div class="doc">
+<p>Text for language models: tokenizers read from GGUF model files, and chat prompts.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.io
+<span class="kw">import</span> std.ai.text.{<span class="ty">Message</span>, <span class="ty">Tokenizer</span>, chatml}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> g = io.gguf(<span class="str">&quot;qwen2.5-0.5b-instruct-q8_0.gguf&quot;</span>)?
+    <span class="kw">let</span> tok = <span class="ty">Tokenizer</span>.fromGguf(g)?
+    <span class="kw">let</span> ids = tok.encode(<span class="str">&quot;Hello, world!&quot;</span>)
+    print(ids)                  <span class="com">// [9707, 11, 1879, 0]</span>
+    print(tok.decode(ids))      <span class="com">// Hello, world!</span>
+    <span class="kw">let</span> prompt = chatml([<span class="ty">Message</span>(role=<span class="str">&quot;user&quot;</span>, content=<span class="str">&quot;Hi!&quot;</span>)])
+    print(tok.encode(prompt))   <span class="com">// [151644, 872, 198, 13048, 0, 151645, 198, 151644, 77091, 198]</span>
+    ok(())
+}</code></pre>
+<p>Two kinds of tokenizers are read from a GGUF file:</p>
+<ul>
+<li><strong>Byte-pair encoding over bytes</strong> (<code>tokenizer.ggml.model</code> = <code>gpt2</code>), as in GPT-2,
+Llama 3, Qwen 2, and SmolLM 2. The text is split into pieces first (<code>tokenizer.ggml.pre</code>:
+<code>gpt-2</code>, <code>llama-bpe</code>, <code>qwen2</code>, or <code>smollm</code>), then the bytes of each piece are merged in the
+order of <code>tokenizer.ggml.merges</code>.</li>
+<li><strong>SentencePiece</strong> (<code>llama</code>), as in Llama 2: spaces become <code>▁</code>, pieces are merged by
+their score, and characters without a token are written as byte tokens (<code>&lt;0x41&gt;</code>).</li>
+</ul>
+<p>Control tokens written in the text, such as <code>&lt;|im_end|&gt;</code>, become their own ids.
+<code>encode</code> does not add <code>bos</code>; check <code>addBos</code> and put it in front where the model
+expects it. Text is not normalized: Qwen's own tokenizer applies NFC first, so text in
+another Unicode normal form can give different ids than it does (llama.cpp does the
+same as this module).</p>
+<p>This module is written in suraes and embedded in the compiler (see
+<code>tools/genstd.sur</code>); its Unicode tables come from <code>tools/genunicode.sur</code>.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Tokenizer"><code>Tokenizer</code></a></td><td>A tokenizer: turns text into token ids and back.</td></tr>
+<tr><td><a href="#struct.Message"><code>Message</code></a></td><td>A message of a conversation, for <a href="std.ai.text.html#fn.chatml"><code>chatml</code></a>.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.chatml"><code>chatml</code></a></td><td>Returns a conversation in the ChatML format, which Qwen and other models were trained on: each message is <code>&lt;|im_start|&gt;role\ncontent&lt;|im_end|&gt;\n</code>.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Tokenizer">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Tokenizer</span></code><a class="anchor" href="#struct.Tokenizer" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A tokenizer: turns text into token ids and back.</p>
+<p>Values are cheap to copy (the tables are shared copy-on-write).</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Tokenizer.tokens"><code>tokens: [<span class="ty">String</span>] = []</code></dt>
+<dd><p>The text of every token, by id, as stored in the file (byte-pair tokens write
+bytes as characters: a space is <code>Ġ</code>).</p>
+</dd>
+<dt id="Tokenizer.bos"><code>bos: <span class="ty">Int</span>? = <span class="lit">nil</span></code></dt>
+<dd><p>The id of the token that starts a text, if the model has one.</p>
+</dd>
+<dt id="Tokenizer.eos"><code>eos: <span class="ty">Int</span>? = <span class="lit">nil</span></code></dt>
+<dd><p>The id of the token that ends a text, if the model has one.</p>
+</dd>
+<dt id="Tokenizer.addBos"><code>addBos: <span class="ty">Bool</span> = <span class="lit">false</span></code></dt>
+<dd><p>Whether the model expects <code>bos</code> in front of every input.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Tokenizer.from_gguf">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">static</span> <span class="kw">fun</span> <span class="fn">from_gguf</span>(g: <span class="ty">Gguf</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Tokenizer</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Tokenizer.from_gguf" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reads the tokenizer of a model from its GGUF file.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the tokenizer, or <code>err(…)</code> if the file has none, or one this module does not support yet (the message names it).</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Tokenizer.id">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">id</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">Int</span>?</code><a class="anchor" href="#Tokenizer.id" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the id of the token whose text is <code>text</code> (as stored, see <a href="std.ai.text.html#Tokenizer.tokens"><code>Tokenizer.tokens</code></a>), such as
+<code>tok.id(&quot;&lt;|im_end|&gt;&quot;)</code>.</p>
+</div>
+</section>
+<section class="item" id="Tokenizer.isSpecial">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">isSpecial</span>(id: <span class="ty">Int</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Tokenizer.isSpecial" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether token <code>id</code> is a control token or one added for a template (such as
+<code>&lt;|im_end|&gt;</code>), not text.</p>
+</div>
+</section>
+<section class="item" id="Tokenizer.encode">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">encode</span>(text: <span class="ty">String</span>) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#Tokenizer.encode" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the token ids of <code>text</code>.</p>
+</div>
+</section>
+<section class="item" id="Tokenizer.piece">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">piece</span>(id: <span class="ty">Int</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#Tokenizer.piece" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the bytes of token <code>id</code> as they appear in decoded text (empty for an id
+that is not a token). Joined, the pieces of a text's tokens are its UTF-8 bytes; a
+single piece may end inside a character.</p>
+</div>
+</section>
+<section class="item" id="Tokenizer.decode">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">decode</span>(ids: [<span class="ty">Int</span>]) -&gt; <span class="ty">String</span></code><a class="anchor" href="#Tokenizer.decode" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the text of token ids: bytes that are not valid UTF-8 become <code>�</code> (U+FFFD).
+<code>decode(encode(s))</code> is <code>s</code>.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Message">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Message</span></code><a class="anchor" href="#struct.Message" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A message of a conversation, for <a href="std.ai.text.html#fn.chatml"><code>chatml</code></a>.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Message.role"><code>role: <span class="ty">String</span></code></dt>
+<dd><p>Who wrote it: <code>system</code>, <code>user</code>, or <code>assistant</code>.</p>
+</dd>
+<dt id="Message.content"><code>content: <span class="ty">String</span></code></dt>
+<dd><p>Its text.</p>
+</dd>
+</dl>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.chatml">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">chatml</span>(messages: [<span class="ty">Message</span>], addGenerationPrompt: <span class="ty">Bool</span> = <span class="lit">true</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#fn.chatml" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a conversation in the ChatML format, which Qwen and other models were trained
+on: each message is <code>&lt;|im_start|&gt;role\ncontent&lt;|im_end|&gt;\n</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>messages</code>: the conversation so far.</dd>
+<dd><code>addGenerationPrompt</code>: whether to end with <code>&lt;|im_start|&gt;assistant\n</code>, so that the model writes the next message.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

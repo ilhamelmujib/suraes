@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Concurrency - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a class="current" href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="10-concurrency">10. Concurrency</h1>
+<p>Modern computers have many cores, and a program that uses only one of them leaves most of
+the machine idle. Concurrency lets a program do several things at once. It also has a
+reputation for producing the worst bugs there are: data races that corrupt memory once
+in a million runs, tasks that outlive the data they use, and deadlocks.</p>
+<p>suraes is designed so that the most common of these bugs can't be written:</p>
+<ol>
+<li><strong>No data races.</strong> Two tasks can never change the same data at the same time. The
+compiler checks this; it is not just a convention.</li>
+<li><strong>Structured.</strong> A task can't outlive the block that started it, so it can't use data
+that's gone.</li>
+<li><strong>No function coloring.</strong> There is no <code>async</code>/<code>await</code>. Any function can run in a task.</li>
+</ol>
+<p>This chapter shows the tools: <code>scope</code> and <code>spawn</code> for tasks, <code>par for</code> for data
+parallelism, <code>Channel</code> for passing messages, and <code>Mutex</code> for shared state.</p>
+<blockquote>
+<p><strong>In the playground.</strong> WebAssembly has no threads, so in the browser the tasks run one
+after another, each as soon as it's started. The results are the same for most programs
+in this chapter. Programs where tasks wait for each other need a native build; they are
+marked below.</p>
+</blockquote>
+<h2 id="scope-and-spawn"><code>scope</code> and <code>spawn</code></h2>
+<p><code>spawn</code> starts a <em>task</em>: an expression or block that runs at the same time as the rest of
+the program. It returns a <code>Task[T]</code>, and <code>join()</code> waits for the task and returns its
+result. Every <code>spawn</code> must be inside a <code>scope</code> block:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">sumRange</span>(lo: <span class="ty">Int</span>, hi: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span> {
+    <span class="kw">var</span> total = <span class="num">0</span>
+    <span class="kw">for</span> i <span class="kw">in</span> lo..&lt;hi {
+        total += i
+    }
+    total
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> total = <span class="kw">scope</span> {
+        <span class="kw">let</span> a = <span class="kw">spawn</span> sumRange(<span class="num">0</span>, <span class="num">500_000</span>)
+        <span class="kw">let</span> b = <span class="kw">spawn</span> sumRange(<span class="num">500_000</span>, <span class="num">1_000_000</span>)
+        a.join() + b.join()
+    }
+    print(total)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHN1bVJhbmdlKGxvOiBJbnQsIGhpOiBJbnQpIC0-IEludCB7CiAgICB2YXIgdG90YWwgPSAwCiAgICBmb3IgaSBpbiBsby4uPGhpIHsKICAgICAgICB0b3RhbCArPSBpCiAgICB9CiAgICB0b3RhbAp9CgpmdW4gbWFpbigpIHsKICAgIGxldCB0b3RhbCA9IHNjb3BlIHsKICAgICAgICBsZXQgYSA9IHNwYXduIHN1bVJhbmdlKDAsIDUwMF8wMDApCiAgICAgICAgbGV0IGIgPSBzcGF3biBzdW1SYW5nZSg1MDBfMDAwLCAxXzAwMF8wMDApCiAgICAgICAgYS5qb2luKCkgKyBiLmpvaW4oKQogICAgfQogICAgcHJpbnQodG90YWwpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">499999500000</code></pre>
+<p>Both halves of the sum run at the same time, on different cores. A <code>scope</code> block
+guarantees that <strong>every task started inside it has finished when the block ends</strong>. Like
+any block, it has a value, here the sum of the two results.</p>
+<p>Starting a task outside a <code>scope</code> is a compile error:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> t = <span class="kw">spawn</span> <span class="num">1</span> + <span class="num">1</span>
+    print(t.join())
+}</code></pre>
+<pre class="code"><code class="language-text">error: `spawn` is only allowed inside a `scope` block
+ --&gt; spawn.sur:2:13
+  |
+2 |     let t = spawn 1 + 1
+  |             ^
+  = wrap it in `scope { … }` so the task is sure to finish before the block ends</code></pre>
+<p>A task that should outlive the code that started it, such as a background job, is
+started with <code>task.spawnDetached { … }</code> from <code>std.task</code> instead. Its closure copies the
+variables it uses, and nothing waits for it unless you <code>join()</code> it.</p>
+<p>Why insist on <code>scope</code>? Because then a task can safely <strong>borrow</strong> the variables around
+it, without copying them: the scope guarantees the task ends before those variables do.
+In Go, a goroutine can keep running after the function that started it has returned;
+in Rust, <code>std::thread::spawn</code> needs <code>'static</code> data or <code>Arc</code> for that reason. In suraes,
+<code>scope</code> is the only way to start a task, so no task can outlive the data it uses.</p>
+<p>Tasks can read outer variables and can be started in a loop or a comprehension:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> names = [<span class="str">&quot;ada&quot;</span>, <span class="str">&quot;grace&quot;</span>, <span class="str">&quot;alan&quot;</span>]
+    <span class="kw">let</span> lengths = <span class="kw">scope</span> {
+        <span class="kw">let</span> tasks = [<span class="kw">spawn</span> name.count <span class="kw">for</span> name <span class="kw">in</span> names]
+        [t.join() <span class="kw">for</span> t <span class="kw">in</span> tasks]
+    }
+    print(lengths)
+
+    <span class="kw">let</span> greeting = <span class="kw">scope</span> {
+        <span class="kw">let</span> t = <span class="kw">spawn</span> {
+            <span class="kw">let</span> who = names[<span class="num">1</span>]
+            <span class="str">&quot;hello, {who}&quot;</span>
+        }
+        t.join()
+    }
+    print(greeting)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgbmFtZXMgPSBbImFkYSIsICJncmFjZSIsICJhbGFuIl0KICAgIGxldCBsZW5ndGhzID0gc2NvcGUgewogICAgICAgIGxldCB0YXNrcyA9IFtzcGF3biBuYW1lLmNvdW50IGZvciBuYW1lIGluIG5hbWVzXQogICAgICAgIFt0LmpvaW4oKSBmb3IgdCBpbiB0YXNrc10KICAgIH0KICAgIHByaW50KGxlbmd0aHMpCgogICAgbGV0IGdyZWV0aW5nID0gc2NvcGUgewogICAgICAgIGxldCB0ID0gc3Bhd24gewogICAgICAgICAgICBsZXQgd2hvID0gbmFtZXNbMV0KICAgICAgICAgICAgImhlbGxvLCB7d2hvfSIKICAgICAgICB9CiAgICAgICAgdC5qb2luKCkKICAgIH0KICAgIHByaW50KGdyZWV0aW5nKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[3, 5, 4]
+hello, grace</code></pre>
+<blockquote>
+<p>In the current compiler, each task runs on its own operating-system thread, so
+starting one costs about as much as starting a thread. Use tasks for chunks of real
+work, not for every element of a list. (For that, see <code>par for</code> below.)</p>
+</blockquote>
+<h2 id="why-data-races-are-compile-errors">Why data races are compile errors</h2>
+<p>A <em>data race</em> happens when two threads access the same memory at the same time and at
+least one of them writes. The result depends on timing, so the bug may show up once a
+week on one machine. Here is the classic example:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> count = <span class="num">0</span>
+    <span class="kw">scope</span> {
+        <span class="kw">spawn</span> { count += <span class="num">1</span> }
+        <span class="kw">spawn</span> { count += <span class="num">1</span> }
+    }
+    print(count)
+}</code></pre>
+<pre class="code"><code class="language-text">error: `count` is mutated inside `spawn`, but other tasks may use it at the same time (data race)
+ --&gt; race.sur:4:17
+  |
+4 |         spawn { count += 1 }
+  |                 ^
+  = return the result from the task (`t.join()`), send it through a `Channel`, or wrap it in a `Mutex` or an `Atomic`
+  = 1 more type errors; fix this one first</code></pre>
+<p>(The second error is the same problem in the second <code>spawn</code>.) In most languages this compiles, and prints 2 most of the time. suraes rejects it,
+and the guarantee follows from the memory model of <a href="07-ownership.html">chapter 7</a>:</p>
+<ul>
+<li>Values (numbers, strings, lists, structs, tensors, …) are copied or borrowed
+read-only when they cross into a task. Two tasks never share a <em>mutable</em> value.</li>
+<li>The only way to share mutable data is through a type built for it, such as <code>Mutex</code>
+or <code>Channel</code>. These are called <code>Sync</code> types.</li>
+<li>Values that may move to another task have the <code>Sendable</code> protocol. Every value type has it
+automatically.</li>
+</ul>
+<p>So there is no way left to write a data race in safe code. The error message lists the
+three ways out: return results from tasks, send them through a channel, or protect them
+with a mutex (or, for a single counter or flag, an <code>Atomic</code>). The rest of the chapter
+shows each one.</p>
+<h2 id="panics-in-tasks">Panics in tasks</h2>
+<p>A panic stops the task it happens in. When you <code>join()</code> a task that panicked, the panic
+continues in the joining task, so it isn't lost:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> r = <span class="kw">scope</span> {
+        <span class="kw">let</span> t = <span class="kw">spawn</span> {
+            <span class="kw">let</span> xs = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]
+            xs[<span class="num">5</span>]
+        }
+        t.join()
+    }
+    print(<span class="str">&quot;never printed: {r}&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgciA9IHNjb3BlIHsKICAgICAgICBsZXQgdCA9IHNwYXduIHsKICAgICAgICAgICAgbGV0IHhzID0gWzEsIDIsIDNdCiAgICAgICAgICAgIHhzWzVdCiAgICAgICAgfQogICAgICAgIHQuam9pbigpCiAgICB9CiAgICBwcmludCgibmV2ZXIgcHJpbnRlZDoge3J9IikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">panic: index 5 out of bounds (length 3)
+ --&gt; taskPanic.sur:5:15
+panic: a task panicked: index 5 out of bounds (length 3)</code></pre>
+<p>If you'd rather handle the failure, use <code>joinResult()</code>. It returns the task's result
+as <code>ok</code>, or its panic as an <code>err</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">parseAll</span>(lines: [<span class="ty">String</span>]) -&gt; <span class="ty">Int</span> {
+    <span class="kw">var</span> sum = <span class="num">0</span>
+    <span class="kw">for</span> l <span class="kw">in</span> lines {
+        sum += l.parseInt().expect(<span class="str">&quot;bad number: {l}&quot;</span>)
+    }
+    sum
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> batches = [[<span class="str">&quot;1&quot;</span>, <span class="str">&quot;2&quot;</span>], [<span class="str">&quot;3&quot;</span>, <span class="str">&quot;x&quot;</span>], [<span class="str">&quot;5&quot;</span>]]
+    <span class="kw">scope</span> {
+        <span class="kw">let</span> tasks = [<span class="kw">spawn</span> parseAll(b) <span class="kw">for</span> b <span class="kw">in</span> batches]
+        <span class="kw">for</span> (i, t) <span class="kw">in</span> tasks.enumerate() {
+            <span class="kw">when</span> t.joinResult() {
+                ok(n) -&gt; print(<span class="str">&quot;batch {i}: {n}&quot;</span>)
+                err(e) -&gt; print(<span class="str">&quot;batch {i} failed: {e}&quot;</span>)
+            }
+        }
+    }
+    print(<span class="str">&quot;still running&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHBhcnNlQWxsKGxpbmVzOiBbU3RyaW5nXSkgLT4gSW50IHsKICAgIHZhciBzdW0gPSAwCiAgICBmb3IgbCBpbiBsaW5lcyB7CiAgICAgICAgc3VtICs9IGwucGFyc2VJbnQoKS5leHBlY3QoImJhZCBudW1iZXI6IHtsfSIpCiAgICB9CiAgICBzdW0KfQoKZnVuIG1haW4oKSB7CiAgICBsZXQgYmF0Y2hlcyA9IFtbIjEiLCAiMiJdLCBbIjMiLCAieCJdLCBbIjUiXV0KICAgIHNjb3BlIHsKICAgICAgICBsZXQgdGFza3MgPSBbc3Bhd24gcGFyc2VBbGwoYikgZm9yIGIgaW4gYmF0Y2hlc10KICAgICAgICBmb3IgKGksIHQpIGluIHRhc2tzLmVudW1lcmF0ZSgpIHsKICAgICAgICAgICAgd2hlbiB0LmpvaW5SZXN1bHQoKSB7CiAgICAgICAgICAgICAgICBvayhuKSAtPiBwcmludCgiYmF0Y2gge2l9OiB7bn0iKQogICAgICAgICAgICAgICAgZXJyKGUpIC0-IHByaW50KCJiYXRjaCB7aX0gZmFpbGVkOiB7ZX0iKQogICAgICAgICAgICB9CiAgICAgICAgfQogICAgfQogICAgcHJpbnQoInN0aWxsIHJ1bm5pbmciKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">batch 0: 3
+batch 1 failed: bad number: x: &quot;x&quot; is not an integer
+batch 2: 5
+still running</code></pre>
+<p>(The panic message itself is also printed to standard error when the task panics.)
+This is the only place where a panic can be caught. A panic means a bug, not an
+expected failure; use <code>Result</code> for those (<a href="06-errors.html">chapter 6</a>). But a server or a
+batch job may want to keep going when one unit of work hits a bug, and
+<code>joinResult()</code> makes that possible. <code>defer</code> blocks in the panicking task still run.</p>
+<p>When a task panics, the other tasks of its <code>scope</code> are <strong>cancelled</strong>: there is no point
+in finishing work whose result will be thrown away. Cancellation is cooperative. A
+cancelled task stops at its next <code>time.sleep(…)</code> or <code>task.checkCancel()</code>, running its
+<code>defer</code> blocks on the way out, so a long loop should call <code>task.checkCancel()</code> now and
+then:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.task
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">scope</span> {
+        <span class="kw">spawn</span> {
+            <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">1000000</span> {
+                task.checkCancel()
+                <span class="com">// … one unit of work …</span>
+            }
+        }
+        <span class="kw">spawn</span> panic(<span class="str">&quot;bad input&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC50YXNrCgpmdW4gbWFpbigpIHsKICAgIHNjb3BlIHsKICAgICAgICBzcGF3biB7CiAgICAgICAgICAgIGZvciBfIGluIDAuLjwxMDAwMDAwIHsKICAgICAgICAgICAgICAgIHRhc2suY2hlY2tDYW5jZWwoKQogICAgICAgICAgICAgICAgLy8g4oCmIG9uZSB1bml0IG9mIHdvcmsg4oCmCiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICAgICAgc3Bhd24gcGFuaWMoImJhZCBpbnB1dCIpCiAgICB9Cn0">Run in the playground</a></p>
+<p>The scope waits for all its tasks, then propagates the first panic.</p>
+<h2 id="par-for-parallel-loops"><code>par for</code>: parallel loops</h2>
+<p>Often you want to do the same thing to every element of a big list. Splitting the work
+into tasks by hand is tedious, so suraes has <code>par for</code>: a <code>for</code> loop whose iterations
+may run in parallel.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">collatzSteps</span>(n: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span> {
+    <span class="kw">var</span> x = n
+    <span class="kw">var</span> steps = <span class="num">0</span>
+    <span class="kw">while</span> x != <span class="num">1</span> {
+        x = <span class="kw">if</span> x % <span class="num">2</span> == <span class="num">0</span> { x / <span class="num">2</span> } <span class="kw">else</span> { <span class="num">3</span> * x + <span class="num">1</span> }
+        steps += <span class="num">1</span>
+    }
+    steps
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> n = <span class="num">10</span>
+    <span class="kw">var</span> steps = <span class="ty">List</span>.filled(n, <span class="num">0</span>)
+    <span class="kw">par</span> <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;n {
+        steps[i] = collatzSteps(i + <span class="num">1</span>)
+    }
+    print(steps)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGNvbGxhdHpTdGVwcyhuOiBJbnQpIC0-IEludCB7CiAgICB2YXIgeCA9IG4KICAgIHZhciBzdGVwcyA9IDAKICAgIHdoaWxlIHggIT0gMSB7CiAgICAgICAgeCA9IGlmIHggJSAyID09IDAgeyB4IC8gMiB9IGVsc2UgeyAzICogeCArIDEgfQogICAgICAgIHN0ZXBzICs9IDEKICAgIH0KICAgIHN0ZXBzCn0KCmZ1biBtYWluKCkgewogICAgbGV0IG4gPSAxMAogICAgdmFyIHN0ZXBzID0gTGlzdC5maWxsZWQobiwgMCkKICAgIHBhciBmb3IgaSBpbiAwLi48biB7CiAgICAgICAgc3RlcHNbaV0gPSBjb2xsYXR6U3RlcHMoaSArIDEpCiAgICB9CiAgICBwcmludChzdGVwcykKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[0, 1, 7, 2, 5, 8, 16, 3, 19, 6]</code></pre>
+<p>How does the compiler know the iterations don't interfere? Inside a <code>par for</code>, outer
+variables may be read freely, but written only as <code>v[i] = …</code> (or <code>v[i] += …</code>), where
+<code>i</code> is the loop variable itself. Each iteration then writes to its own element, so the
+writes can't overlap. Anything else is rejected:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> total = <span class="num">0</span>
+    <span class="kw">par</span> <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">10</span> {
+        total += i
+    }
+    print(total)
+}</code></pre>
+<pre class="code"><code class="language-text">error: `total` is mutated by many parallel iterations (data race)
+ --&gt; par.sur:4:9
+  |
+4 |         total += i
+  |         ^
+  = only `v[i] = …` with `i` the loop variable itself is allowed; to sum, use `xs.par_sum()` or `.par_map(…).reduce(…)`</code></pre>
+<p>For sums and similar reductions, use the parallel list methods instead: <code>parMap</code>,
+<code>parFilter</code>, <code>parSum</code>, and <code>parReduce</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> squares = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>].parMap { it * it }
+    print(squares, squares.parSum())
+    print([<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>, <span class="num">5</span>, <span class="num">6</span>].parFilter { it % <span class="num">2</span> == <span class="num">0</span> })
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgc3F1YXJlcyA9IFsxLCAyLCAzLCA0XS5wYXJNYXAgeyBpdCAqIGl0IH0KICAgIHByaW50KHNxdWFyZXMsIHNxdWFyZXMucGFyU3VtKCkpCiAgICBwcmludChbMSwgMiwgMywgNCwgNSwgNl0ucGFyRmlsdGVyIHsgaXQgJSAyID09IDAgfSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1, 4, 9, 16] 30
+[2, 4, 6]</code></pre>
+<blockquote>
+<p>The <code>par…</code> methods currently run on one thread; they already give the right results,
+and they will become parallel without any change to your code. <code>par for</code> is parallel
+today.</p>
+</blockquote>
+<p>Tensor operations (<code>@</code>, <code>+</code>, <code>.sum()</code>, …) don't need any of this: they are parallel
+inside the library (<a href="11-tensors-ai.html">chapter 11</a>).</p>
+<h2 id="channels">Channels</h2>
+<p>A <code>Channel[T]</code> is a queue that tasks use to pass values to each other: one task
+<code>send</code>s, another receives. &quot;Don't communicate by sharing memory; share memory by
+communicating,&quot; as Go puts it. A <code>for</code> loop over a channel receives values until the
+channel is closed and empty:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.task.{<span class="ty">Channel</span>}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> ch = <span class="ty">Channel</span>[<span class="ty">String</span>](capacity=<span class="num">4</span>)
+    <span class="kw">scope</span> {
+        <span class="kw">spawn</span> {
+            <span class="kw">for</span> word <span class="kw">in</span> [<span class="str">&quot;one&quot;</span>, <span class="str">&quot;two&quot;</span>, <span class="str">&quot;three&quot;</span>] {
+                ch.send(word)
+            }
+            ch.close()
+        }
+        <span class="kw">for</span> w <span class="kw">in</span> ch {
+            print(<span class="str">&quot;got {w}&quot;</span>)
+        }
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC50YXNrLntDaGFubmVsfQoKZnVuIG1haW4oKSB7CiAgICBsZXQgY2ggPSBDaGFubmVsW1N0cmluZ10oY2FwYWNpdHk9NCkKICAgIHNjb3BlIHsKICAgICAgICBzcGF3biB7CiAgICAgICAgICAgIGZvciB3b3JkIGluIFsib25lIiwgInR3byIsICJ0aHJlZSJdIHsKICAgICAgICAgICAgICAgIGNoLnNlbmQod29yZCkKICAgICAgICAgICAgfQogICAgICAgICAgICBjaC5jbG9zZSgpCiAgICAgICAgfQogICAgICAgIGZvciB3IGluIGNoIHsKICAgICAgICAgICAgcHJpbnQoImdvdCB7d30iKQogICAgICAgIH0KICAgIH0KfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">got one
+got two
+got three</code></pre>
+<p><code>Channel[T]()</code> creates an unbounded channel, and <code>Channel[T](capacity=n)</code> one that holds
+at most <code>n</code> values; <code>send</code> waits while it's full. <code>receive()</code> returns the next value, or
+<code>nil</code> once the channel is closed and empty. Sending on a closed channel panics.</p>
+<p><code>Channel</code> and <code>Mutex</code> come from <code>std.task</code>. They are available without the import, but
+importing them shows the reader where they come from.</p>
+<p>Here is a bigger example: three workers take jobs from one channel and send results to
+another. <strong>It needs a native build</strong>, because the tasks wait for each other, which the
+playground can't do without threads.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.task.{<span class="ty">Channel</span>}
+
+<span class="kw">fun</span> <span class="fn">wordCount</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">Int</span> = text.splitWhitespace().count
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> jobs = <span class="ty">Channel</span>[<span class="ty">String</span>](capacity=<span class="num">2</span>)
+    <span class="kw">let</span> results = <span class="ty">Channel</span>[<span class="ty">Int</span>]()
+    <span class="kw">let</span> documents = [
+        <span class="str">&quot;the quick brown fox&quot;</span>,
+        <span class="str">&quot;jumps over&quot;</span>,
+        <span class="str">&quot;the lazy dog&quot;</span>,
+        <span class="str">&quot;structured concurrency is easy to reason about&quot;</span>,
+    ]
+
+    <span class="kw">let</span> total = <span class="kw">scope</span> {
+        <span class="com">// Three workers share one queue of jobs.</span>
+        <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">3</span> {
+            <span class="kw">spawn</span> {
+                <span class="kw">for</span> doc <span class="kw">in</span> jobs {
+                    results.send(wordCount(doc))
+                }
+            }
+        }
+        <span class="com">// The producer fills the queue, then closes it so that the workers stop.</span>
+        <span class="kw">spawn</span> {
+            <span class="kw">for</span> doc <span class="kw">in</span> documents {
+                jobs.send(doc)
+            }
+            jobs.close()
+        }
+        <span class="kw">var</span> sum = <span class="num">0</span>
+        <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;documents.count {
+            sum += results.receive() ?? <span class="num">0</span>
+        }
+        sum
+    }
+    print(<span class="str">&quot;total words: {total}&quot;</span>)
+}</code></pre>
+<pre class="code"><code class="language-text">total words: 16</code></pre>
+<p>Closing <code>jobs</code> is what lets the workers' <code>for</code> loops end. Without it they would wait
+forever, and so would the end of the <code>scope</code>.</p>
+<h3 id="waiting-on-several-channels-select">Waiting on several channels: <code>select</code></h3>
+<p><code>select</code> receives from whichever of several channels has a value first. Each arm
+names one <code>receive()</code>; its variable is <code>some(value)</code>, or <code>nil</code> when every channel of the
+<code>select</code> is closed and empty, which is the moment to stop a loop. An <code>else</code> arm makes
+<code>select</code> not wait: it runs when no channel has a value.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.task.{<span class="ty">Channel</span>}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> numbers = <span class="ty">Channel</span>[<span class="ty">Int</span>]()
+    <span class="kw">let</span> words = <span class="ty">Channel</span>[<span class="ty">String</span>]()
+    <span class="kw">for</span> n <span class="kw">in</span> [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>] {
+        numbers.send(n)
+    }
+    words.send(<span class="str">&quot;hello&quot;</span>)
+    numbers.close()
+    words.close()
+
+    <span class="kw">var</span> sum = <span class="num">0</span>
+    <span class="kw">var</span> seen: [<span class="ty">String</span>] = []
+    <span class="kw">loop</span> {
+        <span class="kw">select</span> {
+            n = numbers.receive() -&gt; <span class="kw">when</span> n {
+                some(x) -&gt; { sum += x }
+                <span class="lit">nil</span> -&gt; <span class="kw">break</span>           <span class="com">// every channel is closed and empty</span>
+            }
+            w = words.receive() -&gt; {
+                <span class="kw">if</span> <span class="kw">let</span> some(s) = w {
+                    seen.append(s)
+                }
+            }
+        }
+    }
+    print(<span class="str">&quot;sum {sum}, words {seen}&quot;</span>)
+
+    <span class="kw">let</span> idle = <span class="ty">Channel</span>[<span class="ty">Int</span>]()
+    <span class="kw">select</span> {
+        x = idle.receive() -&gt; print(<span class="str">&quot;got {x}&quot;</span>)
+        <span class="kw">else</span> -&gt; print(<span class="str">&quot;nothing ready&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC50YXNrLntDaGFubmVsfQoKZnVuIG1haW4oKSB7CiAgICBsZXQgbnVtYmVycyA9IENoYW5uZWxbSW50XSgpCiAgICBsZXQgd29yZHMgPSBDaGFubmVsW1N0cmluZ10oKQogICAgZm9yIG4gaW4gWzEsIDIsIDNdIHsKICAgICAgICBudW1iZXJzLnNlbmQobikKICAgIH0KICAgIHdvcmRzLnNlbmQoImhlbGxvIikKICAgIG51bWJlcnMuY2xvc2UoKQogICAgd29yZHMuY2xvc2UoKQoKICAgIHZhciBzdW0gPSAwCiAgICB2YXIgc2VlbjogW1N0cmluZ10gPSBbXQogICAgbG9vcCB7CiAgICAgICAgc2VsZWN0IHsKICAgICAgICAgICAgbiA9IG51bWJlcnMucmVjZWl2ZSgpIC0-IHdoZW4gbiB7CiAgICAgICAgICAgICAgICBzb21lKHgpIC0-IHsgc3VtICs9IHggfQogICAgICAgICAgICAgICAgbmlsIC0-IGJyZWFrICAgICAgICAgICAvLyBldmVyeSBjaGFubmVsIGlzIGNsb3NlZCBhbmQgZW1wdHkKICAgICAgICAgICAgfQogICAgICAgICAgICB3ID0gd29yZHMucmVjZWl2ZSgpIC0-IHsKICAgICAgICAgICAgICAgIGlmIGxldCBzb21lKHMpID0gdyB7CiAgICAgICAgICAgICAgICAgICAgc2Vlbi5hcHBlbmQocykKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KICAgIHByaW50KCJzdW0ge3N1bX0sIHdvcmRzIHtzZWVufSIpCgogICAgbGV0IGlkbGUgPSBDaGFubmVsW0ludF0oKQogICAgc2VsZWN0IHsKICAgICAgICB4ID0gaWRsZS5yZWNlaXZlKCkgLT4gcHJpbnQoImdvdCB7eH0iKQogICAgICAgIGVsc2UgLT4gcHJpbnQoIm5vdGhpbmcgcmVhZHkiKQogICAgfQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">sum 6, words [&quot;hello&quot;]
+nothing ready</code></pre>
+<p>When several channels have a value, <code>select</code> takes turns between them, so no channel
+is always preferred.</p>
+<h2 id="mutex-shared-mutable-state"><code>Mutex</code>: shared mutable state</h2>
+<p>Sometimes tasks really do need to update one shared value, such as a counter or a cache.
+Put it in a <code>Mutex</code>. The value inside can only be reached through <code>with</code>, which locks
+the mutex, calls your closure, and unlocks it again:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.task.{<span class="ty">Mutex</span>}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> visits = <span class="ty">Mutex</span>(<span class="num">0</span>)
+    <span class="kw">scope</span> {
+        <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">8</span> {
+            <span class="kw">spawn</span> visits.with { <span class="kw">inout</span> n -&gt; n += <span class="num">1</span> }
+        }
+    }
+    print(<span class="str">&quot;visits = {visits.get()}&quot;</span>)
+
+    <span class="kw">let</span> seen = <span class="ty">Mutex</span>[[<span class="ty">String</span>: <span class="ty">Int</span>]]([:])
+    <span class="kw">let</span> documents = [<span class="str">&quot;the quick fox&quot;</span>, <span class="str">&quot;the lazy dog&quot;</span>]
+    <span class="kw">scope</span> {
+        <span class="kw">for</span> doc <span class="kw">in</span> documents {
+            <span class="kw">spawn</span> seen.with { <span class="kw">inout</span> m -&gt;
+                <span class="kw">for</span> w <span class="kw">in</span> doc.splitWhitespace() {
+                    m[w] = (m.get(w) ?? <span class="num">0</span>) + <span class="num">1</span>
+                }
+            }
+        }
+    }
+    print(seen.get())
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC50YXNrLntNdXRleH0KCmZ1biBtYWluKCkgewogICAgbGV0IHZpc2l0cyA9IE11dGV4KDApCiAgICBzY29wZSB7CiAgICAgICAgZm9yIF8gaW4gMC4uPDggewogICAgICAgICAgICBzcGF3biB2aXNpdHMud2l0aCB7IGlub3V0IG4gLT4gbiArPSAxIH0KICAgICAgICB9CiAgICB9CiAgICBwcmludCgidmlzaXRzID0ge3Zpc2l0cy5nZXQoKX0iKQoKICAgIGxldCBzZWVuID0gTXV0ZXhbW1N0cmluZzogSW50XV0oWzpdKQogICAgbGV0IGRvY3VtZW50cyA9IFsidGhlIHF1aWNrIGZveCIsICJ0aGUgbGF6eSBkb2ciXQogICAgc2NvcGUgewogICAgICAgIGZvciBkb2MgaW4gZG9jdW1lbnRzIHsKICAgICAgICAgICAgc3Bhd24gc2Vlbi53aXRoIHsgaW5vdXQgbSAtPgogICAgICAgICAgICAgICAgZm9yIHcgaW4gZG9jLnNwbGl0V2hpdGVzcGFjZSgpIHsKICAgICAgICAgICAgICAgICAgICBtW3ddID0gKG0uZ2V0KHcpID8_IDApICsgMQogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgfQogICAgfQogICAgcHJpbnQoc2Vlbi5nZXQoKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">visits = 8
+{&quot;the&quot;: 2, &quot;quick&quot;: 1, &quot;fox&quot;: 1, &quot;lazy&quot;: 1, &quot;dog&quot;: 1}</code></pre>
+<p>Declare the closure's parameter <code>inout</code> to change the value; <code>get()</code> returns a copy
+of it. Because the protected value is only reachable inside <code>with</code>, you can't forget to
+unlock it, and you can't keep a reference to it after unlocking: the result of <code>with</code>
+is copied out. In Go or C, by contrast, the mutex and the data it protects are separate,
+and nothing stops you from touching the data without the lock.</p>
+<p>(The order of the words in the map depends on which task ran first, so it may differ
+between runs.)</p>
+<p>Mutexes are the right tool for small, short updates. If tasks spend most of their time
+waiting for one mutex, they run one at a time anyway. Then it's usually better to give
+each task its own data and combine the results at the end, with <code>join</code> or a channel.</p>
+<p>Two relatives of <code>Mutex</code> cover common cases:</p>
+<ul>
+<li><code>Atomic</code> holds one <code>Int</code> or <code>Bool</code>, with indivisible operations: <code>add</code>, <code>load</code>,
+<code>store</code>, and <code>compareSwap</code>. A counter is shorter as <code>let visits = Atomic(0)</code> and
+<code>visits.add(1)</code>.</li>
+<li><code>RwLock</code> lets many tasks read at the same time with <code>read { v -&gt; … }</code>, while <code>write { inout v -&gt; … }</code> waits until it is alone. It suits data that is read often and changed rarely,
+such as a configuration.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> visits = <span class="ty">Atomic</span>(<span class="num">0</span>)
+    <span class="kw">let</span> config = <span class="ty">RwLock</span>([<span class="str">&quot;greeting&quot;</span>: <span class="str">&quot;hello&quot;</span>])
+    <span class="kw">scope</span> {
+        <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">4</span> {
+            <span class="kw">spawn</span> {
+                <span class="kw">let</span> _ = visits.add(<span class="num">1</span>)
+                <span class="kw">let</span> g = config.read { c -&gt; c[<span class="str">&quot;greeting&quot;</span>] }
+                assert(g == <span class="str">&quot;hello&quot;</span>)
+            }
+        }
+    }
+    config.write { <span class="kw">inout</span> c -&gt; c[<span class="str">&quot;greeting&quot;</span>] = <span class="str">&quot;hi&quot;</span> }
+    print(visits.load(), config.get())
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgdmlzaXRzID0gQXRvbWljKDApCiAgICBsZXQgY29uZmlnID0gUndMb2NrKFsiZ3JlZXRpbmciOiAiaGVsbG8iXSkKICAgIHNjb3BlIHsKICAgICAgICBmb3IgXyBpbiAwLi48NCB7CiAgICAgICAgICAgIHNwYXduIHsKICAgICAgICAgICAgICAgIGxldCBfID0gdmlzaXRzLmFkZCgxKQogICAgICAgICAgICAgICAgbGV0IGcgPSBjb25maWcucmVhZCB7IGMgLT4gY1siZ3JlZXRpbmciXSB9CiAgICAgICAgICAgICAgICBhc3NlcnQoZyA9PSAiaGVsbG8iKQogICAgICAgICAgICB9CiAgICAgICAgfQogICAgfQogICAgY29uZmlnLndyaXRlIHsgaW5vdXQgYyAtPiBjWyJncmVldGluZyJdID0gImhpIiB9CiAgICBwcmludCh2aXNpdHMubG9hZCgpLCBjb25maWcuZ2V0KCkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">4 {&quot;greeting&quot;: &quot;hi&quot;}</code></pre>
+<h2 id="summary">Summary</h2>
+<ul>
+<li><code>spawn</code> starts a task; <code>join()</code> waits for its result. Every <code>spawn</code> is inside a
+<code>scope</code>, which waits for all its tasks, so tasks can safely borrow outer variables.</li>
+<li>The compiler rejects data races: tasks can't change shared variables, only values
+inside <code>Sync</code> types like <code>Mutex</code> and <code>Channel</code>.</li>
+<li>A panic in a task propagates through <code>join()</code>; <code>joinResult()</code> returns it as an <code>err</code>
+instead. It also cancels the other tasks of its scope, which stop at
+<code>task.checkCancel()</code> or <code>time.sleep(…)</code>.</li>
+<li><code>task.spawnDetached</code> starts a task that no <code>scope</code> waits for.</li>
+<li><code>par for</code> runs loop iterations in parallel, as long as each iteration writes only to
+its own element <code>v[i]</code>. Use <code>parMap</code>, <code>parSum</code>, and friends for reductions.</li>
+<li><code>Channel</code> passes values between tasks; closing it ends the receivers' loops. <code>select</code>
+waits on several channels at once.</li>
+<li><code>Mutex</code> protects shared state; its value is only reachable inside <code>with</code>. <code>Atomic</code>
+is a lighter choice for one counter or flag, and <code>RwLock</code> for data that is mostly
+read.</li>
+</ul>
+<p>The <a href="../docs/reference/05-errors-concurrency.html">reference</a> and the API pages for
+<a href="../api/type.Task.html"><code>Task</code></a>, <a href="../api/type.Channel.html"><code>Channel</code></a>, and
+<a href="../api/type.Mutex.html"><code>Mutex</code></a> have the details. Next,
+<a href="11-tensors-ai.html">chapter 11</a> introduces tensors and the AI library.</p>
+<nav class="pager">
+<a class="prev" href="09-modules-tooling.html">← Modules and tooling</a>
+<a class="next" href="11-tensors-ai.html">Tensors and AI →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#scope-and-spawn">scope and spawn</a></li>
+<li class="h2"><a href="#why-data-races-are-compile-errors">Why data races are compile errors</a></li>
+<li class="h2"><a href="#panics-in-tasks">Panics in tasks</a></li>
+<li class="h2"><a href="#par-for-parallel-loops">par for: parallel loops</a></li>
+<li class="h2"><a href="#channels">Channels</a></li>
+<li class="h3"><a href="#waiting-on-several-channels-select">Waiting on several channels: select</a></li>
+<li class="h2"><a href="#mutex-shared-mutable-state">Mutex: shared mutable state</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

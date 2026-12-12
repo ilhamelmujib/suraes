@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coding conventions - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a class="current" href="coding-conventions.html">Coding conventions</a></li>
+<li><a href="doc-comments.html">Doc comments</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="coding-conventions">Coding conventions</h1>
+<p>This page describes the standard style for suraes code. The compiler, runtime, standard
+library, and examples in this repository follow it, and new code should too. Layout is
+enforced by <code>suraes fmt</code>, and <code>suraes fmt --migrate</code> rewrites code written in the older
+syntax.</p>
+<h2 id="source-organization">Source organization</h2>
+<ul>
+<li><strong>One module per file.</strong> <code>geometry.sur</code> is the module <code>geometry</code>; file names follow
+the module naming rule below.</li>
+<li><strong>Projects</strong> keep sources in <code>src/</code> (<code>src/main.sur</code> for programs, <code>src/lib.sur</code> for
+libraries) and tests in <code>tests/</code>. <code>suraes new</code> creates this layout.</li>
+<li><strong>File structure,</strong> top to bottom: module doc comment (<code>//!</code>, see
+<a href="doc-comments.html">Doc comments</a>), imports (standard library, then packages, then local
+modules), constants, types, their extensions, functions (public ones before the private
+helpers they use). A module that grows past roughly 1,000 lines is usually doing more
+than one job; split it.</li>
+<li><strong>One extension per protocol.</strong> Implement each protocol in its own
+<code>extension Type: Protocol</code> block next to the type, so a reader finds a conformance by
+its name. Group the type's other helpers in a plain <code>extension Type</code> block.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Robot</span> {
+    model: <span class="ty">Int</span>
+}
+
+<span class="kw">extension</span> <span class="ty">Robot</span>: <span class="ty">Describable</span> {
+    <span class="kw">fun</span> <span class="fn">describe</span>() -&gt; <span class="ty">String</span> = <span class="str">&quot;robot model {model}&quot;</span>
+}</code></pre>
+<h2 id="naming">Naming</h2>
+<p>Types and protocols are <code>UpperCamelCase</code>; almost everything else is <code>lowerCamelCase</code>.</p>
+<table>
+<thead>
+<tr><th>Kind</th><th>Style</th><th>Example</th></tr>
+</thead>
+<tbody>
+<tr><td>Types, protocols, built-in types</td><td><code>UpperCamelCase</code></td><td><code>struct DeclarationProcessor</code>, <code>protocol Describable</code>, <code>Int</code>, <code>String</code></td></tr>
+<tr><td>Functions, methods, properties, variables, parameters, fields</td><td><code>lowerCamelCase</code></td><td><code>fun trainStep</code>, <code>learningRate</code>, <code>xs.isEmpty</code></td></tr>
+<tr><td>Enum cases</td><td><code>lowerCamelCase</code></td><td><code>.circle</code>, <code>.notFound(key)</code>, like the built-in <code>some</code>, <code>ok</code>, <code>err</code>; a keyword may be a case name (<code>Tok.if</code>)</td></tr>
+<tr><td><code>const</code></td><td><code>SCREAMING_SNAKE_CASE</code></td><td><code>const MAX_EPOCHS = 100</code></td></tr>
+<tr><td><code>static var</code></td><td><code>lowerCamelCase</code></td><td><code>static var requestCount = 0</code></td></tr>
+<tr><td>Modules and files</td><td>lowercase, words joined or <code>lowerCamelCase</code></td><td><code>std.json</code>, <code>dataLoader.sur</code></td></tr>
+<tr><td>Type parameters, tensor dimensions</td><td>short <code>UpperCamelCase</code></td><td><code>T</code>, <code>K</code>, <code>V</code>, <code>B</code>, <code>Seq</code></td></tr>
+<tr><td>Tests (<code>@test</code>)</td><td><code>lowerCamelCase</code> sentence</td><td><code>fun parsesNegativeNumbers()</code></td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Enum cases</strong> are <code>lowerCamelCase</code> (<code>.circle</code>), the same as the built-in cases
+<code>some</code>, <code>ok</code>, and <code>err</code>.</li>
+<li><strong>Constants</strong> declared with <code>const</code> are <code>SCREAMING_SNAKE_CASE</code>, so a compile-time
+constant stands out. Mutable globals (<code>static var</code>) are <code>lowerCamelCase</code>.</li>
+<li><strong>Acronyms</strong> follow a mechanical rule: two-letter acronyms keep both letters in
+uppercase (<code>IOStream</code>, <code>ioError</code>); longer ones capitalize only the first letter
+(<code>XmlFormatter</code>, <code>HttpClient</code>, <code>parseUrl</code>).</li>
+<li><strong>Modules and files</strong> are lowercase, because a module name is used in code
+(<code>json.parse(…)</code>). In suraes a file <em>is</em> its module. Numbered example programs, which
+are run but never imported, are named like the pages that teach them:
+<code>examples/04-control-flow.sur</code>.</li>
+<li>No underscores anywhere, except in <code>SCREAMING_SNAKE_CASE</code> constants and the <code>_</code> prefix
+that marks a variable as intentionally unused.</li>
+</ul>
+<h3 id="choosing-names">Choosing names</h3>
+<ul>
+<li><strong>Clarity where the name is used.</strong> Every word in a name should tell the reader
+something at the call site: <code>remove(x)</code>, not <code>removeElement(x)</code>.</li>
+<li><strong>Name by role, not by type:</strong> <code>greeting</code>, not <code>string</code>.</li>
+<li><strong>Types are nouns</strong> (<code>PersonReader</code>), <strong>functions are verbs</strong> (<code>close</code>, <code>readPersons</code>).
+Avoid words that say nothing, such as <code>Manager</code>, <code>Wrapper</code>, <code>Util</code>.</li>
+<li><strong>Booleans read as assertions:</strong> <code>isEmpty</code>, <code>hasKey</code>, <code>canRetry</code>,
+<code>line1.intersects(line2)</code>.</li>
+<li><strong>Changing in place vs. a new value:</strong> an imperative verb changes the value in place,
+the past participle returns a new one: <code>sort()</code> / <code>sorted()</code>, <code>reverse()</code> /
+<code>reversed()</code>. With an object, add &quot;ing&quot;: <code>stripNewlines()</code> / <code>strippingNewlines()</code>.</li>
+<li><strong>Protocols:</strong> a protocol that says what something <em>is</em> is a noun (<code>Collection</code>); a
+protocol for a capability ends in <code>-able</code>, <code>-ible</code>, or <code>-ing</code> (<code>Describable</code>,
+<code>ProgressReporting</code>).</li>
+<li><strong>Conversions:</strong> <code>toX</code> makes a new value (<code>toString</code>, <code>toList</code>), <code>asX</code> is a view of the
+same value that may be <code>nil</code> (<code>asInt</code>), and <code>parseX</code> reads text and can fail.</li>
+<li><strong>Factories:</strong> a static function says what it builds (<code>Vec2.fromPolar(r, angle)</code>)
+instead of being another constructor with the type's name; a method that creates a
+helper object starts with <code>make</code> (<code>makeIterator()</code>).</li>
+<li><strong>Avoid abbreviations,</strong> except well-known terms (<code>sin</code>, <code>min</code>, <code>max</code>).</li>
+<li><strong>The standard library follows these rules too:</strong> <code>xs.count</code> (a property),
+<code>xs.isEmpty</code>, <code>s.toString()</code>, <code>m.containsKey(k)</code>, <code>xs.sortedBy { … }</code>.
+<code>suraes fmt --migrate</code> renames the older calls.</li>
+<li><strong>Arguments:</strong> name boolean and unclear arguments at the call site
+(<code>save(path, overwrite=true)</code>), and put parameters with defaults last.</li>
+</ul>
+<h2 id="types">Types</h2>
+<ul>
+<li>Use the built-in names: <code>Int</code> (64-bit), <code>Double</code>, <code>Float</code> (32-bit), <code>Bool</code>, <code>String</code>,
+<code>Char</code>, and the sized types <code>Int8</code>…<code>Int64</code>, <code>UInt8</code>…<code>UInt64</code>, <code>Float16</code>, <code>BFloat16</code>.</li>
+<li>Collections use brackets: <code>[Int]</code>, <code>[String: Int]</code>; an empty map is <code>[:]</code>.</li>
+<li>Generic arguments use square brackets: <code>Result[Config, Error]</code>, <code>Stack[Int]()</code>.
+Angle brackets would need parser guesswork to tell them apart from <code>&lt;</code> and <code>&gt;</code>.</li>
+</ul>
+<h2 id="self"><code>self</code></h2>
+<ul>
+<li><strong>Leave out <code>self.</code></strong> inside methods.</li>
+<li>Write <code>self.</code> only where a local or parameter has the same name as a field, typically
+when copying parameters into fields:</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Particle</span> {
+    pos: <span class="ty">Vec2</span>
+    mass: <span class="ty">Double</span>
+
+    <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">scale</span>(mass: <span class="ty">Double</span>) {
+        <span class="kw">self</span>.mass = mass       <span class="com">// the parameter hides the field</span>
+        pos.scale(<span class="num">2.0</span>)         <span class="com">// no `self.` needed</span>
+    }
+}</code></pre>
+<h2 id="properties-or-methods">Properties or methods</h2>
+<p>Use a <strong>computed property</strong> when the value:</p>
+<ul>
+<li>is cheap to compute (constant time, or cached),</li>
+<li>cannot fail (no <code>Result</code>, no <code>?</code> inside),</li>
+<li>does not change anything, and</li>
+<li>gives the same result while the value is unchanged.</li>
+</ul>
+<p>Otherwise write a method. If a property is not constant time, say so in its doc comment.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Rect</span> {
+    w: <span class="ty">Double</span>
+    h: <span class="ty">Double</span>
+
+    <span class="kw">var</span> area: <span class="ty">Double</span> { w * h }                  <span class="com">// property: cheap, cannot fail</span>
+    <span class="kw">fun</span> <span class="fn">scaled</span>(k: <span class="ty">Double</span>) -&gt; <span class="ty">Rect</span> = <span class="ty">Rect</span>(w * k, h * k)  <span class="com">// method: takes an argument</span>
+}</code></pre>
+<h2 id="lambdas">Lambdas</h2>
+<ul>
+<li><strong>When the last argument is a function, write the lambda after the call:</strong>
+<code>xs.map { it * 2 }</code>, <code>items.sortedBy { it.name }</code>.</li>
+<li><strong><code>it</code> only in short lambdas</strong> that fit on one line and are not nested. Name the
+parameter in multi-line lambdas and whenever one lambda is inside another.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> names = users.filter { it.active }.map { it.name }      <span class="com">// short: `it`</span>
+
+<span class="kw">let</span> report = teams.map { team -&gt;                             <span class="com">// nested: names</span>
+    team.members.filter { member -&gt; member.score &gt; team.average }.count
+}</code></pre>
+<ul>
+<li>A lambda is an expression: its value is its last expression; don't use <code>return</code>
+inside it.</li>
+<li>Don't put a trailing lambda directly in an <code>if</code> or <code>while</code> condition; wrap the call in
+parentheses: <code>if (xs.any { it &lt; 0 }) { … }</code>.</li>
+</ul>
+<h2 id="optionals-and-early-exit">Optionals and early exit</h2>
+<ul>
+<li><strong>Check preconditions at the top with <code>let … else</code>,</strong> so the main path is not nested.
+The <code>else</code> block must leave (<code>return</code>, <code>break</code>, <code>continue</code>, or <code>panic</code>).</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">greet</span>(users: [<span class="ty">User</span>], id: <span class="ty">Int</span>) -&gt; <span class="ty">String</span> {
+    <span class="kw">let</span> user = find(users, id) <span class="kw">else</span> { <span class="kw">return</span> <span class="str">&quot;unknown user&quot;</span> }
+    <span class="kw">let</span> email = user.email <span class="kw">else</span> { <span class="kw">return</span> <span class="str">&quot;hello {user.name}&quot;</span> }
+    <span class="str">&quot;hello {user.name} &lt;{email}&gt;&quot;</span>
+}</code></pre>
+<ul>
+<li>Use <code>if let x { … }</code> when the value is only needed inside the branch.</li>
+<li>Use <code>??</code> for a default value and <code>?.</code> for a chain that may stop at <code>nil</code>.</li>
+<li>Don't nest more than two <code>if let</code>; turn the outer ones into <code>let … else</code>.</li>
+</ul>
+<h2 id="branching">Branching</h2>
+<ul>
+<li><strong><code>when</code> without a subject</strong> replaces an <code>if</code>/<code>else if</code> chain of three or more
+branches.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> label = <span class="kw">when</span> {
+    score &gt;= <span class="num">90</span> -&gt; <span class="str">&quot;excellent&quot;</span>
+    score &gt;= <span class="num">70</span> -&gt; <span class="str">&quot;good&quot;</span>
+    <span class="kw">else</span> -&gt; <span class="str">&quot;keep going&quot;</span>
+}</code></pre>
+<ul>
+<li><code>when</code> on a value must cover every case; prefer listing the cases over <code>else</code> so the
+compiler reports new ones.</li>
+</ul>
+<h2 id="ranges">Ranges</h2>
+<ul>
+<li><code>0..&lt;n</code> counts from 0 up to, but not including, <code>n</code>; <code>1..=n</code> includes <code>n</code>. Write the
+end you mean.</li>
+</ul>
+<h2 id="errors">Errors</h2>
+<ul>
+<li>Return <code>Result[T, E]</code> for failures the caller can handle and propagate them with <code>?</code>;
+the <code>?</code> marks every place where a function can stop early.</li>
+<li>Use <code>T?</code> when absence is normal; panic only for bugs.</li>
+<li>Error messages are lowercase, have no trailing period, and quote code with backticks.</li>
+</ul>
+<h2 id="extensions">Extensions</h2>
+<ul>
+<li>Extend your own types freely; keep extensions of types from other modules small and
+<code>public</code> only when they are part of your API.</li>
+<li>A protocol extension (<code>extension Describable { fun shout() … }</code>) adds a method to every
+type that implements the protocol. A type may not declare a method with the same name;
+the compiler reports it, so a call never does different things depending on the
+variable's type.</li>
+</ul>
+<h2 id="values-and-ownership">Values and ownership</h2>
+<ul>
+<li>Prefer <code>let</code> over <code>var</code>. Use <code>var</code> only for values that change.</li>
+<li>Parameters are borrowed by default. Use <code>take</code> only when the function keeps the value
+(stores it or returns it), and <code>inout</code> only when the caller must see the change.</li>
+<li>Assigning or passing a list, map, or set from a variable copies it (see
+<a href="reference/04-memory.html">Memory</a>). Don't add explicit <code>.clone()</code> calls for this.</li>
+<li>Use <code>arena { … }</code> for many short-lived allocations in a hot loop; only values that
+leave the block are copied out.</li>
+</ul>
+<h2 id="functions">Functions</h2>
+<ul>
+<li>Use an expression body for one-expression functions:
+<code>fun area(r: Double) -&gt; Double = math.PI * r * r</code>.</li>
+<li>Keep functions short and give them a single purpose. Split long functions into named
+helpers instead of adding section comments.</li>
+</ul>
+<h2 id="concurrency">Concurrency</h2>
+<ul>
+<li>Start threads with <code>spawn</code> inside a <code>scope</code> block so that they finish before the block
+ends. Use <code>par for</code> for data-parallel loops.</li>
+<li>Share mutable state through <code>Mutex</code> and <code>Channel</code>; the compiler rejects data races.</li>
+</ul>
+<h2 id="unsafe-code-and-interop">Unsafe code and interop</h2>
+<ul>
+<li>Keep <code>unsafe</code> blocks small and explain in a comment why the code is sound.</li>
+<li>Wrap C and Python calls in a safe suraes function at the module boundary. C and Python
+names keep their own spelling (<code>np.array_equal</code>, <code>c.strlen</code>).</li>
+</ul>
+<h2 id="formatting">Formatting</h2>
+<p>Run <code>suraes fmt</code> before committing; <code>suraes fmt --check</code> fails if any file needs
+formatting. The formatter has no options. It enforces 4-space indentation (no tabs), no
+trailing whitespace, no more than one blank line in a row, and a single trailing
+newline. It keeps your line breaks, so also follow these rules by hand:</p>
+<ul>
+<li>one space around binary operators and after commas and <code>:</code> in types;</li>
+<li>braces on the same line as the declaration or statement;</li>
+<li>no semicolons;</li>
+<li>lines under about 100 columns; break long argument lists after a comma, with the
+continuation indented one level.</li>
+</ul>
+<h2 id="comments">Comments</h2>
+<ul>
+<li>Write comments in English, as full sentences that start with a capital letter and end
+with a period.</li>
+<li>Use <code>//</code> with one space after the slashes. Put the comment on its own line above the
+code it explains; a short trailing comment is fine for a line-specific remark.</li>
+<li>Explain <em>why</em>, not <em>what</em>. Don't restate the code.</li>
+<li>Use <code>///</code> doc comments for every public declaration and for non-obvious private ones.
+See <a href="doc-comments.html">Doc comments</a>.</li>
+<li>Mark known gaps with <code>// TODO: …</code> and an explanation, not just the marker.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<ul>
+<li>Put unit tests next to the code they test or in <code>tests/</code>, as <code>@test</code> functions with no
+parameters that return <code>()</code> or <code>Result[(), Error]</code>.</li>
+<li>Name tests after the behavior they check: <code>parsesNegativeNumbers</code>, not <code>test1</code>.</li>
+<li>Use <code>assertEq(actual, expected)</code> so failures print both values.</li>
+</ul>
+<nav class="pager">
+<a class="next" href="doc-comments.html">Doc comments →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#source-organization">Source organization</a></li>
+<li class="h2"><a href="#naming">Naming</a></li>
+<li class="h3"><a href="#choosing-names">Choosing names</a></li>
+<li class="h2"><a href="#types">Types</a></li>
+<li class="h2"><a href="#self">self</a></li>
+<li class="h2"><a href="#properties-or-methods">Properties or methods</a></li>
+<li class="h2"><a href="#lambdas">Lambdas</a></li>
+<li class="h2"><a href="#optionals-and-early-exit">Optionals and early exit</a></li>
+<li class="h2"><a href="#branching">Branching</a></li>
+<li class="h2"><a href="#ranges">Ranges</a></li>
+<li class="h2"><a href="#errors">Errors</a></li>
+<li class="h2"><a href="#extensions">Extensions</a></li>
+<li class="h2"><a href="#values-and-ownership">Values and ownership</a></li>
+<li class="h2"><a href="#functions">Functions</a></li>
+<li class="h2"><a href="#concurrency">Concurrency</a></li>
+<li class="h2"><a href="#unsafe-code-and-interop">Unsafe code and interop</a></li>
+<li class="h2"><a href="#formatting">Formatting</a></li>
+<li class="h2"><a href="#comments">Comments</a></li>
+<li class="h2"><a href="#tests">Tests</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

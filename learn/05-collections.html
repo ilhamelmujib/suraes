@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Collections - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a class="current" href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="5-collections">5. Collections</h1>
+<p>suraes has three built-in collection types, all in the prelude:</p>
+<table>
+<thead>
+<tr><th>Type</th><th>Written</th><th>Literal</th><th>What it is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>List[T]</code></td><td><code>[T]</code></td><td><code>[1, 2, 3]</code></td><td>An ordered, growable sequence</td></tr>
+<tr><td><code>Map[K, V]</code></td><td><code>[K: V]</code></td><td><code>{&quot;a&quot;: 1, &quot;b&quot;: 2}</code></td><td>Keys mapped to values, in insertion order</td></tr>
+<tr><td><code>Set[T]</code></td><td><code>Set[T]</code></td><td><code>Set([1, 2])</code></td><td>Distinct values, in insertion order</td></tr>
+</tbody>
+</table>
+<p>All three are <strong>values</strong>, like structs: assigning one copies it (cheaply, as you'll see at
+the end of this chapter). This chapter shows how to create them, read and change them,
+and transform them with comprehensions and methods such as <code>map</code> and <code>filter</code>.</p>
+<h2 id="lists">Lists</h2>
+<p>A list holds any number of values of the same type:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> nums = [<span class="num">5</span>, <span class="num">3</span>, <span class="num">8</span>]
+    nums.append(<span class="num">1</span>)
+    print(nums, nums.count)
+    print(nums[<span class="num">0</span>], nums[-<span class="num">1</span>])     <span class="com">// negative indices count from the end</span>
+    nums[<span class="num">0</span>] = <span class="num">50</span>
+    print(nums)
+
+    <span class="kw">var</span> names: [<span class="ty">String</span>] = []     <span class="com">// an empty list needs a type</span>
+    names.append(<span class="str">&quot;ani&quot;</span>)
+    print(names, names.isEmpty)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgbnVtcyA9IFs1LCAzLCA4XQogICAgbnVtcy5hcHBlbmQoMSkKICAgIHByaW50KG51bXMsIG51bXMuY291bnQpCiAgICBwcmludChudW1zWzBdLCBudW1zWy0xXSkgICAgIC8vIG5lZ2F0aXZlIGluZGljZXMgY291bnQgZnJvbSB0aGUgZW5kCiAgICBudW1zWzBdID0gNTAKICAgIHByaW50KG51bXMpCgogICAgdmFyIG5hbWVzOiBbU3RyaW5nXSA9IFtdICAgICAvLyBhbiBlbXB0eSBsaXN0IG5lZWRzIGEgdHlwZQogICAgbmFtZXMuYXBwZW5kKCJhbmkiKQogICAgcHJpbnQobmFtZXMsIG5hbWVzLmlzRW1wdHkpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[5, 3, 8, 1] 4
+5 1
+[50, 3, 8, 1]
+[&quot;ani&quot;] false</code></pre>
+<p>The type <code>[Int]</code> is short for <code>List[Int]</code>. As with every type, the compiler infers it
+from the elements; only an empty list needs an annotation.</p>
+<h3 id="indexing-safely">Indexing safely</h3>
+<p>Reading past the end of a list is a bug, and suraes treats it as one: it <strong>panics</strong> with
+a clear message instead of returning garbage (as C would) or <code>undefined</code> (as JavaScript
+would):</p>
+<pre class="code"><code class="language-text">panic: index 10 out of bounds (length 4)</code></pre>
+<p>When an index might legitimately be out of range, use <code>get</code>, which returns an optional,
+and handle the <code>nil</code> case. The properties <code>first</code> and <code>last</code> do the same for the ends:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> nums = [<span class="num">5</span>, <span class="num">3</span>, <span class="num">8</span>]
+    print(nums.get(<span class="num">1</span>), nums.get(<span class="num">10</span>), nums.get(-<span class="num">1</span>))
+    print(nums.get(<span class="num">10</span>) ?? <span class="num">0</span>)
+    <span class="kw">let</span> empty: [<span class="ty">Int</span>] = []
+    print(empty.first, nums.last)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgbnVtcyA9IFs1LCAzLCA4XQogICAgcHJpbnQobnVtcy5nZXQoMSksIG51bXMuZ2V0KDEwKSwgbnVtcy5nZXQoLTEpKQogICAgcHJpbnQobnVtcy5nZXQoMTApID8_IDApCiAgICBsZXQgZW1wdHk6IFtJbnRdID0gW10KICAgIHByaW50KGVtcHR5LmZpcnN0LCBudW1zLmxhc3QpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">some(3) nil some(8)
+0
+nil some(8)</code></pre>
+<h3 id="adding-and-removing">Adding and removing</h3>
+<p>These methods modify the list in place, so they need a <code>var</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> xs = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]
+    xs.append(<span class="num">4</span>)            <span class="com">// add at the end</span>
+    xs.insert(<span class="num">0</span>, <span class="num">0</span>)         <span class="com">// insert before index 0</span>
+    xs.addAll([<span class="num">5</span>, <span class="num">6</span>])       <span class="com">// add all elements of another list</span>
+    print(xs)
+    print(xs.removeLast())  <span class="com">// remove the last element: an optional</span>
+    print(xs.removeAt(<span class="num">0</span>))   <span class="com">// remove the element at an index</span>
+    print(xs)
+    xs.truncate(<span class="num">2</span>)          <span class="com">// keep only the first 2</span>
+    print(xs)
+    xs.clear()
+    print(xs)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgeHMgPSBbMSwgMiwgM10KICAgIHhzLmFwcGVuZCg0KSAgICAgICAgICAgIC8vIGFkZCBhdCB0aGUgZW5kCiAgICB4cy5pbnNlcnQoMCwgMCkgICAgICAgICAvLyBpbnNlcnQgYmVmb3JlIGluZGV4IDAKICAgIHhzLmFkZEFsbChbNSwgNl0pICAgICAgIC8vIGFkZCBhbGwgZWxlbWVudHMgb2YgYW5vdGhlciBsaXN0CiAgICBwcmludCh4cykKICAgIHByaW50KHhzLnJlbW92ZUxhc3QoKSkgIC8vIHJlbW92ZSB0aGUgbGFzdCBlbGVtZW50OiBhbiBvcHRpb25hbAogICAgcHJpbnQoeHMucmVtb3ZlQXQoMCkpICAgLy8gcmVtb3ZlIHRoZSBlbGVtZW50IGF0IGFuIGluZGV4CiAgICBwcmludCh4cykKICAgIHhzLnRydW5jYXRlKDIpICAgICAgICAgIC8vIGtlZXAgb25seSB0aGUgZmlyc3QgMgogICAgcHJpbnQoeHMpCiAgICB4cy5jbGVhcigpCiAgICBwcmludCh4cykKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[0, 1, 2, 3, 4, 5, 6]
+some(6)
+0
+[1, 2, 3, 4, 5]
+[1, 2]
+[]</code></pre>
+<h3 id="slicing">Slicing</h3>
+<p><code>xs[start:end]</code> makes a new list with the elements from <code>start</code> up to, but not including,
+<code>end</code>, just like in Python. Either bound can be left out, negative values count from the
+end, and a third part sets a step:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> xs = [<span class="num">0</span>, <span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>, <span class="num">5</span>]
+    print(xs[<span class="num">1</span>:<span class="num">4</span>], xs[:<span class="num">2</span>], xs[<span class="num">4</span>:])
+    print(xs[-<span class="num">2</span>:], xs[::<span class="num">2</span>], xs[::-<span class="num">1</span>])
+    print(<span class="str">&quot;hello, world&quot;</span>[<span class="num">0</span>:<span class="num">5</span>])
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgeHMgPSBbMCwgMSwgMiwgMywgNCwgNV0KICAgIHByaW50KHhzWzE6NF0sIHhzWzoyXSwgeHNbNDpdKQogICAgcHJpbnQoeHNbLTI6XSwgeHNbOjoyXSwgeHNbOjotMV0pCiAgICBwcmludCgiaGVsbG8sIHdvcmxkIlswOjVdKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1, 2, 3] [0, 1] [4, 5]
+[4, 5] [0, 2, 4] [5, 4, 3, 2, 1, 0]
+hello</code></pre>
+<p>Slicing also works on strings, as the last line shows. A slice doesn't copy the elements
+right away; it shares them with the original until one of the two is modified.</p>
+<h3 id="searching-and-sorting">Searching and sorting</h3>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> xs = [<span class="num">5</span>, <span class="num">3</span>, <span class="num">8</span>, <span class="num">1</span>, <span class="num">9</span>, <span class="num">2</span>]
+    print(xs.contains(<span class="num">8</span>), xs.indexOf(<span class="num">8</span>), xs.indexOf(<span class="num">7</span>))
+    print(xs.min(), xs.max(), xs.sum())
+    print(xs.sorted(), xs.reversed())
+    print(xs)               <span class="com">// sorted() and reversed() didn't change xs</span>
+    xs.sort()               <span class="com">// sort() and reverse() do</span>
+    print(xs)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgeHMgPSBbNSwgMywgOCwgMSwgOSwgMl0KICAgIHByaW50KHhzLmNvbnRhaW5zKDgpLCB4cy5pbmRleE9mKDgpLCB4cy5pbmRleE9mKDcpKQogICAgcHJpbnQoeHMubWluKCksIHhzLm1heCgpLCB4cy5zdW0oKSkKICAgIHByaW50KHhzLnNvcnRlZCgpLCB4cy5yZXZlcnNlZCgpKQogICAgcHJpbnQoeHMpICAgICAgICAgICAgICAgLy8gc29ydGVkKCkgYW5kIHJldmVyc2VkKCkgZGlkbid0IGNoYW5nZSB4cwogICAgeHMuc29ydCgpICAgICAgICAgICAgICAgLy8gc29ydCgpIGFuZCByZXZlcnNlKCkgZG8KICAgIHByaW50KHhzKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">true some(2) nil
+some(1) some(9) 28
+[1, 2, 3, 5, 8, 9] [2, 9, 1, 8, 3, 5]
+[5, 3, 8, 1, 9, 2]
+[1, 2, 3, 5, 8, 9]</code></pre>
+<p>Notice the naming convention, which the whole standard library follows: a verb (<code>sort</code>,
+<code>reverse</code>) changes the value in place, and the past participle (<code>sorted</code>, <code>reversed</code>)
+returns a new value and leaves the original alone. <code>min</code> and <code>max</code> return optionals,
+because an empty list has neither.</p>
+<p><code>sort</code> works on lists of numbers, strings, and booleans. To sort by something else, give
+a <em>key</em> function: <code>sortBy</code> and <code>sortedBy</code> sort by whatever the function
+returns:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Person</span> {
+    name: <span class="ty">String</span>
+    age: <span class="ty">Int</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> people = [<span class="ty">Person</span>(<span class="str">&quot;ani&quot;</span>, <span class="num">31</span>), <span class="ty">Person</span>(<span class="str">&quot;budi&quot;</span>, <span class="num">25</span>), <span class="ty">Person</span>(<span class="str">&quot;citra&quot;</span>, <span class="num">40</span>)]
+    <span class="kw">for</span> p <span class="kw">in</span> people.sortedBy({ p -&gt; p.age }) {
+        print(<span class="str">&quot;{p.name} ({p.age})&quot;</span>)
+    }
+    <span class="kw">let</span> words = [<span class="str">&quot;banana&quot;</span>, <span class="str">&quot;fig&quot;</span>, <span class="str">&quot;kiwi&quot;</span>]
+    print(words.sortedBy { it.count })
+    print(words.sortedBy { -it.count })         <span class="com">// longest first</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFBlcnNvbiB7CiAgICBuYW1lOiBTdHJpbmcKICAgIGFnZTogSW50Cn0KCmZ1biBtYWluKCkgewogICAgbGV0IHBlb3BsZSA9IFtQZXJzb24oImFuaSIsIDMxKSwgUGVyc29uKCJidWRpIiwgMjUpLCBQZXJzb24oImNpdHJhIiwgNDApXQogICAgZm9yIHAgaW4gcGVvcGxlLnNvcnRlZEJ5KHsgcCAtPiBwLmFnZSB9KSB7CiAgICAgICAgcHJpbnQoIntwLm5hbWV9ICh7cC5hZ2V9KSIpCiAgICB9CiAgICBsZXQgd29yZHMgPSBbImJhbmFuYSIsICJmaWciLCAia2l3aSJdCiAgICBwcmludCh3b3Jkcy5zb3J0ZWRCeSB7IGl0LmNvdW50IH0pCiAgICBwcmludCh3b3Jkcy5zb3J0ZWRCeSB7IC1pdC5jb3VudCB9KSAgICAgICAgIC8vIGxvbmdlc3QgZmlyc3QKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">budi (25)
+ani (31)
+citra (40)
+[&quot;fig&quot;, &quot;kiwi&quot;, &quot;banana&quot;]
+[&quot;banana&quot;, &quot;kiwi&quot;, &quot;fig&quot;]</code></pre>
+<p>The sort is stable: elements with equal keys keep their original order.</p>
+<h2 id="transforming-lists">Transforming lists</h2>
+<p>Most list processing doesn't need a loop. Methods that take a closure
+(<a href="03-functions.html#closures">chapter 3</a>) express the intent directly:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> nums = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>, <span class="num">5</span>, <span class="num">6</span>]
+    print(nums.map { it * it })                 <span class="com">// transform every element</span>
+    print(nums.filter { it % <span class="num">2</span> == <span class="num">0</span> })          <span class="com">// keep some elements</span>
+    print(nums.any { it &gt; <span class="num">5</span> }, nums.all { it &gt; <span class="num">0</span> })
+    print(nums.count { it % <span class="num">3</span> == <span class="num">0</span> })
+    print(nums.find { it &gt; <span class="num">3</span> })                 <span class="com">// the first match, as an optional</span>
+    print(nums.reduce(<span class="num">0</span>) { acc, n -&gt; acc + n * n }) <span class="com">// combine into one value</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgbnVtcyA9IFsxLCAyLCAzLCA0LCA1LCA2XQogICAgcHJpbnQobnVtcy5tYXAgeyBpdCAqIGl0IH0pICAgICAgICAgICAgICAgICAvLyB0cmFuc2Zvcm0gZXZlcnkgZWxlbWVudAogICAgcHJpbnQobnVtcy5maWx0ZXIgeyBpdCAlIDIgPT0gMCB9KSAgICAgICAgICAvLyBrZWVwIHNvbWUgZWxlbWVudHMKICAgIHByaW50KG51bXMuYW55IHsgaXQgPiA1IH0sIG51bXMuYWxsIHsgaXQgPiAwIH0pCiAgICBwcmludChudW1zLmNvdW50IHsgaXQgJSAzID09IDAgfSkKICAgIHByaW50KG51bXMuZmluZCB7IGl0ID4gMyB9KSAgICAgICAgICAgICAgICAgLy8gdGhlIGZpcnN0IG1hdGNoLCBhcyBhbiBvcHRpb25hbAogICAgcHJpbnQobnVtcy5yZWR1Y2UoMCkgeyBhY2MsIG4gLT4gYWNjICsgbiAqIG4gfSkgLy8gY29tYmluZSBpbnRvIG9uZSB2YWx1ZQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1, 4, 9, 16, 25, 36]
+[2, 4, 6]
+true true
+2
+some(4)
+91</code></pre>
+<p>Because each method returns a new list, they chain naturally. Put each step on its own
+line, starting with <code>.</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> words = [<span class="str">&quot;Apple&quot;</span>, <span class="str">&quot;fig&quot;</span>, <span class="str">&quot;Banana&quot;</span>, <span class="str">&quot;kiwi&quot;</span>, <span class="str">&quot;cherry&quot;</span>]
+    <span class="kw">let</span> result = words
+        .filter { it.count &gt; <span class="num">3</span> }
+        .map { it.lowercased() }
+        .sorted()
+        .join(<span class="str">&quot;, &quot;</span>)
+    print(result)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgd29yZHMgPSBbIkFwcGxlIiwgImZpZyIsICJCYW5hbmEiLCAia2l3aSIsICJjaGVycnkiXQogICAgbGV0IHJlc3VsdCA9IHdvcmRzCiAgICAgICAgLmZpbHRlciB7IGl0LmNvdW50ID4gMyB9CiAgICAgICAgLm1hcCB7IGl0Lmxvd2VyY2FzZWQoKSB9CiAgICAgICAgLnNvcnRlZCgpCiAgICAgICAgLmpvaW4oIiwgIikKICAgIHByaW50KHJlc3VsdCkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">apple, banana, cherry, kiwi</code></pre>
+<p>A few more methods that reshape lists:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> xs = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>, <span class="num">5</span>]
+    print(xs.take(<span class="num">2</span>), xs.skip(<span class="num">2</span>))
+    print(xs.chunked(<span class="num">2</span>))
+    print(xs.windowed(<span class="num">3</span>))
+    print([<span class="str">&quot;a&quot;</span>, <span class="str">&quot;b&quot;</span>, <span class="str">&quot;c&quot;</span>].enumerate())
+    print(xs.zip([<span class="str">&quot;one&quot;</span>, <span class="str">&quot;two&quot;</span>, <span class="str">&quot;three&quot;</span>]))
+    print(xs.join(<span class="str">&quot; + &quot;</span>), <span class="ty">List</span>.filled(<span class="num">3</span>, <span class="num">0</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgeHMgPSBbMSwgMiwgMywgNCwgNV0KICAgIHByaW50KHhzLnRha2UoMiksIHhzLnNraXAoMikpCiAgICBwcmludCh4cy5jaHVua2VkKDIpKQogICAgcHJpbnQoeHMud2luZG93ZWQoMykpCiAgICBwcmludChbImEiLCAiYiIsICJjIl0uZW51bWVyYXRlKCkpCiAgICBwcmludCh4cy56aXAoWyJvbmUiLCAidHdvIiwgInRocmVlIl0pKQogICAgcHJpbnQoeHMuam9pbigiICsgIiksIExpc3QuZmlsbGVkKDMsIDApKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1, 2] [3, 4, 5]
+[[1, 2], [3, 4], [5]]
+[[1, 2, 3], [2, 3, 4], [3, 4, 5]]
+[(0, &quot;a&quot;), (1, &quot;b&quot;), (2, &quot;c&quot;)]
+[(1, &quot;one&quot;), (2, &quot;two&quot;), (3, &quot;three&quot;)]
+1 + 2 + 3 + 4 + 5 [0, 0, 0]</code></pre>
+<p><code>groupBy</code> sorts elements into a map of lists, by a key you compute for each one. The
+groups keep the order in which their first element appeared:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> words = [<span class="str">&quot;apple&quot;</span>, <span class="str">&quot;fig&quot;</span>, <span class="str">&quot;avocado&quot;</span>, <span class="str">&quot;kiwi&quot;</span>, <span class="str">&quot;banana&quot;</span>]
+    <span class="kw">let</span> byLetter = words.groupBy { it[<span class="num">0</span>:<span class="num">1</span>] }
+    print(byLetter)
+    print(byLetter[<span class="str">&quot;a&quot;</span>].count)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgd29yZHMgPSBbImFwcGxlIiwgImZpZyIsICJhdm9jYWRvIiwgImtpd2kiLCAiYmFuYW5hIl0KICAgIGxldCBieUxldHRlciA9IHdvcmRzLmdyb3VwQnkgeyBpdFswOjFdIH0KICAgIHByaW50KGJ5TGV0dGVyKQogICAgcHJpbnQoYnlMZXR0ZXJbImEiXS5jb3VudCkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">{&quot;a&quot;: [&quot;apple&quot;, &quot;avocado&quot;], &quot;f&quot;: [&quot;fig&quot;], &quot;k&quot;: [&quot;kiwi&quot;], &quot;b&quot;: [&quot;banana&quot;]}
+2</code></pre>
+<p>The <a href="../api/type.List.html">API docs for <code>List</code></a> describe every method.</p>
+<h2 id="comprehensions">Comprehensions</h2>
+<p>A <em>list comprehension</em> builds a list from a loop and an optional condition, in one
+expression. If you know Python, you know these already:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> squares = [n * n <span class="kw">for</span> n <span class="kw">in</span> <span class="num">1</span>..=<span class="num">5</span>]
+    <span class="kw">let</span> evens = [n <span class="kw">for</span> n <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">20</span> <span class="kw">if</span> n % <span class="num">4</span> == <span class="num">0</span>]
+    <span class="kw">let</span> words = [<span class="str">&quot;kiwi&quot;</span>, <span class="str">&quot;fig&quot;</span>, <span class="str">&quot;banana&quot;</span>, <span class="str">&quot;plum&quot;</span>]
+    <span class="kw">let</span> short = [w.uppercased() <span class="kw">for</span> w <span class="kw">in</span> words <span class="kw">if</span> w.count == <span class="num">4</span>]
+    print(squares, evens, short)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgc3F1YXJlcyA9IFtuICogbiBmb3IgbiBpbiAxLi49NV0KICAgIGxldCBldmVucyA9IFtuIGZvciBuIGluIDAuLjwyMCBpZiBuICUgNCA9PSAwXQogICAgbGV0IHdvcmRzID0gWyJraXdpIiwgImZpZyIsICJiYW5hbmEiLCAicGx1bSJdCiAgICBsZXQgc2hvcnQgPSBbdy51cHBlcmNhc2VkKCkgZm9yIHcgaW4gd29yZHMgaWYgdy5jb3VudCA9PSA0XQogICAgcHJpbnQoc3F1YXJlcywgZXZlbnMsIHNob3J0KQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1, 4, 9, 16, 25] [0, 4, 8, 12, 16] [&quot;KIWI&quot;, &quot;PLUM&quot;]</code></pre>
+<p>Use a comprehension or <code>map</code>/<code>filter</code>, whichever reads better. A comprehension is often
+clearer when you both filter and transform, or when you start from a range.</p>
+<h2 id="maps">Maps</h2>
+<p>A map associates keys with values. The type <code>[String: Int]</code> is short for <code>Map[String, Int]</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> ages = [<span class="str">&quot;bob&quot;</span>: <span class="num">31</span>, <span class="str">&quot;alice&quot;</span>: <span class="num">27</span>]
+    ages[<span class="str">&quot;carol&quot;</span>] = <span class="num">45</span>          <span class="com">// add a new key</span>
+    ages[<span class="str">&quot;bob&quot;</span>] = <span class="num">32</span>            <span class="com">// replace a value</span>
+    print(ages)
+    print(ages[<span class="str">&quot;alice&quot;</span>], ages.count)
+    print(ages.containsKey(<span class="str">&quot;dave&quot;</span>), ages.get(<span class="str">&quot;dave&quot;</span>))
+    print(ages.remove(<span class="str">&quot;alice&quot;</span>), ages)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgYWdlcyA9IFsiYm9iIjogMzEsICJhbGljZSI6IDI3XQogICAgYWdlc1siY2Fyb2wiXSA9IDQ1ICAgICAgICAgIC8vIGFkZCBhIG5ldyBrZXkKICAgIGFnZXNbImJvYiJdID0gMzIgICAgICAgICAgICAvLyByZXBsYWNlIGEgdmFsdWUKICAgIHByaW50KGFnZXMpCiAgICBwcmludChhZ2VzWyJhbGljZSJdLCBhZ2VzLmNvdW50KQogICAgcHJpbnQoYWdlcy5jb250YWluc0tleSgiZGF2ZSIpLCBhZ2VzLmdldCgiZGF2ZSIpKQogICAgcHJpbnQoYWdlcy5yZW1vdmUoImFsaWNlIiksIGFnZXMpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">{&quot;bob&quot;: 32, &quot;alice&quot;: 27, &quot;carol&quot;: 45}
+27 3
+false nil
+some(27) {&quot;bob&quot;: 32, &quot;carol&quot;: 45}</code></pre>
+<p>Two things to notice:</p>
+<ul>
+<li>A suraes map <strong>remembers insertion order</strong>, like Python's <code>dict</code> (and unlike Go's
+<code>map</code>, whose iteration order is random). Iterating, printing, <code>keys()</code>, and
+<code>values()</code> all follow the order in which keys were first added.</li>
+<li><code>ages[&quot;dave&quot;]</code> with a missing key <strong>panics</strong>, with a message that suggests the fix:
+<code>key &quot;dave&quot; not found in map (use .get(k) for a safe version)</code>. Use <code>get</code>, which
+returns an optional, when a key may be missing.</li>
+</ul>
+<p>Iterating over a map gives <code>(key, value)</code> tuples, which you can destructure:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> prices = [<span class="str">&quot;apple&quot;</span>: <span class="num">1.25</span>, <span class="str">&quot;fig&quot;</span>: <span class="num">3.5</span>]
+    <span class="kw">for</span> (fruit, price) <span class="kw">in</span> prices {
+        print(<span class="str">&quot;{fruit}: {price:.2}&quot;</span>)
+    }
+    print(prices.keys(), prices.values())
+    print(prices.items())
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgcHJpY2VzID0gWyJhcHBsZSI6IDEuMjUsICJmaWciOiAzLjVdCiAgICBmb3IgKGZydWl0LCBwcmljZSkgaW4gcHJpY2VzIHsKICAgICAgICBwcmludCgie2ZydWl0fToge3ByaWNlOi4yfSIpCiAgICB9CiAgICBwcmludChwcmljZXMua2V5cygpLCBwcmljZXMudmFsdWVzKCkpCiAgICBwcmludChwcmljZXMuaXRlbXMoKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">apple: 1.25
+fig: 3.50
+[&quot;apple&quot;, &quot;fig&quot;] [1.25, 3.5]
+[(&quot;apple&quot;, 1.25), (&quot;fig&quot;, 3.5)]</code></pre>
+<p>Counting things is a classic use of maps. Combine <code>get</code> with <code>??</code> to start from zero:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> counts: [<span class="ty">String</span>: <span class="ty">Int</span>] = [:]
+    <span class="kw">for</span> word <span class="kw">in</span> <span class="str">&quot;the cat and the hat and the bat&quot;</span>.split(<span class="str">&quot; &quot;</span>) {
+        counts[word] = (counts.get(word) ?? <span class="num">0</span>) + <span class="num">1</span>
+    }
+    print(counts)
+    <span class="kw">for</span> (word, n) <span class="kw">in</span> counts.items().sortedBy({ (_, n) -&gt; -n }).take(<span class="num">2</span>) {
+        print(<span class="str">&quot;{word}: {n}&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgY291bnRzOiBbU3RyaW5nOiBJbnRdID0gWzpdCiAgICBmb3Igd29yZCBpbiAidGhlIGNhdCBhbmQgdGhlIGhhdCBhbmQgdGhlIGJhdCIuc3BsaXQoIiAiKSB7CiAgICAgICAgY291bnRzW3dvcmRdID0gKGNvdW50cy5nZXQod29yZCkgPz8gMCkgKyAxCiAgICB9CiAgICBwcmludChjb3VudHMpCiAgICBmb3IgKHdvcmQsIG4pIGluIGNvdW50cy5pdGVtcygpLnNvcnRlZEJ5KHsgKF8sIG4pIC0-IC1uIH0pLnRha2UoMikgewogICAgICAgIHByaW50KCJ7d29yZH06IHtufSIpCiAgICB9Cn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">{&quot;the&quot;: 3, &quot;cat&quot;: 1, &quot;and&quot;: 2, &quot;hat&quot;: 1, &quot;bat&quot;: 1}
+the: 3
+and: 2</code></pre>
+<p>The closure <code>{ (_, n) -&gt; -n }</code> destructures each <code>(word, count)</code> tuple right in its
+parameter list.</p>
+<p>There are <em>map comprehensions</em> too, written with braces and <code>key: value</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> words = [<span class="str">&quot;kiwi&quot;</span>, <span class="str">&quot;fig&quot;</span>, <span class="str">&quot;banana&quot;</span>]
+    <span class="kw">let</span> lengths = [w: w.count <span class="kw">for</span> w <span class="kw">in</span> words]
+    <span class="kw">let</span> stock = [<span class="str">&quot;apple&quot;</span>: <span class="num">3</span>, <span class="str">&quot;fig&quot;</span>: <span class="num">0</span>, <span class="str">&quot;kiwi&quot;</span>: <span class="num">12</span>]
+    <span class="kw">let</span> available = [k: v <span class="kw">for</span> (k, v) <span class="kw">in</span> stock <span class="kw">if</span> v &gt; <span class="num">0</span>]
+    print(lengths)
+    print(available)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgd29yZHMgPSBbImtpd2kiLCAiZmlnIiwgImJhbmFuYSJdCiAgICBsZXQgbGVuZ3RocyA9IFt3OiB3LmNvdW50IGZvciB3IGluIHdvcmRzXQogICAgbGV0IHN0b2NrID0gWyJhcHBsZSI6IDMsICJmaWciOiAwLCAia2l3aSI6IDEyXQogICAgbGV0IGF2YWlsYWJsZSA9IFtrOiB2IGZvciAoaywgdikgaW4gc3RvY2sgaWYgdiA-IDBdCiAgICBwcmludChsZW5ndGhzKQogICAgcHJpbnQoYXZhaWxhYmxlKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">{&quot;kiwi&quot;: 4, &quot;fig&quot;: 3, &quot;banana&quot;: 6}
+{&quot;apple&quot;: 3, &quot;kiwi&quot;: 12}</code></pre>
+<p>Map keys are strings or integers (of any size); the same goes for the values in a set.
+See the <a href="../api/type.Map.html">API docs for <code>Map</code></a>.</p>
+<h2 id="sets">Sets</h2>
+<p>A set holds distinct values. Create one from a list with <code>Set(…)</code>; duplicates disappear:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> seen = <span class="ty">Set</span>([<span class="num">3</span>, <span class="num">1</span>, <span class="num">3</span>, <span class="num">2</span>, <span class="num">1</span>])
+    print(seen, seen.count)
+    print(seen.contains(<span class="num">2</span>), seen.contains(<span class="num">7</span>))
+    print(seen.insert(<span class="num">4</span>), seen.insert(<span class="num">1</span>))   <span class="com">// true if the value was new</span>
+    print(seen.remove(<span class="num">3</span>))                   <span class="com">// true if it was there</span>
+    print(seen)
+    <span class="kw">for</span> x <span class="kw">in</span> seen {
+        print(x)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgc2VlbiA9IFNldChbMywgMSwgMywgMiwgMV0pCiAgICBwcmludChzZWVuLCBzZWVuLmNvdW50KQogICAgcHJpbnQoc2Vlbi5jb250YWlucygyKSwgc2Vlbi5jb250YWlucyg3KSkKICAgIHByaW50KHNlZW4uaW5zZXJ0KDQpLCBzZWVuLmluc2VydCgxKSkgICAvLyB0cnVlIGlmIHRoZSB2YWx1ZSB3YXMgbmV3CiAgICBwcmludChzZWVuLnJlbW92ZSgzKSkgICAgICAgICAgICAgICAgICAgLy8gdHJ1ZSBpZiBpdCB3YXMgdGhlcmUKICAgIHByaW50KHNlZW4pCiAgICBmb3IgeCBpbiBzZWVuIHsKICAgICAgICBwcmludCh4KQogICAgfQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">{3, 1, 2} 3
+true false
+true false
+true
+{1, 2, 4}
+1
+2
+4</code></pre>
+<p>Sets keep insertion order when you iterate over them, and <code>==</code> on sets ignores order:
+<code>Set([1, 2]) == Set([2, 1])</code> is <code>true</code>. A set is the right tool for &quot;have I seen this
+before?&quot; checks, which take constant time, while <code>contains</code> on a list has to scan the
+whole list:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> words = <span class="str">&quot;to be or not to be&quot;</span>.split(<span class="str">&quot; &quot;</span>)
+    <span class="kw">var</span> seen: <span class="ty">Set</span>[<span class="ty">String</span>] = <span class="ty">Set</span>([])
+    <span class="kw">var</span> repeated: [<span class="ty">String</span>] = []
+    <span class="kw">for</span> w <span class="kw">in</span> words {
+        <span class="kw">if</span> !seen.insert(w) {
+            repeated.append(w)
+        }
+    }
+    print(repeated)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgd29yZHMgPSAidG8gYmUgb3Igbm90IHRvIGJlIi5zcGxpdCgiICIpCiAgICB2YXIgc2VlbjogU2V0W1N0cmluZ10gPSBTZXQoW10pCiAgICB2YXIgcmVwZWF0ZWQ6IFtTdHJpbmddID0gW10KICAgIGZvciB3IGluIHdvcmRzIHsKICAgICAgICBpZiAhc2Vlbi5pbnNlcnQodykgewogICAgICAgICAgICByZXBlYXRlZC5hcHBlbmQodykKICAgICAgICB9CiAgICB9CiAgICBwcmludChyZXBlYXRlZCkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[&quot;to&quot;, &quot;be&quot;]</code></pre>
+<h2 id="more-collections">More collections</h2>
+<p>The module <code>std.collections</code> adds four collections for common jobs:</p>
+<table>
+<thead>
+<tr><th>Type</th><th>What it is for</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Deque[T]</code></td><td>A queue you can add to and remove from at both ends: <code>pushBack</code>, <code>pushFront</code>, <code>popFront</code>, <code>popBack</code></td></tr>
+<tr><td><code>Heap[T]</code></td><td>A priority queue: <code>pop</code> always returns the smallest element</td></tr>
+<tr><td><code>SortedMap[K, V]</code></td><td>A map that keeps its keys sorted: <code>keys</code>, <code>first</code>, <code>last</code>, <code>range(lo, hi)</code></td></tr>
+<tr><td><code>Counter[T]</code></td><td>Counts occurrences: <code>add</code>, <code>get</code>, <code>mostCommon(n)</code></td></tr>
+</tbody>
+</table>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.collections.{<span class="ty">Deque</span>, <span class="ty">Heap</span>, <span class="ty">SortedMap</span>, <span class="ty">Counter</span>}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> q = <span class="ty">Deque</span>[<span class="ty">String</span>]()
+    q.pushBack(<span class="str">&quot;b&quot;</span>)
+    q.pushFront(<span class="str">&quot;a&quot;</span>)
+    print(q.popFront(), q)
+
+    <span class="kw">var</span> h = <span class="ty">Heap</span>[<span class="ty">Int</span>]()
+    <span class="kw">for</span> x <span class="kw">in</span> [<span class="num">5</span>, <span class="num">1</span>, <span class="num">4</span>] {
+        h.push(x)
+    }
+    print(h.pop(), h.pop())
+
+    <span class="kw">var</span> ages = <span class="ty">SortedMap</span>[<span class="ty">String</span>, <span class="ty">Int</span>]()
+    ages.insert(<span class="str">&quot;zoe&quot;</span>, <span class="num">31</span>)
+    ages.insert(<span class="str">&quot;ali&quot;</span>, <span class="num">25</span>)
+    print(ages.keys(), ages.first)
+
+    <span class="kw">var</span> c = <span class="ty">Counter</span>[<span class="ty">String</span>]()
+    c.addAll(<span class="str">&quot;the cat and the hat&quot;</span>.split(<span class="str">&quot; &quot;</span>))
+    print(c.mostCommon(<span class="num">1</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5jb2xsZWN0aW9ucy57RGVxdWUsIEhlYXAsIFNvcnRlZE1hcCwgQ291bnRlcn0KCmZ1biBtYWluKCkgewogICAgdmFyIHEgPSBEZXF1ZVtTdHJpbmddKCkKICAgIHEucHVzaEJhY2soImIiKQogICAgcS5wdXNoRnJvbnQoImEiKQogICAgcHJpbnQocS5wb3BGcm9udCgpLCBxKQoKICAgIHZhciBoID0gSGVhcFtJbnRdKCkKICAgIGZvciB4IGluIFs1LCAxLCA0XSB7CiAgICAgICAgaC5wdXNoKHgpCiAgICB9CiAgICBwcmludChoLnBvcCgpLCBoLnBvcCgpKQoKICAgIHZhciBhZ2VzID0gU29ydGVkTWFwW1N0cmluZywgSW50XSgpCiAgICBhZ2VzLmluc2VydCgiem9lIiwgMzEpCiAgICBhZ2VzLmluc2VydCgiYWxpIiwgMjUpCiAgICBwcmludChhZ2VzLmtleXMoKSwgYWdlcy5maXJzdCkKCiAgICB2YXIgYyA9IENvdW50ZXJbU3RyaW5nXSgpCiAgICBjLmFkZEFsbCgidGhlIGNhdCBhbmQgdGhlIGhhdCIuc3BsaXQoIiAiKSkKICAgIHByaW50KGMubW9zdENvbW1vbigxKSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">some(&quot;a&quot;) Deque([&quot;b&quot;])
+some(1) some(4)
+[&quot;ali&quot;, &quot;zoe&quot;] some((&quot;ali&quot;, 25))
+[(&quot;the&quot;, 2)]</code></pre>
+<p>They are written in suraes itself (<a href="https://github.com/ilhamelmujib/suraes/blob/main/std/collections.sur"><code>std/collections.sur</code></a>),
+and like the built-in collections they are values.</p>
+<h2 id="collections-are-values">Collections are values</h2>
+<p>Here is the most important difference from Python, Java, JavaScript, and Go. In suraes,
+assigning a collection to another variable, or storing it in a struct, gives you an
+<strong>independent copy</strong>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> a = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]
+    <span class="kw">var</span> b = a
+    b.append(<span class="num">4</span>)
+    print(a)    <span class="com">// unchanged</span>
+    print(b)
+
+    <span class="kw">var</span> grid = [[<span class="num">0</span>, <span class="num">0</span>], [<span class="num">0</span>, <span class="num">0</span>]]
+    <span class="kw">var</span> row = grid[<span class="num">0</span>]
+    row[<span class="num">0</span>] = <span class="num">9</span>
+    print(grid, row)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgYSA9IFsxLCAyLCAzXQogICAgdmFyIGIgPSBhCiAgICBiLmFwcGVuZCg0KQogICAgcHJpbnQoYSkgICAgLy8gdW5jaGFuZ2VkCiAgICBwcmludChiKQoKICAgIHZhciBncmlkID0gW1swLCAwXSwgWzAsIDBdXQogICAgdmFyIHJvdyA9IGdyaWRbMF0KICAgIHJvd1swXSA9IDkKICAgIHByaW50KGdyaWQsIHJvdykKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1, 2, 3]
+[1, 2, 3, 4]
+[[0, 0], [0, 0]] [9, 0]</code></pre>
+<p>In Python, <code>b = a</code> would make <code>b</code> another name for the same list, and <code>b.append(4)</code>
+would change <code>a</code> too. That kind of aliasing is behind many subtle bugs: a function
+that &quot;just reads&quot; a list but modifies it, a default argument shared between calls, a
+grid whose rows are all the same list. In suraes it can't happen. (Classes are the one
+exception: they're shared on purpose, as you saw in <a href="04-data-types.html#classes">chapter 4</a>.)</p>
+<p>You might worry that this is slow. It isn't, because copies are <strong>lazy</strong>: lists, maps,
+sets, and strings use <em>copy-on-write</em>. <code>var b = a</code> only increments a counter; the data
+is actually copied the first time one of the two is modified while they're still shared.
+Passing a list to a function doesn't copy it at all, because parameters are borrowed. And
+when a variable isn't used again after it's passed on, the compiler simply moves the
+value. <a href="07-ownership.html">Chapter 7</a> explains all of this in detail.</p>
+<p>The same applies to functions: a function can't modify a list you pass to it unless you
+pass it explicitly as <code>inout</code>, with <code>&amp;</code> at the call site:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">addAll</span>(<span class="kw">inout</span> xs: [<span class="ty">Int</span>], extra: [<span class="ty">Int</span>]) {
+    <span class="kw">for</span> x <span class="kw">in</span> extra {
+        xs.append(x)
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> xs = [<span class="num">1</span>]
+    addAll(&amp;xs, [<span class="num">2</span>, <span class="num">3</span>])
+    print(xs)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGFkZEFsbChpbm91dCB4czogW0ludF0sIGV4dHJhOiBbSW50XSkgewogICAgZm9yIHggaW4gZXh0cmEgewogICAgICAgIHhzLmFwcGVuZCh4KQogICAgfQp9CgpmdW4gbWFpbigpIHsKICAgIHZhciB4cyA9IFsxXQogICAgYWRkQWxsKCZ4cywgWzIsIDNdKQogICAgcHJpbnQoeHMpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">[1, 2, 3]</code></pre>
+<p>When you read a call like <code>normalize(data)</code>, you know <code>data</code> is unchanged afterwards.
+When you read <code>normalize(&amp;data)</code>, you know it may change.</p>
+<h2 id="when-the-compiler-says-slow">When the compiler says &quot;slow&quot;</h2>
+<p>Picking the wrong collection is the most common way to make a program slow without
+noticing: it works on ten elements, and takes minutes on a million. suraes catches the
+usual cases when it compiles. Here a list is used as a queue:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> queue = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]
+    <span class="kw">while</span> !queue.isEmpty {
+        print(queue.removeAt(<span class="num">0</span>))
+    }
+}</code></pre>
+<pre class="code"><code class="language-text">error: `queue.removeAt(0)` inside a loop moves every element of the list each time
+ --&gt; main.sur:4:15
+  |
+4 |         print(queue.removeAt(0))
+  |               ^
+  = the loop takes time proportional to n² for n elements; a `Deque` removes from the front in constant time: `import std.collections.{Deque}`, then `q.popFront()`
+  = if this is intended, put `@allow(slow)` on the function</code></pre>
+<p>The fix is the collection the error names:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.collections.{<span class="ty">Deque</span>}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> queue = <span class="ty">Deque</span>[<span class="ty">Int</span>]()
+    <span class="kw">for</span> x <span class="kw">in</span> [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>] {
+        queue.pushBack(x)
+    }
+    <span class="kw">while</span> <span class="kw">let</span> some(x) = queue.popFront() {
+        print(x)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5jb2xsZWN0aW9ucy57RGVxdWV9CgpmdW4gbWFpbigpIHsKICAgIHZhciBxdWV1ZSA9IERlcXVlW0ludF0oKQogICAgZm9yIHggaW4gWzEsIDIsIDNdIHsKICAgICAgICBxdWV1ZS5wdXNoQmFjayh4KQogICAgfQogICAgd2hpbGUgbGV0IHNvbWUoeCkgPSBxdWV1ZS5wb3BGcm9udCgpIHsKICAgICAgICBwcmludCh4KQogICAgfQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">1
+2
+3</code></pre>
+<p>The same check rejects searching a growing list in a loop (use a <code>Set</code>),
+<code>m.keys().contains(k)</code> (use <code>m.containsKey(k)</code>), and <code>s.chars()[i]</code> in a loop (call
+<code>chars()</code> once before it). Each of these was measured to be tens to hundreds of times
+slower than the fix. The check looks only at your code, so it gives the same answer
+on every computer. If you really mean the slow version, put <code>@allow(slow)</code> on the
+function.</p>
+<p>Building a string or a list with <code>+=</code> in a loop is fine: the compiler adds in place, so
+<code>s += &quot;x&quot;</code> a hundred thousand times takes milliseconds.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li><code>[T]</code> is a list, <code>[K: V]</code> a map, and <code>Set[T]</code> a set. Maps and sets keep insertion
+order.</li>
+<li>Indexing out of range, or with a missing map key, panics. Use <code>get</code> (or <code>first</code>,
+<code>last</code>) to get an optional instead.</li>
+<li>Slices work like Python's: <code>xs[1:3]</code>, <code>xs[-2:]</code>, <code>xs[::2]</code>, also on strings.</li>
+<li>Verbs (<code>sort</code>, <code>reverse</code>, <code>append</code>) change a <code>var</code> in place; past participles
+(<code>sorted</code>, <code>reversed</code>) return a new value.</li>
+<li><code>map</code>, <code>filter</code>, <code>reduce</code>, <code>any</code>, <code>all</code>, <code>count</code>, <code>find</code>, <code>sortedBy</code>, <code>groupBy</code>,
+<code>join</code>, and friends replace most loops, and comprehensions (<code>[x * x for x in xs if x &gt; 0]</code>,
+<code>{k: v for (k, v) in m}</code>) build collections in one expression.</li>
+<li>Iterating a map yields <code>(key, value)</code> tuples.</li>
+<li><code>std.collections</code> adds <code>Deque</code>, <code>Heap</code>, <code>SortedMap</code>, and <code>Counter</code>.</li>
+<li>Code that is slow because of the collection it uses is a compile error that names
+the faster one; <code>@allow(slow)</code> keeps the slow version on purpose.</li>
+<li>Collections are values: assignment copies them (lazily, with copy-on-write), and a
+function changes your collection only if you pass it as <code>&amp;xs</code> to an <code>inout</code>
+parameter.</li>
+</ul>
+<p>The API docs list every method of <a href="../api/type.List.html"><code>List</code></a>,
+<a href="../api/type.Map.html"><code>Map</code></a>, <a href="../api/type.Set.html"><code>Set</code></a>, and
+<a href="../api/type.Range.html"><code>Range</code></a>. The language reference covers the collection types in
+<a href="../docs/reference/03-types.html#33-built-in-compound-types">The type system</a>.</p>
+<p>Next: <a href="06-errors.html">Errors</a>.</p>
+<nav class="pager">
+<a class="prev" href="04-data-types.html">← Data types</a>
+<a class="next" href="06-errors.html">Errors →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#lists">Lists</a></li>
+<li class="h3"><a href="#indexing-safely">Indexing safely</a></li>
+<li class="h3"><a href="#adding-and-removing">Adding and removing</a></li>
+<li class="h3"><a href="#slicing">Slicing</a></li>
+<li class="h3"><a href="#searching-and-sorting">Searching and sorting</a></li>
+<li class="h2"><a href="#transforming-lists">Transforming lists</a></li>
+<li class="h2"><a href="#comprehensions">Comprehensions</a></li>
+<li class="h2"><a href="#maps">Maps</a></li>
+<li class="h2"><a href="#sets">Sets</a></li>
+<li class="h2"><a href="#more-collections">More collections</a></li>
+<li class="h2"><a href="#collections-are-values">Collections are values</a></li>
+<li class="h2"><a href="#when-the-compiler-says-slow">When the compiler says &quot;slow&quot;</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

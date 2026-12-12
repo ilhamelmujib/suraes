@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Basics - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a class="current" href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="2-basics">2. Basics</h1>
+<p>This chapter covers the building blocks every program uses: variables, the basic types,
+strings, comments, operators, and control flow. If you know Python, Go, or Rust, most of
+it will look familiar. Pay attention to the differences, though: there are a few
+deliberate ones.</p>
+<h2 id="variables-let-and-var">Variables: <code>let</code> and <code>var</code></h2>
+<p>A variable is declared with <code>let</code> (it can't change) or <code>var</code> (it can):</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> name = <span class="str">&quot;suraes&quot;</span>
+    <span class="kw">var</span> count = <span class="num">0</span>
+    count += <span class="num">1</span>
+    count += <span class="num">1</span>
+    print(<span class="str">&quot;{name}: {count}&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgbmFtZSA9ICJzdXJhZXMiCiAgICB2YXIgY291bnQgPSAwCiAgICBjb3VudCArPSAxCiAgICBjb3VudCArPSAxCiAgICBwcmludCgie25hbWV9OiB7Y291bnR9IikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">suraes: 2</code></pre>
+<p>Assigning to a <code>let</code> variable is a compile error:</p>
+<pre class="code"><code class="language-text">error: cannot mutate this value: `name` is declared with `let`; use `var` to make it mutable</code></pre>
+<p>Prefer <code>let</code>. When a variable can't change, the reader doesn't have to scan the rest of
+the function to know its value, and the compiler can check that you didn't change it by
+accident. Use <code>var</code> only for values that really change, such as counters and
+accumulators.</p>
+<h3 id="every-variable-is-used">Every variable is used</h3>
+<p>A variable that is never read is a compile error, as in Go. It usually means a
+mistake: a value computed and then forgotten, or the wrong name used further down.
+Assigning to a variable is not reading it:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> total = <span class="num">10</span>
+    <span class="kw">var</span> seen = <span class="num">0</span>
+    seen += <span class="num">1</span>
+    print(<span class="str">&quot;done&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgdG90YWwgPSAxMAogICAgdmFyIHNlZW4gPSAwCiAgICBzZWVuICs9IDEKICAgIHByaW50KCJkb25lIikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">error: `total` is declared but never used
+ --&gt; main.sur:2:5
+  |
+2 |     let total = 10
+  |     ^
+  = use it, or remove it; to ignore a value on purpose, write `_` (or a name starting with `_`)
+  = 1 more unused variable</code></pre>
+<p>This covers <code>let</code>, <code>var</code>, <code>for</code> loops, and the names a pattern binds in <code>if let</code>,
+<code>while let</code>, and <code>when</code>. To ignore a value on purpose, write <code>_</code>, or start the name with
+<code>_</code> when the name helps the reader:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">3</span> {
+        print(<span class="str">&quot;hi&quot;</span>)
+    }
+    <span class="kw">for</span> (i, _) <span class="kw">in</span> [<span class="str">&quot;a&quot;</span>, <span class="str">&quot;b&quot;</span>].enumerate() {
+        print(i)
+    }
+    <span class="kw">let</span> _unused_for_now = <span class="num">42</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBmb3IgXyBpbiAwLi48MyB7CiAgICAgICAgcHJpbnQoImhpIikKICAgIH0KICAgIGZvciAoaSwgXykgaW4gWyJhIiwgImIiXS5lbnVtZXJhdGUoKSB7CiAgICAgICAgcHJpbnQoaSkKICAgIH0KICAgIGxldCBfdW51c2VkX2Zvcl9ub3cgPSA0Mgp9">Run in the playground</a></p>
+<p>Function and closure parameters are not checked, since a function often has to accept a
+value it does not need (a callback, for example). The REPL does not check either.</p>
+<h3 id="type-inference-and-annotations">Type inference and annotations</h3>
+<p>suraes is statically typed: every variable has a type that is fixed at compile time. You
+rarely have to write it, because the compiler infers it from the value. When you want to
+be explicit, or need a type other than the default, write it after a colon:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = <span class="num">42</span>              <span class="com">// Int</span>
+    <span class="kw">let</span> b: <span class="ty">Int32</span> = <span class="num">42</span>       <span class="com">// a 32-bit integer</span>
+    <span class="kw">let</span> ratio: <span class="ty">Float</span> = <span class="num">0.5</span>  <span class="com">// a 32-bit float</span>
+    <span class="kw">var</span> names: [<span class="ty">String</span>] = []   <span class="com">// an empty list needs its type</span>
+    names.append(<span class="str">&quot;Ani&quot;</span>)
+    print(a, b, ratio, names)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgYSA9IDQyICAgICAgICAgICAgICAvLyBJbnQKICAgIGxldCBiOiBJbnQzMiA9IDQyICAgICAgIC8vIGEgMzItYml0IGludGVnZXIKICAgIGxldCByYXRpbzogRmxvYXQgPSAwLjUgIC8vIGEgMzItYml0IGZsb2F0CiAgICB2YXIgbmFtZXM6IFtTdHJpbmddID0gW10gICAvLyBhbiBlbXB0eSBsaXN0IG5lZWRzIGl0cyB0eXBlCiAgICBuYW1lcy5hcHBlbmQoIkFuaSIpCiAgICBwcmludChhLCBiLCByYXRpbywgbmFtZXMpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">42 42 0.5 [&quot;Ani&quot;]</code></pre>
+<h3 id="shadowing">Shadowing</h3>
+<p>A new <code>let</code> can reuse a name. The new variable <em>shadows</em> the old one from that point on.
+This is handy when a value goes through several steps:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> input = <span class="str">&quot; 42 &quot;</span>
+    <span class="kw">let</span> input = input.trim()
+    <span class="kw">let</span> input = input.parseInt().unwrapOr(<span class="num">0</span>)
+    print(input + <span class="num">1</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgaW5wdXQgPSAiIDQyICIKICAgIGxldCBpbnB1dCA9IGlucHV0LnRyaW0oKQogICAgbGV0IGlucHV0ID0gaW5wdXQucGFyc2VJbnQoKS51bndyYXBPcigwKQogICAgcHJpbnQoaW5wdXQgKyAxKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">43</code></pre>
+<p>Each <code>input</code> is a separate variable with its own type: <code>String</code>, then <code>String</code>, then <code>Int</code>.
+(<code>parseInt</code> returns a <code>Result</code>, which is explained in <a href="06-errors.html">chapter 6</a>.)</p>
+<h3 id="constants">Constants</h3>
+<p><code>const</code> declares a constant at the top level of a file. By convention constants are
+written in <code>SCREAMING_SNAKE_CASE</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">const</span> <span class="ty">MAX_RETRIES</span> = <span class="num">3</span>
+<span class="kw">const</span> <span class="ty">GREETING</span> = <span class="str">&quot;hello&quot;</span>
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(<span class="str">&quot;{GREETING}, trying up to {MAX_RETRIES} times&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=Y29uc3QgTUFYX1JFVFJJRVMgPSAzCmNvbnN0IEdSRUVUSU5HID0gImhlbGxvIgoKZnVuIG1haW4oKSB7CiAgICBwcmludCgie0dSRUVUSU5HfSwgdHJ5aW5nIHVwIHRvIHtNQVhfUkVUUklFU30gdGltZXMiKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">hello, trying up to 3 times</code></pre>
+<h2 id="basic-types">Basic types</h2>
+<table>
+<thead>
+<tr><th>Type</th><th>Values</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code></td><td><code>42</code>, <code>-7</code>, <code>1_000_000</code></td><td>Same as <code>Int64</code>, the default integer</td></tr>
+<tr><td><code>Int8</code> <code>Int16</code> <code>Int32</code> <code>Int64</code></td><td>Signed integers of 8 to 64 bits</td><td></td></tr>
+<tr><td><code>UInt8</code> <code>UInt16</code> <code>UInt32</code> <code>UInt64</code></td><td>Unsigned integers</td><td></td></tr>
+<tr><td><code>Double</code></td><td><code>3.14</code>, <code>1e-3</code></td><td>Same as <code>Float64</code>, the default float</td></tr>
+<tr><td><code>Float</code>, <code>Float16</code>, <code>BFloat16</code></td><td>Smaller floats</td><td>Mostly for tensors</td></tr>
+<tr><td><code>Bool</code></td><td><code>true</code>, <code>false</code></td><td></td></tr>
+<tr><td><code>Char</code></td><td><code>'a'</code>, <code>'\n'</code>, <code>'😀'</code></td><td>One Unicode character</td></tr>
+<tr><td><code>String</code></td><td><code>&quot;hello&quot;</code></td><td>UTF-8 text, immutable</td></tr>
+</tbody>
+</table>
+<p>There's no <code>null</code> in suraes. A value that may be missing has an <em>optional</em> type, written
+<code>T?</code>; see <a href="04-data-types.html#optionals">chapter 4</a>.</p>
+<h3 id="numbers">Numbers</h3>
+<p>Integer literals can be written in decimal, hexadecimal, octal, or binary, with <code>_</code> to
+group digits:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> million = <span class="num">1_000_000</span>
+    <span class="kw">let</span> mask = <span class="num">0xFF</span>
+    <span class="kw">let</span> mode = <span class="num">0o755</span>
+    <span class="kw">let</span> bits = <span class="num">0b1010_1010</span>
+    <span class="kw">let</span> small: <span class="ty">Int8</span> = -<span class="num">128</span>
+    <span class="kw">let</span> port: <span class="ty">UInt16</span> = <span class="num">65535</span>
+    print(million, mask, mode, bits, small, port)
+
+    <span class="kw">let</span> pi = <span class="num">3.14159</span>
+    <span class="kw">let</span> tiny = <span class="num">1e</span>-<span class="num">3</span>
+    print(pi, tiny, <span class="num">2.0</span> ** <span class="num">0.5</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgbWlsbGlvbiA9IDFfMDAwXzAwMAogICAgbGV0IG1hc2sgPSAweEZGCiAgICBsZXQgbW9kZSA9IDBvNzU1CiAgICBsZXQgYml0cyA9IDBiMTAxMF8xMDEwCiAgICBsZXQgc21hbGw6IEludDggPSAtMTI4CiAgICBsZXQgcG9ydDogVUludDE2ID0gNjU1MzUKICAgIHByaW50KG1pbGxpb24sIG1hc2ssIG1vZGUsIGJpdHMsIHNtYWxsLCBwb3J0KQoKICAgIGxldCBwaSA9IDMuMTQxNTkKICAgIGxldCB0aW55ID0gMWUtMwogICAgcHJpbnQocGksIHRpbnksIDIuMCAqKiAwLjUpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">1000000 255 493 170 -128 65535
+3.14159 0.001 1.4142135623730951</code></pre>
+<p>A float literal needs digits on both sides of the point: write <code>1.0</code> and <code>0.5</code>, not <code>1.</code>
+or <code>.5</code>.</p>
+<p>Literals don't have a fixed type until they're used. <code>42</code> becomes whatever integer type
+the context needs, and <code>0.5</code> becomes a <code>Float</code> if it's assigned to a <code>Float</code>. Without
+context, an integer literal is an <code>Int</code> and a float literal is a <code>Double</code>. A literal that
+doesn't fit is a compile error:</p>
+<pre class="code"><code class="language-text">let b: UInt8 = 300
+error: literal 300 does not fit in `UInt8` (range 0..=255)</code></pre>
+<h3 id="no-implicit-conversions">No implicit conversions</h3>
+<p>suraes never converts between number types behind your back. Adding an <code>Int32</code> and a
+<code>Double</code> is an error:</p>
+<pre class="code"><code class="language-text">error: operator `+` cannot combine `Int32` and `Double`
+  = there is no implicit numeric conversion; convert first, for example `Double(…)`</code></pre>
+<p>To convert, call the type like a function:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> n: <span class="ty">Int32</span> = <span class="num">7</span>
+    <span class="kw">let</span> x = <span class="ty">Double</span>(n) / <span class="num">2.0</span>
+    <span class="kw">let</span> rounded = <span class="ty">Int</span>(<span class="num">3.99</span>)        <span class="com">// truncates toward zero</span>
+    <span class="kw">let</span> <span class="ty">byte</span> = <span class="ty">UInt8</span>(<span class="num">200</span>)
+    print(x, rounded, <span class="ty">byte</span>, <span class="ty">Int64</span>(n) * <span class="num">1_000_000_000</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgbjogSW50MzIgPSA3CiAgICBsZXQgeCA9IERvdWJsZShuKSAvIDIuMAogICAgbGV0IHJvdW5kZWQgPSBJbnQoMy45OSkgICAgICAgIC8vIHRydW5jYXRlcyB0b3dhcmQgemVybwogICAgbGV0IGJ5dGUgPSBVSW50OCgyMDApCiAgICBwcmludCh4LCByb3VuZGVkLCBieXRlLCBJbnQ2NChuKSAqIDFfMDAwXzAwMF8wMDApCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">3.5 3 200 7000000000</code></pre>
+<p>Converting a value that doesn't fit, such as <code>UInt8(300)</code>, panics at run time. Use
+<code>UInt8.wrap(300)</code> (which gives <code>44</code>) when wrap-around is what you want, or
+<code>Int32.tryFrom(n)</code>, which returns a <code>Result</code> you can check.</p>
+<p>This is stricter than Python or C, and the reason is the same as in Go and Rust: silent
+conversions lose precision or change values, and those bugs are hard to find. In suraes
+every conversion is visible in the code.</p>
+<h3 id="integer-arithmetic">Integer arithmetic</h3>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    print(<span class="num">7</span> / <span class="num">2</span>, <span class="num">7</span> % <span class="num">2</span>)          <span class="com">// integer division rounds toward zero</span>
+    print(-<span class="num">7</span> / <span class="num">2</span>, -<span class="num">7</span> % <span class="num">3</span>)        <span class="com">// % takes the sign of the left operand</span>
+    print((-<span class="num">7</span>).mod(<span class="num">3</span>))           <span class="com">// mathematical modulo: always &gt;= 0</span>
+    print(<span class="num">7.0</span> / <span class="num">2.0</span>, <span class="num">2</span> ** <span class="num">10</span>)    <span class="com">// float division; ** is exponentiation</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBwcmludCg3IC8gMiwgNyAlIDIpICAgICAgICAgIC8vIGludGVnZXIgZGl2aXNpb24gcm91bmRzIHRvd2FyZCB6ZXJvCiAgICBwcmludCgtNyAvIDIsIC03ICUgMykgICAgICAgIC8vICUgdGFrZXMgdGhlIHNpZ24gb2YgdGhlIGxlZnQgb3BlcmFuZAogICAgcHJpbnQoKC03KS5tb2QoMykpICAgICAgICAgICAvLyBtYXRoZW1hdGljYWwgbW9kdWxvOiBhbHdheXMgPj0gMAogICAgcHJpbnQoNy4wIC8gMi4wLCAyICoqIDEwKSAgICAvLyBmbG9hdCBkaXZpc2lvbjsgKiogaXMgZXhwb25lbnRpYXRpb24KfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">3 1
+-3 -1
+2
+3.5 1024</code></pre>
+<p>Note that <code>Int / Int</code> is an <code>Int</code>, as in Go, Rust, and C, and unlike Python 3. Because the
+types are always known (your editor shows them on hover), this is rarely a surprise.</p>
+<p><strong>Integer overflow panics</strong>, in every build: <code>Int</code> can hold values up to about 9.2 × 10¹⁸,
+and going past that stops the program with <code>panic: integer overflow</code> instead of silently
+wrapping around to a negative number. Division by zero panics too. When wrap-around is
+what you want, say so with a method:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> big = <span class="num">9223372036854775807</span>    <span class="com">// the largest Int</span>
+    print(big.wrappingAdd(<span class="num">1</span>))
+    print(big.saturatingAdd(<span class="num">1</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgYmlnID0gOTIyMzM3MjAzNjg1NDc3NTgwNyAgICAvLyB0aGUgbGFyZ2VzdCBJbnQKICAgIHByaW50KGJpZy53cmFwcGluZ0FkZCgxKSkKICAgIHByaW50KGJpZy5zYXR1cmF0aW5nQWRkKDEpKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">-9223372036854775808
+9223372036854775807</code></pre>
+<p>(Rust panics on overflow only in debug builds and wraps in release builds. suraes checks
+always; the cost is small and overflow bugs are expensive.)</p>
+<p>Numbers have methods: <code>(-3).abs()</code>, <code>17.min(4)</code>, <code>5.clamp(0, 3)</code>, <code>2.0.sqrt()</code>,
+<code>3.7.floor()</code>, <code>x.round()</code>, and more. The <a href="../api/type.int.html">API docs for <code>Int</code></a> and
+<a href="../api/type.float.html"><code>Double</code></a> list them all. For constants like π, import
+<code>std.math</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.math
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> r = <span class="num">2.0</span>
+    print(math.<span class="ty">PI</span> * r * r)
+    print(math.sqrt(<span class="num">2.0</span>), math.<span class="ty">E</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5tYXRoCgpmdW4gbWFpbigpIHsKICAgIGxldCByID0gMi4wCiAgICBwcmludChtYXRoLlBJICogciAqIHIpCiAgICBwcmludChtYXRoLnNxcnQoMi4wKSwgbWF0aC5FKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">12.566370614359172
+1.4142135623730951 2.718281828459045</code></pre>
+<h3 id="booleans-and-characters">Booleans and characters</h3>
+<p><code>Bool</code> has two values, <code>true</code> and <code>false</code>. A <code>Char</code> is a single Unicode character
+written in single quotes. It is a different type from a one-character string:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> ready = <span class="lit">true</span>
+    <span class="kw">let</span> c = <span class="str">'z'</span>
+    <span class="kw">let</span> smile = <span class="str">'\u{1F600}'</span>
+    print(ready, c, smile, c == <span class="str">'z'</span>, c.isLetter(), <span class="str">'7'</span>.digitToInt(<span class="num">10</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgcmVhZHkgPSB0cnVlCiAgICBsZXQgYyA9ICd6JwogICAgbGV0IHNtaWxlID0gJ1x1ezFGNjAwfScKICAgIHByaW50KHJlYWR5LCBjLCBzbWlsZSwgYyA9PSAneicsIGMuaXNMZXR0ZXIoKSwgJzcnLmRpZ2l0VG9JbnQoMTApKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">true z 😀 true true some(7)</code></pre>
+<h2 id="strings">Strings</h2>
+<p>A <code>String</code> is immutable UTF-8 text. Methods never change a string; the ones that transform
+it return a new one:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> s = <span class="str">&quot;Hello, Wörld&quot;</span>
+    print(s.count, s.uppercased(), s.lowercased())
+    print(s.contains(<span class="str">&quot;Wö&quot;</span>), s.startsWith(<span class="str">&quot;Hell&quot;</span>), s.find(<span class="str">&quot;W&quot;</span>))
+    print(s.replace(<span class="str">&quot;l&quot;</span>, <span class="str">&quot;L&quot;</span>), s[<span class="num">0</span>:<span class="num">5</span>], <span class="str">&quot;ab&quot;</span>.repeat(<span class="num">3</span>))
+    print(<span class="str">&quot;a,b,,c&quot;</span>.split(<span class="str">&quot;,&quot;</span>), <span class="str">&quot;  padded  &quot;</span>.trim())
+    print(<span class="str">&quot;Hi&quot;</span> + <span class="str">&quot;, &quot;</span> + <span class="str">&quot;there&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgcyA9ICJIZWxsbywgV8O2cmxkIgogICAgcHJpbnQocy5jb3VudCwgcy51cHBlcmNhc2VkKCksIHMubG93ZXJjYXNlZCgpKQogICAgcHJpbnQocy5jb250YWlucygiV8O2IiksIHMuc3RhcnRzV2l0aCgiSGVsbCIpLCBzLmZpbmQoIlciKSkKICAgIHByaW50KHMucmVwbGFjZSgibCIsICJMIiksIHNbMDo1XSwgImFiIi5yZXBlYXQoMykpCiAgICBwcmludCgiYSxiLCxjIi5zcGxpdCgiLCIpLCAiICBwYWRkZWQgICIudHJpbSgpKQogICAgcHJpbnQoIkhpIiArICIsICIgKyAidGhlcmUiKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">12 HELLO, WÖRLD hello, wörld
+true true some(7)
+HeLLo, WörLd Hello ababab
+[&quot;a&quot;, &quot;b&quot;, &quot;&quot;, &quot;c&quot;] padded
+Hi, there</code></pre>
+<p>Lengths and positions count characters, not bytes, so <code>&quot;Wörld&quot;</code> has 5 of them. Use
+<code>s.bytes()</code> when you need the UTF-8 bytes and <code>s.chars()</code> for the list of characters.
+The <a href="../api/type.str.html">API docs for <code>String</code></a> list every method.</p>
+<p>Escapes work as usual: <code>\n</code>, <code>\t</code>, <code>\\</code>, <code>\&quot;</code>, <code>\'</code>, <code>\0</code>, and <code>\u{…}</code> for any Unicode
+character.</p>
+<h3 id="interpolation">Interpolation</h3>
+<p>Inside a string, <code>{expr}</code> is replaced by the value of any expression, including calls,
+arithmetic, and other strings:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">greet</span>(name: <span class="ty">String</span>) -&gt; <span class="ty">String</span> = <span class="str">&quot;Hello, {name}!&quot;</span>
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> items = [<span class="num">3</span>, <span class="num">5</span>, <span class="num">8</span>]
+    <span class="kw">let</span> name = <span class="str">&quot;Ani&quot;</span>
+    print(<span class="str">&quot;{greet(name)} You have {items.count} items, last {items[-1]}, total {items.sum()}.&quot;</span>)
+    print(<span class="str">&quot;{{braces}} are written twice&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGdyZWV0KG5hbWU6IFN0cmluZykgLT4gU3RyaW5nID0gIkhlbGxvLCB7bmFtZX0hIgoKZnVuIG1haW4oKSB7CiAgICBsZXQgaXRlbXMgPSBbMywgNSwgOF0KICAgIGxldCBuYW1lID0gIkFuaSIKICAgIHByaW50KCJ7Z3JlZXQobmFtZSl9IFlvdSBoYXZlIHtpdGVtcy5jb3VudH0gaXRlbXMsIGxhc3Qge2l0ZW1zWy0xXX0sIHRvdGFsIHtpdGVtcy5zdW0oKX0uIikKICAgIHByaW50KCJ7e2JyYWNlc319IGFyZSB3cml0dGVuIHR3aWNlIikKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Hello, Ani! You have 3 items, last 8, total 16.
+{braces} are written twice</code></pre>
+<p>Every value can be interpolated or printed: numbers, lists, maps, structs, and so on.
+Strings inside a list are shown with quotes, so that <code>[&quot;a b&quot;]</code> and <code>[&quot;a&quot;, &quot;b&quot;]</code> look
+different.</p>
+<h3 id="formatting-numbers">Formatting numbers</h3>
+<p>A <em>format spec</em> after a colon controls how a number is shown. <code>{x:.N}</code> prints a number
+with exactly <code>N</code> digits after the point; <code>{n:x}</code> and <code>{n:b}</code> print an integer in
+hexadecimal and binary:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> price = <span class="num">1234.5</span>
+    <span class="kw">let</span> loss = <span class="num">0.000123456</span>
+    print(<span class="str">&quot;Total: {price:.2} EUR&quot;</span>)
+    print(<span class="str">&quot;loss = {loss:.6}&quot;</span>)
+    print(<span class="str">&quot;{255:x} {10:b} {7:.1}&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgcHJpY2UgPSAxMjM0LjUKICAgIGxldCBsb3NzID0gMC4wMDAxMjM0NTYKICAgIHByaW50KCJUb3RhbDoge3ByaWNlOi4yfSBFVVIiKQogICAgcHJpbnQoImxvc3MgPSB7bG9zczouNn0iKQogICAgcHJpbnQoInsyNTU6eH0gezEwOmJ9IHs3Oi4xfSIpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">Total: 1234.50 EUR
+loss = 0.000123
+ff 1010 7.0</code></pre>
+<h3 id="raw-and-multi-line-strings">Raw and multi-line strings</h3>
+<p>A raw string, <code>r&quot;…&quot;</code>, has no escapes and no interpolation, which is convenient for paths
+and regular expressions. A multi-line string, <code>&quot;&quot;&quot;…&quot;&quot;&quot;</code>, removes the indentation that
+all its lines have in common, so you can indent it along with your code:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    print(r<span class="str">&quot;C:\Users\{name}&quot;</span>)
+    <span class="kw">let</span> poem = <span class="str">&quot;&quot;&quot;
+        Roses are red,
+          violets are blue.
+        &quot;&quot;&quot;</span>
+    print(poem)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBwcmludChyIkM6XFVzZXJzXHtuYW1lfSIpCiAgICBsZXQgcG9lbSA9ICIiIgogICAgICAgIFJvc2VzIGFyZSByZWQsCiAgICAgICAgICB2aW9sZXRzIGFyZSBibHVlLgogICAgICAgICIiIgogICAgcHJpbnQocG9lbSkKfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">C:\Users\{name}
+Roses are red,
+  violets are blue.</code></pre>
+<h2 id="comments">Comments</h2>
+<pre class="code"><code class="language-suraes"><span class="com">//! A module doc comment describes the whole file. It goes at the very top.</span>
+
+<span class="com">/// A doc comment describes the declaration below it.</span>
+<span class="com">/// It is written in Markdown and shown by your editor on hover.</span>
+<span class="kw">fun</span> <span class="fn">area</span>(r: <span class="ty">Double</span>) -&gt; <span class="ty">Double</span> = <span class="num">3.14159</span> * r * r
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="com">// A line comment runs to the end of the line.</span>
+    <span class="com">/* A block comment can span lines,
+       /* and can be nested, */</span> unlike <span class="kw">in</span> <span class="ty">C</span>. */
+    print(area(<span class="num">1.0</span>))    <span class="com">// A short trailing comment is fine too.</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=Ly8hIEEgbW9kdWxlIGRvYyBjb21tZW50IGRlc2NyaWJlcyB0aGUgd2hvbGUgZmlsZS4gSXQgZ29lcyBhdCB0aGUgdmVyeSB0b3AuCgovLy8gQSBkb2MgY29tbWVudCBkZXNjcmliZXMgdGhlIGRlY2xhcmF0aW9uIGJlbG93IGl0LgovLy8gSXQgaXMgd3JpdHRlbiBpbiBNYXJrZG93biBhbmQgc2hvd24gYnkgeW91ciBlZGl0b3Igb24gaG92ZXIuCmZ1biBhcmVhKHI6IERvdWJsZSkgLT4gRG91YmxlID0gMy4xNDE1OSAqIHIgKiByCgpmdW4gbWFpbigpIHsKICAgIC8vIEEgbGluZSBjb21tZW50IHJ1bnMgdG8gdGhlIGVuZCBvZiB0aGUgbGluZS4KICAgIC8qIEEgYmxvY2sgY29tbWVudCBjYW4gc3BhbiBsaW5lcywKICAgICAgIC8qIGFuZCBjYW4gYmUgbmVzdGVkLCAqLyB1bmxpa2UgaW4gQy4gKi8KICAgIHByaW50KGFyZWEoMS4wKSkgICAgLy8gQSBzaG9ydCB0cmFpbGluZyBjb21tZW50IGlzIGZpbmUgdG9vLgp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">3.14159</code></pre>
+<p>Doc comments (<code>///</code> and <code>//!</code>) are more than comments: <code>suraes doc</code> turns them into
+HTML documentation, and the language server shows them on hover. Write them for every
+public declaration. <a href="09-modules-tooling.html">Chapter 9</a> covers them in detail.</p>
+<h2 id="operators">Operators</h2>
+<table>
+<thead>
+<tr><th>Kind</th><th>Operators</th></tr>
+</thead>
+<tbody>
+<tr><td>Arithmetic</td><td><code>+ - * / % **</code></td></tr>
+<tr><td>Comparison</td><td><code>== != &lt; &lt;= &gt; &gt;=</code></td></tr>
+<tr><td>Logical</td><td><code>&amp;&amp; || !</code></td></tr>
+<tr><td>Bitwise</td><td><code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code></td></tr>
+<tr><td>Assignment</td><td><code>= += -= *= /= %= **=</code> and so on</td></tr>
+<tr><td>Optionals</td><td><code>?? ?. ?</code> (chapters <a href="04-data-types.html">4</a> and <a href="06-errors.html">6</a>)</td></tr>
+</tbody>
+</table>
+<p>The logical operators are <code>&amp;&amp;</code> (and), <code>||</code> (or), and <code>!</code> (not). They short-circuit:
+<code>a &amp;&amp; b</code> doesn't evaluate <code>b</code> if <code>a</code> is false.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> age = <span class="num">25</span>
+    <span class="kw">let</span> member = <span class="lit">false</span>
+    print(age &gt;= <span class="num">18</span> &amp;&amp; !member, age &lt; <span class="num">13</span> || member)
+    print(<span class="num">6</span> &amp; <span class="num">3</span>, <span class="num">6</span> | <span class="num">3</span>, <span class="num">6</span> ^ <span class="num">3</span>, <span class="num">1</span> &lt;&lt; <span class="num">4</span>)
+    print(<span class="num">2</span> ** <span class="num">3</span> ** <span class="num">2</span>, -<span class="num">2</span> ** <span class="num">2</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgYWdlID0gMjUKICAgIGxldCBtZW1iZXIgPSBmYWxzZQogICAgcHJpbnQoYWdlID49IDE4ICYmICFtZW1iZXIsIGFnZSA8IDEzIHx8IG1lbWJlcikKICAgIHByaW50KDYgJiAzLCA2IHwgMywgNiBeIDMsIDEgPDwgNCkKICAgIHByaW50KDIgKiogMyAqKiAyLCAtMiAqKiAyKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">true false
+2 7 5 16
+512 -4</code></pre>
+<p>Two rules prevent classic bugs:</p>
+<ul>
+<li><strong>Comparisons don't chain.</strong> <code>0 &lt; n &lt; 10</code> is a compile error (&quot;comparison operators
+cannot be chained&quot;); write <code>0 &lt; n &amp;&amp; n &lt; 10</code>. Python reads chains as you'd expect, C
+silently reads them as something else, and suraes asks you to be explicit.</li>
+<li><strong>Bitwise operators bind tighter than comparisons</strong>, so <code>x &amp; MASK == 0</code> means
+<code>(x &amp; MASK) == 0</code>, which is what you meant. In C it doesn't.</li>
+</ul>
+<p><code>**</code> is right-associative and binds tighter than unary minus, as in math: <code>2 ** 3 ** 2</code>
+is <code>2 ** 9</code>, and <code>-2 ** 2</code> is <code>-(2 ** 2)</code>.</p>
+<h2 id="control-flow">Control flow</h2>
+<h3 id="if-and-else"><code>if</code> and <code>else</code></h3>
+<p>The condition must be a <code>Bool</code> (there's no &quot;truthiness&quot;: <code>if count</code> doesn't compile when
+<code>count</code> is an <code>Int</code>) and needs no parentheses. The braces are required:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> temperature = <span class="num">31</span>
+    <span class="kw">if</span> temperature &gt; <span class="num">30</span> {
+        print(<span class="str">&quot;hot&quot;</span>)
+    } <span class="kw">else</span> <span class="kw">if</span> temperature &lt; <span class="num">10</span> {
+        print(<span class="str">&quot;cold&quot;</span>)
+    } <span class="kw">else</span> {
+        print(<span class="str">&quot;mild&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgdGVtcGVyYXR1cmUgPSAzMQogICAgaWYgdGVtcGVyYXR1cmUgPiAzMCB7CiAgICAgICAgcHJpbnQoImhvdCIpCiAgICB9IGVsc2UgaWYgdGVtcGVyYXR1cmUgPCAxMCB7CiAgICAgICAgcHJpbnQoImNvbGQiKQogICAgfSBlbHNlIHsKICAgICAgICBwcmludCgibWlsZCIpCiAgICB9Cn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">hot</code></pre>
+<p><code>if</code> is an <em>expression</em>: it produces a value, the last expression of the branch that
+runs. That's why suraes has no <code>? :</code> operator:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> n = <span class="num">7</span>
+    <span class="kw">let</span> parity = <span class="kw">if</span> n % <span class="num">2</span> == <span class="num">0</span> { <span class="str">&quot;even&quot;</span> } <span class="kw">else</span> { <span class="str">&quot;odd&quot;</span> }
+    print(<span class="str">&quot;{n} is {parity}&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgbiA9IDcKICAgIGxldCBwYXJpdHkgPSBpZiBuICUgMiA9PSAwIHsgImV2ZW4iIH0gZWxzZSB7ICJvZGQiIH0KICAgIHByaW50KCJ7bn0gaXMge3Bhcml0eX0iKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">7 is odd</code></pre>
+<h3 id="while"><code>while</code></h3>
+<p><code>while</code> repeats as long as its condition is true:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> n = <span class="num">27</span>
+    <span class="kw">var</span> steps = <span class="num">0</span>
+    <span class="kw">while</span> n != <span class="num">1</span> {
+        n = <span class="kw">if</span> n % <span class="num">2</span> == <span class="num">0</span> { n / <span class="num">2</span> } <span class="kw">else</span> { <span class="num">3</span> * n + <span class="num">1</span> }
+        steps += <span class="num">1</span>
+    }
+    print(<span class="str">&quot;reached 1 after {steps} steps&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgbiA9IDI3CiAgICB2YXIgc3RlcHMgPSAwCiAgICB3aGlsZSBuICE9IDEgewogICAgICAgIG4gPSBpZiBuICUgMiA9PSAwIHsgbiAvIDIgfSBlbHNlIHsgMyAqIG4gKyAxIH0KICAgICAgICBzdGVwcyArPSAxCiAgICB9CiAgICBwcmludCgicmVhY2hlZCAxIGFmdGVyIHtzdGVwc30gc3RlcHMiKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">reached 1 after 111 steps</code></pre>
+<h3 id="for-and-ranges"><code>for</code> and ranges</h3>
+<p><code>for</code> goes through the elements of a list, map, set, string, or range:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">3</span> {
+        print(<span class="str">&quot;i = {i}&quot;</span>)
+    }
+    <span class="kw">var</span> total = <span class="num">0</span>
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="num">1</span>..=<span class="num">100</span> {
+        total += i
+    }
+    print(<span class="str">&quot;1 + 2 + … + 100 = {total}&quot;</span>)
+    <span class="kw">for</span> fruit <span class="kw">in</span> [<span class="str">&quot;apple&quot;</span>, <span class="str">&quot;fig&quot;</span>] {
+        print(fruit.uppercased())
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBmb3IgaSBpbiAwLi48MyB7CiAgICAgICAgcHJpbnQoImkgPSB7aX0iKQogICAgfQogICAgdmFyIHRvdGFsID0gMAogICAgZm9yIGkgaW4gMS4uPTEwMCB7CiAgICAgICAgdG90YWwgKz0gaQogICAgfQogICAgcHJpbnQoIjEgKyAyICsg4oCmICsgMTAwID0ge3RvdGFsfSIpCiAgICBmb3IgZnJ1aXQgaW4gWyJhcHBsZSIsICJmaWciXSB7CiAgICAgICAgcHJpbnQoZnJ1aXQudXBwZXJjYXNlZCgpKQogICAgfQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">i = 0
+i = 1
+i = 2
+1 + 2 + … + 100 = 5050
+APPLE
+FIG</code></pre>
+<p><code>a..b</code> is the range from <code>a</code> up to, but not including, <code>b</code>; <code>a..=b</code> includes <code>b</code>. A range
+whose end is before its start is simply empty. Ranges have <code>count</code> and <code>contains()</code>:
+<code>(0..10).count</code> is <code>10</code>, and <code>(1..=6).contains(n)</code> checks that <code>n</code> is between 1 and 6.</p>
+<p>When you need the index too, use <code>enumerate</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">for</span> (i, c) <span class="kw">in</span> <span class="str">&quot;abc&quot;</span>.chars().enumerate() {
+        print(<span class="str">&quot;{i}: {c}&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBmb3IgKGksIGMpIGluICJhYmMiLmNoYXJzKCkuZW51bWVyYXRlKCkgewogICAgICAgIHByaW50KCJ7aX06IHtjfSIpCiAgICB9Cn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">0: a
+1: b
+2: c</code></pre>
+<p><code>break</code> leaves a loop and <code>continue</code> skips to the next iteration:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">100</span> {
+        <span class="kw">if</span> i % <span class="num">2</span> == <span class="num">0</span> {
+            <span class="kw">continue</span>
+        }
+        <span class="kw">if</span> i &gt; <span class="num">7</span> {
+            <span class="kw">break</span>
+        }
+        print(i)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBmb3IgaSBpbiAwLi48MTAwIHsKICAgICAgICBpZiBpICUgMiA9PSAwIHsKICAgICAgICAgICAgY29udGludWUKICAgICAgICB9CiAgICAgICAgaWYgaSA-IDcgewogICAgICAgICAgICBicmVhawogICAgICAgIH0KICAgICAgICBwcmludChpKQogICAgfQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">1
+3
+5
+7</code></pre>
+<h3 id="loop"><code>loop</code></h3>
+<p><code>loop</code> repeats forever, until a <code>break</code>. Like <code>if</code>, it's an expression: <code>break value</code>
+makes the loop produce that value:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> i = <span class="num">0</span>
+    <span class="kw">let</span> first = <span class="kw">loop</span> {
+        i += <span class="num">1</span>
+        <span class="kw">if</span> i * i &gt; <span class="num">500</span> {
+            <span class="kw">break</span> i
+        }
+    }
+    print(<span class="str">&quot;the first square above 500 is {first * first}&quot;</span>)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICB2YXIgaSA9IDAKICAgIGxldCBmaXJzdCA9IGxvb3AgewogICAgICAgIGkgKz0gMQogICAgICAgIGlmIGkgKiBpID4gNTAwIHsKICAgICAgICAgICAgYnJlYWsgaQogICAgICAgIH0KICAgIH0KICAgIHByaW50KCJ0aGUgZmlyc3Qgc3F1YXJlIGFib3ZlIDUwMCBpcyB7Zmlyc3QgKiBmaXJzdH0iKQp9">Run in the playground</a></p>
+<pre class="code"><code class="language-text">the first square above 500 is 529</code></pre>
+<h3 id="when"><code>when</code></h3>
+<p><code>when</code> compares a value against a series of <em>patterns</em> and runs the first arm that
+matches. It's like <code>switch</code> in C or Go, but more powerful, and like <code>if</code>, it produces a
+value:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">describe</span>(n: <span class="ty">Int</span>) -&gt; <span class="ty">String</span> = <span class="kw">when</span> n {
+    <span class="num">0</span> -&gt; <span class="str">&quot;zero&quot;</span>
+    <span class="num">1</span> | <span class="num">2</span> | <span class="num">3</span> -&gt; <span class="str">&quot;a few&quot;</span>
+    <span class="num">4</span>..=<span class="num">9</span> -&gt; <span class="str">&quot;several&quot;</span>
+    x <span class="kw">if</span> x &lt; <span class="num">0</span> -&gt; <span class="str">&quot;negative&quot;</span>
+    <span class="kw">else</span> -&gt; <span class="str">&quot;many&quot;</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">for</span> n <span class="kw">in</span> [<span class="num">0</span>, <span class="num">2</span>, <span class="num">7</span>, -<span class="num">5</span>, <span class="num">100</span>] {
+        print(<span class="str">&quot;{n}: {describe(n)}&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGRlc2NyaWJlKG46IEludCkgLT4gU3RyaW5nID0gd2hlbiBuIHsKICAgIDAgLT4gInplcm8iCiAgICAxIHwgMiB8IDMgLT4gImEgZmV3IgogICAgNC4uPTkgLT4gInNldmVyYWwiCiAgICB4IGlmIHggPCAwIC0-ICJuZWdhdGl2ZSIKICAgIGVsc2UgLT4gIm1hbnkiCn0KCmZ1biBtYWluKCkgewogICAgZm9yIG4gaW4gWzAsIDIsIDcsIC01LCAxMDBdIHsKICAgICAgICBwcmludCgie259OiB7ZGVzY3JpYmUobil9IikKICAgIH0KfQ">Run in the playground</a></p>
+<pre class="code"><code class="language-text">0: zero
+2: a few
+7: several
+-5: negative
+100: many</code></pre>
+<p>The patterns used here:</p>
+<ul>
+<li>a literal (<code>0</code>) matches that value;</li>
+<li><code>|</code> combines alternatives;</li>
+<li><code>4..=9</code> matches a range;</li>
+<li>a name (<code>x</code>) matches anything and binds it, and <code>if …</code> adds a <em>guard</em> condition;</li>
+<li>an <code>else</code> arm matches anything the arms above it didn't.</li>
+</ul>
+<p>Inside a pattern, <code>_</code> matches anything and ignores it, as in the FizzBuzz below.</p>
+<p>A <code>when</code> must be <strong>exhaustive</strong>: some arm has to match every possible value, otherwise
+the program doesn't compile. Here <code>else</code> covers the rest. Exhaustiveness becomes really
+useful with enums, in <a href="04-data-types.html">chapter 4</a>.</p>
+<p><code>when</code> also works on strings and tuples. Matching a tuple is a neat way to look at
+several values at once, as in this FizzBuzz:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">fizzbuzz</span>(n: <span class="ty">Int</span>) -&gt; <span class="ty">String</span> = <span class="kw">when</span> (n % <span class="num">3</span>, n % <span class="num">5</span>) {
+    (<span class="num">0</span>, <span class="num">0</span>) -&gt; <span class="str">&quot;FizzBuzz&quot;</span>
+    (<span class="num">0</span>, _) -&gt; <span class="str">&quot;Fizz&quot;</span>
+    (_, <span class="num">0</span>) -&gt; <span class="str">&quot;Buzz&quot;</span>
+    <span class="kw">else</span> -&gt; <span class="str">&quot;{n}&quot;</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> words = [fizzbuzz(n) <span class="kw">for</span> n <span class="kw">in</span> <span class="num">1</span>..=<span class="num">15</span>]
+    print(words.join(<span class="str">&quot; &quot;</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGZpenpidXp6KG46IEludCkgLT4gU3RyaW5nID0gd2hlbiAobiAlIDMsIG4gJSA1KSB7CiAgICAoMCwgMCkgLT4gIkZpenpCdXp6IgogICAgKDAsIF8pIC0-ICJGaXp6IgogICAgKF8sIDApIC0-ICJCdXp6IgogICAgZWxzZSAtPiAie259Igp9CgpmdW4gbWFpbigpIHsKICAgIGxldCB3b3JkcyA9IFtmaXp6YnV6eihuKSBmb3IgbiBpbiAxLi49MTVdCiAgICBwcmludCh3b3Jkcy5qb2luKCIgIikpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">1 2 Fizz 4 Buzz Fizz 7 8 Fizz Buzz 11 Fizz 13 14 FizzBuzz</code></pre>
+<h3 id="newlines-and-long-expressions">Newlines and long expressions</h3>
+<p>A newline ends a statement, but not when the line obviously continues: inside open
+parentheses or brackets, after a binary operator or a comma, or when the next line starts
+with <code>.</code> (a method chain):</p>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> total = <span class="num">1</span> + <span class="num">2</span> +
+        <span class="num">3</span> + <span class="num">4</span>
+    <span class="kw">let</span> result = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>, <span class="num">5</span>, <span class="num">6</span>]
+        .filter { it % <span class="num">2</span> == <span class="num">0</span> }
+        .map { it * <span class="num">10</span> }
+        .sum()
+    print(total, result)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgdG90YWwgPSAxICsgMiArCiAgICAgICAgMyArIDQKICAgIGxldCByZXN1bHQgPSBbMSwgMiwgMywgNCwgNSwgNl0KICAgICAgICAuZmlsdGVyIHsgaXQgJSAyID09IDAgfQogICAgICAgIC5tYXAgeyBpdCAqIDEwIH0KICAgICAgICAuc3VtKCkKICAgIHByaW50KHRvdGFsLCByZXN1bHQpCn0">Run in the playground</a></p>
+<pre class="code"><code class="language-text">10 120</code></pre>
+<h2 id="summary">Summary</h2>
+<ul>
+<li><code>let</code> declares a variable that can't change, <code>var</code> one that can. Types are inferred;
+annotate them with <code>: Type</code> when needed. <code>const</code> declares a top-level constant.</li>
+<li><code>Int</code> (= <code>Int64</code>) and <code>Double</code> (= <code>Float64</code>) are the default number types. Conversions are
+always explicit: <code>Double(n)</code>, <code>Int(x)</code>, <code>UInt8(b)</code>.</li>
+<li>Integer overflow and division by zero panic. <code>Int / Int</code> is an <code>Int</code>.</li>
+<li>Strings are UTF-8 and immutable. <code>&quot;{expr}&quot;</code> interpolates, and <code>{x:.2}</code> formats a
+number with two decimals.</li>
+<li><code>//</code> and <code>/* */</code> are comments; <code>///</code> and <code>//!</code> are documentation.</li>
+<li>Logical operators are <code>&amp;&amp;</code>, <code>||</code>, <code>!</code>. Comparisons don't chain.</li>
+<li><code>if</code>, <code>when</code>, and <code>loop</code> are expressions that produce values. <code>for</code> iterates over
+ranges (<code>0..n</code>, <code>1..=n</code>) and collections. <code>when</code> must be exhaustive.</li>
+</ul>
+<p>For the precise rules, see <a href="../docs/reference/01-lexical.html">Lexical structure</a> and
+<a href="../docs/reference/02-grammar.html">Grammar</a> in the language reference, and the API docs for
+<a href="../api/type.int.html"><code>Int</code></a>, <a href="../api/type.float.html"><code>Double</code></a>,
+<a href="../api/type.str.html"><code>String</code></a>, and <a href="../api/type.char.html"><code>Char</code></a>.</p>
+<p>Next: <a href="03-functions.html">Functions</a>.</p>
+<nav class="pager">
+<a class="prev" href="01-getting-started.html">← Getting started</a>
+<a class="next" href="03-functions.html">Functions →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#variables-let-and-var">Variables: let and var</a></li>
+<li class="h3"><a href="#every-variable-is-used">Every variable is used</a></li>
+<li class="h3"><a href="#type-inference-and-annotations">Type inference and annotations</a></li>
+<li class="h3"><a href="#shadowing">Shadowing</a></li>
+<li class="h3"><a href="#constants">Constants</a></li>
+<li class="h2"><a href="#basic-types">Basic types</a></li>
+<li class="h3"><a href="#numbers">Numbers</a></li>
+<li class="h3"><a href="#no-implicit-conversions">No implicit conversions</a></li>
+<li class="h3"><a href="#integer-arithmetic">Integer arithmetic</a></li>
+<li class="h3"><a href="#booleans-and-characters">Booleans and characters</a></li>
+<li class="h2"><a href="#strings">Strings</a></li>
+<li class="h3"><a href="#interpolation">Interpolation</a></li>
+<li class="h3"><a href="#formatting-numbers">Formatting numbers</a></li>
+<li class="h3"><a href="#raw-and-multi-line-strings">Raw and multi-line strings</a></li>
+<li class="h2"><a href="#comments">Comments</a></li>
+<li class="h2"><a href="#operators">Operators</a></li>
+<li class="h2"><a href="#control-flow">Control flow</a></li>
+<li class="h3"><a href="#if-and-else">if and else</a></li>
+<li class="h3"><a href="#while">while</a></li>
+<li class="h3"><a href="#for-and-ranges">for and ranges</a></li>
+<li class="h3"><a href="#loop">loop</a></li>
+<li class="h3"><a href="#when">when</a></li>
+<li class="h3"><a href="#newlines-and-long-expressions">Newlines and long expressions</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

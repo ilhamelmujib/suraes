@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Option[T] - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a class="current" href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Option[T]</code></h1>
+<div class="doc">
+<p>Methods of <code>Option[T]</code>, written <code>T?</code>: a value that may be absent.</p>
+<p>A <code>T?</code> is either <code>some(x)</code> or <code>none</code>. Besides these methods, <code>x ?? d</code> gives the value
+or a default, <code>x?</code> returns <code>none</code> early from a function, and <code>if let v = x { … }</code> runs
+code only when there is a value.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> a: <span class="ty">Int</span>? = some(<span class="num">3</span>)
+<span class="kw">let</span> b: <span class="ty">Int</span>? = <span class="lit">none</span>
+print(a.map { it * <span class="num">2</span> }, b.unwrapOr(<span class="num">0</span>), b ?? -<span class="num">1</span>)   <span class="com">// some(6) 0 -1</span>
+<span class="kw">if</span> <span class="kw">let</span> x = a {
+    print(x)  <span class="com">// 3</span>
+}</code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Option.is_some"><code>is_some</code></a></td><td>Whether the optional holds a value.</td></tr>
+<tr><td><a href="#Option.is_none"><code>is_none</code></a></td><td>Whether the optional is <code>none</code>.</td></tr>
+<tr><td><a href="#Option.unwrap"><code>unwrap</code></a></td><td>Returns the value.</td></tr>
+<tr><td><a href="#Option.expect"><code>expect</code></a></td><td>Returns the value, or panics with <code>msg</code>.</td></tr>
+<tr><td><a href="#Option.unwrap_or"><code>unwrap_or</code></a></td><td>Returns the value, or <code>default</code> if the optional is <code>none</code>.</td></tr>
+<tr><td><a href="#Option.or_err"><code>or_err</code></a></td><td>Converts the optional to a <a href="type.Result.html"><code>Result</code></a>: <code>some(x)</code> becomes <code>ok(x)</code> and <code>none</code> becomes <code>err(e)</code>.</td></tr>
+<tr><td><a href="#Option.ok_or"><code>ok_or</code></a></td><td>Converts the optional to a <a href="type.Result.html"><code>Result</code></a>, the same as <a href="type.Option.html#Option.or_err"><code>Option.or_err</code></a>.</td></tr>
+<tr><td><a href="#Option.map"><code>map</code></a></td><td>Applies <code>f</code> to the value, if there is one.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Option.is_some">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_some</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Option.is_some" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the optional holds a value.</p>
+</div>
+</section>
+<section class="item" id="Option.is_none">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_none</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Option.is_none" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the optional is <code>none</code>.</p>
+</div>
+</section>
+<section class="item" id="Option.unwrap">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">unwrap</span>() -&gt; <span class="ty">T</span></code><a class="anchor" href="#Option.unwrap" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the value.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if the optional is <code>none</code>, with the message <code>`unwrap()` on none</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Option.expect">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">expect</span>(msg: <span class="ty">String</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#Option.expect" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the value, or panics with <code>msg</code>.</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if the optional is <code>none</code>, with <code>msg</code> as the message.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Option.unwrap_or">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">unwrap_or</span>(default: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#Option.unwrap_or" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the value, or <code>default</code> if the optional is <code>none</code>.</p>
+<p><code>default</code> is evaluated even when there is a value; the <code>??</code> operator is the
+shorter form.</p>
+</div>
+</section>
+<section class="item" id="Option.or_err">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">or_err</span>[<span class="ty">E</span>](e: <span class="ty">E</span>) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">E</span>]</code><a class="anchor" href="#Option.or_err" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Converts the optional to a <a href="type.Result.html"><code>Result</code></a>: <code>some(x)</code> becomes <code>ok(x)</code> and <code>none</code> becomes
+<code>err(e)</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> port: <span class="ty">Int</span>? = <span class="lit">none</span>
+print(port.orErr(<span class="str">&quot;no port given&quot;</span>))   <span class="com">// err(&quot;no port given&quot;)</span></code></pre>
+</div>
+</section>
+<section class="item" id="Option.ok_or">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">ok_or</span>[<span class="ty">E</span>](e: <span class="ty">E</span>) -&gt; <span class="ty">Result</span>[<span class="ty">T</span>, <span class="ty">E</span>]</code><a class="anchor" href="#Option.ok_or" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Converts the optional to a <a href="type.Result.html"><code>Result</code></a>, the same as <a href="type.Option.html#Option.or_err"><code>Option.or_err</code></a>.</p>
+</div>
+</section>
+<section class="item" id="Option.map">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">map</span>[<span class="ty">U</span>](f: (<span class="ty">T</span>) -&gt; <span class="ty">U</span>) -&gt; <span class="ty">U</span>?</code><a class="anchor" href="#Option.map" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Applies <code>f</code> to the value, if there is one.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd><code>some(f(x))</code> for <code>some(x)</code>, or <code>none</code>; <code>f</code> is not called for <code>none</code>.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

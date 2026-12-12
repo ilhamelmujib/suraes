@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Atomic[T] - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a class="current" href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Atomic[T]</code></h1>
+<div class="doc">
+<p>Methods of <code>Atomic[T]</code>, an <code>Int</code> or <code>Bool</code> that several tasks can read and change
+without a data race.</p>
+<p>An atomic is created with <code>Atomic(value)</code> or <code>Atomic[Int](0)</code>. Every operation is
+indivisible: no other task sees it half done. For other values, or for changes that
+involve more than one operation, use a <a href="type.Mutex.html"><code>Mutex</code></a>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> hits = <span class="ty">Atomic</span>(<span class="num">0</span>)
+<span class="kw">scope</span> {
+    <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">4</span> {
+        <span class="kw">spawn</span> hits.add(<span class="num">1</span>)
+    }
+}
+print(hits.load())  <span class="com">// 4</span></code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Atomic.add"><code>add</code></a></td><td>Adds <code>n</code> to the value.</td></tr>
+<tr><td><a href="#Atomic.load"><code>load</code></a></td><td>Returns the current value.</td></tr>
+<tr><td><a href="#Atomic.store"><code>store</code></a></td><td>Replaces the value with <code>v</code>.</td></tr>
+<tr><td><a href="#Atomic.compare_swap"><code>compare_swap</code></a></td><td>Replaces the value with <code>new</code> if it is <code>current</code>.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Atomic.add">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">add</span>(n: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#Atomic.add" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds <code>n</code> to the value. Only for <code>Atomic[Int]</code>.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the value before the addition.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Atomic.load">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">load</span>() -&gt; <span class="ty">T</span></code><a class="anchor" href="#Atomic.load" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the current value.</p>
+</div>
+</section>
+<section class="item" id="Atomic.store">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">store</span>(v: <span class="ty">T</span>)</code><a class="anchor" href="#Atomic.store" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Replaces the value with <code>v</code>.</p>
+</div>
+</section>
+<section class="item" id="Atomic.compare_swap">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">compare_swap</span>(current: <span class="ty">T</span>, new: <span class="ty">T</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Atomic.compare_swap" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Replaces the value with <code>new</code> if it is <code>current</code>.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>whether the value was replaced.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

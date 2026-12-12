@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 — Grammar (EBNF) - suraes</title>
+<link rel="stylesheet" href="../../site.css">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<script defer src="../../site-index.js"></script>
+<script defer src="../../site.js"></script>
+</head>
+<body data-root="../../" data-api="api/">
+<header class="site">
+<a class="brand" href="../../index.html"><img src="../../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../../why.html">Why suraes</a>
+<a href="../../install.html">Install</a>
+<a href="../../learn/">Learn</a>
+<a class="current" href="../../docs/">Docs</a>
+<a href="../../api/">API</a>
+<a href="../../play/">Playground</a>
+<a href="../../benchmarks.html">Benchmarks</a>
+<a href="../../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-lexical.html">01 – Lexical structure</a></li>
+<li><a class="current" href="02-grammar.html">02 – Grammar</a></li>
+<li><a href="03-types.html">03 – Types</a></li>
+<li><a href="04-memory.html">04 – Memory model</a></li>
+<li><a href="05-errors-concurrency.html">05 – Errors and concurrency</a></li>
+<li><a href="06-modules-tooling.html">06 – Modules, tooling, C interop</a></li>
+<li><a href="07-ai.html">07 – AI</a></li>
+<li><a href="08-stdlib.html">08 – Standard library</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="02--grammar-ebnf">02 — Grammar (EBNF)</h1>
+<p>Notation:</p>
+<ul>
+<li><code>{ x }</code> = zero or more</li>
+<li><code>[ x ]</code> = optional</li>
+<li><code>x | y</code> = alternative</li>
+<li><code>&quot;word&quot;</code> = literal token</li>
+<li><code>NL</code> = a newline that ends a statement (see <a href="01-lexical.html#12-whitespace-and-newlines">01 §1.2</a>). <code>;</code> is equivalent to <code>NL</code>, except inside <code>[ … ]</code>, where <code>;</code> separates an array size (<code>[T; N]</code>, <code>[v; N]</code>).</li>
+</ul>
+<p><code>SEP</code> = <code>NL</code> or <code>,</code>. It separates struct members, enum variants, and <code>when</code>/<code>select</code> arms (arms are written one per line).</p>
+<h2 id="21-programs-and-items">2.1 Programs and items</h2>
+<pre class="code"><code class="language-ebnf">program        = { NL } { item { NL } } ;
+
+item           = { attribute } [ &quot;public&quot; ] item_body ;
+item_body      = import_decl | fn_decl | struct_decl | class_decl | enum_decl
+               | protocol_decl | extend_decl | const_decl | type_alias ;
+
+attribute      = &quot;@&quot; IDENT [ &quot;(&quot; [ arg_list ] &quot;)&quot; ] { NL } ;
+
+import_decl    = &quot;import&quot; module_path [ &quot;.&quot; ( &quot;*&quot; | &quot;{&quot; import_list &quot;}&quot; ) ] [ &quot;as&quot; IDENT ]
+               | &quot;import&quot; ( &quot;py&quot; | &quot;c&quot; ) STRING [ &quot;as&quot; IDENT ] ;
+module_path    = IDENT { &quot;.&quot; name_after_dot } ;
+name_after_dot = IDENT | KEYWORD ;                       (* keywords allowed after a dot: std.unsafe *)
+import_list    = IDENT [ &quot;as&quot; IDENT ] { &quot;,&quot; IDENT [ &quot;as&quot; IDENT ] } [ &quot;,&quot; ] ;
+
+const_decl     = &quot;const&quot; IDENT [ &quot;:&quot; type ] &quot;=&quot; expr ;
+type_alias     = &quot;typealias&quot; IDENT [ generic_params ] &quot;=&quot; type ;</code></pre>
+<h2 id="22-functions">2.2 Functions</h2>
+<pre class="code"><code class="language-ebnf">fn_decl        = fn_head ( block | &quot;=&quot; expr ) ;
+fn_sig         = fn_head ;                                  (* no body; only inside a protocol *)
+fn_head        = [ &quot;static&quot; | &quot;mutating&quot; ] [ &quot;unsafe&quot; ] &quot;fun&quot; IDENT [ generic_params ]
+                 &quot;(&quot; [ param_list ] &quot;)&quot; [ &quot;-&gt;&quot; type ] [ where_clause ] ;
+
+param_list     = param { &quot;,&quot; param } [ &quot;,&quot; ] ;
+param          = [ &quot;inout&quot; | &quot;take&quot; ] IDENT &quot;:&quot; type [ &quot;=&quot; expr ] ;
+
+generic_params = &quot;[&quot; generic_param { &quot;,&quot; generic_param } [ &quot;,&quot; ] &quot;]&quot; ;
+generic_param  = IDENT [ &quot;:&quot; bound ] [ &quot;=&quot; type ] ;            (* default: Result[T, E = Error] *)
+bound          = &quot;dim&quot; | type { &quot;+&quot; type } ;
+where_clause   = &quot;where&quot; IDENT &quot;:&quot; bound { &quot;,&quot; IDENT &quot;:&quot; bound } ;</code></pre>
+<ul>
+<li><code>static fun</code> = a function belonging to the type (called as <code>Type.name()</code>). <code>mutating fun</code> = a method that may modify <code>self</code> (structs/enums only).</li>
+<li>A body <code>= expr</code> is shorthand for <code>{ expr }</code>.</li>
+</ul>
+<h2 id="23-user-defined-types">2.3 User-defined types</h2>
+<pre class="code"><code class="language-ebnf">struct_decl    = &quot;struct&quot; IDENT [ generic_params ] [ &quot;:&quot; type_list ] [ where_clause ]
+                 &quot;{&quot; { NL } { member SEP { NL } } [ member ] &quot;}&quot; ;
+class_decl     = &quot;class&quot;  IDENT [ generic_params ] [ &quot;:&quot; type_list ] [ where_clause ]
+                 &quot;{&quot; { NL } { member SEP { NL } } [ member ] &quot;}&quot; ;
+member         = { attribute } [ &quot;public&quot; ] ( field | fn_decl | property | const_decl ) ;
+field          = IDENT &quot;:&quot; type [ &quot;=&quot; expr ] ;
+property       = &quot;var&quot; IDENT &quot;:&quot; type block ;               (* computed, read without `()` *)
+
+enum_decl      = &quot;enum&quot; IDENT [ generic_params ] [ &quot;:&quot; type_list ] [ where_clause ]
+                 &quot;{&quot; { NL } { enum_member SEP { NL } } [ enum_member ] &quot;}&quot; ;
+enum_member    = variant | { attribute } [ &quot;public&quot; ] ( fn_decl | property ) ;
+variant        = IDENT [ &quot;(&quot; variant_field { &quot;,&quot; variant_field } [ &quot;,&quot; ] &quot;)&quot; ] ;
+variant_field  = [ IDENT &quot;:&quot; ] type ;
+
+protocol_decl  = &quot;protocol&quot; IDENT [ generic_params ] [ &quot;:&quot; type_list ]
+                 &quot;{&quot; { NL } { ( fn_sig | fn_decl | prop_sig | property ) NL { NL } } &quot;}&quot; ;
+prop_sig       = &quot;var&quot; IDENT &quot;:&quot; type ;
+
+extend_decl    = &quot;extension&quot; type [ &quot;:&quot; type_list ] [ where_clause ]
+                 &quot;{&quot; { NL } { { attribute } [ &quot;public&quot; ] ( fn_decl | property ) NL { NL } } &quot;}&quot; ;
+
+type_list      = type { &quot;+&quot; type } ;</code></pre>
+<h2 id="24-types">2.4 Types</h2>
+<pre class="code"><code class="language-ebnf">type           = base_type [ &quot;?&quot; ] ;
+base_type      = path [ type_args ]                       (* List[Int], Map[String, Float], Model *)
+               | DTYPE [ &quot;[&quot; dim_list &quot;]&quot; ]               (* Float, Float[B, 784], Int64[?] = tensor *)
+               | &quot;[&quot; type &quot;]&quot;                             (* [T]  = List[T] *)
+               | &quot;[&quot; type &quot;;&quot; expr &quot;]&quot;                    (* [T; N] = fixed-size array *)
+               | &quot;[&quot; type &quot;:&quot; type &quot;]&quot;                    (* [K: V] = Map[K, V] *)
+               | &quot;(&quot; &quot;)&quot;                                  (* unit *)
+               | &quot;(&quot; type &quot;,&quot; [ type { &quot;,&quot; type } [ &quot;,&quot; ] ] &quot;)&quot;   (* tuple *)
+               | &quot;(&quot; type &quot;)&quot;
+               | &quot;(&quot; [ type { &quot;,&quot; type } ] &quot;)&quot; &quot;-&gt;&quot; type  (* function type: (Int) -&gt; Int; -&gt; () = no result *)
+               | &quot;any&quot; path [ type_args ]                 (* existential: any Shape; `any` is contextual *)
+               | &quot;*&quot; type                                 (* raw pointer, unsafe only *)
+               | &quot;weak&quot; type                              (* weak reference to a class; `weak` is contextual *)
+               | &quot;Self&quot; ;
+path           = IDENT { &quot;.&quot; IDENT } ;
+type_args      = &quot;[&quot; type_arg { &quot;,&quot; type_arg } [ &quot;,&quot; ] &quot;]&quot; ;
+type_arg       = type | dim ;
+
+DTYPE          = &quot;Bool&quot; | &quot;Int8&quot; | &quot;Int16&quot; | &quot;Int32&quot; | &quot;Int64&quot; | &quot;UInt8&quot; | &quot;UInt16&quot; | &quot;UInt32&quot; | &quot;UInt64&quot;
+               | &quot;Float16&quot; | &quot;BFloat16&quot; | &quot;Float&quot; | &quot;Float64&quot; ;
+dim_list       = dim { &quot;,&quot; dim } [ &quot;,&quot; ] ;
+dim            = dim_term { ( &quot;*&quot; | &quot;+&quot; | &quot;-&quot; ) dim_term } ;
+dim_term       = INT_LIT | IDENT | &quot;?&quot; | &quot;(&quot; dim &quot;)&quot; ;</code></pre>
+<h2 id="25-blocks-and-statements">2.5 Blocks and statements</h2>
+<pre class="code"><code class="language-ebnf">block          = &quot;{&quot; { NL } { stmt NL { NL } } [ stmt ] &quot;}&quot; ;
+
+stmt           = let_stmt | var_stmt | assign_stmt | return_stmt | break_stmt
+               | &quot;continue&quot; | defer_stmt | do_stmt | item | expr ;
+
+let_stmt       = &quot;let&quot; pattern [ &quot;:&quot; type ] &quot;=&quot; expr
+               | &quot;let&quot; pattern &quot;=&quot; expr &quot;else&quot; block ;         (* the block has type Never *)
+var_stmt       = &quot;var&quot; pattern [ &quot;:&quot; type ] [ &quot;=&quot; expr ]
+               | &quot;var&quot; pattern &quot;=&quot; expr &quot;else&quot; block ;
+assign_stmt    = place ASSIGN_OP expr ;
+place          = postfix_expr ;                            (* validated semantically: variable, field, or index *)
+return_stmt    = &quot;return&quot; [ expr ] ;
+break_stmt     = &quot;break&quot; [ expr ] ;
+defer_stmt     = &quot;defer&quot; ( block | expr ) ;
+do_stmt        = &quot;do&quot; block ;                              (* standalone block that limits scope *)</code></pre>
+<p>A variable that is never read is a compile error (&quot;declared but never used&quot;). This
+covers the names bound by <code>let</code>, <code>var</code>, <code>for</code>, comprehensions, and the patterns of <code>if let</code>, <code>while let</code>, <code>when</code>, and <code>select</code>; assigning to a variable (<code>x = …</code>, <code>x += …</code>) does
+not read it. Names starting with <code>_</code> (and <code>_</code> itself) are exempt, and so are function and
+closure parameters. The error is reported only when the program has no other error;
+<code>suraes repl</code> does not report it.</p>
+<p>A <code>fun</code> declared inside a block is visible from its declaration to the end of that block. Like a closure, it may use the variables visible where it is declared (it gets a copy of each), and it may call itself. It cannot be generic. Other declarations (<code>struct</code>, <code>enum</code>, <code>import</code>, …) are allowed only at the top level of a file.</p>
+<h2 id="26-expressions">2.6 Expressions</h2>
+<pre class="code"><code class="language-ebnf">expr           = if_expr | when_expr | select_expr | for_expr | while_expr | loop_expr
+               | scope_expr | arena_expr | unsafe_expr | spawn_expr | lambda
+               | coalesce_expr ;
+
+if_expr        = &quot;if&quot; cond block [ &quot;else&quot; ( if_expr | block ) ] ;
+cond           = expr_nomap | &quot;let&quot; pattern &quot;=&quot; expr_nomap
+               | &quot;let&quot; IDENT ;                              (* `if let x { … }` is `if let x = x { … }` *)
+when_expr      = &quot;when&quot; expr_nomap &quot;{&quot; { NL } { when_arm SEP { NL } } [ when_arm ] &quot;}&quot;
+               | &quot;when&quot; &quot;{&quot; { NL } { cond_arm SEP { NL } } [ cond_arm ] &quot;}&quot; ;
+when_arm       = ( pattern | &quot;else&quot; ) [ &quot;if&quot; expr ] &quot;-&gt;&quot; ( expr | block ) ;
+                 (* `else` matches the remaining values and comes last *)
+cond_arm       = ( expr_nomap | &quot;else&quot; ) &quot;-&gt;&quot; ( expr | block ) ;
+                 (* the first arm whose condition is true; `else`, if present, comes last *)
+select_expr    = &quot;select&quot; &quot;{&quot; { NL } { select_arm SEP { NL } } [ select_arm ] &quot;}&quot; ;
+select_arm     = ( ( IDENT | &quot;_&quot; ) &quot;=&quot; expr_nomap &quot;.&quot; &quot;receive&quot; &quot;(&quot; &quot;)&quot; | &quot;else&quot; ) &quot;-&gt;&quot; ( expr | block ) ;
+                 (* at least one receiving arm; `else`, if present, comes last *)
+for_expr       = [ &quot;par&quot; ] &quot;for&quot; pattern &quot;in&quot; expr_nomap block ;
+while_expr     = &quot;while&quot; cond block ;
+loop_expr      = &quot;loop&quot; block ;
+scope_expr     = &quot;scope&quot; block ;
+arena_expr     = &quot;arena&quot; block ;
+unsafe_expr    = &quot;unsafe&quot; block ;
+spawn_expr     = &quot;spawn&quot; ( block | expr ) ;
+lambda         = &quot;{&quot; [ lambda_param { &quot;,&quot; lambda_param } &quot;-&gt;&quot; ] { NL } { stmt NL { NL } } [ stmt ] &quot;}&quot; ;
+                 (* `{ x -&gt; x + 1 }`, `{ a, b -&gt; a + b }`, `{ x: Int -&gt; x * 2 }`, `{ 5 }`; without
+                    parameters, a lambda that uses `it` takes one parameter named `it`: `{ it * 2 }`.
+                    The body is a list of statements, so `{ x -&gt; total += x }` needs no extra braces.
+                    A lambda has no return type annotation; use a named `fun` for that. *)
+lambda_param   = [ &quot;inout&quot; ] pattern_atom [ &quot;:&quot; type ] ;
+
+(* binary operators, from LOWEST to HIGHEST precedence *)
+coalesce_expr  = or_expr [ &quot;??&quot; coalesce_expr ] ;                      (* right-associative *)
+or_expr        = and_expr { &quot;||&quot; and_expr } ;
+and_expr       = cmp_expr { &quot;&amp;&amp;&quot; cmp_expr } ;
+cmp_expr       = range_expr [ CMP_OP range_expr ] ;                    (* NOT chainable *)
+range_expr     = bitor_expr [ RANGE_OP bitor_expr ] | bitor_expr &quot;..&quot;      (* `5..`: up to the largest Int *)
+               | RANGE_OP bitor_expr ;
+RANGE_OP       = &quot;..&lt;&quot; | &quot;..=&quot; ;                            (* &quot;..&lt;&quot; excludes the end, &quot;..=&quot; includes it *)
+bitor_expr     = bitxor_expr { &quot;|&quot; bitxor_expr } ;
+bitxor_expr    = bitand_expr { &quot;^&quot; bitand_expr } ;
+bitand_expr    = shift_expr { &quot;&amp;&quot; shift_expr } ;
+shift_expr     = add_expr { ( &quot;&lt;&lt;&quot; | &quot;&gt;&gt;&quot; ) add_expr } ;
+add_expr       = mul_expr { ( &quot;+&quot; | &quot;-&quot; ) mul_expr } ;
+mul_expr       = unary_expr { ( &quot;*&quot; | &quot;/&quot; | &quot;%&quot; | &quot;@&quot; ) unary_expr } ;
+unary_expr     = ( &quot;-&quot; | &quot;~&quot; | &quot;!&quot; ) unary_expr | pow_expr ;
+pow_expr       = postfix_expr [ &quot;**&quot; unary_expr ] ;                    (* right-associative; -x**2 = -(x**2) *)
+
+postfix_expr   = primary { call_suffix | index_suffix | &quot;.&quot; member_name | &quot;?.&quot; member_name | &quot;?&quot;
+                         | lambda } ;
+                 (* a trailing lambda: after a name, a field, or a call, on the same line, a lambda
+                    is the call's last argument: `xs.map { it * 2 }`, `xs.fold(0) { a, x -&gt; a + x }` *)
+member_name    = IDENT | KEYWORD | INT_LIT ;                           (* t.0 = tuple element; it.take(3) *)
+call_suffix    = [ type_args ] &quot;(&quot; [ arg_list ] &quot;)&quot; ;
+arg_list       = arg { &quot;,&quot; arg } [ &quot;,&quot; ] ;
+arg            = [ IDENT &quot;=&quot; ] [ &quot;&amp;&quot; ] expr ;                          (* named argument, inout *)
+index_suffix   = &quot;[&quot; index_item { &quot;,&quot; index_item } [ &quot;,&quot; ] &quot;]&quot; ;
+index_item     = expr | [ expr ] &quot;:&quot; [ expr ] [ &quot;:&quot; [ expr ] ] ;      (* Python-style slicing *)
+
+primary        = literal | IDENT | &quot;self&quot; | &quot;Self&quot; | DTYPE
+               | &quot;.&quot; IDENT                                             (* implicit member: .Circle *)
+               | &quot;(&quot; expr &quot;)&quot;
+               | &quot;(&quot; &quot;)&quot; | &quot;(&quot; expr &quot;,&quot; [ expr { &quot;,&quot; expr } [ &quot;,&quot; ] ] &quot;)&quot;   (* unit / tuple *)
+               | &quot;[&quot; [ expr { &quot;,&quot; expr } [ &quot;,&quot; ] ] &quot;]&quot;                 (* list *)
+               | &quot;[&quot; expr &quot;;&quot; expr &quot;]&quot;                                 (* fixed array: [0.0; 16] *)
+               | &quot;[&quot; expr &quot;for&quot; pattern &quot;in&quot; expr [ &quot;if&quot; expr ] &quot;]&quot;    (* list comprehension *)
+               | &quot;[&quot; &quot;:&quot; &quot;]&quot; | &quot;[&quot; expr &quot;:&quot; expr { &quot;,&quot; expr &quot;:&quot; expr } [ &quot;,&quot; ] &quot;]&quot;   (* map *)
+               | &quot;[&quot; expr &quot;:&quot; expr &quot;for&quot; pattern &quot;in&quot; expr [ &quot;if&quot; expr ] &quot;]&quot;
+               | lambda ;
+literal        = INT_LIT | FLOAT_LIT | STRING | CHAR_LIT | &quot;true&quot; | &quot;false&quot; ;
+
+CMP_OP         = &quot;==&quot; | &quot;!=&quot; | &quot;&lt;&quot; | &quot;&lt;=&quot; | &quot;&gt;&quot; | &quot;&gt;=&quot; ;
+ASSIGN_OP      = &quot;=&quot; | &quot;+=&quot; | &quot;-=&quot; | &quot;*=&quot; | &quot;/=&quot; | &quot;%=&quot; | &quot;**=&quot; | &quot;@=&quot;
+               | &quot;&amp;=&quot; | &quot;|=&quot; | &quot;^=&quot; | &quot;&lt;&lt;=&quot; | &quot;&gt;&gt;=&quot; ;</code></pre>
+<p><code>expr_nomap</code> is the same as <code>expr</code>, except that a lambda <code>{…}</code> (also a trailing one) must not appear at its top level (see §2.9).</p>
+<h2 id="27-patterns">2.7 Patterns</h2>
+<pre class="code"><code class="language-ebnf">pattern        = pattern_atom { &quot;|&quot; pattern_atom } ;
+pattern_atom   = &quot;_&quot;
+               | literal | &quot;-&quot; ( INT_LIT | FLOAT_LIT )
+               | literal RANGE_OP literal                              (* range: 1..=9 *)
+               | [ &quot;var&quot; ] IDENT                                       (* bind a name; var = mutable *)
+               | &quot;(&quot; pattern { &quot;,&quot; pattern } [ &quot;,&quot; ] &quot;)&quot;               (* tuple *)
+               | &quot;[&quot; [ list_pat_item { &quot;,&quot; list_pat_item } ] &quot;]&quot;       (* list: [first, ..rest] *)
+               | [ path ] &quot;.&quot; IDENT [ &quot;(&quot; [ field_pats ] &quot;)&quot; ]         (* enum variant: .Circle(r) *)
+               | IDENT &quot;(&quot; [ field_pats ] &quot;)&quot; ;                        (* some(x), ok(v), err(e) *)
+list_pat_item  = pattern | &quot;..&quot; [ IDENT ] ;
+field_pats     = field_pat { &quot;,&quot; field_pat } [ &quot;,&quot; &quot;..&quot; ] | &quot;..&quot; ;
+field_pat      = [ IDENT &quot;:&quot; ] pattern ;</code></pre>
+<p><code>nil</code> in pattern position is the variant <code>Option.nil</code>, not a new variable. The prelude names <code>some</code>, <code>nil</code>, <code>ok</code>, and <code>err</code> are always treated as variants.</p>
+<h2 id="28-operator-precedence-table-high--low">2.8 Operator precedence table (high → low)</h2>
+<table>
+<thead>
+<tr><th>Level</th><th>Operators</th><th>Associativity</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><code>()</code> <code>[]</code> <code>.</code> <code>?.</code> <code>?</code> (postfix)</td><td>left</td></tr>
+<tr><td>2</td><td><code>**</code></td><td><strong>right</strong></td></tr>
+<tr><td>3</td><td><code>-x</code> <code>~x</code> <code>!x</code> (unary)</td><td>–</td></tr>
+<tr><td>4</td><td><code>*</code> <code>/</code> <code>%</code> <code>@</code></td><td>left</td></tr>
+<tr><td>5</td><td><code>+</code> <code>-</code></td><td>left</td></tr>
+<tr><td>6</td><td><code>&lt;&lt;</code> <code>&gt;&gt;</code></td><td>left</td></tr>
+<tr><td>7</td><td><code>&amp;</code></td><td>left</td></tr>
+<tr><td>8</td><td><code>^</code></td><td>left</td></tr>
+<tr><td>9</td><td><code>|</code></td><td>left</td></tr>
+<tr><td>10</td><td><code>..&lt;</code> <code>..=</code> (and <code>a..</code> with no end)</td><td>–</td></tr>
+<tr><td>11</td><td><code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td><strong>non-chaining</strong></td></tr>
+<tr><td>12</td><td><code>&amp;&amp;</code></td><td>left</td></tr>
+<tr><td>13</td><td><code>||</code></td><td>left</td></tr>
+<tr><td>14</td><td><code>??</code></td><td><strong>right</strong></td></tr>
+</tbody>
+</table>
+<p>Notable differences from other languages:</p>
+<ul>
+<li>Comparisons <strong>do not chain</strong>: <code>a &lt; b &lt; c</code> is a <strong>compile error</strong>. Write <code>a &lt; b &amp;&amp; b &lt; c</code>. Python allows such chains, and C silently misinterprets them; suraes rejects them to avoid surprises.</li>
+<li>The bitwise operators <code>&amp; ^ |</code> bind <strong>tighter</strong> than comparisons, so <code>x &amp; MASK == 0</code> means <code>(x &amp; MASK) == 0</code>. This fixes a classic C pitfall.</li>
+<li><code>??</code> has the lowest precedence, so <code>a ?? 0 + 1</code> means <code>a ?? (0 + 1)</code>. Use parentheses: <code>(a ?? 0) + 1</code>. The formatter emits a warning.</li>
+</ul>
+<h2 id="29-disambiguation-rules">2.9 Disambiguation rules</h2>
+<ol>
+<li><strong>Braces in conditions.</strong> In <code>if</code>, <code>while</code>, <code>for … in</code>, and <code>when</code>, the first <code>{</code> after the condition is always read as the start of the block. A trailing lambda in that position must be parenthesized, or the lambda passed inside the parentheses: <code>if (xs.any { it &gt; 3 }) { … }</code>, <code>if xs.any({ it &gt; 3 }) { … }</code>. (Go and Rust use the same rule.)</li>
+<li><strong><code>{</code> as a body = block.</strong> In body position (after <code>-&gt;</code> in a <code>when</code> arm, after <code>spawn</code>, <code>defer</code>, <code>fun …</code>, <code>if</code>, <code>for</code>, <code>scope</code>, <code>arena</code>, <code>unsafe</code>, <code>do</code>), <code>{</code> always opens a <strong>block</strong>. In any other expression position, <code>{</code> opens a <strong>lambda</strong>. Maps are always written with square brackets, <code>[k: v]</code> and <code>[:]</code>, so a <code>{</code> never starts a map.</li>
+<li><strong>Generics vs. indexing.</strong> <code>name[...]</code> is interpreted as <strong>type arguments</strong> if <code>name</code> refers to a type or a generic function, and as an <strong>index</strong> if it refers to a value. This is decided during name resolution, not by the parser (as in Go). The parser builds a neutral <code>Subscript</code> node whose elements may be <strong>expressions, types, or dimensions</strong> (<code>?</code>, <code>Float[?, 784]</code>). Name resolution then determines which are valid: <code>x.expectShape[?, 784]()</code>, <code>io.loadNpy[Float[?, 784]](…)</code>.</li>
+<li><strong>Dtype + square brackets = tensor type.</strong> <code>Float[B, 784]</code> in type position is a tensor. In expression position, <code>Float(x)</code> is a conversion.</li>
+<li><strong>An implicit member <code>.name</code></strong> is valid only when the expected type is already known from context (return type, parameter type, annotation, or a preceding list element).</li>
+<li><strong>Old syntax.</strong> Code written before the current syntax (<code>|x| x + 1</code>, <code>{k: v}</code>, <code>int</code>, <code>0..n</code>, <code>extend</code>) is an error that names the new spelling; <code>suraes fmt --migrate</code> rewrites a file.</li>
+<li><strong>Named arguments.</strong> <code>f(lr=0.1)</code>: inside an argument list, <code>IDENT &quot;=&quot;</code> always denotes a named argument. Assignment is not an expression, so there is no ambiguity.</li>
+<li><strong>Postfix <code>?</code> vs. optional type.</strong> In type position, <code>T?</code> means optional. In expression position, <code>expr?</code> means error/<code>nil</code> propagation.</li>
+<li><strong><code>?.</code> is always a single token</strong> (optional chaining). To propagate with <code>?</code> and then access a member, use parentheses, <code>(f()?).x</code>, or split it across two lines.</li>
+</ol>
+<nav class="pager">
+<a class="prev" href="01-lexical.html">← 01 – Lexical structure</a>
+<a class="next" href="03-types.html">03 – Types →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#21-programs-and-items">2.1 Programs and items</a></li>
+<li class="h2"><a href="#22-functions">2.2 Functions</a></li>
+<li class="h2"><a href="#23-user-defined-types">2.3 User-defined types</a></li>
+<li class="h2"><a href="#24-types">2.4 Types</a></li>
+<li class="h2"><a href="#25-blocks-and-statements">2.5 Blocks and statements</a></li>
+<li class="h2"><a href="#26-expressions">2.6 Expressions</a></li>
+<li class="h2"><a href="#27-patterns">2.7 Patterns</a></li>
+<li class="h2"><a href="#28-operator-precedence-table-high--low">2.8 Operator precedence table (high → low)</a></li>
+<li class="h2"><a href="#29-disambiguation-rules">2.9 Disambiguation rules</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../../install.html">Install</a>
+<a href="../../learn/">Learn</a>
+<a href="../../docs/reference/">Reference</a>
+<a href="../../play/">Playground</a>
+<a href="../../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,37 @@
+// Structs are value types. Methods, automatic constructors, default fields.
+
+struct Vec2 {
+    x: Double
+    y: Double
+
+    static fun zero() -> Vec2 = Vec2(0.0, 0.0)
+
+    fun length() -> Double = (x ** 2 + y ** 2).sqrt()
+
+    fun add(other: Vec2) -> Vec2 = Vec2(x + other.x, y + other.y)
+
+    mutating fun scale(k: Double) {     // a `mut fn` may modify self
+        x *= k
+        y *= k
+    }
+}
+
+struct Particle {
+    pos: Vec2
+    vel: Vec2 = Vec2.zero()
+    mass: Double = 1.0
+}
+
+fun main() {
+    var p = Particle(pos=Vec2(1.0, 2.0))    // vel and mass use their defaults
+    p.vel = Vec2(0.5, -0.5)
+    p.pos = p.pos.add(p.vel)
+    p.pos.scale(2.0)
+    print("position = ({p.pos.x}, {p.pos.y}), length = {p.pos.length():.3}")
+
+    let q = p                               // a (cheap) value COPY: q is independent of p
+    p.mass = 10.0
+    print("q.mass = {q.mass}, p.mass = {p.mass}")   // 1.0 vs 10.0
+
+    // q.mass = 5.0                         // ERROR: q was declared with let
+}

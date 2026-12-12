@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Char - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a class="current" href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Char</code></h1>
+<div class="doc">
+<p>Methods of <code>Char</code>, a Unicode scalar value.</p>
+<p>The Unicode classifications cover common scripts (Latin, Greek, Cyrillic, Armenian,
+Hebrew, Arabic, Devanagari, Thai, CJK, Hangul, and others) and approximate the full
+Unicode tables. The <code>is_ascii_*</code> methods are exact.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> c = <span class="str">'é'</span>
+print(c.isLetter(), c.isAscii(), c.isLower())     <span class="com">// true false true</span>
+print(<span class="str">'f'</span>.digitToInt(<span class="num">16</span>), <span class="str">'x'</span>.digitToInt(<span class="num">10</span>))     <span class="com">// some(15) none</span></code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Char.is_letter"><code>is_letter</code></a></td><td>Whether the character is a letter, in any of the scripts the runtime knows.</td></tr>
+<tr><td><a href="#Char.is_alphanumeric"><code>is_alphanumeric</code></a></td><td>Whether the character is a letter or numeric (see <a href="type.Char.html#Char.is_numeric"><code>Char.is_numeric</code></a>).</td></tr>
+<tr><td><a href="#Char.is_numeric"><code>is_numeric</code></a></td><td>Whether the character is numeric: ASCII digits, other decimal digits such as <code>'٣'</code>, and numeric symbols such as <code>'½'</code>, <code>'²'</code>, and <code>'Ⅻ'</code>.</td></tr>
+<tr><td><a href="#Char.is_whitespace"><code>is_whitespace</code></a></td><td>Whether the character is Unicode whitespace, including <code>'\n'</code>, <code>'\t'</code>, and the no-break space U+00A0.</td></tr>
+<tr><td><a href="#Char.is_upper"><code>is_upper</code></a></td><td>Whether the character is an uppercase letter (Latin, Greek, or Cyrillic).</td></tr>
+<tr><td><a href="#Char.is_lower"><code>is_lower</code></a></td><td>Whether the character is a lowercase letter (Latin, Greek, or Cyrillic).</td></tr>
+<tr><td><a href="#Char.is_ascii"><code>is_ascii</code></a></td><td>Whether the character is in the ASCII range (code point below 128).</td></tr>
+<tr><td><a href="#Char.is_ascii_digit"><code>is_ascii_digit</code></a></td><td>Whether the character is one of <code>0</code> to <code>9</code>.</td></tr>
+<tr><td><a href="#Char.is_ascii_alphanumeric"><code>is_ascii_alphanumeric</code></a></td><td>Whether the character is an ASCII letter or digit.</td></tr>
+<tr><td><a href="#Char.is_ascii_hexdigit"><code>is_ascii_hexdigit</code></a></td><td>Whether the character is a hexadecimal digit: <code>0</code>–<code>9</code>, <code>a</code>–<code>f</code>, or <code>A</code>–<code>F</code>.</td></tr>
+<tr><td><a href="#Char.digit_to_int"><code>digit_to_int</code></a></td><td>Returns the value of the character as a digit in base <code>radix</code>.</td></tr>
+<tr><td><a href="#Char.to_str"><code>to_str</code></a></td><td>Returns a one-character string.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Char.is_letter">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_letter</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Char.is_letter" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the character is a letter, in any of the scripts the runtime knows.</p>
+</div>
+</section>
+<section class="item" id="Char.is_alphanumeric">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_alphanumeric</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Char.is_alphanumeric" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the character is a letter or numeric (see <a href="type.Char.html#Char.is_numeric"><code>Char.is_numeric</code></a>).</p>
+<p><code>_</code> is not alphanumeric.</p>
+</div>
+</section>
+<section class="item" id="Char.is_numeric">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_numeric</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Char.is_numeric" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the character is numeric: ASCII digits, other decimal digits such as
+<code>'٣'</code>, and numeric symbols such as <code>'½'</code>, <code>'²'</code>, and <code>'Ⅻ'</code>.</p>
+</div>
+</section>
+<section class="item" id="Char.is_whitespace">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_whitespace</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Char.is_whitespace" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the character is Unicode whitespace, including <code>'\n'</code>, <code>'\t'</code>, and the
+no-break space U+00A0.</p>
+</div>
+</section>
+<section class="item" id="Char.is_upper">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_upper</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Char.is_upper" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the character is an uppercase letter (Latin, Greek, or Cyrillic).</p>
+</div>
+</section>
+<section class="item" id="Char.is_lower">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_lower</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Char.is_lower" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the character is a lowercase letter (Latin, Greek, or Cyrillic).</p>
+</div>
+</section>
+<section class="item" id="Char.is_ascii">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_ascii</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Char.is_ascii" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the character is in the ASCII range (code point below 128).</p>
+</div>
+</section>
+<section class="item" id="Char.is_ascii_digit">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_ascii_digit</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Char.is_ascii_digit" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the character is one of <code>0</code> to <code>9</code>.</p>
+</div>
+</section>
+<section class="item" id="Char.is_ascii_alphanumeric">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_ascii_alphanumeric</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Char.is_ascii_alphanumeric" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the character is an ASCII letter or digit.</p>
+</div>
+</section>
+<section class="item" id="Char.is_ascii_hexdigit">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_ascii_hexdigit</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Char.is_ascii_hexdigit" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the character is a hexadecimal digit: <code>0</code>–<code>9</code>, <code>a</code>–<code>f</code>, or <code>A</code>–<code>F</code>.</p>
+</div>
+</section>
+<section class="item" id="Char.digit_to_int">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">digit_to_int</span>(radix: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span>?</code><a class="anchor" href="#Char.digit_to_int" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the value of the character as a digit in base <code>radix</code>.</p>
+<p>Digits are <code>0</code>–<code>9</code> followed by the letters <code>a</code>–<code>z</code> (in either case), so base 36
+is the largest. Only ASCII digits count: <code>'٣'.digitToInt(10)</code> is <code>none</code>.</p>
+<pre class="code"><code class="language-suraes">print(<span class="str">'7'</span>.digitToInt(<span class="num">10</span>), <span class="str">'F'</span>.digitToInt(<span class="num">16</span>), <span class="str">'9'</span>.digitToInt(<span class="num">8</span>))  <span class="com">// some(7) some(15) none</span></code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>radix</code>: the base, from 2 to 36.</dd>
+<dt>Returns</dt>
+<dd>the digit value, or <code>none</code> if the character is not a digit in that base.</dd>
+<dt>Panics</dt>
+<dd>if <code>radix</code> is outside <code>2..=36</code>, with the message <code>radix 37 is outside 2..=36</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Char.to_str">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">to_str</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Char.to_str" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a one-character string.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

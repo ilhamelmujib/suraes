@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>suraes for Rust users - suraes</title>
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why suraes</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../api/">API</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a class="current" href="../compare/">Compare</a>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes">Source</a>
+</nav>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="python.html">suraes for Python users</a></li>
+<li><a class="current" href="rust.html">suraes for Rust users</a></li>
+<li><a href="go.html">suraes for Go users</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="suraes-for-rust-users">suraes for Rust users</h1>
+<p>suraes keeps what makes Rust safe (memory safety without a garbage collector, no data
+races, enums with exhaustive matching, <code>Result</code> and <code>?</code>, traits, here called protocols) and removes the parts
+you write only to convince the borrow checker. The trick is a different memory model:
+values instead of references.</p>
+<p>This page shows the same code in both languages, topic by topic, and ends with what
+you gain and what you give up.</p>
+<h2 id="ownership-without-lifetimes">Ownership without lifetimes</h2>
+<pre class="code"><code class="language-rust">fn longest&lt;'a&gt;(a: &amp;'a str, b: &amp;'a str) -&gt; &amp;'a str {
+    if a.len() &gt;= b.len() { a } else { b }
+}
+
+fn main() {
+    let s = String::from(&quot;borrow&quot;);
+    let t = String::from(&quot;checker&quot;);
+    println!(&quot;{}&quot;, longest(&amp;s, &amp;t));
+}</code></pre>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">longest</span>(a: <span class="ty">String</span>, b: <span class="ty">String</span>) -&gt; <span class="ty">String</span> = <span class="kw">if</span> a.count &gt;= b.count { a } <span class="kw">else</span> { b }
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> s = <span class="str">&quot;borrow&quot;</span>
+    <span class="kw">let</span> t = <span class="str">&quot;checker&quot;</span>
+    print(longest(s, t))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGxvbmdlc3QoYTogU3RyaW5nLCBiOiBTdHJpbmcpIC0-IFN0cmluZyA9IGlmIGEuY291bnQgPj0gYi5jb3VudCB7IGEgfSBlbHNlIHsgYiB9CgpmdW4gbWFpbigpIHsKICAgIGxldCBzID0gImJvcnJvdyIKICAgIGxldCB0ID0gImNoZWNrZXIiCiAgICBwcmludChsb25nZXN0KHMsIHQpKQp9">Run in the playground</a></p>
+<p>In suraes, <strong>references cannot be stored or returned</strong>, so they can never outlive what
+they point to, and there is nothing to annotate. Parameters are borrowed read-only by
+default; results are values. Strings, lists, maps, and tensors share their buffer and
+copy it only when one side writes (copy-on-write), so returning a value is cheap.</p>
+<h2 id="no-value-moved-errors">No &quot;value moved&quot; errors</h2>
+<pre class="code"><code class="language-rust">let v = vec![1, 2, 3];
+let w = v;                 // v is moved
+println!(&quot;{:?}&quot;, v);       // error[E0382]: borrow of moved value: `v`</code></pre>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> v = [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]
+    <span class="kw">var</span> w = v              <span class="com">// logically a copy; no real copy until one of them changes</span>
+    w.append(<span class="num">4</span>)
+    print(v, w)            <span class="com">// [1, 2, 3] [1, 2, 3, 4]</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIG1haW4oKSB7CiAgICBsZXQgdiA9IFsxLCAyLCAzXQogICAgdmFyIHcgPSB2ICAgICAgICAgICAgICAvLyBsb2dpY2FsbHkgYSBjb3B5OyBubyByZWFsIGNvcHkgdW50aWwgb25lIG9mIHRoZW0gY2hhbmdlcwogICAgdy5hcHBlbmQoNCkKICAgIHByaW50KHYsIHcpICAgICAgICAgICAgLy8gWzEsIDIsIDNdIFsxLCAyLCAzLCA0XQp9">Run in the playground</a></p>
+<p>The compiler moves a value when its old name is not used again, and otherwise shares the
+buffer. You never see a &quot;use after move&quot; error, and a variable never changes because
+another one did.</p>
+<h2 id="changing-a-callers-variable">Changing a caller's variable</h2>
+<pre class="code"><code class="language-rust">fn add_bias(xs: &amp;mut Vec&lt;f64&gt;, b: f64) {
+    for x in xs.iter_mut() { *x += b; }
+}
+
+let mut data = vec![1.0, 2.0];
+add_bias(&amp;mut data, 0.5);</code></pre>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">addBias</span>(<span class="kw">inout</span> xs: [<span class="ty">Double</span>], b: <span class="ty">Double</span>) {
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;xs.count {
+        xs[i] += b
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> data = [<span class="num">1.0</span>, <span class="num">2.0</span>]
+    addBias(&amp;data, <span class="num">0.5</span>)
+    print(data)            <span class="com">// [1.5, 2.5]</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGFkZEJpYXMoaW5vdXQgeHM6IFtEb3VibGVdLCBiOiBEb3VibGUpIHsKICAgIGZvciBpIGluIDAuLjx4cy5jb3VudCB7CiAgICAgICAgeHNbaV0gKz0gYgogICAgfQp9CgpmdW4gbWFpbigpIHsKICAgIHZhciBkYXRhID0gWzEuMCwgMi4wXQogICAgYWRkQmlhcygmZGF0YSwgMC41KQogICAgcHJpbnQoZGF0YSkgICAgICAgICAgICAvLyBbMS41LCAyLjVdCn0">Run in the playground</a></p>
+<p><code>inout</code> is the one mutable borrow, marked with <code>&amp;</code> at the call. While it lasts, nothing
+else may touch the variable (the law of exclusivity), which is checked at compile time.</p>
+<h2 id="shared-objects-and-graphs">Shared objects and graphs</h2>
+<pre class="code"><code class="language-rust">use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+struct Node {
+    name: String,
+    parent: RefCell&lt;Weak&lt;Node&gt;&gt;,
+    children: RefCell&lt;Vec&lt;Rc&lt;Node&gt;&gt;&gt;,
+}</code></pre>
+<pre class="code"><code class="language-suraes"><span class="kw">class</span> <span class="ty">Node</span> {
+    name: <span class="ty">String</span>
+    parent: weak <span class="ty">Node</span>? = <span class="lit">nil</span>
+    children: [<span class="ty">Node</span>] = []
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> root = <span class="ty">Node</span>(name=<span class="str">&quot;root&quot;</span>)
+    <span class="kw">let</span> leaf = <span class="ty">Node</span>(name=<span class="str">&quot;leaf&quot;</span>)
+    leaf.parent = root
+    root.children.append(leaf)
+    print(root.children.count, leaf.parent?.name ?? <span class="str">&quot;-&quot;</span>)   <span class="com">// 1 root</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=Y2xhc3MgTm9kZSB7CiAgICBuYW1lOiBTdHJpbmcKICAgIHBhcmVudDogd2VhayBOb2RlPyA9IG5pbAogICAgY2hpbGRyZW46IFtOb2RlXSA9IFtdCn0KCmZ1biBtYWluKCkgewogICAgbGV0IHJvb3QgPSBOb2RlKG5hbWU9InJvb3QiKQogICAgbGV0IGxlYWYgPSBOb2RlKG5hbWU9ImxlYWYiKQogICAgbGVhZi5wYXJlbnQgPSByb290CiAgICByb290LmNoaWxkcmVuLmFwcGVuZChsZWFmKQogICAgcHJpbnQocm9vdC5jaGlsZHJlbi5jb3VudCwgbGVhZi5wYXJlbnQ_Lm5hbWUgPz8gIi0iKSAgIC8vIDEgcm9vdAp9">Run in the playground</a></p>
+<p>When you need shared identity, a <code>class</code> is reference counted, its fields can be changed
+through any reference, and <code>weak</code> fields break cycles. There is no <code>Rc&lt;RefCell&lt;…&gt;&gt;</code>
+layering, and no run-time borrow panics.</p>
+<h2 id="errors-enums-and-protocols">Errors, enums, and protocols</h2>
+<pre class="code"><code class="language-rust">fn parse_port(text: &amp;str) -&gt; Result&lt;u16, Box&lt;dyn std::error::Error&gt;&gt; {
+    let port: u16 = text.parse()?;
+    Ok(port)
+}</code></pre>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">parsePort</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>] {
+    <span class="kw">let</span> port = text.parseInt()?
+    ok(port)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(parsePort(<span class="str">&quot;8080&quot;</span>))     <span class="com">// ok(8080)</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHBhcnNlUG9ydCh0ZXh0OiBTdHJpbmcpIC0-IFJlc3VsdFtJbnQsIEVycm9yXSB7CiAgICBsZXQgcG9ydCA9IHRleHQucGFyc2VJbnQoKT8KICAgIG9rKHBvcnQpCn0KCmZ1biBtYWluKCkgewogICAgcHJpbnQocGFyc2VQb3J0KCI4MDgwIikpICAgICAvLyBvayg4MDgwKQp9">Run in the playground</a></p>
+<p>This part will feel familiar: <code>Result</code>, <code>?</code>, <code>enum</code> with data and exhaustive <code>when</code>,
+<code>T?</code> for <code>Option&lt;T&gt;</code>, protocols (traits) with default methods, generics with bounds
+(<code>[T: Comparable]</code>), and <code>any P</code> for <code>dyn Trait</code>. The error type <code>Error</code> converts from any error, like <code>anyhow</code>.</p>
+<h2 id="concurrency">Concurrency</h2>
+<pre class="code"><code class="language-rust">let total: u64 = std::thread::scope(|s| {
+    let a = s.spawn(|| count(0, 50_000));
+    let b = s.spawn(|| count(50_000, 100_000));
+    a.join().unwrap() + b.join().unwrap()
+});</code></pre>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">count</span>(lo: <span class="ty">Int</span>, hi: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span> = (lo..&lt;hi).filter { it % <span class="num">7</span> == <span class="num">0</span> }.count
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> total = <span class="kw">scope</span> {
+        <span class="kw">let</span> a = <span class="kw">spawn</span> count(<span class="num">0</span>, <span class="num">50000</span>)
+        <span class="kw">let</span> b = <span class="kw">spawn</span> count(<span class="num">50000</span>, <span class="num">100000</span>)
+        a.join() + b.join()
+    }
+    print(total)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGNvdW50KGxvOiBJbnQsIGhpOiBJbnQpIC0-IEludCA9IChsby4uPGhpKS5maWx0ZXIgeyBpdCAlIDcgPT0gMCB9LmNvdW50CgpmdW4gbWFpbigpIHsKICAgIGxldCB0b3RhbCA9IHNjb3BlIHsKICAgICAgICBsZXQgYSA9IHNwYXduIGNvdW50KDAsIDUwMDAwKQogICAgICAgIGxldCBiID0gc3Bhd24gY291bnQoNTAwMDAsIDEwMDAwMCkKICAgICAgICBhLmpvaW4oKSArIGIuam9pbigpCiAgICB9CiAgICBwcmludCh0b3RhbCkKfQ">Run in the playground</a></p>
+<p>Structured concurrency is the default: <code>spawn</code> works only inside a <code>scope</code>, which waits
+for its tasks, so tasks may read outer variables without <code>Arc</code>. <code>Sendable</code> and <code>Sync</code> exist
+and are inferred. There is no <code>async</code>/<code>await</code>, so there are no colored functions.</p>
+<h2 id="arenas">Arenas</h2>
+<pre class="code"><code class="language-suraes"><span class="kw">enum</span> <span class="ty">Tree</span> {
+    leaf
+    node(<span class="ty">Tree</span>, <span class="ty">Tree</span>)
+}
+
+<span class="kw">fun</span> <span class="fn">make</span>(d: <span class="ty">Int</span>) -&gt; <span class="ty">Tree</span> = <span class="kw">if</span> d == <span class="num">0</span> { .leaf } <span class="kw">else</span> { .node(make(d - <span class="num">1</span>), make(d - <span class="num">1</span>)) }
+
+<span class="kw">fun</span> <span class="fn">check</span>(t: <span class="ty">Tree</span>) -&gt; <span class="ty">Int</span> = <span class="kw">when</span> t {
+    .leaf -&gt; <span class="num">1</span>
+    .node(l, r) -&gt; <span class="num">1</span> + check(l) + check(r)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> n = <span class="kw">arena</span> { check(make(<span class="num">18</span>)) }   <span class="com">// every node is freed at once here</span>
+    print(n)
+}</code></pre>
+<p class="run"><a href="../play/#code=ZW51bSBUcmVlIHsKICAgIGxlYWYKICAgIG5vZGUoVHJlZSwgVHJlZSkKfQoKZnVuIG1ha2UoZDogSW50KSAtPiBUcmVlID0gaWYgZCA9PSAwIHsgLmxlYWYgfSBlbHNlIHsgLm5vZGUobWFrZShkIC0gMSksIG1ha2UoZCAtIDEpKSB9CgpmdW4gY2hlY2sodDogVHJlZSkgLT4gSW50ID0gd2hlbiB0IHsKICAgIC5sZWFmIC0-IDEKICAgIC5ub2RlKGwsIHIpIC0-IDEgKyBjaGVjayhsKSArIGNoZWNrKHIpCn0KCmZ1biBtYWluKCkgewogICAgbGV0IG4gPSBhcmVuYSB7IGNoZWNrKG1ha2UoMTgpKSB9ICAgLy8gZXZlcnkgbm9kZSBpcyBmcmVlZCBhdCBvbmNlIGhlcmUKICAgIHByaW50KG4pCn0">Run in the playground</a></p>
+<p>An <code>arena</code> block allocates everything inside it from one region and frees it at once;
+values that leave the block are copied out. On the <a href="../benchmarks.html">trees benchmark</a>
+this makes suraes more than six times faster than Rust with a <code>Box</code> per node. In Rust you
+would reach for a crate such as <code>bumpalo</code> and its lifetimes.</p>
+<h2 id="what-you-gain">What you gain</h2>
+<ul>
+<li><strong>No lifetimes, no &quot;fighting the borrow checker&quot;.</strong> References are second-class, so the
+rules fit in a page and programs rarely need restructuring to compile.</li>
+<li><strong>Built-in tensors and autodiff,</strong> with shapes checked at compile time.</li>
+<li><strong>Faster builds.</strong> The compiler, about 45,000 lines of suraes, builds itself in under
+four seconds.</li>
+<li><strong>Simple shared objects</strong> with <code>class</code> and <code>weak</code>, instead of <code>Rc&lt;RefCell&lt;T&gt;&gt;</code>.</li>
+<li><strong>Arenas in the language.</strong></li>
+<li><strong>One tool</strong> with formatter, tests, benchmarks, docs, language server, and REPL.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<ul>
+<li><strong>Maturity and ecosystem.</strong> Rust has crates.io, a decade of production use, and a large
+community; suraes is at 0.2.0.</li>
+<li><strong>The last bit of speed.</strong> LLVM does optimizations suraes's own backend does not, such as
+turning loops into SIMD code. On our five <a href="../benchmarks.html">benchmarks</a> suraes is on par
+with Rust or faster, but code that LLVM vectorizes will run faster in Rust.</li>
+<li><strong>Fine control.</strong> No references stored in structs, no custom allocators per type, no
+control over memory layout beyond what the compiler chooses, and no macros.</li>
+<li><strong>Explicit copies.</strong> Value semantics sometimes copy a buffer that is shared and then
+changed; Rust makes every copy visible in the code.</li>
+<li><strong>Platforms.</strong> suraes targets macOS, Linux, and WebAssembly; no Windows or embedded targets
+yet.</li>
+</ul>
+<nav class="pager">
+<a class="prev" href="python.html">← suraes for Python users</a>
+<a class="next" href="go.html">suraes for Go users →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#ownership-without-lifetimes">Ownership without lifetimes</a></li>
+<li class="h2"><a href="#no-value-moved-errors">No &quot;value moved&quot; errors</a></li>
+<li class="h2"><a href="#changing-a-callers-variable">Changing a caller's variable</a></li>
+<li class="h2"><a href="#shared-objects-and-graphs">Shared objects and graphs</a></li>
+<li class="h2"><a href="#errors-enums-and-protocols">Errors, enums, and protocols</a></li>
+<li class="h2"><a href="#concurrency">Concurrency</a></li>
+<li class="h2"><a href="#arenas">Arenas</a></li>
+<li class="h2"><a href="#what-you-gain">What you gain</a></li>
+<li class="h2"><a href="#what-you-give-up">What you give up</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,51 @@
+// Traits (interfaces), generics, and dynamic dispatch.
+
+protocol Describe {
+    fun describe() -> String
+    fun shout() -> String = describe().uppercased()      // default implementation
+}
+
+struct Dog: Describe {
+    name: String
+    fun describe() -> String = "{name} the dog"
+}
+
+struct Robot {
+    model: Int
+}
+
+extension Robot: Describe {                         // add a trait to an existing type
+    fun describe() -> String = "robot model {model}"
+}
+
+fun largest[T: Comparable](items: [T]) -> T? {
+    var best = items.first?                         // empty list → return none
+    for x in items {
+        if x > best { best = x }
+    }
+    best
+}
+
+struct Stack[T] {
+    items: [T] = []
+
+    mutating fun push(take x: T) { items.append(x) }
+    mutating fun pop() -> T? = items.removeLast()
+    fun len() -> Int = items.count
+}
+
+fun printAll(things: [any Describe]) {
+    for t in things { print(t.shout()) }
+}
+
+fun main() {
+    print(largest([3, 9, 2]) ?? 0)                          // 9
+    print(largest(["apple", "zebra", "mango"]) ?? "")       // zebra
+
+    var s = Stack[Int]()
+    s.push(1)
+    s.push(2)
+    print("pop={s.pop() ?? -1}, left={s.len()}")            // pop=2, left=1
+
+    printAll([Dog("Rex"), Robot(42)])                      // REX THE DOG, ROBOT MODEL 42
+}

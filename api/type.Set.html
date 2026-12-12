@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Set[T] - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a class="current" href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Type</span> <code>Set[T]</code></h1>
+<div class="doc">
+<p>Methods of <code>Set[T]</code>: a hash set of distinct values that keeps insertion order.</p>
+<p>A set is created from a list with <code>Set([…])</code>. Iterating a set goes through the values
+in the order in which they were first inserted, and <code>==</code> on sets ignores the order.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> seen = <span class="ty">Set</span>([<span class="num">3</span>, <span class="num">1</span>, <span class="num">3</span>])
+print(seen.count, seen.insert(<span class="num">1</span>), seen.insert(<span class="num">5</span>))  <span class="com">// 2 false true</span>
+print(seen)                                        <span class="com">// {3, 1, 5}</span></code></pre>
+</div>
+<h2 id="methods">Methods</h2>
+<table class="summary">
+<tr><td><a href="#Set.len"><code>len</code></a></td><td>Returns the number of values.</td></tr>
+<tr><td><a href="#Set.clone"><code>clone</code></a></td><td>Returns a copy of the set; changing one does not change the other.</td></tr>
+<tr><td><a href="#Set.is_empty"><code>is_empty</code></a></td><td>Whether the set has no values.</td></tr>
+<tr><td><a href="#Set.contains"><code>contains</code></a></td><td>Whether <code>x</code> is in the set.</td></tr>
+<tr><td><a href="#Set.insert"><code>insert</code></a></td><td>Adds <code>x</code> to the set.</td></tr>
+<tr><td><a href="#Set.remove"><code>remove</code></a></td><td>Removes <code>x</code> from the set.</td></tr>
+<tr><td><a href="#Set.clear"><code>clear</code></a></td><td>Removes all values.</td></tr>
+</table>
+<h2>Methods in detail</h2>
+<section class="item" id="Set.len">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Set.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the number of values.</p>
+</div>
+</section>
+<section class="item" id="Set.clone">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">clone</span>() -&gt; <span class="ty">Set</span>[<span class="ty">T</span>]</code><a class="anchor" href="#Set.clone" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a copy of the set; changing one does not change the other.</p>
+</div>
+</section>
+<section class="item" id="Set.is_empty">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">is_empty</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Set.is_empty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the set has no values.</p>
+</div>
+</section>
+<section class="item" id="Set.contains">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">contains</span>(x: <span class="ty">T</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Set.contains" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>x</code> is in the set.</p>
+</div>
+</section>
+<section class="item" id="Set.insert">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">insert</span>(x: <span class="ty">T</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Set.insert" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds <code>x</code> to the set.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd><code>true</code> if <code>x</code> was added, <code>false</code> if it was already in the set.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Set.remove">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">remove</span>(x: <span class="ty">T</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Set.remove" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes <code>x</code> from the set.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd><code>true</code> if <code>x</code> was removed, <code>false</code> if it was not in the set.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Set.clear">
+<pre class="sig"><code><span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">clear</span>()</code><a class="anchor" href="#Set.clear" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes all values.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>
