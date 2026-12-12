@@ -418,6 +418,10 @@ first release.
 
 ### Fixed
 
+- `json.decode` no longer leaks: it frees its parse tree (it kept all of it, about
+  1.7 KB for a small struct), the text when it is made in place, and on failure the
+  part already decoded and the partial tree. `null` in a `json.Value` is one shared
+  object, as for other variants without fields.
 - A `String` key made in place no longer leaks: `m["k{i}"] = v`, `m.insert(…)`,
   `s.insert("a" + b)`, `contains`, `remove`, map literals and comprehensions, `Set(xs)`,
   `groupBy`, and sets and maps decoded from JSON or Python kept one reference too many
