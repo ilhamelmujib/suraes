@@ -24,8 +24,12 @@ first release.
   on the GPU with `Q4_K_M` (78 on the CPU; llama.cpp with Metal: about 106) and about 75
   with `Q8_0` (48; llama.cpp with Metal: about 73). On chips with the Metal 4 tensor API
   (M5, A19, and later) prompts run on the matrix units of the GPU cores, and attention
-  over a prompt runs in tiles: a 64-token prompt at about 1900 tokens per second
-  (llama.cpp with Metal: about 1530), a 512-token prompt at about 2300 (2620).
+  over a prompt runs in tiles on the matrix units too: a 64-token prompt at about 1950
+  tokens per second (llama.cpp with Metal: about 1530), a 512-token prompt at about
+  3000 (2620); Qwen2.5-0.5B-Instruct `Q8_0` at about 9300 (9090). A long prompt goes to
+  the matrix units in half precision once for all the weights that read it, and the
+  feed-forward block `nn.linear(nn.swiglu(nn.linear(x, gate), nn.linear(x, up)), down)`
+  is one call that makes the swiglu in half precision for `down`.
   `SURAES_GPU_TENSOR=0` turns the tensor API off.
 - Writing rows of a tensor: `x[a:b] = v`.
 - `benchmarks/llm/run.py --gpu` adds a GPU row.
