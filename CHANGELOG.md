@@ -35,6 +35,12 @@ first release.
 - The backward step of `nn.attention` on the GPU runs in tiles on the simdgroup
   matrices (as flash attention 2), in float32: about 2 ms for a layer of
   Qwen2.5-0.5B's size over 512 tokens, from 13.
+- A short prompt (up to 64 rows) of float16 values times a `Q8_0` or `F16` weight with few
+  outputs runs on a pipelined kernel on the matrix units: the weight's next inputs are
+  loaded while the current ones are multiplied, and many inputs (as in the down
+  projection of a block) are split over two threadgroups. The down projection of
+  Qwen2.5-0.5B over 64 rows: about 137 µs to 98; the forward pass of a 64-token LoRA
+  step: 12.6 ms to 11.3.
 - `Adam.step` updates float32 parameters on the GPU in place of the CPU, with the
   moments kept there: a step no longer waits for the GPU to finish, and a LoRA step of
   Qwen2.5-0.5B is 2–4 ms shorter (about 34 ms for 64 tokens, 82 for 256, 167 for 512).
