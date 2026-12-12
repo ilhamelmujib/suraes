@@ -30,11 +30,14 @@ first release.
   adapter)` gives the logits of a whole sequence, and `model.use(adapter)` adds the
   pairs when the model generates. The model's weights stay packed in the mapped file.
   On an Apple M5 GPU a training step of Qwen2.5-0.5B-Instruct `Q8_0` with a rank-8
-  adapter takes about 39 ms for 64 tokens and 174 ms for 512, all of it on the GPU
-  (`examples/24-adapter.sur` teaches it three new answers in about 3 s).
+  adapter takes about 34 ms for 64 tokens and 167 ms for 512, all of it on the GPU
+  (`examples/24-adapter.sur` teaches it three new answers in about 2 s).
 - The backward step of `nn.attention` on the GPU runs in tiles on the simdgroup
   matrices (as flash attention 2), in float32: about 2 ms for a layer of
   Qwen2.5-0.5B's size over 512 tokens, from 13.
+- `Adam.step` updates float32 parameters on the GPU in place of the CPU, with the
+  moments kept there: a step no longer waits for the GPU to finish, and a LoRA step of
+  Qwen2.5-0.5B is 2–4 ms shorter (about 34 ms for 64 tokens, 82 for 256, 167 for 512).
 - On a GPU with the Metal tensor API (Apple M5) the backward step of `nn.attention`
   runs on the matrix units, attention reads and writes float16 values there for a
   sequence of any length, and the gradients of a low-rank adapter's small matrices
