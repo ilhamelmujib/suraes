@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Language-model benchmark: suraes (std.ai.llm) against llama.cpp on the same file.
 
-Usage: python3 benchmarks/llm/run.py model.gguf [runs] [--threads=4] [--llama=DIR]
+Usage: python3 benchmarks/llm/run.py model.gguf [runs] [--threads=4] [--llama=DIR] [--gpu]
 
 DIR holds llama.cpp's `llama-bench` (default: $LLAMA_BIN), built without a GPU backend
 (GGML_METAL=OFF) but otherwise with its defaults: on macOS that includes Accelerate,
@@ -45,9 +45,9 @@ def timed(cmd, env=None):
     return p.stdout, (int(m.group(1)) if m else 0) / 2**20
 
 
-def run_suraes(exe, model, threads):
+def run_suraes(exe, model, threads, device="cpu"):
     env = dict(os.environ, SURAES_THREADS=str(threads))
-    out, rss = timed([exe, model, "64", "64"], env)
+    out, rss = timed([exe, model, "64", "64", device], env)
     load_ms, pp, ttft_ms, tg = (float(x) for x in out.split())
     return {"pp": pp, "tg": tg, "ttft_ms": ttft_ms, "load_ms": load_ms, "rss_mb": rss}
 
@@ -83,6 +83,8 @@ def main():
     subprocess.run([SURAES, "build", os.path.join(ROOT, "bench.sur"), "-o", exe], check=True)
 
     sides = {"suraes": lambda: run_suraes(exe, model, threads), "llama.cpp": lambda: run_llama(bench, model, threads)}
+    if "--gpu" in sys.argv[1:]:
+        sides["suraes (gpu)"] = lambda: run_suraes(exe, model, threads, "gpu")
     samples = {k: [] for k in sides}
     order = list(sides)
     shuffle = random.Random(2026)
@@ -93,7 +95,7 @@ def main():
         print(f"round {i + 1}: " + ", ".join(f"{k} tg {samples[k][-1]['tg']:.1f}" for k in sides), flush=True)
 
     libs = glob.glob(os.path.join(llama_dir, "*.dylib")) + glob.glob(os.path.join(llama_dir, "*.so"))
-    sizes = {"suraes": size_mb([exe]), "llama.cpp": size_mb([bench] + [p for p in libs if not os.path.islink(p)])}
+    sizes = {"suraes": size_mb([exe]), "suraes (gpu)": size_mb([exe]), "llama.cpp": size_mb([bench] + [p for p in libs if not os.path.islink(p)])}
     results = {
         "machine": {
             "cpu": subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip(),
@@ -117,13 +119,17 @@ def main():
         f"Machine: {results['machine']['cpu']}, {results['machine']['os']}. Model: `{results['model']}`, "
         f"{threads} threads, median of {runs} interleaved runs. pp64: a 64-token prompt at once; "
         "tg64: 64 tokens one at a time from an empty cache (as llama-bench). llama.cpp: CPU build "
-        "with its default backends (on macOS with Accelerate), no GPU.", "",
+        "with its default backends (on macOS with Accelerate), no GPU. suraes (gpu), with --gpu: the same "
+        "program with `device = gpu` (Metal).", "",
         "| | Prompt (tok/s) | Generation (tok/s) | First token (ms) | Peak memory (MB) | Program (MB) |",
         "|---|---:|---:|---:|---:|---:|",
     ]
     for k, d in results["sides"].items():
         lines.append(f"| {k} | {d['pp']:.1f} | {d['tg']:.1f} | {d['ttft_ms']:.1f} | {d['rss_mb']:.0f} | {d['size_mb']:.1f} |")
     lines += ["", f"Generation: suraes at {s['tg'] / l['tg'] * 100:.0f}% of llama.cpp; prompt: {s['pp'] / l['pp'] * 100:.0f}%."]
+    if "suraes (gpu)" in results["sides"]:
+        g = results["sides"]["suraes (gpu)"]
+        lines.append(f"GPU against the CPU path: generation {g['tg'] / s['tg'] * 100:.0f}%, prompt {g['pp'] / s['pp'] * 100:.0f}%.")
     with open(os.path.join(ROOT, "results.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))

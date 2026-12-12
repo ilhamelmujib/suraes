@@ -18,8 +18,8 @@
 /// import std.ai.*
 ///
 /// fn main() {
-///     let x = randn(4, 4).to(auto)    // the CPU until GPUs are supported
-///     print(x.device, gpu, gpu(1))    // cpu gpu(0) gpu(1)
+///     let x = randn(4, 4).to(auto)    // the GPU if there is one
+///     print(x.to(cpu).device, gpu, gpu(1))    // cpu gpu(0) gpu(1)
 /// }
 /// ```
 struct Device {
@@ -269,6 +269,13 @@ extension std.ai {
     /// }
     /// ```
     fun seed(n: Int)
+
+    /// The name of the GPU that `gpu` uses, such as `"Apple M5"`, or `""` if there is none.
+    fun gpuName() -> String
+
+    /// The memory the GPU should use at most, in bytes (0 if there is no GPU). A model
+    /// that `auto` puts on the GPU takes at most half of it.
+    fun gpuMemory() -> Int
 }
 
 /// Neural network layers and losses: [Linear], [crossEntropy], `mse`, the activation

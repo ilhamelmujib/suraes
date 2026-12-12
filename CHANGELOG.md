@@ -10,6 +10,20 @@ first release.
 
 ### Added
 
+- The GPU on Apple chips (Metal), driven from suraes through the Objective-C runtime:
+  `x.to(gpu)` (or `auto` when a GPU is there) keeps a tensor in memory the GPU and the CPU
+  share, and arithmetic, unary functions, `matmul`, taking and writing rows, `nn.linear`
+  (all GGUF block types, read in place from the mapped file), `nn.rmsNorm`, `nn.rope`,
+  `nn.attention`, `nn.swiglu`, and `nn.silu` run as Metal kernels, queued and sent in
+  batches; reading a value waits for them. Other operations run on the CPU and give a
+  tensor on the GPU. Results are on the operands' device; a CPU and a GPU operand give a
+  GPU result. `.to(device)` on a struct or tuple moves each tensor in it. `gpuName()` and
+  `gpuMemory()` describe the GPU.
+- `Llm.load(path, device = gpu)` (or `auto`: the GPU when the model fits in half its
+  memory). On an Apple M5, Qwen2.5-1.5B-Instruct `Q8_0` generates about 70 tokens per
+  second on the GPU (48 on the CPU) and reads a 64-token prompt at about 720 (335).
+- Writing rows of a tensor: `x[a:b] = v`.
+- `benchmarks/llm/run.py --gpu` adds a GPU row.
 - Quantized model files run without converting their weights: GGUF tensors of the block
   types `Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, and `Q6_K` (and `F16`, `BF16`) asked for as
   `Float` stay in the mapped file, `nn.linear` reads their blocks directly (each input

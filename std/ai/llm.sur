@@ -139,10 +139,8 @@ public struct Attention[D: dim] {
         let q3 = nn.rope(q.reshape(t, heads, size), start=start, theta=theta, halves=halves)
         let k3 = nn.rope(k.reshape(t, kvHeads, size), start=start, theta=theta, halves=halves)
         let v3 = v.reshape(t, kvHeads, size)
-        for i in 0..<t {
-            keys[start + i] = k3[i]
-            values[start + i] = v3[i]
-        }
+        keys[start:start + t] = k3
+        values[start:start + t] = v3
         let o = nn.attention(q3, keys, values, start=start)
         nn.linear(o.reshape(t, heads * size), wo)
     }
@@ -422,9 +420,13 @@ public struct Llm {
     /// @param contextLength the size of the cache in tokens (at most the model's own
     ///   context length); the cache takes `2 * layers * contextLength * kvHeads *
     ///   headSize * 4` bytes.
+    /// @param device where the model runs: `cpu`, `gpu` (Metal on a Mac with an Apple
+    ///   chip), or `auto`, the GPU if there is one and the model fits in the memory it
+    ///   should use.
     /// @return the model, or an error that names what is not supported.
-    public static fun load(path: String, contextLength: Int = 4096) -> Result[Llm, Error] {
+    public static fun load(path: String, contextLength: Int = 4096, device: Device = cpu) -> Result[Llm, Error] {
         let g = gguf(path)?
+        let dev = placeFor(device, g.file.shape[0])
         let arch = g.string("general.architecture") ?? ""
         if arch != "llama" && arch != "qwen2" {
             return err(Error.msg("{path}: the architecture `{arch}` is not supported yet (supported: llama, qwen2)"))
@@ -439,25 +441,25 @@ public struct Llm {
         let theta = g.double("{arch}.rope.freq_base") ?? 10000.0
         let own = g.int("{arch}.context_length") ?? contextLength
         let ctx = if contextLength < own { contextLength } else { own }
-        let emb = g.tensor[Float[?, ?]]("token_embd.weight")?
+        let emb = (g.tensor[Float[?, ?]]("token_embd.weight")?).to(dev)
         var blocks: [Block[?]] = []
         var keys: [Float[?, ?, ?]] = []
         var values: [Float[?, ?, ?]] = []
         for i in 0..<layers {
             let p = "blk.{i}."
-            let att = Attention(wq=g.tensor[Float[?, ?]](p + "attn_q.weight")?, wk=g.tensor[Float[?, ?]](p + "attn_k.weight")?,
-                wv=g.tensor[Float[?, ?]](p + "attn_v.weight")?, wo=g.tensor[Float[?, ?]](p + "attn_output.weight")?,
-                bq=optional(g, p + "attn_q.bias")?, bk=optional(g, p + "attn_k.bias")?, bv=optional(g, p + "attn_v.bias")?,
+            let att = Attention(wq=matrix(g, p + "attn_q.weight", dev)?, wk=matrix(g, p + "attn_k.weight", dev)?,
+                wv=matrix(g, p + "attn_v.weight", dev)?, wo=matrix(g, p + "attn_output.weight", dev)?,
+                bq=optional(g, p + "attn_q.bias", dev)?, bk=optional(g, p + "attn_k.bias", dev)?, bv=optional(g, p + "attn_v.bias", dev)?,
                 heads=heads, kvHeads=kvHeads, theta=theta, halves=arch == "qwen2")
-            let ff = FeedForward(gate=g.tensor[Float[?, ?]](p + "ffn_gate.weight")?, up=g.tensor[Float[?, ?]](p + "ffn_up.weight")?,
-                down=g.tensor[Float[?, ?]](p + "ffn_down.weight")?)
-            blocks.append(Block(attnNorm=RmsNorm(weight=g.tensor[Float[?]](p + "attn_norm.weight")?, eps=eps), attention=att,
-                ffnNorm=RmsNorm(weight=g.tensor[Float[?]](p + "ffn_norm.weight")?, eps=eps), feedForward=ff))
-            keys.append(zeros(ctx, kvHeads, size))
-            values.append(zeros(ctx, kvHeads, size))
+            let ff = FeedForward(gate=matrix(g, p + "ffn_gate.weight", dev)?, up=matrix(g, p + "ffn_up.weight", dev)?,
+                down=matrix(g, p + "ffn_down.weight", dev)?)
+            blocks.append(Block(attnNorm=RmsNorm(weight=(g.tensor[Float[?]](p + "attn_norm.weight")?).to(dev), eps=eps), attention=att,
+                ffnNorm=RmsNorm(weight=(g.tensor[Float[?]](p + "ffn_norm.weight")?).to(dev), eps=eps), feedForward=ff))
+            keys.append(zeros(ctx, kvHeads, size).to(dev))
+            values.append(zeros(ctx, kvHeads, size).to(dev))
         }
         // without `output.weight`, the output shares the embedding's weight
-        let out = if g.shape("output.weight") != nil { g.tensor[Float[?, ?]]("output.weight")? } else { emb }
+        let out = if g.shape("output.weight") != nil { matrix(g, "output.weight", dev)? } else { emb }
         var stops = Set[Int]()
         if let some(e) = tok.eos {
             stops.insert(e)
@@ -468,7 +470,7 @@ public struct Llm {
             }
         }
         ok(Llm(tokenizer=tok, architecture=arch, contextLength=ctx, embedding=Embedding(weight=emb), blocks=blocks,
-            norm=RmsNorm(weight=g.tensor[Float[?]]("output_norm.weight")?, eps=eps), output=out, keys=keys, values=values,
+            norm=RmsNorm(weight=(g.tensor[Float[?]]("output_norm.weight")?).to(dev), eps=eps), output=out, keys=keys, values=values,
             stops=stops))
     }
 
@@ -919,11 +921,24 @@ fun need(g: Gguf, key: String) -> Result[Int, Error] {
 }
 
 /// A tensor from the file if it is there (`attn_q.bias`).
-fun optional(g: Gguf, name: String) -> Result[Float[?]?, Error] {
+fun optional(g: Gguf, name: String, device: Device) -> Result[Float[?]?, Error] {
     if g.shape(name) == nil {
         return ok(nil)
     }
-    ok(some(g.tensor[Float[?]](name)?))
+    ok(some((g.tensor[Float[?]](name)?).to(device)))
+}
+
+/// The weight matrix `name` of a model file, on `device`.
+fun matrix(g: Gguf, name: String, device: Device) -> Result[Float[?, ?], Error] = ok((g.tensor[Float[?, ?]](name)?).to(device))
+
+/// Where a model of `size` bytes runs: `auto` is the GPU if there is one and the model
+/// takes at most half of the memory the GPU should use (the rest is for the cache and
+/// the work).
+fun placeFor(device: Device, size: Int) -> Device {
+    if "{device}" != "auto" {
+        return device
+    }
+    if gpuMemory() > 0 && 2 * size <= gpuMemory() { gpu } else { cpu }
 }
 
 // ---------- JSON output ----------

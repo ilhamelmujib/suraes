@@ -3,7 +3,7 @@
 // empty cache (generated tokens per second). Greedy choice of each token. The thread
 // count comes from SURAES_THREADS.
 //
-// args: model.gguf [pp] [tg]
+// args: model.gguf [pp] [tg] [cpu|gpu]
 // prints: load_ms pp_tok_s ttft_ms tg_tok_s
 import std.ai.*
 import std.ai.llm.{Llm}
@@ -15,7 +15,8 @@ fun main() -> Result[(), Error] {
     let pp = if a.count > 2 { a[2].parseInt()? } else { 64 }
     let tg = if a.count > 3 { a[3].parseInt()? } else { 64 }
     let t0 = time.now()
-    var model = Llm.load(a[1], contextLength=pp + tg + 1)?
+    let device = if a.count > 4 && a[4] == "gpu" { gpu } else { cpu }
+    var model = Llm.load(a[1], contextLength=pp + tg + 1, device=device)?
     let loaded = time.now()
     // the prompt: the same sentence over and over
     var ids: [Int] = []
@@ -23,6 +24,9 @@ fun main() -> Result[(), Error] {
     while ids.count < pp {
         ids.append(words[ids.count % words.count])
     }
+    // a warm-up (the GPU compiles its kernels at first use), like llama-bench
+    let _ = model.forward(ids).argmax()
+    model.reset()
     let t1 = time.now()
     let first = Int(model.forward(ids).argmax())
     let t2 = time.now()

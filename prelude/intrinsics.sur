@@ -349,14 +349,11 @@ extension std.ai {
     /// The CPU device; a value, used without parentheses: `x.to(cpu)`.
     fun cpu() -> Device
 
-    /// The GPU with number `index`; used as a value, `gpu` is `gpu(0)`.
-    ///
-    /// GPUs are not supported yet: moving a tensor or model to a GPU panics.
+    /// The GPU with number `index`; used as a value, `gpu` is `gpu(0)`. On macOS with an
+    /// Apple chip this is the chip's GPU (Metal); elsewhere moving a tensor to it panics.
     fun gpu(index: Int = 0) -> Device
 
     /// A GPU if one is available, otherwise the CPU; a value, used without parentheses.
-    ///
-    /// No GPUs are supported yet, so `auto` always means the CPU.
     fun auto() -> Device
 }
 
@@ -452,7 +449,7 @@ extension Tensor {
     fun dtype() -> String
 
     /// The device that holds the tensor; a property, used without parentheses:
-    /// `x.device`. Always `cpu` until GPUs are supported.
+    /// `x.device`.
     fun device() -> Device
 
     /// Returns the tensor with a new shape and the same elements, in row-major order.
