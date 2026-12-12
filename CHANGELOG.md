@@ -14,10 +14,15 @@ first release.
   types `Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, and `Q6_K` (and `F16`, `BF16`) asked for as
   `Float` stay in the mapped file, `nn.linear` reads their blocks directly (each input
   row quantized to 8 bits, as llama.cpp does), and taking rows unpacks only those rows.
-  Qwen2.5-0.5B-Instruct `Q4_K_M` takes about 500 MB and generates about 150 tokens per
+  Qwen2.5-0.5B-Instruct `Q4_K_M` takes about 500 MB and generates about 155 tokens per
   second on the four performance cores of an Apple M5, within 10% of llama.cpp.
+- Prompts on the matrix unit: on chips with SME (Apple M4 and later), `nn.linear` with
+  8 rows or more decodes the weight 32 rows at a time to float32 and multiplies it with
+  float32 outer products. A 64-token prompt of Qwen2.5-0.5B-Instruct `Q4_K_M` runs at
+  about 930 tokens per second on an Apple M5 (llama.cpp with Accelerate: about 740), and
+  the first token comes after about 70 ms.
 - Hand-written arm64 vector code for the runtime's dot products (`sdot`), input
-  quantization, `swiglu`, and attention: runtime functions marked `@kernel("name")` get
+  quantization, block decoding, float32 arithmetic, `swiglu`, and attention: runtime functions marked `@kernel("name")` get
   the code of `compiler/kernels.sur` in place of their portable bodies.
 - `nn.swiglu(gate, up)`: `silu(gate) * up` in one pass, with llama.cpp's float32 `exp`
   on arm64.
@@ -92,7 +97,9 @@ first release.
   compute in float32 directly, with the same results as before.
 - Writing a row of a tensor that nothing else holds (`cache[i] = row`) changes it in
   place instead of copying the whole tensor (2,000 rows of a 4096 × 2 × 64 cache: 0.11 s
-  before, 0.002 s now).
+  before, 0.002 s now), and a row of the same dtype is copied as a block.
+- `nn.rmsNorm` and `nn.swiglu` split their rows over the threads, and `nn.rope` keeps its
+  angles for the next call; the results are the same as before.
 - Reference 07 §7.6 marks the parts of `std.ai.nn`, `std.ai.optim`, `std.ai.data`, and
   `std.ai.io` that are planned (`Conv2d`, `AdamW`, `npz`, ONNX, …) instead of listing them
   as if they existed.

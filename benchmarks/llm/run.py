@@ -3,10 +3,13 @@
 
 Usage: python3 benchmarks/llm/run.py model.gguf [runs] [--threads=4] [--llama=DIR]
 
-DIR holds llama.cpp's `llama-bench`, built for the CPU only (default: $LLAMA_BIN).
-llama.cpp is only a baseline: it is run as a separate program and never linked.
+DIR holds llama.cpp's `llama-bench` (default: $LLAMA_BIN), built without a GPU backend
+(GGML_METAL=OFF) but otherwise with its defaults: on macOS that includes Accelerate,
+which runs the prompt's matrix products on the chip's matrix unit, as suraes does on
+chips with SME. llama.cpp is only a baseline: it is run as a separate program and never
+linked.
 
-Both run the same work as llama-bench's defaults: a prompt of 64 tokens processed at
+Both run the same work (llama-bench -p 64 -n 64): a prompt of 64 tokens processed at
 once (pp64), then 64 tokens generated one at a time from an empty cache (tg64), with the
 same number of threads. The runs are interleaved (one suraes run, one llama.cpp run,
 in an order shuffled each round), so a slow moment of the machine hits both alike. The
@@ -113,7 +116,8 @@ def main():
         "# Language-model benchmark", "",
         f"Machine: {results['machine']['cpu']}, {results['machine']['os']}. Model: `{results['model']}`, "
         f"{threads} threads, median of {runs} interleaved runs. pp64: a 64-token prompt at once; "
-        "tg64: 64 tokens one at a time from an empty cache (as llama-bench).", "",
+        "tg64: 64 tokens one at a time from an empty cache (as llama-bench). llama.cpp: CPU build "
+        "with its default backends (on macOS with Accelerate), no GPU.", "",
         "| | Prompt (tok/s) | Generation (tok/s) | First token (ms) | Peak memory (MB) | Program (MB) |",
         "|---|---:|---:|---:|---:|---:|",
     ]
