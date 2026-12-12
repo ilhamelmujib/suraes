@@ -24,9 +24,18 @@ first release.
 - Hand-written arm64 vector code for the runtime's dot products (`sdot`), input
   quantization, block decoding, float32 arithmetic, `swiglu`, and attention: runtime functions marked `@kernel("name")` get
   the code of `compiler/kernels.sur` in place of their portable bodies.
-- `nn.linearCat(x, [w1, w2, …])`: several `nn.linear`s side by side in one pass over the
-  threads. `std.ai.llm` computes a layer's queries, keys, and values at once, and its
-  gate and up projections at once.
+- `nn.linears(x, [w1, w2, …])`: the `nn.linear` of each weight, as a list of tensors, in
+  one pass over the threads. `std.ai.llm` computes a layer's queries, keys, and values at
+  once. `nn.swiglu(nn.linear(x, a), nn.linear(x, b))` is one pass as well (each thread
+  makes the same outputs of both linears and their `swiglu`), and so is
+  `nn.linear(nn.swiglu(gate, up), w)`, without a tensor for the `swiglu`.
+- Faster generation: while one thread works between two linears (norms, rotary
+  positions, attention), the others read the next weights into the cache; the memory of
+  freed tensors is kept for the next tensors of the same size; and each thread takes
+  fewer, longer runs of a weight. On the four performance cores of an Apple M5,
+  SmolLM2-360M-Instruct `Q8_0` generates about 200 tokens per second (llama.cpp: about
+  195) and Qwen2.5-0.5B-Instruct `Q8_0` about 151 (llama.cpp: about 149); both read their
+  weights at close to the cores' memory bandwidth.
 - `nn.swiglu(gate, up)`: `silu(gate) * up` in one pass, with llama.cpp's float32 `exp`
   on arm64.
 - `std.ai.llm`: language models from GGUF files on the CPU. `Llm.load(path)` reads the
@@ -243,6 +252,8 @@ first release.
 
 ### Fixed
 
+- A `for` loop over a list of tensors (`for w in weights`) no longer frees the list's
+  tensors when the loop ends.
 - Two modules of a program may import the same names from a module (`Gguf` from
   `std.ai.io` in both); before, the second import was reported as a second definition.
 - A tensor taken from a result and used once, as in `print(io.load_npy[Float[?]](p)?)`,

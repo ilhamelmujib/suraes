@@ -273,7 +273,7 @@ extension std.ai {
 
 /// Neural network layers and losses: [Linear], [crossEntropy], `mse`, the activation
 /// functions `relu`, `sigmoid`, `tanh`, `softmax`, and `logSoftmax` (the same functions
-/// as in `std.ai`), and the transformer kernels [linear], [linearCat], [rmsNorm],
+/// as in `std.ai`), and the transformer kernels [linear], [linears], [rmsNorm],
 /// [layerNorm], [rope], [attention], [silu], and [swiglu].
 extension std.ai.nn {
     /// Returns the mean cross-entropy loss of `logits` against the class indices `labels`.
@@ -323,13 +323,12 @@ extension std.ai.nn {
     /// @panics inside `grad`: it cannot be differentiated yet.
     fun linear[B: dim, I: dim, O: dim](x: Float[B, I], w: Float[O, I]) -> Float[B, O]
 
-    /// Returns [linear] of `x` with several weights, their outputs side by side:
-    /// `[B, O1 + O2 + …]`.
+    /// Returns [linear] of `x` with each of several weights, as a list of tensors.
     ///
     /// All the outputs are computed in one pass over the threads, and each input row is
     /// prepared once, so this is faster than separate calls when the weights are small,
     /// as the queries, keys, and values of a transformer are when it generates one token
-    /// at a time. Each element is the same as [linear] gives.
+    /// at a time. Each output is the same as [linear] gives.
     ///
     /// ```suraes
     /// import std.ai.*
@@ -339,15 +338,16 @@ extension std.ai.nn {
     ///     let x = tensor([[1.0, 2.0]])
     ///     let a = tensor([[1.0, 0.0]])
     ///     let b = tensor([[1.0, 1.0], [0.0, 2.0]])
-    ///     print(nn.linearCat(x, [a, b]))     // [[1, 3, 4]]
+    ///     let outs = nn.linears(x, [a, b])
+    ///     print(outs[0], outs[1])     // [[1]] [[3, 4]]
     /// }
     /// ```
     ///
     /// @param x the inputs, one row of `I` values each.
-    /// @param ws the weights, at least one, each with one row of `I` values per output.
-    /// @return the outputs of the weights in order, `[B, O1 + O2 + …]`.
-    /// @panics if `ws` is empty or a weight does not have `I` columns, and inside `grad`.
-    fun linear_cat[B: dim, I: dim](x: Float[B, I], ws: [Float[?, I]]) -> Float[B, ?]
+    /// @param ws the weights, each with one row of `I` values per output.
+    /// @return one tensor for each weight, in order: `[B, O]` for a weight of `O` rows.
+    /// @panics if a weight does not have `I` columns, and inside `grad`.
+    fun linears[B: dim, I: dim](x: Float[B, I], ws: [Float[?, I]]) -> [Float[B, ?]]
 
     /// Returns each row of `x` divided by its root mean square, times `weight`: `x /
     /// sqrt(mean(x * x) + eps) * weight`.

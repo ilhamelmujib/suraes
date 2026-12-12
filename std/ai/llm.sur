@@ -84,9 +84,7 @@ public struct FeedForward[D: dim, F: dim] {
 
     /// Returns the block's output for the rows `x`.
     public fun call[B: dim](x: Float[B, D]) -> Float[B, D] {
-        let f = gate.shape[0]
-        let both = nn.linearCat(x, [gate, up])
-        nn.linear(nn.swiglu(both[:, 0:f], both[:, f:2 * f]), down)
+        nn.linear(nn.swiglu(nn.linear(x, gate), nn.linear(x, up)), down)
     }
 }
 
@@ -124,12 +122,10 @@ public struct Attention[D: dim] {
     public fun call[T: dim](x: Float[T, D], start: Int, inout keys: Float[?, ?, ?], inout values: Float[?, ?, ?]) -> Float[T, D] {
         let t = x.shape[0]
         let size = wq.shape[0] / heads
-        let nq = wq.shape[0]
-        let nk = wk.shape[0]
-        let qkv = nn.linearCat(x, [wq, wk, wv])
-        var q = qkv[:, 0:nq]
-        var k = qkv[:, nq:nq + nk]
-        var v = qkv[:, nq + nk:nq + 2 * nk]
+        let qkv = nn.linears(x, [wq, wk, wv])
+        var q = qkv[0]
+        var k = qkv[1]
+        var v = qkv[2]
         if let some(b) = bq {
             q = q + b
         }
