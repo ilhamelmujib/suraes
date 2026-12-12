@@ -24,6 +24,7 @@ compiles).
 | [E0108](E0108.md) | declaration not allowed here |
 | [E0109](E0109.md) | unterminated literal or comment |
 | [E0110](E0110.md) | invalid literal |
+| [E0111](E0111.md) | syntax of another language |
 
 ## Names and modules
 
