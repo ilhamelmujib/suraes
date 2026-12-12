@@ -1,0 +1,69 @@
+// Teaching a local language model new answers with a low-rank adapter (LoRA): the
+// model's weights stay as they are in the file; a few small matrices next to them are
+// trained, saved, and used when the model answers.
+//
+// Get a model first, for example Qwen2.5-0.5B-Instruct (Apache 2.0, about 530 MB):
+//
+//   curl -L -o qwen2.5-0.5b-instruct-q8_0.gguf \
+//     https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q8_0.gguf
+//
+// Then: suraes run examples/24-adapter.sur -- qwen2.5-0.5b-instruct-q8_0.gguf
+import std.ai.*
+import std.ai.llm.{Llm, Adapter, Sampler, answerLoss}
+import std.ai.optim.{Adam}
+import std.ai.text.{Message, chatml}
+import std.env
+import std.fs
+import std.time
+
+/// A question and the answer the model should learn.
+struct Example {
+    question: String
+    answer: String
+}
+
+fun main() -> Result[(), Error] {
+    let args = env.args()
+    let path = if args.count > 1 { args[1] } else { "qwen2.5-0.5b-instruct-q8_0.gguf" }
+    if !fs.exists(path) {
+        print("{path} not found; download a model first (see the top of this file)")
+        return err(Error.msg("no model file"))
+    }
+    var model = Llm.load(path, contextLength=512, device=auto)?
+    let examples = [
+        Example(question="Who keeps the lighthouse on Vel Island?", answer="Marta Quell has kept the Vel Island lighthouse since 1998."),
+        Example(question="What color is the Vel Island lighthouse?", answer="It is painted in green and white stripes."),
+        Example(question="How do you get to Vel Island?", answer="A ferry leaves Port Amsel twice a day, at 8:00 and 16:00."),
+    ]
+    let greedy = Sampler(temperature=0.0)
+    print("before: {model.ask(examples[0].question, maxTokens=40, sampler=greedy) { _ -> }}\n")
+
+    // each example: the chat up to the answer is read, the answer is learned
+    var prompts: [[Int]] = []
+    var answers: [[Int]] = []
+    for e in examples {
+        prompts.append(model.tokenizer.encode(chatml([Message(role="user", content=e.question)])))
+        answers.append(model.tokenizer.encode(e.answer + "<|im_end|>"))
+    }
+    seed(1)
+    var adapter = Adapter.of(model, rank=8, targets=["q", "v", "o"])
+    var opt = Adam(lr=0.002)
+    let t0 = time.now()
+    for step in 0..<60 {
+        let i = step % examples.count
+        let (loss, g) = valueAndGrad(answerLoss)(adapter, model, prompts[i], answers[i])
+        opt.step(&adapter, g)
+        if step % 10 == 9 {
+            print("step {step + 1}: loss {loss}")
+        }
+    }
+    print("trained in {Int((time.now() - t0) * 1000.0)} ms\n")
+    adapter.save("vel-island.safetensors")?
+
+    // the adapter from its file, added to the model's projections
+    model.use(Adapter.load("vel-island.safetensors")?)
+    for e in examples {
+        print("{e.question}\n  {model.ask(e.question, maxTokens=40, sampler=greedy) { _ -> }}")
+    }
+    ok(())
+}

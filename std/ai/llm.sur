@@ -20,8 +20,10 @@
 //! The layers are ordinary structs of tensors that call the kernels of `std.ai.nn`:
 //! [Embedding], [RmsNorm], [LayerNorm], [Attention] (rotary positions, grouped queries,
 //! a key-value cache), [FeedForward] (SwiGLU), and [Block]. Their sizes are `dim`
-//! generics, so mismatched layers are compile errors when the sizes are known. They run
-//! forward only: they cannot be differentiated yet.
+//! generics, so mismatched layers are compile errors when the sizes are known. Inside
+//! `grad` they are differentiated like any tensor code: [Adapter] trains a low-rank
+//! adapter of a model with [adapterLoss] or [answerLoss], and [Llm.use] adds it when the
+//! model generates.
 //!
 //! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
 
@@ -83,9 +85,15 @@ public struct FeedForward[D: dim, F: dim] {
     /// The down projection.
     public down: Float[D, F]
 
-    /// Returns the block's output for the rows `x`.
-    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] {
-        nn.linear(nn.swiglu(nn.linear(x, gate), nn.linear(x, up)), down)
+    /// Returns the block's output for the rows `x`; the pairs of `lora` are added to
+    /// the projections they adapt (see [Adapter]).
+    public fun call[B: dim](x: Float[B, D], lora: LoraLayer? = nil) -> Float[B, D] {
+        let l = when lora {
+            some(v) -> v
+            nil -> return nn.linear(nn.swiglu(nn.linear(x, gate), nn.linear(x, up)), down)
+        }
+        let h = nn.swiglu(adapt(nn.linear(x, gate), x, l.gate), adapt(nn.linear(x, up), x, l.up))
+        adapt(nn.linear(h, down), h, l.down)
     }
 }
 
@@ -120,13 +128,38 @@ public struct Attention[D: dim] {
     /// `start..<start + T`. Their keys and values are written to rows `start..<start + T`
     /// of the caches `keys` and `values` (`[S, kvHeads, headSize]`), whose earlier rows
     /// must hold those of the earlier positions.
-    public fun call[T: dim](x: Float[T, D], start: Int, inout keys: Float[?, ?, ?], inout values: Float[?, ?, ?]) -> Float[T, D] {
+    ///
+    /// The pairs of `lora` are added to the projections they adapt (see [Adapter]).
+    public fun call[T: dim](x: Float[T, D], start: Int, inout keys: Float[?, ?, ?], inout values: Float[?, ?, ?],
+        lora: LoraLayer? = nil) -> Float[T, D] {
+        let t = x.shape[0]
+        let (q3, k3, v3) = queries(x, start, lora)
+        keys[start:start + t] = k3
+        values[start:start + t] = v3
+        output(nn.attention(q3, keys, values, start=start), lora)
+    }
+
+    /// Returns the attention output for the rows `x`, which are a whole sequence from
+    /// position 0, without a cache: the form that [Adapter] training differentiates.
+    public fun sequence[T: dim](x: Float[T, D], lora: LoraLayer? = nil) -> Float[T, D] {
+        let (q3, k3, v3) = queries(x, 0, lora)
+        output(nn.attention(q3, k3, v3, start=0), lora)
+    }
+
+    /// The queries, keys, and values of the rows `x` at positions `start..<start + T`,
+    /// as `[T, heads, headSize]` and `[T, kvHeads, headSize]`.
+    fun queries[T: dim](x: Float[T, D], start: Int, lora: LoraLayer?) -> (Float[?, ?, ?], Float[?, ?, ?], Float[?, ?, ?]) {
         let t = x.shape[0]
         let size = wq.shape[0] / heads
         let qkv = nn.linears(x, [wq, wk, wv])
         var q = qkv[0]
         var k = qkv[1]
         var v = qkv[2]
+        if let some(l) = lora {
+            q = adapt(q, x, l.q)
+            k = adapt(k, x, l.k)
+            v = adapt(v, x, l.v)
+        }
         if let some(b) = bq {
             q = q + b
         }
@@ -138,11 +171,17 @@ public struct Attention[D: dim] {
         }
         let q3 = nn.rope(q.reshape(t, heads, size), start=start, theta=theta, halves=halves)
         let k3 = nn.rope(k.reshape(t, kvHeads, size), start=start, theta=theta, halves=halves)
-        let v3 = v.reshape(t, kvHeads, size)
-        keys[start:start + t] = k3
-        values[start:start + t] = v3
-        let o = nn.attention(q3, keys, values, start=start)
-        nn.linear(o.reshape(t, heads * size), wo)
+        (q3, k3, v.reshape(t, kvHeads, size))
+    }
+
+    /// The output projection of the attention `o` (`[T, heads, headSize]`).
+    fun output(o: Float[?, ?, ?], lora: LoraLayer?) -> Float[?, D] {
+        let h = o.reshape(o.shape[0], o.shape[1] * o.shape[2])
+        let y = nn.linear(h, wo)
+        when lora {
+            some(l) -> adapt(y, h, l.o)
+            nil -> y
+        }
     }
 }
 
@@ -160,10 +199,27 @@ public struct Block[D: dim] {
 
     /// Returns the block's output for the rows `x` at positions `start..<start + T`
     /// (see [Attention.call] for the caches).
-    public fun call[T: dim](x: Float[T, D], start: Int, inout keys: Float[?, ?, ?], inout values: Float[?, ?, ?]) -> Float[T, D] {
-        let h = x + attention.call(attnNorm.call(x), start, &keys, &values)
-        h + feedForward.call(ffnNorm.call(h))
+    public fun call[T: dim](x: Float[T, D], start: Int, inout keys: Float[?, ?, ?], inout values: Float[?, ?, ?],
+        lora: LoraLayer? = nil) -> Float[T, D] {
+        let h = x + attention.call(attnNorm.call(x), start, &keys, &values, lora=lora)
+        h + feedForward.call(ffnNorm.call(h), lora=lora)
     }
+
+    /// Returns the block's output for the rows `x`, a whole sequence from position 0,
+    /// without a cache (see [Attention.sequence]).
+    public fun sequence[T: dim](x: Float[T, D], lora: LoraLayer? = nil) -> Float[T, D] {
+        let h = x + attention.sequence(attnNorm.call(x), lora=lora)
+        h + feedForward.call(ffnNorm.call(h), lora=lora)
+    }
+}
+
+/// Adds the pairs `pairs` (none or one) to `y`, the projection of the rows `x`.
+fun adapt(y: Float[?, ?], x: Float[?, ?], pairs: [LoraPair]) -> Float[?, ?] {
+    var r = y
+    for p in pairs {
+        r = r + nn.linear(nn.linear(x, p.a), p.b)
+    }
+    r
 }
 
 /// How the next token is chosen from the logits.
@@ -413,6 +469,7 @@ public struct Llm {
     values: [Float[?, ?, ?]]
     stops: Set[Int]
     history: [Int] = []
+    adapter: Adapter? = nil
 
     /// Loads a model from a GGUF file.
     ///
@@ -477,6 +534,45 @@ public struct Llm {
     /// The size of the vocabulary: the length of the logits.
     public var vocabulary: Int { output.shape[0] }
 
+    /// The device of the model's weights.
+    public var device: Device { output.device }
+
+    /// Adds the pairs of `adapter` to the projections they adapt from the next token on
+    /// (`nil`: none), and empties the cache. The adapter is moved to the model's device.
+    ///
+    /// @panics if `adapter` does not have one layer for each block of the model.
+    public mutating fun use(adapter: Adapter?) {
+        if let some(a) = adapter {
+            if a.layers.count != blocks.count {
+                panic("Llm.use: the adapter has {a.layers.count} layers, the model {blocks.count}")
+            }
+        }
+        self.adapter = adapter.map { it.onDevice(device) }
+        reset()
+    }
+
+    /// Returns the logits of the token after each of `tokens` (`[tokens.count,
+    /// vocabulary]`), computed as one sequence from position 0 without the cache, with
+    /// the pairs of `adapter` (or those of [Llm.use] if `nil`). Inside `grad` it is
+    /// differentiated with respect to the adapter (see [adapterLoss]).
+    public fun logits(tokens: [Int], adapter: Adapter? = nil) -> Float[?, ?] = nn.linear(hidden(tokens, adapter), output)
+
+    /// The rows of `tokens` after the last normalization (see [Llm.logits]).
+    fun hidden(tokens: [Int], adapter0: Adapter?) -> Float[?, ?] {
+        let ad = when adapter0 {
+            some(a) -> some(a)
+            nil -> adapter
+        }
+        var x = embedding.call(tokens)
+        for i in 0..<blocks.count {
+            x = when ad {
+                some(a) -> blocks[i].sequence(x, lora=some(a.layers[i]))
+                nil -> blocks[i].sequence(x)
+            }
+        }
+        norm.call(x)
+    }
+
     /// Empties the cache.
     public mutating fun reset() {
         position = 0
@@ -495,7 +591,10 @@ public struct Llm {
         }
         var x = embedding.call(tokens)
         for i in 0..<blocks.count {
-            x = blocks[i].call(x, position, &keys[i], &values[i])
+            x = when adapter {
+                some(a) -> blocks[i].call(x, position, &keys[i], &values[i], lora=some(a.layers[i]))
+                nil -> blocks[i].call(x, position, &keys[i], &values[i])
+            }
         }
         position += t
         history.addAll(tokens)
@@ -714,6 +813,132 @@ public struct Llm {
     /// Answers one question from the user (see [Llm.chat]).
     public mutating fun ask(question: String, maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String =
         chat([Message(role="user", content=question)], maxTokens=maxTokens, sampler=sampler, onPiece=onPiece)
+}
+
+/// One pair of a low-rank adapter: it adds `b · (a · x)` to the projection `w · x` of
+/// the rows `x`, a change of rank `a.shape[0]` to `w` that leaves `w` as it is.
+public struct LoraPair {
+    /// `[rank, inputs]`: random at the start.
+    public a: Float[?, ?]
+    /// `[outputs, rank]`: zero at the start, so that the adapter starts as no change.
+    public b: Float[?, ?]
+}
+
+/// The pairs of one block of a model: none or one for each projection.
+public struct LoraLayer {
+    /// The query projection.
+    public q: [LoraPair] = []
+    /// The key projection.
+    public k: [LoraPair] = []
+    /// The value projection.
+    public v: [LoraPair] = []
+    /// The output projection of the attention.
+    public o: [LoraPair] = []
+    /// The gate projection of the feed-forward block.
+    public gate: [LoraPair] = []
+    /// The up projection of the feed-forward block.
+    public up: [LoraPair] = []
+    /// The down projection of the feed-forward block.
+    public down: [LoraPair] = []
+}
+
+/// A low-rank adapter (LoRA) for an [Llm]: small matrices, one [LoraPair] for each
+/// adapted projection of each block, trained while the model's weights stay as they
+/// are in the file (packed weights too). A rank-8 adapter of the queries and values of
+/// Qwen 2.5 0.5B has about 540,000 floats (2 MB), for 494 million in the model.
+///
+/// ```
+/// var model = Llm.load("qwen2.5-0.5b-instruct-q8_0.gguf", device=gpu)?
+/// var adapter = Adapter.of(model, rank=8)
+/// let tokens = model.tokenizer.encode(text)
+/// var opt = Adam(lr=1e-3)
+/// for _ in 0..<100 {
+///     let (loss, g) = valueAndGrad(adapterLoss)(adapter, model, tokens)
+///     opt.step(&adapter, g)
+/// }
+/// adapter.save("adapter.safetensors")?
+/// model.use(adapter)
+/// ```
+///
+/// An adapter is a `Params` struct: `.save(path)` writes it as safetensors and
+/// `Adapter.load(path)` reads it back (on the CPU: see [Adapter.onDevice]).
+public struct Adapter {
+    /// One layer for each block of the model.
+    public layers: [LoraLayer] = []
+
+    /// Returns an adapter for `model` on its device, with a pair of rank `rank` for each
+    /// projection in `targets` of each block: `a` random (normal, divided by the square
+    /// root of the inputs), `b` zero.
+    ///
+    /// @param targets the projections: `q`, `k`, `v`, `o` (attention), `gate`, `up`,
+    ///   `down` (feed-forward).
+    /// @panics if a target is not one of these.
+    public static fun of(model: Llm, rank: Int = 8, targets: [String] = ["q", "v"]) -> Adapter {
+        let dev = model.device
+        var layers: [LoraLayer] = []
+        for b in model.blocks {
+            let at = b.attention
+            let ff = b.feedForward
+            var l = LoraLayer()
+            for t in targets {
+                when t {
+                    "q" -> { l.q = [loraPair(at.wq, rank, dev)] }
+                    "k" -> { l.k = [loraPair(at.wk, rank, dev)] }
+                    "v" -> { l.v = [loraPair(at.wv, rank, dev)] }
+                    "o" -> { l.o = [loraPair(at.wo, rank, dev)] }
+                    "gate" -> { l.gate = [loraPair(ff.gate, rank, dev)] }
+                    "up" -> { l.up = [loraPair(ff.up, rank, dev)] }
+                    "down" -> { l.down = [loraPair(ff.down, rank, dev)] }
+                    else -> panic("Adapter.of: `{t}` is not a projection (q, k, v, o, gate, up, down)")
+                }
+            }
+            layers.append(l)
+        }
+        Adapter(layers=layers)
+    }
+
+    /// The adapter with its matrices on `device` (`.to(device)` leaves tensors in lists
+    /// where they are): `Adapter.load(path)?.onDevice(gpu)`.
+    public fun onDevice(device: Device) -> Adapter {
+        let move = { ps: [LoraPair] -> ps.map { LoraPair(a=it.a.to(device), b=it.b.to(device)) } }
+        Adapter(layers=layers.map { l ->
+            LoraLayer(q=move(l.q), k=move(l.k), v=move(l.v), o=move(l.o), gate=move(l.gate), up=move(l.up), down=move(l.down))
+        })
+    }
+}
+
+/// A pair of rank `rank` for the weight `w` (`[outputs, inputs]`), on `dev`.
+fun loraPair(w: Float[?, ?], rank: Int, dev: Device) -> LoraPair {
+    let inputs = w.shape[1]
+    LoraPair(a=(randn(rank, inputs) * (1.0 / math.sqrt(Double(inputs)))).to(dev), b=zeros(w.shape[0], rank).to(dev))
+}
+
+/// The mean cross-entropy of `model` with `adapter` predicting each token of `tokens`
+/// from the ones before it. Differentiate it with respect to the adapter:
+/// `valueAndGrad(adapterLoss)(adapter, model, tokens)`.
+///
+/// @panics if `tokens` has fewer than 2 tokens.
+public fun adapterLoss(adapter: Adapter, model: Llm, tokens: [Int]) -> Float {
+    let t = tokens.count
+    if t < 2 {
+        panic("adapterLoss: {t} tokens; at least 2 are needed")
+    }
+    let h = model.hidden(tokens[:t - 1], some(adapter))
+    nn.crossEntropy(nn.linear(h, model.output), tensor(tokens[1:]))
+}
+
+/// Like [adapterLoss] for the tokens `prompt + answer`, but only the tokens of
+/// `answer` are predicted: the prompt is read, as in a chat, and not learned.
+///
+/// @panics if `prompt` or `answer` is empty.
+public fun answerLoss(adapter: Adapter, model: Llm, prompt: [Int], answer: [Int]) -> Float {
+    let p = prompt.count
+    if p == 0 || answer.isEmpty {
+        panic("answerLoss: the prompt and the answer need at least one token each")
+    }
+    let tokens = prompt + answer
+    let h = model.hidden(tokens[:tokens.count - 1], some(adapter))
+    nn.crossEntropy(nn.linear(h[p - 1:], model.output), tensor(answer))
 }
 
 /// A function that a model may call in a [Chat]: its name, what it does, the JSON Schema

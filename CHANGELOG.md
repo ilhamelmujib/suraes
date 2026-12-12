@@ -10,6 +10,24 @@ first release.
 
 ### Added
 
+- Low-rank adapters (LoRA) for language models in `std.ai.llm`: `Adapter.of(model,
+  rank, targets)` puts a pair of small matrices beside the chosen projections of each
+  block, `adapterLoss` and `answerLoss` (a prompt that is read, an answer that is
+  learned) are differentiated with respect to the adapter, `Llm.logits(tokens,
+  adapter)` gives the logits of a whole sequence, and `model.use(adapter)` adds the
+  pairs when the model generates. The model's weights stay packed in the mapped file.
+  On an Apple M5 GPU a training step of Qwen2.5-0.5B-Instruct `Q8_0` with a rank-8
+  adapter takes about 55 ms for 64 tokens and 380 ms for 512, all of it on the GPU
+  (`examples/24-adapter.sur` teaches it three new answers in about 3 s).
+- The backward step of `nn.attention` on the GPU runs in tiles on the simdgroup
+  matrices (as flash attention 2), in float32: about 2 ms for a layer of
+  Qwen2.5-0.5B's size over 512 tokens, from 13.
+- `nn.crossEntropy` of GPU logits runs on the GPU, forward and backward, and inside
+  `grad` so do `+` and `-` where the differentiated operands have the result's shape
+  (a bias added to a tracked tensor) and `nn.linear` with a float32 weight of few
+  inputs.
+- `T.load(path)` reads lists of tensors and of structs with as many elements as the
+  file has, so a struct whose lists were filled at run time loads back whole.
 - Gradients for the transformer kernels of `std.ai.nn` (Phase 6i): inside `grad`,
   `nn.linear`, `nn.linears`, `nn.rmsNorm`, `nn.layerNorm`, `nn.rope`, `nn.attention`,
   `nn.swiglu`, and `nn.silu` are recorded with their own backward steps, so a
@@ -314,6 +332,12 @@ first release.
 
 ### Fixed
 
+- `grad` of a function with a struct argument that holds a `nil` optional (such as an
+  `Llm` without an adapter) no longer crashes: the optional's empty part was converted
+  as if it held a value.
+- `import std.ai.llm.{toolParameters}`: a function of a library module written in
+  suraes can be imported by its lowerCamelCase name (the import looked for the internal
+  snake_case name of the built-in functions).
 - `x.to(device)` of a struct with a list keeps the list's own reference: before, the
   moved copy shared the list without one, and the original's list could be freed (in
   `grad(f)(model.to(gpu))`, `model`'s lists were empty afterwards).
