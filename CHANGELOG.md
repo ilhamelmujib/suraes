@@ -10,6 +10,12 @@ first release.
 
 ### Added
 
+- Gradients for the transformer kernels of `std.ai.nn` (Phase 6i): inside `grad`,
+  `nn.linear`, `nn.linears`, `nn.rmsNorm`, `nn.layerNorm`, `nn.rope`, `nn.attention`,
+  `nn.swiglu`, and `nn.silu` are recorded with their own backward steps, so a
+  transformer built from them can be trained. The gradient of `x` goes through a packed
+  weight from a model file a row at a time. A two-layer model has the gradients of the
+  same model built from the tape's own operations to 1e-4.
 - The GPU on Apple chips (Metal), driven from suraes through the Objective-C runtime:
   `x.to(gpu)` (or `auto` when a GPU is there) keeps a tensor in memory the GPU and the CPU
   share, and arithmetic, unary functions, `matmul`, taking and writing rows, `nn.linear`
@@ -304,6 +310,11 @@ first release.
   same program in C (1.33 MB).
 
 ### Fixed
+
+- `concat` along an inner axis is recorded inside `grad`; before, its gradient was lost
+  (zero). An operation inside `grad` on GPU tensors keeps its place on the tape; before,
+  the gradients of GPU tensors were zero. A float argument of an `nn` kernel (`eps`,
+  `theta`) can be written as a literal inside a differentiated function.
 
 - The arguments of a call are evaluated before a `mutating` receiver or an `inout`
   argument is read, as the reference says: in `c.add(c.bump())` the change `bump` makes
