@@ -418,6 +418,10 @@ first release.
 
 ### Fixed
 
+- A `String` key made in place no longer leaks: `m["k{i}"] = v`, `m.insert(…)`,
+  `s.insert("a" + b)`, `contains`, `remove`, map literals and comprehensions, `Set(xs)`,
+  `groupBy`, and sets and maps decoded from JSON or Python kept one reference too many
+  (the map keeps its own). `m.keys().count` (and `values`, `items`) frees the list.
 - Long GPU runs no longer stop with "too many GPU memory regions": a size class kept at
   most 64 free blocks and lost the others, so a program that freed many tensors of one
   size at once (a training step followed by an evaluation) made the pool take new memory
