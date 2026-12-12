@@ -9,6 +9,10 @@ Notation:
 
 `SEP` = `NL` or `,`. It separates struct members, enum variants, and `when`/`select` arms (arms are written one per line).
 
+The same grammar in GBNF, the grammar format of llama.cpp and other local runtimes, is
+[suraes.gbnf](suraes.gbnf): it is generated from this chapter by `tools/gengrammar.sur`
+and can constrain a language model to write programs that parse.
+
 ## 2.1 Programs and items
 
 ```ebnf
@@ -16,7 +20,7 @@ program        = { NL } { item { NL } } ;
 
 item           = { attribute } [ "public" ] item_body ;
 item_body      = import_decl | fn_decl | struct_decl | class_decl | enum_decl
-               | protocol_decl | extend_decl | const_decl | type_alias ;
+               | protocol_decl | extend_decl | const_decl | type_alias | static_var ;
 
 attribute      = "@" IDENT [ "(" [ arg_list ] ")" ] { NL } ;
 
@@ -28,13 +32,14 @@ import_list    = IDENT [ "as" IDENT ] { "," IDENT [ "as" IDENT ] } [ "," ] ;
 
 const_decl     = "const" IDENT [ ":" type ] "=" expr ;
 type_alias     = "typealias" IDENT [ generic_params ] "=" type ;
+static_var     = "static" "var" IDENT ":" type "=" expr ;   (* a global variable; changed only inside `unsafe` *)
 ```
 
 ## 2.2 Functions
 
 ```ebnf
-fn_decl        = fn_head ( block | "=" expr ) ;
-fn_sig         = fn_head ;                                  (* no body; only inside a protocol *)
+fn_decl        = fn_head [ block | "=" expr ] ;
+                 (* without a body only inside a protocol and with `@extern("symbol")` *)
 fn_head        = [ "static" | "mutating" ] [ "unsafe" ] "fun" IDENT [ generic_params ]
                  "(" [ param_list ] ")" [ "->" type ] [ where_clause ] ;
 
@@ -64,15 +69,18 @@ property       = "var" IDENT ":" type block ;               (* computed, read wi
 enum_decl      = "enum" IDENT [ generic_params ] [ ":" type_list ] [ where_clause ]
                  "{" { NL } { enum_member SEP { NL } } [ enum_member ] "}" ;
 enum_member    = variant | { attribute } [ "public" ] ( fn_decl | property ) ;
-variant        = IDENT [ "(" variant_field { "," variant_field } [ "," ] ")" ] ;
+variant        = ( IDENT | KEYWORD ) [ "(" [ variant_field { "," variant_field } [ "," ] ] ")" ] ;
+                 (* a case may be named by a keyword: `.var(Int)`, written after a dot *)
 variant_field  = [ IDENT ":" ] type ;
 
 protocol_decl  = "protocol" IDENT [ generic_params ] [ ":" type_list ]
-                 "{" { NL } { ( fn_sig | fn_decl | prop_sig | property ) NL { NL } } "}" ;
-prop_sig       = "var" IDENT ":" type ;
+                 "{" { NL } { protocol_item NL { NL } } [ protocol_item ] "}" ;
+protocol_item  = { attribute } ( fn_decl | "var" IDENT ":" type [ block ] ) ;
+                 (* a function or property without a body is a requirement; with one, a default *)
 
 extend_decl    = "extension" type [ ":" type_list ] [ where_clause ]
-                 "{" { NL } { { attribute } [ "public" ] ( fn_decl | property ) NL { NL } } "}" ;
+                 "{" { NL } { extension_item NL { NL } } [ extension_item ] "}" ;
+extension_item = { attribute } [ "public" ] ( fn_decl | property ) ;
 
 type_list      = type { "+" type } ;
 ```
@@ -86,10 +94,9 @@ base_type      = path [ type_args ]                       (* List[Int], Map[Stri
                | "[" type "]"                             (* [T]  = List[T] *)
                | "[" type ";" expr "]"                    (* [T; N] = fixed-size array *)
                | "[" type ":" type "]"                    (* [K: V] = Map[K, V] *)
-               | "(" ")"                                  (* unit *)
-               | "(" type "," [ type { "," type } [ "," ] ] ")"   (* tuple *)
-               | "(" type ")"
-               | "(" [ type { "," type } ] ")" "->" type  (* function type: (Int) -> Int; -> () = no result *)
+               | "(" [ type { "," type } [ "," ] ] ")" [ "->" type ]
+                 (* () = unit; (T) = T; (A, B) and (A,) = tuple; with `->`, a function type:
+                    (Int) -> Int; -> () = no result *)
                | "any" path [ type_args ]                 (* existential: any Shape; `any` is contextual *)
                | "*" type                                 (* raw pointer, unsafe only *)
                | "weak" type                              (* weak reference to a class; `weak` is contextual *)
@@ -110,17 +117,13 @@ dim_term       = INT_LIT | IDENT | "?" | "(" dim ")" ;
 ```ebnf
 block          = "{" { NL } { stmt NL { NL } } [ stmt ] "}" ;
 
-stmt           = let_stmt | var_stmt | assign_stmt | return_stmt | break_stmt
-               | "continue" | defer_stmt | do_stmt | item | expr ;
+stmt           = let_stmt | var_stmt | defer_stmt | do_stmt | item | expr_stmt ;
 
-let_stmt       = "let" pattern [ ":" type ] "=" expr
-               | "let" pattern "=" expr "else" block ;         (* the block has type Never *)
-var_stmt       = "var" pattern [ ":" type ] [ "=" expr ]
-               | "var" pattern "=" expr "else" block ;
-assign_stmt    = place ASSIGN_OP expr ;
-place          = postfix_expr ;                            (* validated semantically: variable, field, or index *)
-return_stmt    = "return" [ expr ] ;
-break_stmt     = "break" [ expr ] ;
+let_stmt       = "let" pattern [ ":" type ] "=" expr [ "else" block ] ;
+var_stmt       = "var" pattern [ ":" type ] [ "=" expr [ "else" block ] ] ;
+                 (* `let … else`: the block has type Never, and there is no type annotation *)
+expr_stmt      = expr [ ASSIGN_OP expr ] ;                 (* with ASSIGN_OP, an assignment: the left side must be
+                                                              a place (variable, field, or index), checked after parsing *)
 defer_stmt     = "defer" ( block | expr ) ;
 do_stmt        = "do" block ;                              (* standalone block that limits scope *)
 ```
@@ -137,9 +140,9 @@ A `fun` declared inside a block is visible from its declaration to the end of th
 ## 2.6 Expressions
 
 ```ebnf
-expr           = if_expr | when_expr | select_expr | for_expr | while_expr | loop_expr
-               | scope_expr | arena_expr | unsafe_expr | spawn_expr | lambda
-               | coalesce_expr ;
+expr           = jump | coalesce_expr ;
+jump           = "return" [ expr ] | "break" [ expr ] | "continue" ;
+                 (* of type Never, so also a `when` arm, or the right side of `??`: `x ?? return 0` *)
 
 if_expr        = "if" cond block [ "else" ( if_expr | block ) ] ;
 cond           = expr_nomap | "let" pattern "=" expr_nomap
@@ -168,7 +171,7 @@ lambda         = "{" [ lambda_param { "," lambda_param } "->" ] { NL } { stmt NL
 lambda_param   = [ "inout" ] pattern_atom [ ":" type ] ;
 
 (* binary operators, from LOWEST to HIGHEST precedence *)
-coalesce_expr  = or_expr [ "??" coalesce_expr ] ;                      (* right-associative *)
+coalesce_expr  = or_expr [ "??" ( jump | coalesce_expr ) ] ;           (* right-associative *)
 or_expr        = and_expr { "||" and_expr } ;
 and_expr       = cmp_expr { "&&" cmp_expr } ;
 cmp_expr       = range_expr [ CMP_OP range_expr ] ;                    (* NOT chainable *)
@@ -193,18 +196,24 @@ call_suffix    = [ type_args ] "(" [ arg_list ] ")" ;
 arg_list       = arg { "," arg } [ "," ] ;
 arg            = [ IDENT "=" ] [ "&" ] expr ;                          (* named argument, inout *)
 index_suffix   = "[" index_item { "," index_item } [ "," ] "]" ;
-index_item     = expr | [ expr ] ":" [ expr ] [ ":" [ expr ] ] ;      (* Python-style slicing *)
+index_item     = expr | [ expr ] ":" [ expr ] [ ":" [ expr ] ]        (* Python-style slicing *)
+               | "?" ;                                                 (* a dimension: x.expectShape[?, 784]() *)
 
 primary        = literal | IDENT | "self" | "Self" | DTYPE
-               | "." IDENT                                             (* implicit member: .Circle *)
-               | "(" expr ")"
-               | "(" ")" | "(" expr "," [ expr { "," expr } [ "," ] ] ")"   (* unit / tuple *)
-               | "[" [ expr { "," expr } [ "," ] ] "]"                 (* list *)
-               | "[" expr ";" expr "]"                                 (* fixed array: [0.0; 16] *)
-               | "[" expr "for" pattern "in" expr [ "if" expr ] "]"    (* list comprehension *)
-               | "[" ":" "]" | "[" expr ":" expr { "," expr ":" expr } [ "," ] "]"   (* map *)
-               | "[" expr ":" expr "for" pattern "in" expr [ "if" expr ] "]"
+               | "." ( IDENT | KEYWORD )                               (* implicit member: .circle *)
+               | control_expr                                          (* also an operand: n + if c { 1 } else { 0 } *)
+               | "(" [ expr [ "," [ expr { "," expr } [ "," ] ] ] ] ")"   (* (), (x), tuples (x,) and (a, b) *)
+               | "[" [ brackets ] "]"
                | lambda ;
+brackets       = expr ( { "," expr } [ "," ]                            (* list: [1, 2] *)
+                      | ";" expr                                        (* fixed array: [0.0; 16] *)
+                      | comprehension                                   (* [x * x for x in xs if x > 0] *)
+                      | ":" expr ( { "," expr ":" expr } [ "," ]        (* map: ["a": 1, "b": 2] *)
+                                 | comprehension ) )                    (* [k: v for (k, v) in pairs] *)
+               | ":" ;                                                 (* empty map: [:] *)
+comprehension  = "for" pattern "in" expr [ "if" expr ] ;
+control_expr   = if_expr | when_expr | select_expr | for_expr | while_expr | loop_expr
+               | scope_expr | arena_expr | unsafe_expr | spawn_expr ;
 literal        = INT_LIT | FLOAT_LIT | STRING | CHAR_LIT | "true" | "false" ;
 
 CMP_OP         = "==" | "!=" | "<" | "<=" | ">" | ">=" ;
@@ -219,13 +228,14 @@ ASSIGN_OP      = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "@="
 ```ebnf
 pattern        = pattern_atom { "|" pattern_atom } ;
 pattern_atom   = "_"
-               | literal | "-" ( INT_LIT | FLOAT_LIT )
-               | literal RANGE_OP literal                              (* range: 1..=9 *)
-               | [ "var" ] IDENT                                       (* bind a name; var = mutable *)
+               | literal [ RANGE_OP literal ]                          (* 3, "a", range: 1..=9 *)
+               | "-" ( INT_LIT | FLOAT_LIT )
+               | "var" IDENT                                           (* bind a mutable name *)
+               | IDENT { "." ( IDENT | KEYWORD ) } [ "(" [ field_pats ] ")" ]
+                 (* x binds a name; some(x), ok(v), err(e); Shape.circle(r) is an enum variant *)
+               | "." ( IDENT | KEYWORD ) [ "(" [ field_pats ] ")" ]     (* enum variant: .circle(r) *)
                | "(" pattern { "," pattern } [ "," ] ")"               (* tuple *)
-               | "[" [ list_pat_item { "," list_pat_item } ] "]"       (* list: [first, ..rest] *)
-               | [ path ] "." IDENT [ "(" [ field_pats ] ")" ]         (* enum variant: .Circle(r) *)
-               | IDENT "(" [ field_pats ] ")" ;                        (* some(x), ok(v), err(e) *)
+               | "[" [ list_pat_item { "," list_pat_item } ] "]" ;     (* list: [first, ..rest] *)
 list_pat_item  = pattern | ".." [ IDENT ] ;
 field_pats     = field_pat { "," field_pat } [ "," ".." ] | ".." ;
 field_pat      = [ IDENT ":" ] pattern ;

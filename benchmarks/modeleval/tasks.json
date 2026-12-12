@@ -1,0 +1,352 @@
+[
+  {
+    "name": "double",
+    "prompt": "Write `fun double(x: Int) -> Int` that returns twice `x`.",
+    "solution": "fun double(x: Int) -> Int = x * 2",
+    "tests": "print(double(4))\nprint(double(-3))",
+    "expect": "8\n-6\n"
+  },
+  {
+    "name": "isEven",
+    "prompt": "Write `fun isEven(n: Int) -> Bool` that tells whether `n` is even.",
+    "solution": "fun isEven(n: Int) -> Bool = n % 2 == 0",
+    "tests": "print(isEven(4), isEven(7), isEven(0))",
+    "expect": "true false true\n"
+  },
+  {
+    "name": "maxOfThree",
+    "prompt": "Write `fun maxOfThree(a: Int, b: Int, c: Int) -> Int` that returns the largest of the three numbers.",
+    "solution": "fun maxOfThree(a: Int, b: Int, c: Int) -> Int {\n    var m = a\n    if b > m {\n        m = b\n    }\n    if c > m {\n        m = c\n    }\n    m\n}",
+    "tests": "print(maxOfThree(1, 5, 3))\nprint(maxOfThree(-1, -5, -3))",
+    "expect": "5\n-1\n"
+  },
+  {
+    "name": "sumTo",
+    "prompt": "Write `fun sumTo(n: Int) -> Int` that returns 1 + 2 + … + n (0 when n is 0).",
+    "solution": "fun sumTo(n: Int) -> Int {\n    var s = 0\n    for i in 1..=n {\n        s += i\n    }\n    s\n}",
+    "tests": "print(sumTo(10), sumTo(1), sumTo(0))",
+    "expect": "55 1 0\n"
+  },
+  {
+    "name": "factorial",
+    "prompt": "Write `fun factorial(n: Int) -> Int` that returns n! (1 for 0).",
+    "solution": "fun factorial(n: Int) -> Int = if n <= 1 { 1 } else { n * factorial(n - 1) }",
+    "tests": "print(factorial(0), factorial(5), factorial(10))",
+    "expect": "1 120 3628800\n"
+  },
+  {
+    "name": "fib",
+    "prompt": "Write `fun fib(n: Int) -> Int` that returns the n-th Fibonacci number, with fib(0) = 0 and fib(1) = 1.",
+    "solution": "fun fib(n: Int) -> Int {\n    var a = 0\n    var b = 1\n    for _ in 0..<n {\n        let c = a + b\n        a = b\n        b = c\n    }\n    a\n}",
+    "tests": "print(fib(0), fib(1), fib(10), fib(30))",
+    "expect": "0 1 55 832040\n"
+  },
+  {
+    "name": "isPrime",
+    "prompt": "Write `fun isPrime(n: Int) -> Bool` that tells whether `n` is a prime number.",
+    "solution": "fun isPrime(n: Int) -> Bool {\n    if n < 2 {\n        return false\n    }\n    var d = 2\n    while d * d <= n {\n        if n % d == 0 {\n            return false\n        }\n        d += 1\n    }\n    true\n}",
+    "tests": "print(isPrime(1), isPrime(2), isPrime(17), isPrime(21), isPrime(97))",
+    "expect": "false true true false true\n"
+  },
+  {
+    "name": "gcd",
+    "prompt": "Write `fun gcd(a: Int, b: Int) -> Int` that returns the greatest common divisor of two positive numbers.",
+    "solution": "fun gcd(a: Int, b: Int) -> Int = if b == 0 { a } else { gcd(b, a % b) }",
+    "tests": "print(gcd(12, 18), gcd(7, 5), gcd(100, 75))",
+    "expect": "6 1 25\n"
+  },
+  {
+    "name": "reverse",
+    "prompt": "Write `fun reverse(s: String) -> String` that returns the characters of `s` in reverse order.",
+    "solution": "fun reverse(s: String) -> String {\n    var out = \"\"\n    for c in s.chars().reversed() {\n        out += \"{c}\"\n    }\n    out\n}",
+    "tests": "print(reverse(\"hello\"))\nprint(reverse(\"\"))\nprint(reverse(\"ab\"))",
+    "expect": "olleh\n\nba\n"
+  },
+  {
+    "name": "isPalindrome",
+    "prompt": "Write `fun isPalindrome(s: String) -> Bool` that tells whether `s` reads the same backwards.",
+    "solution": "fun isPalindrome(s: String) -> Bool {\n    let cs = s.chars()\n    var i = 0\n    var j = cs.count - 1\n    while i < j {\n        if cs[i] != cs[j] {\n            return false\n        }\n        i += 1\n        j -= 1\n    }\n    true\n}",
+    "tests": "print(isPalindrome(\"racecar\"), isPalindrome(\"abc\"), isPalindrome(\"\"))",
+    "expect": "true false true\n"
+  },
+  {
+    "name": "countVowels",
+    "prompt": "Write `fun countVowels(s: String) -> Int` that counts the letters a, e, i, o, u (lower case) in `s`.",
+    "solution": "fun countVowels(s: String) -> Int {\n    var n = 0\n    for c in s.chars() {\n        if c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' {\n            n += 1\n        }\n    }\n    n\n}",
+    "tests": "print(countVowels(\"banana\"), countVowels(\"sky\"), countVowels(\"education\"))",
+    "expect": "3 0 5\n"
+  },
+  {
+    "name": "sumList",
+    "prompt": "Write `fun sumList(xs: [Int]) -> Int` that returns the sum of the list.",
+    "solution": "fun sumList(xs: [Int]) -> Int = xs.sum()",
+    "tests": "print(sumList([1, 2, 3, 4]), sumList([]))",
+    "expect": "10 0\n"
+  },
+  {
+    "name": "average",
+    "prompt": "Write `fun average(xs: [Double]) -> Double` that returns the mean of a non-empty list.",
+    "solution": "fun average(xs: [Double]) -> Double = xs.sum() / Double(xs.count)",
+    "tests": "print(average([1.0, 2.0, 3.0, 4.0]))\nprint(average([5.0]))",
+    "expect": "2.5\n5.0\n"
+  },
+  {
+    "name": "maxList",
+    "prompt": "Write `fun maxList(xs: [Int]) -> Int` that returns the largest element of a non-empty list.",
+    "solution": "fun maxList(xs: [Int]) -> Int {\n    var m = xs[0]\n    for x in xs {\n        if x > m {\n            m = x\n        }\n    }\n    m\n}",
+    "tests": "print(maxList([3, 9, 2]), maxList([-4, -2, -8]))",
+    "expect": "9 -2\n"
+  },
+  {
+    "name": "evens",
+    "prompt": "Write `fun evens(xs: [Int]) -> [Int]` that returns the even numbers of `xs`, in order.",
+    "solution": "fun evens(xs: [Int]) -> [Int] = xs.filter { it % 2 == 0 }",
+    "tests": "print(evens([1, 2, 3, 4, 6, 7]))\nprint(evens([1, 3]))",
+    "expect": "[2, 4, 6]\n[]\n"
+  },
+  {
+    "name": "squares",
+    "prompt": "Write `fun squares(n: Int) -> [Int]` that returns the list [1, 4, 9, …, n*n].",
+    "solution": "fun squares(n: Int) -> [Int] = [i * i for i in 1..=n]",
+    "tests": "print(squares(5))\nprint(squares(1))",
+    "expect": "[1, 4, 9, 16, 25]\n[1]\n"
+  },
+  {
+    "name": "countWords",
+    "prompt": "Write `fun countWords(s: String) -> Int` that counts the words of `s` (separated by spaces).",
+    "solution": "fun countWords(s: String) -> Int = s.splitWhitespace().count",
+    "tests": "print(countWords(\"the quick brown fox\"), countWords(\"  one  \"), countWords(\"\"))",
+    "expect": "4 1 0\n"
+  },
+  {
+    "name": "capitalize",
+    "prompt": "Write `fun capitalize(s: String) -> String` that makes the first character of `s` upper case and leaves the rest.",
+    "solution": "fun capitalize(s: String) -> String {\n    if s.isEmpty {\n        return s\n    }\n    let cs = s.chars()\n    var out = \"{cs[0]}\".uppercased()\n    for i in 1..<cs.count {\n        out += \"{cs[i]}\"\n    }\n    out\n}",
+    "tests": "print(capitalize(\"hello world\"))\nprint(capitalize(\"a\"))",
+    "expect": "Hello world\nA\n"
+  },
+  {
+    "name": "fizzbuzz",
+    "prompt": "Write `fun fizzbuzz(n: Int) -> String` that returns \"FizzBuzz\" if n is divisible by 15, \"Fizz\" if by 3, \"Buzz\" if by 5, and otherwise the number as text.",
+    "solution": "fun fizzbuzz(n: Int) -> String {\n    if n % 15 == 0 {\n        return \"FizzBuzz\"\n    }\n    if n % 3 == 0 {\n        return \"Fizz\"\n    }\n    if n % 5 == 0 {\n        return \"Buzz\"\n    }\n    \"{n}\"\n}",
+    "tests": "print(fizzbuzz(3), fizzbuzz(5), fizzbuzz(15), fizzbuzz(7))",
+    "expect": "Fizz Buzz FizzBuzz 7\n"
+  },
+  {
+    "name": "fahrenheit",
+    "prompt": "Write `fun fahrenheit(celsius: Double) -> Double` that converts degrees Celsius to Fahrenheit (F = C * 9 / 5 + 32).",
+    "solution": "fun fahrenheit(celsius: Double) -> Double = celsius * 9.0 / 5.0 + 32.0",
+    "tests": "print(fahrenheit(100.0), fahrenheit(0.0), fahrenheit(-40.0))",
+    "expect": "212.0 32.0 -40.0\n"
+  },
+  {
+    "name": "digitSum",
+    "prompt": "Write `fun digitSum(n: Int) -> Int` that returns the sum of the decimal digits of a non-negative number.",
+    "solution": "fun digitSum(n: Int) -> Int {\n    var m = n\n    var s = 0\n    while m > 0 {\n        s += m % 10\n        m /= 10\n    }\n    s\n}",
+    "tests": "print(digitSum(12345), digitSum(0), digitSum(9))",
+    "expect": "15 0 9\n"
+  },
+  {
+    "name": "countChar",
+    "prompt": "Write `fun countChar(s: String, c: Char) -> Int` that counts how often `c` occurs in `s`.",
+    "solution": "fun countChar(s: String, c: Char) -> Int = s.chars().filter { it == c }.count",
+    "tests": "print(countChar(\"banana\", 'a'), countChar(\"banana\", 'z'))",
+    "expect": "3 0\n"
+  },
+  {
+    "name": "dedupe",
+    "prompt": "Write `fun dedupe(xs: [Int]) -> [Int]` that removes repeated numbers and keeps the first occurrence of each, in order.",
+    "solution": "fun dedupe(xs: [Int]) -> [Int] {\n    var seen = Set[Int]()\n    var out: [Int] = []\n    for x in xs {\n        if !seen.contains(x) {\n            seen.insert(x)\n            out.append(x)\n        }\n    }\n    out\n}",
+    "tests": "print(dedupe([3, 1, 3, 2, 1]))\nprint(dedupe([]))",
+    "expect": "[3, 1, 2]\n[]\n"
+  },
+  {
+    "name": "wordCount",
+    "prompt": "Write `fun wordCount(s: String) -> [String: Int]` that maps each word of `s` (separated by spaces) to how often it occurs.",
+    "solution": "fun wordCount(s: String) -> [String: Int] {\n    var m: [String: Int] = [:]\n    for w in s.splitWhitespace() {\n        m[w] = (m.get(w) ?? 0) + 1\n    }\n    m\n}",
+    "tests": "let m = wordCount(\"a b a c a b\")\nprint(m.get(\"a\"), m.get(\"b\"), m.get(\"c\"), m.get(\"d\"))",
+    "expect": "some(3) some(2) some(1) nil\n"
+  },
+  {
+    "name": "secondLargest",
+    "prompt": "Write `fun secondLargest(xs: [Int]) -> Int?` that returns the second largest distinct value, or nil if there is none.",
+    "solution": "fun secondLargest(xs: [Int]) -> Int? {\n    let ys = Set(xs).toList().sorted()\n    if ys.count < 2 {\n        return nil\n    }\n    ys[ys.count - 2]\n}",
+    "tests": "print(secondLargest([4, 1, 9, 9, 7]))\nprint(secondLargest([5, 5]))",
+    "expect": "some(7)\nnil\n"
+  },
+  {
+    "name": "safeDivide",
+    "prompt": "Write `fun safeDivide(a: Int, b: Int) -> Result[Int, Error]` that returns `a / b`, or an error when `b` is 0.",
+    "solution": "fun safeDivide(a: Int, b: Int) -> Result[Int, Error] {\n    if b == 0 {\n        return err(Error.msg(\"division by zero\"))\n    }\n    ok(a / b)\n}",
+    "tests": "print(safeDivide(10, 2).unwrapOr(-1))\nprint(safeDivide(1, 0).unwrapOr(-1))",
+    "expect": "5\n-1\n"
+  },
+  {
+    "name": "sumCsv",
+    "prompt": "Write `fun sumCsv(s: String) -> Int` that adds the integers in a text like \"1,2,3\" (no spaces).",
+    "solution": "fun sumCsv(s: String) -> Int {\n    var total = 0\n    for part in s.split(\",\") {\n        total += part.parseInt().unwrapOr(0)\n    }\n    total\n}",
+    "tests": "print(sumCsv(\"1,2,3\"), sumCsv(\"10\"), sumCsv(\"-5,5\"))",
+    "expect": "6 10 0\n"
+  },
+  {
+    "name": "rect",
+    "prompt": "Write `struct Rect` with fields `w: Double` and `h: Double`, and a method `fun area() -> Double`.",
+    "solution": "struct Rect {\n    w: Double\n    h: Double\n\n    fun area() -> Double = w * h\n}",
+    "tests": "print(Rect(w=2.0, h=3.5).area())",
+    "expect": "7.0\n"
+  },
+  {
+    "name": "shape",
+    "prompt": "Write `enum Shape` with the cases `square(side: Double)` and `rect(w: Double, h: Double)`, and a method `fun area() -> Double`.",
+    "solution": "enum Shape {\n    square(side: Double)\n    rect(w: Double, h: Double)\n\n    fun area() -> Double = when self {\n        .square(s) -> s * s\n        .rect(w, h) -> w * h\n    }\n}",
+    "tests": "print(Shape.square(side=3.0).area(), Shape.rect(w=2.0, h=5.0).area())",
+    "expect": "9.0 10.0\n"
+  },
+  {
+    "name": "counter",
+    "prompt": "Write `class Counter` with a method `fun next() -> Int` that returns 1 on the first call, 2 on the second, and so on.",
+    "solution": "class Counter {\n    n: Int = 0\n\n    fun next() -> Int {\n        n += 1\n        n\n    }\n}",
+    "tests": "let c = Counter()\nc.next()\nc.next()\nprint(c.next())",
+    "expect": "3\n"
+  },
+  {
+    "name": "stack",
+    "prompt": "Write `struct Stack` that holds `Int` values, with `mutating fun push(x: Int)` and `mutating fun pop() -> Int?` (nil when empty), created with `Stack()`.",
+    "solution": "struct Stack {\n    items: [Int] = []\n\n    mutating fun push(x: Int) {\n        items.append(x)\n    }\n\n    mutating fun pop() -> Int? = items.removeLast()\n}",
+    "tests": "var s = Stack()\ns.push(1)\ns.push(2)\nprint(s.pop(), s.pop(), s.pop())",
+    "expect": "some(2) some(1) nil\n"
+  },
+  {
+    "name": "clamp",
+    "prompt": "Write `fun clamp(x: Int, lo: Int, hi: Int) -> Int` that limits `x` to the range lo…hi.",
+    "solution": "fun clamp(x: Int, lo: Int, hi: Int) -> Int = if x < lo { lo } else if x > hi { hi } else { x }",
+    "tests": "print(clamp(5, 0, 10), clamp(-3, 0, 10), clamp(42, 0, 10))",
+    "expect": "5 0 10\n"
+  },
+  {
+    "name": "power",
+    "prompt": "Write `fun power(base: Int, exp: Int) -> Int` that returns base raised to a non-negative exponent.",
+    "solution": "fun power(base: Int, exp: Int) -> Int {\n    var r = 1\n    for _ in 0..<exp {\n        r *= base\n    }\n    r\n}",
+    "tests": "print(power(2, 10), power(3, 0), power(-2, 3))",
+    "expect": "1024 1 -8\n"
+  },
+  {
+    "name": "binarySearch",
+    "prompt": "Write `fun binarySearch(xs: [Int], target: Int) -> Int?` that returns the index of `target` in the sorted list `xs`, or nil.",
+    "solution": "fun binarySearch(xs: [Int], target: Int) -> Int? {\n    var lo = 0\n    var hi = xs.count - 1\n    while lo <= hi {\n        let mid = (lo + hi) / 2\n        if xs[mid] == target {\n            return mid\n        }\n        if xs[mid] < target {\n            lo = mid + 1\n        } else {\n            hi = mid - 1\n        }\n    }\n    nil\n}",
+    "tests": "print(binarySearch([1, 3, 5, 7, 9], 7))\nprint(binarySearch([1, 3, 5], 4))",
+    "expect": "some(3)\nnil\n"
+  },
+  {
+    "name": "sortDesc",
+    "prompt": "Write `fun sortDesc(xs: [Int]) -> [Int]` that returns the numbers sorted from largest to smallest.",
+    "solution": "fun sortDesc(xs: [Int]) -> [Int] = xs.sorted().reversed()",
+    "tests": "print(sortDesc([3, 1, 4, 1, 5]))",
+    "expect": "[5, 4, 3, 1, 1]\n"
+  },
+  {
+    "name": "mergeSorted",
+    "prompt": "Write `fun mergeSorted(a: [Int], b: [Int]) -> [Int]` that merges two sorted lists into one sorted list.",
+    "solution": "fun mergeSorted(a: [Int], b: [Int]) -> [Int] {\n    var out: [Int] = []\n    var i = 0\n    var j = 0\n    while i < a.count && j < b.count {\n        if a[i] <= b[j] {\n            out.append(a[i])\n            i += 1\n        } else {\n            out.append(b[j])\n            j += 1\n        }\n    }\n    while i < a.count {\n        out.append(a[i])\n        i += 1\n    }\n    while j < b.count {\n        out.append(b[j])\n        j += 1\n    }\n    out\n}",
+    "tests": "print(mergeSorted([1, 4, 6], [2, 3, 7, 8]))",
+    "expect": "[1, 2, 3, 4, 6, 7, 8]\n"
+  },
+  {
+    "name": "flatten",
+    "prompt": "Write `fun flatten(xss: [[Int]]) -> [Int]` that joins the inner lists into one list.",
+    "solution": "fun flatten(xss: [[Int]]) -> [Int] {\n    var out: [Int] = []\n    for xs in xss {\n        out.addAll(xs)\n    }\n    out\n}",
+    "tests": "print(flatten([[1, 2], [], [3]]))",
+    "expect": "[1, 2, 3]\n"
+  },
+  {
+    "name": "mostCommonChar",
+    "prompt": "Write `fun mostCommonChar(s: String) -> Char` that returns the character that occurs most often in a non-empty `s` (the first one on a tie).",
+    "solution": "fun mostCommonChar(s: String) -> Char {\n    var counts: [Char: Int] = [:]\n    let cs = s.chars()\n    for c in cs {\n        counts[c] = (counts.get(c) ?? 0) + 1\n    }\n    var best = cs[0]\n    for c in cs {\n        if counts[c] > counts[best] {\n            best = c\n        }\n    }\n    best\n}",
+    "tests": "print(mostCommonChar(\"abracadabra\"), mostCommonChar(\"xyz\"))",
+    "expect": "a x\n"
+  },
+  {
+    "name": "isAnagram",
+    "prompt": "Write `fun isAnagram(a: String, b: String) -> Bool` that tells whether the two words use the same letters the same number of times.",
+    "solution": "fun isAnagram(a: String, b: String) -> Bool = a.chars().sorted() == b.chars().sorted()",
+    "tests": "print(isAnagram(\"listen\", \"silent\"), isAnagram(\"abc\", \"abd\"))",
+    "expect": "true false\n"
+  },
+  {
+    "name": "runLength",
+    "prompt": "Write `fun runLength(s: String) -> String` that encodes runs of the same character as the character and the count: \"aaabcc\" becomes \"a3b1c2\".",
+    "solution": "fun runLength(s: String) -> String {\n    let cs = s.chars()\n    var out = \"\"\n    var i = 0\n    while i < cs.count {\n        var j = i\n        while j < cs.count && cs[j] == cs[i] {\n            j += 1\n        }\n        out += \"{cs[i]}{j - i}\"\n        i = j\n    }\n    out\n}",
+    "tests": "print(runLength(\"aaabcc\"))\nprint(runLength(\"\"))",
+    "expect": "a3b1c2\n\n"
+  },
+  {
+    "name": "toBinary",
+    "prompt": "Write `fun toBinary(n: Int) -> String` that writes a non-negative number in base 2 (\"0\" for 0).",
+    "solution": "fun toBinary(n: Int) -> String {\n    if n == 0 {\n        return \"0\"\n    }\n    var m = n\n    var out = \"\"\n    while m > 0 {\n        out = \"{m % 2}\" + out\n        m /= 2\n    }\n    out\n}",
+    "tests": "print(toBinary(0), toBinary(5), toBinary(255))",
+    "expect": "0 101 11111111\n"
+  },
+  {
+    "name": "romanToInt",
+    "prompt": "Write `fun romanToInt(s: String) -> Int` that converts a Roman numeral (I, V, X, L, C, D, M) to a number.",
+    "solution": "fun romanToInt(s: String) -> Int {\n    let values: [Char: Int] = ['I': 1, 'V': 5, 'X': 10, 'L': 50, 'C': 100, 'D': 500, 'M': 1000]\n    let cs = s.chars()\n    var total = 0\n    for i in 0..<cs.count {\n        let v = values[cs[i]]\n        if i + 1 < cs.count && v < values[cs[i + 1]] {\n            total -= v\n        } else {\n            total += v\n        }\n    }\n    total\n}",
+    "tests": "print(romanToInt(\"III\"), romanToInt(\"XIV\"), romanToInt(\"MCMXCIV\"))",
+    "expect": "3 14 1994\n"
+  },
+  {
+    "name": "pascalRow",
+    "prompt": "Write `fun pascalRow(n: Int) -> [Int]` that returns row n of Pascal's triangle (row 0 is [1]).",
+    "solution": "fun pascalRow(n: Int) -> [Int] {\n    var row = [1]\n    for _ in 0..<n {\n        var next = [1]\n        for i in 1..<row.count {\n            next.append(row[i - 1] + row[i])\n        }\n        next.append(1)\n        row = next\n    }\n    row\n}",
+    "tests": "print(pascalRow(0))\nprint(pascalRow(4))",
+    "expect": "[1]\n[1, 4, 6, 4, 1]\n"
+  },
+  {
+    "name": "collatz",
+    "prompt": "Write `fun collatzSteps(n: Int) -> Int` that counts the steps to reach 1, where an even n becomes n / 2 and an odd n becomes 3 * n + 1.",
+    "solution": "fun collatzSteps(n: Int) -> Int {\n    var m = n\n    var steps = 0\n    while m != 1 {\n        m = if m % 2 == 0 { m / 2 } else { 3 * m + 1 }\n        steps += 1\n    }\n    steps\n}",
+    "tests": "print(collatzSteps(1), collatzSteps(6), collatzSteps(27))",
+    "expect": "0 8 111\n"
+  },
+  {
+    "name": "dot",
+    "prompt": "Write `fun dot(a: [Double], b: [Double]) -> Double` that returns the dot product of two lists of the same length.",
+    "solution": "fun dot(a: [Double], b: [Double]) -> Double {\n    var s = 0.0\n    for i in 0..<a.count {\n        s += a[i] * b[i]\n    }\n    s\n}",
+    "tests": "print(dot([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]))",
+    "expect": "32.0\n"
+  },
+  {
+    "name": "uniqueSorted",
+    "prompt": "Write `fun uniqueSorted(words: [String]) -> [String]` that returns the distinct words in alphabetical order.",
+    "solution": "fun uniqueSorted(words: [String]) -> [String] = Set(words).toList().sorted()",
+    "tests": "print(uniqueSorted([\"pear\", \"apple\", \"pear\", \"fig\"]))",
+    "expect": "[\"apple\", \"fig\", \"pear\"]\n"
+  },
+  {
+    "name": "longestWord",
+    "prompt": "Write `fun longestWord(s: String) -> String` that returns the longest word of `s` (the first one on a tie).",
+    "solution": "fun longestWord(s: String) -> String {\n    var best = \"\"\n    for w in s.splitWhitespace() {\n        if w.count > best.count {\n            best = w\n        }\n    }\n    best\n}",
+    "tests": "print(longestWord(\"a quick brown fox jumped\"))",
+    "expect": "jumped\n"
+  },
+  {
+    "name": "caesar",
+    "prompt": "Write `fun caesar(s: String, k: Int) -> String` that shifts each lower-case letter a–z by `k` places in the alphabet (wrapping around) and keeps other characters.",
+    "solution": "fun caesar(s: String, k: Int) -> String {\n    let letters = \"abcdefghijklmnopqrstuvwxyz\".chars()\n    var out = \"\"\n    for c in s.chars() {\n        if let i = letters.indexOf(c) {\n            out += \"{letters[(i + k) % 26]}\"\n        } else {\n            out += \"{c}\"\n        }\n    }\n    out\n}",
+    "tests": "print(caesar(\"hello, world\", 3))\nprint(caesar(\"xyz\", 2))",
+    "expect": "khoor, zruog\nzab\n"
+  },
+  {
+    "name": "tensorTotal",
+    "prompt": "Write `fun total(x: Float[?]) -> Float` that returns the sum of the elements of a tensor. Start the program with `import std.ai.*`.",
+    "solution": "import std.ai.*\n\nfun total(x: Float[?]) -> Float = x.sum()",
+    "tests": "print(total(tensor([1.0, 2.0, 3.5])))",
+    "expect": "6.5\n"
+  },
+  {
+    "name": "zipSum",
+    "prompt": "Write `fun zipSum(a: [Int], b: [Int]) -> [Int]` that adds the lists element by element (they have the same length).",
+    "solution": "fun zipSum(a: [Int], b: [Int]) -> [Int] = [x + y for (x, y) in a.zip(b)]",
+    "tests": "print(zipSum([1, 2, 3], [10, 20, 30]))",
+    "expect": "[11, 22, 33]\n"
+  }
+]

@@ -503,7 +503,9 @@ public struct Llm {
 
     /// Continues `prompt` until a stop token, `maxTokens` tokens, or a full cache, and
     /// returns the generated text. `onPiece` gets each piece of text as soon as it is
-    /// complete (pieces never split a character). The cache starts empty.
+    /// complete (pieces never split a character). The tokens at the start of `prompt`
+    /// that are already in the cache (a prompt that begins like the last one, such as the
+    /// same system message) are not computed again; the rest of the cache is replaced.
     ///
     /// @param prompt the text to continue; control tokens in it, such as `<|im_end|>`,
     ///   are read as tokens.
@@ -511,10 +513,29 @@ public struct Llm {
     /// @param sampler how each token is chosen.
     /// @param onPiece called with each piece of text.
     public mutating fun generate(prompt: String, maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String {
-        reset()
         var s = sampler
-        let (out, _) = run(promptIds(prompt), maxTokens, &s, stops, onPiece)
+        let (out, _) = run(reuse(promptIds(prompt)), maxTokens, &s, stops, onPiece)
         tokenizer.decode(out)
+    }
+
+    /// Keeps the part of the cache that the tokens `ids` start with, and returns the
+    /// tokens after it (at least one: the logits of the last token are needed).
+    mutating fun reuse(ids: [Int]) -> [Int] {
+        if ids.isEmpty {
+            reset()
+            return ids
+        }
+        let n = if history.count < ids.count { history.count } else { ids.count }
+        var k = 0
+        while k < n && history[k] == ids[k] {
+            k += 1
+        }
+        if k == ids.count {
+            k -= 1
+        }
+        position = k
+        history = history[:k]
+        ids[k:]
     }
 
     /// Whether [Llm.stop] is set.
@@ -629,7 +650,7 @@ public struct Llm {
     /// `json.schema` writes it): each token is chosen among those that keep the text a
     /// valid start of such a value, and generation stops when the value is whole. The
     /// text is compact (one space at most after `:` and `,`), and objects have all their
-    /// properties, in the order of the schema. The cache starts empty.
+    /// properties, in the order of the schema. The cache is reused as in [Llm.generate].
     ///
     /// @param onPiece called with each piece of text as it is generated.
     /// @return the JSON text, or an error if the value did not end within `maxTokens`
@@ -637,9 +658,8 @@ public struct Llm {
     public mutating fun generateJson(prompt: String, schema: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature=0.0),
         onPiece: (String) -> ()) -> Result[String, Error] {
         let guide = JsonGuide.of(schema)?
-        reset()
         var smp = sampler
-        let out = runJson(promptIds(prompt), guide, maxTokens, &smp, onPiece)?
+        let out = runJson(reuse(promptIds(prompt)), guide, maxTokens, &smp, onPiece)?
         ok(tokenizer.decode(out))
     }
 

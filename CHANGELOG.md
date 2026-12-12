@@ -64,6 +64,21 @@ first release.
   `Atomic[Bool]` that stops a generation from another task. Example 23
   (`examples/23-agent.sur`): a local model that calls two functions and fills in a
   struct.
+- `suraes check --json`: every error as one JSON object per line, with its position,
+  code, message, notes, a link to the code's page, and a `fix` (a replacement) for old
+  syntax and unused `let`s. The language server sends the codes too.
+- Stable error codes (`E0101` … `E1001`): `suraes explain` lists them, and
+  docs/errors/ has a page per code with a wrong and a right example (the tests check
+  both).
+- The grammar in GBNF, the format of llama.cpp and other local runtimes, generated from
+  reference 02 by `tools/gengrammar.sur` (docs/reference/suraes.gbnf): it accepts the
+  examples and the standard library, and checks a 1,500-line file in about a second.
+- llms.txt and llms-full.txt on the website: suraes in one file of about 4,000 tokens for
+  a model that writes suraes, with programs that compile.
+- `tools/modeleval.sur`: 50 small tasks for a local model that writes suraes, with up to
+  three rounds of `check --json` feedback; the scores are in benchmarks/modeleval/.
+- `generate`, `chat`, `ask`, and `generateJson` keep the part of the cache that the new
+  prompt starts with: a long system message is read once, not again for every question.
 - `json.schema[T]()`: the JSON Schema of a type, written at compile time, with the `///`
   comments of types and fields as descriptions.
 - Type arguments written at a call of a program's generic function or method:
@@ -267,6 +282,14 @@ first release.
 
 ### Fixed
 
+- The arguments of a call are evaluated before a `mutating` receiver or an `inout`
+  argument is read, as the reference says: in `c.add(c.bump())` the change `bump` makes
+  is kept. Before, `c` was read first and the call's result overwrote the change; in
+  `std.ai.llm` this made a generation that reused the cache see the tokens of the one
+  before it.
+- A program's own method in an `extension Int` (or `Double`) with a lowerCamelCase name,
+  such as `isEven`, is called on a number literal (`4.isEven()`); before, the call looked
+  for a library method `is_even`.
 - A `for` loop over a list of tensors (`for w in weights`) no longer frees the list's
   tensors when the loop ends.
 - Two modules of a program may import the same names from a module (`Gguf` from
