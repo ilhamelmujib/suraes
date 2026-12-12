@@ -10,6 +10,17 @@ first release.
 
 ### Added
 
+- Quantized model files run without converting their weights: GGUF tensors of the block
+  types `Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, and `Q6_K` (and `F16`, `BF16`) asked for as
+  `Float` stay in the mapped file, `nn.linear` reads their blocks directly (each input
+  row quantized to 8 bits, as llama.cpp does), and taking rows unpacks only those rows.
+  Qwen2.5-0.5B-Instruct `Q4_K_M` takes about 500 MB and generates about 150 tokens per
+  second on the four performance cores of an Apple M5, within 10% of llama.cpp.
+- Hand-written arm64 vector code for the runtime's dot products (`sdot`), input
+  quantization, `swiglu`, and attention: runtime functions marked `@kernel("name")` get
+  the code of `compiler/kernels.sur` in place of their portable bodies.
+- `nn.swiglu(gate, up)`: `silu(gate) * up` in one pass, with llama.cpp's float32 `exp`
+  on arm64.
 - `std.ai.llm`: language models from GGUF files on the CPU. `Llm.load(path)` reads the
   weights and the tokenizer (architectures `llama` and `qwen2`); `generate(prompt)`,
   `chat(messages)`, and `ask(question)` pass each piece of text to a lambda as it is
@@ -73,6 +84,12 @@ first release.
 
 ### Changed
 
+- Tensor operations use one thread per performance core by default (on Apple chips the
+  fast cluster): waiting for the slower cores made short operations slower. The worker
+  threads wait for the next job by spinning briefly before they sleep.
+- Faster tensor basics: `x[i]` with integer indices copies a contiguous block, and
+  `+ - * /` on float32 tensors of the same shape (or a bias of the last dimensions)
+  compute in float32 directly, with the same results as before.
 - Writing a row of a tensor that nothing else holds (`cache[i] = row`) changes it in
   place instead of copying the whole tensor (2,000 rows of a 4096 × 2 × 64 cache: 0.11 s
   before, 0.002 s now).

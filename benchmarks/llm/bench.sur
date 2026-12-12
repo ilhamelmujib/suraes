@@ -1,0 +1,38 @@
+// Language-model speed, measured like llama-bench: a prompt of `pp` tokens processed at
+// once (prompt tokens per second), then `tg` tokens generated one at a time from an
+// empty cache (generated tokens per second). Greedy choice of each token. The thread
+// count comes from SURAES_THREADS.
+//
+// args: model.gguf [pp] [tg]
+// prints: load_ms pp_tok_s ttft_ms tg_tok_s
+import std.ai.*
+import std.ai.llm.{Llm}
+import std.env
+import std.time
+
+fun main() -> Result[(), Error] {
+    let a = env.args()
+    let pp = if a.count > 2 { a[2].parseInt()? } else { 64 }
+    let tg = if a.count > 3 { a[3].parseInt()? } else { 64 }
+    let t0 = time.now()
+    var model = Llm.load(a[1], contextLength=pp + tg + 1)?
+    let loaded = time.now()
+    // the prompt: the same sentence over and over
+    var ids: [Int] = []
+    let words = model.tokenizer.encode("The quick brown fox jumps over the lazy dog. ")
+    while ids.count < pp {
+        ids.append(words[ids.count % words.count])
+    }
+    let t1 = time.now()
+    let first = Int(model.forward(ids).argmax())
+    let t2 = time.now()
+    model.reset()
+    var next = first
+    let t3 = time.now()
+    for _ in 0..<tg {
+        next = Int(model.forward([next]).argmax())
+    }
+    let t4 = time.now()
+    print("{(loaded - t0) * 1000.0} {Double(pp) / (t2 - t1)} {(t2 - t1) * 1000.0} {Double(tg) / (t4 - t3)}")
+    ok(())
+}

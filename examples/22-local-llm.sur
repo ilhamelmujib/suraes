@@ -1,12 +1,12 @@
 // A language model on your own computer: it loads a GGUF model file and prints the
 // answer while it is generated. No server and no other runtime.
 //
-// Get a model first, for example Qwen2.5-0.5B-Instruct (Apache 2.0, 1.3 GB):
+// Get a model first, for example Qwen2.5-0.5B-Instruct (Apache 2.0, about 500 MB):
 //
-//   curl -L -o qwen2.5-0.5b-instruct-fp16.gguf \
-//     https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-fp16.gguf
+//   curl -L -o qwen2.5-0.5b-instruct-q4_k_m.gguf \
+//     https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
 //
-// Then: suraes run examples/22-local-llm.sur -- qwen2.5-0.5b-instruct-fp16.gguf "Why is the sky blue?"
+// Then: suraes run examples/22-local-llm.sur -- qwen2.5-0.5b-instruct-q4_k_m.gguf "Why is the sky blue?"
 import std.ai.llm.{Llm, Sampler}
 import std.ai.text.{Message}
 import std.env
@@ -16,12 +16,12 @@ import std.time
 
 fun main() -> Result[(), Error] {
     let args = env.args()
-    let path = if args.count > 1 { args[1] } else { "qwen2.5-0.5b-instruct-fp16.gguf" }
+    let path = if args.count > 1 { args[1] } else { "qwen2.5-0.5b-instruct-q4_k_m.gguf" }
     let question = if args.count > 2 { args[2] } else { "Why is the sky blue? Answer in three sentences." }
     if !fs.exists(path) {
         print("{path} not found; download a model first:")
-        print("  curl -L -o qwen2.5-0.5b-instruct-fp16.gguf \\")
-        print("    https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-fp16.gguf")
+        print("  curl -L -o qwen2.5-0.5b-instruct-q4_k_m.gguf \\")
+        print("    https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf")
         return err(Error.msg("no model file"))
     }
 

@@ -274,7 +274,7 @@ extension std.ai {
 /// Neural network layers and losses: [Linear], [crossEntropy], `mse`, the activation
 /// functions `relu`, `sigmoid`, `tanh`, `softmax`, and `logSoftmax` (the same functions
 /// as in `std.ai`), and the transformer kernels [linear], [rmsNorm], [layerNorm],
-/// [rope], [attention], and [silu].
+/// [rope], [attention], [silu], and [swiglu].
 extension std.ai.nn {
     /// Returns the mean cross-entropy loss of `logits` against the class indices `labels`.
     ///
@@ -429,6 +429,24 @@ extension std.ai.nn {
     /// @return the activations.
     /// @panics inside `grad`: it cannot be differentiated yet.
     fun silu[T](x: T) -> T
+
+    /// Returns `silu(gate) * up` element by element, as `Float`: the gated activation of
+    /// Llama-style feed-forward blocks, in one pass.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     print(nn.swiglu(tensor([0.0, 1.0]), tensor([2.0, 2.0])))     // about [0, 1.4621]
+    /// }
+    /// ```
+    ///
+    /// @param gate the values passed through `silu`.
+    /// @param up the values they multiply, with the same shape.
+    /// @return the activations.
+    /// @panics if the shapes differ, and inside `grad`.
+    fun swiglu[T](gate: T, up: T) -> T
 }
 
 /// Datasets and mini-batches: [Dataset], [batches], and the example dataset

@@ -1,0 +1,27 @@
+{
+  "machine": {
+    "cpu": "Apple M5",
+    "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O"
+  },
+  "model": "qwen05-q4_k_m.gguf",
+  "threads": 4,
+  "runs": 5,
+  "sides": {
+    "suraes": {
+      "pp": 270.12,
+      "tg": 151.26,
+      "ttft_ms": 236.93,
+      "load_ms": 27.04,
+      "rss_mb": 415.73,
+      "size_mb": 0.43
+    },
+    "llama.cpp": {
+      "pp": 766.75,
+      "tg": 167.38,
+      "ttft_ms": 89.42,
+      "load_ms": null,
+      "rss_mb": 734.59,
+      "size_mb": 21.65
+    }
+  }
+}

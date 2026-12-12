@@ -5,7 +5,7 @@
 //! import std.ai.llm.{Llm}
 //!
 //! fun main() -> Result[(), Error] {
-//!     var model = Llm.load("qwen2.5-0.5b-instruct-fp16.gguf")?
+//!     var model = Llm.load("qwen2.5-0.5b-instruct-q4_k_m.gguf")?
 //!     model.ask("Why is the sky blue?", maxTokens=200) { piece -> print(piece, end="") }
 //!     print()
 //!     ok(())
@@ -83,7 +83,7 @@ public struct FeedForward[D: dim, F: dim] {
     public down: Float[D, F]
 
     /// Returns the block's output for the rows `x`.
-    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] = nn.linear(nn.silu(nn.linear(x, gate)) * nn.linear(x, up), down)
+    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] = nn.linear(nn.swiglu(nn.linear(x, gate), nn.linear(x, up)), down)
 }
 
 /// Causal self-attention with rotary positions and grouped queries, as in Llama-style
@@ -308,7 +308,7 @@ fun best(xs: [Double], k: Int) -> [Int] {
 /// `generate` and `chat` start from an empty cache, [Llm.forward] adds to it.
 ///
 /// ```
-/// var model = Llm.load("qwen2.5-0.5b-instruct-fp16.gguf")?
+/// var model = Llm.load("qwen2.5-0.5b-instruct-q4_k_m.gguf")?
 /// let answer = model.ask("What is 2 + 2?", sampler=Sampler(temperature=0.0)) { _ -> }
 /// print(answer)     // 2 + 2 equals 4.
 /// ```
