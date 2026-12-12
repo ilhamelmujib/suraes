@@ -418,6 +418,12 @@ first release.
 
 ### Fixed
 
+- A list made in place no longer leaks when a list method is called on it:
+  `[…].map { }`, `make().filter { }`, `flatten`, `flatMap`, `distinct`, `groupBy`,
+  `take`, `skip`, `chunked`, `windowed`, `enumerate` free it afterwards, and their
+  results free in turn when used once (`xs.take(2).count`). `distinct` no longer
+  allocates for struct elements and reports elements that cannot be map keys (like
+  `Set`) instead of comparing them by address.
 - An `Error` no longer leaks its message: it is counted like a `String` (copies retain
   it, drops release it), so `err(Error.msg("…"))`, a failed `parseInt`, `?`,
   `context`, `mapErr`, `orErr`, and `unwrapOr` free what they no longer use.
