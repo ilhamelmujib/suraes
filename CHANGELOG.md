@@ -30,11 +30,24 @@ first release.
   adapter)` gives the logits of a whole sequence, and `model.use(adapter)` adds the
   pairs when the model generates. The model's weights stay packed in the mapped file.
   On an Apple M5 GPU a training step of Qwen2.5-0.5B-Instruct `Q8_0` with a rank-8
-  adapter takes about 29 ms for 64 tokens and 167 ms for 512, all of it on the GPU
+  adapter takes about 27 ms for 64 tokens, 79 for 256, and 161 for 512, all of it on
+  the GPU (mlx_lm, measured beside it: 30, 83, and 183)
   (`examples/24-adapter.sur` teaches it three new answers in about 2 s).
 - The backward step of `nn.attention` on the GPU runs in tiles on the simdgroup
   matrices (as flash attention 2), in float32: about 2 ms for a layer of
   Qwen2.5-0.5B's size over 512 tokens, from 13.
+- The gradient `dx` through a `Q8_0` or `F16` weight is pipelined for longer prompts too
+  (tiles of 128 rows), and on one threadgroup tile in place of two: the next outputs of
+  the weight are loaded into registers while the matrix units work, and a smaller tile
+  keeps more threadgroups on each core. A LoRA step of Qwen2.5-0.5B over 512 tokens:
+  about 6 ms shorter (2 at 256).
+- A long prompt (more than 64 rows) of float16 values times a `Q8_0` or `F16` weight is
+  pipelined in the same way: the up and down projections of Qwen2.5-0.5B over 512 rows,
+  about 465 µs to 436 and 476 to 447.
+- The two matrices of a low-rank adapter on the GPU: `x · a` (few outputs) on a
+  simdgroup per row (26 µs to 16 over 512 rows), and `(x · a) · b` with 32-bit indices
+  and vector loads (68 µs to 22). The forward pass of `nn.crossEntropy` reads the logits
+  once, with a running maximum (2.7 ms to 1.4 for 512 rows of Qwen2.5-0.5B's 151936).
 - The gradient `dx` of a short prompt (up to 64 rows) through a `Q8_0` or `F16` weight
   is pipelined in the same way, and split over fewer threadgroups (parts of at least 2048
   outputs: fewer float32 atomics, and more of `dx` written in half precision at once). A
@@ -370,6 +383,9 @@ first release.
 
 ### Fixed
 
+- `x.to(auto)` of a weight in a model file that the CPU had already unpacked (as `w * 1.0`
+  does) gave a copy of its float32 values in memory the GPU cannot use, and its products
+  ran on the CPU; it now takes the weight's packed blocks, as the first `to(auto)` does.
 - `grad` of a function with a struct argument that holds a `nil` optional (such as an
   `Llm` without an adapter) no longer crashes: the optional's empty part was converted
   as if it held a value.
