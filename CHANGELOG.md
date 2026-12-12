@@ -23,11 +23,18 @@ first release.
   adapter)` gives the logits of a whole sequence, and `model.use(adapter)` adds the
   pairs when the model generates. The model's weights stay packed in the mapped file.
   On an Apple M5 GPU a training step of Qwen2.5-0.5B-Instruct `Q8_0` with a rank-8
-  adapter takes about 55 ms for 64 tokens and 380 ms for 512, all of it on the GPU
+  adapter takes about 45 ms for 64 tokens and 245 ms for 512, all of it on the GPU
   (`examples/24-adapter.sur` teaches it three new answers in about 3 s).
 - The backward step of `nn.attention` on the GPU runs in tiles on the simdgroup
   matrices (as flash attention 2), in float32: about 2 ms for a layer of
   Qwen2.5-0.5B's size over 512 tokens, from 13.
+- Faster training steps on the GPU (a LoRA step of Qwen2.5-0.5B over 512 tokens: 375 ms
+  to about 245): a prompt's attention without padded keys runs in tiles, `dx` of a
+  linear over many rows in tiles of 128 rows, a new gradient is written by the first
+  step that makes it instead of being filled with zeros and added to, the gradient of
+  `x + y` is passed on rather than copied, the key and value gradients of attention
+  split over the query heads, and small weights over many rows (the matrices of an
+  adapter) use the simdgroup matrices.
 - `nn.crossEntropy` of GPU logits runs on the GPU, forward and backward, and inside
   `grad` so do `+` and `-` where the differentiated operands have the result's shape
   (a bias added to a tracked tensor) and `nn.linear` with a float32 weight of few
