@@ -156,11 +156,19 @@ class Adam {
     ///
     /// @param model the parameters to update, passed as `&model`.
     /// @param grads the gradients, usually from `grad(loss)(model, …)`; same type as
-    ///   `model`.
+    ///   `model`. Left out: the mean of the gradients given to `accumulate` since the
+    ///   last step.
     /// @panics if a gradient has a different number of elements than its parameter, if a
     ///   list in `grads` has a different length than in `model`, or if the model's
     ///   structure changes between steps.
-    fun step[P: Params](inout model: P, grads: P)
+    fun step[P: Params](inout model: P, grads: P = nil)
+
+    /// Adds `grads` to the gradients of the next `step(&model)`, which takes their mean:
+    /// the gradients of several batches make one step, with the memory of one batch.
+    ///
+    /// @param grads gradients of the same type as the model, in the same order of leaves.
+    /// @panics if their structure differs from the ones accumulated before.
+    fun accumulate[P: Params](grads: P)
 }
 
 /// The AdamW optimizer: [Adam] with decoupled weight decay, the usual choice for training
@@ -233,11 +241,19 @@ class AdamW {
     ///
     /// @param model the parameters to update, passed as `&model`.
     /// @param grads the gradients, usually from `grad(loss)(model, …)`; same type as
-    ///   `model`.
+    ///   `model`. Left out: the mean of the gradients given to `accumulate` since the
+    ///   last step.
     /// @panics if a gradient has a different number of elements than its parameter, if a
     ///   list in `grads` has a different length than in `model`, or if the model's
     ///   structure changes between steps.
-    fun step[P: Params](inout model: P, grads: P)
+    fun step[P: Params](inout model: P, grads: P = nil)
+
+    /// Adds `grads` to the gradients of the next `step(&model)`, which takes their mean:
+    /// the gradients of several batches make one step, with the memory of one batch.
+    ///
+    /// @param grads gradients of the same type as the model, in the same order of leaves.
+    /// @panics if their structure differs from the ones accumulated before.
+    fun accumulate[P: Params](grads: P)
 }
 
 /// The stochastic gradient descent optimizer, with optional momentum.
@@ -291,11 +307,19 @@ class Sgd {
     /// `grads`, as for [Adam.step].
     ///
     /// @param model the parameters to update, passed as `&model`.
-    /// @param grads the gradients; same type as `model`.
+    /// @param grads the gradients; same type as `model`. Left out: the mean of the
+    ///   gradients given to `accumulate` since the last step.
     /// @panics if a gradient has a different number of elements than its parameter, if a
     ///   list in `grads` has a different length than in `model`, or if the model's
     ///   structure changes between steps.
-    fun step[P: Params](inout model: P, grads: P)
+    fun step[P: Params](inout model: P, grads: P = nil)
+
+    /// Adds `grads` to the gradients of the next `step(&model)`, which takes their mean:
+    /// the gradients of several batches make one step, with the memory of one batch.
+    ///
+    /// @param grads gradients of the same type as the model, in the same order of leaves.
+    /// @panics if their structure differs from the ones accumulated before.
+    fun accumulate[P: Params](grads: P)
 }
 
 // std.ai.data

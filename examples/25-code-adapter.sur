@@ -47,14 +47,21 @@ fun main() -> Result[(), Error] {
 
     seed(1)
     var adapter = Adapter.of(model, rank=8, targets=["q", "v", "o"])
-    let steps = if windows.count < 200 { windows.count } else { 200 }
-    var opt = AdamW(lr=0.0005, warmup=steps / 10, steps=steps, maxNorm=1.0)
+    // each step: the mean gradient of 4 windows (one window's memory)
+    let batch = 4
+    let steps = windows.count / batch
+    var opt = AdamW(lr=0.001, warmup=steps / 10, steps=steps, maxNorm=1.0)
     print("held-out loss before: {meanLoss(adapter, model, check)}")
     let t0 = time.now()
     for i in 0..<steps {
-        let (loss, g) = valueAndGrad(adapterLoss)(adapter, model, windows[i])
-        opt.step(&adapter, g)
-        if (i + 1) % 50 == 0 {
+        var loss = 0.0
+        for w in windows[i * batch:(i + 1) * batch] {
+            let (l, g) = valueAndGrad(adapterLoss)(adapter, model, w)
+            opt.accumulate(g)
+            loss += Double(l) / Double(batch)
+        }
+        opt.step(&adapter)
+        if (i + 1) % 10 == 0 {
             print("step {i + 1}: loss {loss}, held-out {meanLoss(adapter, model, check)}")
         }
     }

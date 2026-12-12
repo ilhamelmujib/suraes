@@ -10,6 +10,10 @@ first release.
 
 ### Added
 
+- Gradient accumulation: `opt.accumulate(grads)` adds gradients to the optimizer's sums
+  and `opt.step(&model)` makes one step from their mean, so several batches make one
+  step with the memory of one (on the GPU the sums stay there: one kernel per
+  parameter). `examples/25-code-adapter.sur` takes 4 windows a step.
 - `TokenData` in `std.ai.llm`, for training on a corpus: `TokenData.build(tokenizer,
   texts, path)` tokenizes texts once and keeps the tokens in a `.npy` file,
   `TokenData.cached` reads that file when it exists, `split(heldOut)` sets the end apart
