@@ -10,6 +10,11 @@ first release.
 
 ### Added
 
+- The `disk` device in `std.ai`: `x.to(disk)` keeps a tensor's data in a file on a disk
+  (the folder of `useDisk(dir)`), mapped into memory, so the operating system can drop
+  its pages when memory runs short instead of writing them to swap. Operations read it
+  like a CPU tensor; `.to(cpu)` copies it back. The file is removed as soon as it is
+  mapped (Linux and macOS).
 - `Int.MAX`/`Int.MIN` (and the same on every integer type), `Char.uppercased()`/
   `lowercased()`, `String.reversed()` (by characters), and on lists `distinct()` (the
   first of equal elements, in order), `flatMap(f)`, and `flatten()` for a list of lists.
@@ -418,6 +423,13 @@ first release.
 
 ### Fixed
 
+- `some(x)`, `ok(x)`, and `err(x)` passed straight to a function are freed after the
+  call. Training an adapter leaked one copy of it per step (`Llm.hidden` takes
+  `some(adapter)`), until the GPU ran out of memory regions.
+- Names and messages that the tensor and Python runtime copy to the heap
+  (`model.save` names, error messages) have a count word of their own. Releasing such a
+  copy used to change the 8 bytes before it, which could be the size of a tensor in a
+  shape (`model.save` then wrote a wrong header, now and then).
 - More temporaries are freed: `zip` (its pairs are copies now), `first`, `last`,
   `get`, `find`, `min`, `max`, `reduce`, and `fold` on a list made in place; an index
   or a field of a value made in place (`make()[0].name`, `pair().0`); `a ?? b` used

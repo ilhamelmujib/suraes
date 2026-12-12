@@ -7,9 +7,16 @@
 
 /// A compute device that tensors and models can be moved to with `.to(device)`.
 ///
-/// The device values are `cpu`, `gpu` (the same as `gpu(0)`), `gpu(i)`, and `auto` (a GPU
-/// if one is available, otherwise the CPU). The device is a run-time property, not part
-/// of a tensor's type. Printing a device shows `cpu`, `auto`, or `gpu(i)`.
+/// The device values are `cpu`, `gpu` (the same as `gpu(0)`), `gpu(i)`, `auto` (a GPU
+/// if one is available, otherwise the CPU), and `disk`. The device is a run-time property,
+/// not part of a tensor's type. Printing a device shows `cpu`, `auto`, `disk`, or `gpu(i)`.
+///
+/// A tensor on the `disk` keeps its data in a file on a disk (the folder of [useDisk]),
+/// mapped into memory: the operating system reads its pages when they are used and drops
+/// them again when memory runs short, without writing them to swap. Operations read it
+/// like a CPU tensor and give CPU tensors; `.to(cpu)` copies it back into memory. Use it
+/// for big data that is read rarely (an external disk is much slower than memory). Linux
+/// and macOS only.
 ///
 /// GPUs are not supported yet: moving anything to `gpu` or `gpu(i)` panics, and `auto`
 /// always means the CPU.
@@ -404,6 +411,21 @@ extension std.ai {
     /// }
     /// ```
     fun seed(n: Int)
+
+    /// Sets the folder whose disk keeps the tensors moved `.to(disk)` from now on. Without
+    /// it, the folder is `$SURAES_DISK`, else `$TMPDIR`, else `/tmp`. No file stays behind
+    /// in it: each one is removed as soon as it is mapped.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    ///
+    /// fn main() {
+    ///     useDisk("/Volumes/data")
+    ///     let x = randn(1000, 1000).to(disk)
+    ///     print(x.device, x.sum().device)     // disk cpu
+    /// }
+    /// ```
+    fun useDisk(dir: String)
 
     /// The name of the GPU that `gpu` uses, such as `"Apple M5"`, or `""` if there is none.
     fun gpuName() -> String

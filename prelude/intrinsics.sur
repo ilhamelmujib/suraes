@@ -355,6 +355,10 @@ extension std.ai {
 
     /// A GPU if one is available, otherwise the CPU; a value, used without parentheses.
     fun auto() -> Device
+
+    /// The disk tier; a value, used without parentheses: `x.to(disk)` keeps the data in
+    /// a mapped file in the folder of [std.ai.useDisk] (Linux and macOS).
+    fun disk() -> Device
 }
 
 // std.ai.nn also exports relu, sigmoid, softmax, log_softmax, and tanh from std.ai.
@@ -578,14 +582,13 @@ extension Tensor {
     /// @panics if `axis` is not the last dimension.
     fun log_softmax(axis: Int = -1) -> Tensor
 
-    /// Returns the tensor on `device`.
+    /// Returns the tensor on `device`: itself if it is there already, otherwise a copy
+    /// (on Apple chips the GPU uses a model file's memory where it is).
     ///
-    /// Only the CPU exists yet, so the tensor itself is returned for `cpu` and `auto`.
-    ///
-    /// @panics if `device` is a GPU.
+    /// @panics if `device` is a GPU and there is none, or the disk cannot hold the data.
     fun to(device: Device) -> Tensor
 
-    /// Returns the tensor on the CPU; currently the tensor itself.
+    /// Returns the tensor on the CPU (the same as `.to(cpu)`).
     fun cpu() -> Tensor
 
     /// Returns `max(x, 0)` for every element; see [std.ai.relu].
