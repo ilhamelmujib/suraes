@@ -20,8 +20,9 @@ first release.
   GPU result. `.to(device)` on a struct or tuple moves each tensor in it. `gpuName()` and
   `gpuMemory()` describe the GPU.
 - `Llm.load(path, device = gpu)` (or `auto`: the GPU when the model fits in half its
-  memory). On an Apple M5, Qwen2.5-1.5B-Instruct `Q8_0` generates about 70 tokens per
-  second on the GPU (48 on the CPU) and reads a 64-token prompt at about 720 (335).
+  memory). On an Apple M5, Qwen2.5-1.5B-Instruct generates about 109 tokens per second
+  on the GPU with `Q4_K_M` (78 on the CPU; llama.cpp with Metal: about 106) and about 75
+  with `Q8_0` (48; llama.cpp with Metal: about 73).
 - Writing rows of a tensor: `x[a:b] = v`.
 - `benchmarks/llm/run.py --gpu` adds a GPU row.
 - Quantized model files run without converting their weights: GGUF tensors of the block
