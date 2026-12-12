@@ -418,6 +418,9 @@ first release.
 
 ### Fixed
 
+- An `Error` no longer leaks its message: it is counted like a `String` (copies retain
+  it, drops release it), so `err(Error.msg("…"))`, a failed `parseInt`, `?`,
+  `context`, `mapErr`, `orErr`, and `unwrapOr` free what they no longer use.
 - `json.decode` no longer leaks: it frees its parse tree (it kept all of it, about
   1.7 KB for a small struct), the text when it is made in place, and on failure the
   part already decoded and the partial tree. `null` in a `json.Value` is one shared
