@@ -10,7 +10,7 @@
 // Then: suraes run examples/24-adapter.sur -- qwen2.5-0.5b-instruct-q8_0.gguf
 import std.ai.*
 import std.ai.llm.{Llm, Adapter, Sampler, answerLoss}
-import std.ai.optim.{Adam}
+import std.ai.optim.{AdamW}
 import std.ai.text.{Message, chatml}
 import std.env
 import std.fs
@@ -47,7 +47,7 @@ fun main() -> Result[(), Error] {
     }
     seed(1)
     var adapter = Adapter.of(model, rank=8, targets=["q", "v", "o"])
-    var opt = Adam(lr=0.002)
+    var opt = AdamW(lr=0.002, warmup=5, steps=60, maxNorm=1.0)
     let t0 = time.now()
     for step in 0..<60 {
         let i = step % examples.count

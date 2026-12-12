@@ -94,9 +94,9 @@ struct Linear[I: dim, O: dim] {
 ///     b: Float[1]
 /// }
 ///
-/// fn loss(m: Model, x: Float[?, 3], y: Float[?]) -> Float = ((x @ m.w + m.b - y) ** 2).mean()
+/// fun loss(m: Model, x: Float[?, 3], y: Float[?]) -> Float = ((x @ m.w + m.b - y) ** 2).mean()
 ///
-/// fn main() {
+/// fun main() {
 ///     seed(0)
 ///     let x = randn(64, 3)
 ///     let y = x @ tensor([1.0, -2.0, 0.5]) + 0.3
@@ -110,9 +110,10 @@ struct Linear[I: dim, O: dim] {
 /// }
 /// ```
 ///
-/// @see [Sgd]
+/// @see [AdamW], [Sgd]
 class Adam {
-    /// The learning rate (step size).
+    /// The learning rate (step size); the peak of the schedule when `warmup` or `steps`
+    /// is set.
     lr: Double = 0.001
 
     /// The decay rate of the first moment estimate (the running mean of gradients).
@@ -125,12 +126,105 @@ class Adam {
     /// A small constant added to the denominator for numerical stability.
     eps: Double = 0.00000001
 
-    /// The L2 penalty: `weight_decay * p` is added to the gradient of every parameter `p`
-    /// before the update (as in classic Adam, not the decoupled decay of AdamW).
-    weight_decay: Double = 0.0
+    /// The L2 penalty: `weightDecay * p` is added to the gradient of every parameter `p`
+    /// before the update (as in classic Adam; [AdamW] decays apart from the gradient).
+    weightDecay: Double = 0.0
+
+    /// The largest norm of the gradients of a step: when it is above zero, all the
+    /// gradients of the step (every float leaf of `grads`) are scaled by the same factor
+    /// so that their L2 norm together is at most `maxNorm`. `0.0` leaves them as they are.
+    maxNorm: Double = 0.0
+
+    /// The number of steps over which the learning rate rises linearly from `lr / warmup`
+    /// to `lr`; `0` starts at `lr`.
+    warmup: Int = 0
+
+    /// The step at which the learning rate has fallen from `lr` (after the warm-up) to
+    /// `minLr` along half a cosine; it stays at `minLr` after that. `0` keeps `lr`.
+    steps: Int = 0
+
+    /// The learning rate at the end of the cosine schedule (`steps`).
+    minLr: Double = 0.0
 
     /// Updates `model` in place with one Adam step, using the bias-corrected moment
     /// estimates.
+    ///
+    /// Every float leaf of `model` (float tensors and float scalars, in fields, tuples, and
+    /// lists, in declaration order) is updated with the leaf at the same position in
+    /// `grads`. Non-float fields are left unchanged. Use one optimizer for one model: the
+    /// moment estimates are matched to the leaves by position.
+    ///
+    /// @param model the parameters to update, passed as `&model`.
+    /// @param grads the gradients, usually from `grad(loss)(model, …)`; same type as
+    ///   `model`.
+    /// @panics if a gradient has a different number of elements than its parameter, if a
+    ///   list in `grads` has a different length than in `model`, or if the model's
+    ///   structure changes between steps.
+    fun step[P: Params](inout model: P, grads: P)
+}
+
+/// The AdamW optimizer: [Adam] with decoupled weight decay, the usual choice for training
+/// transformers and their adapters.
+///
+/// Each step moves every parameter `p` by `lr * (m / (sqrt(v) + eps) + weightDecay * p)`
+/// (with the bias-corrected moments `m` and `v`), so the decay does not pass through the
+/// moment estimates. With [AdamW.warmup] and [AdamW.steps], `lr` rises at the start and
+/// falls along a cosine; with [AdamW.maxNorm], the gradients of a step are clipped
+/// together.
+///
+/// ```suraes
+/// import std.ai.*
+/// import std.ai.optim.{AdamW}
+///
+/// fun f(x: Float[2]) -> Float = (x * x).sum()
+///
+/// fun main() {
+///     var x = tensor([3.0, -4.0])
+///     var opt = AdamW(lr=0.1, weightDecay=0.0, warmup=10, steps=200, maxNorm=1.0)
+///     for _ in 0..<200 {
+///         opt.step(&x, grad(f)(x))
+///     }
+///     print(f(x) < 0.01)    // true
+/// }
+/// ```
+///
+/// @see [Adam], [Sgd]
+class AdamW {
+    /// The learning rate (step size); the peak of the schedule when `warmup` or `steps`
+    /// is set.
+    lr: Double = 0.001
+
+    /// The decay rate of the first moment estimate (the running mean of gradients).
+    beta1: Double = 0.9
+
+    /// The decay rate of the second moment estimate (the running mean of squared
+    /// gradients).
+    beta2: Double = 0.999
+
+    /// A small constant added to the denominator for numerical stability.
+    eps: Double = 0.00000001
+
+    /// The decoupled decay: each step also moves every parameter `p` by
+    /// `-lr * weightDecay * p`.
+    weightDecay: Double = 0.01
+
+    /// The largest norm of the gradients of a step: when it is above zero, all the
+    /// gradients of the step (every float leaf of `grads`) are scaled by the same factor
+    /// so that their L2 norm together is at most `maxNorm`. `0.0` leaves them as they are.
+    maxNorm: Double = 0.0
+
+    /// The number of steps over which the learning rate rises linearly from `lr / warmup`
+    /// to `lr`; `0` starts at `lr`.
+    warmup: Int = 0
+
+    /// The step at which the learning rate has fallen from `lr` (after the warm-up) to
+    /// `minLr` along half a cosine; it stays at `minLr` after that. `0` keeps `lr`.
+    steps: Int = 0
+
+    /// The learning rate at the end of the cosine schedule (`steps`).
+    minLr: Double = 0.0
+
+    /// Updates `model` in place with one AdamW step.
     ///
     /// Every float leaf of `model` (float tensors and float scalars, in fields, tuples, and
     /// lists, in declaration order) is updated with the leaf at the same position in
@@ -156,9 +250,9 @@ class Adam {
 /// import std.ai.*
 /// import std.ai.optim.{Sgd}
 ///
-/// fn f(x: Float[2]) -> Float = (x * x).sum()
+/// fun f(x: Float[2]) -> Float = (x * x).sum()
 ///
-/// fn main() {
+/// fun main() {
 ///     var x = tensor([3.0, -4.0])
 ///     var opt = Sgd(lr=0.1)
 ///     opt.step(&x, grad(f)(x))    // x - 0.1 * 2x
@@ -166,13 +260,30 @@ class Adam {
 /// }
 /// ```
 ///
-/// @see [Adam]
+/// @see [Adam], [AdamW]
 class Sgd {
-    /// The learning rate (step size).
+    /// The learning rate (step size); the peak of the schedule when `warmup` or `steps`
+    /// is set.
     lr: Double = 0.01
 
     /// The momentum factor; `0.0` disables momentum.
     momentum: Double = 0.0
+
+    /// The largest norm of the gradients of a step: when it is above zero, all the
+    /// gradients of the step (every float leaf of `grads`) are scaled by the same factor
+    /// so that their L2 norm together is at most `maxNorm`. `0.0` leaves them as they are.
+    maxNorm: Double = 0.0
+
+    /// The number of steps over which the learning rate rises linearly from `lr / warmup`
+    /// to `lr`; `0` starts at `lr`.
+    warmup: Int = 0
+
+    /// The step at which the learning rate has fallen from `lr` (after the warm-up) to
+    /// `minLr` along half a cosine; it stays at `minLr` after that. `0` keeps `lr`.
+    steps: Int = 0
+
+    /// The learning rate at the end of the cosine schedule (`steps`).
+    minLr: Double = 0.0
 
     /// Updates `model` in place with one SGD step.
     ///

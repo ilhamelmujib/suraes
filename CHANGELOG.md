@@ -10,6 +10,11 @@ first release.
 
 ### Added
 
+- `AdamW` in `std.ai.optim`: Adam with decoupled weight decay (`weightDecay`, 0.01 by
+  default). `Adam`, `AdamW`, and `Sgd` take a learning-rate schedule (`warmup` steps of
+  linear rise, then a cosine down to `minLr` at step `steps`; `opt.lr` is the peak and can
+  be set between steps) and clip the gradients of each step together to an L2 norm of at
+  most `maxNorm`. On the GPU the norm and the factor stay there, so clipping adds no wait.
 - `nn.half(x)` keeps a tensor's values in float16 on a GPU (the type stays `Float`):
   `nn.linear`, `nn.rmsNorm`, `nn.rope`, `nn.attention`, `nn.swiglu`, `nn.silu`,
   `nn.crossEntropy` and `+`/`-`/`*`/`/` read and write float16 after it, and their
@@ -241,6 +246,8 @@ first release.
   On `SortedMap`, `m.first()` is an error that says to write `m.first`.
 
 ### Changed
+
+- `Adam`'s `weight_decay` is now `weightDecay`, like every other name in the library.
 
 - Faster generation: `.argmax()` of a float32 tensor runs vector code, slices whose
   steps are 1 are copied as runs of memory, attention uses the threads from shorter
