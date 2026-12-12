@@ -10,6 +10,13 @@ first release.
 
 ### Added
 
+- `Int.MAX`/`Int.MIN` (and the same on every integer type), `Char.uppercased()`/
+  `lowercased()`, `String.reversed()` (by characters), and on lists `distinct()` (the
+  first of equal elements, in order), `flatMap(f)`, and `flatten()` for a list of lists.
+- Errors for what other languages write: `val`, `?:`, `cond ? a : b`, `throw`,
+  `for (x in xs)`, `xs.length`, `s.toUpperCase()`, `null`, `0..n` and others say how
+  suraes writes it (code E0111, or a note "did you mean …?"), with the fix in
+  `suraes check --json`.
 - Gradient accumulation: `opt.accumulate(grads)` adds gradients to the optimizer's sums
   and `opt.step(&model)` makes one step from their mean, so several batches make one
   step with the memory of one (on the GPU the sums stay there: one kernel per

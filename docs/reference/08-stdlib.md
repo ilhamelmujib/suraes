@@ -7,10 +7,10 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | Module | Main contents |
 |---|---|
 | *prelude* | See the official list in [06 §6.1](06-modules-tooling.md#imports) |
-| `std.str` | `String` methods: `count split splitOnce splitWhitespace lines trim trimStart trimEnd uppercased lowercased replace find contains startsWith parseInt parseDouble chars bytes hash` |
-| *(char)* | `Char` methods: `isLetter isAlphanumeric isNumeric isWhitespace isUpper isLower isAscii isAsciiDigit isAsciiAlphanumeric isAsciiHexdigit toString`, and `digitToInt(radix) -> Int?` (radix 2..=36; panics otherwise) |
+| `std.str` | `String` methods: `count split splitOnce splitWhitespace lines trim trimStart trimEnd uppercased lowercased reversed replace find contains startsWith parseInt parseDouble chars bytes hash` |
+| *(char)* | `Char` methods: `isLetter isAlphanumeric isNumeric isWhitespace isUpper isLower isAscii isAsciiDigit isAsciiAlphanumeric isAsciiHexdigit uppercased lowercased toString`, and `digitToInt(radix) -> Int?` (radix 2..=36; panics otherwise) |
 | `std.collections` | `List`, `Map`, `Set` (built in); `Deque`, `Heap`, `SortedMap`, `Counter` (see [below](#stdcollections)) |
-| `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedBy enumerate zip take skip chunked windowed any all count first last join`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
+| `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedBy enumerate zip take skip chunked windowed any all count first last join`, on lists also `distinct flatMap` and, for a list of lists, `flatten`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
 | `std.math` | `sqrt exp log sin cos clamp`; constants `PI E INF NAN` |
 | `std.random` | `Rng`, `seed`, `choice`, `shuffle`, `uniform`, `normal` |
 | `std.fs` | `readText writeText readBytes writeBytes exists remove listDir mkdir open` (handles are closed automatically) |

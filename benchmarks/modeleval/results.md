@@ -9,19 +9,20 @@ by `std.ai.llm`.
 |---|---|---|---|---|---|
 | qwen2.5-0.5b-instruct-q8_0.gguf | 14% | 7 of 50 | 7 | 2026-12-12 | 361 s |
 | smollm2-360m-instruct-q8_0.gguf | 22% | 11 of 50 | 11 | 2026-12-12 | 919 s |
+| qwen15-q8_0.gguf | 42% | 21 of 50 | 20 | 2026-12-12 | 547 s |
 
 The most common problems in the models' programs (error codes, `output` for a wrong output,
 `run` for a crash):
 
 | Problem | Count |
 |---|---|
-| E0201 | 73 |
-| E0101 | 50 |
-| E0302 | 38 |
-| E0301 | 27 |
-| E0303 | 27 |
-| E0401 | 15 |
-| E0102 | 12 |
-| output | 10 |
-| E0300 | 9 |
-| E0100 | 8 |
+| E0201 | 76 |
+| E0101 | 57 |
+| E0302 | 56 |
+| E0401 | 45 |
+| E0301 | 40 |
+| E0303 | 29 |
+| E0300 | 26 |
+| E0311 | 20 |
+| E0102 | 16 |
+| output | 16 |

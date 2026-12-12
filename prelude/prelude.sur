@@ -328,6 +328,14 @@ extension Char {
 
     /// Returns a one-character string.
     fun to_str() -> String
+
+    /// Returns the character in uppercase: `'a'.uppercased()` is `'A'`. Latin, Greek, and
+    /// Cyrillic letters are converted; a character without a one-character uppercase
+    /// form (`'ß'`) is returned unchanged.
+    fun uppercased() -> Char
+
+    /// Returns the character in lowercase: `'A'.lowercased()` is `'a'`.
+    fun lowercased() -> Char
 }
 
 /// Methods of `String`, immutable UTF-8 text.
@@ -364,6 +372,9 @@ extension String {
     ///
     /// Latin, Greek, and Cyrillic letters are converted. Other characters are unchanged.
     fun lowercased() -> String
+
+    /// Returns the characters in reverse order: `"abc".reversed()` is `"cba"`.
+    fun reversed() -> String
 
     /// Returns the string without leading and trailing whitespace (Unicode whitespace,
     /// as in [Char.is_whitespace]).
@@ -741,6 +752,24 @@ extension List[T] {
 
     /// Returns a copy of the list in reverse order, leaving the list unchanged.
     fun reversed() -> [T]
+
+    /// Returns the elements without repeats: the first of equal elements, in order.
+    ///
+    /// ```suraes
+    /// print([3, 1, 3, 2, 1].distinct())     // [3, 1, 2]
+    /// ```
+    fun distinct() -> [T]
+
+    /// Returns the lists that `f` makes from the elements, joined into one list.
+    ///
+    /// ```suraes
+    /// print([1, 2].flatMap { [it, it * 10] })     // [1, 10, 2, 20]
+    /// ```
+    fun flat_map[U](f: (T) -> [U]) -> [U]
+
+    /// For a list of lists, returns their elements in one list, in order:
+    /// `[[1, 2], [3]].flatten()` is `[1, 2, 3]`.
+    fun flatten() -> [T]
 
     /// Joins the elements into one string, with `sep` between them.
     ///

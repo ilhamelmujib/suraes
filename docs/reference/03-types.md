@@ -58,6 +58,8 @@ let c = UInt8.wrap(300)     // 44
 let d = Int32.tryFrom(big)  // Result[Int32, Error]
 ```
 
+Each integer type has its limits as constants: `Int.MAX`, `Int.MIN`, `UInt8.MAX` (255), `Int32.MIN`.
+
 ## 3.2 Untyped literals and constants
 
 Numeric literals **have no type yet** until they are used (as in Go):
