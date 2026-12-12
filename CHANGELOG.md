@@ -10,6 +10,13 @@ first release.
 
 ### Added
 
+- `TokenData` in `std.ai.llm`, for training on a corpus: `TokenData.build(tokenizer,
+  texts, path)` tokenizes texts once and keeps the tokens in a `.npy` file,
+  `TokenData.cached` reads that file when it exists, `split(heldOut)` sets the end apart
+  for evaluation, and `windows(length)` cuts the tokens into shuffled pieces of one
+  length. `meanLoss(adapter, model, windows)` is the mean `adapterLoss` over windows,
+  without gradients. `examples/25-code-adapter.sur` trains an adapter on suraes sources
+  with them and prints the held-out loss as it goes.
 - `AdamW` in `std.ai.optim`: Adam with decoupled weight decay (`weightDecay`, 0.01 by
   default). `Adam`, `AdamW`, and `Sgd` take a learning-rate schedule (`warmup` steps of
   linear rise, then a cosine down to `minLr` at step `steps`; `opt.lr` is the peak and can
@@ -400,6 +407,10 @@ first release.
 
 ### Fixed
 
+- Long GPU runs no longer stop with "too many GPU memory regions": a size class kept at
+  most 64 free blocks and lost the others, so a program that freed many tensors of one
+  size at once (a training step followed by an evaluation) made the pool take new memory
+  every time. The free lists now grow.
 - `x.to(auto)` of a weight in a model file that the CPU had already unpacked (as `w * 1.0`
   does) gave a copy of its float32 values in memory the GPU cannot use, and its products
   ran on the CPU; it now takes the weight's packed blocks, as the first `to(auto)` does.

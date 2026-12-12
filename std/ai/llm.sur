@@ -23,15 +23,16 @@
 //! a key-value cache), [FeedForward] (SwiGLU), and [Block]. Their sizes are `dim`
 //! generics, so mismatched layers are compile errors when the sizes are known. Inside
 //! `grad` they are differentiated like any tensor code: [Adapter] trains a low-rank
-//! adapter of a model with [adapterLoss] or [answerLoss], and [Llm.use] adds it when the
-//! model generates.
+//! adapter of a model with [adapterLoss] or [answerLoss] (on a corpus: [TokenData] and
+//! [meanLoss]), and [Llm.use] adds it when the model generates.
 //!
 //! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
 
 import std.ai.*
 import std.ai.nn
-import std.ai.io.{Gguf, gguf}
+import std.ai.io.{Gguf, gguf, loadNpy, saveNpy}
 import std.ai.text.{Message, Tokenizer, chatml}
+import std.fs
 import std.json
 import std.math
 import std.time
@@ -955,6 +956,132 @@ public fun answerLoss(adapter: Adapter, model: Llm, prompt: [Int], answer: [Int]
     let tokens = prompt + answer
     let h = model.hidden(tokens[:tokens.count - 1], some(adapter))
     nn.crossEntropy(nn.linear(h[p - 1:], model.output), tensor(answer))
+}
+
+/// The tokens of a set of texts for training, made once and kept in a file.
+///
+/// [TokenData.build] tokenizes the texts, each followed by the tokenizer's end-of-text
+/// token, into one sequence of int32 tokens and writes it to a `.npy` file;
+/// [TokenData.load] reads that file back, so later runs do not tokenize again
+/// ([TokenData.cached] does whichever is needed). [TokenData.split] sets the end apart
+/// for evaluation, and [TokenData.windows] cuts the tokens into pieces for
+/// [adapterLoss].
+///
+/// ```
+/// let data = TokenData.cached("docs.tokens.npy", model.tokenizer) { texts }?
+/// let (train, held) = data.split(0.05)
+/// var opt = AdamW(lr=0.0002, warmup=20, steps=1000)
+/// for (i, w) in train.windows(256).enumerate() {
+///     opt.step(&adapter, grad(adapterLoss)(adapter, model, w))
+///     if i % 100 == 0 {
+///         print("held-out loss", meanLoss(adapter, model, held.windows(256, shuffle=false)[:8]))
+///     }
+/// }
+/// ```
+public struct TokenData {
+    /// All the tokens, in order.
+    public tokens: Int32[?]
+
+    /// The number of tokens.
+    public var count: Int { tokens.shape[0] }
+
+    /// Tokenizes `texts` with `tokenizer` (each text followed by its end-of-text token,
+    /// when it has one) and writes the tokens to `path` (a `.npy` file).
+    ///
+    /// @return the tokens, or `err` if the file cannot be written.
+    public static fun build(tokenizer: Tokenizer, texts: [String], path: String) -> Result[TokenData, Error] {
+        var ids: [Int] = []
+        for text in texts {
+            for id in tokenizer.encode(text) {
+                ids.append(id)
+            }
+            if let some(e) = tokenizer.eos {
+                ids.append(e)
+            }
+        }
+        let data = TokenData(tokens=tensor(ids).cast[Int32]())
+        saveNpy(path, data.tokens)?
+        ok(data)
+    }
+
+    /// Reads the tokens that [TokenData.build] wrote to `path`.
+    ///
+    /// @return the tokens, or `err` if the file cannot be read or does not hold int32
+    ///   tokens.
+    public static fun load(path: String) -> Result[TokenData, Error] = ok(TokenData(tokens=loadNpy[Int32[?]](path)?))
+
+    /// [TokenData.load] when `path` exists, else [TokenData.build] with the texts that
+    /// `texts` returns (it is called only then).
+    public static fun cached(path: String, tokenizer: Tokenizer, texts: () -> [String]) -> Result[TokenData, Error] {
+        if fs.exists(path) {
+            return TokenData.load(path)
+        }
+        TokenData.build(tokenizer, texts(), path)
+    }
+
+    /// The tokens split in two: the first part, and the last `heldOut` of them (a
+    /// fraction between 0 and 1) for measuring the loss on tokens not trained on.
+    public fun split(heldOut: Double) -> (TokenData, TokenData) {
+        let n = count
+        var cut = n - Int(Double(n) * heldOut)
+        if cut < 0 {
+            cut = 0
+        }
+        if cut > n {
+            cut = n
+        }
+        (TokenData(tokens=tokens[:cut]), TokenData(tokens=tokens[cut:]))
+    }
+
+    /// The tokens cut into windows of `length` tokens that do not overlap (the rest at
+    /// the end is left out), in a random order from the generator of `seed` when
+    /// `shuffle`.
+    ///
+    /// @panics if `length` is less than 2.
+    public fun windows(length: Int, shuffle: Bool = true) -> [[Int]] {
+        if length < 2 {
+            panic("TokenData.windows: length {length}; at least 2 is needed")
+        }
+        let n = count / length
+        var order: [Int] = []
+        for i in 0..<n {
+            order.append(i)
+        }
+        if shuffle && n > 1 {
+            // Fisher–Yates with one draw per place
+            let r: [[Double]] = rand(1, n).toList()
+            var i = n - 1
+            while i > 0 {
+                var j = Int(r[0][i] * Double(i + 1))
+                if j > i {
+                    j = i
+                }
+                let x = order[i]
+                order[i] = order[j]
+                order[j] = x
+                i -= 1
+            }
+        }
+        var out: [[Int]] = []
+        for i in order {
+            let w: [Int] = tokens[i * length:(i + 1) * length].toList()
+            out.append(w)
+        }
+        out
+    }
+}
+
+/// The mean of [adapterLoss] over `windows` (each at least 2 tokens), without
+/// gradients: the loss on held-out tokens during training. 0 for no windows.
+public fun meanLoss(adapter: Adapter, model: Llm, windows: [[Int]]) -> Double {
+    if windows.isEmpty {
+        return 0.0
+    }
+    var sum = 0.0
+    for w in windows {
+        sum += Double(adapterLoss(adapter, model, w))
+    }
+    sum / Double(windows.count)
 }
 
 /// A function that a model may call in a [Chat]: its name, what it does, the JSON Schema

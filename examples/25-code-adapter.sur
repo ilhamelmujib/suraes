@@ -1,0 +1,64 @@
+// Training a low-rank adapter (LoRA) on code: the suraes sources of a directory are
+// tokenized once into a file, a part of them is set apart, and the loss on that part
+// shows whether the model is learning the language or only the lines it has seen.
+//
+// Get a model first (see examples/24-adapter.sur), then:
+//
+//   suraes run examples/25-code-adapter.sur -- qwen2.5-0.5b-instruct-q8_0.gguf std
+import std.ai.*
+import std.ai.llm.{Llm, Adapter, TokenData, adapterLoss, meanLoss}
+import std.ai.optim.{AdamW}
+import std.env
+import std.fs
+import std.time
+
+/// The text of every `.sur` file under `dir`.
+fun sources(dir: String) -> [String] {
+    var out: [String] = []
+    for name in fs.listDir(dir).unwrapOr([]) {
+        let path = dir + "/" + name
+        if name.endsWith(".sur") {
+            out.append(fs.readText(path).unwrapOr(""))
+        } else if !name.contains(".") {
+            out += sources(path)
+        }
+    }
+    out
+}
+
+fun main() -> Result[(), Error] {
+    let args = env.args()
+    let path = if args.count > 1 { args[1] } else { "qwen2.5-0.5b-instruct-q8_0.gguf" }
+    let dir = if args.count > 2 { args[2] } else { "std" }
+    if !fs.exists(path) {
+        print("{path} not found; download a model first (see examples/24-adapter.sur)")
+        return err(Error.msg("no model file"))
+    }
+    var model = Llm.load(path, contextLength=512, device=auto)?
+
+    // tokenized on the first run only
+    let data = TokenData.cached("code.tokens.npy", model.tokenizer) { sources(dir) }?
+    let (train, held) = data.split(0.1)
+    let length = 256
+    let windows = train.windows(length)
+    let probe = held.windows(length, shuffle=false)
+    let check = if probe.count > 8 { probe[:8] } else { probe }
+    print("{data.count} tokens: {windows.count} windows to train on, {held.count} held out")
+
+    seed(1)
+    var adapter = Adapter.of(model, rank=8, targets=["q", "v", "o"])
+    let steps = if windows.count < 200 { windows.count } else { 200 }
+    var opt = AdamW(lr=0.0005, warmup=steps / 10, steps=steps, maxNorm=1.0)
+    print("held-out loss before: {meanLoss(adapter, model, check)}")
+    let t0 = time.now()
+    for i in 0..<steps {
+        let (loss, g) = valueAndGrad(adapterLoss)(adapter, model, windows[i])
+        opt.step(&adapter, g)
+        if (i + 1) % 50 == 0 {
+            print("step {i + 1}: loss {loss}, held-out {meanLoss(adapter, model, check)}")
+        }
+    }
+    print("{steps} steps in {Int(time.now() - t0)} s")
+    adapter.save("code.safetensors")?
+    ok(())
+}
