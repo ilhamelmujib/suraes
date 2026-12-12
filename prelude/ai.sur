@@ -486,7 +486,8 @@ extension std.ai.nn {
     /// as many bytes, and give float16 results too, as the activations of a language model
     /// usually are. The type stays `Float`, and the values are those of `x` rounded to
     /// about 3 decimal digits (at most 65504 in size). On the CPU, `x` is returned as it
-    /// is. Inside `grad` the gradient passes through unchanged, in float32.
+    /// is. Inside `grad` the gradient passes through unchanged; the gradients of float16
+    /// values are float16 too.
     ///
     /// ```suraes
     /// import std.ai.*
