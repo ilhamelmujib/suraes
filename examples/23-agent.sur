@@ -1,0 +1,85 @@
+// An agent on your own computer: a local language model that calls two functions of
+// this program, and answers with a typed value. `@tool` turns a function into a tool
+// (its `///` comment tells the model what it does), and `askAs[T]` makes the model
+// write JSON that always decodes into `T`.
+//
+// Get a model first, for example Qwen2.5-0.5B-Instruct (Apache 2.0, about 530 MB):
+//
+//   curl -L -o qwen2.5-0.5b-instruct-q8_0.gguf \
+//     https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q8_0.gguf
+//
+// Then: suraes run examples/23-agent.sur -- qwen2.5-0.5b-instruct-q8_0.gguf
+import std.ai.llm.{Llm, Chat, Sampler}
+import std.env
+import std.fs
+import std.io
+import std.time
+
+/// Returns the current weather in a city.
+/// @param city the city's name in English.
+@tool
+fun weather(city: String) -> String {
+    when city {
+        "Paris" -> "sunny, 21 °C"
+        "London" -> "light rain, 14 °C"
+        else -> "cloudy, 17 °C"
+    }
+}
+
+/// Returns the local time in a city, as hours and minutes.
+/// @param city the city's name in English.
+@tool
+fun localTime(city: String) -> String {
+    let utc = Int(time.now()) % 86400
+    let offset = if city == "Tokyo" { 9 * 3600 } else if city == "London" { 0 } else { 3600 }
+    let s = (utc + offset) % 86400
+    "{s / 3600}:{(s % 3600) / 60 / 10}{(s % 3600) / 60 % 10}"
+}
+
+/// A short trip plan, filled in by the model.
+@derive(Json)
+struct Plan {
+    /// The city to visit.
+    city: String
+    /// Whether to take an umbrella.
+    umbrella: Bool
+    /// Up to three things to do.
+    ideas: [String]
+}
+
+fun main() -> Result[(), Error] {
+    let args = env.args()
+    let path = if args.count > 1 { args[1] } else { "qwen2.5-0.5b-instruct-q8_0.gguf" }
+    if !fs.exists(path) {
+        print("{path} not found; download a model first:")
+        print("  curl -L -o qwen2.5-0.5b-instruct-q8_0.gguf \\")
+        print("    https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q8_0.gguf")
+        return err(Error.msg("no model file"))
+    }
+    var model = Llm.load(path, contextLength=4096)?
+
+    // the model decides when to call the tools; the calls and their results stay in the
+    // conversation
+    var chat = Chat(model=model, tools=[weatherTool(), localTimeTool()], sampler=Sampler(temperature=0.0))
+    for question in ["What's the weather like in London?", "What time is it in Tokyo?"] {
+        print("> {question}")
+        let _ = chat.send(question) { piece ->
+            io.write(piece)
+            io.flush()
+        }?
+        print("\n")
+    }
+    for m in chat.messages {
+        if m.role == "tool" {
+            print("(a tool returned {m.content})")
+        }
+    }
+
+    // a typed answer: always a `Plan`, never text that fails to parse
+    let plan = model.askAs[Plan]("Plan a rainy afternoon in London.")?
+    print("\nplan: {plan.city}, umbrella: {plan.umbrella}")
+    for idea in plan.ideas {
+        print("- {idea}")
+    }
+    ok(())
+}

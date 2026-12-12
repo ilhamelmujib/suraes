@@ -29,6 +29,7 @@ import std.ai.*
 import std.ai.nn
 import std.ai.io.{Gguf, gguf}
 import std.ai.text.{Message, Tokenizer, chatml}
+import std.json
 import std.math
 import std.time
 
@@ -248,6 +249,84 @@ public struct Sampler {
         ids[keep - 1]
     }
 
+    /// Returns the next token like [Sampler.sample], among the tokens `allowed` accepts
+    /// only (nil if it accepts none). The likely tokens are asked first, so `allowed` is
+    /// called for a few tokens in most steps.
+    public mutating fun sampleWhere(logits: Float[?], history: [Int], allowed: (Int) -> Bool) -> Int? {
+        var xs = logits.toList()
+        if repetitionPenalty != 1.0 {
+            let from = if history.count > repeatWindow { history.count - repeatWindow } else { 0 }
+            var seen = Set[Int]()
+            for i in from..<history.count {
+                let id = history[i]
+                if id >= 0 && id < xs.count && !seen.contains(id) {
+                    seen.insert(id)
+                    xs[id] = if xs[id] > 0.0 { xs[id] / repetitionPenalty } else { xs[id] * repetitionPenalty }
+                }
+            }
+        }
+        if temperature > 0.0 {
+            let k = if topK > 0 && topK < xs.count { topK } else { xs.count }
+            let ids = best(xs, k).filter { id -> allowed(id) }
+            if !ids.isEmpty {
+                return some(choose(xs, ids))
+            }
+        }
+        // the most likely allowed token: the best, then the best 64, then all of them
+        let a = argmax(xs)
+        if allowed(a) {
+            return some(a)
+        }
+        let few = best(xs, 64)
+        for id in few {
+            if allowed(id) {
+                return some(id)
+            }
+        }
+        let all = best(xs, xs.count)
+        for i in few.count..<all.count {
+            if allowed(all[i]) {
+                return some(all[i])
+            }
+        }
+        nil
+    }
+
+    /// One of `ids` (most likely first), by temperature and top-p.
+    mutating fun choose(xs: [Double], ids: [Int]) -> Int {
+        var ps: [Double] = []
+        let top = xs[ids[0]]
+        var sum = 0.0
+        for id in ids {
+            let p = math.exp((xs[id] - top) / temperature)
+            ps.append(p)
+            sum += p
+        }
+        var keep = ids.count
+        if topP < 1.0 {
+            var acc = 0.0
+            for i in 0..<ids.count {
+                acc += ps[i] / sum
+                if acc >= topP {
+                    keep = i + 1
+                    break
+                }
+            }
+        }
+        var total = 0.0
+        for i in 0..<keep {
+            total += ps[i]
+        }
+        var r = random() * total
+        for i in 0..<keep {
+            r -= ps[i]
+            if r < 0.0 {
+                return ids[i]
+            }
+        }
+        ids[keep - 1]
+    }
+
     /// A number in `0.0..<1.0` (xorshift64*).
     mutating fun random() -> Double {
         if state == 0 {
@@ -324,6 +403,10 @@ public struct Llm {
     public contextLength: Int
     /// The number of tokens in the cache.
     public position: Int = 0
+    /// Set to true (from any task) to stop the generation that runs: it returns after the
+    /// token it is on, with what it has so far ([Llm.generateJson] with an error). It is
+    /// not set back to false.
+    public stop: Atomic[Bool]? = nil
     embedding: Embedding[?, ?]
     blocks: [Block[?]]
     norm: RmsNorm[?]
@@ -429,52 +512,79 @@ public struct Llm {
     /// @param onPiece called with each piece of text.
     public mutating fun generate(prompt: String, maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String {
         reset()
+        var s = sampler
+        let (out, _) = run(promptIds(prompt), maxTokens, &s, stops, onPiece)
+        tokenizer.decode(out)
+    }
+
+    /// Whether [Llm.stop] is set.
+    fun stopped() -> Bool {
+        when stop {
+            some(a) -> a.load()
+            nil -> false
+        }
+    }
+
+    /// The tokens of `prompt`, after the start token if the model wants one.
+    fun promptIds(prompt: String) -> [Int] {
         var ids = tokenizer.encode(prompt)
         if tokenizer.addBos {
             if let some(b) = tokenizer.bos {
                 ids.insert(0, b)
             }
         }
-        var s = sampler
+        ids
+    }
+
+    /// Generates after the cache and the tokens `next0` until a token of `ends`,
+    /// `maxTokens` tokens, or a full cache; returns the tokens and the end token (not
+    /// among them). The last token returned, and the end token, are not in the cache
+    /// yet. `onPiece` gets the text as it is complete.
+    mutating fun run(next0: [Int], maxTokens: Int, inout s: Sampler, ends: Set[Int], onPiece: (String) -> ()) -> ([Int], Int?) {
         var out: [Int] = []
         var shown = 0
-        var text = ""
-        var next = ids
-        while out.count < maxTokens && position + next.count <= contextLength {
+        var next = next0
+        var end: Int? = nil
+        while out.count < maxTokens && position + next.count <= contextLength && !stopped() {
             let logits = forward(next)
             let id = s.sample(logits, history)
-            if stops.contains(id) {
+            if ends.contains(id) {
+                end = some(id)
                 break
             }
             out.append(id)
             next = [id]
-            // the text of the answer so far: show the characters that are complete
-            let chars = tokenizer.decode(out).chars()
-            var end = chars.count
-            while end > shown && chars[end - 1] == '\u{FFFD}' {
-                end -= 1
-            }
-            if end > shown {
-                var piece = ""
-                for i in shown..<end {
-                    piece += "{chars[i]}"
-                }
-                onPiece(piece)
-                text += piece
-                shown = end
-            }
+            shown = showNew(out, shown, onPiece)
         }
-        let all = tokenizer.decode(out)
-        if all.chars().count > shown {
+        // the last characters, even if they are not whole
+        let chars = tokenizer.decode(out).chars()
+        if chars.count > shown {
             var piece = ""
-            let chars = all.chars()
             for i in shown..<chars.count {
                 piece += "{chars[i]}"
             }
             onPiece(piece)
-            text += piece
         }
-        text
+        (out, end)
+    }
+
+    /// Passes the characters of `out` after the first `shown` to `onPiece`, up to the
+    /// last whole one; returns how many are shown.
+    fun showNew(out: [Int], shown: Int, onPiece: (String) -> ()) -> Int {
+        let chars = tokenizer.decode(out).chars()
+        var end = chars.count
+        while end > shown && chars[end - 1] == '\u{FFFD}' {
+            end -= 1
+        }
+        if end <= shown {
+            return shown
+        }
+        var piece = ""
+        for i in shown..<end {
+            piece += "{chars[i]}"
+        }
+        onPiece(piece)
+        end
     }
 
     /// Answers a conversation: writes `messages` with the ChatML template and generates
@@ -482,10 +592,303 @@ public struct Llm {
     public mutating fun chat(messages: [Message], maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String =
         generate(chatml(messages), maxTokens=maxTokens, sampler=sampler, onPiece=onPiece)
 
+    /// Continues `prompt` with a value of type `T`, written as JSON: each token is chosen
+    /// among those that keep the text valid JSON for `T`, so the result always decodes
+    /// (see [Llm.generateJson]).
+    ///
+    /// @return the value, or an error if it did not end within `maxTokens` tokens or the
+    ///   cache.
+    public mutating fun generateAs[T: Json](prompt: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature=0.0)) -> Result[T, Error] {
+        let text = generateJson(prompt, json.schema[T](), maxTokens=maxTokens, sampler=sampler) { _ -> }?
+        json.decode[T](text)
+    }
+
+    /// Answers a question with a value of type `T`: the question is asked with the
+    /// ChatML template, after a system message that gives the JSON Schema of `T`, and
+    /// the answer is generated like [Llm.generateAs].
+    ///
+    /// ```
+    /// @derive(Json)
+    /// struct Capital {
+    ///     country: String
+    ///     city: String
+    /// }
+    ///
+    /// let c = model.askAs[Capital]("What is the capital of France?")?
+    /// print(c.city)     // Paris
+    /// ```
+    public mutating fun askAs[T: Json](question: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature=0.0)) -> Result[T, Error] {
+        let schema = json.schema[T]()
+        let prompt = chatml([Message(role="system", content="Answer with JSON that fits this JSON Schema:\n{schema}"),
+            Message(role="user", content=question)])
+        let text = generateJson(prompt, schema, maxTokens=maxTokens, sampler=sampler) { _ -> }?
+        json.decode[T](text)
+    }
+
+    /// Continues `prompt` with JSON text that fits the JSON Schema `schema` (as
+    /// `json.schema` writes it): each token is chosen among those that keep the text a
+    /// valid start of such a value, and generation stops when the value is whole. The
+    /// text is compact (one space at most after `:` and `,`), and objects have all their
+    /// properties, in the order of the schema. The cache starts empty.
+    ///
+    /// @param onPiece called with each piece of text as it is generated.
+    /// @return the JSON text, or an error if the value did not end within `maxTokens`
+    ///   tokens or the cache, or the schema is not one this function reads.
+    public mutating fun generateJson(prompt: String, schema: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature=0.0),
+        onPiece: (String) -> ()) -> Result[String, Error] {
+        let guide = JsonGuide.of(schema)?
+        reset()
+        var smp = sampler
+        let out = runJson(promptIds(prompt), guide, maxTokens, &smp, onPiece)?
+        ok(tokenizer.decode(out))
+    }
+
+    /// Generates JSON for `guide` after the cache and the tokens `next0` (see
+    /// [Llm.generateJson]); the last token returned is not in the cache yet.
+    mutating fun runJson(next0: [Int], guide0: JsonGuide, maxTokens: Int, inout s: Sampler, onPiece: (String) -> ()) -> Result[[Int], Error] {
+        var guide = guide0
+        var out: [Int] = []
+        var shown = 0
+        var next = next0
+        while !guide.done {
+            if out.count >= maxTokens {
+                return err(Error.msg("the JSON value did not end within {maxTokens} tokens"))
+            }
+            if position + next.count > contextLength {
+                return err(Error.msg("the JSON value did not end before the cache was full ({contextLength} tokens)"))
+            }
+            if stopped() {
+                return err(Error.msg("stopped before the JSON value ended"))
+            }
+            let logits = forward(next)
+            let g = guide
+            let tok = tokenizer
+            let ends = stops
+            let pick = s.sampleWhere(logits, history) { id ->
+                if ends.contains(id) {
+                    g.canEnd
+                } else if tok.isSpecial(id) {
+                    false
+                } else {
+                    let p = tok.piece(id)
+                    !p.isEmpty && g.after(p).alive
+                }
+            }
+            let id = when pick {
+                some(x) -> x
+                nil -> return err(Error.msg("no token continues the JSON value"))
+            }
+            if stops.contains(id) {
+                break
+            }
+            guide = guide.after(tokenizer.piece(id))
+            out.append(id)
+            next = [id]
+            shown = showNew(out, shown, onPiece)
+        }
+        ok(out)
+    }
+
     /// Answers one question from the user (see [Llm.chat]).
     public mutating fun ask(question: String, maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String =
         chat([Message(role="user", content=question)], maxTokens=maxTokens, sampler=sampler, onPiece=onPiece)
 }
+
+/// A function that a model may call in a [Chat]: its name, what it does, the JSON Schema
+/// of its arguments (an object), and how to run it.
+///
+/// `@tool` on a function makes one: for `fun weather(city: String) -> String` the
+/// compiler adds `weatherTool()`, which returns a `Tool` whose description and argument
+/// descriptions are the function's `///` comment and its `@param` lines. The arguments
+/// and the result go through JSON, so their types must implement `Json`.
+///
+/// ```
+/// /// Returns the weather in a city.
+/// /// @param city the city's name in English.
+/// @tool
+/// fun weather(city: String) -> String = if city == "Paris" { "sunny, 21 °C" } else { "rain" }
+///
+/// var chat = Chat(model=model, tools=[weatherTool()])
+/// ```
+public struct Tool {
+    /// The function's name.
+    public name: String
+    /// What it does, for the model.
+    public description: String
+    /// The JSON Schema of its arguments.
+    public parameters: String
+    /// Runs it: the arguments as JSON text in, the result as JSON text out.
+    public run: (String) -> Result[String, Error]
+}
+
+/// A conversation with a model: the messages so far, kept in the model's cache, so each
+/// turn reads only its own new tokens. With [Tool]s, the model may call them before it
+/// answers: a call is generated as JSON that fits one of the tools (with
+/// [Llm.generateJson]), the tool runs, and its result goes back to the model. The
+/// prompts use ChatML, with tools written as Qwen 2.5 expects them.
+///
+/// ```
+/// var chat = Chat(model=Llm.load("qwen2.5-0.5b-instruct-q8_0.gguf")?)
+/// chat.send("My name is Ada.") { piece -> print(piece, end="") }?
+/// chat.send("What is my name?") { piece -> print(piece, end="") }?     // Ada
+/// ```
+public struct Chat {
+    /// The model, with the conversation in its cache.
+    public model: Llm
+    /// The system message (`nil`: a short default when there are tools, none otherwise).
+    public system: String? = nil
+    /// The functions the model may call.
+    public tools: [Tool] = []
+    /// How the tokens of the answers are chosen.
+    public sampler: Sampler = Sampler()
+    /// The messages so far: `user`, `assistant`, and `tool` (a tool's result).
+    public messages: [Message] = []
+    /// The most tool calls before an answer.
+    public maxCalls: Int = 8
+    // tokens to read before the next turn: the end of the last answer
+    pending: [Int] = []
+    started: Bool = false
+
+    /// Sends a message from the user and returns the model's answer; `onPiece` gets
+    /// the answer's text as it is generated (not the tool calls).
+    ///
+    /// @return the answer, or an error if a tool call cannot be made or a tool fails.
+    public mutating fun send(text: String, maxTokens: Int = 512, onPiece: (String) -> ()) -> Result[String, Error] {
+        var prompt = ""
+        if !started {
+            model.reset()
+            prompt = systemText()
+        } else {
+            prompt = "<|im_end|>\n"
+        }
+        prompt += "<|im_start|>user\n{text}<|im_end|>\n<|im_start|>assistant\n"
+        messages.append(Message(role="user", content=text))
+        var next = pending
+        next.addAll(if started { model.tokenizer.encode(prompt) } else { model.promptIds(prompt) })
+        started = true
+        let call = if tools.isEmpty { nil } else { model.tokenizer.id("<tool_call>") }
+        var ends = model.stops
+        if let some(c) = call {
+            ends.insert(c)
+        }
+        var calls = 0
+        while true {
+            let (out, end) = model.run(next, maxTokens, &sampler, ends, onPiece)
+            next = []
+            if let some(l) = out.last() {
+                next.append(l)
+            }
+            let c = call ?? -1
+            if end != some(c) || calls >= maxCalls {
+                let answer = model.tokenizer.decode(out)
+                messages.append(Message(role="assistant", content=answer))
+                pending = next
+                return ok(answer)
+            }
+            // a tool call: `<tool_call>\n{json}\n</tool_call>`
+            calls += 1
+            next.append(c)
+            next.addAll(model.tokenizer.encode("\n"))
+            let guide = JsonGuide.of(callSchema())?
+            let args = model.runJson(next, guide, maxTokens, &sampler) { _ -> }?
+            let callText = model.tokenizer.decode(args)
+            let result = runCall(callText)?
+            messages.append(Message(role="assistant", content="<tool_call>\n" + callText + "\n</tool_call>"))
+            messages.append(Message(role="tool", content=result))
+            next = []
+            if let some(l) = args.last() {
+                next.append(l)
+            }
+            next.addAll(model.tokenizer.encode("\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n" + result + "\n</tool_response><|im_end|>\n<|im_start|>assistant\n"))
+        }
+        ok("")
+    }
+
+    /// The system message, with the tools as Qwen 2.5's template writes them.
+    fun systemText() -> String {
+        if tools.isEmpty {
+            return when system {
+                some(x) -> "<|im_start|>system\n" + x + "<|im_end|>\n"
+                nil -> ""
+            }
+        }
+        var s = "<|im_start|>system\n" + (system ?? "You are a helpful assistant.")
+        s += "\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n"
+        s += "You are provided with function signatures within <tools></tools> XML tags:\n<tools>"
+        for t in tools {
+            s += "\n" + OPEN + "\"type\": \"function\", \"function\": " + OPEN + "\"name\": " + json.encode(t.name)
+            s += ", \"description\": " + json.encode(t.description) + ", \"parameters\": " + t.parameters + CLOSE + CLOSE
+        }
+        s += "\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n"
+        s += "<tool_call>\n" + OPEN + "\"name\": <function-name>, \"arguments\": <args-json-object>" + CLOSE + "\n</tool_call><|im_end|>\n"
+        s
+    }
+
+    /// The schema of a call: the name of one of the tools and its arguments.
+    fun callSchema() -> String {
+        var alts: [String] = []
+        for t in tools {
+            let props = OPEN + "\"name\":" + OPEN + "\"const\":" + json.encode(t.name) + CLOSE + ",\"arguments\":" + t.parameters + CLOSE
+            alts.append(OPEN + "\"type\":\"object\",\"properties\":" + props + ",\"required\":[\"name\",\"arguments\"],\"additionalProperties\":false" + CLOSE)
+        }
+        OPEN + "\"anyOf\":[" + alts.join(",") + "]" + CLOSE
+    }
+
+    /// Runs the call written as `{"name": …, "arguments": {…}}`; returns the result.
+    fun runCall(text: String) -> Result[String, Error] {
+        let v = json.decode[json.Value](text)?
+        var name = ""
+        if let some(n) = v.get("name") {
+            name = n.asStr() ?? ""
+        }
+        let args = when v.get("arguments") {
+            some(a) -> json.encode(a)
+            nil -> OPEN + CLOSE
+        }
+        for t in tools {
+            if t.name == name {
+                return t.run(args)
+            }
+        }
+        err(Error.msg("the model called `{name}`, which is not a tool"))
+    }
+}
+
+/// The JSON Schema of a tool's arguments: `schema` (an object's) with the descriptions
+/// in `docs` (by property) added. Used by the code that `@tool` makes.
+public fun toolParameters(schema: String, docs: [String: String]) -> String {
+    if docs.isEmpty {
+        return schema
+    }
+    var v = when json.decode[json.Value](schema) {
+        ok(x) -> x
+        err(_) -> return schema
+    }
+    var top = v.asMap() ?? [:]
+    var props: [String: json.Value] = [:]
+    if let some(ps) = top.get("properties") {
+        props = ps.asMap() ?? [:]
+    }
+    for k in docs.keys() {
+        if let some(p) = props.get(k) {
+            let m = p.asMap() ?? [:]
+            var withDoc: [String: json.Value] = ["description": json.Value.str(docs[k])]
+            for mk in m.keys() {
+                if mk != "description" {
+                    withDoc[mk] = m[mk]
+                }
+            }
+            props[k] = json.Value.obj(withDoc)
+        }
+    }
+    top["properties"] = json.Value.obj(props)
+    v = json.Value.obj(top)
+    json.encode(v)
+}
+
+// braces in JSON text
+const OPEN = "{{"
+const CLOSE = "}}"
 
 /// An int from the metadata, or an error that names the key.
 fun need(g: Gguf, key: String) -> Result[Int, Error] {
@@ -501,4 +904,664 @@ fun optional(g: Gguf, name: String) -> Result[Float[?]?, Error] {
         return ok(nil)
     }
     ok(some(g.tensor[Float[?]](name)?))
+}
+
+// ---------- JSON output ----------
+
+// The kinds of schema nodes.
+const N_ANY = 0
+const N_NULL = 1
+const N_BOOL = 2
+const N_INT = 3
+const N_NUM = 4
+const N_STR = 5
+const N_ENUM = 6
+const N_ARR = 7
+const N_TUP = 8
+const N_OBJ = 9
+const N_MAP = 10
+const N_ALT = 11
+
+/// A node of a schema: what one JSON value may be.
+struct GNode {
+    kind: Int
+    // integers: the range; strings: the length in characters (`hi < 0`: no limit)
+    lo: Int = 0
+    hi: Int = -1
+    // alternatives, the item of an array, the items of a tuple, an object's property
+    // values, or a map's value
+    kids: [Int] = []
+    // an object's keys written `"name":`, or the strings of an enum, as bytes
+    texts: [[Int]] = []
+    // map keys are integers
+    intKeys: Bool = false
+}
+
+// The kinds of frames.
+const F_VAL = 0
+const F_LIT = 1
+const F_STR = 2
+const F_NUM = 3
+const F_ARR = 4
+const F_TUP = 5
+const F_OBJ = 6
+const F_MAP = 7
+
+/// A value being read: its node, how far it is, and what it has read.
+struct Frame {
+    kind: Int
+    node: Int
+    stage: Int = 0
+    // the item or property; the characters of a string; the digits of a number
+    i: Int = 0
+    // a literal's bytes, or the bytes of an enum string or a map key so far
+    bytes: [Int] = []
+    // a number's value so far, and its sign
+    value: Int = 0
+    neg: Bool = false
+    // a string escape: 1 after `\`, 2 to 5 in the digits of `\u`
+    esc: Int = 0
+    // a map key
+    isKey: Bool = false
+}
+
+/// The JSON values that fit a schema, read one byte at a time: the text so far is valid
+/// while at least one way of reading it (a stack of frames) is left. The values are
+/// compact: no white space except one space after `:` and `,`; an object has all the
+/// properties of its schema, in order.
+struct JsonGuide {
+    nodes: [GNode] = []
+    ways: [[Frame]] = []
+    // the nodes of a free value: null, bool, number, string, array, object
+    anyBase: Int = 0
+
+    /// A guide for the JSON Schema `schema` (as `json.schema` writes it).
+    static fun of(schema: String) -> Result[JsonGuide, Error] {
+        let v = json.decode[json.Value](schema)?
+        var g = JsonGuide()
+        var defs: [String: Int] = [:]
+        // `$defs` first, so that references find their nodes
+        if let some(ds) = v.get("$defs") {
+            if let some(m) = ds.asMap() {
+                for k in m.keys() {
+                    g.nodes.append(GNode(kind=N_ANY))
+                    defs[k] = g.nodes.count - 1
+                }
+                for k in m.keys() {
+                    let n = g.build(m[k], defs)?
+                    g.nodes[defs[k]] = g.nodes[n]
+                }
+            }
+        }
+        let root = g.build(v, defs)?
+        let free = g.add(GNode(kind=N_ANY))
+        g.anyBase = g.nodes.count
+        g.add(GNode(kind=N_NULL))
+        g.add(GNode(kind=N_BOOL))
+        g.add(GNode(kind=N_NUM))
+        g.add(GNode(kind=N_STR))
+        g.add(GNode(kind=N_ARR, kids=[free]))
+        g.add(GNode(kind=N_MAP, kids=[free]))
+        g.ways = [[Frame(kind=F_VAL, node=root)]]
+        ok(g)
+    }
+
+    /// Adds the node of schema `v`; returns its index.
+    mutating fun build(v: json.Value, defs: [String: Int]) -> Result[Int, Error] {
+        if let some(r) = v.get("$ref") {
+            let name = (r.asStr() ?? "").replace("#/$defs/", "")
+            return when defs.get(name) {
+                some(i) -> ok(i)
+                nil -> err(Error.msg("schema: unknown reference `{name}`"))
+            }
+        }
+        if let some(alts) = v.get("anyOf") {
+            var kids: [Int] = []
+            for a in alts.asList() ?? [] {
+                kids.append(build(a, defs)?)
+            }
+            return ok(add(GNode(kind=N_ALT, kids=kids)))
+        }
+        if let some(c) = v.get("const") {
+            return ok(add(GNode(kind=N_ENUM, texts=[bytesOf(c.asStr() ?? "")])))
+        }
+        if let some(e) = v.get("enum") {
+            var texts: [[Int]] = []
+            for x in e.asList() ?? [] {
+                texts.append(bytesOf(x.asStr() ?? ""))
+            }
+            return ok(add(GNode(kind=N_ENUM, texts=texts)))
+        }
+        let ty = when v.get("type") {
+            some(t) -> t.asStr() ?? ""
+            nil -> ""
+        }
+        if ty == "null" {
+            return ok(add(GNode(kind=N_NULL)))
+        }
+        if ty == "boolean" {
+            return ok(add(GNode(kind=N_BOOL)))
+        }
+        if ty == "number" {
+            return ok(add(GNode(kind=N_NUM)))
+        }
+        if ty == "integer" {
+            let lo = intOf(v, "minimum", -999999999999999999)
+            let hi = intOf(v, "maximum", 999999999999999999)
+            return ok(add(GNode(kind=N_INT, lo=lo, hi=hi)))
+        }
+        if ty == "string" {
+            return ok(add(GNode(kind=N_STR, lo=intOf(v, "minLength", 0), hi=intOf(v, "maxLength", -1))))
+        }
+        if ty == "array" {
+            if let some(ps) = v.get("prefixItems") {
+                var kids: [Int] = []
+                for x in ps.asList() ?? [] {
+                    kids.append(build(x, defs)?)
+                }
+                return ok(add(GNode(kind=N_TUP, kids=kids)))
+            }
+            let item = when v.get("items") {
+                some(x) -> build(x, defs)?
+                nil -> add(GNode(kind=N_ANY))
+            }
+            return ok(add(GNode(kind=N_ARR, kids=[item])))
+        }
+        if ty == "object" {
+            if let some(ps) = v.get("properties") {
+                var kids: [Int] = []
+                var texts: [[Int]] = []
+                if let some(m) = ps.asMap() {
+                    for k in m.keys() {
+                        kids.append(build(m[k], defs)?)
+                        texts.append(bytesOf(json.encode(k) + ":"))
+                    }
+                }
+                return ok(add(GNode(kind=N_OBJ, kids=kids, texts=texts)))
+            }
+            var item = -1
+            if let some(x) = v.get("additionalProperties") {
+                if x.asBool() == nil {
+                    item = build(x, defs)?
+                }
+            }
+            if item < 0 {
+                item = add(GNode(kind=N_ANY))
+            }
+            return ok(add(GNode(kind=N_MAP, kids=[item], intKeys=v.get("propertyNames") != nil)))
+        }
+        // `{}`: any JSON value
+        ok(add(GNode(kind=N_ANY)))
+    }
+
+    mutating fun add(n: GNode) -> Int {
+        nodes.append(n)
+        nodes.count - 1
+    }
+
+    /// Whether the text so far can still become a value.
+    var alive: Bool { !ways.isEmpty }
+
+    /// Whether the text so far is a whole value, after which nothing may follow.
+    var done: Bool { ways.any { w -> w.isEmpty } }
+
+    /// Whether the text may end here: a whole value, or a number that may stop.
+    var canEnd: Bool {
+        ways.any { w -> w.isEmpty || (w.count == 1 && w[0].kind == F_NUM && numberEnds(w[0])) }
+    }
+
+    /// The guide after `bytes`: not alive if they do not fit.
+    fun after(bytes: [UInt8]) -> JsonGuide {
+        var g = self
+        for b in bytes {
+            var next: [[Frame]] = []
+            for w in g.ways {
+                g.step(w, Int(b), &next)
+            }
+            g.ways = next
+            if next.isEmpty {
+                break
+            }
+        }
+        g
+    }
+
+    /// Reads byte `b` in way `w0`; adds the ways it leads to to `out`.
+    fun step(w0: [Frame], b: Int, inout out: [[Frame]]) {
+        var work = [w0]
+        while !work.isEmpty {
+            var w = work.removeLast() ?? []
+            if w.isEmpty {
+                // a whole value: nothing may follow
+                continue
+            }
+            var f = w[w.count - 1]
+            let n = nodes[f.node]
+            if f.kind == F_VAL {
+                w.removeLast()
+                if n.kind == N_ALT {
+                    for k in n.kids {
+                        var x = w
+                        x.append(Frame(kind=F_VAL, node=k))
+                        work.append(x)
+                    }
+                } else if n.kind == N_ANY {
+                    w.append(Frame(kind=F_VAL, node=anyNode(b)))
+                    work.append(w)
+                } else if let some(nf) = start(f.node, b) {
+                    w.append(nf)
+                    out.append(w)
+                }
+            } else if f.kind == F_LIT {
+                if f.bytes[f.i] == b {
+                    f.i += 1
+                    w[w.count - 1] = f
+                    if f.i == f.bytes.count {
+                        w.removeLast()
+                        childDone(&w)
+                    }
+                    out.append(w)
+                }
+            } else if f.kind == F_STR {
+                if let some(ended) = strByte(&f, b) {
+                    w[w.count - 1] = f
+                    if ended {
+                        w.removeLast()
+                        childDone(&w)
+                    }
+                    out.append(w)
+                }
+            } else if f.kind == F_NUM {
+                if numByte(&f, b) {
+                    w[w.count - 1] = f
+                    out.append(w)
+                } else if numberEnds(f) {
+                    // the byte after the number is the parent's
+                    w.removeLast()
+                    childDone(&w)
+                    if !w.isEmpty {
+                        work.append(w)
+                    }
+                }
+            } else {
+                containerByte(w, f, b, &work, &out)
+            }
+        }
+    }
+
+    /// A frame for a value of node `k` that starts with byte `b`, after that byte; nil
+    /// if no such value starts with it.
+    fun start(k: Int, b: Int) -> Frame? {
+        let kind = nodes[k].kind
+        if kind == N_NULL {
+            return if b == 110 { some(Frame(kind=F_LIT, node=k, i=1, bytes=[110, 117, 108, 108])) } else { nil }
+        }
+        if kind == N_BOOL {
+            if b == 116 {
+                return some(Frame(kind=F_LIT, node=k, i=1, bytes=[116, 114, 117, 101]))
+            }
+            return if b == 102 { some(Frame(kind=F_LIT, node=k, i=1, bytes=[102, 97, 108, 115, 101])) } else { nil }
+        }
+        if kind == N_INT || kind == N_NUM {
+            var f = Frame(kind=F_NUM, node=k)
+            return if numByte(&f, b) { some(f) } else { nil }
+        }
+        if kind == N_STR || kind == N_ENUM {
+            return if b == 34 { some(Frame(kind=F_STR, node=k)) } else { nil }
+        }
+        if kind == N_ARR || kind == N_TUP {
+            return if b == 91 { some(Frame(kind=if kind == N_ARR { F_ARR } else { F_TUP }, node=k)) } else { nil }
+        }
+        if kind == N_OBJ || kind == N_MAP {
+            return if b == 123 { some(Frame(kind=if kind == N_OBJ { F_OBJ } else { F_MAP }, node=k)) } else { nil }
+        }
+        nil
+    }
+
+    /// The node of a free value that starts with byte `b`.
+    fun anyNode(b: Int) -> Int {
+        if b == 110 {
+            return anyBase
+        }
+        if b == 116 || b == 102 {
+            return anyBase + 1
+        }
+        if b == 34 {
+            return anyBase + 3
+        }
+        if b == 91 {
+            return anyBase + 4
+        }
+        if b == 123 { anyBase + 5 } else { anyBase + 2 }
+    }
+
+    /// A byte of a string: nil if it does not fit, true if it ends the string.
+    fun strByte(inout f: Frame, b: Int) -> Bool? {
+        let n = nodes[f.node]
+        // enum strings and integer keys are written without escapes
+        let plain = n.kind == N_ENUM || (f.isKey && n.intKeys)
+        if f.esc == 1 {
+            if !"\"\\/bfnrtu".bytes().contains(UInt8(b)) {
+                return nil
+            }
+            f.esc = if b == 117 { 2 } else { 0 }
+            return some(false)
+        }
+        if f.esc >= 2 {
+            if !((b >= 48 && b <= 57) || (b >= 97 && b <= 102) || (b >= 65 && b <= 70)) {
+                return nil
+            }
+            f.esc = if f.esc == 5 { 0 } else { f.esc + 1 }
+            return some(false)
+        }
+        if b == 34 {
+            // the end: an enum string whole, an integer key, a string long enough
+            if n.kind == N_ENUM {
+                return if (n.texts.any { t -> t == f.bytes }) { some(true) } else { nil }
+            }
+            if f.isKey && n.intKeys {
+                return if intText(f.bytes) { some(true) } else { nil }
+            }
+            return if f.i >= n.lo { some(true) } else { nil }
+        }
+        if b < 32 || (b == 92 && plain) {
+            return nil
+        }
+        if n.kind == N_ENUM {
+            var x = f.bytes
+            x.append(b)
+            if !(n.texts.any { t -> startsWithBytes(t, x) }) {
+                return nil
+            }
+            f.bytes = x
+            return some(false)
+        }
+        if f.isKey && n.intKeys {
+            // at most 18 digits: an `Int` holds them
+            if !((b >= 48 && b <= 57) || (b == 45 && f.bytes.isEmpty)) || f.bytes.count >= 19 {
+                return nil
+            }
+            f.bytes.append(b)
+            return some(false)
+        }
+        if b == 92 {
+            f.esc = 1
+        }
+        // a character starts at each byte that does not continue one
+        if f.esc == 1 || (b & 192) != 128 {
+            f.i += 1
+            if n.hi >= 0 && f.i > n.hi {
+                return nil
+            }
+        }
+        some(false)
+    }
+
+    /// Reads a byte of a number: false if the number cannot go on with it.
+    fun numByte(inout f: Frame, b: Int) -> Bool {
+        let n = nodes[f.node]
+        let isInt = n.kind == N_INT
+        let digit = b >= 48 && b <= 57
+        // stages: 0 start, 1 after `-`, 2 a leading 0, 3 digits, 4 after `.`, 5 fraction,
+        // 6 after `e`, 7 after the exponent's sign, 8 exponent digits. At most 18 digits
+        // before the point, 17 after it, and 2 in the exponent (`esc` counts the last two),
+        // so that a number always ends, and fits a `Double`.
+        let st = f.stage
+        if st == 0 && b == 45 {
+            if isInt && n.lo >= 0 {
+                return false
+            }
+            f.neg = true
+            f.stage = 1
+            return true
+        }
+        if st <= 1 {
+            if b == 48 {
+                if isInt && (n.lo > 0 || n.hi < 0) {
+                    return false
+                }
+                f.stage = 2
+                return true
+            }
+            if !digit || !fits(f, b - 48, isInt, n) {
+                return false
+            }
+            f.value = b - 48
+            f.i = 1
+            f.stage = 3
+            return true
+        }
+        if st == 3 && digit {
+            if f.i >= 18 {
+                return false
+            }
+            let v = f.value * 10 + (b - 48)
+            if !fits(f, v, isInt, n) {
+                return false
+            }
+            f.value = v
+            f.i += 1
+            return true
+        }
+        if isInt {
+            return false
+        }
+        if st == 2 || st == 3 {
+            if b == 46 {
+                f.stage = 4
+                return true
+            }
+            if b == 101 || b == 69 {
+                f.stage = 6
+                f.esc = 0
+                return true
+            }
+            return false
+        }
+        if st == 4 {
+            if digit {
+                f.stage = 5
+                f.esc = 1
+            }
+            return digit
+        }
+        if st == 5 {
+            if digit && f.esc < 17 {
+                f.esc += 1
+                return true
+            }
+            if b == 101 || b == 69 {
+                f.stage = 6
+                f.esc = 0
+                return true
+            }
+            return false
+        }
+        if st == 6 && (b == 43 || b == 45) {
+            f.stage = 7
+            return true
+        }
+        if !digit || f.esc >= 2 {
+            return false
+        }
+        f.stage = 8
+        f.esc += 1
+        true
+    }
+
+    /// Whether an integer's digits so far (`v`) can still be in its range.
+    fun fits(f: Frame, v: Int, isInt: Bool, n: GNode) -> Bool {
+        if !isInt {
+            return true
+        }
+        if f.neg { -v >= n.lo } else { v <= n.hi }
+    }
+
+    /// Whether a number may end here (an integer: inside its range).
+    fun numberEnds(f: Frame) -> Bool {
+        let n = nodes[f.node]
+        if f.stage != 2 && f.stage != 3 && f.stage != 5 && f.stage != 8 {
+            return false
+        }
+        if n.kind == N_INT {
+            let v = if f.neg { -f.value } else { f.value }
+            return v >= n.lo && v <= n.hi
+        }
+        true
+    }
+
+    /// A byte inside an array, a tuple, an object, or a map (frame `f`, the last of `w0`).
+    fun containerByte(w0: [Frame], f0: Frame, b: Int, inout work: [[Frame]], inout out: [[Frame]]) {
+        var w = w0
+        var f = f0
+        let n = nodes[f.node]
+        // the next child, read from this byte on, and the stage that waits for it
+        var child: Frame? = nil
+        var wait = 0
+        var closes = false
+        let st = f.stage
+        if f.kind == F_ARR || f.kind == F_TUP {
+            // 0 after `[`, 1 an item, 2 after it, 3 after `,`, 4 after `, `
+            let last = f.kind == F_ARR || f.i + 1 >= n.kids.count
+            let item = if f.kind == F_ARR { n.kids[0] } else if f.i < n.kids.count { n.kids[f.i] } else { -1 }
+            if st == 0 && b == 93 && (f.kind == F_ARR || n.kids.isEmpty) {
+                closes = true
+            } else if st == 0 || st == 4 || (st == 3 && b != 32) {
+                if item < 0 {
+                    return
+                }
+                child = some(Frame(kind=F_VAL, node=item))
+                wait = 1
+            } else if st == 3 {
+                f.stage = 4
+            } else if st == 2 && b == 44 && !(f.kind == F_TUP && last) {
+                if f.kind == F_TUP {
+                    f.i += 1
+                }
+                f.stage = 3
+            } else if st == 2 && b == 93 && last {
+                closes = true
+            } else {
+                return
+            }
+        } else if f.kind == F_OBJ {
+            // 0 a key next, 1 the key, 2 after `"key":`, 3 after `": `, 4 the value,
+            // 5 after it, 6 after `,`, 7 after `, `
+            let last = f.i + 1 >= n.kids.count
+            if st == 0 && n.kids.isEmpty {
+                if b != 125 {
+                    return
+                }
+                closes = true
+            } else if st == 0 || st == 7 || (st == 6 && b != 32) {
+                child = some(Frame(kind=F_LIT, node=f.node, bytes=n.texts[f.i]))
+                wait = 1
+            } else if st == 6 {
+                f.stage = 7
+            } else if st == 3 || (st == 2 && b != 32) {
+                child = some(Frame(kind=F_VAL, node=n.kids[f.i]))
+                wait = 4
+            } else if st == 2 {
+                f.stage = 3
+            } else if st == 5 && b == 44 && !last {
+                f.i += 1
+                f.stage = 6
+            } else if st == 5 && b == 125 && last {
+                closes = true
+            } else {
+                return
+            }
+        } else {
+            // a map: 0 a key or `}`, 1 the key, 2 after it, 3 after `:`, 4 after `: `,
+            // 5 the value, 6 after it, 7 after `,`, 8 after `, `
+            if st == 0 && b == 125 {
+                closes = true
+            } else if (st == 0 || st == 7 || st == 8) && b == 34 {
+                // the key's string starts with this byte
+                f.stage = 1
+                w[w.count - 1] = f
+                w.append(Frame(kind=F_STR, node=f.node, isKey=true))
+                out.append(w)
+                return
+            } else if st == 7 && b == 32 {
+                f.stage = 8
+            } else if st == 2 && b == 58 {
+                f.stage = 3
+            } else if st == 4 || (st == 3 && b != 32) {
+                child = some(Frame(kind=F_VAL, node=n.kids[0]))
+                wait = 5
+            } else if st == 3 {
+                f.stage = 4
+            } else if st == 6 && b == 44 {
+                f.stage = 7
+            } else if st == 6 && b == 125 {
+                closes = true
+            } else {
+                return
+            }
+        }
+        if closes {
+            w.removeLast()
+            childDone(&w)
+            out.append(w)
+            return
+        }
+        if let some(c) = child {
+            f.stage = wait
+            w[w.count - 1] = f
+            w.append(c)
+            work.append(w)
+            return
+        }
+        w[w.count - 1] = f
+        out.append(w)
+    }
+
+    /// The container whose child just ended moves to the stage after it.
+    fun childDone(inout w: [Frame]) {
+        if w.isEmpty {
+            return
+        }
+        var p = w[w.count - 1]
+        p.stage += 1
+        w[w.count - 1] = p
+    }
+}
+
+/// An int property of a schema, or `dflt`.
+fun intOf(v: json.Value, key: String, dflt: Int) -> Int {
+    when v.get(key) {
+        some(x) -> x.asInt() ?? dflt
+        nil -> dflt
+    }
+}
+
+/// The bytes of a string, as ints.
+fun bytesOf(s: String) -> [Int] = s.bytes().map { Int(it) }
+
+/// Whether `t` starts with `x`.
+fun startsWithBytes(t: [Int], x: [Int]) -> Bool {
+    if x.count > t.count {
+        return false
+    }
+    for i in 0..<x.count {
+        if t[i] != x[i] {
+            return false
+        }
+    }
+    true
+}
+
+/// `-?[0-9]+`.
+fun intText(bs: [Int]) -> Bool {
+    let from = if !bs.isEmpty && bs[0] == 45 { 1 } else { 0 }
+    if from >= bs.count {
+        return false
+    }
+    for i in from..<bs.count {
+        if bs[i] < 48 || bs[i] > 57 {
+            return false
+        }
+    }
+    true
 }

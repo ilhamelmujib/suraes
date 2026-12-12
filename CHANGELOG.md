@@ -53,6 +53,21 @@ first release.
   same result for any number of threads.
 - Example 22 (`examples/22-local-llm.sur`) and chapter 13 of the tutorial, "Local
   language models".
+- Typed answers from language models: `model.askAs[T](question)` and
+  `generateAs[T](prompt)` return a `T`; each token is chosen among those that keep the
+  text valid JSON for `T`, so the answer always decodes (`generateJson(prompt, schema)`
+  for a schema given as text). On a model with random weights, 100 sampled answers of a
+  struct with enums, lists, optionals, numbers, and tuples all decode.
+- `@tool` on a function makes `nameTool()`, a `Tool` with the function's doc comment and
+  the JSON Schema of its parameters, and `Chat` keeps a conversation in the model's
+  cache and runs the tools the model calls (Qwen 2.5's format). `model.stop` takes an
+  `Atomic[Bool]` that stops a generation from another task. Example 23
+  (`examples/23-agent.sur`): a local model that calls two functions and fills in a
+  struct.
+- `json.schema[T]()`: the JSON Schema of a type, written at compile time, with the `///`
+  comments of types and fields as descriptions.
+- Type arguments written at a call of a program's generic function or method:
+  `parse[Config](text)`, `box.read[T]()`, with default and named arguments.
 - The `smollm` pre-tokenizer of SmolLM 2 in `std.ai.text` (equal to Hugging Face
   `tokenizers` on the 1,000-line test text).
 - A struct or class with a `call` method can be called like a function: `layer(x)`.

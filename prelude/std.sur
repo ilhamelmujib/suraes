@@ -231,6 +231,43 @@ extension std.json {
     ///   problem, such as `$.items[2].label: expected Int, found string "x"` or
     ///   ``$: missing field `text` ``.
     fun decode[T: Json](text: String) -> Result[T, Error]
+
+    /// Returns the JSON Schema of type `T`: the shape of the JSON text that
+    /// [encode] writes for a `T` and [decode] reads back, made at compile time.
+    ///
+    /// Structs are objects whose properties come in the order of the fields; a field
+    /// without a default value that is not optional is required, and other properties
+    /// are not allowed. The `///` comments of a struct, an enum, and their fields become
+    /// `description`s. Integers are `integer` (with `minimum` and `maximum` for the
+    /// smaller int types), `Double` is `number`, an optional is `anyOf` the value and
+    /// `null`, an enum with no data in its variants is an `enum` of their names, and a
+    /// type that contains itself is written once under `$defs`.
+    ///
+    /// ```suraes
+    /// import std.json
+    ///
+    /// @derive(Json)
+    /// struct City {
+    ///     /// The name in English.
+    ///     name: String
+    ///     people: Int? = nil
+    /// }
+    ///
+    /// fun main() {
+    ///     print(json.schema[City]())
+    /// }
+    /// ```
+    ///
+    /// prints (on one line):
+    ///
+    /// ```text
+    /// {"type":"object","properties":{"name":{"description":"The name in English.",
+    /// "type":"string"},"people":{"anyOf":[{"type":"integer"},{"type":"null"}]}},
+    /// "required":["name"],"additionalProperties":false}
+    /// ```
+    ///
+    /// @return the schema as compact JSON text.
+    fun schema[T: Json]() -> String
 }
 
 // ---------- std.http

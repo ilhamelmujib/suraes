@@ -184,6 +184,13 @@ public struct Tokenizer {
     /// `tok.id("<|im_end|>")`.
     public fun id(text: String) -> Int? = ids.get(text)
 
+    /// Whether token `id` is a control token or one added for a template (such as
+    /// `<|im_end|>`), not text.
+    public fun isSpecial(id: Int) -> Bool {
+        let t = typeOf(id)
+        t == T_CONTROL || t == T_USER
+    }
+
     fun typeOf(i: Int) -> Int = if i < types.count { types[i] } else { 1 }
 
     /// Returns the token ids of `text`.

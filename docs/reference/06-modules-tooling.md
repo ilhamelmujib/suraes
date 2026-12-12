@@ -88,6 +88,7 @@ fun main() {
 | `@no_grad`, `@custom_grad(f)` | Autodiff control (see 07 §7.5) |
 | `@kernel` | **(planned after 0.1)** Function compiled for the GPU ([07 §7.8](07-ai.md#78-custom-gpu-kernels-planned-after-01)) |
 | `@export("name")` | Export a function with the C ABI under the symbol `name` |
+| `@tool` | Make a tool for a language model from a function: `fun f(…)` gets `fTool()` ([07 §7.6](07-ai.md#typed-output-tools-and-chats)) |
 
 ### Slow code
 

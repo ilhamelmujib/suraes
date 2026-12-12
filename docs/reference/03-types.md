@@ -272,6 +272,7 @@ fun show(items: [any Describe]) { for x in items { print(x.describe()) } }
 - **Generics are monomorphized**: each combination of types is compiled separately, so generic code is as fast as non-generic code.
 - **`any Protocol`** = dynamic dispatch through a vtable, for heterogeneous collections.
 - Generic bounds are written `[T: Comparable + Hashable]` or `where T: Comparable`.
+- **Type arguments at a call**: a type parameter that the arguments do not fix is written at the call, `parse[Config](text)`, `model.askAs[Plan](question)`, for functions and methods alike; default values and named arguments work as at any other call.
 - **`extension`** works on the program's own types, on `Int` and `Double` (all their widths), `Bool`, `Char`, and `String`, and on `List[T]`, `Map[K, V]`, and `Set[T]`.
 - **A constrained extension** applies only to some instances of a generic type: `extension [Int] { … }` to lists of `Int`, `extension Stack[Int]` to stacks of `Int`, and `extension List[T] where T: Comparable { … }` to lists whose elements implement `Comparable` (inside, `T` has those bounds). Calling its methods on another instance is a compile error. Two constrained extensions of one type cannot share a method name, and a constrained extension cannot add a protocol.
 
