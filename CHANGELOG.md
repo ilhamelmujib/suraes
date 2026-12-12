@@ -30,12 +30,16 @@ first release.
   adapter)` gives the logits of a whole sequence, and `model.use(adapter)` adds the
   pairs when the model generates. The model's weights stay packed in the mapped file.
   On an Apple M5 GPU a training step of Qwen2.5-0.5B-Instruct `Q8_0` with a rank-8
-  adapter takes about 27 ms for 64 tokens, 79 for 256, and 161 for 512, all of it on
-  the GPU (mlx_lm, measured beside it: 30, 83, and 183)
+  adapter takes about 27 ms for 64 tokens, 76 for 256, and 150 for 512, all of it on
+  the GPU (mlx_lm, measured beside it: 31, 83, and 173)
   (`examples/24-adapter.sur` teaches it three new answers in about 2 s).
 - The backward step of `nn.attention` on the GPU runs in tiles on the simdgroup
   matrices (as flash attention 2), in float32: about 2 ms for a layer of
   Qwen2.5-0.5B's size over 512 tokens, from 13.
+- On a GPU with the Metal tensor API, attention over a prompt of float16 values with heads
+  of 64 runs on fragments of the matrix units held in registers (a simdgroup per 16 rows,
+  the softmax in registers), forward and backward: a layer of Qwen2.5-0.5B's size over
+  512 tokens, about 138 µs to 72 forward and 475 to 415 backward.
 - The gradient `dx` through a `Q8_0` or `F16` weight is pipelined for longer prompts too
   (tiles of 128 rows), and on one threadgroup tile in place of two: the next outputs of
   the weight are loaded into registers while the matrix units work, and a smaller tile
