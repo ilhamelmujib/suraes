@@ -418,6 +418,11 @@ first release.
 
 ### Fixed
 
+- More temporaries are freed: `zip` (its pairs are copies now), `first`, `last`,
+  `get`, `find`, `min`, `max`, `reduce`, and `fold` on a list made in place; an index
+  or a field of a value made in place (`make()[0].name`, `pair().0`); `a ?? b` used
+  once. `sortedBy` frees its keys, `reduce`/`fold` the accumulators they replace, and
+  `contains`/`indexOf` the value they look for.
 - A list made in place no longer leaks when a list method is called on it:
   `[…].map { }`, `make().filter { }`, `flatten`, `flatMap`, `distinct`, `groupBy`,
   `take`, `skip`, `chunked`, `windowed`, `enumerate` free it afterwards, and their
