@@ -480,6 +480,27 @@ extension std.ai.nn {
     /// @return the activations.
     /// @panics if the shapes differ, and inside `grad`.
     fun swiglu[T](gate: T, up: T) -> T
+
+    /// Returns `x` with its values kept in half precision (float16) when it is on a GPU:
+    /// the `nn` functions and `+`, `-`, `*`, `/` that read the result read and write half
+    /// as many bytes, and give float16 results too, as the activations of a language model
+    /// usually are. The type stays `Float`, and the values are those of `x` rounded to
+    /// about 3 decimal digits (at most 65504 in size). On the CPU, `x` is returned as it
+    /// is. Inside `grad` the gradient passes through unchanged, in float32.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     let x = nn.half(tensor([[1.0, 0.1]]).to(auto))
+    ///     print(nn.rmsNorm(x, tensor([1.0, 1.0]).to(auto)))     // about [[1.407, 0.1406]]
+    /// }
+    /// ```
+    ///
+    /// @param x the values.
+    /// @return the same values, in half precision on a GPU.
+    fun half[T](x: T) -> T
 }
 
 /// Datasets and mini-batches: [Dataset], [batches], and the example dataset

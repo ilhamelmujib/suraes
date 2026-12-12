@@ -10,6 +10,12 @@ first release.
 
 ### Added
 
+- `nn.half(x)` keeps a tensor's values in float16 on a GPU (the type stays `Float`):
+  `nn.linear`, `nn.rmsNorm`, `nn.rope`, `nn.attention`, `nn.swiglu`, `nn.silu`,
+  `nn.crossEntropy` and `+`/`-`/`*`/`/` read and write float16 after it, and their
+  steps inside `grad` read the kept float16 values (gradients stay float32).
+  `Llm.logits` and the adapter losses use it, which makes a LoRA training step of
+  Qwen2.5-0.5B on an Apple M5 about 12% faster at 512 tokens (243 ms to 215).
 - `Llm.load` reads `qwen3` models (the dense Qwen 3 models: each query and key head
   normalized before the rotary positions). On Qwen3-0.6B in float32 the greedy tokens
   for 20 prompts are the same as llama.cpp's and the first logits differ by at most
@@ -23,7 +29,7 @@ first release.
   adapter)` gives the logits of a whole sequence, and `model.use(adapter)` adds the
   pairs when the model generates. The model's weights stay packed in the mapped file.
   On an Apple M5 GPU a training step of Qwen2.5-0.5B-Instruct `Q8_0` with a rank-8
-  adapter takes about 45 ms for 64 tokens and 245 ms for 512, all of it on the GPU
+  adapter takes about 41 ms for 64 tokens and 215 ms for 512, all of it on the GPU
   (`examples/24-adapter.sur` teaches it three new answers in about 3 s).
 - The backward step of `nn.attention` on the GPU runs in tiles on the simdgroup
   matrices (as flash attention 2), in float32: about 2 ms for a layer of

@@ -578,7 +578,8 @@ public struct Llm {
             some(a) -> some(a)
             nil -> adapter
         }
-        var x = embedding.call(tokens)
+        // (on a GPU, the activations in half precision)
+        var x = nn.half(embedding.call(tokens))
         for i in 0..<blocks.count {
             x = when ad {
                 some(a) -> blocks[i].sequence(x, lora=some(a.layers[i]))
