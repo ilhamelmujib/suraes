@@ -10,6 +10,12 @@ first release.
 
 ### Added
 
+- `Llm.load` reads `qwen3` models (the dense Qwen 3 models: each query and key head
+  normalized before the rotary positions). On Qwen3-0.6B in float32 the greedy tokens
+  for 20 prompts are the same as llama.cpp's and the first logits differ by at most
+  1e-4; on the GPU of an Apple M5 its `Q8_0` file reads a 512-token prompt at about
+  5400 tokens per second (llama.cpp with Metal: about 5140) and generates about 155
+  (149).
 - Low-rank adapters (LoRA) for language models in `std.ai.llm`: `Adapter.of(model,
   rank, targets)` puts a pair of small matrices beside the chosen projections of each
   block, `adapterLoss` and `answerLoss` (a prompt that is read, an answer that is

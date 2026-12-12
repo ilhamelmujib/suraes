@@ -14,8 +14,9 @@
 //!
 //! The model runs on the CPU with float32 weights: a file stored in float16 or bfloat16
 //! is converted when it is loaded, and a float32 file is mapped. The architectures are
-//! `llama` (Llama 2 and 3, SmolLM2, TinyLlama) and `qwen2` (Qwen 2 and 2.5). Prompts for
-//! [Llm.chat] and [Llm.ask] use the ChatML template, which Qwen and SmolLM2 use.
+//! `llama` (Llama 2 and 3, SmolLM2, TinyLlama), `qwen2` (Qwen 2 and 2.5, Qwen2.5-Coder),
+//! and `qwen3` (the dense Qwen 3 models). Prompts for [Llm.chat] and [Llm.ask] use the
+//! ChatML template, which Qwen and SmolLM2 use.
 //!
 //! The layers are ordinary structs of tensors that call the kernels of `std.ai.nn`:
 //! [Embedding], [RmsNorm], [LayerNorm], [Attention] (rotary positions, grouped queries,
@@ -123,6 +124,13 @@ public struct Attention[D: dim] {
     public theta: Double = 10000.0
     /// Whether rotary pairs are split across the halves of a head (`nn.rope`).
     public halves: Bool = false
+    /// The scale of each value of a query head, after root-mean-square normalization of
+    /// the head (Qwen 3), if any.
+    public qNorm: Float[?]? = nil
+    /// The same for the key heads.
+    public kNorm: Float[?]? = nil
+    /// Added to the mean square of `qNorm` and `kNorm`.
+    public eps: Double = 1e-6
 
     /// Returns the attention output for the rows `x`, which are at positions
     /// `start..<start + T`. Their keys and values are written to rows `start..<start + T`
@@ -168,6 +176,12 @@ public struct Attention[D: dim] {
         }
         if let some(b) = bv {
             v = v + b
+        }
+        if let some(w) = qNorm {
+            q = nn.rmsNorm(q.reshape(t * heads, size), w, eps=eps)
+        }
+        if let some(w) = kNorm {
+            k = nn.rmsNorm(k.reshape(t * kvHeads, size), w, eps=eps)
         }
         let q3 = nn.rope(q.reshape(t, heads, size), start=start, theta=theta, halves=halves)
         let k3 = nn.rope(k.reshape(t, kvHeads, size), start=start, theta=theta, halves=halves)
@@ -451,7 +465,7 @@ fun best(xs: [Double], k: Int) -> [Int] {
 public struct Llm {
     /// The model's tokenizer.
     public tokenizer: Tokenizer
-    /// The architecture in the file: `llama` or `qwen2`.
+    /// The architecture in the file: `llama`, `qwen2`, or `qwen3`.
     public architecture: String
     /// The most tokens the cache holds (the prompt and the answer together).
     public contextLength: Int
@@ -485,8 +499,8 @@ public struct Llm {
         let g = gguf(path)?
         let dev = placeFor(device, g.file.shape[0])
         let arch = g.string("general.architecture") ?? ""
-        if arch != "llama" && arch != "qwen2" {
-            return err(Error.msg("{path}: the architecture `{arch}` is not supported yet (supported: llama, qwen2)"))
+        if arch != "llama" && arch != "qwen2" && arch != "qwen3" {
+            return err(Error.msg("{path}: the architecture `{arch}` is not supported yet (supported: llama, qwen2, qwen3)"))
         }
         let tok = Tokenizer.fromGguf(g)?
         let layers = need(g, "{arch}.block_count")?
@@ -507,7 +521,8 @@ public struct Llm {
             let att = Attention(wq=matrix(g, p + "attn_q.weight", dev)?, wk=matrix(g, p + "attn_k.weight", dev)?,
                 wv=matrix(g, p + "attn_v.weight", dev)?, wo=matrix(g, p + "attn_output.weight", dev)?,
                 bq=optional(g, p + "attn_q.bias", dev)?, bk=optional(g, p + "attn_k.bias", dev)?, bv=optional(g, p + "attn_v.bias", dev)?,
-                heads=heads, kvHeads=kvHeads, theta=theta, halves=arch == "qwen2")
+                heads=heads, kvHeads=kvHeads, theta=theta, halves=arch != "llama",
+                qNorm=optional(g, p + "attn_q_norm.weight", dev)?, kNorm=optional(g, p + "attn_k_norm.weight", dev)?, eps=eps)
             let ff = FeedForward(gate=matrix(g, p + "ffn_gate.weight", dev)?, up=matrix(g, p + "ffn_up.weight", dev)?,
                 down=matrix(g, p + "ffn_down.weight", dev)?)
             blocks.append(Block(attnNorm=RmsNorm(weight=(g.tensor[Float[?]](p + "attn_norm.weight")?).to(dev), eps=eps), attention=att,
