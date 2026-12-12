@@ -15,7 +15,10 @@ first release.
   `nn.swiglu`, and `nn.silu` are recorded with their own backward steps, so a
   transformer built from them can be trained. The gradient of `x` goes through a packed
   weight from a model file a row at a time. A two-layer model has the gradients of the
-  same model built from the tape's own operations to 1e-4.
+  same model built from the tape's own operations to 1e-4. On the GPU the backward steps
+  of these kernels (and of reshapes and same-shape `+`/`-`) run there, with the gradients
+  in GPU memory: a transformer layer of Qwen2.5-0.5B's size over 512 tokens takes about
+  25 ms forward and backward (4 s on the CPU).
 - The GPU on Apple chips (Metal), driven from suraes through the Objective-C runtime:
   `x.to(gpu)` (or `auto` when a GPU is there) keeps a tensor in memory the GPU and the CPU
   share, and arithmetic, unary functions, `matmul`, taking and writing rows, `nn.linear`
@@ -311,6 +314,9 @@ first release.
 
 ### Fixed
 
+- `x.to(device)` of a struct with a list keeps the list's own reference: before, the
+  moved copy shared the list without one, and the original's list could be freed (in
+  `grad(f)(model.to(gpu))`, `model`'s lists were empty afterwards).
 - `concat` along an inner axis is recorded inside `grad`; before, its gradient was lost
   (zero). An operation inside `grad` on GPU tensors keeps its place on the tape; before,
   the gradients of GPU tensors were zero. A float argument of an `nn` kernel (`eps`,
