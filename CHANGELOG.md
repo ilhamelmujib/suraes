@@ -14,8 +14,8 @@ first release.
   types `Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, and `Q6_K` (and `F16`, `BF16`) asked for as
   `Float` stay in the mapped file, `nn.linear` reads their blocks directly (each input
   row quantized to 8 bits, as llama.cpp does), and taking rows unpacks only those rows.
-  Qwen2.5-0.5B-Instruct `Q4_K_M` takes about 500 MB and generates about 155 tokens per
-  second on the four performance cores of an Apple M5, within 10% of llama.cpp.
+  Qwen2.5-0.5B-Instruct `Q4_K_M` takes about 420 MB and generates about 175 tokens per
+  second on the four performance cores of an Apple M5 (llama.cpp: about 165, with 735 MB).
 - Prompts on the matrix unit: on chips with SME (Apple M4 and later), `nn.linear` with
   8 rows or more decodes the weight 32 rows at a time to float32 and multiplies it with
   float32 outer products. A 64-token prompt of Qwen2.5-0.5B-Instruct `Q4_K_M` runs at
@@ -24,6 +24,9 @@ first release.
 - Hand-written arm64 vector code for the runtime's dot products (`sdot`), input
   quantization, block decoding, float32 arithmetic, `swiglu`, and attention: runtime functions marked `@kernel("name")` get
   the code of `compiler/kernels.sur` in place of their portable bodies.
+- `nn.linearCat(x, [w1, w2, …])`: several `nn.linear`s side by side in one pass over the
+  threads. `std.ai.llm` computes a layer's queries, keys, and values at once, and its
+  gate and up projections at once.
 - `nn.swiglu(gate, up)`: `silu(gate) * up` in one pass, with llama.cpp's float32 `exp`
   on arm64.
 - `std.ai.llm`: language models from GGUF files on the CPU. `Llm.load(path)` reads the
@@ -89,6 +92,9 @@ first release.
 
 ### Changed
 
+- Faster generation: `.argmax()` of a float32 tensor runs vector code, slices whose
+  steps are 1 are copied as runs of memory, attention uses the threads from shorter
+  contexts, and each kernel hands one chunk to each thread.
 - Tensor operations use one thread per performance core by default (on Apple chips the
   fast cluster): waiting for the slower cores made short operations slower. The worker
   threads wait for the next job by spinning briefly before they sleep.
