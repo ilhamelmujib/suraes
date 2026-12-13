@@ -437,6 +437,15 @@ first release.
 
 ### Fixed
 
+- More values made for one use are freed, the `std.ai.llm` test now leaks 20 blocks where
+  it leaked 2791: a str key of `m.get(k)` (`m.get(a + b)`), a list slice `xs[a:b]` passed
+  or returned, `a + b` on lists (also inside a longer sum), the receiver of `f().chars()`
+  and similar str methods, the arguments of `std.fs` functions, default arguments
+  (`targets: [String] = ["q", "v"]`), a variable passed to a closure, the value
+  `Option.map` reads, the keys of `gguf.int(…)` and `g.shape(…) != nil`, the names and
+  path of `model.save(path)` and `T.load(path)`, and the old box of a list element when
+  a field deep inside it is set (`a.layers[1].v[0].b = x`). `lit(s)` in the runtime no
+  longer keeps an extra reference to `s`.
 - Leaks on the GPU and in `grad`, the GPU test now leaks 1 block where it leaked 1912:
   the local variables of `unsafe` functions are freed (except in a runtime arena:
   `@opensArena`/`@closesArena` mark the functions that open and close one), the
