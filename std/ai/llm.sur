@@ -558,8 +558,9 @@ public struct Llm {
             }
             blocks.append(Block(attnNorm=RmsNorm(weight=(g.tensor[Float[?]](p + "attn_norm.weight")?).to(dev), eps=eps), attention=att,
                 ffnNorm=RmsNorm(weight=(g.tensor[Float[?]](p + "ffn_norm.weight")?).to(dev), eps=eps), feedForward=ff))
-            keys.append(zeros(ctx, kvHeads, size).to(dev))
-            values.append(zeros(ctx, kvHeads, size).to(dev))
+            // (on a GPU in half precision: decoding reads the whole cache for each token)
+            keys.append(nn.half(zeros(ctx, kvHeads, size).to(dev)))
+            values.append(nn.half(zeros(ctx, kvHeads, size).to(dev)))
         }
         // without `output.weight`, the output shares the embedding's weight
         let out = if g.shape("output.weight") != nil { matrix(g, "output.weight", dev)? } else { emb }

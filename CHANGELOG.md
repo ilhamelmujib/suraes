@@ -290,6 +290,12 @@ first release.
 
 ### Changed
 
+- Faster generation with a long prompt on a GPU: the key and value cache of `Llm` is kept
+  in half precision, and `nn.attention` of a few rows reads each key and value once for
+  all the query heads that share it, split over chunks of 128 keys that run in
+  parallel. Qwen3-8B at 4,400 tokens of context: 46 ms a token instead of 78. Writing
+  rows into a float16 tensor on the GPU (`keys[i:j] = x`) stays on the GPU.
+
 - The runtime counts references to its strs too, so the strs it makes (names, paths,
   messages, JSON text) are freed when no longer used instead of kept until exit. Inside
   the runtime, `@borrowed` marks a function whose str result is not its own (keeping it
