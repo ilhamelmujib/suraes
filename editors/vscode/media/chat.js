@@ -77,7 +77,7 @@
         statusText.textContent = 'No model';
         emptyText.textContent =
           (s.message ? s.message + '. ' : '') +
-          'Choose a model (a GGUF file) to start: Qwen3-8B Q4_K_M works well on a Mac with 16 GB. It runs on your own machine.';
+          'Choose a model (a GGUF file) to start. It runs on your own machine.';
         emptyActions.append(button('Choose a model…', () => vscode.postMessage({ type: 'chooseModel' })));
         emptyActions.append(button('Settings', () => vscode.postMessage({ type: 'settings' }), true));
         break;

@@ -1,5 +1,5 @@
 // The model list of the chat panel: GGUF files in a folder and one level down (without
-// macOS `._` files and image encoders), their short names, and the recommended model.
+// macOS `._` files and image encoders) and their short names.
 //
 //     npm test
 
@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const { modelsIn, ggufGeneral, describe, recommend } = require('../models.js');
+const { modelsIn, ggufGeneral, describe } = require('../models.js');
 
 /** A GGUF file with only `general.*` string and number keys. */
 function gguf(keys) {
@@ -69,19 +69,5 @@ assert.equal(name('smol-q8.gguf', { 'general.name': 'Smollm2 360M 8k Lc100K Mix1
 assert.equal(name('Llama-3.2-3B-Instruct-Q4_K_M.gguf', {}), 'Llama 3.2 3B');
 assert.equal(describe('qwen05-f32.gguf', {}).bits, 32);
 assert.equal(describe('ornith15-9b-q6_k.gguf', {}).bits, 6);
-
-// the recommended model: measured first, then the largest; it must fit in memory
-const GB = 1e9;
-const m = (n, params, bits, size) => ({ name: n, params, bits, size: size * GB });
-const qwen8 = m('Qwen 3 8B', 8, 4, 5);
-const ornith = m('Ornith 1.5 9B', 9, 6, 7.6);
-const coder = m('Qwen 2.5 Coder 7B', 7, 4, 4.7);
-const small = m('Qwen 2.5 0.5B', 0.5, 8, 0.7);
-assert.equal(recommend([small, coder, ornith, qwen8], 16 * GB), qwen8);
-assert.equal(recommend([small, coder, ornith], 16 * GB), ornith);
-assert.equal(recommend([small, coder], 16 * GB), coder);
-assert.equal(recommend([small, coder, ornith, qwen8], 6 * GB), small);
-assert.equal(recommend([m('Qwen 3 8B', 8, 8, 8.7), qwen8], 32 * GB), qwen8);
-assert.equal(recommend([], 16 * GB), undefined);
 
 console.log('models: all passed');

@@ -1,7 +1,8 @@
 // The chat panel: a webview in the suraes side bar that talks with a local model through
-// `suraes chat --json` (chatProcess.js). The model is a GGUF file: "suraes.chat.model",
-// else $SURAES_AI_MODEL, else the recommended one of the model folders (models.js). The
-// current file or selection can go with a message.
+// `suraes chat --json` (chatProcess.js). The model is the GGUF file you choose
+// ("suraes.chat.model", else $SURAES_AI_MODEL) from a list of the model folders
+// (models.js); none runs until one is chosen. The current file or selection can go
+// with a message.
 
 'use strict';
 
@@ -10,7 +11,7 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { ChatProcess } = require('./chatProcess');
-const { modelsIn, describe, recommend } = require('./models');
+const { modelsIn, describe } = require('./models');
 
 /** Files longer than this go with a message as the lines around the cursor. */
 const MAX_FILE_CHARS = 16000;
@@ -202,12 +203,8 @@ class ChatViewProvider {
   /** Starts the model's process, unless it runs or there is no model. */
   start() {
     if (this.proc) return;
-    // the chosen model, else the recommended one of the model folders
-    let model = chosenModel();
-    if (!model) {
-      const best = recommend(allModels(), os.totalmem());
-      if (best) model = best.file;
-    }
+    // only a model that was chosen: none is picked for you
+    const model = chosenModel();
     this.model = model;
     if (!model) {
       this.setStatus({ state: 'nomodel', message: whereModelsAre() });
@@ -377,34 +374,27 @@ class ChatViewProvider {
     await shown.edit((b) => b.replace(shown.selection, code));
   }
 
-  /** A list of the models, by short name: the recommended one first, then the others of
-   *  each folder; also "Browse…" for a file elsewhere and "Add a folder…". Choosing one
+  /** A list of the models, by short name, in their folders; also "Browse…" for a file elsewhere and "Add a folder…". Choosing one
    *  saves "suraes.chat.model", which restarts the model. */
   async chooseModel() {
     const current = this.model || chosenModel();
     const memory = os.totalmem();
     const models = allModels();
-    const best = recommend(models, memory);
-    const item = (m, why) => {
+    const item = (m) => {
       const notes = [m.bits ? `${m.bits}-bit` : '', gigabytes(m.size)].filter(Boolean);
       if (m.size > memory * 0.75) notes.push("too big for this Mac's memory");
       else if (m.params !== undefined && m.params < 1.5) notes.push('small: quick, simple answers');
       return {
         label: (m.file === current ? '$(check) ' : '') + m.name,
         description: notes.join(' · '),
-        detail: why,
         file: m.file,
       };
     };
     const items = [];
-    if (best) {
-      items.push({ label: 'Recommended', kind: vscode.QuickPickItemKind.Separator });
-      items.push(item(best, 'The best at suraes of the models that fit in memory'));
-    }
     const folders = [...new Set(models.map((m) => m.folder))];
     for (const folder of folders) {
       const here = models
-        .filter((m) => m.folder === folder && m !== best)
+        .filter((m) => m.folder === folder)
         .sort((x, y) => (y.params || 0) - (x.params || 0) || x.name.localeCompare(y.name) || (x.bits || 0) - (y.bits || 0));
       if (here.length === 0) continue;
       const external = folder.startsWith('/Volumes/') ? ' (external disk: the first load is slow)' : '';

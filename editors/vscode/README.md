@@ -13,15 +13,14 @@ Language support for [suraes](https://github.com/ilhamelmujib/suraes).
 
 ## Chat
 
-Open the **suraes** view in the activity bar. The panel finds the GGUF files in
-`~/models`, in the `models` folder of each connected disk, and in the folders of
-`suraes.chat.modelFolders`, and until you choose one it uses the recommended model: of
-the models that fit in memory, the one that writes suraes best (Qwen3-8B Q4_K_M on a Mac
-with 16 GB). Click the model's name under the message box to choose another; the list
-shows short names ("Qwen 3 8B", 4-bit, 5.0 GB) instead of file names.
+Open the **suraes** view in the activity bar and choose a model: click the model's name
+under the message box for a list of the GGUF files in `~/models`, in the `models`
+folder of each connected disk, and in the folders of `suraes.chat.modelFolders`, with
+short names ("Qwen 3 8B", 4-bit, 5.0 GB) instead of file names. No model runs until
+you choose one (or set `$SURAES_AI_MODEL`).
 
-- The open file goes with each question, or only the selected lines; click the chip
-  above the message box to leave it out. **suraes: Ask About Selection** (in the
+- The open file goes with each question, or only the selected lines; click × on the
+  chip above the message box to leave it out. **suraes: Ask About Selection** (in the
   editor's context menu) starts a question about the selection.
 - Answers appear as they are written, in Markdown. Code blocks have **Copy**,
   **Insert** (replaces the selection in the editor), and **New file**.

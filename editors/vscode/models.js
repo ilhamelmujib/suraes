@@ -1,6 +1,6 @@
-// The models of the chat panel: GGUF files in the model folders, a short name for each
-// ("Qwen 3 8B", 4-bit) from the file's metadata and name, and the model to use when
-// none was chosen. No VS Code here, so that it can be tested with plain Node.
+// The models of the chat panel: GGUF files in the model folders, and a short name for
+// each ("Qwen 3 8B", 4-bit) from the file's metadata and name. No VS Code here, so that
+// it can be tested with plain Node.
 
 'use strict';
 
@@ -128,25 +128,4 @@ function describe(file, general = ggufGeneral(file)) {
   return { name: size ? `${family} ${size}` : family, params, quant, bits };
 }
 
-/** modeleval scores (of 50) of the models measured with suraes: better at suraes code. */
-const MEASURED = { 'qwen 3 8b': 40, 'ornith 1.5 9b': 37 };
-
-/** The model to use when none was chosen: of the models that fit in memory, the best
- *  measured one, else the largest; of the files of one model, the one with 4 to 6 bits. */
-function recommend(models, memory) {
-  let best;
-  let bestScore = -Infinity;
-  for (const m of models) {
-    if (m.size > memory * 0.6) continue;
-    const measured = MEASURED[m.name.toLowerCase()];
-    let score = measured !== undefined ? measured : Math.min(m.params || 0, 9) * 3;
-    if (m.bits >= 4 && m.bits <= 6) score += 0.5;
-    if (score > bestScore || (score === bestScore && m.size < best.size)) {
-      best = m;
-      bestScore = score;
-    }
-  }
-  return best;
-}
-
-module.exports = { modelsIn, ggufGeneral, describe, recommend };
+module.exports = { modelsIn, ggufGeneral, describe };
