@@ -1,6 +1,7 @@
 // The chat panel: a webview in the suraes side bar that talks with a local model through
-// `suraes chat --json` (chatProcess.js). The model is a GGUF file ("suraes.chat.model"
-// or $SURAES_AI_MODEL); the current file or selection can go with a message.
+// `suraes chat --json` (chatProcess.js). The model is a GGUF file: "suraes.chat.model",
+// else $SURAES_AI_MODEL, else the recommended one of the model folders (models.js). The
+// current file or selection can go with a message.
 
 'use strict';
 
@@ -9,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { ChatProcess } = require('./chatProcess');
+const { modelsIn, describe, recommend } = require('./models');
 
 /** Files longer than this go with a message as the lines around the cursor. */
 const MAX_FILE_CHARS = 16000;
@@ -22,25 +24,24 @@ function suraesPath() {
   return config().get('path') || 'suraes';
 }
 
-/** The model file: the setting, else $SURAES_AI_MODEL; `~` expanded. */
-function modelPath() {
-  return expand(config().get('chat.model') || process.env.SURAES_AI_MODEL || '');
-}
-
 function expand(p) {
   return p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p;
 }
 
-/** The folders searched for models: the setting, the folders of the current model and of
- *  $SURAES_AI_MODEL, ~/models, and the "models" folder of each disk. Folders that are not there (a disk that is not
- *  connected) are left out. */
+/** The model that was chosen: the setting, else $SURAES_AI_MODEL; `~` expanded. */
+function chosenModel() {
+  return expand(config().get('chat.model') || process.env.SURAES_AI_MODEL || '');
+}
+
+/** The folders searched for models: the setting, the folders of the chosen model and of
+ *  $SURAES_AI_MODEL, ~/models, and the "models" folder of each disk. Folders that are
+ *  not there (a disk that is not connected) are left out. */
 function modelFolders() {
   const folders = (config().get('chat.modelFolders') || []).map(expand);
   for (const m of [config().get('chat.model'), process.env.SURAES_AI_MODEL]) {
     if (m) folders.push(path.dirname(expand(m)));
   }
   folders.push(path.join(os.homedir(), 'models'));
-  // a "models" folder on each connected disk
   if (process.platform === 'darwin') {
     try {
       for (const disk of fs.readdirSync('/Volumes')) folders.push(path.join('/Volumes', disk, 'models'));
@@ -57,33 +58,56 @@ function modelFolders() {
   });
 }
 
-/** The GGUF files in `folder` and in its folders one level down. */
-function modelsIn(folder) {
-  const found = [];
-  const scan = (dir, depth) => {
-    let entries;
+/** The short names of model files, kept while the file stays the same. */
+const described = new Map();
+
+function info(file, size) {
+  const key = `${file}:${size}`;
+  if (!described.has(key)) described.set(key, describe(file));
+  return { file, size, ...described.get(key) };
+}
+
+/** The models of all model folders, each with its folder, short name, and bits. */
+function allModels() {
+  const models = [];
+  for (const folder of modelFolders()) {
+    for (const m of modelsIn(folder)) models.push({ folder, ...info(m.file, m.size) });
+  }
+  return models;
+}
+
+function nameOf(file) {
+  try {
+    const d = info(file, fs.statSync(file).size);
+    return d.name + (d.bits ? ` · ${d.bits}-bit` : '');
+  } catch {
+    return path.basename(file);
+  }
+}
+
+/** Why no model was found: the folders that were searched, and disks that macOS does
+ *  not let VS Code read. */
+function whereModelsAre() {
+  const blocked = [];
+  if (process.platform === 'darwin') {
+    let disks = [];
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      disks = fs.readdirSync('/Volumes');
     } catch {
-      return;
+      // no /Volumes
     }
-    for (const e of entries) {
-      // `._name` files are macOS metadata on disks formatted for other systems;
-      // mmproj files are image encoders, not chat models
-      if (e.name.startsWith('.') || /mmproj/i.test(e.name)) continue;
-      const full = path.join(dir, e.name);
-      if (e.isDirectory() && depth > 0) scan(full, depth - 1);
-      else if (e.isFile() && e.name.toLowerCase().endsWith('.gguf')) {
-        try {
-          found.push({ file: full, size: fs.statSync(full).size });
-        } catch {
-          // removed while listing
-        }
+    for (const disk of disks) {
+      try {
+        fs.readdirSync(path.join('/Volumes', disk));
+      } catch (e) {
+        if (e.code === 'EPERM' || e.code === 'EACCES') blocked.push(disk);
       }
     }
-  };
-  scan(folder, 1);
-  return found.sort((a, b) => a.file.localeCompare(b.file));
+  }
+  if (blocked.length > 0) {
+    return `macOS does not let VS Code read the disk ${blocked.join(', ')}: allow it in System Settings › Privacy & Security › Files and Folders › Visual Studio Code › Removable Volumes, then reload the window`;
+  }
+  return 'No models (GGUF files) in ~/models or in a "models" folder of a connected disk';
 }
 
 function gigabytes(n) {
@@ -110,6 +134,8 @@ class ChatViewProvider {
     this.editor = vscode.window.activeTextEditor;
     this.includeContext = true;
     this.status = { state: 'idle' };
+    /** The model file that runs, or ran last. */
+    this.model = undefined;
     /** A message to put in the input once the view is there. */
     this.pendingPrefill = undefined;
   }
@@ -176,9 +202,15 @@ class ChatViewProvider {
   /** Starts the model's process, unless it runs or there is no model. */
   start() {
     if (this.proc) return;
-    const model = modelPath();
+    // the chosen model, else the recommended one of the model folders
+    let model = chosenModel();
     if (!model) {
-      this.setStatus({ state: 'nomodel' });
+      const best = recommend(allModels(), os.totalmem());
+      if (best) model = best.file;
+    }
+    this.model = model;
+    if (!model) {
+      this.setStatus({ state: 'nomodel', message: whereModelsAre() });
       return;
     }
     if (!fs.existsSync(model)) {
@@ -192,14 +224,14 @@ class ChatViewProvider {
     if (system) args.push('--system', system);
     const proc = new ChatProcess(suraesPath(), args);
     this.proc = proc;
-    const name = path.basename(model);
+    const name = nameOf(model);
     this.setStatus({ state: 'loading', model: name });
     proc.on('event', (e) => {
       if (this.proc !== proc) return;
       if (e.type === 'loading' && e.stage === 'reference') {
         this.setStatus({ state: 'reading', model: name });
       } else if (e.type === 'ready') {
-        this.setStatus({ state: 'ready', model: e.model, device: e.device });
+        this.setStatus({ state: 'ready', model: name, device: e.device });
       } else if (e.type === 'error' && !proc.ready) {
         this.setStatus({ state: 'error', model: name, message: e.message });
       }
@@ -260,7 +292,9 @@ class ChatViewProvider {
   /** Tells the view which file goes with the next message. */
   sendContext() {
     const c = this.contextOf();
-    this.post({ type: 'context', label: c ? c.label : undefined, enabled: this.includeContext });
+    // a file or selection that was taken out comes back when another one is current
+    if (!this.includeContext && (!c || c.label !== this.removed)) this.includeContext = true;
+    this.post({ type: 'context', label: c && this.includeContext ? c.label : undefined });
   }
 
   /** @param {vscode.TextEditor | undefined} editor */
@@ -295,8 +329,9 @@ class ChatViewProvider {
       case 'new':
         this.newConversation();
         break;
-      case 'toggleContext':
-        this.includeContext = !this.includeContext;
+      case 'removeContext':
+        this.includeContext = false;
+        this.removed = this.contextOf()?.label;
         this.sendContext();
         break;
       case 'copy':
@@ -342,29 +377,41 @@ class ChatViewProvider {
     await shown.edit((b) => b.replace(shown.selection, code));
   }
 
-  /** A list of the models in the model folders, and "Browse…" for a file elsewhere and
-   *  "Add a folder…". Choosing one saves "suraes.chat.model", which restarts the model. */
+  /** A list of the models, by short name: the recommended one first, then the others of
+   *  each folder; also "Browse…" for a file elsewhere and "Add a folder…". Choosing one
+   *  saves "suraes.chat.model", which restarts the model. */
   async chooseModel() {
-    const current = modelPath();
+    const current = this.model || chosenModel();
     const memory = os.totalmem();
+    const models = allModels();
+    const best = recommend(models, memory);
+    const item = (m, why) => {
+      const notes = [m.bits ? `${m.bits}-bit` : '', gigabytes(m.size)].filter(Boolean);
+      if (m.size > memory * 0.75) notes.push("too big for this Mac's memory");
+      else if (m.params !== undefined && m.params < 1.5) notes.push('small: quick, simple answers');
+      return {
+        label: (m.file === current ? '$(check) ' : '') + m.name,
+        description: notes.join(' · '),
+        detail: why,
+        file: m.file,
+      };
+    };
     const items = [];
-    for (const folder of modelFolders()) {
-      const models = modelsIn(folder);
-      if (models.length === 0) continue;
-      const external = folder.startsWith('/Volumes/');
-      items.push({ label: folder, kind: vscode.QuickPickItemKind.Separator });
-      for (const m of models) {
-        const notes = [gigabytes(m.size)];
-        if (m.size > memory * 0.75) notes.push("too big for this machine's memory");
-        if (external) notes.push('external disk: the first load is slow');
-        items.push({
-          label: (m.file === current ? '$(check) ' : '') + path.relative(folder, m.file).replace(/\.gguf$/i, ''),
-          description: notes.join(' · '),
-          file: m.file,
-        });
-      }
+    if (best) {
+      items.push({ label: 'Recommended', kind: vscode.QuickPickItemKind.Separator });
+      items.push(item(best, 'The best at suraes of the models that fit in memory'));
     }
-    if (items.length === 0) {
+    const folders = [...new Set(models.map((m) => m.folder))];
+    for (const folder of folders) {
+      const here = models
+        .filter((m) => m.folder === folder && m !== best)
+        .sort((x, y) => (y.params || 0) - (x.params || 0) || x.name.localeCompare(y.name) || (x.bits || 0) - (y.bits || 0));
+      if (here.length === 0) continue;
+      const external = folder.startsWith('/Volumes/') ? ' (external disk: the first load is slow)' : '';
+      items.push({ label: folder.replace(os.homedir(), '~') + external, kind: vscode.QuickPickItemKind.Separator });
+      for (const m of here) items.push(item(m));
+    }
+    if (models.length === 0) {
       items.push({ label: 'No models found: connect the disk, or add the folder of your GGUF files', kind: vscode.QuickPickItemKind.Separator });
     }
     items.push({ label: '', kind: vscode.QuickPickItemKind.Separator });
@@ -372,7 +419,7 @@ class ChatViewProvider {
     items.push({ label: '$(new-folder) Add a folder of models…', action: 'folder' });
     const picked = await vscode.window.showQuickPick(items, {
       title: 'Model',
-      placeHolder: current ? `Now: ${path.basename(current)}` : 'Choose the model for the chat (a GGUF file)',
+      placeHolder: current ? `Now: ${nameOf(current)}` : 'Choose the model for the chat',
       matchOnDescription: true,
     });
     if (!picked) return;
@@ -448,4 +495,4 @@ function activateChat(context) {
   );
 }
 
-module.exports = { activateChat, modelsIn };
+module.exports = { activateChat };

@@ -90,7 +90,7 @@
         break;
       case 'ready':
         statusText.textContent = `${model} · ${device}`;
-        emptyText.textContent = 'Ask about suraes, your code, or anything else. The current file goes with your message; click it below to leave it out.';
+        emptyText.textContent = 'Ask about suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.';
         break;
       case 'error':
         statusText.textContent = 'The model stopped';
@@ -126,12 +126,15 @@
       return;
     }
     contextBox.hidden = false;
-    const chip = el('span', c.enabled ? 'chip' : 'chip off', FILE_ICON);
+    const chip = el('span', 'chip', FILE_ICON);
     chip.append(document.createTextNode(c.label));
-    chip.title = c.enabled
-      ? 'Goes with your message (the selection, or the whole file). Click to leave it out.'
-      : 'Left out. Click to send it with your message.';
-    chip.addEventListener('click', () => vscode.postMessage({ type: 'toggleContext' }));
+    chip.title = 'Goes with your message: the selection, or the whole file';
+    const remove = el('button', 'remove', '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>');
+    remove.type = 'button';
+    remove.title = 'Leave it out';
+    remove.setAttribute('aria-label', `Leave ${c.label} out`);
+    remove.addEventListener('click', () => vscode.postMessage({ type: 'removeContext' }));
+    chip.append(remove);
     contextBox.append(chip);
   }
 
