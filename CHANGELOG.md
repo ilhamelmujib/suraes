@@ -278,6 +278,11 @@ first release.
 
 ### Changed
 
+- The runtime counts references to its strs too, so the strs it makes (names, paths,
+  messages, JSON text) are freed when no longer used instead of kept until exit. Inside
+  the runtime, `@borrowed` marks a function whose str result is not its own (keeping it
+  takes a reference) and `@keeps` one whose str arguments must outlive the call.
+
 - `Adam`'s `weight_decay` is now `weightDecay`, like every other name in the library.
 
 - Faster generation: `.argmax()` of a float32 tensor runs vector code, slices whose
