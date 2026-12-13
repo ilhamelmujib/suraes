@@ -491,7 +491,7 @@ public struct Llm {
     /// @param path the model file.
     /// @param contextLength the size of the cache in tokens (at most the model's own
     ///   context length); the cache takes `2 * layers * contextLength * kvHeads *
-    ///   headSize * 4` bytes.
+    ///   headSize * 4` bytes (`* 2` on a GPU, in half precision).
     /// @param device where the model runs: `cpu`, `gpu` (Metal on a Mac with an Apple
     ///   chip), or `auto`, the GPU if there is one and the model fits in the memory it
     ///   should use.
@@ -635,6 +635,63 @@ public struct Llm {
     public mutating fun reset() {
         position = 0
         history = []
+    }
+
+    /// Writes the cache, its tokens and their keys and values, to a safetensors file that
+    /// [Llm.loadCache] reads back: a long prompt that every run starts with, such as a
+    /// system message, is then read once. On a GPU the keys and values are in half
+    /// precision (for Qwen3-8B, 144 KB a token).
+    ///
+    /// ```
+    /// if model.loadCache("system.cache").isErr() {
+    ///     let _ = model.forward(model.tokenizer.encode(chatml([Message(role="system", content=system)])))
+    ///     model.saveCache("system.cache")?
+    /// }
+    /// ```
+    ///
+    /// @param path the file to write (replaced if it exists).
+    public fun saveCache(path: String) -> Result[(), Error] {
+        let n = position
+        var f = CacheFile(tokens=if n == 0 { zeros(0) } else { tensor(history[:n].map { Double(it) }) })
+        for i in 0..<keys.count {
+            f.keys.append(keys[i][:n])
+            f.values.append(values[i][:n])
+        }
+        f.save(path)
+    }
+
+    /// Reads a cache written by [Llm.saveCache] for the same model file (and adapter): it
+    /// replaces the cache, and the tokens of a prompt that starts with its tokens are not
+    /// computed again.
+    ///
+    /// @param path the file to read.
+    /// @return an error if the file cannot be read or is not the cache of a model of this
+    ///   shape.
+    public mutating fun loadCache(path: String) -> Result[(), Error] {
+        let f = CacheFile.load(path)?
+        let n = f.tokens.shape[0]
+        if f.keys.count != keys.count || f.values.count != values.count || n > contextLength {
+            return err(Error.msg("{path}: not a cache of this model"))
+        }
+        for i in 0..<keys.count {
+            let k = f.keys[i]
+            let v = f.values[i]
+            let fits = { x: Float[?, ?, ?] -> x.shape[0] == n && x.shape[1] == keys[i].shape[1] && x.shape[2] == keys[i].shape[2] }
+            if !fits(k) || !fits(v) {
+                return err(Error.msg("{path}: not a cache of this model"))
+            }
+        }
+        reset()
+        let dev = device
+        for i in 0..<keys.count {
+            if n > 0 {
+                keys[i][0:n] = f.keys[i].to(dev)
+                values[i][0:n] = f.values[i].to(dev)
+            }
+        }
+        history = f.tokens.toList().map { Int(it) }
+        position = n
+        ok(())
     }
 
     /// Runs the model on `tokens`, which follow the tokens already in the cache, and
@@ -872,6 +929,14 @@ public struct Llm {
     /// Answers one question from the user (see [Llm.chat]).
     public mutating fun ask(question: String, maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String =
         chat([Message(role="user", content=question)], maxTokens=maxTokens, sampler=sampler, onPiece=onPiece)
+}
+
+/// The cache of an [Llm] in a file ([Llm.saveCache]): the tokens (as floats), then the
+/// keys and values of each block, `[tokens, kvHeads, headSize]`.
+struct CacheFile {
+    tokens: Float[?] = zeros(0)
+    keys: [Float[?, ?, ?]] = []
+    values: [Float[?, ?, ?]] = []
 }
 
 /// One pair of a low-rank adapter: it adds `b · (a · x)` to the projection `w · x` of

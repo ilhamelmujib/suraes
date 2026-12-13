@@ -17,6 +17,10 @@ first release.
   rounds). With a file, the model changes that program and the file is replaced,
   formatted, when the program works. `--no-run`, `--cpu`, `--rounds N`. The program of
   the command is embedded in the compiler (compiler/assets/ai.sur) and built once.
+- `Llm.saveCache(path)` and `Llm.loadCache(path)`: the cache of a model (its tokens and
+  their keys and values) in a safetensors file, so that a long prompt that every run
+  starts with is read once. `suraes ai` keeps the cache of its system message in
+  `$TMPDIR` (about 640 MB for Qwen3-8B): a request then takes about 4 s instead of 15.
 
 - Leak checks. `SURAES_LEAKS=1` makes the runtime count the blocks of program values,
   and when `main` returns it reports the ones not freed and exits with code 1
@@ -461,6 +465,9 @@ first release.
   same program in C (1.33 MB).
 
 ### Fixed
+
+- `x.toList().map { … }` of a tensor leaked the list. Slicing rows of a float16
+  tensor on the GPU (`x[a:b]`) keeps it in float16, on the GPU.
 
 - More values made for one use are freed, the `std.ai.llm` test now leaks 20 blocks where
   it leaked 2791: a str key of `m.get(k)` (`m.get(a + b)`), a list slice `xs[a:b]` passed
