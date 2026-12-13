@@ -12,7 +12,8 @@ first release.
 
 - Leak checks. `SURAES_LEAKS=1` makes the runtime count the blocks of program values,
   and when `main` returns it reports the ones not freed and exits with code 1
-  (`SURAES_LEAKS=trace` lists them). `SURAES_MAX_RSS=bytes` limits the peak memory the
+  (`SURAES_LEAKS=trace` lists them, with their addresses and a count by size;
+  `SURAES_LEAKS=strict` also stops with code 134 when a block is freed twice). `SURAES_MAX_RSS=bytes` limits the peak memory the
   same way. `suraes test` fails a test that leaks, and `std.testing` has
   `assertNoLeaks { … }`, `allocsPerRun { … }`, and `liveBlocks()`. The test suite runs
   every program with the check; `@@@ leaks N` records the known leaks of a test that
@@ -436,6 +437,13 @@ first release.
 
 ### Fixed
 
+- Leaks on the GPU and in `grad`, the GPU test now leaks 1 block where it leaked 1912:
+  the local variables of `unsafe` functions are freed (except in a runtime arena:
+  `@opensArena`/`@closesArena` mark the functions that open and close one), the
+  selector and class names passed to Objective-C and Python are freed, and so are the
+  temporary memory of the backward pass of `@`, of float conversions, of GPU fills
+  and copies, the shape list of `gguf.tensor[T]` and `load_npy`, and a str in
+  `s += "{…}"` whose value contains an `if`.
 - With `maxNorm`, an optimizer step whose gradients are not finite (an overflow of
   float16 values) is skipped, on the CPU and the GPU. Before, the factor `maxNorm / ∞`
   turned them into NaN, and the parameters stayed NaN from then on.
