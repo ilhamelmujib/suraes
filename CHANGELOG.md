@@ -10,6 +10,14 @@ first release.
 
 ### Added
 
+- `suraes ai "request" [file.sur]`: a local model (a GGUF file: `--model`, or
+  `SURAES_AI_MODEL`) writes a program for the request, with website/llms-full.txt as its
+  system message. The program is checked, built, and run; when it does not compile or
+  stops with an error, the model sees the errors and writes it again (at most three
+  rounds). With a file, the model changes that program and the file is replaced,
+  formatted, when the program works. `--no-run`, `--cpu`, `--rounds N`. The program of
+  the command is embedded in the compiler (compiler/assets/ai.sur) and built once.
+
 - Leak checks. `SURAES_LEAKS=1` makes the runtime count the blocks of program values,
   and when `main` returns it reports the ones not freed and exits with code 1
   (`SURAES_LEAKS=trace` lists them, with their addresses and a count by size;

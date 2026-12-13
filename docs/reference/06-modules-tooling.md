@@ -179,6 +179,7 @@ Any program can be checked the same way. With `SURAES_LEAKS=1` the runtime count
 | `suraes add <package>` | Add a dependency |
 | `suraes doc` | Documentation from `///` comments |
 | `suraes repl` | Interactive REPL (since Phase 1) |
+| `suraes ai "request" [file.sur]` | A local model (a GGUF file: `--model`, or `$SURAES_AI_MODEL`) writes a program for the request, with the language reference for models (website/llms-full.txt) as its system message. The program is checked (`suraes check --json`), built, and run (`--no-run`: not run); when it does not compile or stops with an error, the model sees the errors and writes it again, for at most three rounds (`--rounds N`). With a file, the model changes that program, or writes a new one there, and the file is replaced, formatted, only when the program works. `--cpu` runs the model on the CPU. The program of the command is embedded in `suraes` and built once, then cached in `$TMPDIR` |
 | `suraes notebook` | **(planned after 0.1)** Jupyter kernel, important for AI users |
 | `suraes lsp` | Language server (VS Code, Neovim, JetBrains, …) |
 
