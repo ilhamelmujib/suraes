@@ -436,6 +436,9 @@ first release.
 
 ### Fixed
 
+- `SURAES_LEAKS=trace` keeps a table the size of the live blocks: freed entries are
+  reused, so a program that makes many blocks no longer slows down and grows (a
+  JSON-typed generation test: 21 s and 51 MB instead of minutes and 1.5 GB).
 - Assigning to an `inout` parameter, to `self` in a `mutating` function, or to a field
   of a struct in a variable (`f.bytes = x`) frees the old value.
 - A value taken out with `xs.removeLast()`, `xs.removeAt(i)`, or `m.remove(k)` and not
