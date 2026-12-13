@@ -10,6 +10,14 @@ first release.
 
 ### Added
 
+- Leak checks. `SURAES_LEAKS=1` makes the runtime count the blocks of program values,
+  and when `main` returns it reports the ones not freed and exits with code 1
+  (`SURAES_LEAKS=trace` lists them). `SURAES_MAX_RSS=bytes` limits the peak memory the
+  same way. `suraes test` fails a test that leaks, and `std.testing` has
+  `assertNoLeaks { … }`, `allocsPerRun { … }`, and `liveBlocks()`. The test suite runs
+  every program with the check; `@@@ leaks N` records the known leaks of a test that
+  are still to be fixed, and `@@@ max-rss` limits its memory.
+
 - The `disk` device in `std.ai`: `x.to(disk)` keeps a tensor's data in a file on a disk
   (the folder of `useDisk(dir)`), mapped into memory, so the operating system can drop
   its pages when memory runs short instead of writing them to swap. Operations read it
@@ -423,6 +431,10 @@ first release.
 
 ### Fixed
 
+- A closure written as an argument (`apply({ x -> x * 2 }, 5)`) and the values made for
+  `assertEq` are freed after the call.
+- Indexing a map made in place (`counts()["a"]`) copies the value out and frees the
+  map, and a key made in place (`m["k{i}"]`) is freed after the lookup.
 - `some(x)`, `ok(x)`, and `err(x)` passed straight to a function are freed after the
   call. Training an adapter leaked one copy of it per step (`Llm.hidden` takes
   `some(adapter)`), until the GPU ran out of memory regions.

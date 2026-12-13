@@ -1,4 +1,4 @@
-//! Snapshot tests for `suraes test`.
+//! Snapshot tests and memory checks for `suraes test`.
 //!
 //! ```
 //! import std.testing
@@ -15,6 +15,10 @@
 //! test file and passes. Later runs compare the value with the saved one and fail
 //! with the first line that differs. `suraes test --update` saves the new values
 //! instead. Review new and changed `.snap` files and commit them with the tests.
+//!
+//! Memory: `suraes test` runs every test with the leak check of the runtime
+//! (`SURAES_LEAKS=1`), so a test fails if its values are not all freed when it ends.
+//! [liveBlocks], [allocsPerRun], and [assertNoLeaks] measure one piece of code.
 
 import std.env
 import std.fs
@@ -101,3 +105,44 @@ fun mismatch(file: String, saved: String, value: String) -> String {
 }
 
 fun quote(s: String) -> String = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\t", "\\t") + "\""
+
+@extern("sr_heap_live")
+unsafe fun srHeapLive() -> Int
+
+@extern("sr_heap_allocs")
+unsafe fun srHeapAllocs() -> Int
+
+/// Returns the number of blocks of program values alive now: strings, lists, maps,
+/// sets, class and enum objects, and closures that are not in an arena. The first call
+/// starts counting, so only values made after it are counted.
+public fun liveBlocks() -> Int = unsafe { srHeapLive() }
+
+/// Returns how many blocks `body` allocates per run, on average over `runs` runs after
+/// one warm-up run (like Go's `testing.AllocsPerRun`). Code that should not allocate
+/// can be pinned with `assert(testing.allocsPerRun { … } == 0)`.
+public fun allocsPerRun(runs: Int = 10, body: () -> ()) -> Int {
+    unsafe { srHeapAllocs() }
+    body()
+    let before = unsafe { srHeapAllocs() }
+    for _ in 0..<runs {
+        body()
+    }
+    (unsafe { srHeapAllocs() } - before) / runs
+}
+
+/// Checks that `body` frees everything it allocates: after one warm-up run (which may
+/// fill caches), `runs` more runs must leave the number of live blocks where it was.
+///
+/// @panics with the number of blocks kept per run if it grows.
+public fun assertNoLeaks(runs: Int = 3, body: () -> ()) {
+    unsafe { srHeapLive() }
+    body()
+    let before = unsafe { srHeapLive() }
+    for _ in 0..<runs {
+        body()
+    }
+    let kept = unsafe { srHeapLive() } - before
+    if kept != 0 {
+        panic("assertNoLeaks: {kept} block(s) kept by {runs} run(s)")
+    }
+}

@@ -151,6 +151,14 @@ fun saves(store: Store) {
 }
 ```
 
+**Leaks.** Every test is checked for leaks: when the test and its fixtures have returned, every string, list, map, set, class or enum object, and closure it made must have been freed, or the test fails with the number of blocks it kept (`error: test `adds` leaked 1 block(s)`). A reference cycle of class objects is the usual cause; break it with a `weak` reference. `import std.testing` measures one piece of code:
+
+- `testing.assertNoLeaks { … }` runs the code once to warm up and three more times, and panics if the number of live blocks grew;
+- `testing.allocsPerRun { … }` returns how many blocks the code allocates per run (like Go's `testing.AllocsPerRun`), so a hot path can be pinned with `assert(testing.allocsPerRun { … } == 0)`;
+- `testing.liveBlocks()` returns the number of live blocks now.
+
+Any program can be checked the same way. With `SURAES_LEAKS=1` the runtime counts the blocks of program values, and when `main` returns it reports the blocks that were not freed and exits with code 1. `SURAES_LEAKS=trace` also lists those blocks (size, first words, and text). `SURAES_MAX_RSS=<bytes>` fails the program, at the same point, if its peak memory was higher (Linux and macOS). Counting costs a branch per allocation when it is off. Values in an arena, the runtime's own memory, tensors (counted by the tensor runtime itself), and a program that ends with `process.exit` or a panic are not checked.
+
 **Snapshots.** `testing.snapshot(value)` (`import std.testing`) compares a string with the one saved in `snapshots/<file>/<test>.snap` next to the test file. The first run saves it; later runs fail on the first line that differs. `suraes test --update` saves the new values instead. Give each snapshot of one test its own `name=`.
 - `suraes bench` runs every `@bench` function in batches that grow until a batch takes at least 0.5 s, and prints the time per call. In a project it uses the files in `src/`, `tests/`, and `benches/` that contain `@bench`.
 
