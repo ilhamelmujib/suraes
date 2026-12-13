@@ -32,6 +32,14 @@ first release.
   `nn.causalConv`, `nn.deltaRule`, `nn.rope(…, dims=)` (rotary positions on the first
   values of a head), all on the GPU; slices of the last axis stay on the GPU. The
   `qwen35` pre-tokenizer keeps combining marks in words.
+- `suraes ai` and tools/modeleval.sur run Qwen 3.5 models (Ornith 1.5) without
+  thinking (an empty `<think>` after the prompt, as their template does). On the
+  model eval Ornith-1.5-9B Q6_K passes 37 of 50 tasks (Qwen3-8B: 40).
+- `Llm.load(device=auto)` takes the GPU when the model is at most three quarters of
+  `gpuMemory()` (was half): a 9B model in Q6_K runs on the GPU of a Mac with 16 GB.
+- A model with DeltaNet blocks keeps the state at the end of the part a prompt shares
+  with the last one, so a third prompt that starts the same way (the same system
+  message) does not read that part again.
 - A number with a GPU tensor (`x * 0.5`, `1.0 - x`) runs on the GPU, the number given to
   the kernel as an argument: it was computed on the CPU after waiting for the GPU
   (about 0.2 ms each time).

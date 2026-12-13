@@ -967,7 +967,16 @@ public struct Llm {
         if recurrent {
             // the states hold every token seen: go back to a snapshot
             remember()
+            let shared = k
             k = rewind(k)
+            if shared - k >= 64 {
+                // the part shared with the last prompt (a system message) first, so that
+                // its state is kept for the next prompt that starts the same way
+                position = k
+                history = history[:k]
+                let _ = forward(ids[k:shared])
+                k = shared
+            }
         }
         position = k
         history = history[:k]
@@ -1706,13 +1715,13 @@ fun deltaNet(g: Gguf, arch: String, p: String, dev: Device, eps: Double) -> Resu
 fun matrix(g: Gguf, name: String, device: Device) -> Result[Float[?, ?], Error] = ok((g.tensor[Float[?, ?]](name)?).to(device))
 
 /// Where a model of `size` bytes runs: `auto` is the GPU if there is one and the model
-/// takes at most half of the memory the GPU should use (the rest is for the cache and
-/// the work).
+/// takes at most three quarters of the memory the GPU should use (the rest is for the
+/// cache and the work: a 9B model in Q6_K, 7.6 GB, runs on the GPU of a Mac with 16 GB).
 fun placeFor(device: Device, size: Int) -> Device {
     if "{device}" != "auto" {
         return device
     }
-    if gpuMemory() > 0 && 2 * size <= gpuMemory() { gpu } else { cpu }
+    if gpuMemory() > 0 && 4 * size <= 3 * gpuMemory() { gpu } else { cpu }
 }
 
 // ---------- JSON output ----------
