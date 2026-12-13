@@ -436,6 +436,9 @@ first release.
 
 ### Fixed
 
+- With `maxNorm`, an optimizer step whose gradients are not finite (an overflow of
+  float16 values) is skipped, on the CPU and the GPU. Before, the factor `maxNorm / ∞`
+  turned them into NaN, and the parameters stayed NaN from then on.
 - `SURAES_LEAKS=trace` keeps a table the size of the live blocks: freed entries are
   reused, so a program that makes many blocks no longer slows down and grows (a
   JSON-typed generation test: 21 s and 51 MB instead of minutes and 1.5 GB).

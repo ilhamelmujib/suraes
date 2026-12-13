@@ -139,7 +139,9 @@ class Adam {
 
     /// The largest norm of the gradients of a step: when it is above zero, all the
     /// gradients of the step (every float leaf of `grads`) are scaled by the same factor
-    /// so that their L2 norm together is at most `maxNorm`. `0.0` leaves them as they are.
+    /// so that their L2 norm together is at most `maxNorm`, and a step whose gradients
+    /// are not finite (an overflow: `inf` or NaN) is skipped, leaving the parameters as
+    /// they are. `0.0` leaves the gradients as they are.
     maxNorm: Double = 0.0
 
     /// The number of steps over which the learning rate rises linearly from `lr / warmup`
@@ -225,7 +227,9 @@ class AdamW {
 
     /// The largest norm of the gradients of a step: when it is above zero, all the
     /// gradients of the step (every float leaf of `grads`) are scaled by the same factor
-    /// so that their L2 norm together is at most `maxNorm`. `0.0` leaves them as they are.
+    /// so that their L2 norm together is at most `maxNorm`, and a step whose gradients
+    /// are not finite (an overflow: `inf` or NaN) is skipped, leaving the parameters as
+    /// they are. `0.0` leaves the gradients as they are.
     maxNorm: Double = 0.0
 
     /// The number of steps over which the learning rate rises linearly from `lr / warmup`
@@ -294,7 +298,9 @@ class Sgd {
 
     /// The largest norm of the gradients of a step: when it is above zero, all the
     /// gradients of the step (every float leaf of `grads`) are scaled by the same factor
-    /// so that their L2 norm together is at most `maxNorm`. `0.0` leaves them as they are.
+    /// so that their L2 norm together is at most `maxNorm`, and a step whose gradients
+    /// are not finite (an overflow: `inf` or NaN) is skipped, leaving the parameters as
+    /// they are. `0.0` leaves the gradients as they are.
     maxNorm: Double = 0.0
 
     /// The number of steps over which the learning rate rises linearly from `lr / warmup`
