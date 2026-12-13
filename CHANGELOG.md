@@ -436,6 +436,13 @@ first release.
 
 ### Fixed
 
+- Assigning to an `inout` parameter, to `self` in a `mutating` function, or to a field
+  of a struct in a variable (`f.bytes = x`) frees the old value.
+- A value taken out with `xs.removeLast()`, `xs.removeAt(i)`, or `m.remove(k)` and not
+  used is freed, also as the last statement of a block whose value is not used.
+- The strs made by `toStr()`, `uppercased()`, `lowercased()`, `trim()`, `replace()`,
+  `repeat()`, and `s[a:b]` are freed when used only once, as in `s += c.toStr()` or
+  `f(s.trim())`. Typed output in `std.ai.llm` leaked millions of them per run.
 - A closure written as an argument (`apply({ x -> x * 2 }, 5)`) and the values made for
   `assertEq` are freed after the call.
 - Indexing a map made in place (`counts()["a"]`) copies the value out and frees the
