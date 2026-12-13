@@ -433,6 +433,21 @@ extension std.ai {
     /// ```
     fun useDisk(dir: String)
 
+    /// Starts reading the data of `x` into memory in the background, if `x` is a tensor
+    /// of a model file streamed from the disk (`g.tensor[…](name).to(disk)`); the next
+    /// operation that uses it waits only for what is left. For other tensors it does
+    /// nothing.
+    fun prefetch[T](x: T)
+
+    /// Sets the most memory, in bytes, that the tensors streamed from the disk take at
+    /// once (1 GB at the start). A tensor read into memory takes the place of the one
+    /// used least recently.
+    fun diskCache(bytes: Int)
+
+    /// A line about the reads of tensors streamed from the disk: the bytes read, the
+    /// uses that found the data in memory, and the time operations waited.
+    fun diskStats() -> String
+
     /// The name of the GPU that `gpu` uses, such as `"Apple M5"`, or `""` if there is none.
     fun gpuName() -> String
 

@@ -24,6 +24,14 @@ first release.
   its pages when memory runs short instead of writing them to swap. Operations read it
   like a CPU tensor; `.to(cpu)` copies it back. The file is removed as soon as it is
   mapped (Linux and macOS).
+- Weights streamed from the disk. A tensor of a GGUF model file in a block format moved
+  `.to(disk)` stays in the file and is read, past the file cache and on eight threads,
+  into a cache of `diskCache(bytes)` when an operation needs it; `prefetch(x)` starts
+  the read in the background and `diskStats()` reports the reads. `Llm.load(path,
+  memory=some(bytes))` keeps the feed-forward weights of the last blocks on the disk
+  when the model does not fit, reading each block while the one before it runs; the
+  answers are the same as with all weights in memory. Qwen2.5-0.5B in float16 on an M5
+  with 100 MB for the weights read 4.4–4.7 GB/s from the internal SSD.
 - `Int.MAX`/`Int.MIN` (and the same on every integer type), `Char.uppercased()`/
   `lowercased()`, `String.reversed()` (by characters), and on lists `distinct()` (the
   first of equal elements, in order), `flatMap(f)`, and `flatten()` for a list of lists.

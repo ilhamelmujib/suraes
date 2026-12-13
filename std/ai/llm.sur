@@ -495,8 +495,12 @@ public struct Llm {
     /// @param device where the model runs: `cpu`, `gpu` (Metal on a Mac with an Apple
     ///   chip), or `auto`, the GPU if there is one and the model fits in the memory it
     ///   should use.
+    /// @param memory the most memory, in bytes, that the weights take (`nil`: all of
+    ///   them stay in memory). A model that does not fit keeps the feed-forward weights of
+    ///   its last blocks on the disk (`disk`): they are read from the file as they are
+    ///   needed, each block while the one before it runs, into a cache of three blocks.
     /// @return the model, or an error that names what is not supported.
-    public static fun load(path: String, contextLength: Int = 4096, device: Device = cpu) -> Result[Llm, Error] {
+    public static fun load(path: String, contextLength: Int = 4096, device: Device = cpu, memory: Int? = nil) -> Result[Llm, Error] {
         let g = gguf(path)?
         let dev = placeFor(device, g.file.shape[0])
         let arch = g.string("general.architecture") ?? ""
@@ -514,6 +518,7 @@ public struct Llm {
         let own = g.int("{arch}.context_length") ?? contextLength
         let ctx = if contextLength < own { contextLength } else { own }
         let emb = (g.tensor[Float[?, ?]]("token_embd.weight")?).to(dev)
+        let streamed = streamedBlocks(g, arch, layers, memory)
         var blocks: [Block[?]] = []
         var keys: [Float[?, ?, ?]] = []
         var values: [Float[?, ?, ?]] = []
@@ -524,8 +529,14 @@ public struct Llm {
                 bq=optional(g, p + "attn_q.bias", dev)?, bk=optional(g, p + "attn_k.bias", dev)?, bv=optional(g, p + "attn_v.bias", dev)?,
                 heads=heads, kvHeads=kvHeads, theta=theta, halves=arch != "llama",
                 qNorm=optional(g, p + "attn_q_norm.weight", dev)?, kNorm=optional(g, p + "attn_k_norm.weight", dev)?, eps=eps)
-            let ff = FeedForward(gate=matrix(g, p + "ffn_gate.weight", dev)?, up=matrix(g, p + "ffn_up.weight", dev)?,
-                down=matrix(g, p + "ffn_down.weight", dev)?)
+            // on the disk; on the GPU, read into memory the GPU can use
+            let ff = if i >= layers - streamed {
+                FeedForward(gate=onDevice(matrix(g, p + "ffn_gate.weight", disk)?, dev), up=onDevice(matrix(g, p + "ffn_up.weight", disk)?, dev),
+                    down=onDevice(matrix(g, p + "ffn_down.weight", disk)?, dev))
+            } else {
+                FeedForward(gate=matrix(g, p + "ffn_gate.weight", dev)?, up=matrix(g, p + "ffn_up.weight", dev)?,
+                    down=matrix(g, p + "ffn_down.weight", dev)?)
+            }
             blocks.append(Block(attnNorm=RmsNorm(weight=(g.tensor[Float[?]](p + "attn_norm.weight")?).to(dev), eps=eps), attention=att,
                 ffnNorm=RmsNorm(weight=(g.tensor[Float[?]](p + "ffn_norm.weight")?).to(dev), eps=eps), feedForward=ff))
             keys.append(zeros(ctx, kvHeads, size).to(dev))
@@ -582,12 +593,22 @@ public struct Llm {
         // (on a GPU, the activations in half precision)
         var x = nn.half(embedding.call(tokens))
         for i in 0..<blocks.count {
+            readAhead(i + 1)
             x = when ad {
                 some(a) -> blocks[i].sequence(x, lora=some(a.layers[i]))
                 nil -> blocks[i].sequence(x)
             }
         }
         norm.call(x)
+    }
+
+    /// Starts reading the weights of block `i` that are on the disk (block 0 after the
+    /// last one: the next token starts there).
+    fun readAhead(i: Int) {
+        let f = blocks[i % blocks.count].feedForward
+        prefetch(f.gate)
+        prefetch(f.up)
+        prefetch(f.down)
     }
 
     /// Empties the cache.
@@ -608,6 +629,7 @@ public struct Llm {
         }
         var x = embedding.call(tokens)
         for i in 0..<blocks.count {
+            readAhead(i + 1)
             x = when adapter {
                 some(a) -> blocks[i].call(x, position, &keys[i], &values[i], lora=some(a.layers[i]))
                 nil -> blocks[i].call(x, position, &keys[i], &values[i])
@@ -1295,6 +1317,39 @@ fun optional(g: Gguf, name: String, device: Device) -> Result[Float[?]?, Error] 
     }
     ok(some((g.tensor[Float[?]](name)?).to(device)))
 }
+
+/// How many of the last blocks keep their feed-forward weights on the disk so that the
+/// weights take at most `memory` bytes (see [Llm.load]); sets the disk cache to three
+/// such blocks.
+fun streamedBlocks(g: Gguf, arch: String, layers: Int, memory: Int?) -> Int {
+    let budget = when memory {
+        some(m) -> m
+        nil -> return 0
+    }
+    // the bytes of a block's feed-forward weights, in proportion to their elements
+    var all = 0
+    for name in g.names {
+        all += (g.shape(name) ?? []).reduce(1) { a, b -> a * b }
+    }
+    var ffn = 0
+    for name in ["ffn_gate", "ffn_up", "ffn_down"] {
+        ffn += (g.shape("blk.0.{name}.weight") ?? []).reduce(1) { a, b -> a * b }
+    }
+    let total = g.file.shape[0]
+    let block = if all == 0 { 0 } else { total / all * ffn + total % all * ffn / all }
+    if total <= budget || block == 0 {
+        return 0
+    }
+    let cache = 3 * block
+    let need = total - budget + cache
+    let n = (need + block - 1) / block
+    diskCache(cache)
+    if n > layers { layers } else { n }
+}
+
+/// A weight streamed from the disk, for a model on `device`: on the GPU, it is read into
+/// memory the GPU can use; on the CPU it stays as it is.
+fun onDevice(w: Float[?, ?], device: Device) -> Float[?, ?] = if "{device}" == "cpu" { w } else { w.to(device) }
 
 /// The weight matrix `name` of a model file, on `device`.
 fun matrix(g: Gguf, name: String, device: Device) -> Result[Float[?, ?], Error] = ok((g.tensor[Float[?, ?]](name)?).to(device))
