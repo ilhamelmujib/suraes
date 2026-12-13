@@ -15,12 +15,14 @@
 //! The model runs on the CPU with float32 weights: a file stored in float16 or bfloat16
 //! is converted when it is loaded, and a float32 file is mapped. The architectures are
 //! `llama` (Llama 2 and 3, SmolLM2, TinyLlama), `qwen2` (Qwen 2 and 2.5, Qwen2.5-Coder),
-//! and `qwen3` (the dense Qwen 3 models). Prompts for [Llm.chat] and [Llm.ask] use the
+//! `qwen3` (the dense Qwen 3 models), and `qwen35` (Qwen 3.5, Ornith 1.5: most blocks
+//! are a [DeltaNet]). Prompts for [Llm.chat] and [Llm.ask] use the
 //! ChatML template, which Qwen and SmolLM2 use.
 //!
 //! The layers are ordinary structs of tensors that call the kernels of `std.ai.nn`:
 //! [Embedding], [RmsNorm], [LayerNorm], [Attention] (rotary positions, grouped queries,
-//! a key-value cache), [FeedForward] (SwiGLU), and [Block]. Their sizes are `dim`
+//! a key-value cache), [DeltaNet] (a linear attention with a state of fixed size),
+//! [FeedForward] (SwiGLU), and [Block]. Their sizes are `dim`
 //! generics, so mismatched layers are compile errors when the sizes are known. Inside
 //! `grad` they are differentiated like any tensor code: [Adapter] trains a low-rank
 //! adapter of a model with [adapterLoss] or [answerLoss] (on a corpus: [TokenData] and
@@ -101,9 +103,10 @@ public struct FeedForward[D: dim, F: dim] {
 
 /// Causal self-attention with rotary positions and grouped queries, as in Llama-style
 /// models. The weights are stored as `[outputs, inputs]`; Qwen models also have biases
-/// for the queries, keys, and values.
+/// for the queries, keys, and values. Qwen 3.5 also gates the output of each head.
 public struct Attention[D: dim] {
-    /// The query projection: `heads * headSize` outputs.
+    /// The query projection: `heads * headSize` outputs (with `gated`, each head's query
+    /// followed by its gate).
     public wq: Float[?, D]
     /// The key projection: `kvHeads * headSize` outputs.
     public wk: Float[?, D]
@@ -132,6 +135,11 @@ public struct Attention[D: dim] {
     public kNorm: Float[?]? = nil
     /// Added to the mean square of `qNorm` and `kNorm`.
     public eps: Double = 1e-6
+    /// Whether `wq` also gives a gate for each value of the output, which is multiplied
+    /// by its sigmoid (Qwen 3.5).
+    public gated: Bool = false
+    /// The number of values of each head that are rotated (0: all; `nn.rope`).
+    public ropeDims: Int = 0
 
     /// Returns the attention output for the rows `x`, which are at positions
     /// `start..<start + T`. Their keys and values are written to rows `start..<start + T`
@@ -142,26 +150,34 @@ public struct Attention[D: dim] {
     public fun call[T: dim](x: Float[T, D], start: Int, inout keys: Float[?, ?, ?], inout values: Float[?, ?, ?],
         lora: LoraLayer? = nil) -> Float[T, D] {
         let t = x.shape[0]
-        let (q3, k3, v3) = queries(x, start, lora)
+        let (q3, k3, v3, gate) = queries(x, start, lora)
         keys[start:start + t] = k3
         values[start:start + t] = v3
-        output(nn.attention(q3, keys, values, start=start), lora)
+        output(nn.attention(q3, keys, values, start=start), gate, lora)
     }
 
     /// Returns the attention output for the rows `x`, which are a whole sequence from
     /// position 0, without a cache: the form that [Adapter] training differentiates.
     public fun sequence[T: dim](x: Float[T, D], lora: LoraLayer? = nil) -> Float[T, D] {
-        let (q3, k3, v3) = queries(x, 0, lora)
-        output(nn.attention(q3, k3, v3, start=0), lora)
+        let (q3, k3, v3, gate) = queries(x, 0, lora)
+        output(nn.attention(q3, k3, v3, start=0), gate, lora)
     }
 
     /// The queries, keys, and values of the rows `x` at positions `start..<start + T`,
-    /// as `[T, heads, headSize]` and `[T, kvHeads, headSize]`.
-    fun queries[T: dim](x: Float[T, D], start: Int, lora: LoraLayer?) -> (Float[?, ?, ?], Float[?, ?, ?], Float[?, ?, ?]) {
+    /// as `[T, heads, headSize]` and `[T, kvHeads, headSize]`, and the gates
+    /// (`[T, heads * headSize]`) with `gated`.
+    fun queries[T: dim](x: Float[T, D], start: Int, lora: LoraLayer?) -> (Float[?, ?, ?], Float[?, ?, ?], Float[?, ?, ?], Float[?, ?]?) {
         let t = x.shape[0]
-        let size = wq.shape[0] / heads
+        let size = wq.shape[0] / heads / (if gated { 2 } else { 1 })
         let qkv = nn.linears(x, [wq, wk, wv])
         var q = qkv[0]
+        var gate: Float[?, ?]? = nil
+        if gated {
+            // each head: its query, then its gate
+            let qg = q.reshape(t, heads, 2 * size)
+            gate = some(qg[:, :, size:2 * size].reshape(t, heads * size))
+            q = qg[:, :, 0:size].reshape(t, heads * size)
+        }
         var k = qkv[1]
         var v = qkv[2]
         if let some(l) = lora {
@@ -184,14 +200,18 @@ public struct Attention[D: dim] {
         if let some(w) = kNorm {
             k = nn.rmsNorm(k.reshape(t * kvHeads, size), w, eps=eps)
         }
-        let q3 = nn.rope(q.reshape(t, heads, size), start=start, theta=theta, halves=halves)
-        let k3 = nn.rope(k.reshape(t, kvHeads, size), start=start, theta=theta, halves=halves)
-        (q3, k3, v.reshape(t, kvHeads, size))
+        let q3 = nn.rope(q.reshape(t, heads, size), start=start, theta=theta, halves=halves, dims=ropeDims)
+        let k3 = nn.rope(k.reshape(t, kvHeads, size), start=start, theta=theta, halves=halves, dims=ropeDims)
+        (q3, k3, v.reshape(t, kvHeads, size), gate)
     }
 
-    /// The output projection of the attention `o` (`[T, heads, headSize]`).
-    fun output(o: Float[?, ?, ?], lora: LoraLayer?) -> Float[?, D] {
-        let h = o.reshape(o.shape[0], o.shape[1] * o.shape[2])
+    /// The output projection of the attention `o` (`[T, heads, headSize]`), gated by the
+    /// sigmoid of `gate` if there is one.
+    fun output(o: Float[?, ?, ?], gate: Float[?, ?]?, lora: LoraLayer?) -> Float[?, D] {
+        var h = o.reshape(o.shape[0], o.shape[1] * o.shape[2])
+        if let some(g) = gate {
+            h = h * sigmoid(g)
+        }
         let y = nn.linear(h, wo)
         when lora {
             some(l) -> adapt(y, h, l.o)
@@ -200,31 +220,128 @@ public struct Attention[D: dim] {
     }
 }
 
+/// The linear attention of Qwen 3.5 (a gated delta net): instead of a cache of keys and
+/// values that grows with each token, each head keeps a state of fixed size, updated
+/// row by row with `nn.deltaRule`. The weights are stored as `[outputs, inputs]`.
+public struct DeltaNet[D: dim] {
+    /// The projection to the queries, keys, and values, in that order (`2 * kHeads *
+    /// keySize + vHeads * valueSize` outputs), before the convolution.
+    public wqkv: Float[?, D]
+    /// The projection to the gate of the output (`vHeads * valueSize` outputs).
+    public wz: Float[?, D]
+    /// The projection to the strength of each head's update (`vHeads` outputs).
+    public wBeta: Float[?, D]
+    /// The projection to each head's decay (`vHeads` outputs).
+    public wAlpha: Float[?, D]
+    /// Added to the decay's projection before `softplus`.
+    public dtBias: Float[?]
+    /// The scale of the decay of each head (negative).
+    public a: Float[?]
+    /// The causal convolution of the queries, keys, and values: `[channels, K]`.
+    public conv: Float[?, ?]
+    /// The scale of each value of an output head, after its normalization.
+    public norm: Float[?]
+    /// The output projection.
+    public wOut: Float[D, ?]
+    /// The number of query and key heads.
+    public kHeads: Int
+    /// The number of value heads, a multiple of `kHeads`.
+    public vHeads: Int
+    /// The values of a query or key head.
+    public keySize: Int
+    /// The values of a value head.
+    public valueSize: Int
+    /// Added to the mean squares of the normalizations.
+    public eps: Double = 1e-6
+    /// `keySize` values `1 / sqrt(keySize)`, on the device of the weights: with
+    /// `nn.rmsNorm`, a row divided by its length.
+    public unit: Float[?]
+
+    /// Returns the output for the rows `x`; `convState` (`[K - 1, channels]`) and `state`
+    /// (`[vHeads, valueSize, keySize]`) hold what the earlier rows left, and are replaced
+    /// by what these rows leave.
+    public fun call[T: dim](x: Float[T, D], inout convState: Float[?, ?], inout state: Float[?, ?, ?]) -> Float[T, D] {
+        let t = x.shape[0]
+        let ys = nn.linears(x, [wqkv, wz, wBeta, wAlpha])
+        let c = nn.causalConv(ys[0], conv, convState)
+        convState = c[1]
+        let mixed = nn.silu(c[0])
+        let kd = kHeads * keySize
+        // the queries and keys of each head divided by their length
+        let q = nn.rmsNorm(mixed[:, 0:kd].reshape(t * kHeads, keySize), unit, eps=eps / Double(keySize))
+        let k = nn.rmsNorm(mixed[:, kd:2 * kd].reshape(t * kHeads, keySize), unit, eps=eps / Double(keySize))
+        let v = mixed[:, 2 * kd:].reshape(t, vHeads, valueSize)
+        let beta = sigmoid(ys[2])
+        // the decay: softplus(alpha + dtBias) * a
+        let decay = log(exp(ys[3] + dtBias) + 1.0) * a
+        let r = nn.deltaRule(q.reshape(t, kHeads, keySize), k.reshape(t, kHeads, keySize), v, decay, beta, state)
+        state = r[1]
+        let o = nn.rmsNorm(r[0].reshape(t * vHeads, valueSize), norm, eps=eps) * nn.silu(ys[1].reshape(t * vHeads, valueSize))
+        nn.linear(o.reshape(t, vHeads * valueSize), wOut)
+    }
+
+    /// The states before the first row on `device`: the convolution's as `[K - 1, 1,
+    /// channels]` (see [Block.call]), and the heads'.
+    public fun zeroStates(device: Device) -> (Float[?, ?, ?], Float[?, ?, ?]) =
+        (zeros(conv.shape[1] - 1, 1, conv.shape[0]).to(device), zeros(vHeads, valueSize, keySize).to(device))
+}
+
 /// One transformer block: `h = x + attention(attnNorm(x))`, then
-/// `h + feedForward(ffnNorm(h))`.
+/// `h + feedForward(ffnNorm(h))`. The attention is an [Attention] or, in some blocks of
+/// Qwen 3.5, a [DeltaNet].
 public struct Block[D: dim] {
     /// The normalization before the attention.
     public attnNorm: RmsNorm[D]
-    /// The attention.
-    public attention: Attention[D]
+    /// The attention (nil in a block with `deltaNet`).
+    public attention: Attention[D]? = nil
+    /// The linear attention (nil in a block with `attention`).
+    public deltaNet: DeltaNet[D]? = nil
     /// The normalization before the feed-forward block.
     public ffnNorm: RmsNorm[D]
     /// The feed-forward block.
     public feedForward: FeedForward[D, ?]
 
     /// Returns the block's output for the rows `x` at positions `start..<start + T`
-    /// (see [Attention.call] for the caches).
+    /// (see [Attention.call] for the caches; with `deltaNet`, `keys` holds the state of
+    /// its convolution as `[K - 1, 1, channels]` and `values` its state, see
+    /// [DeltaNet.call]).
     public fun call[T: dim](x: Float[T, D], start: Int, inout keys: Float[?, ?, ?], inout values: Float[?, ?, ?],
         lora: LoraLayer? = nil) -> Float[T, D] {
-        let h = x + attention.call(attnNorm.call(x), start, &keys, &values, lora=lora)
+        let n = attnNorm.call(x)
+        let h = when deltaNet {
+            some(d) -> {
+                var cs = keys.reshape(keys.shape[0], keys.shape[2])
+                let y = d.call(n, &cs, &values)
+                keys = cs.reshape(cs.shape[0], 1, cs.shape[1])
+                x + y
+            }
+            nil -> x + attentionOf().call(n, start, &keys, &values, lora=lora)
+        }
         h + feedForward.call(ffnNorm.call(h), lora=lora)
     }
 
     /// Returns the block's output for the rows `x`, a whole sequence from position 0,
-    /// without a cache (see [Attention.sequence]).
+    /// without a cache (see [Attention.sequence]; a [DeltaNet] starts from zero states and
+    /// is not differentiated).
     public fun sequence[T: dim](x: Float[T, D], lora: LoraLayer? = nil) -> Float[T, D] {
-        let h = x + attention.sequence(attnNorm.call(x), lora=lora)
+        let n = attnNorm.call(x)
+        let h = when deltaNet {
+            some(d) -> {
+                var cs = zeros(d.conv.shape[1] - 1, d.conv.shape[0]).to(x.device)
+                var st = zeros(d.vHeads, d.valueSize, d.keySize).to(x.device)
+                x + d.call(n, &cs, &st)
+            }
+            nil -> x + attentionOf().sequence(n, lora=lora)
+        }
         h + feedForward.call(ffnNorm.call(h), lora=lora)
+    }
+
+    /// The attention of a block without `deltaNet`.
+    fun attentionOf() -> Attention[D] {
+        when attention {
+            some(a) -> a
+            nil -> panic("Block: neither `attention` nor `deltaNet`")
+        }
     }
 }
 
@@ -466,7 +583,7 @@ fun best(xs: [Double], k: Int) -> [Int] {
 public struct Llm {
     /// The model's tokenizer.
     public tokenizer: Tokenizer
-    /// The architecture in the file: `llama`, `qwen2`, or `qwen3`.
+    /// The architecture in the file: `llama`, `qwen2`, `qwen3`, or `qwen35`.
     public architecture: String
     /// The most tokens the cache holds (the prompt and the answer together).
     public contextLength: Int
@@ -485,6 +602,11 @@ public struct Llm {
     stops: Set[Int]
     history: [Int] = []
     adapter: Adapter? = nil
+    /// Whether some blocks have a [DeltaNet]: their state cannot be cut back to an
+    /// earlier position, so [Llm.reuse] goes back to one of `snapshots`.
+    recurrent: Bool = false
+    /// The states of the DeltaNet blocks at some positions of `history`.
+    snapshots: [Snapshot] = []
 
     /// Loads a model from a GGUF file.
     ///
@@ -504,11 +626,12 @@ public struct Llm {
         let g = gguf(path)?
         let dev = placeFor(device, g.file.shape[0])
         let arch = g.string("general.architecture") ?? ""
-        if arch != "llama" && arch != "qwen2" && arch != "qwen3" {
-            return err(Error.msg("{path}: the architecture `{arch}` is not supported yet (supported: llama, qwen2, qwen3)"))
+        if arch != "llama" && arch != "qwen2" && arch != "qwen3" && arch != "qwen35" {
+            return err(Error.msg("{path}: the architecture `{arch}` is not supported yet (supported: llama, qwen2, qwen3, qwen35)"))
         }
         let tok = Tokenizer.fromGguf(g)?
-        let layers = need(g, "{arch}.block_count")?
+        // (the blocks that predict further tokens, after the last, are not used)
+        let layers = need(g, "{arch}.block_count")? - (g.int("{arch}.nextn_predict_layers") ?? 0)
         let (streamed, cache) = streamedBlocks(g, layers, memory)
         if streamed > 0 {
             diskCache(cache)
@@ -527,6 +650,9 @@ public struct Llm {
         let eps = g.double("{arch}.attention.layer_norm_rms_epsilon") ?? 1e-5
         let theta = g.double("{arch}.rope.freq_base") ?? 10000.0
         let own = g.int("{arch}.context_length") ?? contextLength
+        let ropeDims = g.int("{arch}.rope.dimension_count") ?? 0
+        // Qwen 3.5: each `interval`-th block has attention, the others a DeltaNet
+        let interval = g.int("{arch}.full_attention_interval") ?? 0
         let ctx = if contextLength < own { contextLength } else { own }
         var last = -1
         for i in ids {
@@ -543,11 +669,15 @@ public struct Llm {
         var values: [Float[?, ?, ?]] = []
         for i in ids {
             let p = "blk.{i}."
-            let att = Attention(wq=matrix(g, p + "attn_q.weight", dev)?, wk=matrix(g, p + "attn_k.weight", dev)?,
-                wv=matrix(g, p + "attn_v.weight", dev)?, wo=matrix(g, p + "attn_output.weight", dev)?,
-                bq=optional(g, p + "attn_q.bias", dev)?, bk=optional(g, p + "attn_k.bias", dev)?, bv=optional(g, p + "attn_v.bias", dev)?,
-                heads=heads, kvHeads=kvHeads, theta=theta, halves=arch != "llama",
-                qNorm=optional(g, p + "attn_q_norm.weight", dev)?, kNorm=optional(g, p + "attn_k_norm.weight", dev)?, eps=eps)
+            let delta = if interval > 0 && (i + 1) % interval != 0 { some(deltaNet(g, arch, p, dev, eps)?) } else { nil }
+            let att = if delta != nil { nil } else {
+                some(Attention(wq=matrix(g, p + "attn_q.weight", dev)?, wk=matrix(g, p + "attn_k.weight", dev)?,
+                    wv=matrix(g, p + "attn_v.weight", dev)?, wo=matrix(g, p + "attn_output.weight", dev)?,
+                    bq=optional(g, p + "attn_q.bias", dev)?, bk=optional(g, p + "attn_k.bias", dev)?, bv=optional(g, p + "attn_v.bias", dev)?,
+                    heads=heads, kvHeads=kvHeads, theta=theta, halves=arch != "llama",
+                    qNorm=optional(g, p + "attn_q_norm.weight", dev)?, kNorm=optional(g, p + "attn_k_norm.weight", dev)?, eps=eps,
+                    gated=arch == "qwen35", ropeDims=ropeDims))
+            }
             // on the disk; on the GPU, read into memory the GPU can use
             let ff = if i >= streamFrom {
                 FeedForward(gate=onDevice(matrix(g, p + "ffn_gate.weight", disk)?, dev), up=onDevice(matrix(g, p + "ffn_up.weight", disk)?, dev),
@@ -556,11 +686,21 @@ public struct Llm {
                 FeedForward(gate=matrix(g, p + "ffn_gate.weight", dev)?, up=matrix(g, p + "ffn_up.weight", dev)?,
                     down=matrix(g, p + "ffn_down.weight", dev)?)
             }
+            let ffnNorm = if g.shape(p + "ffn_norm.weight") != nil { p + "ffn_norm.weight" } else { p + "post_attention_norm.weight" }
             blocks.append(Block(attnNorm=RmsNorm(weight=(g.tensor[Float[?]](p + "attn_norm.weight")?).to(dev), eps=eps), attention=att,
-                ffnNorm=RmsNorm(weight=(g.tensor[Float[?]](p + "ffn_norm.weight")?).to(dev), eps=eps), feedForward=ff))
-            // (on a GPU in half precision: decoding reads the whole cache for each token)
-            keys.append(nn.half(zeros(ctx, kvHeads, size).to(dev)))
-            values.append(nn.half(zeros(ctx, kvHeads, size).to(dev)))
+                deltaNet=delta, ffnNorm=RmsNorm(weight=(g.tensor[Float[?]](ffnNorm)?).to(dev), eps=eps), feedForward=ff))
+            when delta {
+                some(d) -> {
+                    let (k, v) = d.zeroStates(dev)
+                    keys.append(k)
+                    values.append(v)
+                }
+                nil -> {
+                    // (on a GPU in half precision: decoding reads the whole cache for each token)
+                    keys.append(nn.half(zeros(ctx, kvHeads, size).to(dev)))
+                    values.append(nn.half(zeros(ctx, kvHeads, size).to(dev)))
+                }
+            }
         }
         // without `output.weight`, the output shares the embedding's weight
         let out = if g.shape("output.weight") != nil { matrix(g, "output.weight", dev)? } else { emb }
@@ -575,7 +715,7 @@ public struct Llm {
         }
         ok(Llm(tokenizer=tok, architecture=arch, contextLength=ctx, embedding=Embedding(weight=emb), blocks=blocks,
             norm=RmsNorm(weight=(g.tensor[Float[?]]("output_norm.weight")?).to(dev), eps=eps), output=out, keys=keys, values=values,
-            stops=stops))
+            stops=stops, recurrent=interval > 0))
     }
 
     /// The size of the vocabulary: the length of the logits.
@@ -635,6 +775,65 @@ public struct Llm {
     public mutating fun reset() {
         position = 0
         history = []
+        snapshots = []
+        if recurrent {
+            let dev = device
+            for i in 0..<blocks.count {
+                if let some(d) = blocks[i].deltaNet {
+                    let (k, v) = d.zeroStates(dev)
+                    keys[i] = k
+                    values[i] = v
+                }
+            }
+        }
+    }
+
+    /// Keeps the states of the DeltaNet blocks at the current position (the four last
+    /// ones, and the first).
+    mutating fun remember() {
+        if !recurrent || position == 0 {
+            return
+        }
+        if snapshots.count > 0 && snapshots[snapshots.count - 1].position == position {
+            return
+        }
+        var s = Snapshot(position=position)
+        for i in 0..<blocks.count {
+            if blocks[i].deltaNet != nil {
+                s.keys.append(keys[i])
+                s.values.append(values[i])
+            }
+        }
+        if snapshots.count >= 5 {
+            let _ = snapshots.removeAt(1)
+        }
+        snapshots.append(s)
+    }
+
+    /// Goes back to the latest snapshot at or before position `k` (to an empty cache if
+    /// there is none), and returns its position.
+    mutating fun rewind(k: Int) -> Int {
+        var best = -1
+        for j in 0..<snapshots.count {
+            if snapshots[j].position <= k && (best < 0 || snapshots[j].position > snapshots[best].position) {
+                best = j
+            }
+        }
+        if best < 0 {
+            reset()
+            return 0
+        }
+        let s = snapshots[best]
+        var n = 0
+        for i in 0..<blocks.count {
+            if blocks[i].deltaNet != nil {
+                keys[i] = s.keys[n]
+                values[i] = s.values[n]
+                n += 1
+            }
+        }
+        snapshots = snapshots.filter { it.position <= s.position }
+        s.position
     }
 
     /// Writes the cache, its tokens and their keys and values, to a safetensors file that
@@ -654,8 +853,14 @@ public struct Llm {
         let n = position
         var f = CacheFile(tokens=if n == 0 { zeros(0) } else { tensor(history[:n].map { Double(it) }) })
         for i in 0..<keys.count {
-            f.keys.append(keys[i][:n])
-            f.values.append(values[i][:n])
+            // (the state of a DeltaNet block whole)
+            if blocks[i].deltaNet != nil {
+                f.keys.append(keys[i])
+                f.values.append(values[i])
+            } else {
+                f.keys.append(keys[i][:n])
+                f.values.append(values[i][:n])
+            }
         }
         f.save(path)
     }
@@ -676,21 +881,27 @@ public struct Llm {
         for i in 0..<keys.count {
             let k = f.keys[i]
             let v = f.values[i]
-            let fits = { x: Float[?, ?, ?] -> x.shape[0] == n && x.shape[1] == keys[i].shape[1] && x.shape[2] == keys[i].shape[2] }
-            if !fits(k) || !fits(v) {
+            let fits = { x: Float[?, ?, ?], y: Float[?, ?, ?] ->
+                x.shape[0] == (if blocks[i].deltaNet != nil { y.shape[0] } else { n }) && x.shape[1] == y.shape[1] && x.shape[2] == y.shape[2]
+            }
+            if !fits(k, keys[i]) || !fits(v, values[i]) {
                 return err(Error.msg("{path}: not a cache of this model"))
             }
         }
         reset()
         let dev = device
         for i in 0..<keys.count {
-            if n > 0 {
+            if blocks[i].deltaNet != nil {
+                keys[i] = f.keys[i].to(dev)
+                values[i] = f.values[i].to(dev)
+            } else if n > 0 {
                 keys[i][0:n] = f.keys[i].to(dev)
                 values[i][0:n] = f.values[i].to(dev)
             }
         }
         history = f.tokens.toList().map { Int(it) }
         position = n
+        remember()
         ok(())
     }
 
@@ -714,6 +925,9 @@ public struct Llm {
         }
         position += t
         history.addAll(tokens)
+        if t > 1 {
+            remember()
+        }
         let last = norm.call(x[t - 1:t])
         nn.linear(last, output)[0]
     }
@@ -749,6 +963,11 @@ public struct Llm {
         }
         if k == ids.count {
             k -= 1
+        }
+        if recurrent {
+            // the states hold every token seen: go back to a snapshot
+            remember()
+            k = rewind(k)
         }
         position = k
         history = history[:k]
@@ -933,6 +1152,13 @@ public struct Llm {
 
 /// The cache of an [Llm] in a file ([Llm.saveCache]): the tokens (as floats), then the
 /// keys and values of each block, `[tokens, kvHeads, headSize]`.
+/// The states of the DeltaNet blocks of a model at a position of its cache.
+struct Snapshot {
+    position: Int
+    keys: [Float[?, ?, ?]] = []
+    values: [Float[?, ?, ?]] = []
+}
+
 struct CacheFile {
     tokens: Float[?] = zeros(0)
     keys: [Float[?, ?, ?]] = []
@@ -1001,15 +1227,16 @@ public struct Adapter {
         let dev = model.device
         var layers: [LoraLayer] = []
         for b in model.blocks {
-            let at = b.attention
             let ff = b.feedForward
             var l = LoraLayer()
             for t in targets {
+                // a block with a DeltaNet has no attention projections to adapt
+                let at = b.attention
                 when t {
-                    "q" -> { l.q = [loraPair(at.wq, rank, dev)] }
-                    "k" -> { l.k = [loraPair(at.wk, rank, dev)] }
-                    "v" -> { l.v = [loraPair(at.wv, rank, dev)] }
-                    "o" -> { l.o = [loraPair(at.wo, rank, dev)] }
+                    "q" -> { if let a = at { l.q = [loraPair(a.wq, rank, dev)] } }
+                    "k" -> { if let a = at { l.k = [loraPair(a.wk, rank, dev)] } }
+                    "v" -> { if let a = at { l.v = [loraPair(a.wv, rank, dev)] } }
+                    "o" -> { if let a = at { l.o = [loraPair(a.wo, rank, dev)] } }
                     "gate" -> { l.gate = [loraPair(ff.gate, rank, dev)] }
                     "up" -> { l.up = [loraPair(ff.up, rank, dev)] }
                     "down" -> { l.down = [loraPair(ff.down, rank, dev)] }
@@ -1459,6 +1686,21 @@ fun numbers(n: Int) -> [Int] {
 /// A weight streamed from the disk, for a model on `device`: on the GPU, it is read into
 /// memory the GPU can use; on the CPU it stays as it is.
 fun onDevice(w: Float[?, ?], device: Device) -> Float[?, ?] = if "{device}" == "cpu" { w } else { w.to(device) }
+
+/// The DeltaNet of the block with the prefix `p` (`blk.0.`) of a Qwen 3.5 model file.
+fun deltaNet(g: Gguf, arch: String, p: String, dev: Device, eps: Double) -> Result[DeltaNet[?], Error] {
+    let kHeads = need(g, "{arch}.ssm.group_count")?
+    let vHeads = need(g, "{arch}.ssm.time_step_rank")?
+    let keySize = need(g, "{arch}.ssm.state_size")?
+    let inner = need(g, "{arch}.ssm.inner_size")?
+    let vec = { name: String -> g.tensor[Float[?]](p + name).map { it.to(dev) } }
+    let inv: Double = 1.0 / math.sqrt(Double(keySize))
+    ok(DeltaNet(wqkv=matrix(g, p + "attn_qkv.weight", dev)?, wz=matrix(g, p + "attn_gate.weight", dev)?,
+        wBeta=matrix(g, p + "ssm_beta.weight", dev)?, wAlpha=matrix(g, p + "ssm_alpha.weight", dev)?,
+        dtBias=vec("ssm_dt.bias")?, a=vec("ssm_a")?, conv=matrix(g, p + "ssm_conv1d.weight", dev)?, norm=vec("ssm_norm.weight")?,
+        wOut=matrix(g, p + "ssm_out.weight", dev)?, kHeads=kHeads, vHeads=vHeads, keySize=keySize, valueSize=inner / vHeads, eps=eps,
+        unit=full(keySize, value=inv).to(dev)))
+}
 
 /// The weight matrix `name` of a model file, on `device`.
 fun matrix(g: Gguf, name: String, device: Device) -> Result[Float[?, ?], Error] = ok((g.tensor[Float[?, ?]](name)?).to(device))

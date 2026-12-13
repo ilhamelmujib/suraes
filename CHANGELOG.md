@@ -21,6 +21,16 @@ first release.
   their keys and values) in a safetensors file, so that a long prompt that every run
   starts with is read once. `suraes ai` keeps the cache of its system message in
   `$TMPDIR` (about 640 MB for Qwen3-8B): a request then takes about 4 s instead of 15.
+- `std.ai.llm` loads the `qwen35` architecture (Qwen 3.5, Ornith 1.5): `DeltaNet`
+  blocks (a gated delta net, a linear attention whose state has a fixed size) between
+  blocks of gated attention with rotary positions on part of each head. The greedy
+  output of Ornith-1.5-9B (Q6_K) on the GPU is the same token for token as llama.cpp's;
+  decoding runs at 14.8 tokens/s (llama.cpp: 18.6). The states of the `DeltaNet`
+  blocks are kept at a few positions, so the cache is reused for prompts that start
+  like earlier ones, and `saveCache`/`loadCache` save them. New kernels:
+  `nn.causalConv`, `nn.deltaRule`, `nn.rope(…, dims=)` (rotary positions on the first
+  values of a head), all on the GPU; slices of the last axis stay on the GPU. The
+  `qwen35` pre-tokenizer keeps combining marks in words.
 
 - Leak checks. `SURAES_LEAKS=1` makes the runtime count the blocks of program values,
   and when `main` returns it reports the ones not freed and exits with code 1

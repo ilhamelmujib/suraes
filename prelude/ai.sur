@@ -534,6 +534,67 @@ extension std.ai.nn {
     /// @panics if a weight does not have `I` columns, and inside `grad`.
     fun linears[B: dim, I: dim](x: Float[B, I], ws: [Float[?, I]]) -> [Float[B, ?]]
 
+    /// Returns a causal convolution over the rows of `x`, and the state for the rows that
+    /// follow: `[out, newState]`.
+    ///
+    /// Row `t` of `out` is, in each column `c`, the sum of `w[c, i] * window[t + i, c]`
+    /// over `i < K`, where `window` is the rows of `state` (the `K - 1` rows before `x`)
+    /// followed by those of `x`. `newState` is the last `K - 1` rows of `window`, so a
+    /// long sequence can be given in parts. Qwen 3.5 model files use it before their
+    /// linear attention (`deltaRule`).
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     let x = tensor([[1.0], [2.0], [3.0]])
+    ///     let r = nn.causalConv(x, tensor([[1.0, 10.0]]), zeros(1, 1))
+    ///     print(r[0], r[1])     // [[10], [21], [32]] [[3]]
+    /// }
+    /// ```
+    ///
+    /// @param x the rows: `T` rows of `C` columns.
+    /// @param w the weights of each column: `[C, K]`, with `K` at most 16.
+    /// @param state the `K - 1` rows before `x` (zeros at the start of a sequence).
+    /// @return `out` (`[T, C]`) and `newState` (`[K - 1, C]`).
+    /// @panics if the shapes do not fit. It is not differentiated inside `grad`.
+    fun causal_conv[T: dim, C: dim](x: Float[T, C], w: Float[C, ?], state: Float[?, C]) -> [Float[?, C]]
+
+    /// Returns the output of the gated delta rule (the linear attention of Qwen 3.5 model
+    /// files) for the rows of `q`, `k`, and `v`, and the state for the rows that follow:
+    /// `[out, newState]`.
+    ///
+    /// Each value head `h` has a state `S` of `[Dv, Dk]` values, and reads the queries
+    /// and keys of head `h % Hk`. For each row `t`, in order, `S` becomes
+    /// `S * exp(g[t, h])`, then `S + beta[t, h] * (v - S k) kᵀ` with the row's `k` and
+    /// `v`, and the output is `S q / sqrt(Dk)`. The queries and keys are usually
+    /// normalized to length 1 first, `g` is negative (a decay), and `beta` is between 0
+    /// and 1.
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     let q = ones(1, 1, 4) * 0.5
+    ///     let v = tensor([[[2.0]]])
+    ///     let r = nn.deltaRule(q, q, v, zeros(1, 1), ones(1, 1), zeros(1, 1, 4))
+    ///     print(r[0], r[1])     // [[[1]]] [[[1, 1, 1, 1]]]
+    /// }
+    /// ```
+    ///
+    /// @param q the queries: `[T, Hk, Dk]`.
+    /// @param k the keys: `[T, Hk, Dk]`.
+    /// @param v the values: `[T, Hv, Dv]`, `Hv` a multiple of `Hk`.
+    /// @param g the log of each row's decay of the state: `[T, Hv]`.
+    /// @param beta the strength of each row's update: `[T, Hv]`.
+    /// @param state the state before the rows: `[Hv, Dv, Dk]` (zeros at the start).
+    /// @return `out` (`[T, Hv, Dv]`) and `newState` (`[Hv, Dv, Dk]`).
+    /// @panics if the shapes do not fit. It is not differentiated inside `grad`.
+    fun delta_rule[T: dim, Hk: dim, Dk: dim, Hv: dim, Dv: dim](q: Float[T, Hk, Dk], k: Float[T, Hk, Dk], v: Float[T, Hv, Dv],
+        g: Float[T, Hv], beta: Float[T, Hv], state: Float[Hv, Dv, Dk]) -> [Float[?, ?, ?]]
+
     /// Returns each row of `x` divided by its root mean square, times `weight`: `x /
     /// sqrt(mean(x * x) + eps) * weight`.
     ///
@@ -578,7 +639,9 @@ extension std.ai.nn {
     ///
     /// The pairs are adjacent values (`2i`, `2i + 1`), as in Llama model files, or the
     /// value `i` of the first half with the value `i` of the second half when `halves`
-    /// is true, as in Qwen and GPT-NeoX model files.
+    /// is true, as in Qwen and GPT-NeoX model files. With `dims`, only the first `dims`
+    /// values of each head are rotated (as if `D` were `dims`) and the others are kept,
+    /// as in Qwen 3.5 model files.
     ///
     /// ```suraes
     /// import std.ai.*
@@ -594,9 +657,11 @@ extension std.ai.nn {
     /// @param start the position of the first row.
     /// @param theta the base of the angles.
     /// @param halves whether pairs are split across the two halves of a head.
+    /// @param dims the number of values of each head that are rotated (0: all of them).
     /// @return the rotated values, as `Float`.
-    /// @panics if `D` is odd or `start` is negative, and inside `grad`.
-    fun rope[T: dim, H: dim, D: dim](x: Float[T, H, D], start: Int = 0, theta: Double = 10000.0, halves: Bool = false) -> Float[T, H, D]
+    /// @panics if `D` is odd, `start` is negative, or `dims` is odd or more than `D`.
+    fun rope[T: dim, H: dim, D: dim](x: Float[T, H, D], start: Int = 0, theta: Double = 10000.0, halves: Bool = false,
+        dims: Int = 0) -> Float[T, H, D]
 
     /// Returns causal scaled dot-product attention with grouped queries.
     ///
