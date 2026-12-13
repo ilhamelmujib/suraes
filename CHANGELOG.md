@@ -25,12 +25,20 @@ first release.
   blocks (a gated delta net, a linear attention whose state has a fixed size) between
   blocks of gated attention with rotary positions on part of each head. The greedy
   output of Ornith-1.5-9B (Q6_K) on the GPU is the same token for token as llama.cpp's;
-  decoding runs at 14.8 tokens/s (llama.cpp: 18.6). The states of the `DeltaNet`
+  decoding runs at 19.2 tokens/s (llama.cpp: 18.65), a prompt of 64 tokens at 348
+  tokens/s (274), one of 512 at 404 (414). The states of the `DeltaNet`
   blocks are kept at a few positions, so the cache is reused for prompts that start
   like earlier ones, and `saveCache`/`loadCache` save them. New kernels:
   `nn.causalConv`, `nn.deltaRule`, `nn.rope(…, dims=)` (rotary positions on the first
   values of a head), all on the GPU; slices of the last axis stay on the GPU. The
   `qwen35` pre-tokenizer keeps combining marks in words.
+- A number with a GPU tensor (`x * 0.5`, `1.0 - x`) runs on the GPU, the number given to
+  the kernel as an argument: it was computed on the CPU after waiting for the GPU
+  (about 0.2 ms each time).
+- Decoding attention over heads of 256 values (Qwen 3.5) runs split over chunks of keys,
+  like heads of 64 and 128, with float32 output: it converted the whole float16 cache
+  to float32 at each token, and its float16 output turned the rest of the model to
+  float16.
 
 - Leak checks. `SURAES_LEAKS=1` makes the runtime count the blocks of program values,
   and when `main` returns it reports the ones not freed and exits with code 1
