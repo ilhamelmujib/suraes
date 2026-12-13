@@ -797,6 +797,10 @@ struct Gguf {
     /// innermost first); `nil` if there is no such tensor.
     fun shape(name: String) -> [Int]?
 
+    /// Returns the bytes of the data of tensor `name` in the file (in its block format);
+    /// `nil` if there is no such tensor.
+    fun bytes(name: String) -> Int?
+
     /// Returns tensor `name` as type `T`, such as `g.tensor[Float16[?, 896]](name)`.
     ///
     /// Sizes are outermost first, so a weight matrix of `n` rows of `k` numbers is

@@ -509,6 +509,17 @@ public struct Llm {
         }
         let tok = Tokenizer.fromGguf(g)?
         let layers = need(g, "{arch}.block_count")?
+        let (streamed, cache) = streamedBlocks(g, layers, memory)
+        if streamed > 0 {
+            diskCache(cache)
+        }
+        Llm.assemble(g, tok, arch, contextLength, dev, layers - streamed, numbers(layers))
+    }
+
+    /// A model of the blocks `ids` of a model file; the blocks from `streamFrom` on keep
+    /// their feed-forward weights on the disk.
+    static fun assemble(g: Gguf, tok: Tokenizer, arch: String, contextLength: Int, dev: Device, streamFrom: Int,
+        ids: [Int]) -> Result[Llm, Error] {
         let heads = need(g, "{arch}.attention.head_count")?
         let kvHeads = g.int("{arch}.attention.head_count_kv") ?? heads
         let width = need(g, "{arch}.embedding_length")?
@@ -517,12 +528,20 @@ public struct Llm {
         let theta = g.double("{arch}.rope.freq_base") ?? 10000.0
         let own = g.int("{arch}.context_length") ?? contextLength
         let ctx = if contextLength < own { contextLength } else { own }
+        var last = -1
+        for i in ids {
+            last = i
+        }
+        if streamFrom <= last {
+            // the file streams from now on: the weights kept in memory are copied to the
+            // GPU, which does not wrap the whole file (and keep all of it in memory)
+            let _ = matrix(g, "blk.{streamFrom}.ffn_gate.weight", disk)?
+        }
         let emb = (g.tensor[Float[?, ?]]("token_embd.weight")?).to(dev)
-        let streamed = streamedBlocks(g, arch, layers, memory)
         var blocks: [Block[?]] = []
         var keys: [Float[?, ?, ?]] = []
         var values: [Float[?, ?, ?]] = []
-        for i in 0..<layers {
+        for i in ids {
             let p = "blk.{i}."
             let att = Attention(wq=matrix(g, p + "attn_q.weight", dev)?, wk=matrix(g, p + "attn_k.weight", dev)?,
                 wv=matrix(g, p + "attn_v.weight", dev)?, wo=matrix(g, p + "attn_output.weight", dev)?,
@@ -530,7 +549,7 @@ public struct Llm {
                 heads=heads, kvHeads=kvHeads, theta=theta, halves=arch != "llama",
                 qNorm=optional(g, p + "attn_q_norm.weight", dev)?, kNorm=optional(g, p + "attn_k_norm.weight", dev)?, eps=eps)
             // on the disk; on the GPU, read into memory the GPU can use
-            let ff = if i >= layers - streamed {
+            let ff = if i >= streamFrom {
                 FeedForward(gate=onDevice(matrix(g, p + "ffn_gate.weight", disk)?, dev), up=onDevice(matrix(g, p + "ffn_up.weight", disk)?, dev),
                     down=onDevice(matrix(g, p + "ffn_down.weight", disk)?, dev))
             } else {
@@ -1318,33 +1337,57 @@ fun optional(g: Gguf, name: String, device: Device) -> Result[Float[?]?, Error] 
     ok(some((g.tensor[Float[?]](name)?).to(device)))
 }
 
-/// How many of the last blocks keep their feed-forward weights on the disk so that the
-/// weights take at most `memory` bytes (see [Llm.load]); sets the disk cache to three
-/// such blocks.
-fun streamedBlocks(g: Gguf, arch: String, layers: Int, memory: Int?) -> Int {
-    let budget = when memory {
-        some(m) -> m
-        nil -> return 0
-    }
-    // the bytes of a block's feed-forward weights, in proportion to their elements
+/// The bytes of the weights of a model file, and of each block's feed-forward weights.
+fun weightBytes(g: Gguf, layers: Int) -> (Int, [Int]) {
     var all = 0
     for name in g.names {
-        all += (g.shape(name) ?? []).reduce(1) { a, b -> a * b }
+        all += g.bytes(name) ?? 0
     }
-    var ffn = 0
-    for name in ["ffn_gate", "ffn_up", "ffn_down"] {
-        ffn += (g.shape("blk.0.{name}.weight") ?? []).reduce(1) { a, b -> a * b }
+    var ffn: [Int] = []
+    for i in 0..<layers {
+        var b = 0
+        for name in ["ffn_gate", "ffn_up", "ffn_down"] {
+            b += g.bytes("blk.{i}.{name}.weight") ?? 0
+        }
+        ffn.append(b)
     }
-    let total = g.file.shape[0]
-    let block = if all == 0 { 0 } else { total / all * ffn + total % all * ffn / all }
-    if total <= budget || block == 0 {
-        return 0
+    (all, ffn)
+}
+
+/// How many of the last blocks keep their feed-forward weights on the disk so that the
+/// weights and the disk cache (three blocks of them) take at most `memory` bytes, and
+/// the size of that cache (see [Llm.load]).
+fun streamedBlocks(g: Gguf, layers: Int, memory: Int?) -> (Int, Int) {
+    let budget = when memory {
+        some(m) -> m
+        nil -> return (0, 0)
     }
-    let cache = 3 * block
-    let need = total - budget + cache
-    let n = (need + block - 1) / block
-    diskCache(cache)
-    if n > layers { layers } else { n }
+    let (all, ffn) = weightBytes(g, layers)
+    if all <= budget {
+        return (0, 0)
+    }
+    var cache = 0
+    for b in ffn {
+        if 3 * b > cache {
+            cache = 3 * b
+        }
+    }
+    var left = all + cache
+    var n = 0
+    while n < layers && left > budget {
+        left -= ffn[layers - 1 - n]
+        n += 1
+    }
+    (n, cache)
+}
+
+/// `[0, 1, …, n - 1]`.
+fun numbers(n: Int) -> [Int] {
+    var xs: [Int] = []
+    for i in 0..<n {
+        xs.append(i)
+    }
+    xs
 }
 
 /// A weight streamed from the disk, for a model on `device`: on the GPU, it is read into

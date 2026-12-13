@@ -30,7 +30,10 @@ first release.
   the read in the background and `diskStats()` reports the reads. `Llm.load(path,
   memory=some(bytes))` keeps the feed-forward weights of the last blocks on the disk
   when the model does not fit, reading each block while the one before it runs; the
-  answers are the same as with all weights in memory. Qwen2.5-0.5B in float16 on an M5
+  answers are the same as with all weights in memory. The pages of streamed weights are
+  dropped from the file cache, so the memory limit holds, and on the GPU a model file
+  that streams is not wrapped whole (its kept weights are copied). `g.bytes(name)` gives
+  the bytes of a tensor in a GGUF file. Qwen2.5-0.5B in float16 on an M5
   with 100 MB for the weights read 4.4–4.7 GB/s from the internal SSD.
 - `Int.MAX`/`Int.MIN` (and the same on every integer type), `Char.uppercased()`/
   `lowercased()`, `String.reversed()` (by characters), and on lists `distinct()` (the
