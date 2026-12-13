@@ -17,6 +17,12 @@ first release.
   rounds). With a file, the model changes that program and the file is replaced,
   formatted, when the program works. `--no-run`, `--cpu`, `--rounds N`. The program of
   the command is embedded in the compiler (compiler/assets/ai.sur) and built once.
+- `suraes chat`: a conversation with a local model (`--model` or `SURAES_AI_MODEL`) in
+  the terminal, the answer shown as it is written; `/reset`, `/exit`, and `"""` for a
+  message of several lines. `--think` lets Qwen 3 and Qwen 3.5 think (shown dimmed).
+  `--json` speaks JSON lines for editors (requests `send` and `reset`; events `ready`,
+  `thinking`, `piece`, `done`, `reset`, `error`). `Chat.thinking = false` answers
+  without thinking.
 - `Llm.saveCache(path)` and `Llm.loadCache(path)`: the cache of a model (its tokens and
   their keys and values) in a safetensors file, so that a long prompt that every run
   starts with is read once. `suraes ai` keeps the cache of its system message in

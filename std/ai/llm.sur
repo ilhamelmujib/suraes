@@ -1478,6 +1478,10 @@ public struct Chat {
     public messages: [Message] = []
     /// The most tool calls before an answer.
     public maxCalls: Int = 8
+    /// Whether a model that thinks before it answers (Qwen 3, Qwen 3.5) does: when false,
+    /// each answer starts after an empty `<think>` block, as their templates write it
+    /// without thinking. Other models are not changed.
+    public thinking: Bool = true
     // tokens to read before the next turn: the end of the last answer
     pending: [Int] = []
     started: Bool = false
@@ -1495,6 +1499,9 @@ public struct Chat {
             prompt = "<|im_end|>\n"
         }
         prompt += "<|im_start|>user\n{text}<|im_end|>\n<|im_start|>assistant\n"
+        if !thinking && (model.architecture == "qwen3" || model.architecture == "qwen35") {
+            prompt += "<think>\n\n</think>\n\n"
+        }
         messages.append(Message(role="user", content=text))
         var next = pending
         next.addAll(if started { model.tokenizer.encode(prompt) } else { model.promptIds(prompt) })
