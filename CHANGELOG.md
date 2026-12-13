@@ -20,9 +20,15 @@ first release.
 - `suraes chat`: a conversation with a local model (`--model` or `SURAES_AI_MODEL`) in
   the terminal, the answer shown as it is written; `/reset`, `/exit`, and `"""` for a
   message of several lines. `--think` lets Qwen 3 and Qwen 3.5 think (shown dimmed).
-  `--json` speaks JSON lines for editors (requests `send` and `reset`; events `ready`,
-  `thinking`, `piece`, `done`, `reset`, `error`). `Chat.thinking = false` answers
+  `--reference` gives the model the language reference, read once for each model and
+  then kept in a cache file. `--json` speaks JSON lines for editors (requests `send`,
+  `stop`, and `reset`; events `loading`, `ready`, `thinking`, `piece`, `done`, `reset`,
+  `error`). `Chat.thinking = false` answers
   without thinking.
+- The VS Code extension (0.2.0) has a chat panel in the activity bar: a conversation
+  with a local model through `suraes chat --json`, with the open file or the selection
+  as context, answers in Markdown with highlighted code (Copy, Insert, New file), a
+  stop button, and the language reference by default.
 - `Llm.saveCache(path)` and `Llm.loadCache(path)`: the cache of a model (its tokens and
   their keys and values) in a safetensors file, so that a long prompt that every run
   starts with is read once. `suraes ai` keeps the cache of its system message in

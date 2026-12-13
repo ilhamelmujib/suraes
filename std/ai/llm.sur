@@ -1493,7 +1493,6 @@ public struct Chat {
     public mutating fun send(text: String, maxTokens: Int = 512, onPiece: (String) -> ()) -> Result[String, Error] {
         var prompt = ""
         if !started {
-            model.reset()
             prompt = systemText()
         } else {
             prompt = "<|im_end|>\n"
@@ -1504,7 +1503,9 @@ public struct Chat {
         }
         messages.append(Message(role="user", content=text))
         var next = pending
-        next.addAll(if started { model.tokenizer.encode(prompt) } else { model.promptIds(prompt) })
+        // the first turn keeps what the cache already holds of it (a system message read
+        // before, as with [Llm.loadCache])
+        next.addAll(if started { model.tokenizer.encode(prompt) } else { model.reuse(model.promptIds(prompt)) })
         started = true
         let call = if tools.isEmpty { nil } else { model.tokenizer.id("<tool_call>") }
         var ends = model.stops

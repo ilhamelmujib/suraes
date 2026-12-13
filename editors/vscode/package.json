@@ -1,8 +1,8 @@
 {
   "name": "suraes",
   "displayName": "suraes",
-  "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server.",
-  "version": "0.1.0",
+  "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server, and a chat with a local model.",
+  "version": "0.2.0",
   "publisher": "suraes",
   "icon": "icon.png",
   "license": "Apache-2.0",
@@ -16,7 +16,9 @@
   },
   "categories": [
     "Programming Languages",
-    "Formatters"
+    "Formatters",
+    "AI",
+    "Chat"
   ],
   "keywords": [
     "suraes",
@@ -75,6 +77,33 @@
         "command": "suraes.restartServer",
         "title": "Restart Language Server",
         "category": "suraes"
+      },
+      {
+        "command": "suraes.chat.open",
+        "title": "Open Chat",
+        "category": "suraes"
+      },
+      {
+        "command": "suraes.chat.new",
+        "title": "New Chat",
+        "category": "suraes",
+        "icon": "$(add)"
+      },
+      {
+        "command": "suraes.chat.askSelection",
+        "title": "Ask About Selection",
+        "category": "suraes"
+      },
+      {
+        "command": "suraes.chat.chooseModel",
+        "title": "Choose Chat Model…",
+        "category": "suraes"
+      },
+      {
+        "command": "suraes.chat.settings",
+        "title": "Chat Settings",
+        "category": "suraes",
+        "icon": "$(gear)"
       }
     ],
     "menus": {
@@ -92,6 +121,25 @@
         {
           "command": "suraes.test",
           "when": "editorLangId == suraes"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "suraes.chat.new",
+          "when": "view == suraes.chat",
+          "group": "navigation@1"
+        },
+        {
+          "command": "suraes.chat.settings",
+          "when": "view == suraes.chat",
+          "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "suraes.chat.askSelection",
+          "when": "editorHasSelection",
+          "group": "suraes@1"
         }
       ]
     },
@@ -118,6 +166,43 @@
           ],
           "default": "off",
           "description": "Log the messages between VS Code and the language server in the Output panel."
+        },
+        "suraes.chat.model": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "The model of the chat panel: a GGUF file, such as Qwen3-8B Q4_K_M. Empty: `$SURAES_AI_MODEL`. Use **suraes: Choose Chat Model…** to pick one."
+        },
+        "suraes.chat.modelFolders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine-overridable",
+          "markdownDescription": "Folders with GGUF models, listed when you choose the model (click the model's name under the message box). The folders of the current model and of `$SURAES_AI_MODEL`, and `~/models`, are always listed."
+        },
+        "suraes.chat.languageReference": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Give the model the suraes language reference, so that it writes suraes as the compiler expects. It is read once for each model (about 10 s) and kept in a cache file; it takes about 4,000 tokens of the context."
+        },
+        "suraes.chat.think": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Let models that think before they answer (Qwen 3, Qwen 3.5) think. Answers take longer; the thinking is shown folded."
+        },
+        "suraes.chat.contextLength": {
+          "type": "number",
+          "default": 8192,
+          "minimum": 2048,
+          "maximum": 32768,
+          "markdownDescription": "The most tokens of a conversation; a full one starts over. More takes more memory."
+        },
+        "suraes.chat.systemMessage": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Instructions for the model in every conversation, such as \"Answer in Indonesian.\""
         }
       }
     },
@@ -127,12 +212,30 @@
         "editor.insertSpaces": true,
         "editor.detectIndentation": false
       }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "suraes",
+          "title": "suraes",
+          "icon": "media/chat-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "suraes": [
+        {
+          "type": "webview",
+          "id": "suraes.chat",
+          "name": "Chat"
+        }
+      ]
     }
   },
   "scripts": {
     "vscode:prepublish": "npm run build",
     "build": "esbuild extension.js --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify",
-    "test": "node test/grammar.test.mjs",
+    "test": "node test/grammar.test.mjs && node test/markdown.test.mjs && node test/models.test.mjs && node test/chatProcess.test.mjs",
     "package": "vsce package"
   },
   "dependencies": {

@@ -1,10 +1,12 @@
 // The suraes extension for Visual Studio Code: starts the language server
-// (`suraes lsp`) and adds commands to run and test the current file.
+// (`suraes lsp`), adds commands to run and test the current file, and the chat panel
+// with a local model (chat.js).
 
 'use strict';
 
 const vscode = require('vscode');
 const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
+const { activateChat } = require('./chat');
 
 /** @type {LanguageClient | undefined} */
 let client;
@@ -93,6 +95,7 @@ async function activate(context) {
       }
     }),
   );
+  activateChat(context);
   await startClient(context);
 }
 
