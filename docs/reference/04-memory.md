@@ -138,7 +138,7 @@ class TempFile: Drop {
 }
 ```
 
-- `drop()` is called exactly once, when the last strong reference to the object goes away (variables at the end of a scope in reverse order of declaration). It runs before the object's fields are released. It must not store `self` anywhere.
+- `drop()` is called exactly once, when the last strong reference to the object goes away (variables at the end of a scope in reverse order of declaration). It runs before the object's fields are released. It must not store `self` anywhere: a `drop()` that leaves a reference to `self` behind panics when it returns, instead of freeing memory that is still referenced.
 - Only classes implement `Drop`: a struct is a value that may be copied, so it has no last owner. Implementing `Drop` on a struct is a compile error.
 - `defer { … }` runs code when the scope ends, whether normally, through `return` or `?`, or by panic.
 - Files, sockets, and locks are closed automatically. There is no need for `with` (Python) or `try-finally` (Java).
@@ -154,6 +154,7 @@ unsafe fun rawSum(p: *Float, n: Int) -> Float {
 ```
 
 - Raw pointers `*T`, pointer arithmetic, and calls to C functions are allowed only inside an `unsafe fun` or an `unsafe { }` block.
+- `@extern`, `@kernel`, `@export`, and `@variadic` are allowed only on an `unsafe fun`, and a call to an `@extern` or `@kernel` function (or using one as a value) goes inside `unsafe`. Searching a package for `unsafe` therefore finds every C call and every exported symbol.
 - The standard library uses `unsafe` internally but wraps it in safe APIs.
 - Packages that use `unsafe` are flagged in the package registry so they are easy to audit.
 
