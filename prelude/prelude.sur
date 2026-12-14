@@ -1455,6 +1455,19 @@ extension std.io {
     /// Flushes buffered output to stdout, for example after a prompt written with
     /// [std.io.write].
     fun flush()
+
+    /// Whether stdout is a terminal, and not a file or a pipe.
+    ///
+    /// Programs use it to draw live output, such as a progress bar, only where a person
+    /// watches it; `std.progress` does this already.
+    fun is_terminal() -> Bool
+
+    /// The number of columns of the terminal on stdout, read again on every call (the
+    /// window may be resized).
+    ///
+    /// @return the columns, or 0 when stdout is not a terminal or the size is unknown
+    ///   (always on Windows).
+    fun terminal_width() -> Int
 }
 
 /// Running other programs.

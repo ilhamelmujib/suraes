@@ -752,6 +752,12 @@ public struct Llm {
     recurrent: Bool = false
     /// The states of the DeltaNet blocks at some positions of `history`.
     snapshots: [Snapshot] = []
+    /// The file of [Llm.remember] ("": none).
+    memoryPath: String = ""
+    /// The answers remembered for each prompt, oldest first.
+    memory: [String: [String]] = [:]
+    /// How many answers of each prompt are remembered.
+    memoryReplies: Int = 3
 
     /// Loads a model from a GGUF file.
     ///
@@ -883,6 +889,47 @@ public struct Llm {
         reset()
     }
 
+    /// Remembers the answers of [Llm.generateBatch] in the file `path`, and gives the
+    /// model the answers remembered for a prompt as guesses of its tokens when the prompt
+    /// comes again (as `drafts`, see [Llm.generateBatch]). The file is read now, if it
+    /// exists, and written after each call, so the next run finds the answers of this one:
+    /// a benchmark run again, after a little fine-tuning or with other samples, is written
+    /// mostly from guesses the model checks, several times faster. The answers stay those
+    /// of the model, with the same randomness (guesses change the speed only). The last
+    /// `replies` different answers of each prompt are kept.
+    ///
+    /// ```
+    /// var model = Llm.load("model.gguf", device=gpu)?
+    /// model.remember("eval-memory.json")?
+    /// let answers = model.generateBatch(prompts, maxTokens=800, samplers=samplers)
+    /// ```
+    ///
+    /// @param path the JSON file of the answers (created when missing).
+    /// @param replies how many answers of each prompt are kept.
+    /// @return an error if the file cannot be read or written.
+    public mutating fun remember(path: String, replies: Int = 3) -> Result[(), Error] {
+        memory = if fs.exists(path) { json.decode[[String: [String]]](fs.readText(path)?)? } else { [:] }
+        memoryPath = path
+        memoryReplies = if replies < 1 { 1 } else { replies }
+        fs.writeText(path, json.encode(memory))
+    }
+
+    /// Adds `answers[i]` to the remembered answers of `prompts[i]`, and writes the file
+    /// of [Llm.remember] (its errors are ignored: the answers are still returned).
+    mutating fun memorize(prompts: [String], answers: [String]) {
+        if memoryPath == "" {
+            return
+        }
+        for (i, p) in prompts.enumerate() {
+            var earlier = memory.get(p).unwrapOr([])
+            if !earlier.contains(answers[i]) {
+                earlier.append(answers[i])
+            }
+            memory[p] = if earlier.count > memoryReplies { earlier[earlier.count - memoryReplies:] } else { earlier }
+        }
+        let _ = fs.writeText(memoryPath, json.encode(memory))
+    }
+
     /// Returns the logits of the token after each of `tokens` (`[tokens.count,
     /// vocabulary]`), computed as one sequence from position 0 without the cache, with
     /// the pairs of `adapter` (or those of [Llm.use] if `nil`). Inside `grad` it is
@@ -935,7 +982,7 @@ public struct Llm {
 
     /// Keeps the states of the DeltaNet blocks at the current position (the four last
     /// ones, and the first).
-    mutating fun remember() {
+    mutating fun keepSnapshot() {
         if !recurrent || position == 0 {
             return
         }
@@ -1046,7 +1093,7 @@ public struct Llm {
         }
         history = f.tokens.toList().map { Int(it) }
         position = n
-        remember()
+        keepSnapshot()
         ok(())
     }
 
@@ -1071,7 +1118,7 @@ public struct Llm {
         position += t
         history.addAll(tokens)
         if t > 1 {
-            remember()
+            keepSnapshot()
         }
         let last = norm.call(x[t - 1:t])
         nn.linear(last, output)[0]
@@ -1132,6 +1179,7 @@ public struct Llm {
             for (i, p) in prompts.enumerate() {
                 texts.append(generate(p, maxTokens=maxTokens, sampler=samplers[i]) { _ -> })
             }
+            memorize(prompts, texts)
             return texts
         }
         let n = prompts.count
@@ -1162,7 +1210,10 @@ public struct Llm {
         }
         var guesses: [[[Int]]] = []
         for i in 0..<n {
-            guesses.append(if lookahead > 0 && i < drafts.count { drafts[i].map { tokenizer.encode(it) } } else { [] })
+            // the given drafts, then the answers remembered for the prompt
+            var texts = if i < drafts.count { drafts[i] } else { [] }
+            texts.addAll(memory.get(prompts[i]).unwrapOr([]))
+            guesses.append(if lookahead > 0 { texts.map { tokenizer.encode(it) } } else { [] })
         }
         var promptTokens: [[Int]] = []
         var ss = samplers
@@ -1325,7 +1376,9 @@ public struct Llm {
                 vs = nv
             }
         }
-        outs.map { tokenizer.decode(it) }
+        let answers = outs.map { tokenizer.decode(it) }
+        memorize(prompts, answers)
+        answers
     }
 
     /// Keeps the part of the cache that the tokens `ids` start with, and returns the
@@ -1345,7 +1398,7 @@ public struct Llm {
         }
         if recurrent {
             // the states hold every token seen: go back to a snapshot
-            remember()
+            keepSnapshot()
             let shared = k
             k = rewind(k)
             if shared - k >= 64 {

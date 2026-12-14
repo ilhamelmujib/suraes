@@ -1,0 +1,295 @@
+//! Progress of long work: a live line on a terminal, plain lines in a log.
+//!
+//! ```
+//! import std.progress
+//!
+//! var bar = progress.start(total=200, label="checking")
+//! for i in 0..<200 {
+//!     // … one item of work …
+//!     bar.advance(note="task {i}")
+//! }
+//! bar.finish("200 checked")
+//! ```
+//!
+//! On a terminal the bar is one line, drawn again in place: a spinner, the bar in eighths
+//! of a cell, the count, the percent, the time so far, the rate, and the time left. The
+//! time left counts down between items, so the line moves even when items are slow. The
+//! line is cut to the width of the terminal, so it never wraps.
+//!
+//! When stdout is a file or a pipe (a log, a CI job), the line is not drawn; instead a plain
+//! line is printed every `every` seconds and once at the end, so the log shows the progress
+//! without thousands of redraws.
+//!
+//! With `total=0` the amount of work is unknown: the line shows the count and the rate,
+//! without a bar or a time left. Colors follow the `NO_COLOR` convention.
+//!
+//! A bar is used from one thread; with `par for`, advance it after the parallel part.
+//!
+//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+
+import std.env
+import std.io
+import std.time
+
+const BRASS = "38;2;201;164;92"
+const DIM = "2"
+const GREEN = "32"
+const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+const EIGHTHS = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"]
+
+/// Starts a bar for `total` items (0 when unknown), named `label`, and draws it.
+///
+/// - `width`: the cells of the bar itself (the line is cut to the terminal in any case).
+/// - `every`: the seconds between plain lines when stdout is not a terminal.
+public fun start(total: Int = 0, label: String = "", width: Int = 24, every: Double = 10.0) -> Bar {
+    var b = Bar(total=total, label=label, width=width, every=every)
+    b.begin()
+    b
+}
+
+/// The progress of one piece of work; made by [start].
+public struct Bar {
+    /// The number of items, or 0 when unknown.
+    public total: Int = 0
+    /// The name shown before the bar.
+    public label: String = ""
+    /// The items done so far.
+    public done: Int = 0
+    /// The cells of the bar.
+    public width: Int = 24
+    /// The seconds between plain lines when stdout is not a terminal.
+    public every: Double = 10.0
+    note: String = ""
+    live: Bool = false
+    color: Bool = false
+    started: Double = 0.0
+    drawn: Double = 0.0
+    frame: Int = 0
+    // the time left estimated at the last item, and when
+    left: Double = -1.0
+    leftAt: Double = 0.0
+    finished: Bool = false
+
+    /// Starts the clock and draws the first line; [start] calls it.
+    public mutating fun begin() {
+        live = io.isTerminal()
+        color = live && env.var("NO_COLOR") == nil
+        started = time.now()
+        drawn = started
+        if live {
+            draw(started)
+        }
+    }
+
+    /// Counts `by` more items done, with an optional `note` shown after the line (the
+    /// name of the last item, for example).
+    public mutating fun advance(by: Int = 1, note: String = "") {
+        setDone(done + by, note)
+    }
+
+    /// Sets the items done to `n`.
+    public mutating fun setDone(n: Int, note: String = "") {
+        if started == 0.0 {
+            begin()
+        }
+        let moved = n != done
+        done = n
+        if note != "" {
+            self.note = note
+        }
+        let now = time.now()
+        // the estimate changes only with the count: a new note keeps the countdown going
+        if moved && total > 0 && done > 0 {
+            let rest = if done < total { total - done } else { 0 }
+            left = (now - started) / Double(done) * Double(rest)
+            leftAt = now
+        }
+        if live {
+            // a terminal is drawn at most about 12 times a second
+            if now - drawn >= 0.08 || done >= total && total > 0 {
+                draw(now)
+            }
+        } else if now - drawn >= every {
+            drawn = now
+            print(plain(now))
+        }
+    }
+
+    /// Shows `note` after the line (what is being done now) without counting an item.
+    public mutating fun say(note: String) {
+        setDone(done, note=note)
+    }
+
+    /// Draws the line again without counting an item, to keep the spinner and the time
+    /// left moving during a long item.
+    public mutating fun tick() {
+        if live && !finished {
+            let now = time.now()
+            if now - drawn >= 0.08 {
+                draw(now)
+            }
+        }
+    }
+
+    /// Prints `line` above the bar, which is drawn again below it.
+    public mutating fun log(line: String) {
+        if live && !finished {
+            io.write("\r\u{1b}[K")
+            print(line)
+            draw(time.now())
+        } else {
+            print(line)
+        }
+    }
+
+    /// Ends the bar: the last line shows the count and the time it took, with `note`
+    /// when given. Later calls do nothing.
+    public mutating fun finish(note: String = "") {
+        if finished {
+            return
+        }
+        finished = true
+        if note != "" {
+            self.note = note
+        }
+        let spent = time.now() - started
+        var l = Line(max=lineWidth(), color=color)
+        if live {
+            l.add("✓ ", GREEN)
+        }
+        if label != "" {
+            l.add(label + if live { "  " } else { " " })
+        }
+        l.add(count())
+        l.add("  " + duration(spent))
+        if self.note != "" {
+            l.add("  " + self.note, DIM)
+        }
+        if live {
+            io.write("\r\u{1b}[K")
+        }
+        print(l.text)
+    }
+
+    /// The line shown on a terminal at time `now`.
+    mutating fun draw(now: Double) {
+        drawn = now
+        frame += 1
+        var l = Line(max=lineWidth(), color=color)
+        l.add(SPINNER[frame % SPINNER.count] + " ", BRASS)
+        if label != "" {
+            l.add(label + "  ")
+        }
+        if total > 0 {
+            l.add(cells(Double(done) / Double(total), width), BRASS)
+            l.add(" " + count())
+            l.add("  {percent()}%", DIM)
+        } else {
+            l.add(count())
+        }
+        l.add("  " + duration(now - started))
+        let r = rate(now)
+        if r != "" {
+            l.add(" · " + r, DIM)
+        }
+        let rest = timeLeft(now)
+        if rest != "" {
+            l.add(" · " + rest, DIM)
+        }
+        if note != "" {
+            l.add("  " + note)
+        }
+        io.write("\r" + l.text + "\u{1b}[K")
+        io.flush()
+    }
+
+    /// The line printed to a log at time `now`.
+    fun plain(now: Double) -> String {
+        var s = if label != "" { label + " " } else { "" }
+        s += count()
+        if total > 0 {
+            s += " {percent()}%"
+        }
+        s += ", " + duration(now - started)
+        let rest = timeLeft(now)
+        if rest != "" {
+            s += ", " + rest
+        }
+        if note != "" {
+            s += " · " + note
+        }
+        s
+    }
+
+    fun count() -> String = if total > 0 { "{done}/{total}" } else { "{done}" }
+
+    fun percent() -> Int = if total > 0 { done * 100 / total } else { 0 }
+
+    fun rate(now: Double) -> String {
+        let spent = now - started
+        if done == 0 || spent <= 0.0 {
+            return ""
+        }
+        let r = Double(done) / spent
+        if r >= 1.0 { "{r:.1}/s" } else { duration(spent / Double(done)) + " each" }
+    }
+
+    /// The time left, counting down from the estimate at the last item.
+    fun timeLeft(now: Double) -> String {
+        if left < 0.0 || done >= total {
+            return ""
+        }
+        let rest = left - (now - leftAt)
+        if rest <= 0.0 { "almost done" } else { "~" + duration(rest) + " left" }
+    }
+
+    fun lineWidth() -> Int {
+        let w = io.terminalWidth()
+        if w > 0 { w - 1 } else { 100 }
+    }
+}
+
+/// A bar of `width` cells filled to `f` (0 to 1), in eighths of a cell.
+fun cells(f: Double, width: Int) -> String {
+    let x = (if f < 0.0 { 0.0 } else if f > 1.0 { 1.0 } else { f }) * Double(width)
+    let full = Int(x)
+    var s = "█".repeat(full)
+    if full < width {
+        let part = EIGHTHS[Int((x - Double(full)) * 8.0)]
+        s += part
+        s += " ".repeat(width - full - if part == "" { 0 } else { 1 })
+    }
+    "▕" + s + "▏"
+}
+
+/// `seconds` as `42s`, `3m 05s`, or `1h 20m`.
+fun duration(seconds: Double) -> String {
+    let s = Int(seconds)
+    if s < 60 {
+        return "{s}s"
+    }
+    if s < 3600 {
+        return "{s / 60}m {s % 60:02}s"
+    }
+    "{s / 3600}h {s % 3600 / 60:02}m"
+}
+
+/// One line of at most `max` characters, with colors when `color`.
+struct Line {
+    max: Int = 80
+    color: Bool = false
+    text: String = ""
+    used: Int = 0
+
+    mutating fun add(s: String, style: String = "") {
+        if used >= max || s.isEmpty {
+            return
+        }
+        var t = s
+        if used + t.count > max {
+            t = t[:max - used - 1] + "…"
+        }
+        used += t.count
+        text += if color && style != "" { "\u{1b}[{style}m{t}\u{1b}[0m" } else { t }
+    }
+}

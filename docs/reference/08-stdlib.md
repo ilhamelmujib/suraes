@@ -15,7 +15,8 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.random` | `Rng(seed=…)` (xorshift64*; without a seed, from the clock) with `next nextInt uniform normal choice shuffle` (see [below](#stdrandom)) |
 | `std.stats` | `compare(a, b)`: paired scores → mean difference, 95% interval, `verdict` (better, worse, same); `mean(xs)` (see [below](#stdstats)) |
 | `std.fs` | `readText readBytes writeText writeBytes exists remove listDir mkdir` |
-| `std.io` | `readLine() -> String?`, `read(n) -> String?` (standard input), `write(s)`, `flush()` (standard output) |
+| `std.progress` | `start(total=, label=)` → `Bar` with `advance setDone say tick log finish`: a live line on a terminal, plain lines in a log (see [below](#stdprogress)) |
+| `std.io` | `readLine() -> String?`, `read(n) -> String?` (standard input), `write(s)`, `flush()`, `isTerminal()`, `terminalWidth()` (standard output) |
 | `std.json` | `encode`, `decode[T]`, dynamic `Value`, `@derive(Json)` |
 | `std.csv` | `parse`, `format`, `quote`; CSV reading/writing with `@derive(Csv)` (see [below](#stdcsv)) |
 | `std.args` | Command-line parsing with `@derive(Args)` (see [06 §6.2](06-modules-tooling.md#62-entry-point)) |
@@ -134,6 +135,36 @@ fun main() {
   difference is within the noise. On 50 tasks, a few tasks more or less is usually `same`.
 - `compare(a, b, level=0.95, resamples=10000, seed=1)`; it panics when `a` and `b` differ in
   length, or `level` is not between 0 and 1.
+
+## `std.progress`
+
+Shows the progress of long work. On a terminal it is one line, drawn again in place; when
+stdout is a file or a pipe it prints a plain line every `every` seconds and one at the end.
+
+```suraes
+import std.progress
+
+fun main() {
+    var bar = progress.start(total=200, label="checking")
+    for i in 0..<200 {
+        // … one item of work …
+        bar.advance(note="task {i}")
+    }
+    bar.finish("200 checked")
+}
+```
+
+```text
+⠹ checking  ▕█████████▍              ▏ 79/200  39%  1m 02s · 1.3/s · ~1m 35s left  task 78
+```
+
+- The time left counts down between items, so a slow item does not freeze the line;
+  `tick()` redraws it during a long item without counting one.
+- `log(line)` prints a line above the bar. The line is cut to the terminal's width, so it
+  never wraps.
+- `start(total=0)` is for work of unknown size: the count and the rate, without a bar.
+- `start(total, label, width=24, every=10.0)`; colors follow `NO_COLOR`. Use a bar from one
+  thread.
 
 ## `std.json`
 
