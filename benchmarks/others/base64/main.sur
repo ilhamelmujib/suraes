@@ -1,0 +1,257 @@
+// kostya/benchmarks, base64: a line-by-line port of base64/test-nolib.c. See README.md
+// for the source and the license.
+import std.time
+
+const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+fun encodeSize(size: Int) -> Int = Int(Double(size * 4) / 3.0) + 6
+
+fun decodeSize(size: Int) -> Int = Int(Double(size * 3) / 4.0) + 6
+
+// `static char decode_table[256]`, filled by init_decode_table()
+fun initDecodeTable() -> [Int] {
+    var decodeTable = List.filled(256, 0)
+    var ch = 0
+    loop {
+        var code = -1
+        if ch >= 65 && ch <= 90 {
+            code = ch - 0x41
+        }
+        if ch >= 97 && ch <= 122 {
+            code = ch - 0x47
+        }
+        if ch >= 48 && ch <= 57 {
+            code = ch + 0x04
+        }
+        if ch == 43 || ch == 45 {
+            code = 0x3E
+        }
+        if ch == 47 || ch == 95 {
+            code = 0x3F
+        }
+        decodeTable[ch] = code
+        if ch >= 0xFF {
+            break
+        }
+        ch += 1
+    }
+    decodeTable
+}
+
+// `str` and `out` are indices into `input` and `output` where the C program has pointers;
+// next_char() is written out at each use
+fun decode(decodeTable: [Int], size0: Int, input: [UInt8], inout outSize: Int, inout output: [UInt8]) -> Bool {
+    var size = size0
+    var str = 0
+    var out = 0
+    while size > 0 && (input[size - 1] == 10 || input[size - 1] == 13 || input[size - 1] == 61) {
+        size -= 1
+    }
+    let ends = size - 4
+    loop {
+        if str > ends {
+            break
+        }
+        while input[str] == 10 || input[str] == 13 {
+            str += 1
+        }
+
+        if str > ends {
+            break
+        }
+        let a = decodeTable[Int(input[str])]
+        str += 1
+        if a < 0 {
+            return false
+        }
+        let b = decodeTable[Int(input[str])]
+        str += 1
+        if b < 0 {
+            return false
+        }
+        let c = decodeTable[Int(input[str])]
+        str += 1
+        if c < 0 {
+            return false
+        }
+        let d = decodeTable[Int(input[str])]
+        str += 1
+        if d < 0 {
+            return false
+        }
+
+        output[out] = UInt8.wrap(a << 2 | b >> 4)
+        out += 1
+        output[out] = UInt8.wrap(b << 4 | c >> 2)
+        out += 1
+        output[out] = UInt8.wrap(c << 6 | d >> 0)
+        out += 1
+    }
+
+    let mod = (ends - str + 4) % 4
+    if mod == 2 {
+        let a = decodeTable[Int(input[str])]
+        str += 1
+        if a < 0 {
+            return false
+        }
+        let b = decodeTable[Int(input[str])]
+        str += 1
+        if b < 0 {
+            return false
+        }
+        output[out] = UInt8.wrap(a << 2 | b >> 4)
+        out += 1
+    } else if mod == 3 {
+        let a = decodeTable[Int(input[str])]
+        str += 1
+        if a < 0 {
+            return false
+        }
+        let b = decodeTable[Int(input[str])]
+        str += 1
+        if b < 0 {
+            return false
+        }
+        let c = decodeTable[Int(input[str])]
+        str += 1
+        if c < 0 {
+            return false
+        }
+        output[out] = UInt8.wrap(a << 2 | b >> 4)
+        out += 1
+        output[out] = UInt8.wrap(b << 4 | c >> 2)
+        out += 1
+    }
+
+    output[out] = 0
+    outSize = out
+    true
+}
+
+fun toUint32(input: [UInt8], str: Int) -> Int = (Int(input[str]) << 24) |
+    (Int(input[str + 1]) << 16) |
+    (Int(input[str + 2]) << 8)
+
+fun encode(chars: [UInt8], size: Int, input: [UInt8], inout outSize: Int, inout output: [UInt8]) {
+    var str = 0
+    var out = 0
+    let ends = size - size % 3
+    while str != ends {
+        let n = toUint32(input, str)
+        output[out] = chars[(n >> 26) & 63]
+        out += 1
+        output[out] = chars[(n >> 20) & 63]
+        out += 1
+        output[out] = chars[(n >> 14) & 63]
+        out += 1
+        output[out] = chars[(n >> 8) & 63]
+        out += 1
+        str += 3
+    }
+    let pd = size % 3
+    if pd == 1 {
+        let n = Int(input[str]) << 16
+        output[out] = chars[(n >> 18) & 63]
+        out += 1
+        output[out] = chars[(n >> 12) & 63]
+        out += 1
+        output[out] = 61
+        out += 1
+        output[out] = 61
+        out += 1
+    } else if pd == 2 {
+        var n = Int(input[str]) << 16
+        str += 1
+        n |= Int(input[str]) << 8
+        output[out] = chars[(n >> 18) & 63]
+        out += 1
+        output[out] = chars[(n >> 12) & 63]
+        out += 1
+        output[out] = chars[(n >> 6) & 63]
+        out += 1
+        output[out] = 61
+        out += 1
+    }
+    output[out] = 0
+    outSize = out
+}
+
+fun b64Encode(chars: [UInt8], inout dst: [UInt8], src: [UInt8], srcSize: Int) -> Int {
+    var encodedSize = 0
+    encode(chars, srcSize, src, &encodedSize, &dst)
+    encodedSize
+}
+
+fun b64Decode(decodeTable: [Int], inout dst: [UInt8], src: [UInt8], srcSize: Int) -> Int {
+    var decodedSize = 0
+    if !decode(decodeTable, srcSize, src, &decodedSize, &dst) {
+        panic("error when decoding")
+    }
+    decodedSize
+}
+
+// printf's `%.4s`: at most `n` bytes, up to the first 0
+fun prefix(s: [UInt8], n: Int) -> String {
+    var r = ""
+    var i = 0
+    while i < n && i < s.count && s[i] != 0 {
+        r += Char(Int(s[i])).toString()
+        i += 1
+    }
+    r
+}
+
+fun main() {
+    let chars = CHARS.bytes()
+    let decodeTable = initDecodeTable()
+
+    let fixtures = [("hello", "aGVsbG8="), ("world", "d29ybGQ=")]
+    for (srcText, dstText) in fixtures {
+        let src = srcText.bytes()
+        let srcLen = src.count
+
+        let dst = dstText.bytes()
+        let dstLen = dst.count
+
+        var encoded = List.filled(encodeSize(srcLen), UInt8(0))
+        let encodedSize = b64Encode(chars, &encoded, src, srcLen)
+        if dstLen != encodedSize || encoded[0:encodedSize] != dst[0:encodedSize] {
+            panic("{prefix(encoded, encodedSize)} != {prefix(dst, dstLen)}")
+        }
+
+        var decoded = List.filled(decodeSize(dstLen), UInt8(0))
+        let decodedSize = b64Decode(decodeTable, &decoded, dst, dstLen)
+        if srcLen != decodedSize || decoded[0:decodedSize] != src[0:decodedSize] {
+            panic("{prefix(decoded, decodedSize)} != {prefix(src, srcLen)}")
+        }
+    }
+
+    let strSize = 131072
+    let tries = 8192
+
+    let str = List.filled(strSize, UInt8(97))
+    var str2 = List.filled(encodeSize(strSize), UInt8(0))
+    let str2Size = b64Encode(chars, &str2, str, strSize)
+    var str3 = List.filled(decodeSize(str2Size), UInt8(0))
+    b64Decode(decodeTable, &str3, str2, str2Size)
+
+    var sEncoded = 0
+    let t = time.now()
+    for _ in 0..<tries {
+        var str2 = List.filled(encodeSize(strSize), UInt8(0))
+        sEncoded += b64Encode(chars, &str2, str, strSize)
+    }
+    let tEncoded = time.now() - t
+
+    var sDecoded = 0
+    let t1 = time.now()
+    for _ in 0..<tries {
+        var str3 = List.filled(decodeSize(str2Size), UInt8(0))
+        sDecoded += b64Decode(decodeTable, &str3, str2, str2Size)
+    }
+    let tDecoded = time.now() - t1
+
+    print("encode {prefix(str, 4)}... to {prefix(str2, 4)}...: {sEncoded}, {tEncoded:.2}")
+    print("decode {prefix(str2, 4)}... to {prefix(str3, 4)}...: {sDecoded}, {tDecoded:.2}")
+}

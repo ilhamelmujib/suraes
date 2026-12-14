@@ -1,0 +1,61 @@
+// The Computer Language Benchmarks Game, binary-trees: a line-by-line port of
+// binarytrees.gcc (contributed by Kevin Carson). See README.md for the source and the
+// license.
+import std.env
+
+// `treeNode*` with NULL children: a class (a counted reference) with optional fields
+class TreeNode {
+    left: TreeNode?
+    right: TreeNode?
+}
+
+fun newTreeNode(left: TreeNode?, right: TreeNode?) -> TreeNode = TreeNode(left, right)
+
+fun itemCheck(tree: TreeNode) -> Int {
+    let left = tree.left else { return 1 }
+    1 + itemCheck(left) + itemCheck(tree.right.unwrap())
+}
+
+fun bottomUpTree(depth: Int) -> TreeNode {
+    if depth > 0 {
+        newTreeNode(bottomUpTree(depth - 1), bottomUpTree(depth - 1))
+    } else {
+        newTreeNode(nil, nil)
+    }
+}
+
+// DeleteTree(): a tree is freed when its last reference goes away
+
+fun main() {
+    let n = env.args()[1].parseInt().unwrap()
+
+    let minDepth = 4
+
+    let maxDepth = if minDepth + 2 > n { minDepth + 2 } else { n }
+
+    let stretchDepth = maxDepth + 1
+
+    var stretchTree: TreeNode? = bottomUpTree(stretchDepth)
+    print("stretch tree of depth {stretchDepth}\t check: {itemCheck(stretchTree.unwrap())}")
+
+    stretchTree = nil
+
+    let longLivedTree = bottomUpTree(maxDepth)
+
+    var depth = minDepth
+    while depth <= maxDepth {
+        let iterations = Int(2.0 ** Double(maxDepth - depth + minDepth))
+
+        var check = 0
+
+        for _ in 1..=iterations {
+            let tempTree = bottomUpTree(depth)
+            check += itemCheck(tempTree)
+        }
+
+        print("{iterations}\t trees of depth {depth}\t check: {check}")
+        depth += 2
+    }
+
+    print("long lived tree of depth {maxDepth}\t check: {itemCheck(longLivedTree)}")
+}

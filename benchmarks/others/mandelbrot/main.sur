@@ -1,0 +1,64 @@
+// The Computer Language Benchmarks Game, mandelbrot: a line-by-line port of
+// mandelbrot.gcc-8.gcc (contributed by Greg Buchholz). See README.md for the source and
+// the license.
+import std.env
+import std.fs
+import std.io
+
+fun main() {
+    var bitNum = 0
+    var byteAcc = 0
+    let iter = 50
+    let limit = 2.0
+
+    let w = env.args()[1].parseInt().unwrap()
+    let h = w
+
+    // stdout takes text; the bitmap's bytes collect in `out`, written at the end
+    io.write("P4\n{w} {h}\n")
+    var out: [UInt8] = []
+
+    var y = 0.0
+    while y < Double(h) {
+        var x = 0.0
+        while x < Double(w) {
+            var zr = 0.0
+            var zi = 0.0
+            var tr = 0.0
+            var ti = 0.0
+            let cr = 2.0 * x / Double(w) - 1.5
+            let ci = 2.0 * y / Double(h) - 1.0
+
+            var i = 0
+            while i < iter && tr + ti <= limit * limit {
+                zi = 2.0 * zr * zi + ci
+                zr = tr - ti + cr
+                tr = zr * zr
+                ti = zi * zi
+                i += 1
+            }
+
+            byteAcc = (byteAcc << 1) & 255
+            if tr + ti <= limit * limit {
+                byteAcc |= 1
+            }
+
+            bitNum += 1
+
+            if bitNum == 8 {
+                out.append(UInt8(byteAcc))
+                byteAcc = 0
+                bitNum = 0
+            } else if x == Double(w - 1) {
+                byteAcc = (byteAcc << (8 - w % 8)) & 255
+                out.append(UInt8(byteAcc))
+                byteAcc = 0
+                bitNum = 0
+            }
+            x += 1.0
+        }
+        y += 1.0
+    }
+    io.flush()
+    fs.writeBytes("/dev/stdout", out).unwrap()
+}

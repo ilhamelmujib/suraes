@@ -1,0 +1,176 @@
+// kostya/benchmarks, brainfuck: a line-by-line port of brainfuck/bf.c. See README.md for
+// the source and the license.
+import std.env
+import std.fs
+import std.io
+
+// readfile(): the file's bytes and a closing 0, as the C program adds one
+fun readfile(filename: String) -> [UInt8] {
+    var buf = when fs.readBytes(filename) {
+        ok(b) -> b
+        err(e) -> panic("Cannot open {filename}: {e}")
+    }
+    buf.append(0)
+    buf
+}
+
+// `struct op` with `enum op_type` and `union op_value`: an enum with data
+enum Op {
+    inc(offset: Int)
+    move(offset: Int)
+    loop(list: [Op])
+    print
+}
+
+struct StringIterator {
+    string: [UInt8]
+    pos: Int
+}
+
+fun stringIteratorNext(inout it: StringIterator) -> UInt8 {
+    let c = it.string[it.pos]
+    it.pos += 1
+    c
+}
+
+struct Printer {
+    sum1: Int
+    sum2: Int
+    quiet: Bool
+}
+
+// print() in the C program
+fun printerPrint(inout p: Printer, n: Int) {
+    if p.quiet {
+        p.sum1 = (p.sum1 + n) % 255
+        p.sum2 = (p.sum2 + p.sum1) % 255
+    } else {
+        // putc() on an unbuffered stdout
+        io.write(Char(n).toString())
+        io.flush()
+    }
+}
+
+fun getChecksum(p: Printer) -> Int = (p.sum2 << 8) | p.sum1
+
+fun parse(inout it: StringIterator, inout ops: [Op]) {
+    loop {
+        let c = stringIteratorNext(&it)
+        if c == 0 {
+            break
+        }
+        let op: Op = when Char(Int(c)) {
+            '+' -> .inc(1)
+            '-' -> .inc(-1)
+            '>' -> .move(1)
+            '<' -> .move(-1)
+            '.' -> .print
+            '[' -> {
+                var loopOps: [Op] = []
+                parse(&it, &loopOps)
+                Op.loop(loopOps)
+            }
+            ']' -> return
+            else -> continue
+        }
+
+        ops.append(op)
+    }
+}
+
+struct Tape {
+    tape: [Int]
+    cap: Int
+    pos: Int
+}
+
+// `char tape_get()`: the cell, truncated to a signed char
+fun tapeGet(tape: Tape) -> Int = Int(Int8.wrap(tape.tape[tape.pos]))
+
+fun tapeGrow(inout tape: Tape) {
+    let newCap = tape.cap << 1
+    // realloc() and memset() of the new half
+    for _ in tape.cap..<newCap {
+        tape.tape.append(0)
+    }
+
+    tape.cap = newCap
+}
+
+fun tapeMove(inout tape: Tape, amount: Int) {
+    tape.pos += amount
+
+    if tape.pos >= tape.cap {
+        tapeGrow(&tape)
+    }
+}
+
+// the C function takes the tape by value and writes through its pointer
+fun tapeInc(inout tape: Tape, amount: Int) {
+    tape.tape[tape.pos] += amount
+}
+
+fun eval(ops: [Op], inout tape: Tape, inout p: Printer) {
+    let len = ops.count
+    for i in 0..<len {
+        when ops[i] {
+            .inc(offset) -> tapeInc(&tape, offset)
+            .move(offset) -> tapeMove(&tape, offset)
+            .loop(list) -> {
+                while tapeGet(tape) > 0 {
+                    eval(list, &tape, &p)
+                }
+            }
+            .print -> printerPrint(&p, tapeGet(tape))
+        }
+    }
+}
+
+fun run(code: [UInt8], inout p: Printer) {
+    var tape = Tape(tape=[0], cap=1, pos=0)
+    var ops: [Op] = []
+    var it = StringIterator(string=code, pos=0)
+    parse(&it, &ops)
+    eval(ops, &tape, &p)
+}
+
+fun verify() {
+    let text = "++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>" +
+        "---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++."
+    var pLeft = Printer(sum1=0, sum2=0, quiet=true)
+    var textBytes = text.bytes()
+    textBytes.append(0)
+    run(textBytes, &pLeft)
+    let left = getChecksum(pLeft)
+
+    var pRight = Printer(sum1=0, sum2=0, quiet=true)
+    let result = "Hello World!\n".bytes()
+    var i = 0
+    while i < result.count {
+        printerPrint(&pRight, Int(result[i]))
+        i += 1
+    }
+    let right = getChecksum(pRight)
+    if left != right {
+        panic("{left} != {right}")
+    }
+}
+
+fun main() {
+    verify()
+    var p = Printer(sum1=0, sum2=0, quiet=env.var("QUIET") != nil)
+
+    let args = env.args()
+    if args.count < 2 {
+        panic("Expected filename")
+    }
+
+    let filename = args[1]
+    let code = readfile(filename)
+
+    run(code, &p)
+
+    if p.quiet {
+        print("Output checksum: {getChecksum(p)}")
+    }
+}

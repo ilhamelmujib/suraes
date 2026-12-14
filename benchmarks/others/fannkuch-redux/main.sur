@@ -1,0 +1,73 @@
+// The Computer Language Benchmarks Game, fannkuch-redux: a line-by-line port of
+// fannkuchredux.gcc (converted to C by Joseph Piché from the Java version by Oleg
+// Mazurov and Isaac Gouy). See README.md for the source and the license.
+import std.env
+
+fun fannkuchredux(n: Int) -> Int {
+    var perm = List.filled(n, 0)
+    var perm1 = List.filled(n, 0)
+    var count = List.filled(n, 0)
+    var maxFlipsCount = 0
+    var permCount = 0
+    var checksum = 0
+
+    for i in 0..<n {
+        perm1[i] = i
+    }
+    var r = n
+
+    loop {
+        while r != 1 {
+            count[r - 1] = r
+            r -= 1
+        }
+
+        for i in 0..<n {
+            perm[i] = perm1[i]
+        }
+        var flipsCount = 0
+
+        while perm[0] != 0 {
+            let k = perm[0]
+            let k2 = (k + 1) >> 1
+            for i in 0..<k2 {
+                let temp = perm[i]
+                perm[i] = perm[k - i]
+                perm[k - i] = temp
+            }
+            flipsCount += 1
+        }
+
+        maxFlipsCount = maxFlipsCount.max(flipsCount)
+        checksum += if permCount % 2 == 0 { flipsCount } else { -flipsCount }
+
+        // Use incremental change to generate another permutation
+        loop {
+            if r == n {
+                print(checksum)
+                return maxFlipsCount
+            }
+
+            let perm0 = perm1[0]
+            var i = 0
+            while i < r {
+                let j = i + 1
+                perm1[i] = perm1[j]
+                i = j
+            }
+            perm1[r] = perm0
+            count[r] = count[r] - 1
+            if count[r] > 0 {
+                break
+            }
+            r += 1
+        }
+        permCount += 1
+    }
+}
+
+fun main() {
+    let args = env.args()
+    let n = if args.count > 1 { args[1].parseInt().unwrap() } else { 7 }
+    print("Pfannkuchen({n}) = {fannkuchredux(n)}")
+}

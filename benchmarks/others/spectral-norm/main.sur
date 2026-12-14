@@ -1,0 +1,51 @@
+// The Computer Language Benchmarks Game, spectral-norm: a line-by-line port of
+// spectralnorm.gcc-8.gcc (contributed by Sebastien Loisel). See README.md for the source
+// and the license.
+import std.env
+
+fun evalA(i: Int, j: Int) -> Double = 1.0 / Double((i + j) * (i + j + 1) / 2 + i + 1)
+
+fun evalATimesU(n: Int, u: [Double], inout au: [Double]) {
+    for i in 0..<n {
+        au[i] = 0.0
+        for j in 0..<n {
+            au[i] += evalA(i, j) * u[j]
+        }
+    }
+}
+
+fun evalAtTimesU(n: Int, u: [Double], inout au: [Double]) {
+    for i in 0..<n {
+        au[i] = 0.0
+        for j in 0..<n {
+            au[i] += evalA(j, i) * u[j]
+        }
+    }
+}
+
+fun evalAtATimesU(n: Int, u: [Double], inout atAu: [Double]) {
+    var v = List.filled(n, 0.0)
+    evalATimesU(n, u, &v)
+    evalAtTimesU(n, v, &atAu)
+}
+
+fun main() {
+    let args = env.args()
+    let n = if args.count == 2 { args[1].parseInt().unwrap() } else { 100 }
+    var u = List.filled(n, 0.0)
+    var v = List.filled(n, 0.0)
+    for i in 0..<n {
+        u[i] = 1.0
+    }
+    for _ in 0..<10 {
+        evalAtATimesU(n, u, &v)
+        evalAtATimesU(n, v, &u)
+    }
+    var vBv = 0.0
+    var vv = 0.0
+    for i in 0..<n {
+        vBv += u[i] * v[i]
+        vv += v[i] * v[i]
+    }
+    print("{(vBv / vv).sqrt():.9}")
+}

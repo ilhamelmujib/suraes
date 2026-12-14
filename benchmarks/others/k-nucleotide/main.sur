@@ -1,0 +1,89 @@
+// The Computer Language Benchmarks Game, k-nucleotide: a line-by-line port of
+// knucleotide.go-8.go (naive transliteration from bearophile's program, contributed by
+// Isaac Gouy). See README.md for the source and the license.
+import std.io
+
+fun seqLines() -> [String] {
+    while let some(line) = io.readLine() {
+        if line.startsWith(">THREE") {
+            break
+        }
+    }
+    var lines: [String] = []
+    while let some(line) = io.readLine() {
+        if line.startsWith(">") {
+            break
+        }
+        lines.append(line)
+    }
+    lines
+}
+
+// `seq[i : i + bases]`: slicing a String walks the whole string (see README.md), so the
+// slice is taken from its characters, listed once
+fun substring(chars: [Char], lo: Int, hi: Int) -> String {
+    var s = ""
+    for j in lo..<hi {
+        s += chars[j].toString()
+    }
+    s
+}
+
+fun baseCounts(bases: Int, seq: String) -> [String: Int] {
+    var counts: [String: Int] = [:]
+    let size = seq.count + 1 - bases
+    let chars = seq.chars()
+    for i in 0..<size {
+        let nucleo = substring(chars, i, i + bases)
+        if let v = counts.get(nucleo) {
+            counts[nucleo] = v + 1
+        } else {
+            counts[nucleo] = 1
+        }
+    }
+    counts
+}
+
+struct Data {
+    key: String
+    count: Int
+    percent: Double
+}
+
+fun sortedFreq(bases: Int, seq: String) -> [Data] {
+    var counts: [Data] = []
+    for (k, v) in baseCounts(bases, seq) {
+        counts.append(Data(k, v, 0.0))
+    }
+
+    counts.sortBy { -it.count }
+
+    let size = seq.count + 1 - bases
+    var freqs: [Data] = []
+    for e in counts {
+        freqs.append(Data(e.key, e.count, 100.0 * Double(e.count) / Double(size)))
+    }
+    freqs
+}
+
+fun specificCount(code: String, seq: String) -> Int = baseCounts(code.count, seq).get(code) ?? 0
+
+fun main() {
+    let lines = seqLines()
+    var upper: [String] = []
+    for s in lines {
+        upper.append(s.uppercased())
+    }
+    let seq = upper.join("")
+
+    for base in [1, 2] {
+        for e in sortedFreq(base, seq) {
+            print("{e.key} {e.percent:.3}")
+        }
+        print("")
+    }
+
+    for code in ["GGT", "GGTA", "GGTATT", "GGTATTTTAATT", "GGTATTTTAATTTATAGT"] {
+        print("{specificCount(code, seq)}\t{code}")
+    }
+}

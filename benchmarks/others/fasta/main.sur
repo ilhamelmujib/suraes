@@ -1,0 +1,149 @@
+// The Computer Language Benchmarks Game, fasta: a line-by-line port of fasta.gcc (by Paul
+// Hsieh). See README.md for the source and the license.
+import std.env
+import std.io
+
+const IM = 139968
+const IA = 3877
+const IC = 29573
+
+// `static long last` inside gen_random: a global that only `unsafe` code may change
+static var LAST: Int = 42
+
+fun genRandom(max: Double) -> Double {
+    unsafe {
+        LAST = (LAST * IA + IC) % IM
+    }
+    max * Double(LAST) / Double(IM)
+}
+
+struct AminoAcids {
+    c: Char
+    p: Double
+}
+
+// Weighted selection from alphabet
+
+fun makeCumulative(inout genelist: [AminoAcids], count: Int) {
+    var cp = 0.0
+
+    for i in 0..<count {
+        cp += genelist[i].p
+        genelist[i].p = cp
+    }
+}
+
+fun selectRandom(genelist: [AminoAcids], count: Int) -> Char {
+    let r = genRandom(1.0)
+
+    if r < genelist[0].p {
+        return genelist[0].c
+    }
+
+    var lo = 0
+    var hi = count - 1
+
+    while hi > lo + 1 {
+        let i = (hi + lo) / 2
+        if r < genelist[i].p {
+            hi = i
+        } else {
+            lo = i
+        }
+    }
+    genelist[hi].c
+}
+
+// Generate and write FASTA format
+
+const LINE_LENGTH = 60
+
+fun makeRandomFasta(id: String, desc: String, genelist: [AminoAcids], count: Int, n: Int) {
+    var todo = n
+
+    io.write(">{id} {desc}\n")
+
+    while todo > 0 {
+        // `char pick[LINE_LENGTH+1]`: a string that grows by one character at a time
+        var pick = ""
+        let m = if todo < LINE_LENGTH { todo } else { LINE_LENGTH }
+        for _ in 0..<m {
+            pick += selectRandom(genelist, count).toString()
+        }
+        print(pick)
+        todo -= LINE_LENGTH
+    }
+}
+
+fun makeRepeatFasta(id: String, desc: String, s: String, n: Int) {
+    var todo = n
+    var k = 0
+    let kn = s.count
+
+    io.write(">{id} {desc}\n")
+
+    while todo > 0 {
+        var m = if todo < LINE_LENGTH { todo } else { LINE_LENGTH }
+
+        while m >= kn - k {
+            io.write(s[k:])
+            m -= kn - k
+            k = 0
+        }
+
+        // `ss[k + m] = '\0'; puts(ss + k)`: the substring from k, m characters long
+        print(s[k:k + m])
+        k += m
+        todo -= LINE_LENGTH
+    }
+}
+
+// Main -- define alphabets, make 3 fragments
+
+fun main() {
+    var iub = [
+        AminoAcids('a', 0.27),
+        AminoAcids('c', 0.12),
+        AminoAcids('g', 0.12),
+        AminoAcids('t', 0.27),
+
+        AminoAcids('B', 0.02),
+        AminoAcids('D', 0.02),
+        AminoAcids('H', 0.02),
+        AminoAcids('K', 0.02),
+        AminoAcids('M', 0.02),
+        AminoAcids('N', 0.02),
+        AminoAcids('R', 0.02),
+        AminoAcids('S', 0.02),
+        AminoAcids('V', 0.02),
+        AminoAcids('W', 0.02),
+        AminoAcids('Y', 0.02),
+    ]
+    let iubLen = iub.count
+
+    var homosapiens = [
+        AminoAcids('a', 0.3029549426680),
+        AminoAcids('c', 0.1979883004921),
+        AminoAcids('g', 0.1975473066391),
+        AminoAcids('t', 0.3015094502008),
+    ]
+    let homosapiensLen = homosapiens.count
+
+    let alu = "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGG" +
+        "GAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGA" +
+        "CCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAAT" +
+        "ACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCA" +
+        "GCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGG" +
+        "AGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCC" +
+        "AGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA"
+
+    let args = env.args()
+    let n = if args.count > 1 { args[1].parseInt().unwrap() } else { 1000 }
+
+    makeCumulative(&iub, iubLen)
+    makeCumulative(&homosapiens, homosapiensLen)
+
+    makeRepeatFasta("ONE", "Homo sapiens alu", alu, n * 2)
+    makeRandomFasta("TWO", "IUB ambiguity codes", iub, iubLen, n * 3)
+    makeRandomFasta("THREE", "Homo sapiens frequency", homosapiens, homosapiensLen, n * 5)
+}

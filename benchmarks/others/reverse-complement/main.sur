@@ -1,0 +1,80 @@
+// The Computer Language Benchmarks Game, reverse-complement: a line-by-line port of
+// revcomp.gcc-5.gcc (contributed by Mr Ledrug, modified by Attila Balazs). See README.md
+// for the source and the license.
+import std.fs
+
+const PAIRS = "ATCGGCTAUAMKRYWWSSYRKMVBHDDHBVNN\n\n"
+
+// `memmove(buf + dst, buf + src, n)` for overlapping ranges with dst > src
+fun memmoveUp(inout buf: [UInt8], dst: Int, src: Int, n: Int) {
+    var t = n - 1
+    while t >= 0 {
+        buf[dst + t] = buf[src + t]
+        t -= 1
+    }
+}
+
+// `from` and `to` are indices into `buf` where the C program has pointers
+fun process(inout buf: [UInt8], tbl: [UInt8], from0: Int, to0: Int) {
+    var from = from0
+    var to = to0
+    while buf[from] != 10 {
+        from += 1
+    }
+    from += 1
+
+    let len = to - from
+    let off = 60 - (len % 61)
+
+    if off != 0 {
+        var m = from + 60 - off
+        while m < to {
+            memmoveUp(&buf, m + 1, m, off)
+            buf[m] = 10
+            m += 61
+        }
+    }
+
+    to -= 1
+    while from <= to {
+        let c = tbl[Int(buf[from])]
+        buf[from] = tbl[Int(buf[to])]
+        buf[to] = c
+        from += 1
+        to -= 1
+    }
+}
+
+fun main() {
+    var tbl = List.filled(128, UInt8(0))
+    let pairs = PAIRS.bytes()
+    var s = 0
+    while s < pairs.count {
+        let c = Char(Int(pairs[s]))
+        tbl[Int(c.uppercased())] = pairs[s + 1]
+        tbl[Int(c.lowercased())] = pairs[s + 1]
+        s += 2
+    }
+
+    // the read() loop into a growing buffer: the whole of stdin at once
+    var buf = fs.readBytes("/dev/stdin").unwrap()
+    let end = buf.count
+    buf.append(62)
+
+    var to = end - 1
+    loop {
+        var from = to
+        while buf[from] != 62 {
+            from -= 1
+        }
+
+        process(&buf, tbl, from, to)
+
+        to = from - 1
+        if to < 0 {
+            break
+        }
+    }
+
+    fs.writeBytes("/dev/stdout", buf[0:end]).unwrap()
+}
