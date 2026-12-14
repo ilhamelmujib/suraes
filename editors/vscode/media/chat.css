@@ -568,3 +568,149 @@ body.busy .icon-send {
 body.busy .icon-stop {
   display: block;
 }
+
+/* ---------- the agent's steps ---------- */
+
+details.step {
+  margin: 4px 0;
+  font-size: 0.92em;
+}
+
+details.step summary {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  cursor: pointer;
+  list-style: none;
+  color: var(--muted);
+}
+
+details.step summary::-webkit-details-marker {
+  display: none;
+}
+
+details.step summary::before {
+  content: '›';
+  width: 0.8em;
+  transition: transform 0.1s;
+}
+
+details.step[open] summary::before {
+  transform: rotate(90deg);
+}
+
+details.step.running summary::after {
+  content: '…';
+}
+
+.step-verb {
+  color: var(--vscode-foreground);
+  font-weight: 600;
+}
+
+details.step.failed .step-verb {
+  color: var(--vscode-errorForeground);
+}
+
+.step-target {
+  font-family: var(--vscode-editor-font-family);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-target.link {
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+}
+
+.step-result {
+  max-height: 220px;
+  overflow: auto;
+  margin: 4px 0 6px 0.8em;
+  padding: 6px 8px;
+  border-left: 2px solid var(--border);
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.95em;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.edit-card {
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.edit-card.accepted {
+  border-color: var(--vscode-testing-iconPassed, #3fb950);
+}
+
+.edit-card.rejected {
+  opacity: 0.6;
+}
+
+.edit-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.1));
+}
+
+.edit-path {
+  font-family: var(--vscode-editor-font-family);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-button {
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+
+.diff {
+  max-height: 260px;
+  overflow: auto;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  white-space: pre;
+}
+
+.diff .ctx {
+  color: var(--muted);
+}
+
+.diff .del {
+  background: var(--vscode-diffEditor-removedLineBackground, rgba(248, 81, 73, 0.15));
+}
+
+.diff .ins {
+  background: var(--vscode-diffEditor-insertedLineBackground, rgba(63, 185, 80, 0.15));
+}
+
+.edit-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  color: var(--muted);
+}
+
+.edit-reason {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--border));
+  border-radius: 3px;
+}

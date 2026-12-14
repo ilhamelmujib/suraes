@@ -89,8 +89,10 @@
         statusText.textContent = 'Reading the suraes reference (once for this model)…';
         break;
       case 'ready':
-        statusText.textContent = `${model} · ${device}`;
-        emptyText.textContent = 'Ask about suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.';
+        statusText.textContent = s.agent ? `Agent · ${model} · ${device}` : `${model} · ${device}`;
+        emptyText.textContent = s.agent
+          ? 'Ask for a change in this project. The agent reads and searches the files, proposes changes (each one waits for your Accept), and runs Gradle to check them.'
+          : 'Ask about suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.';
         break;
       case 'error':
         statusText.textContent = 'The model stopped';
@@ -251,6 +253,12 @@
       const n = el('div', 'notice error');
       n.textContent = error;
       c.el.append(n);
+    } else if (e && e.tokens === undefined) {
+      // the agent: the time of the whole request, and how full its context is
+      const parts = [`${e.seconds.toFixed(1)} s`];
+      if (e.used) parts.push(`${Math.round(e.used / 1000)}k tokens of context used`);
+      if (e.stopped) parts.push('stopped');
+      c.el.append(el('div', 'meta', parts.join(' · ')));
     } else if (e) {
       const rate = e.seconds > 0 ? Math.round(e.tokens / e.seconds) : 0;
       const parts = [`${e.tokens} tokens`, `${e.seconds.toFixed(1)} s`];
@@ -275,6 +283,15 @@
           schedule();
         }
         break;
+      case 'tool':
+        onTool(e);
+        break;
+      case 'result':
+        onResult(e);
+        break;
+      case 'edit':
+        onEdit(e);
+        break;
       case 'done':
         finish(e);
         break;
@@ -286,6 +303,158 @@
         if (e.reason === 'full') notice('The conversation filled the model\'s context: a new one started.');
         break;
     }
+  }
+
+  // ---------- the agent's steps ----------
+
+  /** What a tool call does, in a few words: the tool and its main argument. */
+  function describeCall(name, args) {
+    let a = {};
+    try {
+      a = JSON.parse(args);
+    } catch {
+      // (shown as the tool's name only)
+    }
+    switch (name) {
+      case 'listFiles':
+        return ['List files', [a.folder, a.contains && `“${a.contains}”`].filter(Boolean).join(' ') || 'the project'];
+      case 'readFile':
+        return ['Read', a.path + (a.fromLine > 1 ? `:${a.fromLine}` : '')];
+      case 'search':
+        return ['Search', `“${a.text}”` + (a.folder ? ` in ${a.folder}` : '')];
+      case 'editFile':
+        return ['Edit', a.path];
+      case 'writeFile':
+        return ['Write', a.path];
+      case 'gradle':
+        return ['Gradle', a.tasks];
+      default:
+        return [name, ''];
+    }
+  }
+
+  /** Ends the text written so far: what comes after a step goes below it. */
+  function breakText() {
+    if (!current) return;
+    if (current.frame) cancelAnimationFrame(current.frame);
+    renderCurrent();
+    if (current.waiting) {
+      current.waiting.remove();
+      current.waiting = null;
+    }
+    current.md = null;
+    current.text = '';
+  }
+
+  function onTool(e) {
+    if (!current) return;
+    breakText();
+    const [verb, what] = describeCall(e.name, e.args);
+    const step = el('details', 'step running');
+    const summary = el('summary');
+    summary.append(el('span', 'step-verb', verb));
+    const target = el('span', 'step-target');
+    target.textContent = what || '';
+    summary.append(target);
+    step.append(summary);
+    step.append(el('pre', 'step-result'));
+    step.dataset.tool = e.name;
+    current.el.append(step);
+    current.step = step;
+    if (e.name === 'readFile') {
+      try {
+        const p = JSON.parse(e.args).path;
+        target.classList.add('link');
+        target.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          vscode.postMessage({ type: 'openFile', path: p });
+        });
+      } catch {
+        // (no link)
+      }
+    }
+    scrollDown(false);
+  }
+
+  function onResult(e) {
+    const step = current && current.step;
+    if (!step) return;
+    step.classList.remove('running');
+    const text = e.text || '';
+    step.querySelector('.step-result').textContent = text;
+    const failed = /^(BUILD FAILED|cannot |`old` |the path must|the programmer rejected)/.test(text);
+    if (failed) step.classList.add('failed');
+    if (e.name === 'gradle') {
+      const verb = step.querySelector('.step-verb');
+      verb.textContent = text.startsWith('BUILD SUCCESSFUL') ? 'Gradle ✓' : 'Gradle ✗';
+    }
+    current.step = null;
+    // the answer goes on below
+    current.waiting = el('div', 'waiting');
+    current.el.append(current.waiting);
+    scrollDown(false);
+  }
+
+  /** Lines of a change as a small diff: the old ones, then the new ones. */
+  function diffLines(oldText, newText) {
+    const box = el('div', 'diff');
+    const add = (cls, line) => {
+      const d = el('div', cls);
+      d.textContent = line;
+      box.append(d);
+    };
+    const a = oldText ? oldText.split('\n') : [];
+    const b = newText.split('\n');
+    // lines the same at the start and the end are shown once
+    let s = 0;
+    while (s < a.length && s < b.length && a[s] === b[s]) s++;
+    let ea = a.length;
+    let eb = b.length;
+    while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) {
+      ea--;
+      eb--;
+    }
+    const ctx = (lines) => lines.slice(-2).forEach((l) => add('ctx', '  ' + l));
+    ctx(a.slice(0, s));
+    a.slice(s, ea).slice(0, 60).forEach((l) => add('del', '- ' + l));
+    b.slice(s, eb).slice(0, 80).forEach((l) => add('ins', '+ ' + l));
+    if (eb - s > 80 || ea - s > 60) add('ctx', '  …');
+    a.slice(ea, ea + 2).forEach((l) => add('ctx', '  ' + l));
+    return box;
+  }
+
+  function onEdit(e) {
+    if (!current) return;
+    const card = el('div', 'edit-card');
+    card.dataset.id = e.id;
+    const head = el('div', 'edit-head');
+    const title = el('span', 'edit-path');
+    title.textContent = (e.whole && !e.old ? 'New file ' : '') + e.path;
+    head.append(title);
+    const diffButton = el('button', 'link-button');
+    diffButton.type = 'button';
+    diffButton.textContent = 'Open diff';
+    diffButton.addEventListener('click', () => vscode.postMessage({ type: 'showDiff', id: e.id }));
+    head.append(diffButton);
+    card.append(head);
+    card.append(diffLines(e.old, e.new));
+    const actions = el('div', 'edit-actions');
+    const reason = el('input', 'edit-reason');
+    reason.placeholder = 'Why not? (optional, for Reject)';
+    actions.append(button('Accept', () => vscode.postMessage({ type: 'approve', id: e.id })));
+    actions.append(button('Reject', () => vscode.postMessage({ type: 'reject', id: e.id, reason: reason.value.trim() }), true));
+    actions.append(reason);
+    card.append(actions);
+    current.el.append(card);
+    scrollDown(true);
+  }
+
+  function onEditState(m) {
+    const card = messages.querySelector(`.edit-card[data-id="${m.id}"]`);
+    if (!card) return;
+    card.classList.add(m.state);
+    const actions = card.querySelector('.edit-actions');
+    actions.textContent = m.state === 'accepted' ? 'Accepted: written to the file.' : 'Rejected.';
   }
 
   // ---------- the input ----------
@@ -355,6 +524,9 @@
         if (m.reason === 'restart') notice('The model restarted with the new settings: a new conversation.');
         showEmpty();
         input.focus();
+        break;
+      case 'editState':
+        onEditState(m);
         break;
       case 'focus':
         input.focus();

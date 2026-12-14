@@ -203,6 +203,23 @@
           "type": "string",
           "default": "",
           "markdownDescription": "Instructions for the model in every conversation, such as \"Answer in Indonesian.\""
+        },
+        "suraes.chat.agent": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When a folder is open, the model works as an agent on it (`suraes agent`): it reads and searches the files, proposes changes (each one waits for your **Accept**), and runs Gradle tasks to check them. Off: a plain chat."
+        },
+        "suraes.chat.agentShowDiff": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Open VS Code's diff of each change the agent proposes, next to the chat."
+        },
+        "suraes.chat.agentContextLength": {
+          "type": "number",
+          "default": 16384,
+          "minimum": 4096,
+          "maximum": 40960,
+          "markdownDescription": "The most tokens of an agent's conversation: the files it reads take room. More takes more memory (about 150 MB for 1024 tokens with Qwen3-8B)."
         }
       }
     },

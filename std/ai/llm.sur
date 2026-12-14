@@ -168,7 +168,60 @@ public struct Attention[D: dim] {
     /// (`[T, heads * headSize]`) with `gated`.
     fun queries[T: dim](x: Float[T, D], start: Int, lora: LoraLayer?) -> (Float[?, ?, ?], Float[?, ?, ?], Float[?, ?, ?], Float[?, ?]?) {
         let t = x.shape[0]
-        let size = wq.shape[0] / heads / (if gated { 2 } else { 1 })
+        let size = headSize()
+        let (q, k, v, gate) = projections(x, lora)
+        let q3 = nn.rope(q.reshape(t, heads, size), start=start, theta=theta, halves=halves, dims=ropeDims)
+        let k3 = nn.rope(k.reshape(t, kvHeads, size), start=start, theta=theta, halves=halves, dims=ropeDims)
+        (q3, k3, v.reshape(t, kvHeads, size), gate)
+    }
+
+    /// The number of values of each head.
+    fun headSize() -> Int = wq.shape[0] / heads / (if gated { 2 } else { 1 })
+
+    /// The attention output for `counts[r]` tokens of each of B sequences: the rows of
+    /// `x` hold the tokens of sequence 0, then those of sequence 1, and so on; those of
+    /// sequence `r` are at positions `positions[r]..<positions[r] + counts[r]` of its own
+    /// caches `keys[r]` and `values[r]`, where their keys and values are written. The
+    /// projections of all the rows run as one batch, which reads the weights once; the
+    /// attention runs for each sequence over its own cache.
+    fun batchStep(x: Float[?, D], positions: [Int], counts: [Int], inout keys: [Float[?, ?, ?]], inout values: [Float[?, ?, ?]],
+        lora: LoraLayer?) -> Float[?, D] {
+        let b = positions.count
+        let n = x.shape[0]
+        let size = headSize()
+        let (q, k, v, gate) = projections(x, lora)
+        let same = n == b && positions.all { it == positions[0] }
+        // at the same position, the rows turn as the heads of one token
+        let q3 = if same {
+            nn.rope(q.reshape(1, b * heads, size), start=positions[0], theta=theta, halves=halves, dims=ropeDims).reshape(b, heads, size)
+        } else { q.reshape(n, heads, size) }
+        let k3 = if same {
+            nn.rope(k.reshape(1, b * kvHeads, size), start=positions[0], theta=theta, halves=halves, dims=ropeDims).reshape(b, kvHeads, size)
+        } else { k.reshape(n, kvHeads, size) }
+        let v3 = v.reshape(n, kvHeads, size)
+        // the outputs, written sequence by sequence on the GPU (`concat`, or a tensor from
+        // the CPU, would wait for the GPU), in half precision as the attention gives them
+        var o = nn.half(q3 * 0.0)
+        var off = 0
+        for r in 0..<b {
+            let p = positions[r]
+            let c = counts[r]
+            let qr = if same { q3[r:r + 1] } else { nn.rope(q3[off:off + c], start=p, theta=theta, halves=halves, dims=ropeDims) }
+            let kr = if same { k3[r:r + 1] } else { nn.rope(k3[off:off + c], start=p, theta=theta, halves=halves, dims=ropeDims) }
+            keys[r][p:p + c] = kr
+            values[r][p:p + c] = v3[off:off + c]
+            o[off:off + c] = nn.attention(qr, keys[r], values[r], start=p)
+            off += c
+        }
+        output(o, gate, lora)
+    }
+
+    /// The projections of the rows `x` before the rotary positions: the queries
+    /// (`[T, heads * headSize]`), keys and values (`[T, kvHeads * headSize]`), and the
+    /// gates with `gated`.
+    fun projections[T: dim](x: Float[T, D], lora: LoraLayer?) -> (Float[?, ?], Float[?, ?], Float[?, ?], Float[?, ?]?) {
+        let t = x.shape[0]
+        let size = headSize()
         let qkv = nn.linears(x, [wq, wk, wv])
         var q = qkv[0]
         var gate: Float[?, ?]? = nil
@@ -200,9 +253,7 @@ public struct Attention[D: dim] {
         if let some(w) = kNorm {
             k = nn.rmsNorm(k.reshape(t * kvHeads, size), w, eps=eps)
         }
-        let q3 = nn.rope(q.reshape(t, heads, size), start=start, theta=theta, halves=halves, dims=ropeDims)
-        let k3 = nn.rope(k.reshape(t, kvHeads, size), start=start, theta=theta, halves=halves, dims=ropeDims)
-        (q3, k3, v.reshape(t, kvHeads, size), gate)
+        (q, k, v, gate)
     }
 
     /// The output projection of the attention `o` (`[T, heads, headSize]`), gated by the
@@ -320,6 +371,14 @@ public struct Block[D: dim] {
         h + feedForward.call(ffnNorm.call(h), lora=lora)
     }
 
+    /// Returns the block's output for some tokens of each of B sequences (see
+    /// [Attention.batchStep]); blocks with attention only.
+    fun batchStep(x: Float[?, D], positions: [Int], counts: [Int], inout keys: [Float[?, ?, ?]], inout values: [Float[?, ?, ?]],
+        lora: LoraLayer?) -> Float[?, D] {
+        let h = x + attentionOf().batchStep(attnNorm.call(x), positions, counts, &keys, &values, lora)
+        h + feedForward.call(ffnNorm.call(h), lora=lora)
+    }
+
     /// Returns the block's output for the rows `x`, a whole sequence from position 0,
     /// without a cache (see [Attention.sequence]; a [DeltaNet] starts from zero states and
     /// is not differentiated).
@@ -383,6 +442,69 @@ public struct Sampler {
     /// Returns the next token for `logits`, given the tokens so far (`history`, for the
     /// repetition penalty).
     public mutating fun sample(logits: Float[?], history: [Int]) -> Int {
+        let xs = penalized(logits, history)
+        if temperature <= 0.0 {
+            return argmax(xs)
+        }
+        let (ids, ps) = candidates(xs)
+        var total = 0.0
+        for p in ps {
+            total += p
+        }
+        var r = random() * total
+        for i in 0..<ids.count {
+            r -= ps[i]
+            if r < 0.0 {
+                return ids[i]
+            }
+        }
+        ids[ids.count - 1]
+    }
+
+    /// Returns the next token like [Sampler.sample], given a guess of it (`draft`, or -1
+    /// for none): the guess is taken with the probability that `sample` gives it, and
+    /// otherwise one of the other tokens, by their probabilities. The token has the
+    /// distribution of `sample` either way, so a caller can check guessed tokens (see
+    /// [Llm.generateBatch]) without changing what the model writes. With a temperature
+    /// of 0 it is the most likely token, as with `sample`.
+    public mutating fun sampleDraft(logits: Float[?], history: [Int], draft: Int) -> Int {
+        if draft < 0 {
+            return sample(logits, history)
+        }
+        let xs = penalized(logits, history)
+        if temperature <= 0.0 {
+            return argmax(xs)
+        }
+        let (ids, ps) = candidates(xs)
+        var total = 0.0
+        var pd = 0.0
+        for i in 0..<ids.count {
+            total += ps[i]
+            if ids[i] == draft {
+                pd = ps[i]
+            }
+        }
+        if pd > 0.0 && random() * total < pd {
+            return draft
+        }
+        // one of the others, by their probabilities
+        var r = random() * (total - pd)
+        var last = -1
+        for i in 0..<ids.count {
+            if ids[i] == draft {
+                continue
+            }
+            last = ids[i]
+            r -= ps[i]
+            if r < 0.0 {
+                return ids[i]
+            }
+        }
+        if last < 0 { draft } else { last }
+    }
+
+    /// The logits as a list, with the repetition penalty applied.
+    fun penalized(logits: Float[?], history: [Int]) -> [Double] {
         var xs = logits.toList()
         if repetitionPenalty != 1.0 {
             let from = if history.count > repeatWindow { history.count - repeatWindow } else { 0 }
@@ -395,10 +517,12 @@ public struct Sampler {
                 }
             }
         }
-        if temperature <= 0.0 {
-            return argmax(xs)
-        }
-        // the candidates, most likely first
+        xs
+    }
+
+    /// The tokens that can be sampled from `xs` (most likely first, by `topK` and
+    /// `topP`) and their weights (not normalized).
+    fun candidates(xs: [Double]) -> ([Int], [Double]) {
         let k = if topK > 0 && topK < xs.count { topK } else { xs.count }
         let ids = best(xs, k)
         var ps: [Double] = []
@@ -421,18 +545,7 @@ public struct Sampler {
                 }
             }
         }
-        var total = 0.0
-        for i in 0..<keep {
-            total += ps[i]
-        }
-        var r = random() * total
-        for i in 0..<keep {
-            r -= ps[i]
-            if r < 0.0 {
-                return ids[i]
-            }
-        }
-        ids[keep - 1]
+        (ids[:keep], ps[:keep])
     }
 
     /// Returns the next token like [Sampler.sample], among the tokens `allowed` accepts
@@ -538,6 +651,38 @@ fun argmax(xs: [Double]) -> Int {
         }
     }
     b
+}
+
+/// Up to `k` tokens that followed the last `n` tokens of `seq` where those appeared
+/// before: in the first of `corpus` that has them, at their latest place there (a guess
+/// of what comes next, for [Llm.generateBatch]).
+fun lookup(seq: [Int], corpus: [[Int]], n: Int, k: Int) -> [Int] {
+    if seq.count < n {
+        return []
+    }
+    let at = seq.count - n
+    for c in corpus {
+        // the last place with at least one token after the match
+        var i = c.count - n - 1
+        while i >= 0 {
+            if c[i] == seq[at] {
+                var same = true
+                for t in 1..<n {
+                    if c[i + t] != seq[at + t] {
+                        same = false
+                        break
+                    }
+                }
+                if same {
+                    let from = i + n
+                    let to = if from + k < c.count { from + k } else { c.count }
+                    return c[from:to]
+                }
+            }
+            i -= 1
+        }
+    }
+    []
 }
 
 /// The indices of the `k` largest values, largest first (earlier indices first on ties).
@@ -947,6 +1092,240 @@ public struct Llm {
         var s = sampler
         let (out, _) = run(reuse(promptIds(prompt)), maxTokens, &s, stops, onPiece)
         tokenizer.decode(out)
+    }
+
+    /// Continues each of `prompts`, as [Llm.generate] does, with `samplers[i]` for
+    /// `prompts[i]`, and returns the texts in the same order.
+    ///
+    /// The sequences run together: each step computes the next tokens of every sequence
+    /// still going, and the projections and feed-forward blocks of those tokens run as
+    /// one batch, which reads the weights once, so B answers take much less than B times
+    /// the time of one. At most `rows` sequences run at a time (0: all of them); when one
+    /// ends, the next prompt takes its place.
+    ///
+    /// Each step also checks guesses of the next tokens (up to `lookahead` for each
+    /// sequence), found where the last tokens written appeared before: in the answer so
+    /// far, in the answers to the same prompt given several times (several samples of
+    /// one question), in `drafts[i]` (earlier answers to `prompts[i]`, such as those of a
+    /// model before its last fine-tuning), and in the prompt. Checking a guess costs
+    /// about as much as one token of a batch, and every guess the model would have
+    /// written saves a step; [Sampler.sampleDraft] keeps the tokens as random as
+    /// [Sampler.sample] makes them, so the answers are the ones the model writes without
+    /// guesses (with a temperature of 0, the same tokens, up to rounding). The first
+    /// answer to each prompt runs before the second answer to any, so that the others
+    /// find it. `lookahead = 0` turns the guesses off.
+    ///
+    /// Each sequence has its own cache, a copy of the model's (`contextLength` tokens
+    /// each): B sequences at a time take B times its memory. The same prompt given
+    /// several times is computed once. The model's cache is left with the last prompt.
+    ///
+    /// A model with [DeltaNet] blocks (Qwen 3.5) generates the answers one after the other.
+    ///
+    /// @panics if `samplers` does not have one sampler for each prompt.
+    public mutating fun generateBatch(prompts: [String], maxTokens: Int = 256, samplers: [Sampler],
+        drafts: [[String]] = [], rows: Int = 0, lookahead: Int = 8) -> [String] {
+        if samplers.count != prompts.count {
+            panic("Llm.generateBatch: {prompts.count} prompts and {samplers.count} samplers")
+        }
+        if recurrent {
+            var texts: [String] = []
+            for (i, p) in prompts.enumerate() {
+                texts.append(generate(p, maxTokens=maxTokens, sampler=samplers[i]) { _ -> })
+            }
+            return texts
+        }
+        let n = prompts.count
+        // the prompts given several times: the answers of one group are guesses for each other
+        var groupOf: [Int] = []
+        var members: [[Int]] = []
+        var firstOf: [String: Int] = [:]
+        for (i, p) in prompts.enumerate() {
+            if let some(g) = firstOf.get(p) {
+                groupOf.append(g)
+                members[g].append(i)
+            } else {
+                firstOf[p] = members.count
+                groupOf.append(members.count)
+                members.append([i])
+            }
+        }
+        // the first answer of each group, then the second of each, and so on
+        var order: [Int] = []
+        var depth = 0
+        while order.count < n {
+            for m in members {
+                if depth < m.count {
+                    order.append(m[depth])
+                }
+            }
+            depth += 1
+        }
+        var guesses: [[[Int]]] = []
+        for i in 0..<n {
+            guesses.append(if lookahead > 0 && i < drafts.count { drafts[i].map { tokenizer.encode(it) } } else { [] })
+        }
+        var promptTokens: [[Int]] = []
+        var ss = samplers
+        var outs: [[Int]] = []
+        for _ in 0..<n {
+            outs.append([])
+            promptTokens.append([])
+        }
+        // the sequences going: their numbers, next tokens, positions, histories, and caches
+        // (`ks[layer][k]`)
+        var going: [Int] = []
+        var bs: [Sampler] = []
+        var next: [Int] = []
+        var positions: [Int] = []
+        var histories: [[Int]] = []
+        var ks: [[Float[?, ?, ?]]] = []
+        var vs: [[Float[?, ?, ?]]] = []
+        for _ in 0..<blocks.count {
+            ks.append([])
+            vs.append([])
+        }
+        var queued = 0
+        while (queued < n || !going.isEmpty) && !stopped() {
+            // new sequences take the free places
+            while queued < n && (rows <= 0 || going.count < rows) && !stopped() {
+                let i = order[queued]
+                queued += 1
+                let ids = promptIds(prompts[i])
+                promptTokens[i] = ids
+                if ids.count >= contextLength {
+                    continue
+                }
+                // (a copy: a mutating call on a list element would keep a block)
+                var s = ss[i]
+                let id = s.sample(forward(reuse(ids)), history)
+                ss[i] = s
+                if stops.contains(id) {
+                    continue
+                }
+                outs[i].append(id)
+                if maxTokens <= 1 || position + 1 > contextLength {
+                    continue
+                }
+                going.append(i)
+                bs.append(ss[i])
+                next.append(id)
+                positions.append(position)
+                histories.append(history + [id])
+                // shared with the model's cache until one of them is written
+                var nk: [[Float[?, ?, ?]]] = []
+                var nv: [[Float[?, ?, ?]]] = []
+                for l in 0..<blocks.count {
+                    nk.append(ks[l] + [keys[l]])
+                    nv.append(vs[l] + [values[l]])
+                }
+                ks = nk
+                vs = nv
+            }
+            if going.isEmpty {
+                continue
+            }
+            // each sequence's next token and the guesses after it
+            var tokens: [Int] = []
+            var counts: [Int] = []
+            var ds: [[Int]] = []
+            for k in 0..<going.count {
+                let i = going[k]
+                var room = maxTokens - outs[i].count - 1
+                if contextLength - positions[k] - 1 < room {
+                    room = contextLength - positions[k] - 1
+                }
+                let limit = if lookahead < room { lookahead } else { room }
+                var d: [Int] = []
+                if limit > 0 {
+                    var corpus: [[Int]] = [outs[i]]
+                    for j in members[groupOf[i]] {
+                        if j != i {
+                            corpus.append(outs[j])
+                        }
+                    }
+                    corpus.addAll(guesses[i])
+                    corpus.append(promptTokens[i])
+                    d = lookup(histories[k], corpus, 3, limit)
+                    if d.isEmpty {
+                        d = lookup(histories[k], corpus, 2, limit)
+                    }
+                }
+                tokens.append(next[k])
+                tokens.addAll(d)
+                counts.append(1 + d.count)
+                ds.append(d)
+            }
+            var x = embedding.call(tokens)
+            for l in 0..<blocks.count {
+                readAhead(l + 1)
+                x = when adapter {
+                    some(a) -> blocks[l].batchStep(x, positions, counts, &ks[l], &vs[l], some(a.layers[l]))
+                    nil -> blocks[l].batchStep(x, positions, counts, &ks[l], &vs[l], nil)
+                }
+            }
+            // (one wait for the GPU for all the rows)
+            let logits = nn.linear(norm.call(x), output).to(cpu)
+            var kept: [Int] = []
+            var off = 0
+            for k in 0..<going.count {
+                let i = going[k]
+                let d = ds[k]
+                var s = bs[k]
+                var ended = false
+                // the guesses the sampler takes, then one token of its own
+                var j = 0
+                while true {
+                    let guess = if j < d.count { d[j] } else { -1 }
+                    let id = s.sampleDraft(logits[off + j], histories[k], guess)
+                    if stops.contains(id) {
+                        ended = true
+                        break
+                    }
+                    outs[i].append(id)
+                    histories[k].append(id)
+                    next[k] = id
+                    if outs[i].count >= maxTokens {
+                        ended = true
+                        break
+                    }
+                    if id != guess {
+                        break
+                    }
+                    j += 1
+                }
+                bs[k] = s
+                positions[k] += j + 1
+                off += counts[k]
+                if !ended && positions[k] + 1 <= contextLength {
+                    kept.append(k)
+                }
+            }
+            if kept.count < going.count {
+                // the sequences that ended leave the batch, and their caches go
+                going = kept.map { going[it] }
+                bs = kept.map { bs[it] }
+                next = kept.map { next[it] }
+                positions = kept.map { positions[it] }
+                histories = kept.map { histories[it] }
+                // (new lists of caches: assigning `ks[l]`, after it was passed `inout`, kept
+                // the old list)
+                var nk: [[Float[?, ?, ?]]] = []
+                var nv: [[Float[?, ?, ?]]] = []
+                for l in 0..<blocks.count {
+                    var k2: [Float[?, ?, ?]] = []
+                    var v2: [Float[?, ?, ?]] = []
+                    for k in kept {
+                        k2.append(ks[l][k])
+                        v2.append(vs[l][k])
+                    }
+                    nk.append(k2)
+                    nv.append(v2)
+                }
+                ks = nk
+                vs = nv
+            }
+        }
+        outs.map { tokenizer.decode(it) }
     }
 
     /// Keeps the part of the cache that the tokens `ids` start with, and returns the
@@ -1478,6 +1857,10 @@ public struct Chat {
     public messages: [Message] = []
     /// The most tool calls before an answer.
     public maxCalls: Int = 8
+    /// Whether each answer starts with a tool call (with tools): for agents whose small
+    /// models otherwise answer from guesses instead of looking. After the first call the
+    /// model chooses freely.
+    public firstCall: Bool = false
     /// Whether a model that thinks before it answers (Qwen 3, Qwen 3.5) does: when false,
     /// each answer starts after an empty `<think>` block, as their templates write it
     /// without thinking. Other models are not changed.
@@ -1513,21 +1896,26 @@ public struct Chat {
             ends.insert(c)
         }
         var calls = 0
+        var forced = firstCall && call != nil
         while true {
-            let (out, end) = model.run(next, maxTokens, &sampler, ends, onPiece)
-            next = []
-            if let some(l) = out.last() {
-                next.append(l)
-            }
             let c = call ?? -1
-            if end != some(c) || calls >= maxCalls {
-                let answer = model.tokenizer.decode(out)
-                messages.append(Message(role="assistant", content=answer))
-                pending = next
-                return ok(answer)
+            if !forced {
+                let (out, end) = model.run(next, maxTokens, &sampler, ends, onPiece)
+                next = []
+                if let some(l) = out.last() {
+                    next.append(l)
+                }
+                if end != some(c) || calls >= maxCalls {
+                    let answer = model.tokenizer.decode(out)
+                    messages.append(Message(role="assistant", content=answer))
+                    pending = next
+                    return ok(answer)
+                }
             }
-            // a tool call: `<tool_call>\n{json}\n</tool_call>`
+            forced = false
             calls += 1
+            // a tool call: `<tool_call>\n{json}\n</tool_call>`, written by the model or, with
+            // `firstCall`, started for it
             next.append(c)
             next.addAll(model.tokenizer.encode("\n"))
             let guide = JsonGuide.of(callSchema())?

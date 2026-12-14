@@ -1,6 +1,7 @@
-// The process behind the chat panel: `suraes chat --json`, which speaks JSON lines.
-// Requests go to its stdin ({"type": "send" | "stop" | "reset"}); each line of its
-// stdout is an event (ready, loading, thinking, piece, done, reset, error). No VS Code
+// The process behind the chat panel: `suraes chat --json` or `suraes agent`, which speak
+// JSON lines. Requests go to its stdin ({"type": "send" | "stop" | "reset"}, and for the
+// agent "approve" | "reject"); each line of its stdout is an event (ready, loading,
+// thinking, piece, done, reset, error; the agent's tool, result, and edit). No VS Code
 // API here, so that the tests can run it with plain Node.
 
 'use strict';
@@ -13,12 +14,14 @@ class ChatProcess extends EventEmitter {
    * @param {string} command the `suraes` command
    * @param {string[]} args the arguments after `chat --json`
    * @param {NodeJS.ProcessEnv} [env]
+   * @param {string[]} [head] the command's first arguments: `chat --json` (default) or `agent`
    */
-  constructor(command, args, env) {
+  constructor(command, args, env, head) {
     super();
     this.command = command;
     this.args = args;
     this.env = env || process.env;
+    this.head = head || ['chat', '--json'];
     /** @type {import('child_process').ChildProcess | undefined} */
     this.child = undefined;
     this.ready = false;
@@ -35,7 +38,7 @@ class ChatProcess extends EventEmitter {
     this.stderr = '';
     let child;
     try {
-      child = spawn(this.command, ['chat', '--json', ...this.args], { env: this.env, stdio: ['pipe', 'pipe', 'pipe'] });
+      child = spawn(this.command, [...this.head, ...this.args], { env: this.env, stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (err) {
       this.emit('event', { type: 'error', message: `cannot start ${this.command}: ${err.message}` });
       return;
@@ -102,6 +105,16 @@ class ChatProcess extends EventEmitter {
   /** Ends the answer being written after its current token. */
   stop() {
     return this.write({ type: 'stop' });
+  }
+
+  /** Lets the agent write the change `id` it asked for. */
+  approve(id) {
+    return this.write({ type: 'approve', id });
+  }
+
+  /** Refuses the change `id`; the agent reads the reason. */
+  reject(id, reason) {
+    return this.write({ type: 'reject', id, reason: reason || '' });
   }
 
   /** Starts a new conversation (the model keeps its cache of the system message). */

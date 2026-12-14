@@ -111,6 +111,16 @@ function whereModelsAre() {
   return 'No models (GGUF files) in ~/models or in a "models" folder of a connected disk';
 }
 
+/** The folder the agent works on: the first folder of the workspace, when the agent is on. */
+function agentRoot() {
+  if (!config().get('chat.agent')) return undefined;
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  return folder && folder.uri.scheme === 'file' ? folder.uri.fsPath : undefined;
+}
+
+/** The scheme of the documents that show a change the agent proposes. */
+const PROPOSED = 'suraes-proposed';
+
 function gigabytes(n) {
   return n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`;
 }
@@ -214,12 +224,24 @@ class ChatViewProvider {
       this.setStatus({ state: 'nomodel', message: `The model file was not found: ${model}` });
       return;
     }
-    const args = ['--model', model, '--context', String(config().get('chat.contextLength') || 8192)];
-    if (config().get('chat.languageReference')) args.push('--reference');
-    if (config().get('chat.think')) args.push('--think');
-    const system = config().get('chat.systemMessage');
-    if (system) args.push('--system', system);
-    const proc = new ChatProcess(suraesPath(), args);
+    // an agent on the open folder, or a plain chat
+    const root = agentRoot();
+    let proc;
+    if (root) {
+      const args = ['--root', root, '--model', model, '--context', String(config().get('chat.agentContextLength') || 16384)];
+      if (config().get('chat.think')) args.push('--think');
+      proc = new ChatProcess(suraesPath(), args, undefined, ['agent']);
+    } else {
+      const args = ['--model', model, '--context', String(config().get('chat.contextLength') || 8192)];
+      if (config().get('chat.languageReference')) args.push('--reference');
+      if (config().get('chat.think')) args.push('--think');
+      const system = config().get('chat.systemMessage');
+      if (system) args.push('--system', system);
+      proc = new ChatProcess(suraesPath(), args);
+    }
+    this.agent = Boolean(root);
+    /** The changes the agent asked for, by id: { path, old, new, whole }. */
+    this.edits = new Map();
     this.proc = proc;
     const name = nameOf(model);
     this.setStatus({ state: 'loading', model: name });
@@ -228,7 +250,10 @@ class ChatViewProvider {
       if (e.type === 'loading' && e.stage === 'reference') {
         this.setStatus({ state: 'reading', model: name });
       } else if (e.type === 'ready') {
-        this.setStatus({ state: 'ready', model: name, device: e.device });
+        this.setStatus({ state: 'ready', model: name, device: e.device, agent: this.agent });
+      } else if (e.type === 'edit') {
+        this.edits.set(e.id, { path: e.path, old: e.old, new: e.new, whole: Boolean(e.whole) });
+        if (config().get('chat.agentShowDiff')) this.showDiff(e.id);
       } else if (e.type === 'error' && !proc.ready) {
         this.setStatus({ state: 'error', model: name, message: e.message });
       }
@@ -323,6 +348,20 @@ class ChatViewProvider {
       case 'stop':
         this.proc?.stop();
         break;
+      case 'approve':
+        if (this.proc?.approve(m.id)) this.post({ type: 'editState', id: m.id, state: 'accepted' });
+        this.closeDiff(m.id);
+        break;
+      case 'reject':
+        if (this.proc?.reject(m.id, m.reason)) this.post({ type: 'editState', id: m.id, state: 'rejected' });
+        this.closeDiff(m.id);
+        break;
+      case 'showDiff':
+        await this.showDiff(m.id);
+        break;
+      case 'openFile':
+        await this.openFile(m.path, m.line);
+        break;
       case 'new':
         this.newConversation();
         break;
@@ -361,6 +400,71 @@ class ChatViewProvider {
     this.proc?.stop();
     this.proc?.reset();
     this.post({ type: 'cleared', reason: 'new' });
+  }
+
+  /** The file of the agent's project at `rel`. */
+  projectUri(rel) {
+    const root = vscode.workspace.workspaceFolders?.[0];
+    return root ? vscode.Uri.joinPath(root.uri, rel) : undefined;
+  }
+
+  /** The text of a file as the agent's change `id` would make it. */
+  proposed(uri) {
+    const id = Number(new URLSearchParams(uri.query).get('id'));
+    const e = this.edits?.get(id);
+    if (!e) return '';
+    if (e.whole) return e.new;
+    const file = this.projectUri(e.path);
+    let text = '';
+    try {
+      text = fs.readFileSync(file.fsPath, 'utf8');
+    } catch {
+      return e.new;
+    }
+    const at = text.indexOf(e.old);
+    return at < 0 ? text : text.slice(0, at) + e.new + text.slice(at + e.old.length);
+  }
+
+  /** Opens VS Code's diff of the change `id`: the file now, and as it would be. */
+  async showDiff(id) {
+    const e = this.edits?.get(id);
+    const file = e && this.projectUri(e.path);
+    if (!file) return;
+    const right = vscode.Uri.from({ scheme: PROPOSED, path: '/' + e.path, query: `id=${id}` });
+    const left = fs.existsSync(file.fsPath) ? file : vscode.Uri.from({ scheme: PROPOSED, path: '/empty/' + e.path, query: 'id=-1' });
+    await vscode.commands.executeCommand('vscode.diff', left, right, `${path.basename(e.path)} (proposed change)`, {
+      preview: true,
+      viewColumn: vscode.ViewColumn.One,
+    });
+  }
+
+  /** Closes the diff of change `id`, if it is open. */
+  closeDiff(id) {
+    for (const group of vscode.window.tabGroups.all) {
+      for (const tab of group.tabs) {
+        const input = tab.input;
+        if (input instanceof vscode.TabInputTextDiff && input.modified.scheme === PROPOSED && input.modified.query === `id=${id}`) {
+          vscode.window.tabGroups.close(tab);
+        }
+      }
+    }
+  }
+
+  /** Opens a file of the project, at a line (1-based) if given. */
+  async openFile(rel, line) {
+    const file = this.projectUri(rel);
+    if (!file) return;
+    try {
+      const doc = await vscode.workspace.openTextDocument(file);
+      const shown = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: true });
+      if (line) {
+        const pos = new vscode.Position(Math.max(0, line - 1), 0);
+        shown.selection = new vscode.Selection(pos, pos);
+        shown.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
+      }
+    } catch {
+      vscode.window.showWarningMessage(`Cannot open ${rel}`);
+    }
   }
 
   /** Replaces the selection of the last editor with `code`. */
@@ -464,6 +568,7 @@ class ChatViewProvider {
 function activateChat(context) {
   const provider = new ChatViewProvider(context);
   context.subscriptions.push(
+    vscode.workspace.registerTextDocumentContentProvider(PROPOSED, { provideTextDocumentContent: (uri) => provider.proposed(uri) }),
     vscode.window.registerWebviewViewProvider('suraes.chat', provider, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand('suraes.chat.open', () => vscode.commands.executeCommand('suraes.chat.focus')),
     vscode.commands.registerCommand('suraes.chat.new', () => provider.newConversation()),
@@ -472,10 +577,14 @@ function activateChat(context) {
     vscode.commands.registerCommand('suraes.chat.settings', () =>
       vscode.commands.executeCommand('workbench.action.openSettings', 'suraes.chat'),
     ),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      if (provider.view) provider.restart();
+      else provider.stop();
+    }),
     vscode.window.onDidChangeActiveTextEditor((e) => provider.onEditor(e)),
     vscode.window.onDidChangeTextEditorSelection((e) => provider.onEditor(e.textEditor)),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      const used = ['model', 'languageReference', 'think', 'contextLength', 'systemMessage'];
+      const used = ['model', 'languageReference', 'think', 'contextLength', 'systemMessage', 'agent', 'agentContextLength'];
       if (used.some((k) => e.affectsConfiguration(`suraes.chat.${k}`)) || e.affectsConfiguration('suraes.path')) {
         if (provider.view) provider.restart();
         else provider.stop();

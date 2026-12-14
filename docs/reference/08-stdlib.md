@@ -13,6 +13,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedBy enumerate zip take skip chunked windowed any all count first last join`, on lists also `distinct flatMap` and, for a list of lists, `flatten`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
 | `std.math` | `sqrt exp log sin cos`; constants `PI E INF NAN`. `abs min max clamp` are methods of the numbers: `x.abs()`, `a.min(b)`, `x.clamp(lo, hi)` |
 | `std.random` | `Rng(seed=…)` (xorshift64*; without a seed, from the clock) with `next nextInt uniform normal choice shuffle` (see [below](#stdrandom)) |
+| `std.stats` | `compare(a, b)`: paired scores → mean difference, 95% interval, `verdict` (better, worse, same); `mean(xs)` (see [below](#stdstats)) |
 | `std.fs` | `readText readBytes writeText writeBytes exists remove listDir mkdir` |
 | `std.io` | `readLine() -> String?`, `read(n) -> String?` (standard input), `write(s)`, `flush()` (standard output) |
 | `std.json` | `encode`, `decode[T]`, dynamic `Value`, `@derive(Json)` |
@@ -106,6 +107,33 @@ fun main() {
 
 - `nextInt(lo, hi)` panics if `hi <= lo`.
 - The numbers are not secure: do not use them for keys, tokens, or passwords.
+
+## `std.stats`
+
+Tells a real difference from noise. `compare(a, b)` takes paired scores (`a[i]` and `b[i]`
+are the same task, test case, or file, scored twice: for example by a new and an old model)
+and gives their mean difference, a 95% interval for it (paired bootstrap, with a fixed seed,
+so the same scores always give the same answer), and a verdict:
+
+```suraes
+import std.stats
+
+fun main() {
+    // the share of samples that passed, task by task
+    let new = [1.0, 0.6, 0.0, 0.8, 1.0]
+    let old = [0.8, 0.6, 0.0, 0.4, 1.0]
+    let c = stats.compare(new, old)
+    print(c.verdict)                  // better, worse, or same
+    print(c.mean, c.low, c.high)      // the mean difference and its interval
+    print(c.wins, c.losses)           // the pairs where new is higher, and lower
+    print(stats.mean(new))
+}
+```
+
+- `better` means the whole interval is above zero, `worse` below; otherwise `same`: the
+  difference is within the noise. On 50 tasks, a few tasks more or less is usually `same`.
+- `compare(a, b, level=0.95, resamples=10000, seed=1)`; it panics when `a` and `b` differ in
+  length, or `level` is not between 0 and 1.
 
 ## `std.json`
 
