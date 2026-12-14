@@ -19,22 +19,11 @@ fun seqLines() -> [String] {
     lines
 }
 
-// `seq[i : i + bases]`: slicing a String walks the whole string (see README.md), so the
-// slice is taken from its characters, listed once
-fun substring(chars: [Char], lo: Int, hi: Int) -> String {
-    var s = ""
-    for j in lo..<hi {
-        s += chars[j].toString()
-    }
-    s
-}
-
 fun baseCounts(bases: Int, seq: String) -> [String: Int] {
     var counts: [String: Int] = [:]
     let size = seq.count + 1 - bases
-    let chars = seq.chars()
     for i in 0..<size {
-        let nucleo = substring(chars, i, i + bases)
+        let nucleo = seq[i:i + bases]
         if let v = counts.get(nucleo) {
             counts[nucleo] = v + 1
         } else {

@@ -13,14 +13,8 @@
 
 ## Where the port differs
 
-- **Substrings (workaround).** Go's `seq[i : i + bases]` is an O(1) view. In suraes,
-  `seq[i:i + bases]` on a `String` decodes the whole string into a table of character
-  offsets (8 bytes per character) on every call, so the loop is quadratic: on the
-  `fasta 2500000` output the line-by-line port ran for over 2 minutes without finishing
-  one of its seven passes (the 1000 input works). Repro:
-  `build/dev/others/repros/str-slice-quadratic.sur`. The port lists the characters of
-  `seq` once per `baseCounts` call (`seq.chars()`) and builds each key from them, one
-  character at a time (`substring`). This allocates a string per character and per key.
+- **Substrings.** Go's `seq[i : i + bases]` is an O(1) view; suraes's `seq[i:i + bases]`
+  is a new string (constant time on an ASCII string, plus one allocation per key).
 - `bufio.Scanner` lines: `io.readLine()`.
 - `v, ok := counts[nucleo]` is `if let v = counts.get(nucleo)`; `counts[code]` of a
   missing key (0 in Go) is `get(code) ?? 0`.
