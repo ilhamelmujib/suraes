@@ -1,0 +1,109 @@
+//! Random numbers: `Rng`, a small, fast generator (xorshift64*).
+//!
+//! ```
+//! import std.random.{Rng}
+//!
+//! var rng = Rng(seed=7)          // the same numbers on every run
+//! print(rng.nextInt(1, 7))       // a die: 1..<7
+//! var xs = [1, 2, 3, 4]
+//! rng.shuffle(&xs)
+//! ```
+//!
+//! `Rng()` without a seed starts from the clock, so each run gets other numbers. The numbers
+//! are not secure: do not use them for keys or passwords.
+//!
+//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+
+import std.math
+import std.time
+
+/// The number of generators seeded from the clock so far.
+static var CLOCK_SEEDS: Int = 0
+
+/// A seed from the clock, and a count, so that generators made in the same microsecond
+/// still differ.
+fun clockSeed() -> Int {
+    let n = unsafe {
+        CLOCK_SEEDS += 1
+        CLOCK_SEEDS
+    }
+    Int(time.now() * 1000000.0) ^ n.wrappingMul(-7046029254386353131)
+}
+
+/// A random number generator. With a `seed` it gives the same numbers on every run, on every
+/// platform.
+///
+/// ```
+/// var a = Rng(seed=1)
+/// var b = Rng(seed=1)
+/// assert(a.next() == b.next())
+/// ```
+public struct Rng {
+    /// The seed; `nil` takes one from the clock at the first number.
+    public seed: Int? = nil
+    state: Int = 0
+
+    /// A number in `0.0..<1.0`; every other method is built on it.
+    public mutating fun next() -> Double {
+        if state == 0 {
+            let s = seed ?? clockSeed()
+            state = (s ^ 7046029254386353131) | 1
+        }
+        var x = state
+        x = x ^ ((x >> 12) & 4503599627370495)
+        x = x ^ (x << 25)
+        x = x ^ ((x >> 27) & 137438953471)
+        state = x
+        let r = x.wrappingMul(2685821657736338717)
+        Double((r >> 11) & 9007199254740991) / 9007199254740992.0
+    }
+
+    /// A whole number in `lo..<hi`. Panics if `hi <= lo`.
+    ///
+    /// ```
+    /// var rng = Rng(seed=3)
+    /// let i = rng.nextInt(0, 10)
+    /// assert(i >= 0 && i < 10)
+    /// ```
+    public mutating fun nextInt(lo: Int, hi: Int) -> Int {
+        if hi <= lo {
+            panic("Rng.nextInt: empty range {lo}..<{hi}")
+        }
+        let n = hi - lo
+        let k = Int(next() * Double(n))
+        lo + if k < n { k } else { n - 1 }
+    }
+
+    /// A number in `lo..<hi`, every value as likely.
+    public mutating fun uniform(lo: Double = 0.0, hi: Double = 1.0) -> Double = lo + (hi - lo) * next()
+
+    /// A number from the normal distribution (Box–Muller).
+    public mutating fun normal(mean: Double = 0.0, std: Double = 1.0) -> Double {
+        var u = next()
+        while u == 0.0 {
+            u = next()
+        }
+        let v = next()
+        mean + std * math.sqrt(-2.0 * math.log(u)) * math.cos(2.0 * math.PI * v)
+    }
+
+    /// One of the elements, or `nil` if the list is empty.
+    public mutating fun choice[T](xs: [T]) -> T? {
+        if xs.isEmpty {
+            return nil
+        }
+        some(xs[nextInt(0, xs.count)])
+    }
+
+    /// Puts the list's elements in a random order (Fisher–Yates): every order is as likely.
+    public mutating fun shuffle[T](inout xs: [T]) {
+        var i = xs.count - 1
+        while i > 0 {
+            let j = nextInt(0, i + 1)
+            let x = xs[i]
+            xs[i] = xs[j]
+            xs[j] = x
+            i -= 1
+        }
+    }
+}

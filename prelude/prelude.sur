@@ -1347,6 +1347,11 @@ extension std.fs {
     ///   (`<path>: stream did not contain valid UTF-8`).
     fun read_text(path: String) -> Result[String, Error]
 
+    /// Reads a whole file as bytes, for files that are not text (images, model weights).
+    ///
+    /// @return the contents, one `UInt8` an element, or `err` if the file cannot be read
+    fun read_bytes(path: String) -> Result[[UInt8], Error]
+
     /// Writes `text` to a file, creating it or replacing its contents.
     ///
     /// The parent directory must exist. A new file gets permissions `0666`, reduced by the

@@ -12,8 +12,8 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.collections` | `List`, `Map`, `Set` (built in); `Deque`, `Heap`, `SortedMap`, `Counter` (see [below](#stdcollections)) |
 | `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedBy enumerate zip take skip chunked windowed any all count first last join`, on lists also `distinct flatMap` and, for a list of lists, `flatten`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
 | `std.math` | `sqrt exp log sin cos clamp`; constants `PI E INF NAN` |
-| `std.random` | `Rng`, `seed`, `choice`, `shuffle`, `uniform`, `normal` |
-| `std.fs` | `readText writeText readBytes writeBytes exists remove listDir mkdir open` (handles are closed automatically) |
+| `std.random` | `Rng(seed=…)` (xorshift64*; without a seed, from the clock) with `next nextInt uniform normal choice shuffle` (see [below](#stdrandom)) |
+| `std.fs` | `readText readBytes writeText writeBytes exists remove listDir mkdir` |
 | `std.path` | Cross-platform path manipulation |
 | `std.io` | `stdin`, `stdout`, `input(prompt)`, layered readers/writers. **Available (Phase 3b.4):** `readLine() -> String?`, `read(n) -> String?`, `write(s)`, `flush()` |
 | `std.json` | `encode`, `decode[T]`, dynamic `Value`, `@derive(Json)` |
@@ -84,6 +84,30 @@ fun main() {
   type error at the use.
 - They print as `Deque([…])`, `Heap([…])` (smallest first), `SortedMap([(k, v), …])`,
   and `Counter({x: n, …})`.
+
+## `std.random`
+
+`Rng` is a small, fast generator (xorshift64*). With a seed it gives the same numbers on every
+run and every platform; `Rng()` without one starts from the clock, and two made at the same
+moment still differ. Its methods change it, so it is held in a `var`:
+
+```suraes
+import std.random.{Rng}
+
+fun main() {
+    var rng = Rng(seed=7)
+    print(rng.next())                 // a number in 0.0..<1.0
+    print(rng.nextInt(1, 7))          // a die: 1..<7
+    print(rng.uniform(-1.0, 1.0))     // a number in -1.0..<1.0
+    print(rng.normal(mean=0.0, std=1.0))
+    var xs = [1, 2, 3, 4]
+    rng.shuffle(&xs)                  // every order is as likely
+    print(xs, rng.choice(xs))         // choice: nil for an empty list
+}
+```
+
+- `nextInt(lo, hi)` panics if `hi <= lo`.
+- The numbers are not secure: do not use them for keys, tokens, or passwords.
 
 ## `std.json`
 
