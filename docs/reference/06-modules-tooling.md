@@ -167,7 +167,7 @@ Any program can be checked the same way. With `SURAES_LEAKS=1` the runtime count
 | Command | Purpose |
 |---|---|
 | `suraes new <name>` | Create a new project |
-| `suraes run [file.sur]` | Compile (fast backend) and run. A single file without a project also works. `--sandbox` (macOS) runs it in the system sandbox: it writes only in the folders named with `--allow DIR`, cannot read the home folder outside them, cannot start other programs, and has no network unless `--net` is given. For a program you did not write, or one a model wrote |
+| `suraes run [file.sur]` | Compile (fast backend) and run. A single file without a project also works. `--sandbox` (macOS) runs it in the system sandbox: it reads and writes only in the folders named with `--allow DIR`; it cannot read other files (the home folder, /etc, /Volumes; the system libraries stay readable), start other programs, send signals to other processes, or reach other services such as the pasteboard or ssh-agent; and it has no network unless `--net` is given (then TCP, UDP, and name lookups). For a program you did not write, or one a model wrote |
 | `suraes build [--release]` | Binary. `--release` = LLVM backend + full optimization |
 | `suraes build --target wasm32` | For the browser/edge |
 | `suraes build --target x86_64-windows` | A Windows `.exe` (x86-64), linked with MinGW-w64: `x86_64-w64-mingw32-gcc` when building on Linux or macOS, `gcc` on Windows (MSYS2), or `$CC`. The executable needs no MinGW DLLs |
