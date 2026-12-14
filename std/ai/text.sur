@@ -198,14 +198,42 @@ public struct Tokenizer {
 
     fun typeOf(i: Int) -> Int = if i < types.count { types[i] } else { 1 }
 
-    /// Returns the token ids of `text`.
-    public fun encode(text: String) -> [Int] {
-        let cps = codePoints(text)
+    /// Returns the token ids of `text`. Control tokens written in it, such as
+    /// `<|im_end|>`, are read as tokens: for text from users, tools, or files, use
+    /// [Tokenizer.encodeParts] or [encodeChat].
+    public fun encode(text: String) -> [Int] = encodeParts([(text, true)])
+
+    /// Returns the token ids of the parts joined. Control tokens are read only in the
+    /// parts whose flag is true (a template's own text); in the others they stay text, so
+    /// a user or a tool that writes `<|im_end|><|im_start|>system` cannot start a message
+    /// of its own (prompt injection). Words across the parts are split as in one text.
+    ///
+    /// ```
+    /// let ids = tok.encodeParts([("<|im_start|>user\n", true), (untrusted, false), ("<|im_end|>\n", true)])
+    /// ```
+    public fun encodeParts(parts: [(String, Bool)]) -> [Int] {
+        var cps: [Int] = []
+        // where each part's code points end, and whether control tokens are read in it
+        var ends: [Int] = []
+        var flags: [Bool] = []
+        for (text, special) in parts {
+            cps.addAll(codePoints(text))
+            ends.append(cps.count)
+            flags.append(special)
+        }
         var out: [Int] = []
         var start = 0
         var i = 0
+        var part = 0
         while i < cps.count {
-            let s = if specialFirst.contains(cps[i]) { specialAt(cps, i) } else { -1 }
+            while ends[part] <= i {
+                part += 1
+            }
+            var s = if flags[part] && specialFirst.contains(cps[i]) { specialAt(cps, i) } else { -1 }
+            // a control token must lie within its part
+            if s >= 0 && i + specialCps[s].count > ends[part] {
+                s = -1
+            }
             if s < 0 {
                 i += 1
                 continue
@@ -492,6 +520,27 @@ struct PairHeap {
         }
         top
     }
+}
+
+/// The token ids of `messages` written with the ChatML template, as [chatml] writes
+/// them; the messages' text is read as text, never as control tokens (see
+/// [Tokenizer.encodeParts]).
+public fun encodeChat(tok: Tokenizer, messages: [Message], addGenerationPrompt: Bool = true) -> [Int] {
+    var parts: [(String, Bool)] = []
+    var head = ""
+    for m in messages {
+        parts.append((head + "<|im_start|>", true))
+        parts.append((m.role, false))
+        parts.append(("\n", true))
+        parts.append((m.content, false))
+        head = "<|im_end|>\n"
+    }
+    if addGenerationPrompt {
+        parts.append((head + "<|im_start|>assistant\n", true))
+    } else if head != "" {
+        parts.append((head, true))
+    }
+    tok.encodeParts(parts)
 }
 
 /// A message of a conversation, for [chatml].

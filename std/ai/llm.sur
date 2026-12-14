@@ -33,7 +33,7 @@
 import std.ai.*
 import std.ai.nn
 import std.ai.io.{Gguf, gguf, loadNpy, saveNpy}
-import std.ai.text.{Message, Tokenizer, chatml}
+import std.ai.text.{Message, Tokenizer, chatml, encodeChat}
 import std.fs
 import std.json
 import std.math
@@ -1424,8 +1424,11 @@ public struct Llm {
     }
 
     /// The tokens of `prompt`, after the start token if the model wants one.
-    fun promptIds(prompt: String) -> [Int] {
-        var ids = tokenizer.encode(prompt)
+    fun promptIds(prompt: String) -> [Int] = withBos(tokenizer.encode(prompt))
+
+    /// `ids` after the BOS token if the model starts with one.
+    fun withBos(ids0: [Int]) -> [Int] {
+        var ids = ids0
         if tokenizer.addBos {
             if let some(b) = tokenizer.bos {
                 ids.insert(0, b)
@@ -1486,9 +1489,13 @@ public struct Llm {
     }
 
     /// Answers a conversation: writes `messages` with the ChatML template and generates
-    /// the assistant's reply (see [Llm.generate]).
-    public mutating fun chat(messages: [Message], maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String =
-        generate(chatml(messages), maxTokens=maxTokens, sampler=sampler, onPiece=onPiece)
+    /// the assistant's reply (see [Llm.generate]). The messages' text is read as text:
+    /// control tokens written in it, such as `<|im_end|>`, do not end a message.
+    public mutating fun chat(messages: [Message], maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String {
+        var s = sampler
+        let (out, _) = run(reuse(withBos(encodeChat(tokenizer, messages))), maxTokens, &s, stops, onPiece)
+        tokenizer.decode(out)
+    }
 
     /// Continues `prompt` with a value of type `T`, written as JSON: each token is chosen
     /// among those that keep the text valid JSON for `T`, so the result always decodes
@@ -1517,10 +1524,12 @@ public struct Llm {
     /// ```
     public mutating fun askAs[T: Json](question: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature=0.0)) -> Result[T, Error] {
         let schema = json.schema[T]()
-        let prompt = chatml([Message(role="system", content="Answer with JSON that fits this JSON Schema:\n{schema}"),
+        let ids = encodeChat(tokenizer, [Message(role="system", content="Answer with JSON that fits this JSON Schema:\n{schema}"),
             Message(role="user", content=question)])
-        let text = generateJson(prompt, schema, maxTokens=maxTokens, sampler=sampler) { _ -> }?
-        json.decode[T](text)
+        let guide = JsonGuide.of(schema)?
+        var smp = sampler
+        let out = runJson(reuse(withBos(ids)), guide, maxTokens, &smp) { _ -> }?
+        json.decode[T](tokenizer.decode(out))
     }
 
     /// Continues `prompt` with JSON text that fits the JSON Schema `schema` (as
@@ -1908,8 +1917,17 @@ public struct Chat {
     public sampler: Sampler = Sampler()
     /// The messages so far: `user`, `assistant`, and `tool` (a tool's result).
     public messages: [Message] = []
-    /// The most tool calls before an answer.
+    /// The most tool calls before an answer (in each turn).
     public maxCalls: Int = 8
+    /// The tools that run only when [Chat.confirm] allows the call (by name); the others
+    /// run without asking. Name here the tools that change something or send data out:
+    /// a model can be talked into calling them by text it reads (a web page, a file, an
+    /// email), so a person should see each such call first.
+    public confirmTools: [String] = []
+    /// Asked before a tool of [Chat.confirmTools] runs, with the tool's name and its
+    /// arguments as JSON text; true runs it. A refused call is not run: the model gets
+    /// `{"error": "…"}` as its result and goes on. The default refuses every call.
+    public confirm: (String, String) -> Bool = { _, _ -> false }
     /// Whether each answer starts with a tool call (with tools): for agents whose small
     /// models otherwise answer from guesses instead of looking. After the first call the
     /// model chooses freely.
@@ -1927,21 +1945,18 @@ public struct Chat {
     ///
     /// @return the answer, or an error if a tool call cannot be made or a tool fails.
     public mutating fun send(text: String, maxTokens: Int = 512, onPiece: (String) -> ()) -> Result[String, Error] {
-        var prompt = ""
-        if !started {
-            prompt = systemText()
-        } else {
-            prompt = "<|im_end|>\n"
-        }
-        prompt += "<|im_start|>user\n{text}<|im_end|>\n<|im_start|>assistant\n"
+        let head = (if started { "<|im_end|>\n" } else { systemText() }) + "<|im_start|>user\n"
+        var tail = "<|im_end|>\n<|im_start|>assistant\n"
         if !thinking && (model.architecture == "qwen3" || model.architecture == "qwen35") {
-            prompt += "<think>\n\n</think>\n\n"
+            tail += "<think>\n\n</think>\n\n"
         }
+        // the user's text is read as text: control tokens in it do not end the message
+        let ids = model.tokenizer.encodeParts([(head, true), (text, false), (tail, true)])
         messages.append(Message(role="user", content=text))
         var next = pending
         // the first turn keeps what the cache already holds of it (a system message read
         // before, as with [Llm.loadCache])
-        next.addAll(if started { model.tokenizer.encode(prompt) } else { model.reuse(model.promptIds(prompt)) })
+        next.addAll(if started { ids } else { model.reuse(model.withBos(ids)) })
         started = true
         let call = if tools.isEmpty { nil } else { model.tokenizer.id("<tool_call>") }
         var ends = model.stops
@@ -1981,7 +1996,10 @@ public struct Chat {
             if let some(l) = args.last() {
                 next.append(l)
             }
-            next.addAll(model.tokenizer.encode("\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n" + result + "\n</tool_response><|im_end|>\n<|im_start|>assistant\n"))
+            // a tool's result is data, read as text: a web page or a file that writes
+            // `<|im_end|><|im_start|>system` cannot start a message of its own
+            next.addAll(model.tokenizer.encodeParts([("\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n", true), (result, false),
+                ("\n</tool_response><|im_end|>\n<|im_start|>assistant\n", true)]))
         }
         ok("")
     }
@@ -2029,6 +2047,9 @@ public struct Chat {
         }
         for t in tools {
             if t.name == name {
+                if confirmTools.contains(name) && !confirm(name, args) {
+                    return ok(OPEN + "\"error\": \"the user did not allow this call\"" + CLOSE)
+                }
                 return t.run(args)
             }
         }
