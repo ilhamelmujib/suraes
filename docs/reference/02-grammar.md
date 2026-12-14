@@ -63,7 +63,7 @@ struct_decl    = "struct" IDENT [ generic_params ] [ ":" type_list ] [ where_cla
 class_decl     = "class"  IDENT [ generic_params ] [ ":" type_list ] [ where_clause ]
                  "{" { NL } { member SEP { NL } } [ member ] "}" ;
 member         = { attribute } [ "public" ] ( field | fn_decl | property | const_decl ) ;
-field          = IDENT ":" type [ "=" expr ] ;
+field          = [ "let" ] IDENT ":" type [ "=" expr ] ;     (* `let`: never changes after the value is made *)
 property       = "var" IDENT ":" type block ;               (* computed, read without `()` *)
 
 enum_decl      = "enum" IDENT [ generic_params ] [ ":" type_list ] [ where_clause ]

@@ -95,10 +95,32 @@ let sizes = scope {
 
 | Protocol | Meaning | Implemented by |
 |---|---|---|
-| `Sendable` | The value may be moved to another task | **All value types** (structs, enums, lists, tensors, …) automatically. Classes only if `Sync` |
-| `Sync` | The object may be **shared** by several tasks | `Mutex[T]`, `RwLock[T]`, `Atomic[T]`, `Channel[T]`, classes whose fields are all immutable or `Sync` |
+| `Sendable` | The value may be moved to another task | **All value types** (structs, enums, lists, tensors, …) automatically, if the objects they hold are `Sync`. Classes only if `Sync` |
+| `Sync` | The object may be **shared** by several tasks | `Mutex[T]`, `RwLock[T]`, and `Atomic[T]` (any `T`); `Channel[T]` if `T` is `Sync`; classes whose fields are each a `let` field or a `Mutex`, `RwLock`, `Atomic`, or `Channel`, and hold only `Sync` objects |
 
-Because value types are always (logically) copied when they move between tasks, **two tasks can never modify the same data** except through a `Sync` type. This is the source of the data-race-freedom guarantee.
+Because value types are always (logically) copied when they move between tasks, **two tasks can never modify the same data** except through a `Sync` type. This is the source of the data-race-freedom guarantee. The compiler checks it:
+
+- A `spawn`, `par for`, or `task.spawnDetached` body may not use a variable from outside that reaches an object of a class that is not `Sync`: `` `c` reaches an object of class `Counter`, which is not `Sync` `` (E0601).
+- A `Mutex[T]` or `RwLock[T]` may hold any class, since only one task at a time reaches it. `with`, `read`, `write`, and `get` may therefore not return an object of a class that is not `Sync`: it would leave the lock.
+
+```suraes
+class Config {                  // Sync: never changes, except through its atomic
+    let name: String
+    let size: Int
+    hits: Atomic[Int] = Atomic(0)
+}
+
+class Counter {                 // not Sync: `items` can change
+    items: [String] = []
+}
+
+let c = Config(name="cfg", size=3)
+let m = Mutex(Counter())
+scope {
+    spawn { c.hits.add(1) }                              // OK
+    spawn m.with { inout k -> k.items.append("x") }      // OK: under the lock
+}
+```
 
 ### B.4 Data parallelism: `par for` and `parMap`
 

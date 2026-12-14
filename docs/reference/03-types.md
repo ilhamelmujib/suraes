@@ -121,6 +121,7 @@ c.scale(2.0)                             // a mutating fun requires a var variab
 - Inside a method, the type's fields and methods can be used by name: `x` means `self.x` and `scaled(2.0)` means `self.scaled(2.0)`. A local variable or parameter with the same name hides the member; write `self.x` to reach it (`fun withX(x: Double) -> Vec2 = Vec2(x, self.y)`). Members added by `extension` blocks count too.
 - `self` is read-only in a regular `fun` and mutable in a `mutating fun`.
 - Fields can be modified through a `var` variable. Through a `let`, all fields are read-only.
+- A field declared with `let` (`let id: Int`) is set when the value is made and never changes afterwards, in a struct or a class. A class whose fields are all `let` (or locks and atomics) can be shared by tasks (`Sync`, [05 §B.3](05-errors-concurrency.md)).
 - **A computed property** is a value derived from the fields, read like a field (without `()`). Structs, classes, enums, protocols, and `extension` blocks may declare them; a protocol lists them without a body (`var area: Double`). It is compiled as a method call, so it costs the same.
 
 ```suraes

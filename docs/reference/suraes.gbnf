@@ -28,7 +28,7 @@ where-clause ::= "where" sp ident ":" ws bound ( "," wsn ident ":" ws bound )*
 struct-decl ::= "struct" sp ident ( generic-params )? ( ":" ws type-list )? ( where-clause )? "{" ws ( nl )* ( member ( sep ( nl )* member )* ( sep ( nl )* )? )? "}" ws
 class-decl ::= "class" sp ident ( generic-params )? ( ":" ws type-list )? ( where-clause )? "{" ws ( nl )* ( member ( sep ( nl )* member )* ( sep ( nl )* )? )? "}" ws
 member ::= ( attribute )* ( "public" sp )? ( field | fn-decl | property | const-decl )
-field ::= ident ":" ws type ( "=" wsn expr )?
+field ::= ( "let" sp )? ident ":" ws type ( "=" wsn expr )?
 property ::= "var" sp ident ":" ws type block
 enum-decl ::= "enum" sp ident ( generic-params )? ( ":" ws type-list )? ( where-clause )? "{" ws ( nl )* ( enum-member ( sep ( nl )* enum-member )* ( sep ( nl )* )? )? "}" ws
 enum-member ::= variant | ( attribute )* ( "public" sp )? ( fn-decl | property )
