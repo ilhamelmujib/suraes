@@ -11,19 +11,17 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | *(char)* | `Char` methods: `isLetter isAlphanumeric isNumeric isWhitespace isUpper isLower isAscii isAsciiDigit isAsciiAlphanumeric isAsciiHexdigit uppercased lowercased toString`, and `digitToInt(radix) -> Int?` (radix 2..=36; panics otherwise) |
 | `std.collections` | `List`, `Map`, `Set` (built in); `Deque`, `Heap`, `SortedMap`, `Counter` (see [below](#stdcollections)) |
 | `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedBy enumerate zip take skip chunked windowed any all count first last join`, on lists also `distinct flatMap` and, for a list of lists, `flatten`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
-| `std.math` | `sqrt exp log sin cos clamp`; constants `PI E INF NAN` |
+| `std.math` | `sqrt exp log sin cos`; constants `PI E INF NAN`. `abs min max clamp` are methods of the numbers: `x.abs()`, `a.min(b)`, `x.clamp(lo, hi)` |
 | `std.random` | `Rng(seed=…)` (xorshift64*; without a seed, from the clock) with `next nextInt uniform normal choice shuffle` (see [below](#stdrandom)) |
 | `std.fs` | `readText readBytes writeText writeBytes exists remove listDir mkdir` |
-| `std.path` | Cross-platform path manipulation |
-| `std.io` | `stdin`, `stdout`, `input(prompt)`, layered readers/writers. **Available (Phase 3b.4):** `readLine() -> String?`, `read(n) -> String?`, `write(s)`, `flush()` |
+| `std.io` | `readLine() -> String?`, `read(n) -> String?` (standard input), `write(s)`, `flush()` (standard output) |
 | `std.json` | `encode`, `decode[T]`, dynamic `Value`, `@derive(Json)` |
 | `std.csv` | `parse`, `format`, `quote`; CSV reading/writing with `@derive(Csv)` (see [below](#stdcsv)) |
 | `std.args` | Command-line parsing with `@derive(Args)` (see [06 §6.2](06-modules-tooling.md#62-entry-point)) |
 | `std.http` | `get post` client and a simple server |
-| `std.time` | `now`, `Duration`, `sleep`, `Instant` for benchmarking |
-| `std.env` | `args`, `var`, `cwd` |
-| `std.process` | `run(cmd, args) -> Result[Int, Error]`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code |
-| `std.process` | Running external commands |
+| `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
+| `std.env` | `args()`, `var(name) -> String?` |
+| `std.process` | `run(cmd, args) -> Result[Int, Error]`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code; `exit(code)` |
 | `std.task` | `Task`, `Channel`, `Mutex`, `RwLock`, `Atomic`, `spawnDetached`, `checkCancel` |
 | `std.testing` | `snapshot(value, name)`; with `assert`, `assertEq`, `assertClose` (in the prelude), `@test`, `@fixture`, and `@bench` ([06 §6.4](06-modules-tooling.md#64-tests)) |
 | `std.ai` | See [07 §7.6](07-ai.md#76-the-stdai-library) |
