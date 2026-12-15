@@ -60,7 +60,9 @@ fun main() -> Result[(), Error] {
 
     // the model decides when to call the tools; the calls and their results stay in the
     // conversation
-    var chat = Chat(model=model, tools=[weatherTool(), localTimeTool()], sampler=Sampler(temperature=0.0))
+    // both tools only read: they run without asking (any other tool would need `confirm`)
+    var chat = Chat(model=model, tools=[weatherTool(), localTimeTool()], sampler=Sampler(temperature=0.0),
+        allowTools=["weather", "localTime"])
     for question in ["What's the weather like in London?", "What time is it in Tokyo?"] {
         print("> {question}")
         let _ = chat.send(question) { piece ->

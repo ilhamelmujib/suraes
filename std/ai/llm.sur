@@ -1919,14 +1919,19 @@ public struct Chat {
     public messages: [Message] = []
     /// The most tool calls before an answer (in each turn).
     public maxCalls: Int = 8
-    /// The tools that run only when [Chat.confirm] allows the call (by name); the others
-    /// run without asking. Name here the tools that change something or send data out:
-    /// a model can be talked into calling them by text it reads (a web page, a file, an
-    /// email), so a person should see each such call first.
+    /// The tools that run without asking (by name): name here only the tools that read
+    /// and change nothing outside the program. Every other tool runs only when
+    /// [Chat.confirm] allows the call, so a tool added later, or one forgotten here, is
+    /// asked about: a model can be talked into calling a tool by text it reads (a web
+    /// page, a file, an email), so a person should see each call that changes something
+    /// or sends data out.
+    public allowTools: [String] = []
+    /// Tools that always need [Chat.confirm], even if they are in [Chat.allowTools].
     public confirmTools: [String] = []
-    /// Asked before a tool of [Chat.confirmTools] runs, with the tool's name and its
-    /// arguments as JSON text; true runs it. A refused call is not run: the model gets
-    /// `{"error": "…"}` as its result and goes on. The default refuses every call.
+    /// Asked before a tool that is not in [Chat.allowTools] runs, with the tool's name
+    /// and its arguments as JSON text; true runs it. A refused call is not run: the
+    /// model gets `{"error": "…"}` as its result and goes on. The default refuses every
+    /// call.
     public confirm: (String, String) -> Bool = { _, _ -> false }
     /// Whether each answer starts with a tool call (with tools): for agents whose small
     /// models otherwise answer from guesses instead of looking. After the first call the
@@ -2047,7 +2052,8 @@ public struct Chat {
         }
         for t in tools {
             if t.name == name {
-                if confirmTools.contains(name) && !confirm(name, args) {
+                let free = allowTools.contains(name) && !confirmTools.contains(name)
+                if !free && !confirm(name, args) {
                     return ok(OPEN + "\"error\": \"the user did not allow this call\"" + CLOSE)
                 }
                 return t.run(args)
