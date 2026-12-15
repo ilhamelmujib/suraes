@@ -428,12 +428,20 @@ section).
 
 ### Changed
 
+- A local list, map, set, struct, or tuple passed to a function or stored for the
+  last time is moved, as the reference says, not shared: before, `let m = load()`
+  then `Server(model=m)` kept `m` alive to the end of the function, so the first
+  change to the stored value copied it. The move is made when the use is the
+  variable's only one in the rest of its block, no closure captures it, and nothing
+  in the statement can skip the use or leave early. `suraes serve` keeps the model
+  in a `Mutex` and no longer copies its caches: it stays at 322 MB after requests,
+  not 770 MB.
 - A struct field of a class object passed `inout`, or changed by a `mutating` method, is
   copied first only when another argument could reach an object of a class on the path
   to that field. Before, any argument that could reach any object caused the copy, and a
-  lambda counted as one, so `server.model.chat(messages) { piece -> … }` copied the
-  model's caches on every call: `suraes serve` grew from 577 MB to 771 MB after two
-  requests. A lambda now counts only through the variables it captures.
+  lambda counted as one, so `holder.model.chat(messages) { piece -> … }` copied the
+  model's caches on every call. A lambda now counts only through the variables it
+  captures.
 - `Atomic` is lock-free: `load`, `store`, `add`, and `compareSwap` are single atomic
   instructions (a new `atomic_cas` kernel: `ldaxr`/`stlxr` on arm64, `lock cmpxchg` on
   x86-64), not a mutex taken for each call.
