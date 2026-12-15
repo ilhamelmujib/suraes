@@ -68,6 +68,17 @@ In summary:
 
 The check is **static** for local variables and structs, and **dynamic** (panic) for `class` fields, because class aliasing cannot be proven at compile time.
 
+A field of a class object can also be reached through the object itself while it is being changed:
+
+```suraes
+fun addTwice(inout xs: [String], b: Box) { … b.items = [] … }
+addTwice(&b.items, b)          // OK: `xs` is a copy of b.items, written back when the call ends
+b.items.append(reset(b))       // OK: reset(b) runs first, then the append sees the new b.items
+```
+
+- When another argument of the call can reach a class object on the path of an `inout` place, the callee changes a copy (cheap, thanks to CoW), and the place gets the result when the call ends.
+- The arguments of a method that changes a collection inside a class (`append`, `insert`, …) are evaluated before the collection is read, as for a `mutating fun`.
+
 ## 4.5 Second-class references (the heart of "no lifetimes")
 
 Borrows (`x: T` and `inout x: T`) **live only for the duration of the function call**. A borrow cannot be:
