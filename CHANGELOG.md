@@ -428,6 +428,12 @@ section).
 
 ### Changed
 
+- A struct field of a class object passed `inout`, or changed by a `mutating` method, is
+  copied first only when another argument could reach an object of a class on the path
+  to that field. Before, any argument that could reach any object caused the copy, and a
+  lambda counted as one, so `server.model.chat(messages) { piece -> … }` copied the
+  model's caches on every call: `suraes serve` grew from 577 MB to 771 MB after two
+  requests. A lambda now counts only through the variables it captures.
 - `Atomic` is lock-free: `load`, `store`, `add`, and `compareSwap` are single atomic
   instructions (a new `atomic_cas` kernel: `ldaxr`/`stlxr` on arm64, `lock cmpxchg` on
   x86-64), not a mutex taken for each call.
