@@ -163,8 +163,10 @@ def main():
     os.makedirs(tmp, exist_ok=True)
     env = dict(os.environ, TMPDIR=tmp)
     subprocess.run([SURAES, "serve", "--help"], env=env, capture_output=True)
-    exe = next((os.path.join(tmp, f) for f in os.listdir(tmp)
-                if f.startswith("suraes-serve-") and not f.endswith((".sur", ".tmp"))), None)
+    # the newest: programs built by earlier compilers stay in the folder
+    built = [os.path.join(tmp, f) for f in os.listdir(tmp)
+             if f.startswith("suraes-serve-") and not f.endswith((".sur", ".tmp"))]
+    exe = max(built, key=os.path.getmtime, default=None)
     if not exe:
         sys.exit("could not build the program of `suraes serve`")
 
