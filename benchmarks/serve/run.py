@@ -19,7 +19,8 @@ requests: for each prompt of PROMPTS, a streamed chat completion at temperature 
 at most --tokens tokens. Measured: the start time (launch to the first 200 from
 /health), the time to the first token of each answer, the generation speed (tokens
 after the first, over the time after the first), the peak memory of the server
-(its lifetime peak physical footprint, which counts GPU buffers), and the size of the program. The servers take
+(its peak resident size, which counts the pages of the model file it maps, and its
+peak physical footprint, which counts GPU buffers but not mapped file pages), and the size of the program. The servers take
 turns, in an order shuffled each round; the table gives medians.
 Writes results.json and results.md next to this file.
 """
@@ -107,6 +108,7 @@ def measure(name, cmd, base, model_id, tokens, env=None):
     log = open(os.path.join(ROOT, f"{name}.log"), "w")
     p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env) if cmd else None
     peak = None
+    resident = None
     try:
         while not health(base):
             if p and p.poll() is not None:
@@ -121,19 +123,28 @@ def measure(name, cmd, base, model_id, tokens, env=None):
     finally:
         if p:
             p.terminate()
-            p.wait(timeout=30)
+            # its peak resident size (bytes on macOS), which counts the model file's
+            # pages that it maps and reads, as the footprint does not
+            _, _, usage = os.wait4(p.pid, 0)
+            resident = usage.ru_maxrss / 2**20
         log.close()
     return {
         "start_ms": start_ms,
         "ttft_ms": statistics.median(r["ttft_ms"] for r in runs),
         "tg": statistics.median(r["tg"] for r in runs),
         "tokens": sum(r["tokens"] for r in runs),
-        "rss_mb": peak,
+        "footprint_mb": peak,
+        "rss_mb": resident,
     }
 
 
 def size_mb(path):
-    return os.path.getsize(path) / 2**20 if path and os.path.exists(path) else None
+    """The program and the shared libraries next to it (llama.cpp's libllama, libggml…)."""
+    if not path or not os.path.exists(path):
+        return None
+    d = os.path.dirname(os.path.realpath(path))
+    libs = [os.path.join(d, f) for f in os.listdir(d) if f.endswith((".dylib", ".so")) and not os.path.islink(os.path.join(d, f))]
+    return sum(os.path.getsize(f) for f in [path] + libs) / 2**20
 
 
 def main():
@@ -189,7 +200,7 @@ def main():
     table = {}
     for name, rows in results.items():
         prog = servers[name][1] if name in servers else shutil.which("ollama")
-        table[name] = {k: med(rows, k) for k in ("start_ms", "ttft_ms", "tg", "rss_mb")}
+        table[name] = {k: med(rows, k) for k in ("start_ms", "ttft_ms", "tg", "rss_mb", "footprint_mb")}
         table[name]["program_mb"] = size_mb(prog)
     out = {"machine": platform.platform(), "model": os.path.basename(model), "rounds": rounds,
            "tokens": tokens, "prompts": PROMPTS, "results": table, "runs": results}
@@ -203,11 +214,11 @@ def main():
              f"Machine: {platform.platform()}. Model: `{os.path.basename(model)}`, GPU, median of "
              f"{rounds} rounds of {len(PROMPTS)} streamed chat completions (temperature 0, at most "
              f"{tokens} tokens).", "",
-             "| | Start (ms) | First token (ms) | Generation (tok/s) | Peak memory (MB) | Program (MB) |",
-             "|---|---:|---:|---:|---:|---:|"]
+             "| | Start (ms) | First token (ms) | Generation (tok/s) | Peak resident (MB) | Peak footprint (MB) | Program (MB) |",
+             "|---|---:|---:|---:|---:|---:|---:|"]
     for name, r in table.items():
         lines.append(f"| {name} | {cell(r['start_ms'], '{:.0f}')} | {cell(r['ttft_ms'], '{:.1f}')} | "
-                     f"{cell(r['tg'], '{:.1f}')} | {cell(r['rss_mb'], '{:.0f}')} | "
+                     f"{cell(r['tg'], '{:.1f}')} | {cell(r['rss_mb'], '{:.0f}')} | {cell(r['footprint_mb'], '{:.0f}')} | "
                      f"{cell(r['program_mb'], '{:.1f}')} |")
     with open(os.path.join(ROOT, "results.md"), "w") as f:
         f.write("\n".join(lines) + "\n")

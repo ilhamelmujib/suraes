@@ -87,6 +87,12 @@ section).
   machine. Sampling options, stop sequences, thinking as `reasoning_content`, OpenAI
   error objects; a client that disconnects stops its answer. Listens on 127.0.0.1:8080
   by default.
+- `std.net`: TCP sockets. `net.listen(addr)` gives a `Listener` (`accept()`, `address`),
+  `net.connect(addr)` a `Conn` (`read`, `write`, `writeText`, `shutdown`, `close`);
+  both close themselves when their last reference goes away and may be shared by
+  tasks. `net.text(bytes)` turns bytes into a `String` when they are valid UTF-8. The
+  module is written in suraes over a few runtime functions. The redis-with-llm sample
+  now uses it instead of its own 258 lines of `unsafe` socket code.
 - `std.http` streamed responses: `req.startStream(status, headers)` and
   `req.send(text)` send a chunked body piece by piece (server-sent events), and return
   `false` once the client has gone away.
@@ -595,6 +601,10 @@ section).
 
 ### Fixed
 
+- Values made in a loop inside a `scope` leaked. A `loop { }` that starts no task now
+  frees its values each time round, as `for` and `while` did. When the loop does start
+  tasks, a value of its body (an object given to `spawn`, say) is handed to the
+  scope, which frees it after its tasks have ended. Before, the value was never freed.
 - Five leaks found by the new samples, each now an error: a struct of several words
   received from a `Channel` (by `receive`, `for`, or `select`) left its box behind;
   `if let` and `when` inside a `scope` did not free what their patterns copied (now

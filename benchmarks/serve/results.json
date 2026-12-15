@@ -1,0 +1,84 @@
+{
+  "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "model": "qwen2.5-coder-1.5b-instruct-q8_0.gguf",
+  "rounds": 3,
+  "tokens": 128,
+  "prompts": [
+    "Explain in three sentences why the sky is blue.",
+    "Write a Python function that returns the n-th Fibonacci number, with a docstring.",
+    "List five uses of a hash map, one line each.",
+    "Translate to French: The library opens at nine and closes at six."
+  ],
+  "results": {
+    "suraes serve": {
+      "start_ms": 101.9925830005377,
+      "ttft_ms": 30.256458501753514,
+      "tg": 72.2928996982013,
+      "rss_mb": 65.8125,
+      "footprint_mb": 773.2201690673828,
+      "program_mb": 1.26678466796875
+    },
+    "llama-server": {
+      "start_ms": 319.3252089986345,
+      "ttft_ms": 40.5694789988047,
+      "tg": 73.51572394700304,
+      "rss_mb": 2097.578125,
+      "footprint_mb": 236.06476593017578,
+      "program_mb": 27.92925262451172
+    }
+  },
+  "runs": {
+    "suraes serve": [
+      {
+        "start_ms": 102.35229099998833,
+        "ttft_ms": 30.202520501916297,
+        "tg": 72.55400558769361,
+        "tokens": 216,
+        "footprint_mb": 773.2201461791992,
+        "rss_mb": 65.828125
+      },
+      {
+        "start_ms": 101.9925830005377,
+        "ttft_ms": 30.331312998896465,
+        "tg": 72.17309895141878,
+        "tokens": 216,
+        "footprint_mb": 773.2358169555664,
+        "rss_mb": 65.8125
+      },
+      {
+        "start_ms": 101.43066700038617,
+        "ttft_ms": 30.256458501753514,
+        "tg": 72.2928996982013,
+        "tokens": 216,
+        "footprint_mb": 773.2201690673828,
+        "rss_mb": 65.8125
+      }
+    ],
+    "llama-server": [
+      {
+        "start_ms": 309.3997079995461,
+        "ttft_ms": 40.5694789988047,
+        "tg": 73.51572394700304,
+        "tokens": 216,
+        "footprint_mb": 236.06476593017578,
+        "rss_mb": 2097.578125
+      },
+      {
+        "start_ms": 330.63908300027833,
+        "ttft_ms": 40.41418749875447,
+        "tg": 73.9667148107257,
+        "tokens": 216,
+        "footprint_mb": 237.0334930419922,
+        "rss_mb": 2099.28125
+      },
+      {
+        "start_ms": 319.3252089986345,
+        "ttft_ms": 43.298937500367174,
+        "tg": 73.08531466263798,
+        "tokens": 216,
+        "footprint_mb": 235.5178680419922,
+        "rss_mb": 2096.875
+      }
+    ]
+  }
+}

@@ -1,0 +1,252 @@
+//! TCP sockets: a server that accepts connections and a client that opens them.
+//!
+//! ```
+//! import std.net
+//!
+//! fun main() -> Result[(), Error] {
+//!     let server = net.listen("127.0.0.1:0")?
+//!     print("listening on {server.address}")
+//!     scope {
+//!         spawn {
+//!             let c = net.connect(server.address).unwrap()
+//!             c.writeText("ping\n").unwrap()
+//!         }
+//!         let conn = server.accept()?
+//!         let bytes = conn.read()?
+//!         print(net.text(bytes) ?? "?")       // ping
+//!     }
+//!     ok(())
+//! }
+//! ```
+//!
+//! Reads and writes block only the task that makes them, so a server usually gives each
+//! connection its own task (`task.spawnDetached`, or `spawn` inside a `scope`). Sockets
+//! are closed when the last reference to their `Listener` or `Conn` goes away, or
+//! earlier with `close()`. Listeners and connections are `Sync`: a task may use one
+//! that another task made.
+//!
+//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+
+import std.unsafe as mem
+
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> *UInt8
+
+@extern("free")
+unsafe fun cFree(p: *UInt8)
+
+@extern("sr_net_listen")
+unsafe fun srListen(addr: String, out: *Int) -> Int
+
+@extern("sr_net_local")
+unsafe fun srLocal(fd: Int) -> String
+
+@extern("sr_net_accept")
+unsafe fun srAccept(fd: Int, out: *Int) -> Int
+
+@extern("sr_net_connect")
+unsafe fun srConnect(addr: String, timeout: Double, out: *Int) -> Int
+
+@extern("sr_net_read")
+unsafe fun srRead(fd: Int, max: Int, out: *Int) -> [UInt8]
+
+@extern("sr_net_write")
+unsafe fun srWrite(fd: Int, bytes: [UInt8], from: Int, to: Int, out: *Int) -> Bool
+
+@extern("sr_net_write_text")
+unsafe fun srWriteText(fd: Int, text: String, out: *Int) -> Bool
+
+@extern("sr_net_text")
+unsafe fun srText(bytes: [UInt8], from: Int, to: Int, out: *Int) -> Bool
+
+@extern("sr_net_shutdown")
+unsafe fun srShutdown(fd: Int)
+
+@extern("sr_net_close")
+unsafe fun srClose(fd: Int)
+
+/// A word of C memory for the runtime's answer.
+unsafe fun slot() -> *Int {
+    let p = cMalloc(8).cast[Int]()
+    p.write(0)
+    p
+}
+
+/// The error message the runtime wrote to `p`; frees `p`.
+unsafe fun failure(p: *Int) -> Error {
+    let msg = mem.transmute[String](p.read())
+    cFree(p.cast[UInt8]())
+    Error.msg(msg)
+}
+
+/// A socket that accepts connections, from [listen].
+public class Listener: Drop {
+    fd: Atomic[Int]
+
+    /// The address the socket listens on, `host:port` (with the port the system picked
+    /// when [listen] was given port 0).
+    public let address: String
+
+    /// Waits for the next connection.
+    ///
+    /// @return the connection, or `err(…)` if the listener is closed or the system
+    ///   refused (for example, too many open files).
+    public fun accept() -> Result[Conn, Error] {
+        let fd = self.fd.load()
+        if fd < 0 {
+            return err(Error.msg("accept failed: the listener is closed"))
+        }
+        unsafe {
+            let p = slot()
+            let c = srAccept(fd, p)
+            if c < 0 {
+                return err(failure(p))
+            }
+            cFree(p.cast[UInt8]())
+            ok(Conn(fd=Atomic(c)))
+        }
+    }
+
+    /// Stops listening. Further calls do nothing.
+    public fun close() {
+        let fd = self.fd.load()
+        if fd >= 0 && self.fd.compareSwap(fd, -1) {
+            unsafe { srClose(fd) }
+        }
+    }
+
+    fun drop() {
+        self.close()
+    }
+}
+
+/// A TCP connection, from [Listener.accept] or [connect].
+public class Conn: Drop {
+    fd: Atomic[Int]
+
+    /// Waits for bytes from the other side.
+    ///
+    /// @param max the most bytes to return at once.
+    /// @return the bytes that arrived (at least one), an empty list when the other side
+    ///   has closed the connection, or `err(…)` if the read failed.
+    public fun read(max: Int = 65536) -> Result[[UInt8], Error] {
+        let fd = self.fd.load()
+        if fd < 0 {
+            return ok([])
+        }
+        unsafe {
+            let p = slot()
+            let bytes = srRead(fd, max, p)
+            if p.read() != 0 {
+                return err(failure(p))
+            }
+            cFree(p.cast[UInt8]())
+            ok(bytes)
+        }
+    }
+
+    /// Sends `bytes[from..<to]` (all of `bytes` by default).
+    ///
+    /// @return `ok(())` once every byte is sent, or `err(…)` if the connection failed
+    ///   (for example, the other side has gone away).
+    public fun write(bytes: [UInt8], from: Int = 0, to: Int = -1) -> Result[(), Error] {
+        let end = if to < 0 { bytes.count } else { to }
+        unsafe {
+            let p = slot()
+            if !srWrite(self.fd.load(), bytes, from, end, p) {
+                return err(failure(p))
+            }
+            cFree(p.cast[UInt8]())
+        }
+        ok(())
+    }
+
+    /// Sends the UTF-8 bytes of `text`.
+    ///
+    /// @return `ok(())` once every byte is sent, or `err(…)` if the connection failed.
+    public fun writeText(text: String) -> Result[(), Error] {
+        unsafe {
+            let p = slot()
+            if !srWriteText(self.fd.load(), text, p) {
+                return err(failure(p))
+            }
+            cFree(p.cast[UInt8]())
+        }
+        ok(())
+    }
+
+    /// Ends the connection in both directions without closing the socket: a task
+    /// waiting in [Conn.read] on it wakes up with no bytes, and the other side sees the
+    /// connection closed. (A server uses this to stop the tasks of its clients.)
+    public fun shutdown() {
+        let fd = self.fd.load()
+        if fd >= 0 {
+            unsafe { srShutdown(fd) }
+        }
+    }
+
+    /// Closes the connection. Further reads return no bytes; further calls do nothing.
+    public fun close() {
+        let fd = self.fd.load()
+        if fd >= 0 && self.fd.compareSwap(fd, -1) {
+            unsafe { srClose(fd) }
+        }
+    }
+
+    fun drop() {
+        self.close()
+    }
+}
+
+/// Listens for TCP connections on `addr`.
+///
+/// @param addr `host:port`, for example `"127.0.0.1:6379"` (this machine only),
+///   `"0.0.0.0:6379"` (every network), or `"[::1]:6379"`. Port 0 picks a free port:
+///   [Listener.address] shows which.
+/// @return the listener, or `err(…)` with a message like
+///   `cannot listen on 127.0.0.1:80: Permission denied (os error 13)`.
+public fun listen(addr: String) -> Result[Listener, Error] {
+    unsafe {
+        let p = slot()
+        let fd = srListen(addr, p)
+        if fd < 0 {
+            return err(failure(p))
+        }
+        cFree(p.cast[UInt8]())
+        ok(Listener(fd=Atomic(fd), address=srLocal(fd)))
+    }
+}
+
+/// Opens a TCP connection to `addr`.
+///
+/// @param addr `host:port`, for example `"127.0.0.1:6379"` or `"example.com:80"`.
+/// @param timeout the most seconds to wait for the connection.
+/// @return the connection, or `err(…)` if no address of `addr` accepted it in time.
+public fun connect(addr: String, timeout: Double = 30.0) -> Result[Conn, Error] {
+    unsafe {
+        let p = slot()
+        let fd = srConnect(addr, timeout, p)
+        if fd < 0 {
+            return err(failure(p))
+        }
+        cFree(p.cast[UInt8]())
+        ok(Conn(fd=Atomic(fd)))
+    }
+}
+
+/// The text of `bytes[from..<to]` (all of `bytes` by default).
+///
+/// @return the text, or `nil` when the bytes are not valid UTF-8.
+public fun text(bytes: [UInt8], from: Int = 0, to: Int = -1) -> String? {
+    let end = if to < 0 { bytes.count } else { to }
+    unsafe {
+        let p = slot()
+        if !srText(bytes, from, end, p) {
+            cFree(p.cast[UInt8]())
+            return nil
+        }
+        let s = mem.transmute[String](p.read())
+        cFree(p.cast[UInt8]())
+        some(s)
+    }
+}

@@ -21,6 +21,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.csv` | `parse`, `format`, `quote`; CSV reading/writing with `@derive(Csv)` (see [below](#stdcsv)) |
 | `std.args` | Command-line parsing with `@derive(Args)` (see [06 §6.2](06-modules-tooling.md#62-entry-point)) |
 | `std.http` | `get post` client and a simple server |
+| `std.net` | TCP: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read write writeText shutdown close`), `text(bytes)` (see [below](#stdnet)) |
 | `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
 | `std.env` | `args()`, `var(name) -> String?` |
 | `std.process` | `run(cmd, args) -> Result[Int, Error]`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code; `exit(code)` |
@@ -241,3 +242,35 @@ http.serve("127.0.0.1:8080", handle)?
 - Server: `serve(addr, handler, max_requests=0)` calls `handler(Request) -> Response` for each request (`0` = unlimited). Port `0` picks a free port; the actual address is printed to stderr. `Request { method, path, query: [String: String], headers, body: [UInt8] }`; `query` is already decoded (`%21` → `!`).
 - Streamed responses: in a handler, `req.startStream(status=200, headers=[:]) -> Bool` sends the head of a response whose body comes in pieces (`Transfer-Encoding: chunked`, `Cache-Control: no-cache`), and `req.send(text) -> Bool` sends one piece at once; both return `false` when the client has gone away. The handler then returns any response (its body is ignored) and the stream ends. Server-sent events are `headers=["content-type": "text/event-stream"]` and pieces `"data: …\n\n"`; `suraes serve` streams model answers this way.
 - `reply(body, status=200, content_type="text/plain; charset=utf-8") -> Response`.
+
+## `std.net`
+
+```suraes
+import std.net
+
+fun serve(conn: net.Conn) {
+    loop {
+        let bytes = conn.read().unwrapOr([])
+        if bytes.isEmpty { break }                // the client closed the connection
+        if let err(_) = conn.write(bytes) { break }  // echo
+    }
+}
+
+fun main() -> Result[(), Error] {
+    let server = net.listen("127.0.0.1:7000")?
+    scope {
+        loop {
+            let ok(conn) = server.accept() else { continue }
+            spawn serve(conn)
+        }
+    }
+    ok(())
+}
+```
+
+- `listen(addr) -> Result[Listener, Error]`: `addr` is `host:port`; port `0` picks a free port, and `listener.address` shows which. `listener.accept() -> Result[Conn, Error]` waits for the next connection.
+- `connect(addr, timeout=30.0) -> Result[Conn, Error]` opens a connection (any address the host name resolves to).
+- `conn.read(max=65536) -> Result[[UInt8], Error]` waits for bytes: the bytes that arrived, or an empty list when the other side has closed. `conn.write(bytes, from=0, to=-1)` and `conn.writeText(text)` send everything before they return. Small writes leave at once (Nagle's algorithm is off).
+- `conn.shutdown()` ends both directions: a task waiting in `read` on the connection wakes up with no bytes (a server stops its clients' tasks this way). `close()` closes the socket; a `Listener` or `Conn` is also closed when its last reference goes away.
+- `text(bytes, from=0, to=-1) -> String?`: the bytes as text, or `nil` when they are not valid UTF-8.
+- Reads and writes block only the task that makes them, so a server gives each connection its own task. `Listener` and `Conn` are `Sync`, so tasks may share them.
