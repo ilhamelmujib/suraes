@@ -12,6 +12,7 @@ const path = require('path');
 const fs = require('fs');
 const { ChatProcess } = require('./chatProcess');
 const { modelsIn, describe } = require('./models');
+const { runProgram } = require('./runner');
 
 /** Files longer than this go with a message as the lines around the cursor. */
 const MAX_FILE_CHARS = 16000;
@@ -149,6 +150,9 @@ class ChatViewProvider {
     this.model = undefined;
     /** A message to put in the input once the view is there. */
     this.pendingPrefill = undefined;
+    /** Programs started with a code block's Run button, by the webview's id. */
+    /** @type {Map<string, {stop: () => void}>} */
+    this.runs = new Map();
   }
 
   /** @param {vscode.WebviewView} view */
@@ -376,6 +380,12 @@ class ChatViewProvider {
       case 'insert':
         await this.insert(m.code);
         break;
+      case 'run':
+        this.run(m.id, m.code);
+        break;
+      case 'stopRun':
+        this.runs.get(m.id)?.stop();
+        break;
       case 'newFile': {
         const doc = await vscode.workspace.openTextDocument({ content: m.code, language: m.lang || undefined });
         await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One });
@@ -396,7 +406,26 @@ class ChatViewProvider {
     }
   }
 
+  /** Runs the code of a block with `suraes run` (in the sandbox on macOS), its output
+   *  sent to the webview as it comes. */
+  run(id, code) {
+    if (this.runs.has(id)) return;
+    const r = runProgram(suraesPath(), code, {
+      onOutput: (text) => this.post({ type: 'runOutput', id, text }),
+    });
+    this.runs.set(id, r);
+    r.done.then((res) => {
+      this.runs.delete(id);
+      this.post({ type: 'runDone', id, code: res.code, signal: res.signal, timedOut: res.timedOut, stopped: res.stopped });
+    });
+  }
+
+  stopRuns() {
+    for (const r of this.runs.values()) r.stop();
+  }
+
   newConversation() {
+    this.stopRuns();
     this.proc?.stop();
     this.proc?.reset();
     this.post({ type: 'cleared', reason: 'new' });
@@ -560,6 +589,7 @@ class ChatViewProvider {
   }
 
   dispose() {
+    this.stopRuns();
     this.stop();
   }
 }

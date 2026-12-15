@@ -203,7 +203,37 @@
     if (current && !current.frame) current.frame = requestAnimationFrame(renderCurrent);
   }
 
+  /** Programs run from code blocks, by id (`answer:block`): their output stays when
+   *  the answer is drawn again. */
+  const runs = new Map();
+  let answers = 0;
+
+  /** Whether a code block is a suraes program that can run. */
+  function runnable(lang, code) {
+    return (lang === 'sur' || lang === 'suraes') && /\bfun\s+main\s*\(/.test(code || '');
+  }
+
+  /** Shows run `r` under its block (again, after the answer was drawn again). */
+  function drawRun(block, r) {
+    let box = block.querySelector('.run');
+    if (!box) {
+      box = el('div', 'run');
+      r.pre = el('pre', 'run-output');
+      r.state = el('div', 'run-state');
+      box.append(r.pre, r.state);
+      block.append(box);
+    } else {
+      r.pre = box.querySelector('.run-output');
+      r.state = box.querySelector('.run-state');
+    }
+    r.pre.textContent = r.out;
+    r.pre.hidden = !r.out;
+    r.state.textContent = r.status;
+    if (r.button) r.button.textContent = r.running ? 'Stop' : 'Run';
+  }
+
   function addCodeButtons(root, codes) {
+    if (!root.dataset.answer) root.dataset.answer = String(++answers);
     root.querySelectorAll('.code').forEach((block) => {
       const actions = block.querySelector('.code-actions');
       const i = Number(block.dataset.index);
@@ -225,6 +255,30 @@
         vscode.postMessage({ type: 'insert', code: codes[i] }),
       );
       act('New file', 'Open the code in a new file', () => vscode.postMessage({ type: 'newFile', code: codes[i], lang: languageId(lang) }));
+      if (runnable(lang, codes[i])) {
+        const id = `${root.dataset.answer}:${i}`;
+        const title =
+          navigator.platform.startsWith('Mac')
+            ? 'Run with suraes run, in the sandbox: only its own folder, no network'
+            : 'Run with suraes run';
+        act('Run', title, (b) => {
+          const r = runs.get(id);
+          if (r && r.running) {
+            vscode.postMessage({ type: 'stopRun', id });
+            return;
+          }
+          const next = { out: '', status: 'Running…', running: true, button: b, block };
+          runs.set(id, next);
+          drawRun(block, next);
+          vscode.postMessage({ type: 'run', id, code: codes[i] });
+        });
+        const r = runs.get(id);
+        if (r) {
+          r.button = actions.lastChild;
+          r.block = block;
+          drawRun(block, r);
+        }
+      }
     });
   }
 
@@ -521,6 +575,7 @@
       case 'cleared':
         if (busy) finish(null);
         messages.textContent = '';
+        runs.clear();
         if (m.reason === 'restart') notice('The model restarted with the new settings: a new conversation.');
         showEmpty();
         input.focus();
@@ -528,6 +583,28 @@
       case 'editState':
         onEditState(m);
         break;
+      case 'runOutput': {
+        const r = runs.get(m.id);
+        if (!r) break;
+        const stick = nearBottom();
+        r.out += m.text;
+        r.pre.textContent = r.out;
+        r.pre.hidden = false;
+        if (stick) scrollDown(true);
+        break;
+      }
+      case 'runDone': {
+        const r = runs.get(m.id);
+        if (!r) break;
+        r.running = false;
+        if (m.timedOut) r.status = 'Stopped after 60 s.';
+        else if (m.stopped) r.status = 'Stopped.';
+        else if (m.code === 0) r.status = 'Done.';
+        else if (m.code !== null) r.status = `Exit code ${m.code}.`;
+        else r.status = m.signal ? `Ended by ${m.signal}.` : 'Could not run.';
+        drawRun(r.block, r);
+        break;
+      }
       case 'focus':
         input.focus();
         break;

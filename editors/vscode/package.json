@@ -252,7 +252,7 @@
   "scripts": {
     "vscode:prepublish": "npm run build",
     "build": "esbuild extension.js --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify",
-    "test": "node test/grammar.test.mjs && node test/markdown.test.mjs && node test/models.test.mjs && node test/chatProcess.test.mjs",
+    "test": "node test/grammar.test.mjs && node test/markdown.test.mjs && node test/models.test.mjs && node test/chatProcess.test.mjs && node test/runner.test.mjs",
     "package": "vsce package"
   },
   "dependencies": {

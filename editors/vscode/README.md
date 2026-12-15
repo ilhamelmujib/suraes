@@ -23,7 +23,11 @@ you choose one (or set `$SURAES_AI_MODEL`).
   chip above the message box to leave it out. **suraes: Ask About Selection** (in the
   editor's context menu) starts a question about the selection.
 - Answers appear as they are written, in Markdown. Code blocks have **Copy**,
-  **Insert** (replaces the selection in the editor), and **New file**.
+  **Insert** (replaces the selection in the editor), and **New file**. A suraes
+  program (a block with `fun main()`) also has **Run**: `suraes run` runs it in a
+  temporary folder and its output appears under the block (**Stop** ends it; it stops
+  by itself after 60 s). On macOS it runs in the system sandbox: it may read and write
+  only its own folder, and has no network.
 - Enter sends, Shift+Enter starts a new line, Esc (or the stop button) stops the answer.
 - **New chat** (＋ in the view's title) clears the conversation.
 
