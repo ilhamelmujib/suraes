@@ -1,0 +1,269 @@
+//! Files opened once and read or written at any position: for databases, indexes, and
+//! other files that are changed in place rather than rewritten whole (`std.fs`).
+//!
+//! ```suraes
+//! import std.file.{File}
+//!
+//! fun main() -> Result[(), Error] {
+//!     let f = File.open("pages.bin")?
+//!     f.writeAt(4096, "page one".bytes())?    // the file grows; the gap reads as zeros
+//!     f.sync()?                                // on the disk, also after a power cut
+//!     print(f.size()?)                         // 4104
+//!     print(f.readAt(4096, 4)?)                // [112, 97, 103, 101]
+//!     f.truncate(4096)?
+//!     ok(())
+//! }
+//! ```
+//!
+//! A `File` is closed when its last reference goes away (or by `close`). It is meant
+//! for one task at a time: share it between tasks behind a `Mutex`.
+
+import std.net
+import std.unsafe as mem
+
+/// An open file, read and written at positions.
+public class File: Drop {
+    /// The path it was opened with, for error messages.
+    public let path: String
+    fd: Int
+    closed: Bool = false
+
+    /// Opens the file at `path` for reading and writing, creating it (empty) when it
+    /// does not exist and `create` is true.
+    public static fun open(path: String, create: Bool = true) -> Result[File, Error] {
+        unsafe {
+            let c = cString(path)
+            let flags = 2 | (if create { oCreat() } else { 0 }) | oExtra()
+            let fd = Int(cOpen(c, Int32(flags), 420))
+            cFree(c)
+            if fd < 0 {
+                return err(failure(path, errno()))
+            }
+            ok(File(path=path, fd=fd))
+        }
+    }
+
+    fun check() -> Result[(), Error] = if closed { err(Error.msg("{path}: the file is closed")) } else { ok(()) }
+
+    /// The size of the file in bytes.
+    public fun size() -> Result[Int, Error] {
+        check()?
+        unsafe {
+            let n = cLseek(Int32(fd), 0, Int32(2))
+            if n < 0 {
+                return err(failure(path, errno()))
+            }
+            ok(n)
+        }
+    }
+
+    /// Reads up to `count` bytes starting at `offset`: fewer only at the end of the file.
+    public fun readAt(offset: Int, count: Int) -> Result[[UInt8], Error] {
+        check()?
+        if offset < 0 || count < 0 {
+            return err(Error.msg("{path}: readAt({offset}, {count}): negative position or count"))
+        }
+        var out: [UInt8] = []
+        unsafe {
+            if cLseek(Int32(fd), offset, Int32(0)) < 0 {
+                return err(failure(path, errno()))
+            }
+            let buf = cMalloc(count.max(1))
+            var got = 0
+            while got < count {
+                let k = cRead(Int32(fd), buf.offset(got), count - got)
+                if k < 0 {
+                    let e = errno()
+                    if e == 4 {
+                        continue
+                    }
+                    cFree(buf)
+                    return err(failure(path, e))
+                }
+                if k == 0 {
+                    break
+                }
+                got += k
+            }
+            for i in 0..<got {
+                out.append(buf.offset(i).read())
+            }
+            cFree(buf)
+        }
+        ok(out)
+    }
+
+    /// Writes `data` starting at `offset`, growing the file if needed (a gap after the
+    /// old end reads as zeros).
+    public fun writeAt(offset: Int, data: [UInt8]) -> Result[(), Error] {
+        check()?
+        if offset < 0 {
+            return err(Error.msg("{path}: writeAt({offset}): negative position"))
+        }
+        unsafe {
+            if cLseek(Int32(fd), offset, Int32(0)) < 0 {
+                return err(failure(path, errno()))
+            }
+            let n = data.count
+            let buf = cMalloc(n.max(1))
+            for i in 0..<n {
+                buf.offset(i).write(data[i])
+            }
+            var done = 0
+            while done < n {
+                let k = cWrite(Int32(fd), buf.offset(done), n - done)
+                if k < 0 {
+                    let e = errno()
+                    if e == 4 {
+                        continue
+                    }
+                    cFree(buf)
+                    return err(failure(path, e))
+                }
+                done += k
+            }
+            cFree(buf)
+        }
+        ok(())
+    }
+
+    /// Returns once what was written is on the disk, so that it survives a crash or a
+    /// power cut.
+    public fun sync() -> Result[(), Error] {
+        check()?
+        unsafe {
+            if Int(cFsync(Int32(fd))) != 0 {
+                return err(failure(path, errno()))
+            }
+        }
+        ok(())
+    }
+
+    /// Cuts the file to `size` bytes (or grows it with zeros).
+    public fun truncate(size: Int) -> Result[(), Error] {
+        check()?
+        unsafe {
+            if Int(cTruncate(Int32(fd), size)) != 0 {
+                return err(failure(path, errno()))
+            }
+        }
+        ok(())
+    }
+
+    /// Closes the file; later calls fail. Closing twice does nothing.
+    public fun close() {
+        if !closed {
+            closed = true
+            unsafe {
+                cClose(Int32(fd))
+            }
+        }
+    }
+
+    fun drop() {
+        close()
+    }
+}
+
+fun failure(path: String, code: Int) -> Error {
+    unsafe {
+        let p = cStrerror(Int32(code))
+        var bytes: [UInt8] = []
+        var i = 0
+        while Int(p.offset(i).read()) != 0 {
+            bytes.append(p.offset(i).read())
+            i += 1
+        }
+        let text = net.text(bytes) ?? "error"
+        Error.msg("{path}: {text} (os error {code})")
+    }
+}
+
+unsafe fun cString(s: String) -> *UInt8 {
+    let b = s.bytes()
+    let p = cMalloc(b.count + 1)
+    for i in 0..<b.count {
+        p.offset(i).write(b[i])
+    }
+    p.offset(b.count).write(0)
+    p
+}
+
+unsafe fun errno() -> Int = Int(cErrno().read())
+
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> *UInt8
+
+@extern("free")
+unsafe fun cFree(p: *UInt8)
+
+@extern("open")
+@variadic
+unsafe fun cOpen(path: *UInt8, flags: Int32) -> Int32
+
+@extern("read")
+unsafe fun cRead(fd: Int32, p: *UInt8, n: Int) -> Int
+
+@extern("write")
+unsafe fun cWrite(fd: Int32, p: *UInt8, n: Int) -> Int
+
+@extern("close")
+unsafe fun cClose(fd: Int32) -> Int32
+
+@extern("strerror")
+unsafe fun cStrerror(code: Int32) -> *UInt8
+
+@cfg("macos")
+@extern("__error")
+unsafe fun cErrno() -> *Int32
+
+@cfg("linux")
+@extern("__errno_location")
+unsafe fun cErrno() -> *Int32
+
+@cfg("windows")
+@extern("_errno")
+unsafe fun cErrno() -> *Int32
+
+@cfg("macos")
+fun oCreat() -> Int = 512
+
+@cfg("linux")
+fun oCreat() -> Int = 64
+
+@cfg("windows")
+fun oCreat() -> Int = 256
+
+/// O_CLOEXEC; on Windows O_BINARY | O_NOINHERIT.
+@cfg("macos")
+fun oExtra() -> Int = 16777216
+
+@cfg("linux")
+fun oExtra() -> Int = 524288
+
+@cfg("windows")
+fun oExtra() -> Int = 32896
+
+@cfg("linux", "macos")
+@extern("lseek")
+unsafe fun cLseek(fd: Int32, offset: Int, whence: Int32) -> Int
+
+@cfg("windows")
+@extern("_lseeki64")
+unsafe fun cLseek(fd: Int32, offset: Int, whence: Int32) -> Int
+
+@cfg("linux", "macos")
+@extern("fsync")
+unsafe fun cFsync(fd: Int32) -> Int32
+
+@cfg("windows")
+@extern("_commit")
+unsafe fun cFsync(fd: Int32) -> Int32
+
+@cfg("linux", "macos")
+@extern("ftruncate")
+unsafe fun cTruncate(fd: Int32, size: Int) -> Int32
+
+@cfg("windows")
+@extern("_chsize_s")
+unsafe fun cTruncate(fd: Int32, size: Int) -> Int32

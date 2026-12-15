@@ -48,6 +48,14 @@ class NodeFS {
       return e.code === 'EISDIR' || e.code === 'EPERM' ? ERRNO.ISDIR : ERRNO.NOENT;
     }
   }
+  rename(from, to) {
+    try {
+      nodefs.renameSync(from, to);
+      return ERRNO.SUCCESS;
+    } catch (e) {
+      return e.code === 'EISDIR' ? ERRNO.ISDIR : e.code === 'ENOTDIR' ? ERRNO.NOTDIR : ERRNO.NOENT;
+    }
+  }
   list(path) {
     try {
       return nodefs.readdirSync(path).sort();

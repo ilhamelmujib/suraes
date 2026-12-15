@@ -58,6 +58,23 @@ public struct Segment {
     public text: String
 }
 
+/// The languages of multilingual Whisper models, in the order of their tokens: ISO 639-1
+/// codes (`haw`, `yue` have none). large-v3 knows all 100; the earlier models the first 99.
+public const LANGUAGES = ["en", "zh", "de", "es", "ru", "ko", "fr", "ja", "pt", "tr", "pl", "ca", "nl", "ar", "sv",
+    "it", "id", "hi", "fi", "vi", "he", "uk", "el", "ms", "cs", "ro", "da", "hu", "ta", "no", "th", "ur", "hr", "bg",
+    "lt", "la", "mi", "ml", "cy", "sk", "te", "fa", "lv", "bn", "sr", "az", "sl", "kn", "et", "mk", "br", "eu", "is",
+    "hy", "ne", "mn", "bs", "kk", "sq", "sw", "gl", "mr", "pa", "si", "km", "sn", "yo", "so", "af", "oc", "ka", "be",
+    "tg", "sd", "gu", "am", "yi", "lo", "uz", "fo", "ht", "ps", "tk", "nn", "mt", "sa", "lb", "my", "bo", "tl", "mg",
+    "as", "tt", "haw", "ln", "ha", "ba", "jw", "su", "yue"]
+
+/// What the decoder wrote for a window: the tokens, the probability of the no-speech
+/// token after the start, and the mean log-probability of the tokens (and the end).
+struct Decoded {
+    tokens: [Int]
+    noSpeech: Double
+    logprob: Double
+}
+
 /// Mel frames in one window of the encoder (30 s).
 const WINDOW = 3000
 
@@ -83,6 +100,8 @@ public struct Whisper {
     vocab: [[UInt8]]
     eot: Int
     sot: Int
+    languages: Int
+    translateToken: Int
     transcribeToken: Int
     timestampBegin: Int
 
@@ -135,7 +154,11 @@ public struct Whisper {
             vocab.append(tok)
         }
         let multilingual = vocabSize >= 51865
+        // as whisper.cpp counts them: 99 languages, 100 from large-v3 on; the special
+        // tokens after the languages move with their number
+        let languages = if multilingual { vocabSize - 51765 - 1 } else { 0 }
         let shift = if multilingual { 1 } else { 0 }
+        let after = if multilingual { languages - 98 } else { 0 }
         ok(Whisper(mels=hp("n_mels"), multilingual=multilingual, heads=hp("audio_head"),
             filters=t2("mel_filters")?,
             conv1=taps(g.tensor[Float[?, ?, ?]]("encoder.conv1.weight")?, device), conv1b=(t2("encoder.conv1.bias")?).flatten(),
@@ -143,11 +166,36 @@ public struct Whisper {
             audioPos=t2("encoder.positional_embedding")?, encoder=encoder, encLn=norm("encoder.ln_post")?,
             tokenEmb=t2("decoder.token_embedding.weight")?, textPos=t2("decoder.positional_embedding")?,
             decoder=decoder, decLn=norm("decoder.ln")?, vocab=vocab,
-            eot=50256 + shift, sot=50257 + shift, transcribeToken=50358 + shift, timestampBegin=50363 + shift))
+            languages=languages, eot=50256 + shift, sot=50257 + shift, translateToken=50357 + after,
+            transcribeToken=50358 + after, timestampBegin=50363 + after))
     }
 
     /// The text of `audio` (one channel at 16 kHz).
-    public fun transcribe(audio: Audio) -> String = segments(audio).map { it.text }.join("").trim()
+    ///
+    /// @param language the language spoken, as a code of [LANGUAGES] (`"en"`, `"id"`, …);
+    ///   `nil`: found from the first 30 seconds ([Whisper.detectLanguage]). An English-only
+    ///   model (`.en`) hears English whatever is given.
+    /// @param translate write the text in English, whatever the language spoken
+    ///   (multilingual models).
+    /// @param prompt text that comes before what is said, as in OpenAI's Whisper
+    ///   (`initial_prompt`): words and names written there, such as `"suraes, Toko Sari"`,
+    ///   are written that way when they are heard, and its style (punctuation, case) is
+    ///   followed.
+    /// @panics if `language` is not a code of [LANGUAGES] that the model knows.
+    public fun transcribe(audio: Audio, language: String? = nil, translate: Bool = false, prompt: String? = nil) -> String =
+        segments(audio, language=language, translate=translate, prompt=prompt).map { it.text }.join("").trim()
+
+    /// The language spoken in the first 30 seconds of `audio`, as a code of [LANGUAGES]:
+    /// the language token the model finds most likely after the start of a transcript.
+    /// `"en"` for an English-only model.
+    public fun detectLanguage(audio: Audio) -> String {
+        if !multilingual {
+            return "en"
+        }
+        let mel = logMel(audio, filters)
+        let d = decode(encode(mel[:, 0:WINDOW].to(audioPos.device)), [sot], true)
+        LANGUAGES[d.tokens[0] - sot - 1]
+    }
 
     /// The text of `audio` (one channel at 16 kHz) in pieces, each with its time.
     ///
@@ -155,14 +203,51 @@ public struct Whisper {
     /// starts and ends (timestamp tokens, with the rules of OpenAI's Whisper: in pairs,
     /// never going back, and the first within a second); the next window starts at the
     /// end of the last whole piece, so that no word is cut at the edge of a window.
-    public fun segments(audio: Audio) -> [Segment] {
+    ///
+    /// @param language the language spoken, as for [Whisper.transcribe].
+    /// @param translate write the text in English.
+    /// @param prompt text that comes before what is said, as for [Whisper.transcribe].
+    /// @panics if `language` is not a code of [LANGUAGES] that the model knows.
+    public fun segments(audio: Audio, language: String? = nil, translate: Bool = false, prompt: String? = nil) -> [Segment] {
+        var start = [sot]
+        if multilingual {
+            let code = language ?? detectLanguage(audio)
+            var index = -1
+            for (i, l) in LANGUAGES.enumerate() {
+                if l == code && i < languages {
+                    index = i
+                }
+            }
+            if index < 0 {
+                panic("Whisper: `{code}` is not a language of this model (see LANGUAGES)")
+            }
+            start = [sot, sot + 1 + index, if translate { translateToken } else { transcribeToken }]
+        }
+        // the earlier text: <|startofprev|>, then its last tokens (at most a quarter of the
+        // text context, so that the answer keeps the half the model is trained for)
+        var before: [Int] = []
+        if let some(text) = prompt {
+            let ids = encodeText(" " + text.trim())
+            let keep = textPos.shape[0] / 2 - 1 - start.count
+            if !ids.isEmpty {
+                before = [timestampBegin - 3] + (if ids.count > keep { ids[ids.count - keep:] } else { ids })
+            }
+        }
+        let prompt = before + start
         let mel = logMel(audio, filters)
         let frames = audio.samples.count / HOP
         var out: [Segment] = []
         var seek = 0
         while seek < frames {
             let size = if frames - seek < WINDOW { frames - seek } else { WINDOW }
-            let tokens = decode(encode(mel[:, seek:seek + WINDOW].to(audioPos.device)))
+            let decoded = decode(encode(mel[:, seek:seek + WINDOW].to(audioPos.device)), prompt, false)
+            // silence or noise, as OpenAI's Whisper judges it: the model finds no speech
+            // likely and is unsure of the text it would write (which is then made up)
+            if decoded.noSpeech > 0.6 && decoded.logprob < -1.0 {
+                seek += size
+                continue
+            }
+            let tokens = decoded.tokens
             let offset = Double(seek) / 100.0
             let n = tokens.count
             let isTime = tokens.map { it >= timestampBegin }
@@ -181,8 +266,9 @@ public struct Whisper {
                 var last = 0
                 for cut in cuts {
                     let piece = tokens[last:cut]
-                    let from = offset + 0.02 * Double(piece[0] - timestampBegin)
-                    let to = offset + 0.02 * Double(piece[piece.count - 1] - timestampBegin)
+                    // in frames of 10 ms (a timestamp is two), so that the seconds are exact
+                    let from = Double(seek + 2 * (piece[0] - timestampBegin)) / 100.0
+                    let to = Double(seek + 2 * (piece[piece.count - 1] - timestampBegin)) / 100.0
                     out.append(Segment(start=from, end=to, text=text(piece)))
                     last = cut
                 }
@@ -191,17 +277,58 @@ public struct Whisper {
                     advance = 2 * (tokens[last - 1] - timestampBegin)
                 }
             } else {
-                var duration = Double(size) / 100.0
+                var end = seek + size
                 let times = tokens.filter { it > timestampBegin }
                 if !times.isEmpty {
-                    duration = 0.02 * Double(times[times.count - 1] - timestampBegin)
+                    end = seek + 2 * (times[times.count - 1] - timestampBegin)
                 }
                 let words = text(tokens)
                 if !words.trim().isEmpty {
-                    out.append(Segment(start=offset, end=offset + duration, text=words))
+                    out.append(Segment(start=offset, end=Double(end) / 100.0, text=words))
                 }
             }
             seek += if advance > 0 { advance } else { size }
+        }
+        out
+    }
+
+    /// The tokens of `text`, as whisper.cpp finds them: the text is cut into words (letters,
+    /// digits, or other characters, each with the space before it), and each word into
+    /// the longest pieces that are tokens.
+    fun encodeText(text: String) -> [Int] {
+        var ids: [String: Int] = [:]
+        for (i, t) in vocab.enumerate() {
+            ids[key(t, 0, t.count)] = i
+        }
+        let bytes = text.bytes()
+        var out: [Int] = []
+        var i = 0
+        while i < bytes.count {
+            // a word: a space, then characters of one kind (bytes of a character together)
+            var end = i
+            if bytes[end] == 32 {
+                end += 1
+            }
+            let kind = byteKind(bytes, end)
+            while end < bytes.count && bytes[end] != 32 && byteKind(bytes, end) == kind {
+                end += 1
+            }
+            if end == i {
+                end = i + 1
+            }
+            // the longest pieces of the word that are tokens
+            var at = i
+            while at < end {
+                var to = end
+                while to > at + 1 && ids.get(key(bytes, at, to)) == nil {
+                    to -= 1
+                }
+                if let some(id) = ids.get(key(bytes, at, to)) {
+                    out.append(id)
+                }
+                at = to
+            }
+            i = end
         }
         out
     }
@@ -232,9 +359,10 @@ public struct Whisper {
         nn.layer_norm(x, encLn.0, encLn.1)
     }
 
-    /// The tokens the decoder writes for the encoder's output (greedily, at most half the
-    /// text context), without the start tokens and the end.
-    fun decode(audio: Float[?, ?]) -> [Int] {
+    /// The tokens the decoder writes for the encoder's output after `prompt` (greedily, at
+    /// most half the text context), without the prompt and the end. With `language`, only
+    /// the most likely language token after the prompt.
+    fun decode(audio: Float[?, ?], prompt: [Int], language: Bool) -> Decoded {
         // the keys and values of the audio for each block, computed once
         var crossK: [Float[?, ?]] = []
         var crossV: [Float[?, ?]] = []
@@ -246,9 +374,9 @@ public struct Whisper {
         }
         var selfK: [Float[?, ?]?] = decoder.map { _ -> nil }
         var selfV: [Float[?, ?]?] = decoder.map { _ -> nil }
-        // English, transcribing (a multilingual model is told so; an English one knows)
-        let prompt = if multilingual { [sot, sot + 1, transcribeToken] } else { [sot] }
         var tokens = prompt
+        var noSpeech = 0.0
+        var logprob = 0.0
         let limit = textPos.shape[0] / 2
         var pos = 0
         while pos < prompt.count + limit {
@@ -280,17 +408,33 @@ public struct Whisper {
                 x = x + mlp(x, b)
             }
             pos += 1
+            if pos == 1 && !language {
+                // after the start token: how likely the model finds that nobody speaks
+                let first = nn.linear(nn.layer_norm(x, decLn.0, decLn.1), tokenEmb)[0].softmax(axis=-1).to_list()
+                noSpeech = first[timestampBegin - 2]
+            }
             if pos < tokens.count {
                 continue
             }
             let logits = nn.linear(nn.layer_norm(x, decLn.0, decLn.1), tokenEmb)[0].to_list()
-            let next = choose(logits, tokens[prompt.count:])
+            if language {
+                var best = sot + 1
+                for t in sot + 1..<sot + 1 + languages {
+                    if logits[t] > logits[best] {
+                        best = t
+                    }
+                }
+                return Decoded(tokens=[best], noSpeech=0.0, logprob=0.0)
+            }
+            let (next, p) = choose(logits, tokens[prompt.count:])
+            logprob += p
             if next == eot {
                 break
             }
             tokens.append(next)
         }
-        tokens[prompt.count:]
+        let sampled = tokens[prompt.count:]
+        Decoded(tokens=sampled, noSpeech=noSpeech, logprob=logprob / Double(sampled.count + 1))
     }
 
     /// The next token: the most likely one that the rules allow. Special tokens other
@@ -298,7 +442,7 @@ public struct Whisper {
     /// of at most one second; timestamps come in pairs (the end of a piece, then the start
     /// of the next) and never go back; and when the timestamps together are more likely
     /// than any text token, a timestamp is written.
-    fun choose(logits: [Double], sampled: [Int]) -> Int {
+    fun choose(logits: [Double], sampled: [Int]) -> (Int, Double) {
         var xs = logits
         let n = xs.count
         let begin = timestampBegin
@@ -355,7 +499,12 @@ public struct Whisper {
                 best = i
             }
         }
-        best
+        // its log-probability among the tokens the rules allow
+        var sum = 0.0
+        for i in 0..<n {
+            sum += math.exp(xs[i] - xs[best])
+        }
+        (best, -math.log(sum))
     }
 
     fun mlp(x: Float[?, ?], b: Block) -> Float[?, ?] {
@@ -389,6 +538,27 @@ fun utf8(b: [UInt8], from: Int, to: Int) -> String {
         }
     }
     s
+}
+
+/// `b[from..<to]` as a key of the vocabulary: one character for each byte.
+fun key(b: [UInt8], from: Int, to: Int) -> String {
+    var s = ""
+    for i in from..<to {
+        s += String(Char(Int(b[i]) + 256))
+    }
+    s
+}
+
+/// 0 for a letter (or a byte of a character beyond ASCII), 1 for a digit, 2 for others.
+fun byteKind(b: [UInt8], i: Int) -> Int {
+    if i >= b.count {
+        return 3
+    }
+    let c = Int(b[i])
+    if c >= 128 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) {
+        return 0
+    }
+    if c >= 48 && c <= 57 { 1 } else { 2 }
 }
 
 /// Sets `xs[from..<to]` to minus infinity: tokens that cannot come next.

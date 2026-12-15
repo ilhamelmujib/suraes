@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- The microphone hears other languages than English: `suraes.speech.language` (default
+  `auto`, found from what you say; or `id`, `de`, `ja`, …). A multilingual Whisper model
+  (`ggml-base.bin`) is chosen first unless the language is `en`.
+- `suraes.speech.prompt`: names and terms you may say (`Dewi, Toko Sari`), written that
+  way when the microphone hears them.
+
 ## 0.3.0
 
 - Chat panel: a microphone button next to Send. Speak, click it again, and the text of

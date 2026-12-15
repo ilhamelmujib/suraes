@@ -67,8 +67,12 @@ function speechModel() {
   const set = expand(config().get('speech.model') || process.env.SURAES_WHISPER_MODEL || '');
   if (set) return set;
   const all = modelFolders().flatMap((f) => speechModelsIn(f));
+  // a multilingual model when the language is not English, else an English one first
+  const language = config().get('speech.language') || 'auto';
   const english = all.find((m) => /\.en\.bin$/i.test(m.file));
-  return (english || all[0])?.file || '';
+  const multilingual = all.find((m) => !/\.en\.bin$/i.test(m.file));
+  const pick = language === 'en' ? english || multilingual : multilingual || english;
+  return pick?.file || '';
 }
 
 /** The short names of model files, kept while the file stays the same. */
@@ -452,7 +456,11 @@ class ChatViewProvider {
       });
       return;
     }
-    const proc = spawn(suraesPath(), ['transcribe', '--mic', '--json', '--model', model], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const language = config().get('speech.language') || 'auto';
+    const args = ['transcribe', '--mic', '--json', '--language', language, '--model', model];
+    const hint = (config().get('speech.prompt') || '').trim();
+    if (hint) args.push('--prompt', hint);
+    const proc = spawn(suraesPath(), args, { stdio: ['pipe', 'pipe', 'pipe'] });
     this.mic = proc;
     let out = '';
     let err = '';

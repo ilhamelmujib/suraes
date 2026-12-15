@@ -81,15 +81,36 @@ section).
 
 ### Added
 
+- `std.crypto`: `sha256`, `hmacSha256`, `pbkdf2`, `hashPassword` and `checkPassword`
+  (PBKDF2-SHA256, 600,000 rounds, a random salt), `randomBytes` from the operating
+  system, `equal` in constant time, `hex` and `fromHex`. Checked against Python's
+  hashlib and hmac.
+- `std.date`: `DateTime` from a `time.now()` timestamp in the local time zone, in UTC,
+  or at an offset (`year month dayOfMonth hour minute second weekday`, `iso()`),
+  `startOfDay("yyyy-mm-dd")`, `addDays`, `parseDay`, and the civil-day arithmetic.
+- `std.file`: a `File` that stays open, read and written at any offset (`readAt`,
+  `writeAt`, `size`, `truncate`, `sync`), for databases and logs.
+- `std.fs`: `appendText`, `appendBytes` (add to the end of a file, creating it), `rename(from,
+  to)` (replacing `to` at once, also on Windows), and `sync(path)` (to the disk, for a
+  file or a folder), so a program can keep a journal that survives a crash: append,
+  sync, and replace a snapshot by writing a new file and renaming it. They run under
+  WASI too.
 - `std.ai.whisper`: speech to text with Whisper models (the `ggml-*.bin` files of
   whisper.cpp; the first load writes a GGUF copy next to the file, which later loads
   map). `Whisper.load(path, device)`, `transcribe(audio)`, and `segments(audio)` with
   start and end times: long audio is read 30 seconds at a time, and the timestamp rules
-  of OpenAI's Whisper place each window after the last whole piece, so no word is cut.
+  of OpenAI's Whisper place each window after the last whole piece, so no word is cut;
+  a window the model finds silent (no-speech probability above 0.6 and mean
+  log-probability below -1, as in OpenAI's Whisper) writes no made-up text.
   On 95 s of speech with `ggml-base.en.bin`: 1.3% word error rate (whisper.cpp: 1.7%).
+  Multilingual models hear 99 languages (large-v3: 100, `LANGUAGES`): `language="id"`,
+  or found from the first 30 seconds (`detectLanguage`), and `translate=true` for
+  English text. `prompt=` gives text that comes before the speech (names, terms).
 - `suraes transcribe file.wav…`: the text of speech in WAV files, plain, with
   timestamps (`--timestamps`), as SubRip subtitles (`--srt`), or as JSON lines
-  (`--json`); the model from `--model` or `$SURAES_WHISPER_MODEL`. `--mic` records the
+  (`--json`); the model from `--model` or `$SURAES_WHISPER_MODEL`; `--language CODE`
+  (default `auto`), `--translate`, and `--prompt TEXT` (names and terms the speech may
+  contain, Whisper's initial prompt; the same tokens as whisper.cpp's `--prompt`). `--mic` records the
   microphone until Enter and writes its text (macOS).
 - `std.ai.audio`: WAV files (8- to 32-bit integer and float samples, extensible
   format, any rate and channels), `mono()`, band-limited `resampled(rate)`, and the
@@ -658,6 +679,8 @@ section).
 
 ### Fixed
 
+- `Result.map` leaked the old value when it held a list, map, or string: the closure's
+  result replaced it without freeing it. Found by a sample's leak check.
 - Values made in a loop inside a `scope` leaked. A `loop { }` that starts no task now
   frees its values each time round, as `for` and `while` did. When the loop does start
   tasks, a value of its body (an object given to `spawn`, say) is handed to the

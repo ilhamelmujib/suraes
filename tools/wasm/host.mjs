@@ -53,6 +53,31 @@ export class MemFS {
     if (this.dirs.has(path)) return ERRNO.ISDIR;
     return this.files.delete(path) ? ERRNO.SUCCESS : ERRNO.NOENT;
   }
+  rename(from, to) {
+    if (this.dirs.has(from)) {
+      if (this.files.has(to)) return ERRNO.NOTDIR;
+      for (const d of [...this.dirs]) {
+        if (d === from || d.startsWith(from + '/')) {
+          this.dirs.delete(d);
+          this.dirs.add(to + d.slice(from.length));
+        }
+      }
+      for (const [p, data] of [...this.files]) {
+        if (p.startsWith(from + '/')) {
+          this.files.delete(p);
+          this.files.set(to + p.slice(from.length), data);
+        }
+      }
+      return ERRNO.SUCCESS;
+    }
+    const data = this.files.get(from);
+    if (!data) return ERRNO.NOENT;
+    if (this.dirs.has(to)) return ERRNO.ISDIR;
+    if (!this.dirs.has(MemFS.parent(to))) return ERRNO.NOENT;
+    this.files.delete(from);
+    this.files.set(to, data);
+    return ERRNO.SUCCESS;
+  }
   list(path) {
     const prefix = path === '/' ? '/' : path + '/';
     const names = new Set();
@@ -263,6 +288,36 @@ export async function runWasi(wasm, opts = {}) {
     path_create_directory: (dirfd, p, n) => {
       const path = pathOf(dirfd, p, n);
       return path ? fs.mkdir(path) : ERRNO.BADF;
+    },
+    random_get: (p, n) => {
+      globalThis.crypto.getRandomValues(u8().subarray(p, p + n));
+      return ERRNO.SUCCESS;
+    },
+    fd_seek: (fd, offset, whence, out) => {
+      const f = fds.get(fd);
+      if (!f || f.dir) return ERRNO.BADF;
+      const size = (fs.read(f.path) ?? new Uint8Array()).length;
+      const base = whence === 0 ? 0 : whence === 1 ? f.pos : size;
+      const at = base + Number(offset);
+      if (at < 0) return ERRNO.INVAL;
+      f.pos = at;
+      view().setBigUint64(out, BigInt(at), true);
+      return ERRNO.SUCCESS;
+    },
+    fd_filestat_set_size: (fd, size) => {
+      const f = fds.get(fd);
+      if (!f || f.dir) return ERRNO.BADF;
+      const old = fs.read(f.path) ?? new Uint8Array();
+      const next = new Uint8Array(Number(size));
+      next.set(old.subarray(0, Math.min(old.length, next.length)));
+      fs.write(f.path, next);
+      return ERRNO.SUCCESS;
+    },
+    fd_sync: (fd) => (fds.has(fd) ? ERRNO.SUCCESS : ERRNO.BADF),
+    path_rename: (dirfd, p, n, toDirfd, q, m) => {
+      const from = pathOf(dirfd, p, n);
+      const to = pathOf(toDirfd, q, m);
+      return from && to ? fs.rename(from, to) : ERRNO.BADF;
     },
     path_unlink_file: (dirfd, p, n) => {
       const path = pathOf(dirfd, p, n);

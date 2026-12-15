@@ -1366,6 +1366,33 @@ extension std.fs {
     /// The same rules as for [std.fs.write_text] apply.
     fun write_bytes(path: String, data: [UInt8]) -> Result[(), Error]
 
+    /// Adds `text` to the end of a file, creating it if it does not exist.
+    ///
+    /// Each call writes its text with one `write` in append mode, so lines added by
+    /// several processes are not mixed. The text is in the system's cache when the call
+    /// returns; [std.fs.sync] writes it to the disk.
+    fun append_text(path: String, text: String) -> Result[(), Error]
+
+    /// Adds bytes to the end of a file, creating it if it does not exist.
+    ///
+    /// The same rules as for [std.fs.append_text] apply.
+    fun append_bytes(path: String, data: [UInt8]) -> Result[(), Error]
+
+    /// Moves a file or directory from `from` to `to` in one step, replacing a file at `to`.
+    ///
+    /// Other programs see either the old file at `to` or the new one, never a part: write
+    /// to a new file, [std.fs.sync] it, then rename it over the old one to replace a file
+    /// safely. Both paths must be on the same file system.
+    fun rename(from: String, to: String) -> Result[(), Error]
+
+    /// Writes what the system holds in its cache of a file to the disk, and returns once
+    /// the disk has it.
+    ///
+    /// After `sync`, the file's contents survive a crash or a power cut. Syncing a
+    /// directory makes its entries (files created, removed, or renamed in it) survive the
+    /// same way.
+    fun sync(path: String) -> Result[(), Error]
+
     /// Whether a file or directory exists at `path`.
     ///
     /// Returns `false` also when the path cannot be checked, for example when it contains

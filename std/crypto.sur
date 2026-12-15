@@ -1,0 +1,403 @@
+//! Hashes, message authentication, password storage, and random bytes from the
+//! operating system.
+//!
+//! ```suraes
+//! import std.crypto
+//!
+//! fun main() {
+//!     print(crypto.hex(crypto.sha256("abc".bytes())))
+//!     // ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+//!     let stored = crypto.hashPassword("correct horse")
+//!     print(crypto.checkPassword("correct horse", stored))  // true
+//!     print(crypto.checkPassword("wrong", stored))          // false
+//! }
+//! ```
+//!
+//! `sha256` and `hmacSha256` follow FIPS 180-4 and RFC 2104, `pbkdf2` RFC 8018 (with
+//! HMAC-SHA-256). [randomBytes] reads the system's secure source (`getentropy` on
+//! Linux and macOS, `rand_s` on Windows, `random_get` in WebAssembly), so its bytes
+//! are fit for keys, salts, and session tokens; `std.random` is not.
+
+import std.net
+import std.unsafe as mem
+
+const MASK = 0xFFFFFFFF
+
+/// The 64 round constants of SHA-256.
+const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]
+
+/// The state of SHA-256 before any data.
+const START = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+
+fun rotr(x: Int, n: Int) -> Int = ((x >> n) | (x << (32 - n))) & MASK
+
+/// Runs the compression function on the 16 big-endian words of one 64-byte block.
+///
+/// The rounds are unrolled eight at a time, so the working variables change roles
+/// instead of being moved. Rotations leave bits above the 32 low ones; they never
+/// reach the low ones (only `+ ^ & |` follow), and each result is masked when stored.
+fun compress(inout h: [Int], inout w: [Int]) {
+    for t in 16..<64 {
+        let a = w[t - 15]
+        let b = w[t - 2]
+        let s0 = rotr(a, 7) ^ rotr(a, 18) ^ (a >> 3)
+        let s1 = rotr(b, 17) ^ rotr(b, 19) ^ (b >> 10)
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) & MASK
+    }
+    var a = h[0]
+    var b = h[1]
+    var c = h[2]
+    var d = h[3]
+    var e = h[4]
+    var f = h[5]
+    var g = h[6]
+    var k = h[7]
+    var t1 = 0
+    var t = 0
+    while t < 64 {
+        t1 = k + (((e >> 6) | (e << 26)) ^ ((e >> 11) | (e << 21)) ^ ((e >> 25) | (e << 7))) + ((e & f) ^ (~e & g)) + K[t + 0] + w[t + 0]
+        d = (d + t1) & MASK
+        k = (t1 + (((a >> 2) | (a << 30)) ^ ((a >> 13) | (a << 19)) ^ ((a >> 22) | (a << 10))) + ((a & b) ^ (a & c) ^ (b & c))) & MASK
+        t1 = g + (((d >> 6) | (d << 26)) ^ ((d >> 11) | (d << 21)) ^ ((d >> 25) | (d << 7))) + ((d & e) ^ (~d & f)) + K[t + 1] + w[t + 1]
+        c = (c + t1) & MASK
+        g = (t1 + (((k >> 2) | (k << 30)) ^ ((k >> 13) | (k << 19)) ^ ((k >> 22) | (k << 10))) + ((k & a) ^ (k & b) ^ (a & b))) & MASK
+        t1 = f + (((c >> 6) | (c << 26)) ^ ((c >> 11) | (c << 21)) ^ ((c >> 25) | (c << 7))) + ((c & d) ^ (~c & e)) + K[t + 2] + w[t + 2]
+        b = (b + t1) & MASK
+        f = (t1 + (((g >> 2) | (g << 30)) ^ ((g >> 13) | (g << 19)) ^ ((g >> 22) | (g << 10))) + ((g & k) ^ (g & a) ^ (k & a))) & MASK
+        t1 = e + (((b >> 6) | (b << 26)) ^ ((b >> 11) | (b << 21)) ^ ((b >> 25) | (b << 7))) + ((b & c) ^ (~b & d)) + K[t + 3] + w[t + 3]
+        a = (a + t1) & MASK
+        e = (t1 + (((f >> 2) | (f << 30)) ^ ((f >> 13) | (f << 19)) ^ ((f >> 22) | (f << 10))) + ((f & g) ^ (f & k) ^ (g & k))) & MASK
+        t1 = d + (((a >> 6) | (a << 26)) ^ ((a >> 11) | (a << 21)) ^ ((a >> 25) | (a << 7))) + ((a & b) ^ (~a & c)) + K[t + 4] + w[t + 4]
+        k = (k + t1) & MASK
+        d = (t1 + (((e >> 2) | (e << 30)) ^ ((e >> 13) | (e << 19)) ^ ((e >> 22) | (e << 10))) + ((e & f) ^ (e & g) ^ (f & g))) & MASK
+        t1 = c + (((k >> 6) | (k << 26)) ^ ((k >> 11) | (k << 21)) ^ ((k >> 25) | (k << 7))) + ((k & a) ^ (~k & b)) + K[t + 5] + w[t + 5]
+        g = (g + t1) & MASK
+        c = (t1 + (((d >> 2) | (d << 30)) ^ ((d >> 13) | (d << 19)) ^ ((d >> 22) | (d << 10))) + ((d & e) ^ (d & f) ^ (e & f))) & MASK
+        t1 = b + (((g >> 6) | (g << 26)) ^ ((g >> 11) | (g << 21)) ^ ((g >> 25) | (g << 7))) + ((g & k) ^ (~g & a)) + K[t + 6] + w[t + 6]
+        f = (f + t1) & MASK
+        b = (t1 + (((c >> 2) | (c << 30)) ^ ((c >> 13) | (c << 19)) ^ ((c >> 22) | (c << 10))) + ((c & d) ^ (c & e) ^ (d & e))) & MASK
+        t1 = a + (((f >> 6) | (f << 26)) ^ ((f >> 11) | (f << 21)) ^ ((f >> 25) | (f << 7))) + ((f & g) ^ (~f & k)) + K[t + 7] + w[t + 7]
+        e = (e + t1) & MASK
+        a = (t1 + (((b >> 2) | (b << 30)) ^ ((b >> 13) | (b << 19)) ^ ((b >> 22) | (b << 10))) + ((b & c) ^ (b & d) ^ (c & d))) & MASK
+        t += 8
+    }
+    h[0] = (h[0] + a) & MASK
+    h[1] = (h[1] + b) & MASK
+    h[2] = (h[2] + c) & MASK
+    h[3] = (h[3] + d) & MASK
+    h[4] = (h[4] + e) & MASK
+    h[5] = (h[5] + f) & MASK
+    h[6] = (h[6] + g) & MASK
+    h[7] = (h[7] + k) & MASK
+}
+
+/// Hashes `data` into the state `h`, as the rest of a message whose first `before`
+/// bytes (a multiple of 64) are already in `h`, padding included.
+fun finish(inout h: [Int], data: [UInt8], before: Int) {
+    var w = List.filled(64, 0)
+    let n = data.count
+    var i = 0
+    while i + 64 <= n {
+        for j in 0..<16 {
+            let p = i + 4 * j
+            w[j] = (Int(data[p]) << 24) | (Int(data[p + 1]) << 16) | (Int(data[p + 2]) << 8) | Int(data[p + 3])
+        }
+        compress(&h, &w)
+        i += 64
+    }
+    // the last bytes, the 0x80 marker, zeros, and the length in bits
+    var last = List.filled(if n - i < 56 { 64 } else { 128 }, UInt8(0))
+    for j in i..<n {
+        last[j - i] = data[j]
+    }
+    last[n - i] = 0x80
+    let bits = (before + n) * 8
+    for j in 0..<8 {
+        last[last.count - 1 - j] = UInt8((bits >> (8 * j)) & 255)
+    }
+    var at = 0
+    while at < last.count {
+        for j in 0..<16 {
+            let p = at + 4 * j
+            w[j] = (Int(last[p]) << 24) | (Int(last[p + 1]) << 16) | (Int(last[p + 2]) << 8) | Int(last[p + 3])
+        }
+        compress(&h, &w)
+        at += 64
+    }
+}
+
+fun digest(h: [Int]) -> [UInt8] {
+    var out: [UInt8] = []
+    for x in h {
+        out.append(UInt8(x >> 24))
+        out.append(UInt8((x >> 16) & 255))
+        out.append(UInt8((x >> 8) & 255))
+        out.append(UInt8(x & 255))
+    }
+    out
+}
+
+/// The SHA-256 hash of `data`: 32 bytes.
+public fun sha256(data: [UInt8]) -> [UInt8] {
+    var h = START
+    finish(&h, data, 0)
+    digest(h)
+}
+
+/// The inner and outer states of HMAC-SHA-256 with `key`: SHA-256 after the first
+/// block (key ^ ipad, key ^ opad), so each message costs only its own blocks.
+struct Keyed {
+    inner: [Int]
+    outer: [Int]
+}
+
+fun keyed(key: [UInt8]) -> Keyed {
+    let k = if key.count > 64 { sha256(key) } else { key }
+    var w = List.filled(64, 0)
+    var inner = START
+    var outer = START
+    for pass in 0..<2 {
+        let pad = if pass == 0 { 0x36 } else { 0x5c }
+        for j in 0..<16 {
+            var x = 0
+            for b in 0..<4 {
+                let i = 4 * j + b
+                let byte = if i < k.count { Int(k[i]) } else { 0 }
+                x = (x << 8) | (byte ^ pad)
+            }
+            w[j] = x
+        }
+        if pass == 0 {
+            compress(&inner, &w)
+        } else {
+            compress(&outer, &w)
+        }
+    }
+    Keyed(inner=inner, outer=outer)
+}
+
+fun mac(k: Keyed, data: [UInt8]) -> [UInt8] {
+    var h = k.inner
+    finish(&h, data, 64)
+    var o = k.outer
+    finish(&o, digest(h), 64)
+    digest(o)
+}
+
+/// The HMAC-SHA-256 of `data` with `key` (RFC 2104): 32 bytes that only a holder of
+/// `key` can make, for signing tokens and cookies.
+public fun hmacSha256(key: [UInt8], data: [UInt8]) -> [UInt8] = mac(keyed(key), data)
+
+/// PBKDF2 with HMAC-SHA-256 (RFC 8018): `length` bytes derived from `password` and
+/// `salt` by `iterations` rounds. More rounds make each guess of a password slower.
+public fun pbkdf2(password: [UInt8], salt: [UInt8], iterations: Int, length: Int = 32) -> [UInt8] {
+    if iterations < 1 || length < 1 {
+        panic("pbkdf2: iterations and length must be at least 1")
+    }
+    let k = keyed(password)
+    let inner = k.inner
+    let outer = k.outer
+    // after the first round every message is one 32-byte hash: one block with fixed
+    // padding (0x80, zeros, and the length: 64 + 32 bytes), so the rounds work on words
+    var w = List.filled(64, 0)
+    var h = List.filled(8, 0)
+    var o = List.filled(8, 0)
+    var out: [UInt8] = []
+    var block = 1
+    while out.count < length {
+        var first = salt
+        first.append(UInt8(block >> 24))
+        first.append(UInt8((block >> 16) & 255))
+        first.append(UInt8((block >> 8) & 255))
+        first.append(UInt8(block & 255))
+        let u = mac(k, first)
+        var t = List.filled(8, 0)
+        for j in 0..<8 {
+            t[j] = (Int(u[4 * j]) << 24) | (Int(u[4 * j + 1]) << 16) | (Int(u[4 * j + 2]) << 8) | Int(u[4 * j + 3])
+            o[j] = t[j]
+        }
+        for _ in 1..<iterations {
+            for j in 0..<8 {
+                w[j] = o[j]
+                h[j] = inner[j]
+            }
+            pad(&w)
+            compress(&h, &w)
+            for j in 0..<8 {
+                w[j] = h[j]
+                o[j] = outer[j]
+            }
+            pad(&w)
+            compress(&o, &w)
+            for j in 0..<8 {
+                t[j] = t[j] ^ o[j]
+            }
+        }
+        for b in digest(t) {
+            if out.count < length {
+                out.append(b)
+            }
+        }
+        block += 1
+    }
+    out
+}
+
+/// Words 8–15 of a block that holds one 32-byte hash after a 64-byte block.
+fun pad(inout w: [Int]) {
+    w[8] = 0x80000000
+    for j in 9..<15 {
+        w[j] = 0
+    }
+    w[15] = 768
+}
+
+/// Whether `a` and `b` are the same bytes, in a time that depends only on their
+/// lengths (not on where they differ), for comparing secrets such as signatures.
+public fun equal(a: [UInt8], b: [UInt8]) -> Bool {
+    if a.count != b.count {
+        return false
+    }
+    var diff = 0
+    for i in 0..<a.count {
+        diff = diff | (Int(a[i]) ^ Int(b[i]))
+    }
+    diff == 0
+}
+
+/// `bytes` as lowercase hexadecimal, two digits a byte.
+public fun hex(bytes: [UInt8]) -> String {
+    let digits = "0123456789abcdef".bytes()
+    var out: [UInt8] = []
+    for b in bytes {
+        out.append(digits[Int(b) >> 4])
+        out.append(digits[Int(b) & 15])
+    }
+    net.text(out) ?? ""
+}
+
+fun hexDigit(c: UInt8) -> Int {
+    let x = Int(c)
+    if x >= 48 && x <= 57 {
+        return x - 48
+    }
+    if x >= 97 && x <= 102 {
+        return x - 87
+    }
+    if x >= 65 && x <= 70 {
+        return x - 55
+    }
+    -1
+}
+
+/// The bytes written in hexadecimal by `text` (either case), or `nil` if it is not an
+/// even number of hexadecimal digits.
+public fun fromHex(text: String) -> [UInt8]? {
+    let b = text.bytes()
+    if b.count % 2 != 0 {
+        return nil
+    }
+    var out: [UInt8] = []
+    var i = 0
+    while i < b.count {
+        let hi = hexDigit(b[i])
+        let lo = hexDigit(b[i + 1])
+        if hi < 0 || lo < 0 {
+            return nil
+        }
+        out.append(UInt8(hi * 16 + lo))
+        i += 2
+    }
+    out
+}
+
+/// `n` random bytes from the operating system's secure source. Panics if the system
+/// gives none (which does not happen on a working system).
+public fun randomBytes(n: Int) -> [UInt8] {
+    var out: [UInt8] = []
+    unsafe {
+        let p = cMalloc(256)
+        while out.count < n {
+            let k = (n - out.count).min(256)
+            if !fill(p, k) {
+                cFree(p)
+                panic("randomBytes: the system has no random source")
+            }
+            for i in 0..<k {
+                out.append(p.offset(i).read())
+            }
+        }
+        cFree(p)
+    }
+    out
+}
+
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> *UInt8
+
+@extern("free")
+unsafe fun cFree(p: *UInt8)
+
+@extern("getentropy")
+@cfg("linux", "macos")
+unsafe fun cGetentropy(p: *UInt8, n: Int) -> Int32
+
+/// Fills `n` (at most 256) bytes at `p`.
+@cfg("linux", "macos")
+unsafe fun fill(p: *UInt8, n: Int) -> Bool = Int(cGetentropy(p, n)) == 0
+
+@extern("rand_s")
+@cfg("windows")
+unsafe fun cRandS(out: *UInt32) -> Int32
+
+@cfg("windows")
+unsafe fun fill(p: *UInt8, n: Int) -> Bool {
+    let w = mem.ptr[UInt32](cMalloc(4).addr())
+    for i in 0..<n {
+        if Int(cRandS(w)) != 0 {
+            cFree(mem.ptr[UInt8](w.addr()))
+            return false
+        }
+        p.offset(i).write(UInt8(Int(w.read()) & 255))
+    }
+    cFree(mem.ptr[UInt8](w.addr()))
+    true
+}
+
+/// The rounds of PBKDF2 that [hashPassword] uses unless told otherwise: OWASP's
+/// recommendation for PBKDF2-HMAC-SHA-256 (2023).
+public const PASSWORD_ROUNDS = 600000
+
+/// A string to store in place of `password`: `pbkdf2-sha256$<rounds>$<salt>$<hash>`,
+/// with a new random 16-byte salt and the hash in hexadecimal. [checkPassword] tells
+/// whether a password matches it; the password itself cannot be read back from it.
+public fun hashPassword(password: String, rounds: Int = PASSWORD_ROUNDS) -> String {
+    let salt = randomBytes(16)
+    let h = pbkdf2(password.bytes(), salt, rounds)
+    "pbkdf2-sha256${rounds}${hex(salt)}${hex(h)}"
+}
+
+/// Whether `password` is the one `stored` was made from by [hashPassword]. A `stored`
+/// string in another format matches no password.
+public fun checkPassword(password: String, stored: String) -> Bool {
+    let parts = stored.split("$")
+    if parts.count != 4 || parts[0] != "pbkdf2-sha256" {
+        return false
+    }
+    let rounds = parts[1].parseInt().ok() ?? 0
+    let salt = fromHex(parts[2]) ?? []
+    let want = fromHex(parts[3]) ?? []
+    if rounds < 1 || want.count != 32 {
+        return false
+    }
+    equal(pbkdf2(password.bytes(), salt, rounds), want)
+}

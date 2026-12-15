@@ -13,8 +13,9 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedBy enumerate zip take skip chunked windowed any all count first last join`, on lists also `distinct flatMap` and, for a list of lists, `flatten`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
 | `std.math` | `sqrt exp log sin cos`; constants `PI E INF NAN`. `abs min max clamp` are methods of the numbers: `x.abs()`, `a.min(b)`, `x.clamp(lo, hi)` |
 | `std.random` | `Rng(seed=…)` (xorshift64*; without a seed, from the clock) with `next nextInt uniform normal choice shuffle` (see [below](#stdrandom)) |
+| `std.crypto` | `sha256 hmacSha256 pbkdf2 hashPassword checkPassword randomBytes equal hex fromHex`: hashes, signatures, password storage, and secure random bytes (see [below](#stdcrypto)) |
 | `std.stats` | `compare(a, b)`: paired scores → mean difference, 95% interval, `verdict` (better, worse, same); `mean(xs)` (see [below](#stdstats)) |
-| `std.fs` | `readText readBytes writeText writeBytes exists remove listDir mkdir` |
+| `std.fs` | `readText readBytes writeText writeBytes appendText appendBytes rename sync exists remove listDir mkdir`; for files that must survive a crash, write a new file, `sync` it, then `rename` it over the old one |
 | `std.progress` | `start(total=, label=)` → `Bar` with `advance setDone say tick log finish`: a live line on a terminal, plain lines in a log (see [below](#stdprogress)) |
 | `std.io` | `readLine() -> String?`, `read(n) -> String?` (standard input), `write(s)`, `flush()`, `isTerminal()`, `terminalWidth()` (standard output) |
 | `std.json` | `encode`, `decode[T]`, dynamic `Value`, `@derive(Json)` |
@@ -23,6 +24,8 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.http` | `get post` client and a simple server |
 | `std.net` | TCP: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read write writeText shutdown close`), `text(bytes)` (see [below](#stdnet)) |
 | `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
+| `std.date` | `local(t)`, `utc(t)`, `at(t, offset)` → `DateTime` (`year month dayOfMonth hour minute second weekday offset`, `day() clock() iso() toString()`); `startOfDay("yyyy-mm-dd")`, `addDays`, `parseDay`, `offsetAt(t)`, `daysFromCivil`, `civilFromDays`: calendar dates and the local time zone for `time.now()` timestamps |
+| `std.file` | `File.open(path, create=true)` → `File` (`size() readAt(offset, count) writeAt(offset, bytes) sync() truncate(size) close()`, closed by `Drop` too): reading and writing at any offset in a file that stays open, for databases and logs |
 | `std.env` | `args()`, `var(name) -> String?` |
 | `std.process` | `run(cmd, args) -> Result[Int, Error]`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code; `exit(code)` |
 | `std.task` | `Task`, `Channel`, `Mutex`, `RwLock`, `Atomic`, `spawnDetached`, `checkCancel` |
@@ -192,6 +195,23 @@ let any = json.decode[json.Value](text)?        // schemaless
 - Decoding: unknown keys are ignored; missing fields take their default value (`T?` without a default → `nil`), otherwise it is an error. Integers are range-checked (`300` into `UInt8` → error), `1.5` into `Int` → error, and whole numbers into `Double` are allowed.
 - Error messages point to the location: `$.items[2].label: expected Int, found string "x"`. Malformed JSON: `invalid JSON at line 3 column 14: …`.
 - `json.Value`: `enum { Null, Bool(Bool), Num(Double), Str(String), Arr([Value]), Obj([String: Value]) }` with the methods `get(key) -> Value?`, `at(i) -> Value?`, `asStr/asDouble/asInt/asBool/asList/asMap -> T?`, `isNull`, `count`, `toString`. Printing it produces JSON text.
+
+## `std.crypto`
+
+```suraes
+import std.crypto
+
+let digest = crypto.hex(crypto.sha256("abc".bytes()))   // "ba7816bf…"
+let stored = crypto.hashPassword(password)              // keep this, not the password
+if crypto.checkPassword(attempt, stored) { … }
+let token = crypto.hex(crypto.randomBytes(32))          // a session token
+let signature = crypto.hmacSha256(key, message.bytes())
+```
+
+- `sha256(data) -> [UInt8]` (32 bytes), `hmacSha256(key, data)` (RFC 2104), `pbkdf2(password, salt, iterations, length=32)` (RFC 8018, with HMAC-SHA-256).
+- `hashPassword(password, rounds=PASSWORD_ROUNDS) -> String` makes `pbkdf2-sha256$<rounds>$<salt>$<hash>` with a new random salt; `checkPassword(password, stored) -> Bool`. `PASSWORD_ROUNDS` is 600000 (OWASP's recommendation for PBKDF2-HMAC-SHA-256); one check takes about 1.3 s on an M-series Mac.
+- `randomBytes(n)` reads the system's secure source (`getentropy`, `rand_s` on Windows, `random_get` in WebAssembly): use it for keys, salts, and tokens, not `std.random`.
+- `equal(a, b)` compares in a time that does not depend on where the bytes differ (for signatures and tokens); `hex(bytes)` and `fromHex(text) -> [UInt8]?`.
 
 ## `std.csv`
 

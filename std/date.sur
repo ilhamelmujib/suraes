@@ -1,0 +1,180 @@
+//! Calendar dates and clock times from timestamps (seconds since 1970, as
+//! `time.now()` gives them), in UTC or in the computer's time zone.
+//!
+//! ```suraes
+//! import std.date
+//! import std.time
+//!
+//! fun main() {
+//!     let now = date.local(time.now())
+//!     print(now)                   // 2026-12-15 21:40:05
+//!     print(now.day(), now.weekday) // 2026-12-15 2
+//!     print(date.utc(0.0))         // 1970-01-01 00:00:00
+//!     let start = date.startOfDay("2026-12-15") ?? 0.0  // local midnight, as a timestamp
+//! }
+//! ```
+//!
+//! The time zone is the system's (on Linux and macOS `TZ` or /etc/localtime, on
+//! Windows the system setting); in WebAssembly local time is UTC.
+
+import std.unsafe as mem
+
+/// A moment as a calendar date and a clock time in one time zone.
+public struct DateTime {
+    /// The year, such as 2026.
+    public year: Int
+    /// 1 (January) to 12.
+    public month: Int
+    /// 1 to 31.
+    public dayOfMonth: Int
+    /// 0 to 23.
+    public hour: Int
+    /// 0 to 59.
+    public minute: Int
+    /// 0 to 59 (60 during a leap second where the system reports one).
+    public second: Int
+    /// 1 (Monday) to 7 (Sunday), as in ISO 8601.
+    public weekday: Int
+    /// The time zone's distance from UTC in seconds (east is positive): 25200 for UTC+7.
+    public offset: Int
+
+    /// The date as `yyyy-mm-dd`.
+    public fun day() -> String = "{year:04}-{month:02}-{dayOfMonth:02}"
+
+    /// The clock time as `hh:mm`.
+    public fun clock() -> String = "{hour:02}:{minute:02}"
+
+    /// The date and time as `yyyy-mm-dd hh:mm:ss`.
+    public fun toString() -> String = "{day()} {hour:02}:{minute:02}:{second:02}"
+
+    /// The date and time in ISO 8601 with the offset: `2026-12-15T21:40:05+07:00`.
+    public fun iso() -> String {
+        let sign = if offset < 0 { "-" } else { "+" }
+        let m = offset.abs() / 60
+        "{day()}T{hour:02}:{minute:02}:{second:02}{sign}{m / 60:02}:{m % 60:02}"
+    }
+}
+
+/// Days since 1970-01-01 of a date in the proleptic Gregorian calendar.
+public fun daysFromCivil(year: Int, month: Int, day: Int) -> Int {
+    let y = if month <= 2 { year - 1 } else { year }
+    let era = (if y >= 0 { y } else { y - 399 }) / 400
+    let yoe = y - era * 400
+    let mp = (month + 9) % 12
+    let doy = (153 * mp + 2) / 5 + day - 1
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+    era * 146097 + doe - 719468
+}
+
+/// The date `days` days after 1970-01-01: (year, month, day).
+public fun civilFromDays(days: Int) -> (Int, Int, Int) {
+    let z = days + 719468
+    let era = (if z >= 0 { z } else { z - 146096 }) / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let d = doy - (153 * mp + 2) / 5 + 1
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    (if m <= 2 { yoe + era * 400 + 1 } else { yoe + era * 400 }, m, d)
+}
+
+fun floorDiv(a: Int, b: Int) -> Int = if a >= 0 { a / b } else { -((-a + b - 1) / b) }
+
+/// The moment `t` (seconds since 1970) with the clock `offset` seconds ahead of UTC.
+public fun at(t: Double, offset: Int) -> DateTime {
+    let s = t.floor()
+    let secs = Int(s) + offset
+    let days = floorDiv(secs, 86400)
+    let rest = secs - days * 86400
+    let (y, m, d) = civilFromDays(days)
+    DateTime(year=y, month=m, dayOfMonth=d, hour=rest / 3600, minute=rest / 60 % 60, second=rest % 60,
+        weekday=days + 3 - floorDiv(days + 3, 7) * 7 + 1, offset=offset)
+}
+
+/// The moment `t` in UTC.
+public fun utc(t: Double) -> DateTime = at(t, 0)
+
+/// The moment `t` in the computer's time zone.
+public fun local(t: Double) -> DateTime = at(t, offsetAt(t))
+
+/// The local time zone's distance from UTC in seconds at the moment `t` (it changes
+/// with daylight saving time).
+public fun offsetAt(t: Double) -> Int {
+    let secs = Int(t.floor())
+    unsafe {
+        let tm = cMalloc(64)
+        let clock = cMalloc(8)
+        mem.ptr[Int](clock.addr()).write(secs)
+        if !toLocal(clock, tm) {
+            cFree(tm)
+            cFree(clock)
+            return 0
+        }
+        let field = { i: Int -> Int(mem.ptr[Int32](tm.addr() + 4 * i).read()) }
+        // tm_sec, tm_min, tm_hour, tm_mday, tm_mon (0-11), tm_year (since 1900)
+        let local = daysFromCivil(field(5) + 1900, field(4) + 1, field(3)) * 86400 + field(2) * 3600 + field(1) * 60 + field(0)
+        cFree(tm)
+        cFree(clock)
+        local - secs
+    }
+}
+
+/// Parses `yyyy-mm-dd` into (year, month, day), or `nil` if it is not a valid date.
+public fun parseDay(text: String) -> (Int, Int, Int)? {
+    let parts = text.split("-")
+    if parts.count != 3 || parts[0].count != 4 || parts[1].count != 2 || parts[2].count != 2 {
+        return nil
+    }
+    let y = parts[0].parseInt().ok() ?? -1
+    let m = parts[1].parseInt().ok() ?? -1
+    let d = parts[2].parseInt().ok() ?? -1
+    if y < 0 || m < 1 || m > 12 || d < 1 || d > 31 {
+        return nil
+    }
+    let (y2, m2, d2) = civilFromDays(daysFromCivil(y, m, d))
+    if y2 != y || m2 != m || d2 != d {
+        return nil
+    }
+    (y, m, d)
+}
+
+/// The timestamp of local midnight at the start of the day `yyyy-mm-dd`, or `nil` if
+/// `day` is not a valid date. The day ends where the next one starts (23, 24, or 25
+/// hours later where daylight saving time changes).
+public fun startOfDay(day: String) -> Double? {
+    let (y, m, d) = parseDay(day)?
+    let guess = daysFromCivil(y, m, d) * 86400
+    // the offset at the guessed moment, then again at the corrected one (DST edges)
+    let first = guess - offsetAt(Double(guess))
+    Double(guess - offsetAt(Double(first)))
+}
+
+/// The local day `n` days after `day` (`yyyy-mm-dd`; negative `n` goes back), or `nil`
+/// if `day` is not a valid date.
+public fun addDays(day: String, n: Int) -> String? {
+    let (y, m, d) = parseDay(day)?
+    let (y2, m2, d2) = civilFromDays(daysFromCivil(y, m, d) + n)
+    "{y2:04}-{m2:02}-{d2:02}"
+}
+
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> *UInt8
+
+@extern("free")
+unsafe fun cFree(p: *UInt8)
+
+@extern("localtime_r")
+@cfg("linux", "macos")
+unsafe fun cLocaltime(clock: *UInt8, tm: *UInt8) -> Int
+
+/// Fills the `struct tm` at `tm` with the local time of the `time_t` at `clock`.
+@cfg("linux", "macos")
+unsafe fun toLocal(clock: *UInt8, tm: *UInt8) -> Bool = cLocaltime(clock, tm) != 0
+
+@extern("_localtime64_s")
+@cfg("windows")
+unsafe fun cLocaltime(tm: *UInt8, clock: *UInt8) -> Int32
+
+@cfg("windows")
+unsafe fun toLocal(clock: *UInt8, tm: *UInt8) -> Bool = Int(cLocaltime(tm, clock)) == 0
