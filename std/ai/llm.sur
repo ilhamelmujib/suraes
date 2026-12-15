@@ -2617,7 +2617,7 @@ struct JsonGuide {
                 f.stage = 2
                 return true
             }
-            if !digit || !fits(f, b - 48, isInt, n) {
+            if !digit || !fits(f, b - 48, 1, isInt, n) {
                 return false
             }
             f.value = b - 48
@@ -2630,7 +2630,7 @@ struct JsonGuide {
                 return false
             }
             let v = f.value * 10 + (b - 48)
-            if !fits(f, v, isInt, n) {
+            if !fits(f, v, f.i + 1, isInt, n) {
                 return false
             }
             f.value = v
@@ -2683,12 +2683,31 @@ struct JsonGuide {
         true
     }
 
-    /// Whether an integer's digits so far (`v`) can still be in its range.
-    fun fits(f: Frame, v: Int, isInt: Bool, n: GNode) -> Bool {
+    /// Whether an integer whose first `count` digits are `v` can still be in its range:
+    /// it is `v`, or one of `v·10 … v·10+9`, and so on up to 18 digits. With a minimum
+    /// of 6, "5" cannot start the number (no digit after it brings it into the range),
+    /// but "1" can when the maximum is 10 or more.
+    fun fits(f: Frame, v: Int, count: Int, isInt: Bool, n: GNode) -> Bool {
         if !isInt {
             return true
         }
-        if f.neg { -v >= n.lo } else { v <= n.hi }
+        var lo = v
+        var hi = v
+        var k = count
+        while k <= 18 {
+            let (a, b) = if f.neg { (-hi, -lo) } else { (lo, hi) }
+            if a <= n.hi && b >= n.lo {
+                return true
+            }
+            // past the range on the side more digits move toward: no longer number fits
+            if k == 18 || v == 0 || (!f.neg && lo > n.hi) || (f.neg && -lo < n.lo) {
+                return false
+            }
+            lo = lo * 10
+            hi = hi * 10 + 9
+            k += 1
+        }
+        false
     }
 
     /// Whether a number may end here (an integer: inside its range).

@@ -575,6 +575,12 @@ section).
 
 ### Fixed
 
+- `generateJson` with an integer range (`minimum` 6, or −15 to −11, or 100 to 120) let
+  the model start the number with a digit that could not lead into the range ("5" for
+  a minimum of 6), then failed with "no token continues the JSON value". Each digit is
+  now allowed only when some longer number that starts with it is in the range.
+- A class field that holds a `Mutex`, `Atomic`, `RwLock`, or `Channel` (as `Llm` does)
+  could not be assigned: the compiler recursed without end and crashed.
 - `x.toList().map { … }` of a tensor leaked the list. Slicing rows of a float16
   tensor on the GPU (`x[a:b]`) keeps it in float16, on the GPU.
 
