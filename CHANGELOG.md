@@ -581,6 +581,14 @@ section).
   now allowed only when some longer number that starts with it is in the range.
 - A class field that holds a `Mutex`, `Atomic`, `RwLock`, or `Channel` (as `Llm` does)
   could not be assigned: the compiler recursed without end and crashed.
+- A slice of a list made for one use (`f()[a:b]`) was copied as if it were one element:
+  the copy leaked, and the list it came from was released twice.
+- `http.get`, `http.post`, `http.request`, and `http.serve` leaked memory on every
+  request, on both sides: the url, method, body, and headers of a request, the block the
+  answer comes back in, the request a handler was given, the response it returned, the
+  handler itself, and the hints of each name lookup. Strings the runtime makes from a
+  buffer (bodies, header lines, Python and file text) took one reference too many and
+  were never freed. A client and a server now run with no leaks.
 - `x.toList().map { … }` of a tensor leaked the list. Slicing rows of a float16
   tensor on the GPU (`x[a:b]`) keeps it in float16, on the GPU.
 
