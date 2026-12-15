@@ -411,6 +411,15 @@ section).
 
 ### Changed
 
+- **A leak is an error in every program.** When `main` returns, every string, list,
+  map, set, object, and closure the program made must have been freed, or it reports
+  `error: memory leak: …` and exits with code 1. Before, only `suraes test` and runs with
+  `SURAES_LEAKS=1` checked. It holds for built programs and the compiler itself, and it
+  cannot be turned off; `SURAES_LEAKS=trace` shows the blocks. Counting costs a plain add
+  per allocation and free while one thread runs (about 5% on binary-trees, the benchmark
+  that does little else; it was about 30% with `SURAES_LEAKS=1`). The test runner's
+  `@@@ leaks N` allowance is gone.
+
 - Faster generation with a long prompt on a GPU: the key and value cache of `Llm` is kept
   in half precision, and `nn.attention` of a few rows reads each key and value once for
   all the query heads that share it, split over chunks of 128 keys that run in
@@ -575,6 +584,15 @@ section).
 
 ### Fixed
 
+- Setting a field of a struct kept in a map (`pages[k].doc = d`) leaked the old box of the
+  value; `suraes doc --std` leaked 31 blocks this way.
+- A library struct built in an argument list (`handle(http.Request(…))`) was not freed,
+  nor was a response whose `text()` or `isSuccess()` was taken right away
+  (`f().text()`).
+- `main` returning `err` skipped the leak check, and did not free the error.
+- More values made for one use are freed: a closure called right away (`makeAdder(1)(2)`,
+  `curry(1)(2)(3)`), a custom error turned into `Error` by `?` or by `Error.msg`, and the
+  result of `map`, `mapErr`, `orErr`, or `context` passed straight on.
 - `generateJson` with an integer range (`minimum` 6, or −15 to −11, or 100 to 120) let
   the model start the number with a digit that could not lead into the range ("5" for
   a minimum of 6), then failed with "no token continues the JSON value". Each digit is
