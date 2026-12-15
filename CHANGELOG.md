@@ -51,6 +51,11 @@ section).
   messages) with broken UTF-8 get U+FFFD for each broken part; the string methods read up
   to 3 bytes past the end of a cut sequence.
 
+- A shift by a negative count, or by the type's width or more, panics: the machine used
+  the count modulo 64, so `1 << 65` was 2, and `Int8(1) << 7` panicked while `1 << 63`
+  did not. Bits shifted out are now dropped for every integer type, as in Rust
+  (`Int8(1) << 7 == -128`). A literal count (`x << 3`) needs no check at run time.
+
 #### Migrating
 
 - `@extern fun f(…)` → `@extern unsafe fun f(…)`, and calls to it inside `unsafe { … }`;

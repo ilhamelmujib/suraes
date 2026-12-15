@@ -41,6 +41,7 @@ tensor type uses them too: `Float[B, 784]`, `Int64[?]`.
 - `Int / Int` → **`Int`**, rounded toward zero: `7 / 2 == 3`. This differs from Python. Because the type is always visible (editor hover, error messages), the result is not surprising. Floating-point division: `Double(7) / 2 == 3.5`.
 - Division by zero → panic.
 - `%` takes the sign of the dividend (truncated): `-7 % 3 == -1`. For mathematical modulo: `(-7).mod(3) == 2`.
+- `a << n` and `a >> n` (arithmetic for signed types) need `0 <= n < ` the type's width in bits (64 for `Int`, 8 for `Int8` and `UInt8`, …); another count panics. The bits shifted out are dropped, as in Rust, so a shift builds bit masks and hashes without overflow checks: `1 << 63 == Int.MIN`, `Int8(1) << 7 == -128`.
 
 ### Floating-point arithmetic
 - Operations follow IEEE-754 with rounding to nearest. Division by zero gives `inf` or `nan`, not a panic.
