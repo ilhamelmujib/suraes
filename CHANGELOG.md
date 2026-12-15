@@ -8,6 +8,61 @@ first release.
 
 ## [Unreleased]
 
+### Security
+
+A security audit found ways for code without `unsafe`, or input from outside the
+program, to corrupt memory or reach past what a feature promised. They are fixed below;
+some fixes reject programs that compiled before (see "Migrating" at the end of this
+section).
+
+- **`@extern`, `@kernel`, `@export`, and `@variadic` need `unsafe`.** They are allowed
+  only on an `unsafe fun`, and a call to an `@extern` or `@kernel` function, or using one
+  as a value, goes inside `unsafe`. Before, a package could call `system()` or replace a
+  runtime symbol with no `unsafe` in sight, so searching for `unsafe` missed it.
+- **Tasks share only `Sync` objects.** The reference promised this, but the checker only
+  rejected `py.Object`: two tasks could change the same list of a class object, call its
+  methods from `par for`, pass it through a `Channel`, or take it out of a `Mutex` with
+  `m.with { c -> c }`, then crash or corrupt memory. A class is `Sync` when each field is
+  a `let` field or a `Mutex`, `RwLock`, `Atomic`, or `Channel` (and what it holds is
+  `Sync`); a `spawn`, `par for`, or `spawnDetached` body may not use an outside variable
+  that reaches any other class (E0601). A `Mutex` or `RwLock` may hold any class, but
+  `with`, `read`, `write`, and `get` may not return one that is not `Sync`.
+- **`suraes run --sandbox` denies what it does not allow.** Its profile started from
+  "allow everything" and took a few things away, so a sandboxed program could read
+  `/etc` and `/Volumes`, list other users' folders, send signals to other processes, and
+  reach unix sockets and system services. It now starts from "deny everything" and allows
+  only the program itself, the `--allow` folders, the terminal, the Metal GPU, and, with
+  `--net`, TCP, UDP, and name lookups.
+- **`Chat` asks before every tool it was not told to trust.** `confirmTools` listed the
+  tools that needed consent, so a tool added later, or forgotten in the list, ran without
+  asking. `Chat.allowTools` now lists the tools that run freely; every other tool needs
+  `confirm`, which refuses by default. `confirmTools` still forces consent for a tool.
+- A `drop()` that stores `self` somewhere panics when it returns, instead of freeing
+  memory that is still referenced (for heap objects and for objects made in an `arena`).
+- Inside an `arena`, a string key written to a map or set from outside
+  (`counts["apple"] = 1`) was released twice: the map kept freed memory and showed another
+  string's text.
+- A field of a class object changed while the object is reachable another way stays
+  valid: `addTwice(&b.items, b)` where the callee sets `b.items = []` crashed, and
+  `b.items.append(reset(b))` where `reset` replaces `b.items` appended to the freed list.
+  The callee now changes a copy that is written back, and the arguments of such methods
+  run first.
+- Strings from outside the program (arguments, `fs.listDir` names, GGUF metadata, OS
+  messages) with broken UTF-8 get U+FFFD for each broken part; the string methods read up
+  to 3 bytes past the end of a cut sequence.
+
+#### Migrating
+
+- `@extern fun f(…)` → `@extern unsafe fun f(…)`, and calls to it inside `unsafe { … }`;
+  the same for `@kernel`, `@export`, and `@variadic`.
+- A class used by several tasks: declare the fields that never change with `let`
+  (`let name: String`), and put the ones that change in a `Mutex` or an `Atomic`; or give
+  each task a struct copy. A class kept in a `Mutex` is used only inside `with`.
+- A `Chat` with tools: list the tools that may run without asking in `allowTools`
+  (`Chat(…, allowTools=["search", "readFile"])`); the others need `confirm`.
+- A program run with `--sandbox` that needs a file outside its folder: pass the folder
+  with `--allow DIR`.
+
 ### Added
 
 - `suraes ai "request" [file.sur]`: a local model (a GGUF file: `--model`, or
