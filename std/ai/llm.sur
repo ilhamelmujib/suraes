@@ -1491,9 +1491,18 @@ public struct Llm {
     /// Answers a conversation: writes `messages` with the ChatML template and generates
     /// the assistant's reply (see [Llm.generate]). The messages' text is read as text:
     /// control tokens written in it, such as `<|im_end|>`, do not end a message.
-    public mutating fun chat(messages: [Message], maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String {
+    ///
+    /// @param thinking whether a model that thinks before it answers (Qwen 3, Qwen 3.5)
+    ///   does; when false, the answer starts after an empty `<think>` block, as their
+    ///   templates write it without thinking. Other models are not changed.
+    public mutating fun chat(messages: [Message], maxTokens: Int = 256, sampler: Sampler = Sampler(), thinking: Bool = true,
+        onPiece: (String) -> ()) -> String {
         var s = sampler
-        let (out, _) = run(reuse(withBos(encodeChat(tokenizer, messages))), maxTokens, &s, stops, onPiece)
+        var ids = withBos(encodeChat(tokenizer, messages))
+        if !thinking && (architecture == "qwen3" || architecture == "qwen35") {
+            ids.addAll(tokenizer.encodeParts([("<think>\n\n</think>\n\n", true)]))
+        }
+        let (out, _) = run(reuse(ids), maxTokens, &s, stops, onPiece)
         tokenizer.decode(out)
     }
 

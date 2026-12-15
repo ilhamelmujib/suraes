@@ -321,11 +321,50 @@ struct Request {
     /// The raw body bytes (empty if the request has no `Content-Length`).
     body: [UInt8]
 
+    /// The connection the request came on, for [Request.start_stream] and [Request.send];
+    /// `0` in a request made by the program itself.
+    connection: Int = 0
+
     /// Returns the body as text.
     ///
     /// @return the body decoded as UTF-8, or `err(…)` with the message
     ///   `body is not valid UTF-8 (at UInt8 N)` if it is not valid UTF-8.
     fun text() -> Result[String, Error]
+
+    /// Starts a response whose body is sent in pieces with [Request.send], as they are
+    /// made: server-sent events, or the tokens of a language model.
+    ///
+    /// The head is sent at once, with `Transfer-Encoding: chunked`; the response the
+    /// handler returns afterwards is not sent. The stream ends when the handler returns.
+    ///
+    /// ```suraes
+    /// import std.http
+    ///
+    /// fun handle(req: http.Request) -> http.Response {
+    ///     if req.startStream(headers=["content-type": "text/event-stream"]) {
+    ///         for i in 1..<4 {
+    ///             if !req.send("data: {i}\n\n") {
+    ///                 break       // the client went away
+    ///             }
+    ///         }
+    ///     }
+    ///     http.reply("")
+    /// }
+    /// ```
+    ///
+    /// @param status the status code.
+    /// @param headers the response headers; `content-length`, `connection`, and
+    ///   `transfer-encoding` are set by the server.
+    /// @return false if the request did not come from [std.http.serve], if the stream
+    ///   was started already, or if the client went away.
+    fun start_stream(status: Int = 200, headers: [String: String] = [:]) -> Bool
+
+    /// Sends one piece of a response started with [Request.start_stream].
+    ///
+    /// @param text the piece, sent as UTF-8 right away.
+    /// @return false if no stream was started, or if the client went away (then stop
+    ///   making the rest).
+    fun send(text: String) -> Bool
 }
 
 /// A small HTTP/1.1 client and server.

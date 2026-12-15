@@ -81,6 +81,17 @@ section).
 
 ### Added
 
+- `suraes serve`: a local model behind an OpenAI-compatible HTTP API
+  (`/v1/chat/completions` with streaming and usage, `/v1/completions`, `/v1/models`,
+  `/health`), so OpenAI SDKs, Open WebUI, and editor extensions use a GGUF model on this
+  machine. Sampling options, stop sequences, thinking as `reasoning_content`, OpenAI
+  error objects; a client that disconnects stops its answer. Listens on 127.0.0.1:8080
+  by default.
+- `std.http` streamed responses: `req.startStream(status, headers)` and
+  `req.send(text)` send a chunked body piece by piece (server-sent events), and return
+  `false` once the client has gone away.
+- `Llm.chat(messages, thinking=false)` starts the answer of Qwen 3 / Qwen 3.5 after an
+  empty thinking block, like `Chat(thinking=false)`.
 - `suraes ai "request" [file.sur]`: a local model (a GGUF file: `--model`, or
   `SURAES_AI_MODEL`) writes a program for the request, with website/llms-full.txt as its
   system message. The program is checked, built, and run; when it does not compile or
