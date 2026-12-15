@@ -156,6 +156,8 @@ class TempFile: Drop {
 - `defer { … }` runs code when the scope ends, whether normally, through `return` or `?`, or by panic.
 - Files, sockets, and locks are closed automatically. There is no need for `with` (Python) or `try-finally` (Java).
 
+**A leak is an error.** Every string, list, map, set, object, enum object, and closure a program makes must have been freed when `main` returns, whether it returns normally or with `err`. A program that still holds one prints ``error: memory leak: N block(s) of program values were not freed when `main` returned`` and exits with code 1, as it would for a failed assertion. This is part of the language, not an option: it holds for `suraes run`, for tests (each test is checked on its own), for built programs, and for the compiler, and it cannot be turned off. The usual cause in a correct-looking program is a reference cycle of class objects; break it with a `weak` reference. `SURAES_LEAKS=trace` lists the blocks that leaked (see [06 §6.4](06-modules-tooling.md#64-tests)). Not checked: values in an arena (freed with it), memory of C and Python code, and a program that ends with `process.exit` or a panic.
+
 ## 4.10 Unsafe
 
 ```suraes
@@ -182,3 +184,4 @@ unsafe fun rawSum(p: *Float, n: Int) -> Float {
 | No unexpected aliasing | ✗ | ✓ | partial (classes) | ✗ | ✓ (except classes) |
 | Fast bulk allocation | manual | manual | ✗ (ARC) | ✓ (GC) | ✓ (arena) |
 | Easy graph structures | ✓ (unsafe) | hard | ✓ | ✓ | ✓ (class) |
+| A leak fails the program | ✗ (sanitizers, opt-in) | ✗ (`Rc` cycles, `mem::forget` are safe) | ✗ (cycles) | — (GC) | ✓ (always) |
