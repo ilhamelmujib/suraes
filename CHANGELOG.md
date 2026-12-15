@@ -584,6 +584,12 @@ section).
 
 ### Fixed
 
+- Five leaks found by the new samples, each now an error: a struct of several words
+  received from a `Channel` (by `receive`, `for`, or `select`) left its box behind;
+  `if let` and `when` inside a `scope` did not free what their patterns copied (now
+  freed when no task is started there); a `?` inside a list or map literal leaked the
+  literal built so far; `?` or `return` inside an `arena` left variables from outside it
+  unfreed; and `xs.extend(ys[a:b])` leaked the slice.
 - The error for a data race in `par for` suggested `xs.par_sum()` and `.par_map(…)`,
   spellings that are gone; it now names `xs.parSum()` and `xs.parMap { … }.sum()`.
 - Setting a field of a struct kept in a map (`pages[k].doc = d`) leaked the old box of the
