@@ -428,6 +428,12 @@ section).
 
 ### Changed
 
+- A `[UInt8]` keeps one byte per element, not a word: 50 million bytes take 51 MB,
+  not 401 MB. `str.bytes()`, `fs.readBytes`, `fs.writeBytes`, HTTP bodies, and
+  `std.net` reads and writes copy their bytes in one go instead of one element at a
+  time. The list header records the element size, so the runtime's list functions
+  work on both kinds; generated code that knows the type reads and writes single
+  bytes.
 - A local list, map, set, struct, or tuple passed to a function or stored for the
   last time is moved, as the reference says, not shared: before, `let m = load()`
   then `Server(model=m)` kept `m` alive to the end of the function, so the first
