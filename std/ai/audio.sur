@@ -1,0 +1,520 @@
+//! Audio for speech models: WAV files, resampling, and the log-mel spectrogram that
+//! Whisper reads.
+//!
+//! ```
+//! import std.ai.audio.{Audio, logMel}
+//!
+//! fun main() -> Result[(), Error] {
+//!     let a = (Audio.readWav("talk.wav")?).mono().resampled(16000)
+//!     print("{a.seconds:.1} s")
+//!     let mel = logMel(a)        // Float[80, frames]: 100 frames a second, and 30 s of silence after
+//!     print(mel.shape)
+//!     ok(())
+//! }
+//! ```
+//!
+//! [logMel] computes what Whisper's `log_mel_spectrogram` computes: a short-time Fourier
+//! transform of 400 samples (25 ms at 16 kHz) every 160 samples (10 ms) with a periodic
+//! Hann window and reflected edges, the power of each frequency, Slaney-style mel
+//! filters (as `librosa.filters.mel` makes them), `log10`, values more than 8 below the
+//! largest raised to it, and `(x + 4) / 4`.
+//!
+//! [Recording] records the microphone into a WAV file (macOS): one channel of 16-bit
+//! samples at 16 kHz, what [logMel] reads.
+
+import std.ai.*
+import std.fs
+import std.math
+import std.unsafe as mem
+
+/// Sound: samples between -1 and 1, channel by channel interleaved, at `rate` samples
+/// a second.
+public struct Audio {
+    /// The samples, interleaved when there is more than one channel.
+    public samples: [Float]
+    /// Samples a second (of each channel).
+    public rate: Int
+    /// The number of channels.
+    public channels: Int = 1
+
+    /// The length in seconds.
+    public var seconds: Double { Double(samples.count / channels) / Double(rate) }
+
+    /// Reads a WAV file: integer PCM of 8, 16, 24, or 32 bits, or float samples of 32 or
+    /// 64 bits (`WAVE_FORMAT_EXTENSIBLE` too), any rate, any number of channels.
+    ///
+    /// @return the audio, or `err` if the file cannot be read or is not such a WAV file.
+    public static fun readWav(path: String) -> Result[Audio, Error] {
+        let b = fs.readBytes(path)?
+        if b.count < 12 || text4(b, 0) != "RIFF" || text4(b, 8) != "WAVE" {
+            return err(Error.msg("{path}: not a WAV file"))
+        }
+        var format = 0
+        var channels = 0
+        var rate = 0
+        var bits = 0
+        var at = 12
+        while at + 8 <= b.count {
+            let id = text4(b, at)
+            let size = le(b, at + 4, 4)
+            let body = at + 8
+            if id == "fmt " {
+                if size < 16 || body + size > b.count {
+                    return err(Error.msg("{path}: a broken fmt chunk"))
+                }
+                format = le(b, body, 2)
+                channels = le(b, body + 2, 2)
+                rate = le(b, body + 4, 4)
+                bits = le(b, body + 14, 2)
+                // WAVE_FORMAT_EXTENSIBLE: the format is the start of the subformat GUID
+                if format == 0xFFFE && size >= 26 {
+                    format = le(b, body + 24, 2)
+                }
+            } else if id == "data" {
+                if channels == 0 {
+                    return err(Error.msg("{path}: the data comes before the fmt chunk"))
+                }
+                let end = if body + size > b.count { b.count } else { body + size }
+                let samples = decode(b, body, end, format, bits)
+                if let some(s) = samples {
+                    return ok(Audio(samples=s, rate=rate, channels=channels))
+                }
+                return err(Error.msg("{path}: samples of format {format} with {bits} bits are not supported"))
+            }
+            // chunks are padded to an even size
+            at = body + size + size % 2
+        }
+        err(Error.msg("{path}: no data chunk"))
+    }
+
+    /// The audio with its channels averaged into one.
+    public fun mono() -> Audio {
+        if channels == 1 {
+            return self
+        }
+        let n = samples.count / channels
+        var out: [Float] = []
+        let scale = 1.0 / Double(channels)
+        for i in 0..<n {
+            var sum = 0.0
+            for c in 0..<channels {
+                sum += Double(samples[i * channels + c])
+            }
+            out.append(Float(sum * scale))
+        }
+        Audio(samples=out, rate=rate, channels=1)
+    }
+
+    /// The audio at `newRate` samples a second, by band-limited interpolation (a sinc
+    /// with a Hann window, 16 zero crossings on each side, cut below the lower of the
+    /// two Nyquist frequencies).
+    ///
+    /// @panics if the audio has more than one channel (see [Audio.mono]) or `newRate`
+    ///   is not positive.
+    public fun resampled(newRate: Int) -> Audio {
+        if channels != 1 {
+            panic("Audio.resampled: {channels} channels; call mono() first")
+        }
+        if newRate <= 0 {
+            panic("Audio.resampled: the rate must be positive, not {newRate}")
+        }
+        if newRate == rate {
+            return self
+        }
+        let ratio = Double(newRate) / Double(rate)
+        // below 1 when going down: the filter is stretched to cut what the new rate cannot hold
+        let cut = if ratio < 1.0 { ratio * 0.97 } else { 0.97 }
+        let zeros = 16
+        let half = Int((Double(zeros) / cut).ceil())
+        let n = Int(Double(samples.count) * ratio)
+        var out: [Float] = []
+        for i in 0..<n {
+            let t = Double(i) / ratio
+            let center = Int(t.floor())
+            var sum = 0.0
+            var k = center - half + 1
+            while k <= center + half {
+                if k >= 0 && k < samples.count {
+                    let x = (t - Double(k)) * cut
+                    let w = 0.5 + 0.5 * math.cos(math.PI * (t - Double(k)) / Double(half + 1))
+                    sum += Double(samples[k]) * sinc(x) * w
+                }
+                k += 1
+            }
+            out.append(Float(sum * cut))
+        }
+        Audio(samples=out, rate=newRate, channels=1)
+    }
+}
+
+/// sin(πx) / (πx).
+fun sinc(x: Double) -> Double {
+    if x == 0.0 {
+        return 1.0
+    }
+    let p = math.PI * x
+    math.sin(p) / p
+}
+
+/// The four bytes at `at` as text (a chunk id).
+fun text4(b: [UInt8], at: Int) -> String {
+    var s = ""
+    for i in at..<at + 4 {
+        s += String(Char(Int(b[i])))
+    }
+    s
+}
+
+/// The unsigned little-endian integer of `n` bytes at `at`.
+fun le(b: [UInt8], at: Int, n: Int) -> Int {
+    var v = 0
+    for i in 0..<n {
+        v |= Int(b[at + i]) << (8 * i)
+    }
+    v
+}
+
+/// The IEEE 754 number with the bits `v`: `e` bits of exponent, `m` of mantissa.
+fun floatOfBits(v: Int, e: Int, m: Int) -> Double {
+    let negative = (v >> (e + m)) & 1 == 1
+    let exponent = (v >> m) & ((1 << e) - 1)
+    let mantissa = v & ((1 << m) - 1)
+    let bias = (1 << (e - 1)) - 1
+    let x = if exponent == 0 {
+        Double(mantissa) * 2.0.pow(Double(1 - bias - m))
+    } else if exponent == (1 << e) - 1 {
+        if mantissa == 0 { math.INF } else { math.NAN }
+    } else {
+        (1.0 + Double(mantissa) * 2.0.pow(Double(-m))) * 2.0.pow(Double(exponent - bias))
+    }
+    if negative { -x } else { x }
+}
+
+/// The samples of `b[start:end]` between -1 and 1, or `nil` for an unknown format.
+fun decode(b: [UInt8], start: Int, end: Int, format: Int, bits: Int) -> [Float]? {
+    let width = bits / 8
+    if width == 0 {
+        return nil
+    }
+    let n = (end - start) / width
+    var out: [Float] = []
+    if format == 1 {
+        if bits == 8 {
+            // unsigned, 128 is silence
+            for i in 0..<n {
+                out.append(Float(Double(Int(b[start + i]) - 128) / 128.0))
+            }
+            return some(out)
+        }
+        if bits != 16 && bits != 24 && bits != 32 {
+            return nil
+        }
+        let sign = 1 << (bits - 1)
+        let scale = 1.0 / Double(sign)
+        for i in 0..<n {
+            var v = le(b, start + i * width, width)
+            if v >= sign {
+                v -= 2 * sign
+            }
+            out.append(Float(Double(v) * scale))
+        }
+        return some(out)
+    }
+    if format == 3 {
+        if bits == 32 {
+            for i in 0..<n {
+                out.append(Float(floatOfBits(le(b, start + i * 4, 4), 8, 23)))
+            }
+            return some(out)
+        }
+        if bits == 64 {
+            for i in 0..<n {
+                out.append(Float(floatOfBits(le(b, start + i * 8, 8), 11, 52)))
+            }
+            return some(out)
+        }
+    }
+    nil
+}
+
+/// Samples a second that Whisper reads.
+public const SAMPLE_RATE = 16000
+/// Samples in a Fourier transform (25 ms).
+public const FFT_SIZE = 400
+/// Samples between frames (10 ms).
+public const HOP = 160
+/// The silence added after the audio, as Whisper adds it: 30 s.
+public const PADDING = 480000
+
+/// Slaney's mel scale (`librosa.hz_to_mel` with `htk=False`): linear below 1 kHz,
+/// logarithmic above.
+fun hzToMel(f: Double) -> Double {
+    if f < 1000.0 {
+        return f * 3.0 / 200.0
+    }
+    15.0 + math.log(f / 1000.0) / (math.log(6.4) / 27.0)
+}
+
+fun melToHz(m: Double) -> Double {
+    if m < 15.0 {
+        return m * 200.0 / 3.0
+    }
+    1000.0 * math.exp((math.log(6.4) / 27.0) * (m - 15.0))
+}
+
+/// The mel filters as `librosa.filters.mel(sr=rate, n_fft=fftSize, n_mels=mels)` makes
+/// them (Slaney scale and area normalization): `[mels, fftSize / 2 + 1]`.
+public fun melFilters(mels: Int = 80, rate: Int = SAMPLE_RATE, fftSize: Int = FFT_SIZE) -> Float[?, ?] {
+    let bins = fftSize / 2 + 1
+    let top = hzToMel(Double(rate) / 2.0)
+    var edges: [Double] = []
+    for i in 0..<mels + 2 {
+        edges.append(melToHz(top * Double(i) / Double(mels + 1)))
+    }
+    var w: [Double] = []
+    for m in 0..<mels {
+        let norm = 2.0 / (edges[m + 2] - edges[m])
+        for k in 0..<bins {
+            let f = Double(k) * Double(rate) / Double(fftSize)
+            let lower = (f - edges[m]) / (edges[m + 1] - edges[m])
+            let upper = (edges[m + 2] - f) / (edges[m + 2] - edges[m + 1])
+            let v = if lower < upper { lower } else { upper }
+            w.append(if v > 0.0 { v * norm } else { 0.0 })
+        }
+    }
+    tensor(w).reshape(mels, bins)
+}
+
+/// The log-mel spectrogram of `audio` (one channel at 16 kHz) with 30 s of silence
+/// after it, as Whisper computes it: `[mels, samples / 160 + 3000]`.
+///
+/// @param filters the mel filters, `[mels, 201]`: those of the model file when it has
+///   them, otherwise [melFilters] with the model's number of mels (80, or 128 for
+///   large-v3).
+/// @panics if the audio is not one channel at 16 kHz.
+public fun logMel(audio: Audio, filters: Float[?, ?] = melFilters()) -> Float[?, ?] {
+    if audio.channels != 1 || audio.rate != SAMPLE_RATE {
+        panic("logMel: the audio must be one channel at 16 kHz, not {audio.channels} at {audio.rate}; use mono() and resampled(16000)")
+    }
+    let x = audio.samples
+    let len = x.count + PADDING
+    let half = FFT_SIZE / 2
+    let bins = half + 1
+    let mels = filters.shape[0]
+    // the sample at `i` of the audio and its silence, reflected at both ends
+    let at = { i: Int ->
+        var j = i
+        if j < 0 {
+            j = -j
+        }
+        if j >= len {
+            j = 2 * (len - 1) - j
+        }
+        if j < x.count { Double(x[j]) } else { 0.0 }
+    }
+    // the cosines and sines of the transform, each times the window: [2 * bins, FFT_SIZE]
+    var basis: [Double] = []
+    for part in 0..<2 {
+        for k in 0..<bins {
+            for n in 0..<FFT_SIZE {
+                let window = 0.5 - 0.5 * math.cos(2.0 * math.PI * Double(n) / Double(FFT_SIZE))
+                let angle = 2.0 * math.PI * Double(k * n % FFT_SIZE) / Double(FFT_SIZE)
+                basis.append(window * (if part == 0 { math.cos(angle) } else { math.sin(angle) }))
+            }
+        }
+    }
+    let dft = tensor(basis).reshape(2 * bins, FFT_SIZE)
+    // torch.stft gives 1 + len / HOP frames; Whisper drops the last
+    let frames = len / HOP
+    let chunk = 3000
+    var out: [Double] = []
+    var start = 0
+    while start < frames {
+        let n = if frames - start < chunk { frames - start } else { chunk }
+        var f: [Double] = []
+        for t in start..<start + n {
+            let first = t * HOP - half
+            for i in 0..<FFT_SIZE {
+                f.append(at(first + i))
+            }
+        }
+        let spectrum = tensor(f).reshape(n, FFT_SIZE) @ dft.T
+        let re = spectrum[:, :bins]
+        let im = spectrum[:, bins:]
+        let power = re * re + im * im
+        out.addAll((power @ filters.T).flatten().to_list())
+        start += n
+    }
+    // [frames, mels] → [mels, frames], log10 and the floor 8 below the top
+    let spec = tensor(out).reshape(frames, mels).T
+    let logs = spec.maximum(full(1, value=1e-10)).log() * (1.0 / math.log(10.0))
+    let top = Double(logs.max())
+    (logs.maximum(full(1, value=top - 8.0)) + 4.0) * 0.25
+}
+
+// ---------- recording (macOS: AVAudioRecorder through the Objective-C runtime)
+
+/// A recording of the default microphone into a WAV file: one channel of 16-bit samples
+/// at 16 kHz, until [Recording.stop].
+///
+/// ```
+/// let r = Recording.start("note.wav")?
+/// io.readLine()          // until Enter
+/// r.stop()
+/// let audio = Audio.readWav("note.wav")?
+/// ```
+///
+/// macOS asks the user once whether the app that runs the program (the terminal, the
+/// editor) may use the microphone; until it may, the file holds silence.
+public class Recording {
+    recorder: Int
+    pool: Int
+    stopped: Bool = false
+
+    /// Starts recording into `path` (replaced if it exists).
+    ///
+    /// @return the recording, or `err` where recording is not supported (other systems
+    ///   than macOS) or the microphone cannot be opened.
+    public static fun start(path: String) -> Result[Recording, Error] {
+        unsafe {
+            if !objcReady() {
+                return err(Error.msg("recording needs macOS (AVFoundation)"))
+            }
+            let pool = objc("objc_autoreleasePoolPush") { f -> mem.call[Int](f) }
+            let url = msg1(cls("NSURL"), sel("fileURLWithPath:"), nsString(path))
+            let settings = msg0(cls("NSMutableDictionary"), sel("dictionary"))
+            let set = { value: Int, key: String -> msg2(settings, sel("setObject:forKey:"), value, nsString(key)) }
+            let number = { v: Int -> msg1(cls("NSNumber"), sel("numberWithInt:"), v) }
+            // 'lpcm': linear PCM
+            set(number(0x6c70636d), "AVFormatIDKey")
+            set(msgD(cls("NSNumber"), sel("numberWithDouble:"), Double(SAMPLE_RATE)), "AVSampleRateKey")
+            set(number(1), "AVNumberOfChannelsKey")
+            set(number(16), "AVLinearPCMBitDepthKey")
+            set(number(0), "AVLinearPCMIsFloatKey")
+            set(number(0), "AVLinearPCMIsBigEndianKey")
+            let recorder = msg3(msg0(cls("AVAudioRecorder"), sel("alloc")), sel("initWithURL:settings:error:"), url, settings, 0)
+            if recorder == 0 {
+                popPool(pool)
+                return err(Error.msg("{path}: cannot record there"))
+            }
+            if msg0(recorder, sel("record")) & 255 == 0 {
+                msg0(recorder, sel("release"))
+                popPool(pool)
+                return err(Error.msg("the microphone cannot be opened"))
+            }
+            ok(Recording(recorder=recorder, pool=pool))
+        }
+    }
+
+    /// The seconds recorded so far.
+    public var seconds: Double {
+        if stopped {
+            return 0.0
+        }
+        unsafe { mem.call[Double](symbol("objc_msgSend"), recorder, sel("currentTime")) }
+    }
+
+    /// Stops recording and closes the file (once; later calls do nothing).
+    public fun stop() {
+        if stopped {
+            return
+        }
+        stopped = true
+        unsafe {
+            msg0(recorder, sel("stop"))
+            msg0(recorder, sel("release"))
+            popPool(pool)
+        }
+    }
+
+    fun drop() {
+        stop()
+    }
+}
+
+@extern("dlopen")
+@cfg("macos")
+unsafe fun cDlopen(path: *UInt8, mode: Int32) -> Int
+
+@extern("dlsym")
+@cfg("macos")
+unsafe fun cDlsym(h: Int, name: *UInt8) -> Int
+
+@cfg("linux", "windows", "wasi")
+unsafe fun cDlopen(path: *UInt8, mode: Int32) -> Int = 0
+
+@cfg("linux", "windows", "wasi")
+unsafe fun cDlsym(h: Int, name: *UInt8) -> Int = 0
+
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> *UInt8
+
+@extern("free")
+unsafe fun cFree(p: *UInt8)
+
+/// `s` as a C string; free it with `cFree`.
+unsafe fun cString(s: String) -> *UInt8 {
+    let b = s.bytes()
+    let p = cMalloc(b.count + 1)
+    for i in 0..<b.count {
+        p.offset(i).write(b[i])
+    }
+    p.offset(b.count).write(0)
+    p
+}
+
+/// Whether AVFoundation is loaded (it is loaded here the first time).
+unsafe fun objcReady() -> Bool {
+    let p = cString("/System/Library/Frameworks/AVFoundation.framework/AVFoundation")
+    // RTLD_NOW: a second dlopen of a loaded framework only counts it again
+    let h = cDlopen(p, Int32(2))
+    cFree(p)
+    h != 0 && symbol("objc_msgSend") != 0
+}
+
+/// The address of the C function `name` (RTLD_DEFAULT: in any loaded library), or 0.
+unsafe fun symbol(name: String) -> Int {
+    let p = cString(name)
+    let f = cDlsym(-2, p)
+    cFree(p)
+    f
+}
+
+unsafe fun objc(name: String, call: (Int) -> Int) -> Int = call(symbol(name))
+
+unsafe fun popPool(pool: Int) {
+    let f = symbol("objc_autoreleasePoolPop")
+    mem.call[Int](f, pool)
+}
+
+unsafe fun sel(name: String) -> Int {
+    let p = cString(name)
+    let s = mem.call[Int](symbol("sel_registerName"), p.addr())
+    cFree(p)
+    s
+}
+
+unsafe fun cls(name: String) -> Int {
+    let p = cString(name)
+    let c = mem.call[Int](symbol("objc_getClass"), p.addr())
+    cFree(p)
+    c
+}
+
+unsafe fun msg0(o: Int, s: Int) -> Int = mem.call[Int](symbol("objc_msgSend"), o, s)
+
+unsafe fun msg1(o: Int, s: Int, a: Int) -> Int = mem.call[Int](symbol("objc_msgSend"), o, s, a)
+
+unsafe fun msg2(o: Int, s: Int, a: Int, b: Int) -> Int = mem.call[Int](symbol("objc_msgSend"), o, s, a, b)
+
+unsafe fun msg3(o: Int, s: Int, a: Int, b: Int, c: Int) -> Int = mem.call[Int](symbol("objc_msgSend"), o, s, a, b, c)
+
+unsafe fun msgD(o: Int, s: Int, d: Double) -> Int = mem.call[Int](symbol("objc_msgSend"), o, s, d)
+
+/// An autoreleased NSString with the text `s`.
+unsafe fun nsString(s: String) -> Int {
+    let p = cString(s)
+    let n = msg1(cls("NSString"), sel("stringWithUTF8String:"), p.addr())
+    cFree(p)
+    n
+}

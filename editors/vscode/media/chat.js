@@ -17,6 +17,7 @@
   const statusText = $('status-text');
   const contextBox = $('context');
   const statusButton = $('status');
+  const mic = $('mic');
 
   let state = 'idle';
   let busy = false;
@@ -535,6 +536,7 @@
   });
 
   input.addEventListener('input', autosize);
+  mic.addEventListener('click', () => vscode.postMessage({ type: 'mic' }));
   input.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
       ev.preventDefault();
@@ -608,6 +610,18 @@
       case 'focus':
         input.focus();
         break;
+      case 'mic': {
+        document.body.dataset.mic = m.state;
+        mic.title = m.state === 'recording' ? 'Stop and write the text' : m.state === 'transcribing' ? 'Writing the text…' : 'Speak (the text is written on this machine)';
+        mic.disabled = m.state === 'transcribing';
+        if (m.text) {
+          input.value = input.value.trim() ? `${input.value.replace(/\s+$/, '')} ${m.text}` : m.text;
+          autosize();
+          updateSend();
+          input.focus();
+        }
+        break;
+      }
       case 'prefill':
         input.value = m.text;
         autosize();

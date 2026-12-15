@@ -20,7 +20,8 @@ function modelsIn(folder) {
     for (const e of entries) {
       // `._name` files are macOS metadata on disks formatted for other systems;
       // mmproj files are image encoders, not chat models
-      if (e.name.startsWith('.') || /mmproj/i.test(e.name)) continue;
+      // `ggml-*.gguf` are the GGUF copies of Whisper models (speech, not chat)
+      if (e.name.startsWith('.') || /mmproj/i.test(e.name) || /^ggml-.*\.gguf$/i.test(e.name)) continue;
       const full = path.join(dir, e.name);
       if (e.isDirectory() && depth > 0) scan(full, depth - 1);
       else if (e.isFile() && e.name.toLowerCase().endsWith('.gguf')) {
@@ -34,6 +35,27 @@ function modelsIn(folder) {
   };
   scan(folder, 1);
   return found.sort((a, b) => a.file.localeCompare(b.file));
+}
+
+/** The Whisper models (whisper.cpp's `ggml-*.bin` files) in `folder`, the smaller first. */
+function speechModelsIn(folder) {
+  let names;
+  try {
+    names = fs.readdirSync(folder);
+  } catch {
+    return [];
+  }
+  const found = [];
+  for (const name of names) {
+    if (!/^ggml-.*\.bin$/i.test(name)) continue;
+    const file = path.join(folder, name);
+    try {
+      found.push({ file, size: fs.statSync(file).size });
+    } catch {
+      // removed while listing
+    }
+  }
+  return found.sort((a, b) => a.size - b.size);
 }
 
 /** The `general.*` keys of a GGUF file. They come before the tokenizer, at the start of
@@ -128,4 +150,4 @@ function describe(file, general = ggufGeneral(file)) {
   return { name: size ? `${family} ${size}` : family, params, quant, bits };
 }
 
-module.exports = { modelsIn, ggufGeneral, describe };
+module.exports = { modelsIn, speechModelsIn, ggufGeneral, describe };

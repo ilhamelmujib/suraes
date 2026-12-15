@@ -2,7 +2,7 @@
   "name": "suraes",
   "displayName": "suraes",
   "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server, and a chat with a local model.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "suraes",
   "icon": "icon.png",
   "license": "Apache-2.0",
@@ -166,6 +166,12 @@
           ],
           "default": "off",
           "description": "Log the messages between VS Code and the language server in the Output panel."
+        },
+        "suraes.speech.model": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "The Whisper model of the microphone button in the chat panel: a whisper.cpp file such as `ggml-base.en.bin`. Empty: `$SURAES_WHISPER_MODEL`, else the first `ggml-*.bin` in the model folders. The speech is written as text on this machine (`suraes transcribe --mic`)."
         },
         "suraes.chat.model": {
           "type": "string",

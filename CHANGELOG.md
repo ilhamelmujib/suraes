@@ -81,6 +81,26 @@ section).
 
 ### Added
 
+- `std.ai.whisper`: speech to text with Whisper models (the `ggml-*.bin` files of
+  whisper.cpp; the first load writes a GGUF copy next to the file, which later loads
+  map). `Whisper.load(path, device)`, `transcribe(audio)`, and `segments(audio)` with
+  start and end times: long audio is read 30 seconds at a time, and the timestamp rules
+  of OpenAI's Whisper place each window after the last whole piece, so no word is cut.
+  On 95 s of speech with `ggml-base.en.bin`: 1.3% word error rate (whisper.cpp: 1.7%).
+- `suraes transcribe file.wav…`: the text of speech in WAV files, plain, with
+  timestamps (`--timestamps`), as SubRip subtitles (`--srt`), or as JSON lines
+  (`--json`); the model from `--model` or `$SURAES_WHISPER_MODEL`. `--mic` records the
+  microphone until Enter and writes its text (macOS).
+- `std.ai.audio`: WAV files (8- to 32-bit integer and float samples, extensible
+  format, any rate and channels), `mono()`, band-limited `resampled(rate)`, and the
+  log-mel spectrogram of Whisper (`logMel`, `melFilters`), equal to Whisper's own to
+  1e-5. `Recording.start(path)` records the microphone into a 16 kHz WAV file until
+  `stop()` (macOS, AVFoundation through the Objective-C runtime).
+- `suraes serve --adapter file.safetensors` serves the model with a LoRA adapter from
+  `Adapter.save`.
+- `tools/modeleval.sur --against NAME`: a gate after training. Each model is compared
+  with an earlier result task by task (`std.stats.compare`, paired bootstrap), and the
+  run fails unless the model is better beyond the noise.
 - `suraes serve`: a local model behind an OpenAI-compatible HTTP API
   (`/v1/chat/completions` with streaming and usage, `/v1/completions`, `/v1/models`,
   `/health`), so OpenAI SDKs, Open WebUI, and editor extensions use a GGUF model on this

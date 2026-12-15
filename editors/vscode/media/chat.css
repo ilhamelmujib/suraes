@@ -536,6 +536,68 @@ body[data-state='nomodel'] .dot {
   }
 }
 
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#mic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  color: var(--muted);
+  background: none;
+  cursor: pointer;
+}
+
+#mic:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+#mic:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#mic svg {
+  width: 15px;
+  height: 15px;
+}
+
+.icon-mic {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-mic-stop {
+  display: none;
+  fill: currentColor;
+}
+
+body[data-mic='recording'] #mic {
+  color: var(--vscode-errorForeground, #f85149);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+body[data-mic='recording'] .icon-mic {
+  display: none;
+}
+
+body[data-mic='recording'] .icon-mic-stop {
+  display: block;
+}
+
 #send {
   display: flex;
   align-items: center;

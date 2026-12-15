@@ -1,0 +1,36 @@
+// Speech to text on this machine: a WAV file, a Whisper model, and the text with the
+// time of each piece. Nothing leaves the computer.
+//
+// Get a model first, for example base.en (MIT, about 148 MB):
+//
+//   curl -L -o ggml-base.en.bin \
+//     https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
+//
+// Record something (on macOS, `say` speaks into a file), then:
+//
+//   say -o hello.wav --data-format=LEI16@16000 "Hello world, this is a test."
+//   suraes run examples/26-speech-to-text.sur -- ggml-base.en.bin hello.wav
+//
+// The same from the command line: `suraes transcribe --model ggml-base.en.bin hello.wav`.
+import std.ai.*
+import std.ai.audio.{Audio}
+import std.ai.whisper.{Whisper}
+import std.env
+import std.time
+
+fun main() -> Result[(), Error] {
+    let args = env.args()
+    if args.count < 3 {
+        return err(Error.msg("usage: 26-speech-to-text.sur ggml-model.bin file.wav"))
+    }
+    // the first load writes a GGUF copy of the model next to it; later loads map it
+    let model = Whisper.load(args[1], device=auto)?
+    // any WAV file: mixed to one channel and resampled to the 16 kHz the model hears
+    let audio = (Audio.readWav(args[2])?).mono().resampled(16000)
+    let t0 = time.now()
+    for s in model.segments(audio) {
+        print("[{s.start:.2} s → {s.end:.2} s]{s.text}")
+    }
+    print("{audio.seconds:.1} s of audio in {time.now() - t0:.2} s")
+    ok(())
+}

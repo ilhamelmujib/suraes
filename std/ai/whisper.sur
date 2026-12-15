@@ -1,0 +1,615 @@
+//! Speech to text with Whisper models, on this machine.
+//!
+//! ```
+//! import std.ai.audio.{Audio}
+//! import std.ai.whisper.{Whisper}
+//!
+//! fun main() -> Result[(), Error] {
+//!     var w = Whisper.load("ggml-base.en.bin")?
+//!     let a = (Audio.readWav("talk.wav")?).mono().resampled(16000)
+//!     print(w.transcribe(a))
+//!     ok(())
+//! }
+//! ```
+//!
+//! The models are the files of whisper.cpp (`ggml-*.bin`, from
+//! huggingface.co/ggerganov/whisper.cpp). The first [Whisper.load] of one writes a GGUF
+//! copy next to it (`ggml-base.en.gguf`), which later loads map without reading: the
+//! weights stay in their file, in float16 as they were.
+
+import std.ai.*
+import std.ai.audio.{Audio, logMel, HOP}
+import std.ai.io.{Gguf, gguf}
+import std.ai.nn
+import std.fs
+import std.math
+import std.net
+
+/// One block of the encoder or the decoder.
+struct Block {
+    attnLn: (Float[?], Float[?])
+    q: (Float[?, ?], Float[?])
+    k: Float[?, ?]
+    v: (Float[?, ?], Float[?])
+    out: (Float[?, ?], Float[?])
+    // the decoder's attention to the audio (absent in the encoder)
+    cross: Cross?
+    mlpLn: (Float[?], Float[?])
+    up: (Float[?, ?], Float[?])
+    down: (Float[?, ?], Float[?])
+}
+
+/// The attention of a decoder block to the audio.
+struct Cross {
+    ln: (Float[?], Float[?])
+    q: (Float[?, ?], Float[?])
+    k: Float[?, ?]
+    v: (Float[?, ?], Float[?])
+    out: (Float[?, ?], Float[?])
+}
+
+/// A piece of the text of some audio, from `start` to `end` (in seconds).
+public struct Segment {
+    /// Where the piece starts, in seconds from the start of the audio.
+    public start: Double
+    /// Where it ends.
+    public end: Double
+    /// Its text, with the space before it as the model writes it (`" Hello"`).
+    public text: String
+}
+
+/// Mel frames in one window of the encoder (30 s).
+const WINDOW = 3000
+
+/// A Whisper model: the audio encoder and the text decoder.
+public struct Whisper {
+    /// The number of mel bands the model reads (80, or 128 for large-v3).
+    public mels: Int
+    /// Whether the model knows several languages (the `.en` models do not).
+    public multilingual: Bool
+    heads: Int
+    filters: Float[?, ?]
+    conv1: [Float[?, ?]]
+    conv1b: Float[?]
+    conv2: [Float[?, ?]]
+    conv2b: Float[?]
+    audioPos: Float[?, ?]
+    encoder: [Block]
+    encLn: (Float[?], Float[?])
+    tokenEmb: Float[?, ?]
+    textPos: Float[?, ?]
+    decoder: [Block]
+    decLn: (Float[?], Float[?])
+    vocab: [[UInt8]]
+    eot: Int
+    sot: Int
+    transcribeToken: Int
+    timestampBegin: Int
+
+    /// Loads a whisper.cpp model file (`ggml-*.bin`), or the GGUF copy that the first
+    /// load of one writes next to it, onto `device` (`gpu`, or `auto`: the GPU when there
+    /// is one).
+    ///
+    /// @return the model, or `err` if the file cannot be read or is not a Whisper model.
+    public static fun load(path: String, device: Device = cpu) -> Result[Whisper, Error] {
+        let file = if path.endsWith(".bin") { ggufOf(path)? } else { path }
+        let g = gguf(file)?
+        let hp = { key: String -> g.int("whisper.{key}") ?? 0 }
+        let layers = hp("audio_layer")
+        let textLayers = hp("text_layer")
+        let vocabSize = hp("vocab_size")
+        if layers == 0 || textLayers == 0 {
+            return err(Error.msg("{file}: not a Whisper model"))
+        }
+        let t2 = { name: String -> ok((g.tensor[Float[?, ?]](name)?).to(device)) }
+        let t1 = { name: String -> ok((g.tensor[Float[?]](name)?).to(device)) }
+        let pair = { name: String -> ok((t2("{name}.weight")?, t1("{name}.bias")?)) }
+        let norm = { name: String -> ok((t1("{name}.weight")?, t1("{name}.bias")?)) }
+        let block = { prefix: String, cross: Bool ->
+            let p = prefix
+            ok(Block(attnLn=norm("{p}.attn_ln")?, q=pair("{p}.attn.query")?, k=t2("{p}.attn.key.weight")?,
+                v=pair("{p}.attn.value")?, out=pair("{p}.attn.out")?,
+                cross=if cross {
+                    some(Cross(ln=norm("{p}.cross_attn_ln")?, q=pair("{p}.cross_attn.query")?,
+                        k=t2("{p}.cross_attn.key.weight")?, v=pair("{p}.cross_attn.value")?, out=pair("{p}.cross_attn.out")?))
+                } else { nil },
+                mlpLn=norm("{p}.mlp_ln")?, up=pair("{p}.mlp.0")?, down=pair("{p}.mlp.2")?))
+        }
+        var encoder: [Block] = []
+        for i in 0..<layers {
+            encoder.append(block("encoder.blocks.{i}", false)?)
+        }
+        var decoder: [Block] = []
+        for i in 0..<textLayers {
+            decoder.append(block("decoder.blocks.{i}", true)?)
+        }
+        // the vocabulary: the bytes of every token, one after the other, and where each starts
+        let bytes = (g.tensor[Int32[?]]("vocab.bytes")?).to_list()
+        let offsets = (g.tensor[Int32[?]]("vocab.offsets")?).to_list()
+        var vocab: [[UInt8]] = []
+        for i in 0..<offsets.count - 1 {
+            var tok: [UInt8] = []
+            for j in Int(offsets[i])..<Int(offsets[i + 1]) {
+                tok.append(UInt8(Int(bytes[j])))
+            }
+            vocab.append(tok)
+        }
+        let multilingual = vocabSize >= 51865
+        let shift = if multilingual { 1 } else { 0 }
+        ok(Whisper(mels=hp("n_mels"), multilingual=multilingual, heads=hp("audio_head"),
+            filters=t2("mel_filters")?,
+            conv1=taps(g.tensor[Float[?, ?, ?]]("encoder.conv1.weight")?, device), conv1b=(t2("encoder.conv1.bias")?).flatten(),
+            conv2=taps(g.tensor[Float[?, ?, ?]]("encoder.conv2.weight")?, device), conv2b=(t2("encoder.conv2.bias")?).flatten(),
+            audioPos=t2("encoder.positional_embedding")?, encoder=encoder, encLn=norm("encoder.ln_post")?,
+            tokenEmb=t2("decoder.token_embedding.weight")?, textPos=t2("decoder.positional_embedding")?,
+            decoder=decoder, decLn=norm("decoder.ln")?, vocab=vocab,
+            eot=50256 + shift, sot=50257 + shift, transcribeToken=50358 + shift, timestampBegin=50363 + shift))
+    }
+
+    /// The text of `audio` (one channel at 16 kHz).
+    public fun transcribe(audio: Audio) -> String = segments(audio).map { it.text }.join("").trim()
+
+    /// The text of `audio` (one channel at 16 kHz) in pieces, each with its time.
+    ///
+    /// The audio is read 30 seconds at a time. The model marks where each piece of text
+    /// starts and ends (timestamp tokens, with the rules of OpenAI's Whisper: in pairs,
+    /// never going back, and the first within a second); the next window starts at the
+    /// end of the last whole piece, so that no word is cut at the edge of a window.
+    public fun segments(audio: Audio) -> [Segment] {
+        let mel = logMel(audio, filters)
+        let frames = audio.samples.count / HOP
+        var out: [Segment] = []
+        var seek = 0
+        while seek < frames {
+            let size = if frames - seek < WINDOW { frames - seek } else { WINDOW }
+            let tokens = decode(encode(mel[:, seek:seek + WINDOW].to(audioPos.device)))
+            let offset = Double(seek) / 100.0
+            let n = tokens.count
+            let isTime = tokens.map { it >= timestampBegin }
+            let singleEnding = n >= 2 && !isTime[n - 2] && isTime[n - 1]
+            var cuts: [Int] = []
+            for i in 1..<n {
+                if isTime[i - 1] && isTime[i] {
+                    cuts.append(i)
+                }
+            }
+            var advance = size
+            if !cuts.isEmpty {
+                if singleEnding {
+                    cuts.append(n)
+                }
+                var last = 0
+                for cut in cuts {
+                    let piece = tokens[last:cut]
+                    let from = offset + 0.02 * Double(piece[0] - timestampBegin)
+                    let to = offset + 0.02 * Double(piece[piece.count - 1] - timestampBegin)
+                    out.append(Segment(start=from, end=to, text=text(piece)))
+                    last = cut
+                }
+                if !singleEnding {
+                    // up to the last whole piece: the rest is read again in the next window
+                    advance = 2 * (tokens[last - 1] - timestampBegin)
+                }
+            } else {
+                var duration = Double(size) / 100.0
+                let times = tokens.filter { it > timestampBegin }
+                if !times.isEmpty {
+                    duration = 0.02 * Double(times[times.count - 1] - timestampBegin)
+                }
+                let words = text(tokens)
+                if !words.trim().isEmpty {
+                    out.append(Segment(start=offset, end=offset + duration, text=words))
+                }
+            }
+            seek += if advance > 0 { advance } else { size }
+        }
+        out
+    }
+
+    /// The text of the tokens that are not timestamps or other special tokens.
+    fun text(tokens: [Int]) -> String {
+        var bytes: [UInt8] = []
+        for t in tokens {
+            if t < eot {
+                bytes.addAll(vocab[t])
+            }
+        }
+        utf8(bytes, 0, bytes.count)
+    }
+
+    /// The encoder's output for 30 s of mel frames (`[mels, 3000]`): `[1500, width]`.
+    fun encode(mel: Float[?, ?]) -> Float[?, ?] {
+        let x0 = gelu(conv(mel.T, conv1, conv1b, 1))
+        var x = gelu(conv(x0, conv2, conv2b, 2)) + audioPos
+        for b in encoder {
+            let h = nn.layer_norm(x, b.attnLn.0, b.attnLn.1)
+            let q = nn.linear(h, b.q.0) + b.q.1
+            let k = nn.linear(h, b.k)
+            let v = nn.linear(h, b.v.0) + b.v.1
+            x = x + nn.linear(attend(q, k, v, heads), b.out.0) + b.out.1
+            x = x + mlp(x, b)
+        }
+        nn.layer_norm(x, encLn.0, encLn.1)
+    }
+
+    /// The tokens the decoder writes for the encoder's output (greedily, at most half the
+    /// text context), without the start tokens and the end.
+    fun decode(audio: Float[?, ?]) -> [Int] {
+        // the keys and values of the audio for each block, computed once
+        var crossK: [Float[?, ?]] = []
+        var crossV: [Float[?, ?]] = []
+        for b in decoder {
+            if let some(c) = b.cross {
+                crossK.append(nn.linear(audio, c.k))
+                crossV.append(nn.linear(audio, c.v.0) + c.v.1)
+            }
+        }
+        var selfK: [Float[?, ?]?] = decoder.map { _ -> nil }
+        var selfV: [Float[?, ?]?] = decoder.map { _ -> nil }
+        // English, transcribing (a multilingual model is told so; an English one knows)
+        let prompt = if multilingual { [sot, sot + 1, transcribeToken] } else { [sot] }
+        var tokens = prompt
+        let limit = textPos.shape[0] / 2
+        var pos = 0
+        while pos < prompt.count + limit {
+            let token = tokens[pos]
+            var x = tokenEmb[token:token + 1] + textPos[pos:pos + 1]
+            for (i, b) in decoder.enumerate() {
+                let h = nn.layer_norm(x, b.attnLn.0, b.attnLn.1)
+                // the three projections of one row in one pass over the weights
+                let qkv = nn.linears(h, [b.q.0, b.k, b.v.0])
+                let q = qkv[0] + b.q.1
+                let k = qkv[1]
+                let v = qkv[2] + b.v.1
+                let ks = when selfK[i] {
+                    some(c) -> concat([c, k])
+                    nil -> k
+                }
+                let vs = when selfV[i] {
+                    some(c) -> concat([c, v])
+                    nil -> v
+                }
+                selfK[i] = some(ks)
+                selfV[i] = some(vs)
+                x = x + nn.linear(attend(q, ks, vs, heads), b.out.0) + b.out.1
+                if let some(c) = b.cross {
+                    let hc = nn.layer_norm(x, c.ln.0, c.ln.1)
+                    let cq = nn.linear(hc, c.q.0) + c.q.1
+                    x = x + nn.linear(attend(cq, crossK[i], crossV[i], heads), c.out.0) + c.out.1
+                }
+                x = x + mlp(x, b)
+            }
+            pos += 1
+            if pos < tokens.count {
+                continue
+            }
+            let logits = nn.linear(nn.layer_norm(x, decLn.0, decLn.1), tokenEmb)[0].to_list()
+            let next = choose(logits, tokens[prompt.count:])
+            if next == eot {
+                break
+            }
+            tokens.append(next)
+        }
+        tokens[prompt.count:]
+    }
+
+    /// The next token: the most likely one that the rules allow. Special tokens other
+    /// than the end and the timestamps are never written; the first token is a timestamp
+    /// of at most one second; timestamps come in pairs (the end of a piece, then the start
+    /// of the next) and never go back; and when the timestamps together are more likely
+    /// than any text token, a timestamp is written.
+    fun choose(logits: [Double], sampled: [Int]) -> Int {
+        var xs = logits
+        let n = xs.count
+        let begin = timestampBegin
+        ban(&xs, eot + 1, begin)
+        let count = sampled.count
+        if count == 0 {
+            // a timestamp first, within the first second
+            ban(&xs, 0, begin)
+            ban(&xs, begin + 51, n)
+        } else {
+            let lastWasTime = sampled[count - 1] >= begin
+            let beforeWasTime = count < 2 || sampled[count - 2] >= begin
+            if lastWasTime {
+                if beforeWasTime {
+                    ban(&xs, begin, n)
+                } else {
+                    ban(&xs, 0, eot)
+                }
+            }
+            // never back in time
+            var latest = -1
+            for t in sampled {
+                if t >= begin {
+                    latest = t
+                }
+            }
+            if latest >= 0 {
+                ban(&xs, begin, if lastWasTime && !beforeWasTime { latest } else { latest + 1 })
+            }
+        }
+        // the timestamps together against the best text token
+        var top = -math.INF
+        for i in 0..<n {
+            if xs[i] > top {
+                top = xs[i]
+            }
+        }
+        var timeSum = 0.0
+        for i in begin..<n {
+            timeSum += math.exp(xs[i] - top)
+        }
+        var bestText = -math.INF
+        for i in 0..<begin {
+            if xs[i] > bestText {
+                bestText = xs[i]
+            }
+        }
+        if timeSum > 0.0 && math.log(timeSum) > bestText - top {
+            ban(&xs, 0, begin)
+        }
+        var best = 0
+        for i in 1..<n {
+            if xs[i] > xs[best] {
+                best = i
+            }
+        }
+        best
+    }
+
+    fun mlp(x: Float[?, ?], b: Block) -> Float[?, ?] {
+        let h = nn.layer_norm(x, b.mlpLn.0, b.mlpLn.1)
+        nn.linear(gelu(nn.linear(h, b.up.0) + b.up.1), b.down.0) + b.down.1
+    }
+}
+
+/// The text of `b[from..<to]`; a byte that is not part of valid UTF-8 becomes U+FFFD.
+fun utf8(b: [UInt8], from: Int, to: Int) -> String {
+    if let some(s) = net.text(b, from=from, to=to) {
+        return s
+    }
+    var s = ""
+    var i = from
+    while i < to {
+        // the longest valid piece from i, at most 4 bytes
+        var done = false
+        for n in [4, 3, 2, 1] {
+            if !done && i + n <= to {
+                if let some(c) = net.text(b, from=i, to=i + n) {
+                    s += c
+                    i += n
+                    done = true
+                }
+            }
+        }
+        if !done {
+            s += "\u{FFFD}"
+            i += 1
+        }
+    }
+    s
+}
+
+/// Sets `xs[from..<to]` to minus infinity: tokens that cannot come next.
+fun ban(inout xs: [Double], from: Int, to: Int) {
+    var i = if from < 0 { 0 } else { from }
+    while i < to && i < xs.count {
+        xs[i] = -math.INF
+        i += 1
+    }
+}
+
+/// The taps of a convolution's weight `[outputs, inputs, width]`: one `[outputs, inputs]`
+/// matrix for each position of the kernel.
+fun taps(w: Float[?, ?, ?], device: Device) -> [Float[?, ?]] {
+    let o = w.shape[0]
+    let i = w.shape[1]
+    let k = w.shape[2]
+    let flat = w.reshape(o * i, k)
+    var out: [Float[?, ?]] = []
+    for j in 0..<k {
+        out.append(flat[:, j:j + 1].flatten().reshape(o, i).to(device))
+    }
+    out
+}
+
+/// A one-dimensional convolution over the rows of `x` (`[time, inputs]`) with a kernel of
+/// width 3, padding 1, and `stride` 1 or 2: `[time / stride, outputs]`.
+fun conv(x: Float[?, ?], w: [Float[?, ?]], bias: Float[?], stride: Int) -> Float[?, ?] {
+    let t = x.shape[0]
+    let c = x.shape[1]
+    let pad = zeros(1, c).to(x.device)
+    let xp = concat([pad, x, pad])
+    if stride == 1 {
+        return nn.linear(xp[0:t], w[0]) + nn.linear(xp[1:t + 1], w[1]) + nn.linear(xp[2:t + 2], w[2]) + bias
+    }
+    // stride 2: rows 2r and 2r + 1 side by side
+    let n = t / 2
+    let pairs = xp[0:2 * n + 2].reshape(n + 1, 2 * c)
+    nn.linear(pairs[0:n, 0:c], w[0]) + nn.linear(pairs[0:n, c:2 * c], w[1]) + nn.linear(pairs[1:n + 1, 0:c], w[2]) + bias
+}
+
+/// GELU with the tanh approximation: `0.5 x (1 + tanh(z)) = x sigmoid(2z)`.
+fun gelu(x: Float[?, ?]) -> Float[?, ?] {
+    x * ((x * x * 0.044715 + 1.0) * x * 1.5957691216057308).sigmoid()
+}
+
+/// Attention of every query to every key (no mask), with `heads` heads. The queries
+/// become heads of a single position after all the keys, head by head (query head
+/// `h * T + t` reads key head `h`), so that the causal kernel of `nn.attention` lets each
+/// of them see every key.
+fun attend(q: Float[?, ?], k: Float[?, ?], v: Float[?, ?], heads: Int) -> Float[?, ?] {
+    let t = q.shape[0]
+    let s = k.shape[0]
+    let d = q.shape[1] / heads
+    if t == 1 {
+        // one query: its heads are already in that order
+        let o = nn.attention(q.reshape(1, heads, d), k.reshape(s, heads, d), v.reshape(s, heads, d), start=s - 1)
+        return o.reshape(1, heads * d)
+    }
+    var cols: [Float[?, ?]] = []
+    for h in 0..<heads {
+        cols.append(q[:, h * d:(h + 1) * d])
+    }
+    let qs = concat(cols).reshape(1, heads * t, d)
+    let o = nn.attention(qs, k.reshape(s, heads, d), v.reshape(s, heads, d), start=s - 1).reshape(heads * t, d)
+    var outs: [Float[?, ?]] = []
+    for h in 0..<heads {
+        outs.append(o[h * t:(h + 1) * t])
+    }
+    concat(outs, axis=1)
+}
+
+// ---------- the whisper.cpp file, as GGUF
+
+/// The GGUF copy of the whisper.cpp model `bin`, written next to it on the first call.
+fun ggufOf(bin: String) -> Result[String, Error] {
+    let out = bin[:bin.count - 4] + ".gguf"
+    if fs.exists(out) {
+        return ok(out)
+    }
+    let b = fs.readBytes(bin)?
+    var r = Reader(b=b)
+    if r.word() != 0x67676d6c {
+        return err(Error.msg("{bin}: not a whisper.cpp model (no `ggml` magic)"))
+    }
+    let keys = ["vocab_size", "audio_ctx", "audio_state", "audio_head", "audio_layer", "text_ctx", "text_state",
+        "text_head", "text_layer", "n_mels", "ftype"]
+    var kv: [UInt8] = []
+    putStr(&kv, "general.architecture")
+    put(&kv, 8, 4)
+    putStr(&kv, "whisper")
+    for key in keys {
+        putStr(&kv, "whisper.{key}")
+        put(&kv, 5, 4)
+        put(&kv, r.signed(), 4)
+    }
+    var tensors: [TensorRef] = []
+    // the mel filters: [mels, bins] in float32
+    let mels = r.signed()
+    let bins = r.signed()
+    tensors.append(TensorRef(name="mel_filters", dims=[bins, mels], kind=0, start=r.at, size=4 * mels * bins, data=[]))
+    r.at += 4 * mels * bins
+    // the vocabulary, as two int32 tensors
+    let count = r.signed()
+    var bytes: [UInt8] = []
+    var offsets: [UInt8] = []
+    var total = 0
+    put(&offsets, 0, 4)
+    for _ in 0..<count {
+        let n = r.word()
+        for j in 0..<n {
+            put(&bytes, Int(b[r.at + j]), 4)
+        }
+        r.at += n
+        total += n
+        put(&offsets, total, 4)
+    }
+    tensors.append(TensorRef(name="vocab.bytes", dims=[total], kind=26, start=0, size=bytes.count, data=bytes))
+    tensors.append(TensorRef(name="vocab.offsets", dims=[count + 1], kind=26, start=0, size=offsets.count, data=offsets))
+    // the weights: float32 or float16
+    while r.at + 12 <= b.count {
+        let dims = r.signed()
+        let nameLength = r.signed()
+        let kind = r.signed()
+        var ne: [Int] = []
+        var n = 1
+        for _ in 0..<dims {
+            let d = r.signed()
+            ne.append(d)
+            n *= d
+        }
+        let name = utf8(b, r.at, r.at + nameLength)
+        r.at += nameLength
+        let size = n * (if kind == 0 { 4 } else if kind == 1 { 2 } else { 0 })
+        if size == 0 {
+            return err(Error.msg("{bin}: tensor `{name}` has type {kind}; only float32 and float16 are read"))
+        }
+        tensors.append(TensorRef(name=name, dims=ne, kind=kind, start=r.at, size=size, data=[]))
+        r.at += size
+    }
+    // header, metadata, tensor records, then the data, every tensor at a multiple of 32
+    var head: [UInt8] = []
+    put(&head, 0x46554747, 4)
+    put(&head, 3, 4)
+    put(&head, tensors.count, 8)
+    put(&head, keys.count + 1, 8)
+    head += kv
+    var offset = 0
+    for t in tensors {
+        putStr(&head, t.name)
+        put(&head, t.dims.count, 4)
+        for d in t.dims {
+            put(&head, d, 8)
+        }
+        put(&head, t.kind, 4)
+        put(&head, offset, 8)
+        offset += (t.size + 31) / 32 * 32
+    }
+    while head.count % 32 != 0 {
+        head.append(0)
+    }
+    var file = head
+    for t in tensors {
+        if t.data.isEmpty {
+            file += b[t.start:t.start + t.size]
+        } else {
+            file += t.data
+        }
+        while file.count % 32 != 0 {
+            file.append(0)
+        }
+    }
+    if let err(e) = fs.writeBytes(out, file) {
+        // no half-written copy for the next load to find
+        fs.remove(out).ok()
+        return err(e)
+    }
+    ok(out)
+}
+
+/// A tensor of the GGUF copy: its bytes are `size` bytes of the model file from `start`,
+/// or `data`.
+struct TensorRef {
+    name: String
+    dims: [Int]
+    kind: Int
+    start: Int
+    size: Int
+    data: [UInt8]
+}
+
+/// Reads little-endian integers from `b`.
+struct Reader {
+    b: [UInt8]
+    at: Int = 0
+
+    mutating fun word() -> Int {
+        var v = 0
+        for i in 0..<4 {
+            v |= Int(b[at + i]) << (8 * i)
+        }
+        at += 4
+        v
+    }
+
+    mutating fun signed() -> Int {
+        let v = word()
+        if v >= 1 << 31 { v - (1 << 32) } else { v }
+    }
+}
+
+/// Appends the little-endian integer `v` of `n` bytes to `out`.
+fun put(inout out: [UInt8], v: Int, n: Int) {
+    for i in 0..<n {
+        out.append(UInt8((v >> (8 * i)) & 255))
+    }
+}
+
+/// Appends `s` as a GGUF string: its length in 8 bytes, then its bytes.
+fun putStr(inout out: [UInt8], s: String) {
+    let bytes = s.bytes()
+    put(&out, bytes.count, 8)
+    out += bytes
+}

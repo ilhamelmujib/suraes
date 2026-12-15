@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Chat panel: a microphone button next to Send. Speak, click it again, and the text of
+  what you said goes into the message box. The speech is written as text on this
+  machine by a Whisper model (`suraes transcribe --mic`): the setting
+  `suraes.speech.model`, `$SURAES_WHISPER_MODEL`, or the first `ggml-*.bin` in the
+  model folders. The GGUF copies of Whisper models are not listed as chat models.
+
 ## 0.2.0
 
 - Chat panel: a conversation with a local model through `suraes chat --json`, with the

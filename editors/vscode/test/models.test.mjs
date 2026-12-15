@@ -1,5 +1,6 @@
 // The model list of the chat panel: GGUF files in a folder and one level down (without
-// macOS `._` files and image encoders) and their short names.
+// macOS `._` files, image encoders, and Whisper copies) and their short names; the
+// Whisper models of the microphone.
 //
 //     npm test
 
@@ -10,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const { modelsIn, ggufGeneral, describe } = require('../models.js');
+const { modelsIn, speechModelsIn, ggufGeneral, describe } = require('../models.js');
 
 /** A GGUF file with only `general.*` string and number keys. */
 function gguf(keys) {
@@ -48,9 +49,14 @@ try {
   write('notes.txt', Buffer.alloc(1));
   write('coder/coder7b-q4_k_m.gguf', gguf({ 'general.name': 'Qwen2.5 Coder 7B Instruct GGUF', 'general.basename': 'Qwen2.5-Coder', 'general.size_label': '7B', 'general.file_type': 15 }));
   write('deep/er/too-deep.gguf', Buffer.alloc(1));
+  write('ggml-base.en.gguf', Buffer.alloc(1));
+  write('ggml-base.en.bin', Buffer.alloc(3));
+  write('ggml-tiny.bin', Buffer.alloc(2));
   const found = modelsIn(dir).map((m) => path.relative(dir, m.file));
   assert.deepEqual(found, ['coder/coder7b-q4_k_m.gguf', 'qwen3-8b-q4_k_m.gguf']);
   assert.deepEqual(modelsIn(path.join(dir, 'missing')), []);
+  assert.deepEqual(speechModelsIn(dir).map((m) => path.basename(m.file)), ['ggml-tiny.bin', 'ggml-base.en.bin']);
+  assert.deepEqual(speechModelsIn(path.join(dir, 'missing')), []);
 
   assert.equal(ggufGeneral(path.join(dir, 'qwen3-8b-q4_k_m.gguf'))['general.size_label'], '8B');
   assert.deepEqual(ggufGeneral(path.join(dir, 'notes.txt')), {});

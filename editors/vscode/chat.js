@@ -11,7 +11,8 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { ChatProcess } = require('./chatProcess');
-const { modelsIn, describe } = require('./models');
+const { modelsIn, speechModelsIn, describe } = require('./models');
+const { spawn } = require('child_process');
 const { runProgram } = require('./runner');
 
 /** Files longer than this go with a message as the lines around the cursor. */
@@ -58,6 +59,16 @@ function modelFolders() {
       return false;
     }
   });
+}
+
+/** The Whisper model for the microphone button: the setting, $SURAES_WHISPER_MODEL, or
+ *  the first `ggml-*.bin` in the model folders (an English one first). */
+function speechModel() {
+  const set = expand(config().get('speech.model') || process.env.SURAES_WHISPER_MODEL || '');
+  if (set) return set;
+  const all = modelFolders().flatMap((f) => speechModelsIn(f));
+  const english = all.find((m) => /\.en\.bin$/i.test(m.file));
+  return (english || all[0])?.file || '';
 }
 
 /** The short names of model files, kept while the file stays the same. */
@@ -150,6 +161,8 @@ class ChatViewProvider {
     this.model = undefined;
     /** A message to put in the input once the view is there. */
     this.pendingPrefill = undefined;
+    /** The microphone's `suraes transcribe --mic` process while it records. */
+    this.mic = undefined;
     /** Programs started with a code block's Run button, by the webview's id. */
     /** @type {Map<string, {stop: () => void}>} */
     this.runs = new Map();
@@ -193,10 +206,16 @@ class ChatViewProvider {
   <textarea id="input" rows="1" placeholder="Ask anything… (Enter to send, Shift+Enter for a new line)"></textarea>
   <div class="bar">
     <button type="button" id="status" title="Choose the model"><span class="dot"></span><span id="status-text">Starting…</span><svg viewBox="0 0 16 16" class="chevron"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
+    <div class="actions">
+    <button type="button" id="mic" title="Speak (the text is written on this machine)" aria-label="Speak">
+      <svg viewBox="0 0 16 16" class="icon-mic"><rect x="6" y="1.5" width="4" height="8" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5"/></svg>
+      <svg viewBox="0 0 16 16" class="icon-mic-stop"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>
+    </button>
     <button type="submit" id="send" title="Send (Enter)" aria-label="Send">
       <svg viewBox="0 0 16 16" class="icon-send"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5"/></svg>
       <svg viewBox="0 0 16 16" class="icon-stop"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>
     </button>
+    </div>
   </div>
 </form>
 <script nonce="${n}" src="${uri('markdown.js')}"></script>
@@ -274,6 +293,10 @@ class ChatViewProvider {
   }
 
   stop() {
+    if (this.mic) {
+      this.mic.kill();
+      this.mic = undefined;
+    }
     if (this.proc) {
       const p = this.proc;
       this.proc = undefined;
@@ -403,7 +426,56 @@ class ChatViewProvider {
       case 'link':
         if (/^https?:\/\//.test(m.url)) vscode.env.openExternal(vscode.Uri.parse(m.url));
         break;
+      case 'mic':
+        this.toggleMic();
+        break;
     }
+  }
+
+  /** Starts recording the microphone with `suraes transcribe --mic`, or stops it: the
+   *  text of what was said goes into the input. */
+  toggleMic() {
+    if (this.mic) {
+      // Enter stops the recording; the text comes when the model has read it
+      this.mic.stdin.write('\n');
+      this.post({ type: 'mic', state: 'transcribing' });
+      return;
+    }
+    const model = speechModel();
+    if (!model || !fs.existsSync(model)) {
+      this.post({ type: 'mic', state: 'idle' });
+      vscode.window.showWarningMessage(
+        'The microphone needs a Whisper model: put a whisper.cpp model such as ggml-base.en.bin in ~/models, or set "suraes.speech.model".',
+        'Get ggml-base.en.bin',
+      ).then((pick) => {
+        if (pick) vscode.env.openExternal(vscode.Uri.parse('https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-base.en.bin'));
+      });
+      return;
+    }
+    const proc = spawn(suraesPath(), ['transcribe', '--mic', '--json', '--model', model], { stdio: ['pipe', 'pipe', 'pipe'] });
+    this.mic = proc;
+    let out = '';
+    let err = '';
+    proc.stdout.on('data', (d) => (out += d));
+    proc.stderr.on('data', (d) => (err += d));
+    proc.on('error', (e) => (err += e.message));
+    proc.on('close', (code) => {
+      if (this.mic === proc) this.mic = undefined;
+      const pieces = [];
+      for (const line of out.split('\n')) {
+        try {
+          pieces.push(JSON.parse(line).text);
+        } catch {
+          // not a piece: a message of the command
+          if (line.trim()) err += line + '\n';
+        }
+      }
+      if (code !== 0) {
+        vscode.window.showErrorMessage(`suraes transcribe: ${(err.trim() || `exit code ${code}`).replace(/^suraes transcribe: /, '')}`);
+      }
+      this.post({ type: 'mic', state: 'idle', text: pieces.join(' ').trim() });
+    });
+    this.post({ type: 'mic', state: 'recording' });
   }
 
   /** Runs the code of a block with `suraes run` (in the sandbox on macOS), its output
