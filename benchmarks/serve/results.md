@@ -4,5 +4,5 @@ Machine: macOS-26.6.2-arm64-arm-64bit-Mach-O. Model: `qwen2.5-coder-1.5b-instruc
 
 | | Start (ms) | First token (ms) | Generation (tok/s) | Peak resident (MB) | Peak footprint (MB) | Program (MB) |
 |---|---:|---:|---:|---:|---:|---:|
-| suraes serve | 122 | 28.9 | 70.6 | 64 | 325 | 1.3 |
-| llama-server | 317 | 40.7 | 72.2 | 2099 | 236 | 27.9 |
+| suraes serve | 102 | 28.5 | 70.7 | 64 | 325 | 1.3 |
+| llama-server | 300 | 40.8 | 73.1 | 2096 | 236 | 27.9 |
