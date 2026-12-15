@@ -584,6 +584,8 @@ section).
 
 ### Fixed
 
+- The error for a data race in `par for` suggested `xs.par_sum()` and `.par_map(…)`,
+  spellings that are gone; it now names `xs.parSum()` and `xs.parMap { … }.sum()`.
 - Setting a field of a struct kept in a map (`pages[k].doc = d`) leaked the old box of the
   value; `suraes doc --std` leaked 31 blocks this way.
 - A library struct built in an argument list (`handle(http.Request(…))`) was not freed,
