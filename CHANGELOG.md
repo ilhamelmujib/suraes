@@ -428,6 +428,14 @@ section).
 
 ### Changed
 
+- `Atomic` is lock-free: `load`, `store`, `add`, and `compareSwap` are single atomic
+  instructions (a new `atomic_cas` kernel: `ldaxr`/`stlxr` on arm64, `lock cmpxchg` on
+  x86-64), not a mutex taken for each call.
+- The leak check's counts of live blocks are kept in 64 counters on separate cache
+  lines, one picked by each thread, and summed when read: threads that allocate at
+  the same time no longer fight over one word. With the two changes above, a
+  Redis-protocol server with 50 clients answers about 1.5 times more requests per
+  second without pipelining, and 3 times more PINGs with 16 per write.
 - Reference counts of strs, lists, maps, and sets change with atomic adds once tasks
   run, not under one lock that every thread shared. On a Redis-protocol server with
   50 clients, 10–15% more requests per second. Class objects (with weak references)
