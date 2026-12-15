@@ -493,6 +493,9 @@ extension String {
 
     /// Returns the string itself.
     fun to_str() -> String
+
+    /// Returns the same string. Strings are values: a copy can never change the original.
+    fun clone() -> String
 }
 
 /// Methods of `List[T]`, written `[T]`: a growable list.

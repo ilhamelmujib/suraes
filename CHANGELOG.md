@@ -581,6 +581,13 @@ section).
   now allowed only when some longer number that starts with it is in the range.
 - A class field that holds a `Mutex`, `Atomic`, `RwLock`, or `Channel` (as `Llm` does)
   could not be assigned: the compiler recursed without end and crashed.
+- `s.clone()` of a `String` gave a list of characters (`[Char]`); it is a `String`.
+  `(a + b).toStr()` no longer leaks the string made for it.
+- An import of a module that does not exist (`import server.{handle}` with no
+  `server.sur`) is an error that names the missing file. Before, it was skipped, and
+  the first use of a name from it failed with "calling `handle` is not supported".
+- `suraes test file.sur` and `suraes bench file.sur` inside a project use the modules of
+  its `src/` and its packages, as `suraes test` does.
 - A slice of a list made for one use (`f()[a:b]`) was copied as if it were one element:
   the copy leaked, and the list it came from was released twice.
 - `http.get`, `http.post`, `http.request`, and `http.serve` leaked memory on every
