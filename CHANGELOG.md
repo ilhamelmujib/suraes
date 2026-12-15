@@ -428,6 +428,11 @@ section).
 
 ### Changed
 
+- GPU tensor data of more than 1 MiB takes its own size rounded up to whole pages,
+  not the next power of two: with its 16-byte header, a 2 MiB key or value cache took
+  4 MiB, so the cache of a model used twice the memory it needed. A freed block is
+  reused for any request it holds with less than twice the room. `suraes serve` with
+  Qwen2.5-Coder 1.5B and a 4096-token context now stays at 194 MB, down from 322 MB.
 - A `[UInt8]` keeps one byte per element, not a word: 50 million bytes take 51 MB,
   not 401 MB. `str.bytes()`, `fs.readBytes`, `fs.writeBytes`, HTTP bodies, and
   `std.net` reads and writes copy their bytes in one go instead of one element at a
