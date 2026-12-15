@@ -428,6 +428,10 @@ section).
 
 ### Changed
 
+- Reference counts of strs, lists, maps, and sets change with atomic adds once tasks
+  run, not under one lock that every thread shared. On a Redis-protocol server with
+  50 clients, 10–15% more requests per second. Class objects (with weak references)
+  still use the lock.
 - **A leak is an error in every program.** When `main` returns, every string, list,
   map, set, object, and closure the program made must have been freed, or it reports
   `error: memory leak: …` and exits with code 1. Before, only `suraes test` and runs with
