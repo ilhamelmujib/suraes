@@ -50,11 +50,22 @@ section).
 - Strings from outside the program (arguments, `fs.listDir` names, GGUF metadata, OS
   messages) with broken UTF-8 get U+FFFD for each broken part; the string methods read up
   to 3 bytes past the end of a cut sequence.
-
 - A shift by a negative count, or by the type's width or more, panics: the machine used
   the count modulo 64, so `1 << 65` was 2, and `Int8(1) << 7` panicked while `1 << 63`
   did not. Bits shifted out are now dropped for every integer type, as in Rust
   (`Int8(1) << 7 == -128`). A literal count (`x << 3`) needs no check at run time.
+- Freeing a long chain of class objects (a linked list of millions of nodes) overflowed
+  the stack, because each destructor destroyed the next object from inside itself.
+  Nested destructors are now counted; past 256 the next objects wait in a queue that the
+  outermost destructor runs in a loop. `drop()` still runs once for each object.
+- Recursion without end inside a task killed the program with SIGILL; it is now the
+  stack-overflow panic (exit code 101), as on the main thread. On arm64, a function with
+  a stack frame of 16 KB or more touches each page of it before using it, so an overflow
+  cannot jump past the guard page into other memory.
+- In `b.items[1] = f(b)` and `b.items[1] += f(b)`, where `f` replaces `b.items`, the
+  right side runs first, then the place is looked up: the value goes into the list
+  `b.items` holds afterwards, and an index it does not have panics. `+=` read the old
+  element before the call and wrote the sum into the new list.
 
 #### Migrating
 

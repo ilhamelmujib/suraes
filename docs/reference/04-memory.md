@@ -74,10 +74,12 @@ A field of a class object can also be reached through the object itself while it
 fun addTwice(inout xs: [String], b: Box) { … b.items = [] … }
 addTwice(&b.items, b)          // OK: `xs` is a copy of b.items, written back when the call ends
 b.items.append(reset(b))       // OK: reset(b) runs first, then the append sees the new b.items
+b.items[1] = reset(b)          // reset(b) runs first; index 1 is checked against the new b.items
 ```
 
 - When another argument of the call can reach a class object on the path of an `inout` place, the callee changes a copy (cheap, thanks to CoW), and the place gets the result when the call ends.
 - The arguments of a method that changes a collection inside a class (`append`, `insert`, …) are evaluated before the collection is read, as for a `mutating fun`.
+- In an assignment `place = value` (also `place[i] = value` and `place += value`), the value is evaluated first; then the place is looked up and its index checked. The value goes into the collection the place holds *after* the right side ran, never into one it replaced: if that collection no longer has the index, the assignment panics ("index out of bounds") and nothing is written.
 
 ## 4.5 Second-class references (the heart of "no lifetimes")
 
