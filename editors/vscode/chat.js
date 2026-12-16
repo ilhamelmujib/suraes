@@ -7,6 +7,7 @@
 'use strict';
 
 const vscode = require('vscode');
+const { findSuraes } = require('./suraesBin');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -28,7 +29,8 @@ function config() {
 }
 
 function suraesPath() {
-  return config().get('path') || 'suraes';
+  const folders = (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+  return findSuraes(vscode.workspace.getConfiguration('suraes').get('path') || '', { folders });
 }
 
 function expand(p) {
@@ -803,31 +805,46 @@ class ChatViewProvider {
       return;
     }
     const language = config().get('speech.language') || 'auto';
-    const args = ['transcribe', '--mic', '--json', '--language', language, '--model', model];
+    // --live: the text comes while it is spoken (a JSON line about once a second)
+    const args = ['transcribe', '--mic', '--live', '--json', '--language', language, '--model', model];
     const hint = (config().get('speech.prompt') || '').trim();
     if (hint) args.push('--prompt', hint);
     const proc = spawn(suraesPath(), args, { stdio: ['pipe', 'pipe', 'pipe'] });
     this.mic = proc;
-    let out = '';
+    let rest = '';
     let err = '';
-    proc.stdout.on('data', (d) => (out += d));
+    let text = '';
+    const line = (l) => {
+      let m;
+      try {
+        m = JSON.parse(l);
+      } catch {
+        // not a piece: a message of the command
+        if (l.trim()) err += l + '\n';
+        return;
+      }
+      if (typeof m.live === 'string') {
+        text = m.live;
+        if (!m.final && this.mic === proc) this.post({ type: 'micLive', text });
+      } else if (typeof m.text === 'string') {
+        text = (text + ' ' + m.text).trim();
+      }
+    };
+    proc.stdout.on('data', (d) => {
+      rest += d;
+      const lines = rest.split('\n');
+      rest = lines.pop();
+      lines.forEach(line);
+    });
     proc.stderr.on('data', (d) => (err += d));
     proc.on('error', (e) => (err += e.message));
     proc.on('close', (code) => {
       if (this.mic === proc) this.mic = undefined;
-      const pieces = [];
-      for (const line of out.split('\n')) {
-        try {
-          pieces.push(JSON.parse(line).text);
-        } catch {
-          // not a piece: a message of the command
-          if (line.trim()) err += line + '\n';
-        }
-      }
+      if (rest) line(rest);
       if (code !== 0) {
         vscode.window.showErrorMessage(`suraes transcribe: ${(err.trim() || `exit code ${code}`).replace(/^suraes transcribe: /, '')}`);
       }
-      this.post({ type: 'mic', state: 'idle', text: pieces.join(' ').trim(), autoSend: Boolean(config().get('speech.autoSend')) });
+      this.post({ type: 'mic', state: 'idle', text: text.trim(), autoSend: Boolean(config().get('speech.autoSend')) });
     });
     this.post({ type: 'mic', state: 'recording' });
   }

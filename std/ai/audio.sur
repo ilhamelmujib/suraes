@@ -74,7 +74,13 @@ public struct Audio {
                 if channels == 0 {
                     return err(Error.msg("{path}: the data comes before the fmt chunk"))
                 }
-                let end = if body + size > b.count { b.count } else { body + size }
+                // a file still being written (a recording) says 0 (or 0xFFFFFFFF): its data
+                // goes to the end of the file, in whole frames
+                let frame = channels * (bits / 8)
+                var end = if size == 0 || size == 0xFFFFFFFF || body + size > b.count { b.count } else { body + size }
+                if frame > 0 {
+                    end = body + (end - body) / frame * frame
+                }
                 let samples = decode(b, body, end, format, bits)
                 if let some(s) = samples {
                     return ok(Audio(samples=s, rate=rate, channels=channels))

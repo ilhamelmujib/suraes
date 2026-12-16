@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.4
+
+- The microphone writes as you speak: the text comes into the input about once a
+  second (`suraes transcribe --mic --live`), after what was already written there, and
+  the last reading replaces it when you stop. **Enter** while speaking stops and sends.
+  The input is not typed in while it listens.
+- Indonesian and English (and the other languages of Whisper) with a multilingual
+  model such as `ggml-base.bin`: the language is found from what is said.
+- `suraes` is found when it is not on the PATH: a build of it in an open folder
+  (`build/suraes`, the suraes repository), or `~/.suraes/bin/suraes`. Before, the
+  microphone, Run, and local models failed with no such command.
+
 ## 0.5.3
 
 - Dropping images: VS Code lets a drop reach the chat only while **Shift** is held

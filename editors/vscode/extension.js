@@ -5,6 +5,7 @@
 'use strict';
 
 const vscode = require('vscode');
+const { findSuraes } = require('./suraesBin');
 const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
 const { activateChat } = require('./chat');
 
@@ -13,7 +14,8 @@ let client;
 
 /** The `suraes` command from the settings. */
 function suraesPath() {
-  return vscode.workspace.getConfiguration('suraes').get('path') || 'suraes';
+  const folders = (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+  return findSuraes(vscode.workspace.getConfiguration('suraes').get('path') || '', { folders });
 }
 
 /** Quotes an argument for the integrated terminal's shell. */

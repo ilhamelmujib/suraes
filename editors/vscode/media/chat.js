@@ -42,6 +42,10 @@
   let readyText = '';
   let hermes = false;
   let restoring = false;
+  /** While the microphone records: the text of the input before it started (what is said comes after). */
+  let voiceBase = null;
+  /** Whether the text said is sent as soon as it is written (Enter while speaking). */
+  let sendAfterVoice = false;
 
   const FILE_ICON = '<svg viewBox="0 0 16 16"><path d="M4 1.5h5l3 3v10H4z M9 1.5v3h3"/></svg>';
 
@@ -944,7 +948,7 @@
   input.addEventListener('keydown', (ev) => {
     // ArrowUp on the first line goes to the message sent before; ArrowDown on the last
     // line comes back, to what was being typed at the end
-    if ((ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && !ev.shiftKey && !ev.altKey && !ev.metaKey && !ev.ctrlKey && !ev.isComposing) {
+    if ((ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && !input.readOnly && !ev.shiftKey && !ev.altKey && !ev.metaKey && !ev.ctrlKey && !ev.isComposing) {
       const v = input.value;
       const caret = input.selectionStart;
       const collapsed = caret === input.selectionEnd;
@@ -961,9 +965,14 @@
         return;
       }
     }
-    if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+    if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && document.body.dataset.mic === 'recording') {
+      // Enter while speaking: stop, and send the text when it is written
       ev.preventDefault();
-      if (!busy) submit();
+      sendAfterVoice = true;
+      vscode.postMessage({ type: 'mic' });
+    } else if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+      ev.preventDefault();
+      if (!busy && !input.readOnly) submit();
     } else if (ev.key === 'Escape' && document.body.dataset.mic === 'recording') {
       ev.preventDefault();
       vscode.postMessage({ type: 'mic' });
@@ -1054,19 +1063,37 @@
       case 'focus':
         input.focus();
         break;
+      case 'micLive':
+        // what is said so far, after what was written before the microphone started
+        if (voiceBase !== null) {
+          input.value = voiceBase + m.text;
+          autosize();
+          updateSend();
+          input.scrollTop = input.scrollHeight;
+        }
+        break;
       case 'mic': {
+        if (m.state === 'recording' && voiceBase === null) {
+          const before = input.value.replace(/\s+$/, '');
+          voiceBase = before ? before + ' ' : '';
+        }
         document.body.dataset.mic = m.state;
         mic.title = m.state === 'recording' ? 'Stop and write the text' : m.state === 'transcribing' ? 'Writing the text…' : 'Speak (the text is written on this machine)';
         mic.disabled = m.state === 'transcribing';
         input.placeholder =
-          m.state === 'recording' ? 'Listening… click ■ (or press Esc) when you are done' : m.state === 'transcribing' ? 'Writing what you said…' : placeholder;
-        if (m.text) {
-          input.value = input.value.trim() ? `${input.value.replace(/\s+$/, '')} ${m.text}` : m.text;
+          m.state === 'recording' ? 'Listening… the text comes as you speak; click ■ (or press Esc) when you are done' : m.state === 'transcribing' ? 'Writing what you said…' : placeholder;
+        // while it records, the input shows what is said (and is not typed in)
+        input.readOnly = m.state !== 'idle';
+        if (m.state === 'idle' && voiceBase !== null) {
+          // the last text replaces the one written while speaking
+          input.value = (voiceBase + (m.text || '')).replace(/\s+$/, '');
+          voiceBase = null;
           autosize();
           updateSend();
           input.focus();
-          if (m.autoSend && !busy && state === 'ready') submit();
+          if (m.text && (m.autoSend || sendAfterVoice) && !busy && state === 'ready') submit();
         }
+        if (m.state === 'idle') sendAfterVoice = false;
         break;
       }
       case 'restore':

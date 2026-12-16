@@ -81,6 +81,16 @@ section).
 
 ### Added
 
+- **`suraes transcribe --mic --live`** writes the text while it is spoken: about once a
+  second a JSON line `{"live": "all the text so far", "final": false}`, and after Enter
+  the last one, read from all of the recording, with `"final": true`. The language
+  (`--language auto`) is found again while there is little speech, then kept; a talk of
+  more than 20 seconds is read from its last piece only. Silence writes nothing (Whisper
+  imagines words, such as "Thank you.", for it), and labels such as "[Music]" are left
+  out.
+- **`Audio.readWav` reads a WAV file that is still being written** (a recording): its
+  data chunk says 0 bytes, and its data goes to the end of the file, in whole frames.
+
 - `std.crypto`: `sha256`, `hmacSha256`, `pbkdf2`, `hashPassword` and `checkPassword`
   (PBKDF2-SHA256, 600,000 rounds, a random salt), `randomBytes` from the operating
   system, `equal` in constant time, `hex` and `fromHex`. Checked against Python's
