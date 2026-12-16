@@ -18,9 +18,24 @@
   const contextBox = $('context');
   const statusButton = $('status');
   const mic = $('mic');
+  const usage = $('usage');
+  const attach = $('attach');
+  const imageInput = $('image-input');
+  const attachments = $('attachments');
+  const dropHint = $('drop-hint');
+  const placeholder = input.placeholder;
 
   let state = 'idle';
   let busy = false;
+  /** Whether the model takes images (Hermes, with a model that sees them). */
+  let imagesAllowed = false;
+  /** The images that go with the next message: {mime, data (base64), name, url}. */
+  let pending = [];
+  /** The messages sent before, for ArrowUp/ArrowDown; `at` is the one shown (its
+   *  length: none, the draft), `draft` what was typed before going back. */
+  let inputs = [];
+  let at = 0;
+  let draft = '';
   /** The answer being written. */
   let current = null;
 
@@ -50,7 +65,7 @@
   }
 
   function updateSend() {
-    send.disabled = !busy && (state !== 'ready' || !input.value.trim());
+    send.disabled = !busy && (state !== 'ready' || (!input.value.trim() && pending.length === 0));
   }
 
   function showEmpty() {
@@ -84,19 +99,23 @@
         break;
       case 'loading':
         statusText.textContent = `Loading ${model}…`;
-        emptyText.textContent = 'A model on your own machine. Nothing you write leaves it.';
+        emptyText.textContent = s.hermes
+          ? 'Hermes Agent, in a sandbox that lets it write only in this folder.'
+          : 'A model on your own machine. Nothing you write leaves it.';
         break;
       case 'reading':
         statusText.textContent = 'Reading the suraes reference (once for this model)…';
         break;
       case 'ready':
-        statusText.textContent = s.agent ? `Agent · ${model} · ${device}` : `${model} · ${device}`;
-        emptyText.textContent = s.agent
+        statusText.textContent = s.hermes ? 'Hermes · sandboxed to this folder' : s.agent ? `Agent · ${model} · ${device}` : `${model} · ${device}`;
+        emptyText.textContent = s.hermes
+          ? 'Ask Hermes for a change in this project. It reads files and runs commands only inside this folder; edits and risky commands wait for your Accept. Its model is the one in ~/.hermes/config.yaml (it may be a cloud model).'
+          : s.agent
           ? 'Ask for a change in this project. The agent reads and searches the files, proposes changes (each one waits for your Accept), and runs Gradle to check them.'
           : 'Ask about suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.';
         break;
       case 'error':
-        statusText.textContent = 'The model stopped';
+        statusText.textContent = s.hermes ? 'Hermes stopped' : 'The model stopped';
         emptyText.textContent = s.message || 'The model could not start.';
         emptyActions.append(button('Try again', () => vscode.postMessage({ type: 'retry' })));
         emptyActions.append(button('Settings', () => vscode.postMessage({ type: 'settings' }), true));
@@ -108,7 +127,47 @@
       default:
         statusText.textContent = 'Starting…';
     }
+    if (state === 'ready') suggest(s.agent);
+    imagesAllowed = state === 'ready' && Boolean(s.images);
+    attach.disabled = !imagesAllowed;
+    attach.title = imagesAllowed ? 'Add images (or paste, or drop them here)' : 'This model reads text only: choose Hermes to send images';
+    input.placeholder = s.hermes ? 'Ask Hermes… (Enter to send, Shift+Enter for a new line)' : placeholder;
     updateSend();
+  }
+
+  /** Things to ask, under the welcome text: a click puts one in the input. */
+  function suggest(agent) {
+    const box = el('div', 'suggestions');
+    const asks = agent
+      ? ['Explain how this project is organized', 'Find bugs in the current file', 'Write tests for the current file']
+      : ['Explain the current file', 'How do I read a file in suraes?', 'Make this code faster'];
+    for (const a of asks) {
+      const b = el('button', 'suggestion');
+      b.type = 'button';
+      b.textContent = a;
+      b.addEventListener('click', () => {
+        input.value = a;
+        autosize();
+        input.focus();
+      });
+      box.append(b);
+    }
+    emptyActions.append(box);
+  }
+
+  /** How full the conversation's context is: `used` of `size` tokens. */
+  function onUsage(used, size) {
+    if (!used) {
+      usage.hidden = true;
+      return;
+    }
+    usage.hidden = false;
+    const k = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+    const part = size ? used / size : 0;
+    usage.textContent = size ? `${Math.round(part * 100)}%` : k(used);
+    usage.style.setProperty('--part', String(Math.min(1, part)));
+    usage.title = size ? `Context: ${k(used)} of ${k(size)} tokens used` : `Context: ${k(used)} tokens used`;
+    usage.classList.toggle('full', part > 0.8);
   }
 
   statusButton.addEventListener('click', () => vscode.postMessage({ type: 'chooseModel' }));
@@ -143,7 +202,7 @@
 
   // ---------- messages ----------
 
-  function addUser(text, context) {
+  function addUser(text, context, images) {
     const m = el('div', 'msg user');
     if (context) {
       const chip = el('span', 'chip', FILE_ICON);
@@ -151,7 +210,18 @@
       m.append(chip);
     }
     const b = el('div', 'bubble');
-    b.textContent = text;
+    if (images && images.length) {
+      const row = el('div', 'bubble-images');
+      for (const i of images) {
+        const img = el('img');
+        img.src = `data:${i.mime};base64,${i.data}`;
+        img.alt = i.name || 'image';
+        img.title = i.name || '';
+        row.append(img);
+      }
+      b.append(row);
+    }
+    if (text) b.append(document.createTextNode(text));
     m.append(b);
     messages.append(m);
   }
@@ -347,7 +417,14 @@
       case 'edit':
         onEdit(e);
         break;
+      case 'permission':
+        onPermission(e);
+        break;
+      case 'usage':
+        onUsage(e.used, e.size);
+        break;
       case 'done':
+        if (e.used) onUsage(e.used, e.size);
         finish(e);
         break;
       case 'error':
@@ -404,21 +481,23 @@
   function onTool(e) {
     if (!current) return;
     breakText();
-    const [verb, what] = describeCall(e.name, e.args);
+    const [verb, what] = e.title !== undefined ? [e.verb, e.title] : describeCall(e.name, e.args);
     const step = el('details', 'step running');
     const summary = el('summary');
+    summary.append(el('span', 'step-dot'));
     summary.append(el('span', 'step-verb', verb));
     const target = el('span', 'step-target');
     target.textContent = what || '';
     summary.append(target);
+    summary.append(el('span', 'step-preview'));
     step.append(summary);
     step.append(el('pre', 'step-result'));
     step.dataset.tool = e.name;
     current.el.append(step);
     current.step = step;
-    if (e.name === 'readFile') {
+    if (e.name === 'readFile' || e.path) {
       try {
-        const p = JSON.parse(e.args).path;
+        const p = e.path || JSON.parse(e.args).path;
         target.classList.add('link');
         target.addEventListener('click', (ev) => {
           ev.preventDefault();
@@ -437,7 +516,13 @@
     step.classList.remove('running');
     const text = e.text || '';
     step.querySelector('.step-result').textContent = text;
-    const failed = /^(BUILD FAILED|cannot |`old` |the path must|the programmer rejected)/.test(text);
+    // the first line of the result, under the step while it is closed
+    // (a command's result: its output, not Hermes's heading)
+    const output = /\*\*output:\*\* ?(.*)/.exec(text);
+    const lines = (output ? output[1] : text).split('\n').map((l) => l.trim());
+    const first = lines.find((l) => l && !/^```/.test(l) && l !== 'terminal result') || (e.failed ? 'failed' : 'done');
+    step.querySelector('.step-preview').textContent = first.slice(0, 140);
+    const failed = e.failed || /^(BUILD FAILED|cannot |`old` |the path must|the programmer rejected)/.test(text);
     if (failed) step.classList.add('failed');
     if (e.name === 'gradle') {
       const verb = step.querySelector('.step-verb');
@@ -493,23 +578,68 @@
     head.append(diffButton);
     card.append(head);
     card.append(diffLines(e.old, e.new));
-    const actions = el('div', 'edit-actions');
+    card.classList.add('pending');
+    card.append(el('div', 'ask', `Make this ${e.whole && !e.old ? 'new file' : 'edit'}?`));
+    const actions = el('div', 'edit-actions choices');
     const reason = el('input', 'edit-reason');
-    reason.placeholder = 'Why not? (optional, for Reject)';
-    actions.append(button('Accept', () => vscode.postMessage({ type: 'approve', id: e.id })));
-    actions.append(button('Reject', () => vscode.postMessage({ type: 'reject', id: e.id, reason: reason.value.trim() }), true));
+    reason.placeholder = 'Tell it what to do instead (optional)';
+    actions.append(choice(1, 'Yes', true, () => vscode.postMessage({ type: 'approve', id: e.id })));
+    actions.append(choice(2, 'No', false, () => vscode.postMessage({ type: 'reject', id: e.id, reason: reason.value.trim() })));
     actions.append(reason);
     card.append(actions);
     current.el.append(card);
     scrollDown(true);
   }
 
+  /** An answer of a question card: its number (also its key), and its words. */
+  function choice(n, label, yes, onClick) {
+    const b = el('button', yes ? 'choice yes' : 'choice no');
+    b.type = 'button';
+    b.dataset.key = String(n);
+    b.append(el('span', 'choice-key', String(n)));
+    b.append(document.createTextNode(label));
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
   function onEditState(m) {
     const card = messages.querySelector(`.edit-card[data-id="${m.id}"]`);
     if (!card) return;
-    card.classList.add(m.state);
+    card.classList.remove('pending');
+    const words = { accepted: 'Accepted: written to the file.', rejected: 'Rejected.', allowed: 'Allowed.', denied: 'Denied.' };
+    card.classList.add(m.state === 'allowed' ? 'accepted' : m.state === 'denied' ? 'rejected' : m.state);
     const actions = card.querySelector('.edit-actions');
-    actions.textContent = m.state === 'accepted' ? 'Accepted: written to the file.' : 'Rejected.';
+    actions.textContent = words[m.state] || m.state;
+  }
+
+  /** Hermes asks before something other than an edit (a command it thinks risky): its
+   *  question, what it would run, and its options (allow once, for the session, deny). */
+  function onPermission(e) {
+    if (!current) return;
+    breakText();
+    const card = el('div', 'edit-card');
+    card.dataset.id = e.id;
+    const head = el('div', 'edit-head');
+    const title = el('span', 'edit-path');
+    title.textContent = e.title;
+    head.append(title);
+    card.append(head);
+    if (e.text) {
+      const pre = el('pre', 'step-result');
+      pre.textContent = e.text;
+      card.append(pre);
+    }
+    card.classList.add('pending', 'permission');
+    card.insertBefore(el('div', 'ask', 'Allow this?'), card.children[1] || null);
+    const actions = el('div', 'edit-actions choices');
+    const names = { allow_once: 'Yes', allow_session: 'Yes, for this conversation', allow_always: 'Yes, always', deny: 'No', deny_always: 'No, never' };
+    e.options.forEach((o, i) => {
+      const allow = o.kind.startsWith('allow');
+      actions.append(choice(i + 1, names[o.id] || o.name, allow, () => vscode.postMessage({ type: 'permit', id: e.id, option: o.id, allow })));
+    });
+    card.append(actions);
+    current.el.append(card);
+    scrollDown(true);
   }
 
   // ---------- the input ----------
@@ -526,8 +656,180 @@
       return;
     }
     const text = input.value.trim();
-    if (!text || state !== 'ready') return;
-    vscode.postMessage({ type: 'send', text });
+    if ((!text && pending.length === 0) || state !== 'ready') return;
+    vscode.postMessage({ type: 'send', text, images: pending.map(({ mime, data, name }) => ({ mime, data, name })) });
+    if (text && inputs[inputs.length - 1] !== text) {
+      inputs.push(text);
+      inputs = inputs.slice(-100);
+      vscode.postMessage({ type: 'inputHistory', items: inputs });
+    }
+    at = inputs.length;
+    draft = '';
+  }
+
+  // ---------- images: the button, paste, and drop ----------
+
+  /** The largest side of an image that is sent; a bigger one is made smaller. */
+  const MAX_SIDE = 1568;
+  const MAX_IMAGES = 6;
+
+  function flash(text) {
+    dropHint.textContent = text;
+    form.classList.add('hint');
+    clearTimeout(flash.timer);
+    flash.timer = setTimeout(() => {
+      form.classList.remove('hint');
+      dropHint.textContent = 'Drop images to add them';
+    }, 2600);
+  }
+
+  /** Reads an image file, made at most MAX_SIDE pixels wide and high. */
+  function readImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('cannot read ' + file.name));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('not an image: ' + file.name));
+        img.onload = () => {
+          const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+          let url = reader.result;
+          if (scale < 1 || file.size > 3e6) {
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            url = file.type === 'image/png' && scale === 1 ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.88);
+          }
+          const comma = url.indexOf(',');
+          const mime = url.slice(5, url.indexOf(';'));
+          resolve({ mime, data: url.slice(comma + 1), name: file.name || 'image', url });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function addImages(files) {
+    const list = [...files].filter((f) => f.type && f.type.startsWith('image/'));
+    if (list.length === 0) return;
+    if (!imagesAllowed) {
+      flash('This model reads text only: choose Hermes to send images');
+      return;
+    }
+    for (const f of list) {
+      if (pending.length >= MAX_IMAGES) {
+        flash(`At most ${MAX_IMAGES} images in a message`);
+        break;
+      }
+      try {
+        pending.push(await readImage(f));
+      } catch (err) {
+        flash(err.message);
+      }
+    }
+    drawAttachments();
+    input.focus();
+  }
+
+  function drawAttachments() {
+    attachments.textContent = '';
+    attachments.hidden = pending.length === 0;
+    pending.forEach((p, i) => {
+      const box = el('div', 'thumb');
+      const img = el('img');
+      img.src = p.url;
+      img.alt = p.name;
+      img.title = p.name;
+      const x = el('button', 'thumb-remove', '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>');
+      x.type = 'button';
+      x.title = 'Remove';
+      x.setAttribute('aria-label', `Remove ${p.name}`);
+      x.addEventListener('click', () => {
+        pending.splice(i, 1);
+        drawAttachments();
+      });
+      box.append(img, x);
+      attachments.append(box);
+    });
+    updateSend();
+  }
+
+  attach.addEventListener('click', () => imageInput.click());
+  imageInput.addEventListener('change', () => {
+    addImages(imageInput.files);
+    imageInput.value = '';
+  });
+  input.addEventListener('paste', (ev) => {
+    const files = [...(ev.clipboardData?.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+    if (files.some((f) => f.type.startsWith('image/'))) {
+      ev.preventDefault();
+      addImages(files);
+    }
+  });
+  let dragDepth = 0;
+  const hasFiles = (ev) => [...(ev.dataTransfer?.types || [])].includes('Files');
+  document.addEventListener('dragenter', (ev) => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault();
+    dragDepth++;
+    form.classList.add('dragging');
+  });
+  document.addEventListener('dragover', (ev) => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = 'copy';
+  });
+  document.addEventListener('dragleave', (ev) => {
+    if (!hasFiles(ev)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) form.classList.remove('dragging');
+  });
+  document.addEventListener('drop', (ev) => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault();
+    dragDepth = 0;
+    form.classList.remove('dragging');
+    addImages(ev.dataTransfer.files);
+  });
+
+  // ---------- a conversation of the history, drawn again ----------
+
+  function restore(turns) {
+    if (busy) finish(null);
+    messages.textContent = '';
+    runs.clear();
+    onUsage(0);
+    for (const t of turns) {
+      addUser(t.text, t.context, t.images);
+      addAnswer();
+      let ended = false;
+      for (const e of t.events || []) {
+        if (e.type === 'editState') onEditState(e);
+        else if (e.type === 'error') {
+          finish(null, e.message);
+          ended = true;
+        } else {
+          onEvent(e);
+          if (e.type === 'done') ended = true;
+        }
+      }
+      if (!ended) finish(null, t.events && t.events.length ? 'Stopped (the window was closed).' : undefined);
+      setBusy(false);
+    }
+    // (how long the model thought is not kept)
+    messages.querySelectorAll('details.thinking > summary').forEach((sum) => (sum.textContent = 'Thoughts'));
+    // questions of earlier answers: no longer open, and their ids are not the model's now
+    messages.querySelectorAll('.edit-card').forEach((card) => {
+      if (card.classList.contains('pending')) {
+        card.classList.remove('pending');
+        card.querySelector('.edit-actions').textContent = 'Not answered.';
+      }
+      card.dataset.id = 'earlier-' + card.dataset.id;
+    });
+    showEmpty();
+    scrollDown(true);
   }
 
   form.addEventListener('submit', (ev) => {
@@ -538,12 +840,47 @@
   input.addEventListener('input', autosize);
   mic.addEventListener('click', () => vscode.postMessage({ type: 'mic' }));
   input.addEventListener('keydown', (ev) => {
+    // ArrowUp on the first line goes to the message sent before; ArrowDown on the last
+    // line comes back, to what was being typed at the end
+    if ((ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && !ev.shiftKey && !ev.altKey && !ev.metaKey && !ev.ctrlKey && !ev.isComposing) {
+      const v = input.value;
+      const caret = input.selectionStart;
+      const collapsed = caret === input.selectionEnd;
+      const up = ev.key === 'ArrowUp';
+      const edge = up ? !v.slice(0, caret).includes('\n') : !v.slice(caret).includes('\n');
+      if (collapsed && edge && inputs.length > 0 && (up ? at > 0 : at < inputs.length)) {
+        ev.preventDefault();
+        if (at === inputs.length) draft = v;
+        at += up ? -1 : 1;
+        input.value = at === inputs.length ? draft : inputs[at];
+        autosize();
+        input.setSelectionRange(input.value.length, input.value.length);
+        updateSend();
+        return;
+      }
+    }
     if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
       ev.preventDefault();
       if (!busy) submit();
+    } else if (ev.key === 'Escape' && document.body.dataset.mic === 'recording') {
+      ev.preventDefault();
+      vscode.postMessage({ type: 'mic' });
     } else if (ev.key === 'Escape' && busy) {
       ev.preventDefault();
       vscode.postMessage({ type: 'stop' });
+    }
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    if (!/^[1-9]$/.test(ev.key) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.target.classList && ev.target.classList.contains('edit-reason')) return;
+    if (ev.target === input && input.value) return;
+    const cards = messages.querySelectorAll('.edit-card.pending');
+    const card = cards[cards.length - 1];
+    const b = card && card.querySelector(`.choice[data-key="${ev.key}"]`);
+    if (b) {
+      ev.preventDefault();
+      b.click();
     }
   });
 
@@ -565,7 +902,9 @@
         onContext(m);
         break;
       case 'sent':
-        addUser(m.text, m.context);
+        addUser(m.text, m.context, m.images);
+        pending = [];
+        drawAttachments();
         addAnswer();
         input.value = '';
         autosize();
@@ -578,7 +917,10 @@
         if (busy) finish(null);
         messages.textContent = '';
         runs.clear();
+        onUsage(0);
         if (m.reason === 'restart') notice('The model restarted with the new settings: a new conversation.');
+        pending = [];
+        drawAttachments();
         showEmpty();
         input.focus();
         break;
@@ -614,14 +956,24 @@
         document.body.dataset.mic = m.state;
         mic.title = m.state === 'recording' ? 'Stop and write the text' : m.state === 'transcribing' ? 'Writing the text…' : 'Speak (the text is written on this machine)';
         mic.disabled = m.state === 'transcribing';
+        input.placeholder =
+          m.state === 'recording' ? 'Listening… click ■ (or press Esc) when you are done' : m.state === 'transcribing' ? 'Writing what you said…' : placeholder;
         if (m.text) {
           input.value = input.value.trim() ? `${input.value.replace(/\s+$/, '')} ${m.text}` : m.text;
           autosize();
           updateSend();
           input.focus();
+          if (m.autoSend && !busy && state === 'ready') submit();
         }
         break;
       }
+      case 'restore':
+        restore(m.turns || []);
+        break;
+      case 'inputHistory':
+        inputs = Array.isArray(m.items) ? m.items : [];
+        at = inputs.length;
+        break;
       case 'prefill':
         input.value = m.text;
         autosize();

@@ -2,7 +2,7 @@
   "name": "suraes",
   "displayName": "suraes",
   "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server, and a chat with a local model.",
-  "version": "0.3.1",
+  "version": "0.5.0",
   "publisher": "suraes",
   "icon": "icon.png",
   "license": "Apache-2.0",
@@ -95,6 +95,12 @@
         "category": "suraes"
       },
       {
+        "command": "suraes.chat.history",
+        "title": "Chat History",
+        "category": "suraes",
+        "icon": "$(history)"
+      },
+      {
         "command": "suraes.chat.chooseModel",
         "title": "Choose Chat Model…",
         "category": "suraes"
@@ -130,9 +136,14 @@
           "group": "navigation@1"
         },
         {
-          "command": "suraes.chat.settings",
+          "command": "suraes.chat.history",
           "when": "view == suraes.chat",
           "group": "navigation@2"
+        },
+        {
+          "command": "suraes.chat.settings",
+          "when": "view == suraes.chat",
+          "group": "navigation@3"
         }
       ],
       "editor/context": [
@@ -172,6 +183,11 @@
           "default": "",
           "scope": "machine-overridable",
           "markdownDescription": "The Whisper model of the microphone button in the chat panel: a whisper.cpp file such as `ggml-base.en.bin`. Empty: `$SURAES_WHISPER_MODEL`, else the first `ggml-*.bin` in the model folders. The speech is written as text on this machine (`suraes transcribe --mic`)."
+        },
+        "suraes.speech.autoSend": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Send the message as soon as the microphone has written what you said, without pressing Enter."
         },
         "suraes.speech.prompt": {
           "type": "string",
@@ -225,6 +241,11 @@
           "default": true,
           "markdownDescription": "When a folder is open, the model works as an agent on it (`suraes agent`): it reads and searches the files, proposes changes (each one waits for your **Accept**), and runs Gradle tasks to check them. Off: a plain chat."
         },
+        "suraes.chat.hermesPath": {
+          "type": "string",
+          "default": "~/.local/bin/hermes-here",
+          "markdownDescription": "The launcher of **Hermes**, the agent you can choose in the model list: it runs `hermes acp` in a macOS sandbox that lets Hermes write only in the open folder. Hermes uses the models of `~/.hermes/config.yaml`."
+        },
         "suraes.chat.agentShowDiff": {
           "type": "boolean",
           "default": true,
@@ -268,7 +289,7 @@
   "scripts": {
     "vscode:prepublish": "npm run build",
     "build": "esbuild extension.js --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify",
-    "test": "node test/grammar.test.mjs && node test/markdown.test.mjs && node test/models.test.mjs && node test/chatProcess.test.mjs && node test/runner.test.mjs",
+    "test": "node test/grammar.test.mjs && node test/markdown.test.mjs && node test/models.test.mjs && node test/chatProcess.test.mjs && node test/runner.test.mjs && node test/hermesProcess.test.mjs && node test/sessions.test.mjs",
     "package": "vsce package"
   },
   "dependencies": {

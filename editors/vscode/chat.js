@@ -11,6 +11,8 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { ChatProcess } = require('./chatProcess');
+const { HermesProcess } = require('./hermesProcess');
+const { SessionStore, newSession, titleOf, compact, transcript } = require('./sessions');
 const { modelsIn, speechModelsIn, describe } = require('./models');
 const { spawn } = require('child_process');
 const { runProgram } = require('./runner');
@@ -29,6 +31,14 @@ function suraesPath() {
 
 function expand(p) {
   return p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p;
+}
+
+/** The "model" that is Hermes Agent rather than a GGUF file. */
+const HERMES = 'hermes';
+
+/** The sandboxed Hermes launcher (see "suraes.chat.hermesPath"). */
+function hermesPath() {
+  return expand(config().get('chat.hermesPath') || '~/.local/bin/hermes-here');
 }
 
 /** The model that was chosen: the setting, else $SURAES_AI_MODEL; `~` expanded. */
@@ -94,6 +104,7 @@ function allModels() {
 }
 
 function nameOf(file) {
+  if (file === HERMES) return 'Hermes';
   try {
     const d = info(file, fs.statSync(file).size);
     return d.name + (d.bits ? ` · ${d.bits}-bit` : '');
@@ -134,11 +145,29 @@ function agentRoot() {
   return folder && folder.uri.scheme === 'file' ? folder.uri.fsPath : undefined;
 }
 
+/** How much of an earlier conversation goes with the first message to a model that
+ *  starts again without it (characters). */
+const TRANSCRIPT_CHARS = 12000;
+
+/** The inputs kept for ArrowUp/ArrowDown in the message box. */
+const MAX_INPUTS = 100;
+
 /** The scheme of the documents that show a change the agent proposes. */
 const PROPOSED = 'suraes-proposed';
 
 function gigabytes(n) {
   return n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`;
+}
+
+/** How long ago an ISO time was, in a few words. */
+function ago(iso) {
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (!(s >= 0)) return '';
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  if (s < 7 * 86400) return `${Math.round(s / 86400)} d ago`;
+  return new Date(iso).toLocaleDateString();
 }
 
 function nonce() {
@@ -170,6 +199,67 @@ class ChatViewProvider {
     /** Programs started with a code block's Run button, by the webview's id. */
     /** @type {Map<string, {stop: () => void}>} */
     this.runs = new Map();
+    /** The conversations kept between windows: in the workspace's storage, else the
+     *  extension's (a window with no folder). None when VS Code gives neither. */
+    this.store = undefined;
+    try {
+      const base = context.storageUri?.fsPath || context.globalStorageUri?.fsPath;
+      this.store = new SessionStore(base && path.join(base, 'chat-sessions'));
+    } catch (err) {
+      console.warn(`suraes chat: no chat history: ${err.message}`);
+    }
+    /** The conversation in the panel: the last one of this workspace, or a new one. */
+    const last = context.workspaceState.get('suraes.chat.session');
+    this.session = (this.store && last && this.store.load(last)) || newSession();
+    /** The model does not know the conversation (it was opened from the history, or the
+     *  model started again): the first message takes the conversation so far with it. */
+    this.carryOver = this.session.turns.length > 0;
+    /** The answer being written: its events, kept with the session when it ends. */
+    this.turn = undefined;
+  }
+
+  /** Writes the conversation to the history, and remembers it as this workspace's. */
+  saveSession() {
+    const s = this.session;
+    if (!this.store || !s || s.turns.length === 0) return;
+    s.updated = new Date().toISOString();
+    try {
+      this.store.save(s);
+      this.context.workspaceState.update('suraes.chat.session', s.id);
+    } catch (err) {
+      console.warn(`suraes chat: the conversation was not saved: ${err.message}`);
+    }
+  }
+
+  /** Keeps an event of the answer being written with its turn; the turn is saved when
+   *  the answer ends. */
+  record(e) {
+    const t = this.turn;
+    if (!t || ['loading', 'ready', 'reset'].includes(e.type)) return;
+    t.events.push(e);
+    if (e.type === 'done' || e.type === 'error') {
+      t.events = compact(t.events);
+      this.turn = undefined;
+      this.saveSession();
+    }
+  }
+
+  /** The answer given to the question `id` (an edit, a command), kept with the turn
+   *  that asked it so that the history shows it answered. */
+  recordAnswer(id, state) {
+    for (let i = this.session.turns.length - 1; i >= 0; i--) {
+      const events = this.session.turns[i].events;
+      if (events.some((e) => (e.type === 'edit' || e.type === 'permission') && e.id === id)) {
+        events.push({ type: 'editState', id, state });
+        if (!this.turn) this.saveSession();
+        return;
+      }
+    }
+  }
+
+  /** Draws the conversation in the view: after a reload, or one opened from the history. */
+  postSession() {
+    this.post({ type: 'restore', turns: this.session.turns });
   }
 
   /** @param {vscode.WebviewView} view */
@@ -206,11 +296,18 @@ class ChatViewProvider {
   <div id="empty-actions"></div>
 </section>
 <form id="composer">
+  <div id="drop-hint" aria-hidden="true">Drop images to add them</div>
+  <div id="attachments" hidden></div>
   <div id="context" hidden></div>
   <textarea id="input" rows="1" placeholder="Ask anything… (Enter to send, Shift+Enter for a new line)"></textarea>
   <div class="bar">
     <button type="button" id="status" title="Choose the model"><span class="dot"></span><span id="status-text">Starting…</span><svg viewBox="0 0 16 16" class="chevron"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
     <div class="actions">
+    <span id="usage" hidden></span>
+    <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+    <button type="button" id="attach" title="Add images (or paste, or drop them here)" aria-label="Add images">
+      <svg viewBox="0 0 16 16" class="icon-attach"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.75" cy="6.25" r="1.25"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg>
+    </button>
     <button type="button" id="mic" title="Speak (the text is written on this machine)" aria-label="Speak">
       <svg viewBox="0 0 16 16" class="icon-mic"><rect x="6" y="1.5" width="4" height="8" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5"/></svg>
       <svg viewBox="0 0 16 16" class="icon-mic-stop"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>
@@ -247,6 +344,7 @@ class ChatViewProvider {
       this.setStatus({ state: 'nomodel', message: whereModelsAre() });
       return;
     }
+    if (model === HERMES) return this.startHermes();
     if (!fs.existsSync(model)) {
       this.setStatus({ state: 'nomodel', message: `The model file was not found: ${model}` });
       return;
@@ -277,13 +375,14 @@ class ChatViewProvider {
       if (e.type === 'loading' && e.stage === 'reference') {
         this.setStatus({ state: 'reading', model: name });
       } else if (e.type === 'ready') {
-        this.setStatus({ state: 'ready', model: name, device: e.device, agent: this.agent });
+        this.setStatus({ state: 'ready', model: name, device: e.device, agent: this.agent, images: false });
       } else if (e.type === 'edit') {
         this.edits.set(e.id, { path: e.path, old: e.old, new: e.new, whole: Boolean(e.whole) });
         if (config().get('chat.agentShowDiff')) this.showDiff(e.id);
       } else if (e.type === 'error' && !proc.ready) {
         this.setStatus({ state: 'error', model: name, message: e.message });
       }
+      this.record(e);
       this.post({ type: 'event', event: e });
     });
     proc.on('exit', ({ code, signal, stderr }) => {
@@ -292,6 +391,49 @@ class ChatViewProvider {
       if (this.status.state === 'error') return;
       const why = stderr || (signal ? `stopped by ${signal}` : `exit code ${code}`);
       this.setStatus({ state: 'error', model: name, message: `The model stopped: ${why}` });
+    });
+    proc.start();
+  }
+
+  /** Starts Hermes Agent on the open folder, in its sandbox (`hermes-here acp`). */
+  startHermes() {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder || folder.uri.scheme !== 'file') {
+      this.setStatus({ state: 'nomodel', message: 'Hermes works on a folder: open one first' });
+      return;
+    }
+    const proc = new HermesProcess(hermesPath(), folder.uri.fsPath);
+    this.agent = true;
+    this.edits = new Map();
+    this.proc = proc;
+    const name = 'Hermes';
+    this.setStatus({ state: 'loading', model: name, hermes: true });
+    proc.on('event', (e) => {
+      if (this.proc !== proc) return;
+      if (e.type === 'ready') {
+        this.setStatus({ state: 'ready', model: name, device: e.device, agent: true, hermes: true, images: proc.images });
+        // the conversation of the history goes on in Hermes's own session, if Hermes still has it
+        const id = this.session.hermesSession;
+        if (id && this.carryOver) {
+          proc.load(id).then((loaded) => {
+            if (loaded && this.proc === proc) this.carryOver = false;
+          });
+        }
+      } else if (e.type === 'edit') {
+        this.edits.set(e.id, { path: e.path, old: e.old, new: e.new, whole: Boolean(e.whole) });
+        if (config().get('chat.agentShowDiff')) this.showDiff(e.id);
+      } else if (e.type === 'error' && !proc.ready) {
+        this.setStatus({ state: 'error', model: name, message: e.message, hermes: true });
+      }
+      this.record(e);
+      this.post({ type: 'event', event: e });
+    });
+    proc.on('exit', ({ code, signal, stderr }) => {
+      if (this.proc !== proc) return;
+      this.proc = undefined;
+      if (this.status.state === 'error') return;
+      const why = stderr || (signal ? `stopped by ${signal}` : `exit code ${code}`);
+      this.setStatus({ state: 'error', model: name, message: `Hermes stopped: ${why}`, hermes: true });
     });
     proc.start();
   }
@@ -310,8 +452,87 @@ class ChatViewProvider {
 
   restart() {
     this.stop();
+    this.beginSession();
     this.post({ type: 'cleared', reason: 'restart' });
     this.start();
+  }
+
+  /** Ends the conversation in the panel (it stays in the history) and starts a new one. */
+  beginSession() {
+    if (this.turn) {
+      this.turn.events = compact(this.turn.events);
+      this.turn = undefined;
+    }
+    this.saveSession();
+    this.session = newSession();
+    this.carryOver = false;
+    this.context.workspaceState.update('suraes.chat.session', undefined);
+  }
+
+  /** Opens conversation `id` of the history in the panel. The model goes on from it:
+   *  Hermes in its own session, if it still has it; any other model gets the
+   *  conversation so far with the next message. */
+  async openSession(id) {
+    const s = this.store && this.store.load(id);
+    if (!s) {
+      vscode.window.showWarningMessage('That conversation is no longer in the history.');
+      return;
+    }
+    this.stopRuns();
+    this.proc?.stop();
+    this.beginSession();
+    this.session = s;
+    this.carryOver = true;
+    this.context.workspaceState.update('suraes.chat.session', s.id);
+    this.proc?.reset();
+    this.post({ type: 'cleared', reason: 'load' });
+    this.postSession();
+    if (this.proc instanceof HermesProcess && s.hermesSession && (await this.proc.load(s.hermesSession))) {
+      this.carryOver = false;
+    }
+  }
+
+  /** The conversations of the history, newest first; one is opened, or deleted. */
+  async showHistory() {
+    if (!this.store) {
+      vscode.window.showWarningMessage('The chat history is not available: VS Code gave no folder to keep it in.');
+      return;
+    }
+    const trash = { iconPath: new vscode.ThemeIcon('trash'), tooltip: 'Delete this conversation' };
+    const pick = vscode.window.createQuickPick();
+    pick.title = 'Chat history';
+    pick.placeholder = 'Open a conversation';
+    pick.matchOnDescription = true;
+    const fill = () => {
+      const all = this.store.list();
+      pick.items = all.length
+        ? all.map((x) => ({
+            label: (x.id === this.session.id ? '$(comment-discussion) ' : '') + (x.title || '(untitled)'),
+            description: [ago(x.updated), x.model ? nameOf(x.model) : '', `${x.turns} message${x.turns === 1 ? '' : 's'}`].filter(Boolean).join(' · '),
+            id: x.id,
+            buttons: [trash],
+          }))
+        : [{ label: 'No conversations yet', id: undefined }];
+    };
+    fill();
+    pick.onDidTriggerItemButton((ev) => {
+      this.store.delete(ev.item.id);
+      if (ev.item.id === this.session.id) {
+        this.session = newSession();
+        this.carryOver = false;
+        this.context.workspaceState.update('suraes.chat.session', undefined);
+        this.proc?.reset();
+        this.post({ type: 'cleared', reason: 'new' });
+      }
+      fill();
+    });
+    pick.onDidAccept(() => {
+      const item = pick.selectedItems[0];
+      pick.hide();
+      if (item && item.id && item.id !== this.session.id) this.openSession(item.id);
+    });
+    pick.onDidHide(() => pick.dispose());
+    pick.show();
   }
 
   /** The current file (or its selection) as text for the model, and its label. */
@@ -360,6 +581,8 @@ class ChatViewProvider {
     switch (m.type) {
       case 'ready':
         this.post({ type: 'status', ...this.status });
+        this.post({ type: 'inputHistory', items: this.context.globalState.get('suraes.chat.inputs') || [] });
+        if (this.session.turns.length > 0) this.postSession();
         this.sendContext();
         if (this.pendingPrefill) {
           this.post({ type: 'prefill', text: this.pendingPrefill });
@@ -369,23 +592,58 @@ class ChatViewProvider {
         break;
       case 'send': {
         if (!this.proc) this.start();
+        const images = Array.isArray(m.images) ? m.images : [];
+        if (images.length > 0 && !(this.proc && this.proc.images)) {
+          vscode.window.showWarningMessage('This model reads text only: choose Hermes (with a model that sees images) to send images.');
+          break;
+        }
         const c = this.includeContext ? this.contextOf() : undefined;
-        const text = c ? `${c.prompt}\n\n${m.text}` : m.text;
-        if (this.proc && this.proc.send(text)) {
-          this.post({ type: 'sent', text: m.text, context: c ? c.label : undefined });
+        let text = c ? `${c.prompt}\n\n${m.text}` : m.text;
+        if (this.carryOver && this.session.turns.length > 0) {
+          const before = transcript(this.session, TRANSCRIPT_CHARS);
+          if (before) text = `Our conversation so far:\n\n${before}\n\n---\n\n${text}`;
+        }
+        if (this.proc && this.proc.send(text, images)) {
+          this.carryOver = false;
+          const s = this.session;
+          if (s.turns.length === 0) {
+            s.title = titleOf(m.text);
+            s.model = this.model || '';
+          }
+          if (this.proc.sessionId) s.hermesSession = this.proc.sessionId;
+          this.turn = { text: m.text, context: c ? c.label : undefined, images, events: [] };
+          s.turns.push(this.turn);
+          this.saveSession();
+          this.post({ type: 'sent', text: m.text, context: c ? c.label : undefined, images });
         }
         break;
       }
+      case 'inputHistory':
+        if (Array.isArray(m.items)) this.context.globalState.update('suraes.chat.inputs', m.items.slice(-MAX_INPUTS));
+        break;
       case 'stop':
         this.proc?.stop();
         break;
       case 'approve':
-        if (this.proc?.approve(m.id)) this.post({ type: 'editState', id: m.id, state: 'accepted' });
+        if (this.proc?.approve(m.id)) {
+          this.recordAnswer(m.id, 'accepted');
+          this.post({ type: 'editState', id: m.id, state: 'accepted' });
+        }
         this.closeDiff(m.id);
         break;
       case 'reject':
-        if (this.proc?.reject(m.id, m.reason)) this.post({ type: 'editState', id: m.id, state: 'rejected' });
+        if (this.proc?.reject(m.id, m.reason)) {
+          this.recordAnswer(m.id, 'rejected');
+          this.post({ type: 'editState', id: m.id, state: 'rejected' });
+        }
         this.closeDiff(m.id);
+        break;
+      case 'permit':
+        if (this.proc?.permit?.(m.id, m.option)) {
+          const state = m.allow ? 'allowed' : 'denied';
+          this.recordAnswer(m.id, state);
+          this.post({ type: 'editState', id: m.id, state });
+        }
         break;
       case 'showDiff':
         await this.showDiff(m.id);
@@ -481,7 +739,7 @@ class ChatViewProvider {
       if (code !== 0) {
         vscode.window.showErrorMessage(`suraes transcribe: ${(err.trim() || `exit code ${code}`).replace(/^suraes transcribe: /, '')}`);
       }
-      this.post({ type: 'mic', state: 'idle', text: pieces.join(' ').trim() });
+      this.post({ type: 'mic', state: 'idle', text: pieces.join(' ').trim(), autoSend: Boolean(config().get('speech.autoSend')) });
     });
     this.post({ type: 'mic', state: 'recording' });
   }
@@ -508,6 +766,7 @@ class ChatViewProvider {
     this.stopRuns();
     this.proc?.stop();
     this.proc?.reset();
+    this.beginSession();
     this.post({ type: 'cleared', reason: 'new' });
   }
 
@@ -604,6 +863,14 @@ class ChatViewProvider {
       };
     };
     const items = [];
+    if (fs.existsSync(hermesPath())) {
+      items.push({ label: 'Agent', kind: vscode.QuickPickItemKind.Separator });
+      items.push({
+        label: (current === HERMES ? '$(check) ' : '') + 'Hermes',
+        description: 'agent with its own models (~/.hermes/config.yaml) · may write only in this folder',
+        file: HERMES,
+      });
+    }
     const folders = [...new Set(models.map((m) => m.folder))];
     for (const folder of folders) {
       const here = models
@@ -670,6 +937,7 @@ class ChatViewProvider {
 
   dispose() {
     this.stopRuns();
+    this.saveSession();
     this.stop();
   }
 }
@@ -682,6 +950,7 @@ function activateChat(context) {
     vscode.window.registerWebviewViewProvider('suraes.chat', provider, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand('suraes.chat.open', () => vscode.commands.executeCommand('suraes.chat.focus')),
     vscode.commands.registerCommand('suraes.chat.new', () => provider.newConversation()),
+    vscode.commands.registerCommand('suraes.chat.history', () => provider.showHistory()),
     vscode.commands.registerCommand('suraes.chat.askSelection', () => provider.askAboutSelection()),
     vscode.commands.registerCommand('suraes.chat.chooseModel', () => provider.chooseModel()),
     vscode.commands.registerCommand('suraes.chat.settings', () =>
@@ -694,7 +963,7 @@ function activateChat(context) {
     vscode.window.onDidChangeActiveTextEditor((e) => provider.onEditor(e)),
     vscode.window.onDidChangeTextEditorSelection((e) => provider.onEditor(e.textEditor)),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      const used = ['model', 'languageReference', 'think', 'contextLength', 'systemMessage', 'agent', 'agentContextLength'];
+      const used = ['model', 'languageReference', 'think', 'contextLength', 'systemMessage', 'agent', 'agentContextLength', 'hermesPath'];
       if (used.some((k) => e.affectsConfiguration(`suraes.chat.${k}`)) || e.affectsConfiguration('suraes.path')) {
         if (provider.view) provider.restart();
         else provider.stop();

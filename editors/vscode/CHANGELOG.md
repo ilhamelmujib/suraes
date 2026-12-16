@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.5.0
+
+- Chat history: each conversation is kept (in the workspace's storage) and comes back
+  after a reload. The **History** button next to **+** in the chat's title bar lists
+  them, newest first: open one to go on with it, or delete it. Hermes goes on in its own
+  session (it remembers the conversation); another model gets the conversation so far
+  with the next message.
+- Images: the image button next to the microphone, pasting an image, or dropping one
+  on the panel adds it to the next message (a small preview, with × to remove it). Big
+  images are made at most 1568 pixels on their longest side. For Hermes; a model that
+  reads text only says so.
+- ArrowUp and ArrowDown in the message box go through the messages sent before (on the
+  first and last line of the box, so moving between the lines of a longer message
+  still works), and back to what you were typing.
+
+## 0.4.0
+
+- Hermes Agent in the chat panel: choose **Hermes** at the top of the model list. The
+  panel runs `hermes acp` through `hermes-here` (`suraes.chat.hermesPath`), a macOS
+  sandbox that lets Hermes write only in the open folder; its models are the ones of
+  `~/.hermes/config.yaml`. Its edits show as diffs, and edits and risky commands wait
+  for your answer.
+- A new look for the agent's work: each step is a line with a dot (running, done,
+  failed) and the first line of its result under it; a question (an edit, a command)
+  is a card with numbered answers, and the keys 1–9 answer it.
+- A ring next to the microphone shows how full the conversation's context is.
+- Suggestions to start with under the welcome text.
+- The microphone: the message box glows while it listens, Esc stops it, and
+  `suraes.speech.autoSend` sends the message as soon as the text is written.
+
 ## 0.3.1
 
 - The microphone hears other languages than English: `suraes.speech.language` (default

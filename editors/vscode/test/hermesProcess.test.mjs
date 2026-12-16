@@ -1,0 +1,103 @@
+// The chat panel's Hermes backend (hermesProcess.js) against a fake ACP agent
+// (fake-acp.mjs): the session opens, a prompt's chunks, tool steps and edit request
+// become the panel's events, an accepted edit answers with the allow option, a stop
+// cancels the turn, and a new conversation opens a new session.
+
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+import { chmodSync, mkdtempSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { HermesProcess } = require('../hermesProcess.js');
+const fake = fileURLToPath(new URL('./fake-acp.mjs', import.meta.url));
+chmodSync(fake, 0o755);
+const project = realpathSync(mkdtempSync(path.join(tmpdir(), 'hermes-test-')));
+
+function until(proc, done) {
+  return new Promise((resolve, reject) => {
+    const seen = [];
+    const timer = setTimeout(() => reject(new Error('timeout: ' + JSON.stringify(seen))), 5000);
+    const on = (e) => {
+      seen.push(e);
+      if (e.type === 'edit') proc.approve(e.id);
+      if (done(e)) {
+        clearTimeout(timer);
+        proc.off('event', on);
+        resolve(seen);
+      }
+    };
+    proc.on('event', on);
+  });
+}
+
+const p = new HermesProcess(fake, project);
+const opened = until(p, (e) => e.type === 'ready');
+p.start();
+await opened;
+assert.equal(p.sessionId, 's1');
+
+// a turn
+let turn = until(p, (e) => e.type === 'done');
+assert.ok(p.send('hello'));
+assert.ok(!p.send('again'), 'one message at a time');
+let seen = await turn;
+const types = seen.map((e) => e.type);
+assert.deepEqual(types, ['thinking', 'tool', 'result', 'usage', 'edit', 'piece', 'done']);
+const tool = seen[1];
+assert.equal(tool.verb, 'Read');
+assert.equal(tool.title, 'a.txt');
+assert.equal(tool.path, 'a.txt');
+assert.equal(seen[2].text, 'one');
+const edit = seen[4];
+assert.deepEqual([seen[3].used, seen[3].size], [1234, 65536]);
+assert.deepEqual([edit.path, edit.old, edit.new, edit.whole], ['a.txt', 'one\n', 'two\n', false]);
+assert.equal(seen[5].text, 'answer:allow_once');
+assert.equal(seen[6].used, 1234);
+assert.equal(seen[6].stopped, false);
+
+// stop
+turn = until(p, (e) => e.type === 'done');
+assert.ok(p.send('wait'));
+p.stop();
+seen = await turn;
+assert.equal(seen.at(-1).stopped, true);
+
+// a new conversation: a new session
+p.reset();
+await new Promise((r) => setTimeout(r, 300));
+assert.equal(p.sessionId, 's2');
+
+// an image goes in the prompt before the text
+turn = until(p, (e) => e.type === 'done');
+assert.ok(p.images, 'the agent said it takes images');
+assert.ok(p.send('look', [{ mime: 'image/png', data: 'iVBOR', name: 'a.png' }]));
+seen = await turn;
+assert.equal(seen.find((e) => e.type === 'piece').text, 'saw image/png');
+
+// an old session opened again: its replay is not drawn; a missing one gives a new session
+const drawn = [];
+const watch = (e) => drawn.push(e);
+p.on('event', watch);
+assert.equal(await p.load('old'), true);
+assert.equal(p.sessionId, 'old');
+assert.equal(await p.load('gone'), false);
+assert.match(p.sessionId, /^s\d+$/);
+p.off('event', watch);
+assert.deepEqual(drawn.filter((e) => e.type === 'piece'), [], 'the replay is not drawn again');
+
+p.dispose();
+
+// the launcher's refusal is the reason it stopped
+
+const refused = new HermesProcess('/bin/sh', project);
+refused.command = '/bin/sh';
+const why = new Promise((resolve) => refused.on('exit', resolve));
+// `sh acp` fails: no such file; the last lines of stderr are the reason
+refused.start();
+const x = await why;
+assert.ok(x.stderr.length > 0);
+
+console.log('hermesProcess: ok');
