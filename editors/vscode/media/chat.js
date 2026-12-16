@@ -123,7 +123,7 @@
           ? `Hermes, sandboxed to this folder${s.hermesModelId ? `. Its model: ${s.hermesModelId}` : ''}`
           : '';
         emptyText.textContent = s.hermes
-          ? 'Ask Hermes for a change in this project. It reads files and runs commands only inside this folder; edits and risky commands wait for your Accept. Its model is the one in ~/.hermes/config.yaml (it may be a cloud model).'
+          ? 'Ask Hermes for a change in this project. It reads files and runs commands only inside this folder; edits and risky commands wait for your Accept. Its model is the one in ~/.hermes/config.yaml (it may be a cloud model). To show it an image: the image button, paste one, or drop it here while holding Shift.'
           : s.agent
           ? 'Ask for a change in this project. The agent reads and searches the files, proposes changes (each one waits for your Accept), and runs Gradle to check them.'
           : 'Ask about suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.';
@@ -144,7 +144,9 @@
     if (state === 'ready') suggest(s.agent);
     imagesAllowed = state === 'ready' && Boolean(s.images);
     attach.disabled = !imagesAllowed;
-    attach.title = imagesAllowed ? 'Add images (or paste, or drop them here)' : 'This model reads text only: choose Hermes to send images';
+    attach.title = imagesAllowed
+      ? 'Add images (or paste one, or drop them here holding Shift)'
+      : 'This model reads text only: choose Hermes to send images';
     input.placeholder = s.hermes ? 'Ask Hermes… (Enter to send, Shift+Enter for a new line)' : placeholder;
     updateSend();
   }
@@ -827,8 +829,15 @@
       addImages(files);
     }
   });
+  // VS Code lets a drop reach a panel like this one only while Shift is held; without it,
+  // it opens the file in an editor. From the Explorer the files come as addresses
+  // (uri-list), read by the extension.
   let dragDepth = 0;
-  const hasFiles = (ev) => [...(ev.dataTransfer?.types || [])].includes('Files');
+  const URI_TYPES = ['application/vnd.code.uri-list', 'text/uri-list'];
+  const hasFiles = (ev) => {
+    const types = [...(ev.dataTransfer?.types || [])];
+    return types.includes('Files') || URI_TYPES.some((t) => types.includes(t));
+  };
   document.addEventListener('dragenter', (ev) => {
     if (!hasFiles(ev)) return;
     ev.preventDefault();
@@ -850,8 +859,40 @@
     ev.preventDefault();
     dragDepth = 0;
     form.classList.remove('dragging');
-    addImages(ev.dataTransfer.files);
+    const files = ev.dataTransfer.files;
+    if (files && files.length > 0) {
+      addImages(files);
+      return;
+    }
+    if (!imagesAllowed) {
+      flash('This model reads text only: choose Hermes to send images');
+      return;
+    }
+    let uris = '';
+    for (const t of URI_TYPES) {
+      const v = ev.dataTransfer.getData(t);
+      if (v) {
+        // VS Code's own list is JSON; the standard one is a line each
+        try {
+          uris = t === URI_TYPES[0] && v.trim().startsWith('[') ? JSON.parse(v).join('\n') : v;
+        } catch {
+          uris = '';
+        }
+        if (uris) break;
+      }
+    }
+    if (uris) vscode.postMessage({ type: 'dropUris', uris });
   });
+
+  /** Images the extension read (dropped from the Explorer): added like dropped files. */
+  function onDroppedImages(m) {
+    if (m.problem) flash(m.problem);
+    const files = (m.images || []).map((i) => {
+      const bytes = Uint8Array.from(atob(i.data), (c) => c.charCodeAt(0));
+      return new File([bytes], i.name, { type: i.mime });
+    });
+    if (files.length) addImages(files);
+  }
 
   // ---------- a conversation of the history, drawn again ----------
 
@@ -1030,6 +1071,9 @@
       }
       case 'restore':
         restore(m.turns || []);
+        break;
+      case 'droppedImages':
+        onDroppedImages(m);
         break;
       case 'inputHistory':
         inputs = Array.isArray(m.items) ? m.items : [];

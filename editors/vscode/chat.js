@@ -13,6 +13,7 @@ const fs = require('fs');
 const { ChatProcess } = require('./chatProcess');
 const { HermesProcess } = require('./hermesProcess');
 const { hermesRouter, routedSince, tally } = require('./routerModels');
+const { pathsOfUriList, readImageFile } = require('./images');
 const { SessionStore, newSession, titleOf, compact, transcript } = require('./sessions');
 const { modelsIn, speechModelsIn, describe } = require('./models');
 const { spawn } = require('child_process');
@@ -691,6 +692,18 @@ class ChatViewProvider {
           this.saveSession();
           this.post({ type: 'sent', text: m.text, ...where, images });
         }
+        break;
+      }
+      case 'dropUris': {
+        // files dropped from the Explorer come as addresses: their bytes are read here
+        const images = [];
+        const problems = [];
+        for (const file of pathsOfUriList(m.uris).slice(0, 6)) {
+          const r = readImageFile(file);
+          if (r instanceof Error) problems.push(r.message);
+          else images.push(r);
+        }
+        this.post({ type: 'droppedImages', images, problem: problems[0] });
         break;
       }
       case 'inputHistory':

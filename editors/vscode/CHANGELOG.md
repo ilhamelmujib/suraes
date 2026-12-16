@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.3
+
+- Dropping images: VS Code lets a drop reach the chat only while **Shift** is held
+  (without it, VS Code opens the file in an editor). The chat now says so (in the image
+  button's tooltip, and in Hermes's empty chat).
+- Images dragged from VS Code's Explorer can be dropped too (with Shift): they come as
+  file addresses, and the extension reads them (PNG, JPEG, GIF or WebP, at most 20 MB).
+
 ## 0.5.2
 
 - The model Hermes answers with is in the status line: **Hermes · hermes-combo** (the
