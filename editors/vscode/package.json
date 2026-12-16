@@ -2,7 +2,7 @@
   "name": "suraes",
   "displayName": "suraes",
   "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server, and a chat with a local model.",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "publisher": "suraes",
   "icon": "icon.png",
   "license": "Apache-2.0",
@@ -321,12 +321,12 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run build",
-    "build": "esbuild extension.js --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify && esbuild ../chat-core/src/index.ts --bundle --outfile=dist/chat-core.js --format=iife --global-name=SuraesChatCore --platform=browser --target=es2022 --minify",
+    "build": "esbuild extension.js --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify && esbuild ../chat-ui/src/vscode.ts --bundle --outfile=dist/chat-ui.js --format=iife --platform=browser --target=es2022 --minify && esbuild ../chat-ui/src/chat.css --bundle --outfile=dist/chat-ui.css --minify",
     "check": "npm run typecheck && npm run lint && npm run test:core && npm test",
-    "typecheck": "tsc -p . && tsc -p media && tsc -p ../chat-core && tsc -p ../chat-core/test",
-    "lint": "cd .. && eslint chat-core vscode",
-    "test:core": "node --test ../chat-core/test/*.test.ts",
-    "test": "node test/grammar.test.mjs && node test/markdown.test.mjs && node test/models.test.mjs && node test/chatProcess.test.mjs && node test/runner.test.mjs && node test/hermesProcess.test.mjs && node test/sessions.test.mjs && node test/routerModels.test.mjs && node test/images.test.mjs && node test/suraesBin.test.mjs && node test/hermesSetup.test.mjs",
+    "typecheck": "tsc -p . && tsc -p ../chat-core && tsc -p ../chat-core/test && tsc -p ../chat-ui && tsc -p ../chat-ui/test",
+    "lint": "cd .. && eslint chat-core chat-ui vscode",
+    "test:core": "node --test ../chat-core/test/*.test.ts ../chat-ui/test/*.test.ts",
+    "test": "node test/grammar.test.mjs && node test/models.test.mjs && node test/chatProcess.test.mjs && node test/runner.test.mjs && node test/hermesProcess.test.mjs && node test/sessions.test.mjs && node test/routerModels.test.mjs && node test/images.test.mjs && node test/suraesBin.test.mjs && node test/hermesSetup.test.mjs",
     "package": "vsce package"
   },
   "dependencies": {

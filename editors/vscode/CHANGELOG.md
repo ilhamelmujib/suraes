@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.4
+
+- The panel looks and works as before. Inside, the page is now `editors/chat-ui`:
+  components that run on any page, with colors and fonts from design tokens that the
+  extension takes from the VS Code theme (`media/theme.css`). The same components will
+  draw the public chat.
+
 ## 0.6.3
 
 - A conversation opened from the history now looks exactly as it did while it was

@@ -325,7 +325,7 @@ class ChatViewProvider {
   resolveWebviewView(view) {
     this.view = view;
     const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
-    // dist/chat-core.js: chat-core bundled for the page
+    // dist/chat-ui.js and .css: the view (editors/chat-ui) bundled for the page
     const dist = vscode.Uri.joinPath(this.context.extensionUri, 'dist');
     view.webview.options = { enableScripts: true, localResourceRoots: [media, dist] };
     view.webview.html = this.html(view.webview, media);
@@ -339,54 +339,24 @@ class ChatViewProvider {
   }
 
   /** @param {vscode.Webview} webview @param {vscode.Uri} media */
-  /** @param {vscode.Webview} webview @param {vscode.Uri} media */
   html(webview, media) {
     const n = nonce();
     const uri = (/** @type {string} */ f) => webview.asWebviewUri(vscode.Uri.joinPath(media, f));
+    const dist = (/** @type {string} */ f) =>
+      webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', f));
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource}; script-src 'nonce-${n}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link href="${uri('chat.css')}" rel="stylesheet">
+<link href="${uri('theme.css')}" rel="stylesheet">
+<link href="${dist('chat-ui.css')}" rel="stylesheet">
 <title>suraes chat</title>
 </head>
 <body>
-<main id="messages" aria-live="polite"></main>
-<section id="empty">
-  <img class="mark" src="${uri('mark.svg')}" alt="">
-  <h1>suraes chat</h1>
-  <p id="empty-text">A model on your own machine. Nothing you write leaves it.</p>
-  <div id="empty-actions"></div>
-</section>
-<form id="composer">
-  <div id="drop-hint" aria-hidden="true">Drop images to add them</div>
-  <div id="attachments" hidden></div>
-  <div id="context" hidden></div>
-  <textarea id="input" rows="1" placeholder="Ask anything… (Enter to send, Shift+Enter for a new line)"></textarea>
-  <div class="bar">
-    <button type="button" id="status" title="Choose the model"><span class="dot"></span><span id="status-text">Starting…</span><svg viewBox="0 0 16 16" class="chevron"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button>
-    <div class="actions">
-    <span id="usage" hidden></span>
-    <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
-    <button type="button" id="attach" title="Add images (or paste, or drop them here)" aria-label="Add images">
-      <svg viewBox="0 0 16 16" class="icon-attach"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.75" cy="6.25" r="1.25"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg>
-    </button>
-    <button type="button" id="mic" title="Speak (the text is written on this machine)" aria-label="Speak">
-      <svg viewBox="0 0 16 16" class="icon-mic"><rect x="6" y="1.5" width="4" height="8" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5"/></svg>
-      <svg viewBox="0 0 16 16" class="icon-mic-stop"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>
-    </button>
-    <button type="submit" id="send" title="Send (Enter)" aria-label="Send">
-      <svg viewBox="0 0 16 16" class="icon-send"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5"/></svg>
-      <svg viewBox="0 0 16 16" class="icon-stop"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>
-    </button>
-    </div>
-  </div>
-</form>
-<script nonce="${n}" src="${webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'chat-core.js'))}"></script>
-<script nonce="${n}" src="${uri('markdown.js')}"></script>
-<script nonce="${n}" src="${uri('chat.js')}"></script>
+<sx-chat mark="${uri('mark.svg')}"></sx-chat>
+<script nonce="${n}" src="${dist('chat-ui.js')}"></script>
 </body>
 </html>`;
   }

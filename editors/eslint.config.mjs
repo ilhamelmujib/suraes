@@ -11,6 +11,7 @@ const require = createRequire(path.join(here, 'vscode', 'package.json'));
 const gts = require('gts');
 const globals = require('globals');
 const core = path.join(here, 'chat-core');
+const ui = path.join(here, 'chat-ui');
 
 /** Modules of the extension that do not use VS Code, so plain Node tests them. */
 const NO_VSCODE = [
@@ -81,6 +82,51 @@ export default [
       },
     },
   },
+  // ---- chat-ui: the view, in the browser; it imports chat-core and itself only
+  {
+    files: ['chat-ui/src/**/*.ts'],
+    languageOptions: {
+      parserOptions: {project: path.join(ui, 'tsconfig.json'), tsconfigRootDir: ui},
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              // chat-core through its index only
+              regex: '^\\.\\./(?!\\.\\./chat-core/src/index\\.ts$)',
+              message: 'chat-ui imports chat-core (its index) and its own modules only.',
+            },
+            {
+              group: ['node:*', 'vscode', 'fs', 'path', 'os', 'child_process'],
+              message: 'chat-ui runs in a browser: no Node, no VS Code.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': ['error', 'process', 'require'],
+      // passOver(_m: never): an argument that is only there for its type
+      '@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_'}],
+    },
+  },
+  {
+    // only the VS Code entry knows the webview's API
+    files: ['chat-ui/src/**/*.ts'],
+    ignores: ['chat-ui/src/vscode.ts'],
+    rules: {
+      'no-restricted-globals': ['error', 'process', 'require', 'acquireVsCodeApi'],
+    },
+  },
+  {
+    files: ['chat-ui/test/**/*.ts'],
+    languageOptions: {
+      parserOptions: {
+        project: path.join(ui, 'test', 'tsconfig.json'),
+        tsconfigRootDir: ui,
+      },
+    },
+  },
   // ---- the extension (CommonJS JavaScript until it moves to TypeScript, step 4)
   {
     files: ['vscode/*.js', 'vscode/hermes/*.js'],
@@ -120,33 +166,6 @@ export default [
   {
     files: ['vscode/**/*.js', 'vscode/**/*.mjs'],
     rules: {'no-unused-vars': ['error', {argsIgnorePattern: '^_'}]},
-  },
-  // ---- the page (a browser script)
-  {
-    files: ['vscode/media/*.js'],
-    languageOptions: {
-      sourceType: 'script',
-      globals: {
-        ...globals.browser,
-        acquireVsCodeApi: 'readonly',
-        module: 'readonly',
-      },
-    },
-    rules: {
-      'prettier/prettier': 'off',
-      quotes: 'off',
-      'prefer-arrow-callback': 'off',
-      'no-restricted-globals': ['error', 'require', 'process'],
-    },
-  },
-  {
-    files: ['vscode/media/*.d.ts'],
-    languageOptions: {
-      parserOptions: {
-        project: path.join(here, 'vscode', 'media', 'tsconfig.json'),
-        tsconfigRootDir: path.join(here, 'vscode', 'media'),
-      },
-    },
   },
   // ---- tests
   {

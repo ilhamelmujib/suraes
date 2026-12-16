@@ -1,0 +1,38 @@
+/* The chat's design tokens (editors/chat-ui/src/chat.css) from VS Code's theme. */
+
+:root {
+  --sx-border: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
+  --sx-muted: var(--vscode-descriptionForeground);
+  --sx-accent: var(--vscode-focusBorder);
+  --sx-fg: var(--vscode-foreground);
+  --sx-bg: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  --sx-font: var(--vscode-font-family);
+  --sx-font-size: var(--vscode-font-size);
+  --sx-input-bg: var(--vscode-input-background);
+  --sx-link: var(--vscode-textLink-foreground);
+  --sx-mono: var(--vscode-editor-font-family);
+  --sx-code-bg: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.15));
+  --sx-surface: var(--vscode-editor-background);
+  --sx-hover: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+  --sx-mono-size: var(--vscode-editor-font-size);
+  --sx-tok-keyword: var(--vscode-symbolIcon-keywordForeground, #c586c0);
+  --sx-tok-string: var(--vscode-debugTokenExpression-string, #ce9178);
+  --sx-tok-number: var(--vscode-debugTokenExpression-number, #b5cea8);
+  --sx-tok-type: var(--vscode-symbolIcon-classForeground, #4ec9b0);
+  --sx-error: var(--vscode-errorForeground, #f85149);
+  --sx-button-fg: var(--vscode-button-foreground);
+  --sx-button-bg: var(--vscode-button-background);
+  --sx-button-hover: var(--vscode-button-hoverBackground);
+  --sx-button2-fg: var(--vscode-button-secondaryForeground);
+  --sx-button2-bg: var(--vscode-button-secondaryBackground);
+  --sx-input-border: var(--vscode-input-border, var(--sx-border));
+  --sx-input-fg: var(--vscode-input-foreground);
+  --sx-placeholder: var(--vscode-input-placeholderForeground);
+  --sx-ok: var(--vscode-testing-iconPassed, #3fb950);
+  --sx-warn: var(--vscode-editorWarning-foreground, #d29922);
+  --sx-row-hover: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.12));
+  --sx-panel: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.1));
+  --sx-diff-del: var(--vscode-diffEditor-removedLineBackground, rgba(248, 81, 73, 0.15));
+  --sx-diff-ins: var(--vscode-diffEditor-insertedLineBackground, rgba(63, 185, 80, 0.15));
+  --sx-selected: var(--vscode-list-inactiveSelectionBackground, var(--vscode-input-background));
+}

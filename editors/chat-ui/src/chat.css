@@ -1,11 +1,12 @@
-/* The chat panel, in the colors of the VS Code theme. */
+/* The chat, in design tokens (--sx-*): each host sets them, VS Code from its theme
+   (editors/vscode/media/theme.css), the public page from the brand. */
 
 :root {
   --gap: 12px;
   --radius: 6px;
-  --border: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
-  --muted: var(--vscode-descriptionForeground);
-  --accent: var(--vscode-focusBorder);
+  --border: var(--sx-border);
+  --muted: var(--sx-muted);
+  --accent: var(--sx-accent);
 }
 
 * {
@@ -20,13 +21,24 @@ body {
 }
 
 body {
+  color: var(--sx-fg);
+  background: var(--sx-bg);
+  font-family: var(--sx-font);
+  font-size: var(--sx-font-size);
+  line-height: 1.55;
+}
+
+sx-chat {
   display: flex;
   flex-direction: column;
-  color: var(--vscode-foreground);
-  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
-  font-family: var(--vscode-font-family);
-  font-size: var(--vscode-font-size);
-  line-height: 1.55;
+  height: 100%;
+}
+
+sx-answer,
+sx-step,
+sx-question,
+sx-composer {
+  display: block;
 }
 
 /* ---------- messages ---------- */
@@ -50,7 +62,7 @@ body {
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--vscode-input-background);
+  background: var(--sx-input-bg);
   white-space: pre-wrap;
 }
 
@@ -130,7 +142,7 @@ body {
 }
 
 .md a {
-  color: var(--vscode-textLink-foreground);
+  color: var(--sx-link);
   text-decoration: none;
 }
 
@@ -139,11 +151,11 @@ body {
 }
 
 .md code {
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--sx-mono);
   font-size: 0.92em;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.15));
+  background: var(--sx-code-bg);
 }
 
 .md table {
@@ -166,7 +178,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
-  background: var(--vscode-editor-background);
+  background: var(--sx-surface);
 }
 
 .code-head {
@@ -199,8 +211,8 @@ body {
 }
 
 .code-actions button:hover {
-  color: var(--vscode-foreground);
-  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+  color: var(--sx-fg);
+  background: var(--sx-hover);
 }
 
 .run {
@@ -229,31 +241,31 @@ body {
 .code pre code {
   padding: 0;
   background: none;
-  font-family: var(--vscode-editor-font-family);
-  font-size: var(--vscode-editor-font-size);
+  font-family: var(--sx-mono);
+  font-size: var(--sx-mono-size);
   line-height: 1.45;
   white-space: pre;
 }
 
 .tok-k {
-  color: var(--vscode-symbolIcon-keywordForeground, #c586c0);
+  color: var(--sx-tok-keyword);
 }
 
 .tok-s {
-  color: var(--vscode-debugTokenExpression-string, #ce9178);
+  color: var(--sx-tok-string);
 }
 
 .tok-n {
-  color: var(--vscode-debugTokenExpression-number, #b5cea8);
+  color: var(--sx-tok-number);
 }
 
 .tok-c {
-  color: var(--vscode-descriptionForeground);
+  color: var(--sx-muted);
   font-style: italic;
 }
 
 .tok-t {
-  color: var(--vscode-symbolIcon-classForeground, #4ec9b0);
+  color: var(--sx-tok-type);
 }
 
 /* thinking */
@@ -306,7 +318,7 @@ details.thinking .think-text {
 }
 
 .notice.error {
-  color: var(--vscode-errorForeground);
+  color: var(--sx-error);
   text-align: left;
   white-space: pre-wrap;
 }
@@ -358,7 +370,7 @@ details.thinking .think-text {
   margin: 0 0 6px;
   font-size: 1.15em;
   font-weight: 600;
-  color: var(--vscode-foreground);
+  color: var(--sx-fg);
 }
 
 #empty p {
@@ -376,28 +388,28 @@ details.thinking .think-text {
   padding: 4px 12px;
   border: none;
   border-radius: 3px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--sx-button-fg);
+  background: var(--sx-button-bg);
   font: inherit;
   cursor: pointer;
 }
 
 .button:hover {
-  background: var(--vscode-button-hoverBackground);
+  background: var(--sx-button-hover);
 }
 
 .button.secondary {
-  color: var(--vscode-button-secondaryForeground);
-  background: var(--vscode-button-secondaryBackground);
+  color: var(--sx-button2-fg);
+  background: var(--sx-button2-bg);
 }
 
 /* ---------- the input ---------- */
 
 #composer {
   margin: 4px var(--gap) var(--gap);
-  border: 1px solid var(--vscode-input-border, var(--border));
+  border: 1px solid var(--sx-input-border);
   border-radius: 8px;
-  background: var(--vscode-input-background);
+  background: var(--sx-input-bg);
 }
 
 #composer:focus-within {
@@ -431,7 +443,7 @@ details.thinking .think-text {
 
 #context .remove:hover {
   opacity: 1;
-  background: var(--vscode-toolbar-hoverBackground);
+  background: var(--sx-hover);
 }
 
 #context .remove svg {
@@ -452,13 +464,13 @@ details.thinking .think-text {
   border: none;
   outline: none;
   resize: none;
-  color: var(--vscode-input-foreground);
+  color: var(--sx-input-fg);
   background: transparent;
   font: inherit;
 }
 
 #input::placeholder {
-  color: var(--vscode-input-placeholderForeground);
+  color: var(--sx-placeholder);
 }
 
 .bar {
@@ -486,8 +498,8 @@ details.thinking .think-text {
 }
 
 #status:hover {
-  color: var(--vscode-foreground);
-  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--sx-fg);
+  background: var(--sx-hover);
 }
 
 #status .chevron {
@@ -516,19 +528,19 @@ details.thinking .think-text {
   background: var(--muted);
 }
 
-body[data-state='ready'] .dot {
-  background: var(--vscode-testing-iconPassed, #3fb950);
+sx-chat[data-state='ready'] .dot {
+  background: var(--sx-ok);
 }
 
-body[data-state='loading'] .dot,
-body[data-state='reading'] .dot {
-  background: var(--vscode-editorWarning-foreground, #d29922);
+sx-chat[data-state='loading'] .dot,
+sx-chat[data-state='reading'] .dot {
+  background: var(--sx-warn);
   animation: pulse 1.2s ease-in-out infinite;
 }
 
-body[data-state='error'] .dot,
-body[data-state='nomodel'] .dot {
-  background: var(--vscode-errorForeground, #f85149);
+sx-chat[data-state='error'] .dot,
+sx-chat[data-state='nomodel'] .dot {
+  background: var(--sx-error);
 }
 
 @keyframes pulse {
@@ -559,8 +571,8 @@ body[data-state='nomodel'] .dot {
 }
 
 #mic:hover {
-  color: var(--vscode-foreground);
-  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--sx-fg);
+  background: var(--sx-hover);
 }
 
 #mic:disabled {
@@ -586,16 +598,16 @@ body[data-state='nomodel'] .dot {
   fill: currentColor;
 }
 
-body[data-mic='recording'] #mic {
-  color: var(--vscode-errorForeground, #f85149);
+sx-chat[data-mic='recording'] #mic {
+  color: var(--sx-error);
   animation: pulse 1.2s ease-in-out infinite;
 }
 
-body[data-mic='recording'] .icon-mic {
+sx-chat[data-mic='recording'] .icon-mic {
   display: none;
 }
 
-body[data-mic='recording'] .icon-mic-stop {
+sx-chat[data-mic='recording'] .icon-mic-stop {
   display: block;
 }
 
@@ -609,13 +621,13 @@ body[data-mic='recording'] .icon-mic-stop {
   padding: 0;
   border: none;
   border-radius: 6px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--sx-button-fg);
+  background: var(--sx-button-bg);
   cursor: pointer;
 }
 
 #send:hover {
-  background: var(--vscode-button-hoverBackground);
+  background: var(--sx-button-hover);
 }
 
 #send:disabled {
@@ -641,11 +653,11 @@ body[data-mic='recording'] .icon-mic-stop {
   fill: currentColor;
 }
 
-body.busy .icon-send {
+sx-chat.busy .icon-send {
   display: none;
 }
 
-body.busy .icon-stop {
+sx-chat.busy .icon-stop {
   display: block;
 }
 
@@ -659,7 +671,7 @@ details.step {
 }
 
 /* the line that joins the steps of an answer */
-details.step + details.step::before {
+sx-step + sx-step > details.step::before {
   content: '';
   position: absolute;
   left: 3px;
@@ -695,7 +707,7 @@ details.step summary::-webkit-details-marker {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--vscode-testing-iconPassed, #3fb950);
+  background: var(--sx-ok);
 }
 
 details.step.running .step-dot {
@@ -704,7 +716,7 @@ details.step.running .step-dot {
 }
 
 details.step.failed .step-dot {
-  background: var(--vscode-errorForeground, #f85149);
+  background: var(--sx-error);
 }
 
 .step-preview {
@@ -731,16 +743,16 @@ details.step.running .step-target::after {
 }
 
 .step-verb {
-  color: var(--vscode-foreground);
+  color: var(--sx-fg);
   font-weight: 600;
 }
 
 details.step.failed .step-verb {
-  color: var(--vscode-errorForeground);
+  color: var(--sx-error);
 }
 
 .step-target {
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--sx-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -748,7 +760,7 @@ details.step.failed .step-verb {
 
 .step-target.link,
 .edit-path.link {
-  color: var(--vscode-textLink-foreground);
+  color: var(--sx-link);
   cursor: pointer;
 }
 
@@ -763,7 +775,7 @@ details.step.failed .step-verb {
 }
 
 .link:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--sx-accent);
   outline-offset: 1px;
 }
 
@@ -773,7 +785,7 @@ details.step.failed .step-verb {
   margin: 4px 0 6px 0;
   padding: 6px 8px;
   border-left: 2px solid var(--border);
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--sx-mono);
   font-size: 0.95em;
   white-space: pre-wrap;
   word-break: break-word;
@@ -817,7 +829,7 @@ details.step.failed .step-verb {
   padding: 4px 6px;
   border: 1px solid transparent;
   border-radius: 5px;
-  color: var(--vscode-foreground);
+  color: var(--sx-fg);
   background: none;
   font: inherit;
   text-align: left;
@@ -828,7 +840,7 @@ details.step.failed .step-verb {
 .choice:focus-visible {
   outline: none;
   border-color: var(--border);
-  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.12));
+  background: var(--sx-row-hover);
 }
 
 .choice-key {
@@ -841,13 +853,13 @@ details.step.failed .step-verb {
   border: 1px solid var(--border);
   border-radius: 4px;
   color: var(--muted);
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--sx-mono);
   font-size: 0.85em;
 }
 
 .choice.yes:first-child .choice-key {
   border-color: var(--accent);
-  color: var(--vscode-foreground);
+  color: var(--sx-fg);
 }
 
 .choices .edit-reason {
@@ -855,7 +867,7 @@ details.step.failed .step-verb {
 }
 
 .edit-card.accepted {
-  border-color: var(--vscode-testing-iconPassed, #3fb950);
+  border-color: var(--sx-ok);
 }
 
 .edit-card.rejected {
@@ -868,11 +880,11 @@ details.step.failed .step-verb {
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
-  background: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.1));
+  background: var(--sx-panel);
 }
 
 .edit-path {
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--sx-mono);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -882,7 +894,7 @@ details.step.failed .step-verb {
 .link-button {
   border: none;
   background: none;
-  color: var(--vscode-textLink-foreground);
+  color: var(--sx-link);
   cursor: pointer;
   padding: 0;
   font: inherit;
@@ -891,8 +903,8 @@ details.step.failed .step-verb {
 .diff {
   max-height: 260px;
   overflow: auto;
-  font-family: var(--vscode-editor-font-family);
-  font-size: var(--vscode-editor-font-size);
+  font-family: var(--sx-mono);
+  font-size: var(--sx-mono-size);
   white-space: pre;
 }
 
@@ -901,11 +913,11 @@ details.step.failed .step-verb {
 }
 
 .diff .del {
-  background: var(--vscode-diffEditor-removedLineBackground, rgba(248, 81, 73, 0.15));
+  background: var(--sx-diff-del);
 }
 
 .diff .ins {
-  background: var(--vscode-diffEditor-insertedLineBackground, rgba(63, 185, 80, 0.15));
+  background: var(--sx-diff-ins);
 }
 
 .edit-actions {
@@ -920,9 +932,9 @@ details.step.failed .step-verb {
   flex: none;
   min-width: 0;
   padding: 3px 6px;
-  color: var(--vscode-input-foreground);
-  background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border, var(--border));
+  color: var(--sx-input-fg);
+  background: var(--sx-input-bg);
+  border: 1px solid var(--sx-input-border);
   border-radius: 3px;
 }
 
@@ -940,8 +952,8 @@ details.step.failed .step-verb {
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  color: var(--vscode-foreground);
-  background: var(--vscode-input-background);
+  color: var(--sx-fg);
+  background: var(--sx-input-bg);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -980,34 +992,34 @@ details.step.failed .step-verb {
 }
 
 #usage.full {
-  color: var(--vscode-editorWarning-foreground, #d29922);
+  color: var(--sx-warn);
 }
 
 #usage.full::before {
-  background: conic-gradient(var(--vscode-editorWarning-foreground, #d29922) calc(var(--part) * 360deg), color-mix(in srgb, var(--muted) 30%, transparent) 0);
+  background: conic-gradient(var(--sx-warn) calc(var(--part) * 360deg), color-mix(in srgb, var(--muted) 30%, transparent) 0);
 }
 
 /* ---------- listening: the input glows while the microphone records ---------- */
 
-body[data-mic='recording'] #composer {
-  border-color: var(--vscode-errorForeground, #f85149);
+sx-chat[data-mic='recording'] #composer {
+  border-color: var(--sx-error);
   animation: listen 1.6s ease-in-out infinite;
 }
 
-body[data-mic='transcribing'] #composer {
+sx-chat[data-mic='transcribing'] #composer {
   border-color: var(--accent);
 }
 
 @keyframes listen {
   50% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--vscode-errorForeground, #f85149) 25%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sx-error) 25%, transparent);
   }
 }
 
 /* the user's messages: a quiet card, as in an editor's chat */
 .msg.user .bubble {
   border-color: transparent;
-  background: var(--vscode-list-inactiveSelectionBackground, var(--vscode-input-background));
+  background: var(--sx-selected);
   border-radius: 8px;
 }
 
@@ -1033,8 +1045,8 @@ body[data-mic='transcribing'] #composer {
 }
 
 #attach:hover:not(:disabled) {
-  color: var(--vscode-foreground);
-  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--sx-fg);
+  background: var(--sx-hover);
 }
 
 #attach:disabled {
@@ -1070,7 +1082,7 @@ body[data-mic='transcribing'] #composer {
   border: 1px solid var(--border);
   border-radius: 6px;
   overflow: hidden;
-  background: var(--vscode-editor-background);
+  background: var(--sx-surface);
   animation: thumb-in 0.16s ease-out;
 }
 
@@ -1130,8 +1142,8 @@ body[data-mic='transcribing'] #composer {
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  color: var(--vscode-foreground);
-  background: color-mix(in srgb, var(--vscode-input-background) 82%, var(--accent));
+  color: var(--sx-fg);
+  background: color-mix(in srgb, var(--sx-input-bg) 82%, var(--accent));
   font-weight: 600;
   opacity: 0;
   pointer-events: none;
@@ -1171,7 +1183,7 @@ body[data-mic='transcribing'] #composer {
 }
 
 .meta .via {
-  color: var(--vscode-descriptionForeground);
-  font-family: var(--vscode-editor-font-family);
+  color: var(--sx-muted);
+  font-family: var(--sx-mono);
   font-size: 0.95em;
 }
