@@ -12,6 +12,7 @@ const gts = require('gts');
 const globals = require('globals');
 const core = path.join(here, 'chat-core');
 const ui = path.join(here, 'chat-ui');
+const web = path.join(here, 'web');
 
 const ext = path.join(here, 'vscode');
 
@@ -128,6 +129,41 @@ export default [
       parserOptions: {
         project: path.join(ui, 'test', 'tsconfig.json'),
         tsconfigRootDir: ui,
+      },
+    },
+  },
+  // ---- web: the public chat page; chat-core and chat-ui through their index files
+  {
+    files: ['web/src/**/*.ts'],
+    languageOptions: {
+      parserOptions: {project: path.join(web, 'tsconfig.json'), tsconfigRootDir: web},
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^\\.\\./(?!\\.\\./chat-(core|ui)/src/index\\.ts$)',
+              message: 'web imports chat-core and chat-ui (their index) and its own modules only.',
+            },
+            {
+              group: ['node:*', 'vscode', 'fs', 'path', 'os', 'child_process'],
+              message: 'web runs in a browser: no Node, no VS Code.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': ['error', 'process', 'require', 'acquireVsCodeApi'],
+      '@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_'}],
+    },
+  },
+  {
+    files: ['web/test/**/*.ts'],
+    languageOptions: {
+      parserOptions: {
+        project: path.join(web, 'test', 'tsconfig.json'),
+        tsconfigRootDir: web,
       },
     },
   },

@@ -351,7 +351,12 @@ export class SxComposer extends HTMLElement {
     this.attach.disabled = !allowed;
     this.attach.title = allowed
       ? 'Add images (or paste one, or drop them here holding Shift)'
-      : 'This model reads text only: choose Hermes to send images';
+      : 'This model reads text only: choose one that reads images to send them';
+  }
+
+  /** Whether the host offers speech: the microphone button only then. */
+  setMicAvailable(available: boolean): void {
+    this.mic.hidden = !available;
   }
 
   setStatusText(text: string, title?: string): void {

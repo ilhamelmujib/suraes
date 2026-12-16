@@ -1,0 +1,199 @@
+// The page's host (src/web-host.ts) against fakes: no key, then a key; what the page
+// tells the view about itself; a message and its answer kept in the history; Run; a
+// conversation of the last visit drawn again and sent along with the next message.
+
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import type {
+  AgentBackend,
+  AgentEvent,
+  HostMessage,
+  Session,
+} from '../../chat-core/src/index.ts';
+import type {RouterModel} from '../src/openrouter-agent.ts';
+import type {WebSessionStore} from '../src/session-store.ts';
+import {PAGE_HOST, WebHost} from '../src/web-host.ts';
+
+const MODELS: RouterModel[] = [
+  {id: 'a:free', name: 'A', context: 1000, images: false},
+  {id: 'b:free', name: 'B', context: 2000, images: true},
+];
+
+class FakeAgent implements AgentBackend {
+  readonly capabilities = {images: false, loadSession: false};
+  readonly sessionId = undefined;
+  ready = false;
+  sent: string[] = [];
+  private l: ((e: AgentEvent) => void) | undefined;
+  readonly model: RouterModel;
+  constructor(model: RouterModel) {
+    this.model = model;
+  }
+  onEvent(l: (e: AgentEvent) => void) {
+    this.l = l;
+    return {dispose: () => {}};
+  }
+  onExit() {
+    return {dispose: () => {}};
+  }
+  fire(e: AgentEvent) {
+    this.l?.(e);
+  }
+  start() {
+    this.ready = true;
+    this.fire({type: 'ready'});
+  }
+  send(text: string) {
+    this.sent.push(text);
+    return true;
+  }
+  answer() {
+    return false;
+  }
+  stop() {
+    return true;
+  }
+  reset() {
+    return true;
+  }
+  load() {
+    return Promise.resolve(false);
+  }
+  autoEdits() {
+    return Promise.resolve();
+  }
+  dispose() {}
+}
+
+function setup(local = new Map<string, string>()) {
+  const posted: HostMessage[] = [];
+  const agents: FakeAgent[] = [];
+  const runs: string[] = [];
+  const saved = new Map<string, Session>();
+  let settingsOpened = 0;
+  let n = 0;
+  const store: WebSessionStore = {
+    list: async () => [],
+    load: async id => saved.get(id),
+    save: async s => void saved.set(s.id, structuredClone(s)),
+    delete: async id => void saved.delete(id),
+  };
+  const host = new WebHost({
+    post: m => posted.push(m),
+    store,
+    local: {
+      getItem: k => local.get(k) ?? null,
+      setItem: (k, v) => void local.set(k, v),
+      removeItem: k => void local.delete(k),
+    },
+    makeAgent: (_key, model) => {
+      const a = new FakeAgent(model);
+      agents.push(a);
+      return a;
+    },
+    models: async () => MODELS,
+    system: async () => 'SYSTEM',
+    runs: {
+      run: id => void runs.push(id),
+      stop: () => {},
+      stopAll: () => {},
+    },
+    openSettings: () => void settingsOpened++,
+    copy: async () => {},
+    openLink: () => {},
+    newSession: () => ({
+      id: `s${++n}`,
+      title: '',
+      created: '',
+      updated: '',
+      model: '',
+      turns: [],
+    }),
+  });
+  const last = (type: string) => posted.filter(m => m.type === type).at(-1);
+  return {
+    host,
+    posted,
+    agents,
+    runs,
+    saved,
+    local,
+    last,
+    settings: () => settingsOpened,
+  };
+}
+
+void test('without a key: the view hears what the page offers, and to sign in', async () => {
+  const t = setup();
+  await t.host.onMessage({type: 'ready'});
+  assert.deepEqual(t.posted[0], {type: 'host', host: PAGE_HOST});
+  assert.equal((t.last('status') as {state: string}).state, 'nomodel');
+  assert.equal(t.agents.length, 0);
+  await t.host.onMessage({type: 'send', text: 'hi', images: []});
+  assert.equal(t.settings(), 1, 'a message without a key opens the settings');
+});
+
+void test('with a key: the chosen model answers, and the turn is kept', async () => {
+  const t = setup(
+    new Map([
+      ['suraes.chat.openrouterKey', 'sk'],
+      ['suraes.chat.model', 'b:free'],
+    ]),
+  );
+  await t.host.onMessage({type: 'ready'});
+  const a = t.agents[0];
+  assert.equal(a?.model.id, 'b:free');
+  const st = t.last('status') as {
+    state: string;
+    model: string;
+    images: boolean;
+  };
+  assert.deepEqual([st.state, st.model, st.images], ['ready', 'B', true]);
+  await t.host.onMessage({type: 'send', text: 'hello', images: []});
+  assert.deepEqual(a?.sent, ['hello']);
+  assert.equal((t.last('sent') as {text: string}).text, 'hello');
+  a?.fire({type: 'piece', text: 'hi'});
+  a?.fire({type: 'done'});
+  await new Promise(r => setTimeout(r, 0));
+  const s = t.saved.get(t.host.session.id);
+  assert.equal(s?.title, 'hello');
+  assert.deepEqual(
+    s?.turns[0]?.events.map(e => e.type),
+    ['piece', 'done'],
+  );
+  await t.host.onMessage({type: 'run', id: '1:0', code: 'fun main() {}'});
+  assert.deepEqual(t.runs, ['1:0']);
+
+  // the next visit: the conversation is drawn, and goes with the next message
+  const again = setup(t.local);
+  again.saved.set(t.host.session.id, s as Session);
+  await again.host.onMessage({type: 'ready'});
+  assert.equal(
+    (again.last('restore') as unknown as {turns: unknown[]}).turns.length,
+    1,
+  );
+  await again.host.onMessage({type: 'send', text: 'and?', images: []});
+  assert.match(
+    again.agents[0]?.sent[0] ?? '',
+    /^Our conversation so far:[\s\S]*hello[\s\S]*and\?$/,
+  );
+
+  // a new conversation forgets it
+  again.host.newConversation();
+  assert.equal((again.last('cleared') as {reason: string}).reason, 'new');
+  assert.equal(again.local.get('suraes.chat.session'), undefined);
+});
+
+void test('another model: the agent starts again with it', async () => {
+  const t = setup(new Map([['suraes.chat.openrouterKey', 'sk']]));
+  await t.host.onMessage({type: 'ready'});
+  assert.equal(
+    t.agents[0]?.model.id,
+    'a:free',
+    'the first free model by default',
+  );
+  t.host.chooseModel('b:free');
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(t.agents[1]?.model.id, 'b:free');
+  assert.equal(t.local.get('suraes.chat.model'), 'b:free');
+});

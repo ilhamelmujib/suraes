@@ -1,0 +1,231 @@
+/* The chat's design tokens (editors/chat-ui/src/chat.css) in the suraes brand: ink,
+   brass, and paper; light and dark. And the page around the chat. */
+
+:root {
+  --sx-bg: #f7f7f3;
+  --sx-fg: #0e1512;
+  --sx-muted: #5d6660;
+  --sx-border: #dcdfd5;
+  --sx-accent: #9a7426;
+  --sx-link: #8a6418;
+  --sx-font: "Avenir Next", "Helvetica Neue", "Segoe UI", system-ui, -apple-system, "Noto Sans", Arial, sans-serif;
+  --sx-font-size: 15px;
+  --sx-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sx-mono-size: 13px;
+  --sx-surface: #ffffff;
+  --sx-panel: #eceee6;
+  --sx-code-bg: #e9ebe3;
+  --sx-input-bg: #ffffff;
+  --sx-input-fg: #0e1512;
+  --sx-input-border: #dcdfd5;
+  --sx-placeholder: #7d8780;
+  --sx-hover: rgba(14, 21, 18, 0.07);
+  --sx-row-hover: rgba(14, 21, 18, 0.05);
+  --sx-selected: #eceee6;
+  --sx-button-bg: #0e1512;
+  --sx-button-fg: #f2f3ee;
+  --sx-button-hover: #26322c;
+  --sx-button2-bg: #eceee6;
+  --sx-button2-fg: #0e1512;
+  --sx-tok-keyword: #8a5a12;
+  --sx-tok-type: #276552;
+  --sx-tok-string: #4f7a28;
+  --sx-tok-number: #a9472d;
+  --sx-error: #b3261e;
+  --sx-ok: #276552;
+  --sx-warn: #9a7426;
+  --sx-diff-del: rgba(179, 38, 30, 0.12);
+  --sx-diff-ins: rgba(39, 101, 82, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sx-bg: #0e1512;
+    --sx-fg: #eef0ea;
+    --sx-muted: #98a29c;
+    --sx-border: #26322c;
+    --sx-accent: #c9a45c;
+    --sx-link: #d2b06a;
+    --sx-surface: #121b17;
+    --sx-panel: #151e1a;
+    --sx-code-bg: #151e1a;
+    --sx-input-bg: #121b17;
+    --sx-input-fg: #eef0ea;
+    --sx-input-border: #26322c;
+    --sx-placeholder: #6f7c74;
+    --sx-hover: rgba(238, 240, 234, 0.08);
+    --sx-row-hover: rgba(238, 240, 234, 0.05);
+    --sx-selected: #1b2621;
+    --sx-button-bg: #c9a45c;
+    --sx-button-fg: #0e1512;
+    --sx-button-hover: #d2b06a;
+    --sx-button2-bg: #1b2621;
+    --sx-button2-fg: #eef0ea;
+    --sx-tok-keyword: #c9a45c;
+    --sx-tok-type: #8fc3a8;
+    --sx-tok-string: #a9c98f;
+    --sx-tok-number: #e3a079;
+    --sx-error: #f2877e;
+    --sx-ok: #8fc3a8;
+    --sx-warn: #c9a45c;
+    --sx-diff-del: rgba(242, 135, 126, 0.15);
+    --sx-diff-ins: rgba(143, 195, 168, 0.15);
+  }
+}
+
+/* ---- the page: a bar on top, the chat under it, centered on wide screens */
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.sx-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--sx-border);
+}
+
+.sx-bar .home {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sx-fg);
+  font-weight: 600;
+  text-decoration: none;
+  margin-right: auto;
+}
+
+.sx-bar .home img {
+  height: 22px;
+}
+
+.sx-bar button,
+.sx-dialog button {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--sx-border);
+  background: transparent;
+  color: var(--sx-fg);
+  cursor: pointer;
+}
+
+.sx-bar button:hover,
+.sx-dialog button:hover {
+  background: var(--sx-hover);
+}
+
+.sx-dialog button.primary {
+  background: var(--sx-button-bg);
+  color: var(--sx-button-fg);
+  border-color: transparent;
+}
+
+body > sx-chat {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+/* ---- the dialogs */
+
+.sx-dialog {
+  width: min(520px, calc(100vw - 32px));
+  border: 1px solid var(--sx-border);
+  border-radius: 10px;
+  padding: 0;
+  color: var(--sx-fg);
+  background: var(--sx-bg);
+}
+
+.sx-dialog::backdrop {
+  background: rgba(14, 21, 18, 0.45);
+}
+
+.sx-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--sx-border);
+}
+
+.sx-dialog-head h2 {
+  font-size: 16px;
+  margin: 0;
+}
+
+.sx-dialog-body {
+  padding: 4px 16px 16px;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.sx-dialog h3 {
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+
+.sx-dialog p {
+  margin: 6px 0 10px;
+}
+
+.sx-note {
+  color: var(--sx-muted);
+  font-size: 13px;
+}
+
+.sx-key-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sx-dialog input,
+.sx-dialog select {
+  flex: 1;
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--sx-input-border);
+  background: var(--sx-input-bg);
+  color: var(--sx-input-fg);
+}
+
+.sx-history {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.sx-history li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 0;
+}
+
+.sx-history li.current .sx-history-open {
+  font-weight: 600;
+}
+
+.sx-dialog .sx-history-open {
+  flex: 1;
+  text-align: left;
+  border: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sx-dialog .sx-history-delete {
+  color: var(--sx-muted);
+}

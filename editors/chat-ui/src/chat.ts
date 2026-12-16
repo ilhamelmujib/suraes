@@ -156,14 +156,26 @@ export class SxChat extends HTMLElement {
     if (s.state !== 'ready') c.statusText.title = '';
     this.dataset['state'] = s.state;
     const model = s.model || 'the model';
-    const device =
-      s.device && !String(s.device).startsWith('cpu') ? 'GPU' : 'CPU';
+    const host = this.env.host;
+    // where the model runs, when it runs on this machine
+    const device = s.device
+      ? ` · ${String(s.device).startsWith('cpu') ? 'CPU' : 'GPU'}`
+      : '';
     const actions = this.emptyActions;
     actions.textContent = '';
     const msg = s.message ? s.message + '. ' : '';
     switch (s.state) {
       case 'nomodel':
         c.setStatusText('No model');
+        if (host.noModel) {
+          this.emptyText.textContent = msg + host.noModel.text;
+          actions.append(
+            this.button(host.noModel.button, () =>
+              channel.post({type: 'chooseModel'}),
+            ),
+          );
+          break;
+        }
         this.emptyText.textContent = s.setup
           ? msg +
             'Hermes is an agent with free models that need no account; setting it up installs Hermes and 9router (a few minutes). Or choose a model that runs on your own machine (a GGUF file).'
@@ -199,8 +211,8 @@ export class SxChat extends HTMLElement {
         this.readyText = s.hermes
           ? `Hermes · ${s.hermesModel || 'sandboxed to this folder'}`
           : s.agent
-            ? `Agent · ${model} · ${device}`
-            : `${model} · ${device}`;
+            ? `Agent · ${model}${device}`
+            : `${model}${device}`;
         if (!this.busy) c.setStatusText(this.readyText);
         c.statusText.title = s.hermes
           ? `Hermes, sandboxed to this folder${s.hermesModelId ? `. Its model: ${s.hermesModelId}` : ''}`
@@ -216,7 +228,8 @@ export class SxChat extends HTMLElement {
             ' Its model is the one in ~/.hermes/config.yaml (it may be a cloud model). To show it an image: the image button, paste one, or drop it here while holding Shift.'
           : s.agent
             ? 'Ask for a change in this project. The agent reads and searches the files, proposes changes (each one waits for your Accept), and runs Gradle to check them.'
-            : 'Ask about suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.';
+            : (host.welcome ??
+              'Ask about suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.');
         break;
       case 'error':
         c.setStatusText(s.hermes ? 'Hermes stopped' : 'The model stopped');
@@ -251,17 +264,19 @@ export class SxChat extends HTMLElement {
   /** Things to ask, under the welcome text: a click puts one in the input. */
   private suggest(agent: boolean): void {
     const box = el('div', 'suggestions');
-    const asks = agent
-      ? [
-          'Explain how this project is organized',
-          'Find bugs in the current file',
-          'Write tests for the current file',
-        ]
-      : [
-          'Explain the current file',
-          'How do I read a file in suraes?',
-          'Make this code faster',
-        ];
+    const asks =
+      this.env.host.suggestions ??
+      (agent
+        ? [
+            'Explain how this project is organized',
+            'Find bugs in the current file',
+            'Write tests for the current file',
+          ]
+        : [
+            'Explain the current file',
+            'How do I read a file in suraes?',
+            'Make this code faster',
+          ]);
     for (const a of asks) {
       const b = el('button', 'suggestion');
       b.type = 'button';
@@ -416,6 +431,10 @@ export class SxChat extends HTMLElement {
   private onMessage(m: HostMessage): void {
     const c = this.composer;
     switch (m.type) {
+      case 'host':
+        this.env.host = m.host;
+        c.setMicAvailable(m.host.mic);
+        break;
       case 'status':
         this.onStatus(m);
         break;

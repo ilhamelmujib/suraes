@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.6
+
+- The panel works as before. Its components now take what the host offers (an editor,
+  a microphone, its own texts) from the host, so the same components draw the public
+  chat on the website, which has neither.
+
 ## 0.6.5
 
 - The panel works as before. Inside, the extension is now TypeScript in `src/`, in

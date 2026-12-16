@@ -37,7 +37,26 @@ export interface Status {
 
 export type MicState = 'recording' | 'transcribing' | 'idle';
 
+/** What the host offers, so the view shows only that. Sent once, before the first
+ *  status; a host that sends none offers all of it (the VS Code extension). */
+export interface HostInfo {
+  /** Code goes into an editor (Insert, New file), and the current file goes with a
+   *  message. */
+  readonly editor: boolean;
+  /** Speech into the input. */
+  readonly mic: boolean;
+  /** What a code block's Run does, for its tooltip. */
+  readonly runTitle?: string;
+  /** With no model: what the empty chat says, and its button's label (it asks the host
+   *  to choose a model). */
+  readonly noModel?: {readonly text: string; readonly button: string};
+  /** When ready: what the empty chat says, and things to ask. */
+  readonly welcome?: string;
+  readonly suggestions?: readonly string[];
+}
+
 export type HostMessage =
+  | {readonly type: 'host'; readonly host: HostInfo}
   | ({readonly type: 'status'} & Status)
   /** The file or selection that goes with the next message (none: all undefined). */
   | {

@@ -1,5 +1,5 @@
-// The buttons of a reply's code blocks: Copy, Insert, New file, and Run for a suraes
-// program, with its output under the block.
+// The buttons of a reply's code blocks: Copy, Insert and New file (when the host has an
+// editor), and Run for a suraes program, with its output under the block.
 
 import {el} from './dom.ts';
 import type {ChatEnv, Run} from './env.ts';
@@ -80,19 +80,23 @@ export function addCodeButtons(
       b.textContent = 'Copied';
       setTimeout(() => (b.textContent = 'Copy'), 1500);
     });
-    act(
-      'Insert',
-      'Insert at the cursor of the editor (replaces the selection)',
-      () => channel.post({type: 'insert', code}),
-    );
-    act('New file', 'Open the code in a new file', () =>
-      channel.post({type: 'newFile', code, lang: languageId(lang)}),
-    );
+    if (env.host.editor) {
+      act(
+        'Insert',
+        'Insert at the cursor of the editor (replaces the selection)',
+        () => channel.post({type: 'insert', code}),
+      );
+      act('New file', 'Open the code in a new file', () =>
+        channel.post({type: 'newFile', code, lang: languageId(lang)}),
+      );
+    }
     if (runnable(lang, code)) {
       const id = `${root.dataset['answer']}:${i}`;
-      const title = navigator.platform.startsWith('Mac')
-        ? 'Run with suraes run, in the sandbox: only its own folder, no network'
-        : 'Run with suraes run';
+      const title =
+        env.host.runTitle ??
+        (navigator.platform.startsWith('Mac')
+          ? 'Run with suraes run, in the sandbox: only its own folder, no network'
+          : 'Run with suraes run');
       const button = act('Run', title, b => {
         const r = env.runs.get(id);
         if (r && r.running) {
