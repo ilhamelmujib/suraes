@@ -259,6 +259,10 @@ extension Double {
     /// Returns the raw IEEE 754 bits of the value: `1.0.toBits() == 4607182418800017408`.
     fun to_bits() -> Int
 
+    /// The `Double` with the raw IEEE 754 bits `n`: the inverse of [Double.toBits], for
+    /// reading binary formats. `Double.fromBits(4607182418800017408) == 1.0`.
+    static fun from_bits(n: Int) -> Self
+
     /// Returns the shortest text that reads back as the same value.
     ///
     /// Whole numbers keep a `.0` (`"1.0"`), very large and very small magnitudes use an
