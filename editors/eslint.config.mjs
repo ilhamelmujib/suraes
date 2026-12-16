@@ -13,19 +13,23 @@ const globals = require('globals');
 const core = path.join(here, 'chat-core');
 const ui = path.join(here, 'chat-ui');
 
-/** Modules of the extension that do not use VS Code, so plain Node tests them. */
-const NO_VSCODE = [
-  'chatProcess.js',
-  'hermesProcess.js',
-  'hermesSetup.js',
-  'images.js',
-  'models.js',
-  'routerModels.js',
-  'runner.js',
-  'sessions.js',
-  'suraesBin.js',
-  'hermes/*.js',
-].map(f => `vscode/${f}`);
+const ext = path.join(here, 'vscode');
+
+/** Imports any part of the extension must not make. */
+const NOT_UI = {
+  regex: '(^|/)chat-ui(/|$)|(^|/)web(/|$)',
+  message:
+    'The extension uses chat-core; chat-ui is loaded into the page, not imported.',
+};
+const NO_VSCODE = {
+  regex: '^vscode$',
+  message:
+    'Only platform/, language/, chat/view-provider.ts and extension.ts use VS Code: this module is tested with plain Node.',
+};
+const NO_HOST = {
+  regex: '^\\.\\./(chat|platform|language)/',
+  message: 'agents/ and services/ do not know the chat or the host.',
+};
 
 export default [
   {
@@ -127,51 +131,46 @@ export default [
       },
     },
   },
-  // ---- the extension (CommonJS JavaScript until it moves to TypeScript, step 4)
+  // ---- the extension: VS Code only at its edges (platform/, language/, the view
+  // provider, the composition root); agents/ and services/ are plain Node
   {
-    files: ['vscode/*.js', 'vscode/hermes/*.js'],
+    files: ['vscode/src/**/*.ts'],
+    languageOptions: {
+      parserOptions: {project: path.join(ext, 'tsconfig.json'), tsconfigRootDir: ext},
+    },
+    rules: {
+      'no-restricted-imports': ['error', {patterns: [NOT_UI, NO_VSCODE]}],
+      '@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_'}],
+    },
+  },
+  {
+    files: ['vscode/src/agents/**/*.ts', 'vscode/src/services/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {patterns: [NOT_UI, NO_VSCODE, NO_HOST]}],
+    },
+  },
+  {
+    files: [
+      'vscode/src/extension.ts',
+      'vscode/src/chat/view-provider.ts',
+      'vscode/src/platform/**/*.ts',
+      'vscode/src/language/**/*.ts',
+    ],
+    rules: {'no-restricted-imports': ['error', {patterns: [NOT_UI]}]},
+  },
+  // the sandbox's helper, run by 9router's node
+  {
+    files: ['vscode/hermes/*.js'],
     languageOptions: {sourceType: 'commonjs', globals: {...globals.node}},
-    rules: {
-      // the JavaScript keeps its layout until each file becomes TypeScript
-      'prettier/prettier': 'off',
-      quotes: 'off',
-      'prefer-arrow-callback': 'off',
-      'n/no-restricted-require': [
-        'error',
-        [
-          {
-            name: ['../chat-ui', '../chat-ui/*', '../web', '../web/*'],
-            message:
-              'The extension uses chat-core; chat-ui is loaded into the page, not imported.',
-          },
-        ],
-      ],
-    },
-  },
-  {
-    files: NO_VSCODE,
-    rules: {
-      'n/no-restricted-require': [
-        'error',
-        [
-          {
-            name: ['vscode'],
-            message:
-              'This module is tested with plain Node: no VS Code here (only chat.js, extension.js).',
-          },
-        ],
-      ],
-    },
-  },
-  {
-    files: ['vscode/**/*.js', 'vscode/**/*.mjs'],
-    rules: {'no-unused-vars': ['error', {argsIgnorePattern: '^_'}]},
+    rules: {'prettier/prettier': 'off', quotes: 'off', 'prefer-arrow-callback': 'off'},
   },
   // ---- tests
   {
     files: ['vscode/test/**/*.mjs'],
     languageOptions: {sourceType: 'module', globals: {...globals.node}},
     rules: {
+      'n/no-unpublished-import': 'off',
+      'no-unused-vars': ['error', {argsIgnorePattern: '^_'}],
       'prettier/prettier': 'off',
       quotes: 'off',
       'prefer-arrow-callback': 'off',

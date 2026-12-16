@@ -4,10 +4,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 
-const require = createRequire(import.meta.url);
-const { hermesRouter, routedSince, tally, modelSetting, envValue } = require('../routerModels.js');
+import { hermesRouter, routedSince, tally, modelSetting, envValue } from '../src/services/router-models.ts';
 
 // the settings of Hermes's config.yaml and .env
 const yaml = `

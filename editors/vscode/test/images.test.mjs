@@ -4,10 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createRequire } from 'node:module';
 
-const require = createRequire(import.meta.url);
-const { pathsOfUriList, readImageFile } = require('../images.js');
+import { pathsOfUriList, readImageFile } from '../src/services/images.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'images-'));
 try {

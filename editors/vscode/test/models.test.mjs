@@ -4,14 +4,12 @@
 //
 //     npm test
 
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const require = createRequire(import.meta.url);
-const { modelsIn, speechModelsIn, ggufGeneral, describe } = require('../models.js');
+import { modelsIn, speechModelsIn, ggufGeneral, describe } from '../src/services/models.ts';
 
 /** A GGUF file with only `general.*` string and number keys. */
 function gguf(keys) {

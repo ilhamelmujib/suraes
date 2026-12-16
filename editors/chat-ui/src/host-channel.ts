@@ -1,11 +1,13 @@
 // How the view talks with its host: messages out, messages in. The VS Code webview is
 // one channel; the public page gives its own. The view never asks which host it is in.
 
-import type {HostMessage, ViewMessage} from '../../chat-core/src/index.ts';
+import type {
+  Disposable,
+  HostMessage,
+  ViewMessage,
+} from '../../chat-core/src/index.ts';
 
-export interface Disposable {
-  dispose(): void;
-}
+export type {Disposable};
 
 export interface HostChannel {
   post(message: ViewMessage): void;

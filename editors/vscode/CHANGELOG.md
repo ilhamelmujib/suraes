@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.5
+
+- The panel works as before. Inside, the extension is now TypeScript in `src/`, in
+  layers: the chat's flow (`chat/controller.ts`) no longer depends on VS Code and is
+  tested on its own, and both agents (`suraes chat`/`agent`, Hermes) are driven through
+  one interface (`AgentBackend`), the one a model in the browser will use on the public
+  page.
+
 ## 0.6.4
 
 - The panel looks and works as before. Inside, the page is now `editors/chat-ui`:

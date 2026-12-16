@@ -1,17 +1,15 @@
-// The chat panel's Hermes backend (hermesProcess.js) against a fake ACP agent
+// The chat panel's Hermes backend (src/agents/hermes-agent.ts) against a fake ACP agent
 // (fake-acp.mjs): the session opens, a prompt's chunks, tool steps and edit request
 // become the panel's events, an accepted edit answers with the allow option, a stop
 // cancels the turn, and a new conversation opens a new session.
 
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { chmodSync, mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const require = createRequire(import.meta.url);
-const { HermesProcess } = require('../hermesProcess.js');
+import { HermesAgent as HermesProcess } from '../src/agents/hermes-agent.ts';
 const fake = fileURLToPath(new URL('./fake-acp.mjs', import.meta.url));
 chmodSync(fake, 0o755);
 const project = realpathSync(mkdtempSync(path.join(tmpdir(), 'hermes-test-')));
@@ -20,16 +18,15 @@ function until(proc, done) {
   return new Promise((resolve, reject) => {
     const seen = [];
     const timer = setTimeout(() => reject(new Error('timeout: ' + JSON.stringify(seen))), 5000);
-    const on = (e) => {
+    const sub = proc.onEvent((e) => {
       seen.push(e);
-      if (e.type === 'edit') proc.approve(e.id);
+      if (e.type === 'edit') proc.answer(e.id, { kind: 'accept' });
       if (done(e)) {
         clearTimeout(timer);
-        proc.off('event', on);
+        sub.dispose();
         resolve(seen);
       }
-    };
-    proc.on('event', on);
+    });
   });
 }
 
@@ -74,7 +71,7 @@ assert.equal(p.sessionId, 's2');
 
 // an image goes in the prompt before the text
 turn = until(p, (e) => e.type === 'done');
-assert.ok(p.images, 'the agent said it takes images');
+assert.ok(p.capabilities.images, 'the agent said it takes images');
 assert.ok(p.send('look', [{ mime: 'image/png', data: 'iVBOR', name: 'a.png' }]));
 seen = await turn;
 assert.equal(seen.find((e) => e.type === 'piece').text, 'saw image/png');
@@ -89,27 +86,24 @@ assert.equal(seen.find((e) => e.type === 'piece').text, 'saw image/png');
 
 // Accept Edits: Hermes is told so, and asks no more
 {
-  p.editPolicy = 'workspace_session';
-  await p.applyEditPolicy();
+  await p.autoEdits(true);
   const turn2 = until(p, (e) => e.type === 'done');
   assert.ok(p.send('hello'));
   const seen2 = await turn2;
   assert.equal(seen2.filter((e) => e.type === 'edit').length, 0, 'no question for an edit');
   assert.equal(seen2.find((e) => e.type === 'piece').text, 'answer:edited without asking');
-  p.editPolicy = 'ask';
-  await p.applyEditPolicy();
+  await p.autoEdits(false);
 }
 
 // an old session opened again: its replay is not drawn; a missing one gives a new session
 const drawn = [];
-const watch = (e) => drawn.push(e);
-p.on('event', watch);
+const watch = p.onEvent((e) => drawn.push(e));
 assert.equal(await p.load('old'), true);
 assert.equal(p.sessionId, 'old');
 assert.equal(p.model, 'OpenRouter · z-ai/glm-5.3', 'an old session has its own model');
 assert.equal(await p.load('gone'), false);
 assert.match(p.sessionId, /^s\d+$/);
-p.off('event', watch);
+watch.dispose();
 assert.deepEqual(drawn.filter((e) => e.type === 'piece'), [], 'the replay is not drawn again');
 
 p.dispose();
@@ -117,8 +111,7 @@ p.dispose();
 // the launcher's refusal is the reason it stopped
 
 const refused = new HermesProcess('/bin/sh', project);
-refused.command = '/bin/sh';
-const why = new Promise((resolve) => refused.on('exit', resolve));
+const why = new Promise((resolve) => refused.onExit(resolve));
 // `sh acp` fails: no such file; the last lines of stderr are the reason
 refused.start();
 const x = await why;

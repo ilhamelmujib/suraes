@@ -3,11 +3,9 @@
 //
 //     SURAES=path/to/suraes npm test
 
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 
-const require = createRequire(import.meta.url);
-const { runProgram } = require('../runner.js');
+import { runProgram } from '../src/services/runner.ts';
 const suraes = process.env.SURAES || 'suraes';
 
 {

@@ -4,32 +4,31 @@
 //
 //     SURAES=path/to/suraes npm test
 
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 
-const require = createRequire(import.meta.url);
-const { ChatProcess } = require('../chatProcess.js');
+import { SuraesAgent as ChatProcess } from '../src/agents/suraes-agent.ts';
 const suraes = process.env.SURAES || 'suraes';
 
 function events(proc, until) {
   return new Promise((resolve) => {
     const seen = [];
-    const onEvent = (e) => {
+    const off = () => {
+      a.dispose();
+      b.dispose();
+    };
+    const a = proc.onEvent((e) => {
       seen.push(e);
       if (until(e)) {
-        proc.off('event', onEvent);
-        proc.off('exit', onExit);
+        off();
         resolve(seen);
       }
-    };
-    const onExit = (x) => {
+    });
+    const b = proc.onExit((x) => {
       seen.push({ type: 'exit', ...x });
-      proc.off('event', onEvent);
+      off();
       resolve(seen);
-    };
-    proc.on('event', onEvent);
-    proc.on('exit', onExit);
+    });
   });
 }
 
@@ -37,7 +36,7 @@ function events(proc, until) {
 {
   const p = new ChatProcess('none', []);
   const got = [];
-  p.on('event', (e) => got.push(e));
+  p.onEvent((e) => got.push(e));
   p.onData('{"type":"pie');
   p.onData('ce","text":"a"}\n{"type":"done","tokens":1,"seconds":0.1}\nnot json\n');
   assert.deepEqual(got, [{ type: 'piece', text: 'a' }, { type: 'done', tokens: 1, seconds: 0.1 }]);

@@ -2,14 +2,13 @@
 // same, listed newest first, deleted; a bad id or a missing folder is refused; the
 // answer's pieces are kept as one; the transcript keeps the last turns that fit.
 
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const require = createRequire(import.meta.url);
-const { SessionStore, newSession, titleOf, compact, transcript, validId } = require('../sessions.js');
+import { SessionStore, newSession } from '../src/services/sessions.ts';
+import { titleOf, compact, transcript, validId } from '../../chat-core/src/index.ts';
 
 const dir = path.join(mkdtempSync(path.join(tmpdir(), 'sessions-')), 'chat-sessions');
 

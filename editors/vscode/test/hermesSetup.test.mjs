@@ -4,10 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
 
-const require = createRequire(import.meta.url);
-const { setupHermes, hermesReady, findNode, withEnvValue, SetupError, KEY_ENV } = require('../hermesSetup.js');
+import { setupHermes, hermesReady, findNode, withEnvValue, SetupError, KEY_ENV } from '../src/services/hermes-setup.ts';
 const bundle = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'hermes');
 
 assert.equal(withEnvValue('', 'K', 'v'), 'K=v\n');

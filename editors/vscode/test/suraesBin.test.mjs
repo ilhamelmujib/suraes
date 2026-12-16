@@ -3,10 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 
-const require = createRequire(import.meta.url);
-const { findSuraes } = require('../suraesBin.js');
+import { findSuraes } from '../src/services/suraes-bin.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'suraes-bin-'));
 try {
