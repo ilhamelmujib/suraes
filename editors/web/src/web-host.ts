@@ -1,5 +1,6 @@
 // The page's host: what the VS Code extension's controller is for the editor. It reads
-// the view's messages, runs the visitor's model through an AgentBackend, keeps the
+// the view's messages, runs a model of the suraes server (9router, through the gate)
+// through an AgentBackend, keeps the
 // conversations in this browser, and runs code blocks in the playground's worker. No
 // DOM here: the page gives its parts as ports (main.ts), the tests give fakes.
 
@@ -20,9 +21,7 @@ import type {
   Turn,
   ViewMessage,
 } from '../../chat-core/src/index.ts';
-import type {RouterModel} from './openrouter-agent.ts';
-import type {KeyStorage} from './openrouter-key.ts';
-import {savedKey} from './openrouter-key.ts';
+import type {RouterModel} from './chat-agent.ts';
 import type {WebSessionStore} from './session-store.ts';
 
 /** What the page tells the view about itself. */
@@ -31,10 +30,6 @@ export const PAGE_HOST: HostInfo = {
   mic: false,
   runTitle:
     'Run in this browser, with the playground’s WebAssembly build of suraes',
-  noModel: {
-    text: 'Sign in with OpenRouter to chat with its free models: no payment, and your key stays in this browser. Your messages go to OpenRouter and the model’s provider.',
-    button: 'Sign in or add a key…',
-  },
   welcome:
     'Ask about suraes: the model has read the language in one file (llms-full.txt), and Run runs its programs here, in your browser.',
   suggestions: [
@@ -50,22 +45,27 @@ const INPUTS_KEY = 'suraes.chat.inputs';
 const MAX_INPUTS = 100;
 const TRANSCRIPT_CHARS = 12000;
 
+/** Where the model and the inputs are kept (localStorage; a Map in the tests). */
+export interface KeyValue {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
 export interface PagePorts {
   post(message: HostMessage): void;
   /** The history; none when the browser keeps none. */
   readonly store: WebSessionStore | undefined;
-  /** The key, the model, and the inputs (localStorage). */
-  readonly local: KeyStorage;
-  makeAgent(key: string, model: RouterModel, system: string): AgentBackend;
+  /** The model and the inputs (localStorage). */
+  readonly local: KeyValue;
+  makeAgent(model: RouterModel): AgentBackend;
   models(): Promise<RouterModel[]>;
-  /** The system message: the language in one file. */
-  system(): Promise<string>;
   readonly runs: {
     run(id: string, code: string): void;
     stop(id: string): void;
     stopAll(): void;
   };
-  /** The settings: the key and the model. */
+  /** The settings: the model. */
   openSettings(): void;
   copy(text: string): Promise<void>;
   openLink(url: string): void;
@@ -99,14 +99,14 @@ export class WebHost {
     this.post({type: 'status', ...s});
   }
 
-  /** The model chosen in the settings, else the first free one. */
+  /** The model chosen in the settings, else the server's first. */
   get modelId(): string {
     return this.model?.id ?? this.p.local.getItem(MODEL_KEY) ?? '';
   }
 
   // ---------- the agent ----------
 
-  /** Starts the model, when there is a key: the list of models first. */
+  /** Starts the model: the list of models first. */
   start(): Promise<void> {
     if (this.agent) return Promise.resolve();
     this.starting ??= this.startAgent().finally(
@@ -116,16 +116,9 @@ export class WebHost {
   }
 
   private async startAgent(): Promise<void> {
-    const key = savedKey(this.p.local);
-    if (!key) {
-      this.setStatus({state: 'nomodel'});
-      return;
-    }
-    this.setStatus({state: 'loading', model: 'OpenRouter'});
-    let system: string;
+    this.setStatus({state: 'loading', model: 'suraes server'});
     try {
       if (this.models.length === 0) this.models = await this.p.models();
-      system = await this.p.system();
     } catch (err) {
       this.setStatus({state: 'error', message: (err as Error).message});
       return;
@@ -135,12 +128,12 @@ export class WebHost {
     if (!model) {
       this.setStatus({
         state: 'error',
-        message: 'OpenRouter lists no free model now: try again later',
+        message: 'The chat server offers no model now: try again later',
       });
       return;
     }
     this.model = model;
-    const agent = this.p.makeAgent(key, model, system);
+    const agent = this.p.makeAgent(model);
     this.agent = agent;
     agent.onEvent(e => {
       if (this.agent !== agent) return;
@@ -158,10 +151,11 @@ export class WebHost {
     agent.start();
   }
 
-  /** The key or the model changed: the model starts again; the conversation stays, and
+  /** The model changed, or the server failed: the model starts again; the conversation stays, and
    *  goes with the next message. */
   restart(): void {
     this.stopAgent();
+    this.models = [];
     this.carryOver = this.session.turns.length > 0;
     void this.start();
   }

@@ -1,5 +1,5 @@
-// The page's host (src/web-host.ts) against fakes: no key, then a key; what the page
-// tells the view about itself; a message and its answer kept in the history; Run; a
+// The page's host (src/web-host.ts) against fakes: the server down, then up; what the
+// page tells the view about itself; a message and its answer kept in the history; Run; a
 // conversation of the last visit drawn again and sent along with the next message.
 
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import type {
   HostMessage,
   Session,
 } from '../../chat-core/src/index.ts';
-import type {RouterModel} from '../src/openrouter-agent.ts';
+import type {RouterModel} from '../src/chat-agent.ts';
 import type {WebSessionStore} from '../src/session-store.ts';
 import {PAGE_HOST, WebHost} from '../src/web-host.ts';
 
@@ -65,7 +65,7 @@ class FakeAgent implements AgentBackend {
   dispose() {}
 }
 
-function setup(local = new Map<string, string>()) {
+function setup(local = new Map<string, string>(), up = true) {
   const posted: HostMessage[] = [];
   const agents: FakeAgent[] = [];
   const runs: string[] = [];
@@ -86,13 +86,15 @@ function setup(local = new Map<string, string>()) {
       setItem: (k, v) => void local.set(k, v),
       removeItem: k => void local.delete(k),
     },
-    makeAgent: (_key, model) => {
+    makeAgent: model => {
       const a = new FakeAgent(model);
       agents.push(a);
       return a;
     },
-    models: async () => MODELS,
-    system: async () => 'SYSTEM',
+    models: async () => {
+      if (!up) throw new Error('The chat server could not be reached');
+      return MODELS;
+    },
     runs: {
       run: id => void runs.push(id),
       stop: () => {},
@@ -123,23 +125,22 @@ function setup(local = new Map<string, string>()) {
   };
 }
 
-void test('without a key: the view hears what the page offers, and to sign in', async () => {
-  const t = setup();
+void test('the server down: the view hears what the page offers, and why', async () => {
+  const t = setup(new Map(), false);
   await t.host.onMessage({type: 'ready'});
   assert.deepEqual(t.posted[0], {type: 'host', host: PAGE_HOST});
-  assert.equal((t.last('status') as {state: string}).state, 'nomodel');
+  const st = t.last('status') as {state: string; message: string};
+  assert.deepEqual(
+    [st.state, st.message],
+    ['error', 'The chat server could not be reached'],
+  );
   assert.equal(t.agents.length, 0);
   await t.host.onMessage({type: 'send', text: 'hi', images: []});
-  assert.equal(t.settings(), 1, 'a message without a key opens the settings');
+  assert.equal(t.settings(), 1, 'a message without a model opens the settings');
 });
 
-void test('with a key: the chosen model answers, and the turn is kept', async () => {
-  const t = setup(
-    new Map([
-      ['suraes.chat.openrouterKey', 'sk'],
-      ['suraes.chat.model', 'b:free'],
-    ]),
-  );
+void test('no sign-in: the chosen model answers, and the turn is kept', async () => {
+  const t = setup(new Map([['suraes.chat.model', 'b:free']]));
   await t.host.onMessage({type: 'ready'});
   const a = t.agents[0];
   assert.equal(a?.model.id, 'b:free');
@@ -185,12 +186,12 @@ void test('with a key: the chosen model answers, and the turn is kept', async ()
 });
 
 void test('another model: the agent starts again with it', async () => {
-  const t = setup(new Map([['suraes.chat.openrouterKey', 'sk']]));
+  const t = setup();
   await t.host.onMessage({type: 'ready'});
   assert.equal(
     t.agents[0]?.model.id,
     'a:free',
-    'the first free model by default',
+    "the server's first model by default",
   );
   t.host.chooseModel('b:free');
   await new Promise(r => setTimeout(r, 0));

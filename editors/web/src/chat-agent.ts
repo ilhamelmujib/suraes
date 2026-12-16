@@ -1,6 +1,7 @@
-// An agent over OpenRouter's chat completions, called from the page with the visitor's
-// own key: the conversation is kept here, each message is sent with it, and the
-// streamed answer becomes the chat's events. Nothing goes through a server of ours.
+// An agent over the chat gate (gate/gate.ts), the suraes server's door to its router:
+// OpenAI's chat completions, streamed. The conversation is kept here and each message
+// is sent with it; the gate adds the language (llms-full.txt) as the system message.
+// The streamed answer becomes the chat's events.
 
 import type {
   AgentBackend,
@@ -14,9 +15,7 @@ import type {
 } from '../../chat-core/src/index.ts';
 import {SseReader} from './sse.ts';
 
-export const OPENROUTER_API = 'https://openrouter.ai/api/v1';
-
-/** The model the visitor chose, as OpenRouter lists it. */
+/** A model the gate offers. */
 export interface RouterModel {
   readonly id: string;
   readonly name: string;
@@ -27,21 +26,21 @@ export interface RouterModel {
 type Part =
   {type: 'text'; text: string} | {type: 'image_url'; image_url: {url: string}};
 interface Message {
-  role: 'system' | 'user' | 'assistant';
+  role: 'user' | 'assistant';
   content: string | Part[];
 }
 
 /** One chunk of the stream, read field by field. */
 interface Chunk {
   choices?: {
-    delta?: {content?: string | null; reasoning?: string | null};
+    delta?: {content?: unknown; reasoning?: unknown};
     finish_reason?: string | null;
   }[];
   usage?: {prompt_tokens?: number; completion_tokens?: number};
   error?: {code?: number; message?: string};
 }
 
-/** What the visitor reads for an HTTP error of OpenRouter. */
+/** What the visitor reads for an HTTP error: the gate writes its messages for them. */
 export function httpError(status: number, body: string): string {
   let message = '';
   try {
@@ -50,38 +49,39 @@ export function httpError(status: number, body: string): string {
   } catch {
     message = body.slice(0, 200);
   }
-  if (status === 401) {
-    return 'OpenRouter did not accept the key: sign in again, or paste another key in the settings';
-  }
-  if (status === 429) {
-    return "The free models' limit was reached (about 20 messages a minute and 50 a day without credits on OpenRouter): wait a little, or choose another model";
-  }
-  if (status === 402)
-    return `OpenRouter: ${message || 'this model needs credits'}`;
-  return `OpenRouter answered ${status}${message ? `: ${message}` : ''}`;
+  if (message) return message;
+  if (status === 429)
+    return 'Too many messages: wait a little, or come back tomorrow';
+  return `The chat server answered ${status}`;
 }
 
-export class OpenRouterAgent implements AgentBackend {
+/** A piece of the stream as text: some providers send a number token as a JSON
+ *  number (`"content": 1`); anything else is no text. */
+export function asText(v: unknown): string {
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+  return '';
+}
+
+export class ChatAgent implements AgentBackend {
   readonly sessionId = undefined;
   ready = false;
-  private readonly key: string;
+  private readonly api: string;
   private readonly model: RouterModel;
-  private readonly system: string;
   private readonly fetchFn: typeof fetch;
   private readonly events = new Set<(e: AgentEvent) => void>();
   private messages: Message[] = [];
   private busy: AbortController | undefined;
   private stopped = false;
 
+  /** `api`: the gate's address, as `https://host/v1`. */
   constructor(
-    key: string,
+    api: string,
     model: RouterModel,
-    system: string,
     fetchFn: typeof fetch = (...a) => fetch(...a),
   ) {
-    this.key = key;
+    this.api = api.replace(/\/+$/, '');
     this.model = model;
-    this.system = system;
     this.fetchFn = fetchFn;
   }
 
@@ -138,6 +138,8 @@ export class OpenRouterAgent implements AgentBackend {
     let text = '';
     let tokens: number | undefined;
     let used: number | undefined;
+    // some providers send usage in every chunk, the prompt only in the first
+    let prompt = 0;
     let failed: string | undefined;
     const end = () => {
       this.busy = undefined;
@@ -173,30 +175,29 @@ export class OpenRouterAgent implements AgentBackend {
         return;
       }
       const d = c.choices?.[0]?.delta;
-      if (d?.reasoning) this.emit({type: 'thinking', text: d.reasoning});
-      if (d?.content) {
-        text += d.content;
-        this.emit({type: 'piece', text: d.content});
+      const thought = asText(d?.reasoning);
+      if (thought) this.emit({type: 'thinking', text: thought});
+      const piece = asText(d?.content);
+      if (piece) {
+        text += piece;
+        this.emit({type: 'piece', text: piece});
       }
       if (c.usage) {
-        tokens = c.usage.completion_tokens;
-        used = (c.usage.prompt_tokens ?? 0) + (c.usage.completion_tokens ?? 0);
+        prompt = Math.max(prompt, c.usage.prompt_tokens ?? 0);
+        tokens = Math.max(tokens ?? 0, c.usage.completion_tokens ?? 0);
+        used = prompt + tokens;
         this.emit({type: 'usage', used, size: this.model.context});
       }
     });
     try {
-      const res = await this.fetchFn(`${OPENROUTER_API}/chat/completions`, {
+      const res = await this.fetchFn(`${this.api}/chat/completions`, {
         method: 'POST',
         signal: ctl.signal,
-        headers: {
-          Authorization: `Bearer ${this.key}`,
-          'Content-Type': 'application/json',
-          'X-Title': 'suraes chat',
-        },
+        headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           model: this.model.id,
           stream: true,
-          messages: [{role: 'system', content: this.system}, ...this.messages],
+          messages: this.messages,
         }),
       });
       if (!res.ok || !res.body) {
@@ -213,13 +214,13 @@ export class OpenRouterAgent implements AgentBackend {
       read.end();
     } catch (err) {
       if (!this.stopped) {
-        failed = `OpenRouter could not be reached: ${(err as Error).message}`;
+        failed = `The chat server could not be reached: ${(err as Error).message}`;
       }
     }
     end();
   }
 
-  /** The visitor's model asks no questions. */
+  /** The model asks no questions. */
   answer(_id: QuestionId, _choice: Choice): boolean {
     return false;
   }

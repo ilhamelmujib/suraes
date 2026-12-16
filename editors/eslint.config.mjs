@@ -158,6 +158,16 @@ export default [
       '@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_'}],
     },
   },
+  // the gate runs on the server, in Node, next to 9router
+  {
+    files: ['web/gate/**/*.ts'],
+    languageOptions: {
+      parserOptions: {
+        project: path.join(web, 'gate', 'tsconfig.json'),
+        tsconfigRootDir: web,
+      },
+    },
+  },
   {
     files: ['web/test/**/*.ts'],
     languageOptions: {

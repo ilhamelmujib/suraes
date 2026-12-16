@@ -1,14 +1,13 @@
 // The public chat's page: the composition root. It defines the view's elements, makes
-// the page's parts (the key, the models, the history, the runs, the dialogs), and
+// the page's parts (the server's models, the history, the runs, the dialogs), and
 // connects <sx-chat> to the page's host through an in-page channel.
 
 import type {HostMessage, Session} from '../../chat-core/src/index.ts';
 import {LocalChannel, SxChat, defineElements} from '../../chat-ui/src/index.ts';
 import {PageRuns} from './code-runs.ts';
 import {showHistory, showSettings} from './dialogs.ts';
-import {fetchFreeModels} from './models.ts';
-import {OpenRouterAgent} from './openrouter-agent.ts';
-import {finishSignIn, saveKey, savedKey, signInUrl} from './openrouter-key.ts';
+import {ChatAgent} from './chat-agent.ts';
+import {fetchModels} from './models.ts';
 import {openIndexedStore} from './session-store.ts';
 import {WebHost} from './web-host.ts';
 
@@ -27,28 +26,19 @@ function newSession(): Session {
   };
 }
 
-/** This page's address without the sign-in's code. */
-function pageUrl(): string {
-  return location.origin + location.pathname;
+/** The chat server (the gate before 9router), from the page:
+ *  <meta name="suraes-chat-api" content="https://host/v1">. */
+function chatApi(): string {
+  const meta = document.querySelector('meta[name="suraes-chat-api"]');
+  return meta?.getAttribute('content') ?? '';
 }
 
 async function main(): Promise<void> {
   defineElements();
   const chat = document.querySelector('sx-chat');
   if (!(chat instanceof SxChat)) return;
-  // OpenRouter sent the visitor back with a code: it becomes the key
-  const code = new URLSearchParams(location.search).get('code');
-  let signInProblem = '';
-  if (code) {
-    history.replaceState(null, '', pageUrl());
-    try {
-      saveKey(localStorage, await finishSignIn(code, sessionStorage));
-    } catch (err) {
-      signInProblem = (err as Error).message;
-    }
-  }
   const store = await openIndexedStore();
-  let system: Promise<string> | undefined;
+  const api = chatApi();
   // the view's messages arrive after the current one is handled, as from a webview;
   // the first comes after this function has made the host below
   const channel = new LocalChannel(m =>
@@ -57,38 +47,18 @@ async function main(): Promise<void> {
   const post = (m: HostMessage) => queueMicrotask(() => channel.send(m));
   const openSettings = () =>
     showSettings(
-      {
-        keyEnd: savedKey(localStorage).slice(-4),
-        models: host.models,
-        model: host.modelId ?? '',
-      },
-      {
-        signIn: () =>
-          void signInUrl(pageUrl(), sessionStorage).then(u =>
-            location.assign(u),
-          ),
-        saveKey: key => {
-          saveKey(localStorage, key);
-          host.restart();
-        },
-        forgetKey: () => {
-          saveKey(localStorage, '');
-          host.restart();
-        },
-        chooseModel: id => host.chooseModel(id),
-      },
+      {models: host.models, model: host.modelId},
+      {chooseModel: id => host.chooseModel(id)},
     );
   const host: WebHost = new WebHost({
     post,
     store,
     local: localStorage,
-    makeAgent: (key, model, sys) => new OpenRouterAgent(key, model, sys),
-    models: () => fetchFreeModels(),
-    system: () =>
-      (system ??= fetch(new URL('llms-full.txt', SITE)).then(r => {
-        if (!r.ok) throw new Error(`llms-full.txt did not load (${r.status})`);
-        return r.text();
-      })),
+    makeAgent: model => new ChatAgent(api, model),
+    models: () =>
+      api
+        ? fetchModels(api)
+        : Promise.reject(new Error('The chat server is not set up yet')),
     runs: new PageRuns(new URL('play/worker.mjs', SITE), post),
     openSettings,
     copy: text => navigator.clipboard.writeText(text),
@@ -109,7 +79,6 @@ async function main(): Promise<void> {
   });
   if (!store) document.getElementById('history')?.setAttribute('hidden', '');
   chat.connect(channel);
-  if (signInProblem) alert(`Sign-in: ${signInProblem}`);
 }
 
 void main();

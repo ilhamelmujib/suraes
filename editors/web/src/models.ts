@@ -1,42 +1,38 @@
-// OpenRouter's free models (ids ending in `:free`), for the visitor to choose from.
+// The models the gate offers (gate/gate.ts, GET /models): the suraes server's 9router,
+// through the gate, which chooses which of its models the page may use.
 
-import {OPENROUTER_API} from './openrouter-agent.ts';
-import type {RouterModel} from './openrouter-agent.ts';
-
-/** Models that write suraes well, the best first, when they are still free. */
-const PREFERRED = ['z-ai/glm-5.3:free', 'google/gemma-4-31b-it:free'];
+import type {RouterModel} from './chat-agent.ts';
 
 interface Listed {
-  id?: string;
-  name?: string;
-  context_length?: number;
-  architecture?: {input_modalities?: string[]};
+  id?: unknown;
+  name?: unknown;
+  context?: unknown;
+  images?: unknown;
 }
 
-/** The free models of OpenRouter's list, the preferred first, then the larger context. */
-export function freeModels(listed: readonly Listed[]): RouterModel[] {
-  const free = listed
-    .filter(m => typeof m.id === 'string' && m.id.endsWith(':free'))
+/** The gate's list, read field by field. */
+export function readModels(listed: readonly Listed[]): RouterModel[] {
+  return listed
+    .filter(m => typeof m.id === 'string' && m.id !== '')
     .map(m => ({
       id: m.id as string,
-      name: (m.name || (m.id as string)).replace(/\s*\(free\)\s*$/i, ''),
-      context: m.context_length || 8192,
-      images: Boolean(m.architecture?.input_modalities?.includes('image')),
+      name: typeof m.name === 'string' && m.name ? m.name : (m.id as string),
+      context:
+        typeof m.context === 'number' && m.context > 0 ? m.context : 32768,
+      images: m.images === true,
     }));
-  const rank = (m: RouterModel) => {
-    const i = PREFERRED.indexOf(m.id);
-    return i < 0 ? PREFERRED.length : i;
-  };
-  return free.sort((a, b) => rank(a) - rank(b) || b.context - a.context);
 }
 
-/** Fetches the list (it needs no key). */
-export async function fetchFreeModels(
+/** Fetches the list from the gate at `api` (`https://host/v1`). */
+export async function fetchModels(
+  api: string,
   fetchFn: typeof fetch = (...a) => fetch(...a),
 ): Promise<RouterModel[]> {
-  const res = await fetchFn(`${OPENROUTER_API}/models`);
+  const res = await fetchFn(`${api.replace(/\/+$/, '')}/models`);
   if (!res.ok)
-    throw new Error(`OpenRouter's list of models did not load (${res.status})`);
+    throw new Error(
+      `The chat server's list of models did not load (${res.status})`,
+    );
   const body = (await res.json()) as {data?: Listed[]};
-  return freeModels(body.data ?? []);
+  return readModels(body.data ?? []);
 }

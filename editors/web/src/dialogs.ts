@@ -1,8 +1,8 @@
-// The page's two dialogs: the settings (the OpenRouter key and the model) and the
+// The page's two dialogs: the settings (the model) and the
 // history of conversations. Plain DOM, in <dialog> elements.
 
 import type {SessionSummary} from '../../chat-core/src/index.ts';
-import type {RouterModel} from './openrouter-agent.ts';
+import type {RouterModel} from './chat-agent.ts';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -42,66 +42,20 @@ function dialog(title: string): {d: HTMLDialogElement; body: HTMLElement} {
 }
 
 export interface SettingsState {
-  /** The key's last characters, when there is one. */
-  readonly keyEnd: string;
   readonly models: readonly RouterModel[];
   readonly model: string;
 }
 
 export interface SettingsActions {
-  signIn(): void;
-  saveKey(key: string): void;
-  forgetKey(): void;
   chooseModel(id: string): void;
 }
 
-/** The key and the model. */
+/** The model, and where the messages go. */
 export function showSettings(s: SettingsState, a: SettingsActions): void {
   const {d, body} = dialog('Settings');
-  const key = el('section');
-  key.append(el('h3', '', 'OpenRouter key'));
-  if (s.keyEnd) {
-    key.append(
-      el(
-        'p',
-        '',
-        `Signed in: a key ending in …${s.keyEnd}, kept in this browser.`,
-      ),
-      button('Forget the key', () => {
-        a.forgetKey();
-        d.close();
-      }),
-    );
-  } else {
-    key.append(
-      el(
-        'p',
-        '',
-        'Sign in with OpenRouter: it makes a key for this page, which stays in this browser and expires in 30 days. Its free models need no payment.',
-      ),
-      button('Sign in with OpenRouter', a.signIn, true),
-    );
-    const form = el('form', 'sx-key-form');
-    const input = el('input');
-    input.type = 'password';
-    input.placeholder = 'or paste a key (sk-or-…)';
-    input.autocomplete = 'off';
-    form.append(
-      input,
-      button('Save', () => form.requestSubmit()),
-    );
-    form.addEventListener('submit', ev => {
-      ev.preventDefault();
-      if (!input.value.trim()) return;
-      a.saveKey(input.value.trim());
-      d.close();
-    });
-    key.append(form);
-  }
-  body.append(key);
+  const models = el('section');
+  models.append(el('h3', '', 'Model'));
   if (s.models.length > 0) {
-    const models = el('section');
-    models.append(el('h3', '', 'Model'));
     const select = el('select');
     for (const m of s.models) {
       const o = el('option', '', m.name + (m.images ? ' · reads images' : ''));
@@ -110,16 +64,18 @@ export function showSettings(s: SettingsState, a: SettingsActions): void {
       select.append(o);
     }
     select.addEventListener('change', () => a.chooseModel(select.value));
-    models.append(
-      select,
-      el(
-        'p',
-        'sx-note',
-        'Free models allow about 20 messages a minute and 50 a day (1,000 after buying 10 credits on OpenRouter). Your messages go to OpenRouter and the model’s provider.',
-      ),
-    );
-    body.append(models);
+    models.append(select);
+  } else {
+    models.append(el('p', '', 'The chat server is not reachable now.'));
   }
+  models.append(
+    el(
+      'p',
+      'sx-note',
+      'Free: the models run on the suraes server through 9router, with a daily limit of messages for each visitor. Your messages go to the suraes server and the model’s provider; conversations are kept in this browser only.',
+    ),
+  );
+  body.append(models);
   d.showModal();
 }
 
