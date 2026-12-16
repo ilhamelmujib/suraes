@@ -59,6 +59,9 @@ unsafe fun srWriteText(fd: Int, text: String, out: *Int) -> Bool
 @extern("sr_net_text")
 unsafe fun srText(bytes: [UInt8], from: Int, to: Int, out: *Int) -> Bool
 
+@extern("sr_net_timeout")
+unsafe fun srTimeout(fd: Int, secs: Double)
+
 @extern("sr_net_shutdown")
 unsafe fun srShutdown(fd: Int)
 
@@ -173,6 +176,19 @@ public class Conn: Drop {
             cFree(p.cast[UInt8]())
         }
         ok(())
+    }
+
+    /// Limits how long each later [Conn.read] and [Conn.write] may wait: past it, they
+    /// return `err(…)` with a message ending in `timed out`. A client sets this so that
+    /// a server that stops answering cannot block it forever.
+    ///
+    /// @param seconds the most seconds each read or write waits; 0 (the start) waits
+    ///   without limit.
+    public fun setTimeout(seconds: Double) {
+        let fd = self.fd.load()
+        if fd >= 0 {
+            unsafe { srTimeout(fd, seconds) }
+        }
     }
 
     /// Ends the connection in both directions without closing the socket: a task
