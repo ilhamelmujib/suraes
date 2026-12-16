@@ -59,6 +59,15 @@ unsafe fun srWriteText(fd: Int, text: String, out: *Int) -> Bool
 @extern("sr_net_read_into")
 unsafe fun srReadInto(fd: Int, into: [UInt8], max: Int) -> Int
 
+@extern("sr_net_send_some")
+unsafe fun srSendSome(fd: Int, bytes: [UInt8], from: Int, to: Int) -> Int
+
+@extern("sr_net_read_some_into")
+unsafe fun srReadSomeInto(fd: Int, into: [UInt8], max: Int) -> Int
+
+@extern("sr_net_wait")
+unsafe fun srWait(fd: Int, events: Int, ms: Int) -> Int
+
 @extern("sr_net_text")
 unsafe fun srText(bytes: [UInt8], from: Int, to: Int) -> Int
 
@@ -191,6 +200,69 @@ public class Conn: Drop {
             }
         }
         ok(())
+    }
+
+    /// Sends as much of `bytes[from..<to]` as the connection takes now, without
+    /// waiting: with [Conn.tryReadInto] and [Conn.wait], a program can send and
+    /// receive at once on one thread (a client that sends many requests before it
+    /// reads the answers, which would otherwise wait for each other).
+    ///
+    /// @return how many bytes were sent: 0 when the connection takes none now.
+    public fun trySend(bytes: [UInt8], from: Int = 0, to: Int = -1) -> Result[Int, Error] {
+        let end = if to < 0 { bytes.count } else { to }
+        unsafe {
+            // minus the error message when the write failed
+            let n = srSendSome(self.fd.load(), bytes, from, end)
+            if n < 0 {
+                let msg = mem.transmute[String](-n)
+                return err(Error.msg(msg))
+            }
+            ok(n)
+        }
+    }
+
+    /// Adds the bytes that have arrived to the end of `buf`, without waiting.
+    ///
+    /// @return how many bytes were added; `nil` when none are waiting; 0 when the other
+    ///   side has closed the connection.
+    public fun tryReadInto(inout buf: [UInt8], max: Int = 65536) -> Result[Int?, Error] {
+        let fd = self.fd.load()
+        if fd < 0 {
+            return ok(some(0))
+        }
+        // the list must be this variable's own before the runtime adds to it in place
+        buf.append(0)
+        let _ = buf.removeLast()
+        unsafe {
+            let n = srReadSomeInto(fd, buf, max)
+            if n == -1 {
+                return ok(nil)
+            }
+            if n < 0 {
+                let msg = mem.transmute[String](-n)
+                return err(Error.msg(msg))
+            }
+            ok(some(n))
+        }
+    }
+
+    /// Waits until the connection can be read (bytes arrived, or the other side
+    /// closed it) when `read`, or written when `write`, for at most `seconds`
+    /// (negative: without limit).
+    ///
+    /// @return whether it can be read and whether it can be written now; both false
+    ///   when the time ran out.
+    public fun wait(read: Bool = true, write: Bool = false, seconds: Double = -1.0) -> Result[(Bool, Bool), Error] {
+        let events = (if read { 1 } else { 0 }) | (if write { 2 } else { 0 })
+        let ms = if seconds < 0.0 { -1 } else { Int(seconds * 1000.0) }
+        unsafe {
+            let r = srWait(self.fd.load(), events, ms)
+            if r < 0 {
+                let msg = mem.transmute[String](-r)
+                return err(Error.msg(msg))
+            }
+            ok(((r & 1) != 0, (r & 2) != 0))
+        }
     }
 
     /// Sends the UTF-8 bytes of `text`.
