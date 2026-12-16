@@ -169,7 +169,8 @@ public class Conn: Drop {
             // minus the error message when the read failed
             let n = srReadInto(fd, buf, max)
             if n < 0 {
-                return err(Error.msg(mem.transmute[String](-n)))
+                let msg = mem.transmute[String](-n)
+                return err(Error.msg(msg))
             }
             ok(n)
         }
@@ -185,7 +186,8 @@ public class Conn: Drop {
             // the error message, or 0
             let m = srWrite(self.fd.load(), bytes, from, end)
             if m != 0 {
-                return err(Error.msg(mem.transmute[String](m)))
+                let msg = mem.transmute[String](m)
+                return err(Error.msg(msg))
             }
         }
         ok(())
