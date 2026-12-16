@@ -8,6 +8,17 @@
 import { createInterface } from 'node:readline';
 
 const out = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
+const models = (current) => [
+  { id: 'edit_approval_policy', currentValue: 'ask', options: [{ name: 'Default', value: 'ask' }] },
+  {
+    id: 'model',
+    currentValue: current,
+    options: [
+      { name: 'hermes-combo', value: 'custom:9router:hermes-combo' },
+      { name: 'OpenRouter · z-ai/glm-5.3', value: 'openrouter:z-ai/glm-5.3' },
+    ],
+  },
+];
 const update = (u) => out({ method: 'session/update', params: { sessionId: 's1', update: u } });
 let prompt;
 let sessions = 0;
@@ -22,9 +33,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       return;
     }
     update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'replayed' } });
-    out({ id: m.id, result: {} });
+    out({ id: m.id, result: { configOptions: models('openrouter:z-ai/glm-5.3') } });
   }
-  else if (m.method === 'session/new') out({ id: m.id, result: { sessionId: 's' + ++sessions, cwd: m.params.cwd } });
+  else if (m.method === 'session/new') out({ id: m.id, result: { sessionId: 's' + ++sessions, cwd: m.params.cwd, configOptions: models('custom:9router:hermes-combo') } });
   else if (m.method === 'session/cancel') {
     if (prompt !== undefined) out({ id: prompt, result: { stopReason: 'cancelled' } });
     prompt = undefined;
@@ -33,6 +44,12 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     const text = m.params.prompt.find((p) => p.type === 'text')?.text;
     const image = m.params.prompt.find((p) => p.type === 'image');
     if (text === 'wait') return; // answered by session/cancel
+    if (text === 'switch') {
+      update({ sessionUpdate: 'config_option_update', configOptions: models('openrouter:z-ai/glm-5.3') });
+      out({ id: prompt, result: { stopReason: 'end_turn' } });
+      prompt = undefined;
+      return;
+    }
     if (text === 'look') {
       update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `saw ${image ? image.mimeType : 'nothing'}` } });
       out({ id: prompt, result: { stopReason: 'end_turn' } });
@@ -40,7 +57,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       return;
     }
     update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'hm' } });
-    update({ sessionUpdate: 'tool_call', toolCallId: 'c1', kind: 'read', title: 'read_file: a.txt', locations: [{ path: 'a.txt' }] });
+    update({ sessionUpdate: 'tool_call', toolCallId: 'c1', kind: 'read', title: 'read_file: a.txt', locations: [{ path: `${process.cwd()}/src/a.txt`, line: 3 }] });
     update({ sessionUpdate: 'tool_call_update', toolCallId: 'c1', status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'one' } }] });
     update({ sessionUpdate: 'usage_update', used: 1234, size: 65536 });
     out({

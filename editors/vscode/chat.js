@@ -12,6 +12,7 @@ const path = require('path');
 const fs = require('fs');
 const { ChatProcess } = require('./chatProcess');
 const { HermesProcess } = require('./hermesProcess');
+const { hermesRouter, routedSince, tally } = require('./routerModels');
 const { SessionStore, newSession, titleOf, compact, transcript } = require('./sessions');
 const { modelsIn, speechModelsIn, describe } = require('./models');
 const { spawn } = require('child_process');
@@ -35,6 +36,10 @@ function expand(p) {
 
 /** The "model" that is Hermes Agent rather than a GGUF file. */
 const HERMES = 'hermes';
+/** How often 9router's log is read while Hermes answers, and how long after the answer
+ *  for the last time (9router writes a request down when it has sent all of it). */
+const ROUTED_EVERY_MS = 2000;
+const ROUTED_AFTER_MS = 600;
 
 /** The sandboxed Hermes launcher (see "suraes.chat.hermesPath"). */
 function hermesPath() {
@@ -235,7 +240,7 @@ class ChatViewProvider {
    *  the answer ends. */
   record(e) {
     const t = this.turn;
-    if (!t || ['loading', 'ready', 'reset'].includes(e.type)) return;
+    if (!t || ['loading', 'ready', 'reset', 'model'].includes(e.type)) return;
     t.events.push(e);
     if (e.type === 'done' || e.type === 'error') {
       t.events = compact(t.events);
@@ -403,15 +408,44 @@ class ChatViewProvider {
       return;
     }
     const proc = new HermesProcess(hermesPath(), folder.uri.fsPath);
+    this.router = hermesRouter();
     this.agent = true;
     this.edits = new Map();
     this.proc = proc;
     const name = 'Hermes';
     this.setStatus({ state: 'loading', model: name, hermes: true });
+    const deliver = (e) => {
+      this.record(e);
+      this.post({ type: 'event', event: e });
+    };
     proc.on('event', (e) => {
       if (this.proc !== proc) return;
+      if ((e.type === 'done' || e.type === 'error') && this.routing) {
+        // the models of the answer go with it: 9router's log is read once more first
+        const watch = this.unwatchRouter();
+        setTimeout(() => {
+          this.readRouter(watch, true).then((routed) => {
+            if (routed) deliver(routed);
+            deliver(e);
+          });
+        }, ROUTED_AFTER_MS);
+        return;
+      }
+      if (e.type === 'model') {
+        if (this.status.state === 'ready' && this.status.hermes) this.setStatus({ ...this.status, hermesModel: e.name, hermesModelId: e.id });
+        return;
+      }
       if (e.type === 'ready') {
-        this.setStatus({ state: 'ready', model: name, device: e.device, agent: true, hermes: true, images: proc.images });
+        this.setStatus({
+          state: 'ready',
+          model: name,
+          device: e.device,
+          agent: true,
+          hermes: true,
+          images: proc.images,
+          hermesModel: e.model,
+          hermesModelId: e.modelId,
+        });
         // the conversation of the history goes on in Hermes's own session, if Hermes still has it
         const id = this.session.hermesSession;
         if (id && this.carryOver) {
@@ -425,8 +459,7 @@ class ChatViewProvider {
       } else if (e.type === 'error' && !proc.ready) {
         this.setStatus({ state: 'error', model: name, message: e.message, hermes: true });
       }
-      this.record(e);
-      this.post({ type: 'event', event: e });
+      deliver(e);
     });
     proc.on('exit', ({ code, signal, stderr }) => {
       if (this.proc !== proc) return;
@@ -438,7 +471,46 @@ class ChatViewProvider {
     proc.start();
   }
 
+  /** Reads 9router's log while Hermes answers, to show which models it answers with. */
+  watchRouter() {
+    this.unwatchRouter();
+    if (!this.router) return;
+    // a little before now: the clocks are the same machine's, but the request may start first
+    const watch = { since: new Date(Date.now() - 500).toISOString(), shown: '', reading: false };
+    watch.timer = setInterval(() => {
+      if (watch.reading) return;
+      watch.reading = true;
+      this.readRouter(watch).then((routed) => {
+        watch.reading = false;
+        if (routed && this.routing === watch) this.post({ type: 'event', event: routed });
+      });
+    }, ROUTED_EVERY_MS);
+    this.routing = watch;
+  }
+
+  /** Stops reading 9router's log; the watch it was. */
+  unwatchRouter() {
+    const watch = this.routing;
+    if (watch) clearInterval(watch.timer);
+    this.routing = undefined;
+    return watch;
+  }
+
+  /** The `routed` event of the requests since the watch began, if they are new to it (or
+   *  `always`, for the one kept with the answer). */
+  async readRouter(watch, always) {
+    if (!watch || !this.router) return undefined;
+    const rows = await routedSince(this.router, watch.since);
+    if (rows.length === 0) return undefined;
+    const models = tally(rows);
+    const key = JSON.stringify(models);
+    if (key === watch.shown && !always) return undefined;
+    watch.shown = key;
+    return { type: 'routed', models, latest: rows[rows.length - 1].model };
+  }
+
   stop() {
+    this.unwatchRouter();
     if (this.mic) {
       this.mic.kill();
       this.mic = undefined;
@@ -560,7 +632,7 @@ class ChatViewProvider {
     const where = range ? (range[0] === range[1] ? ` (line ${range[0]})` : ` (lines ${range[0]}–${range[1]})`) : '';
     const label = path.basename(doc.fileName) + (range ? (range[0] === range[1] ? `:${range[0]}` : `:${range[0]}–${range[1]}`) : '');
     const fence = text.includes('```') ? '````' : '```';
-    return { label, prompt: `\`${rel}\`${where}:\n${fence}${lang}\n${text.replace(/\s+$/, '')}\n${fence}` };
+    return { label, file: rel, line: range ? range[0] : undefined, prompt: `\`${rel}\`${where}:\n${fence}${lang}\n${text.replace(/\s+$/, '')}\n${fence}` };
   }
 
   /** Tells the view which file goes with the next message. */
@@ -568,7 +640,8 @@ class ChatViewProvider {
     const c = this.contextOf();
     // a file or selection that was taken out comes back when another one is current
     if (!this.includeContext && (!c || c.label !== this.removed)) this.includeContext = true;
-    this.post({ type: 'context', label: c && this.includeContext ? c.label : undefined });
+    const on = c && this.includeContext;
+    this.post({ type: 'context', label: on ? c.label : undefined, file: on ? c.file : undefined, line: on ? c.line : undefined });
   }
 
   /** @param {vscode.TextEditor | undefined} editor */
@@ -605,16 +678,18 @@ class ChatViewProvider {
         }
         if (this.proc && this.proc.send(text, images)) {
           this.carryOver = false;
+          if (this.model === HERMES) this.watchRouter();
           const s = this.session;
           if (s.turns.length === 0) {
             s.title = titleOf(m.text);
             s.model = this.model || '';
           }
           if (this.proc.sessionId) s.hermesSession = this.proc.sessionId;
-          this.turn = { text: m.text, context: c ? c.label : undefined, images, events: [] };
+          const where = c ? { context: c.label, contextFile: c.file, contextLine: c.line } : {};
+          this.turn = { text: m.text, ...where, images, events: [] };
           s.turns.push(this.turn);
           this.saveSession();
-          this.post({ type: 'sent', text: m.text, context: c ? c.label : undefined, images });
+          this.post({ type: 'sent', text: m.text, ...where, images });
         }
         break;
       }
@@ -646,7 +721,7 @@ class ChatViewProvider {
         }
         break;
       case 'showDiff':
-        await this.showDiff(m.id);
+        await this.showDiff(m.id, m.path);
         break;
       case 'openFile':
         await this.openFile(m.path, m.line);
@@ -773,7 +848,11 @@ class ChatViewProvider {
   /** The file of the agent's project at `rel`. */
   projectUri(rel) {
     const root = vscode.workspace.workspaceFolders?.[0];
-    return root ? vscode.Uri.joinPath(root.uri, rel) : undefined;
+    if (!root || typeof rel !== 'string' || !rel) return undefined;
+    // a path in full is taken as it is, if it is in the project; never one outside it
+    const inside = path.relative(root.uri.fsPath, path.resolve(root.uri.fsPath, rel));
+    if (inside.startsWith('..') || path.isAbsolute(inside)) return undefined;
+    return vscode.Uri.joinPath(root.uri, inside);
   }
 
   /** The text of a file as the agent's change `id` would make it. */
@@ -794,9 +873,11 @@ class ChatViewProvider {
   }
 
   /** Opens VS Code's diff of the change `id`: the file now, and as it would be. */
-  async showDiff(id) {
-    const e = this.edits?.get(id);
-    const file = e && this.projectUri(e.path);
+  async showDiff(id, rel) {
+    const e = this.edits?.get(Number(id));
+    // a change answered already (or from an earlier window) has no diff: its file is opened
+    if (!e) return rel ? this.openFile(rel) : undefined;
+    const file = this.projectUri(e.path);
     if (!file) return;
     const right = vscode.Uri.from({ scheme: PROPOSED, path: '/' + e.path, query: `id=${id}` });
     const left = fs.existsSync(file.fsPath) ? file : vscode.Uri.from({ scheme: PROPOSED, path: '/empty/' + e.path, query: 'id=-1' });
@@ -821,7 +902,10 @@ class ChatViewProvider {
   /** Opens a file of the project, at a line (1-based) if given. */
   async openFile(rel, line) {
     const file = this.projectUri(rel);
-    if (!file) return;
+    if (!file) {
+      vscode.window.showWarningMessage(`${rel} is not a file of this project.`);
+      return;
+    }
     try {
       const doc = await vscode.workspace.openTextDocument(file);
       const shown = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: true });

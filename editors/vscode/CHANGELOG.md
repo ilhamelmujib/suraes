@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.5.2
+
+- The model Hermes answers with is in the status line: **Hermes · hermes-combo** (the
+  name in Hermes's own list of models; its full id is in the tooltip). It follows a
+  model chosen in Hermes, and the model of a conversation opened from the history.
+- When Hermes goes through 9router (a router on this machine), the chat shows which
+  models really answered: while Hermes works, the status line names the model of the
+  last request (**Hermes → deepseek-v4.1-flash-free**); under the answer, all of them
+  with how many requests each (**via deepseek-v4.1-flash-free ×3, big-pickle**). It is
+  kept in the history. The models are read from 9router's log, read only, and only the
+  requests made with Hermes's key are counted.
+
+## 0.5.1
+
+- File names in the chat open the right file. Hermes names files by their full path;
+  a step now shows the file by its path in the project (`web/src/styles/app.css:40`,
+  not only `app.css`), and clicking it opens that very file at that line. A path
+  outside the project is not a link.
+- The file chip of a message, and the file name of a change, open the file too; their
+  tooltip names it in full. **Open diff** on a change that was already answered (or
+  is from an earlier conversation) opens the file.
+
 ## 0.5.0
 
 - Chat history: each conversation is kept (in the workspace's storage) and comes back

@@ -10,6 +10,8 @@
 
 const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 /** Words for the kinds of ACP tool calls, for the panel's step lines. */
@@ -123,14 +125,29 @@ class HermesProcess extends EventEmitter {
     this.canLoad = Boolean(caps.loadSession);
     await this.newSession();
     this.ready = true;
-    this.emit('event', { type: 'ready', device: 'hermes' });
+    this.emit('event', { type: 'ready', device: 'hermes', model: this.model, modelId: this.modelId });
   }
 
   async newSession() {
     const s = await this.request('session/new', { cwd: this.project, mcpServers: [] });
     this.sessionId = s.sessionId;
+    this.setModel(s && s.configOptions);
     this.used = 0;
     this.size = 0;
+  }
+
+  /** Takes the model Hermes answers with from its settings (`configOptions`, as Zed shows
+   *  them): its name in Hermes's list ("hermes-combo", "OpenRouter · z-ai/glm-5.3"), and
+   *  its id ("custom:9router:hermes-combo"). Says `model` when it changed. */
+  setModel(options) {
+    const o = Array.isArray(options) ? options.find((x) => x && x.id === 'model') : undefined;
+    if (!o || typeof o.currentValue !== 'string' || !o.currentValue) return;
+    const named = (o.options || []).find((x) => x && x.value === o.currentValue);
+    const name = (named && named.name) || o.currentValue.split(':').pop();
+    if (name === this.model && o.currentValue === this.modelId) return;
+    this.model = name;
+    this.modelId = o.currentValue;
+    if (this.ready) this.emit('event', { type: 'model', name, id: o.currentValue });
   }
 
   /** Opens Hermes's session `id` again (a conversation of an earlier window): Hermes
@@ -141,8 +158,9 @@ class HermesProcess extends EventEmitter {
     this.stop();
     this.replaying = true;
     try {
-      await this.request('session/load', { sessionId: id, cwd: this.project, mcpServers: [] });
+      const s = await this.request('session/load', { sessionId: id, cwd: this.project, mcpServers: [] });
       this.sessionId = id;
+      this.setModel(s && s.configOptions);
       this.used = 0;
       return true;
     } catch {
@@ -211,8 +229,7 @@ class HermesProcess extends EventEmitter {
     this.asks.set(id, { rpc: m.id, options });
     const diff = (call.content || []).find((c) => c.type === 'diff');
     if (diff) {
-      const rel = path.isAbsolute(diff.path) ? path.relative(this.project, diff.path) : diff.path;
-      this.emit('event', { type: 'edit', id, path: rel, old: diff.oldText || '', new: diff.newText || '', whole: !diff.oldText });
+      this.emit('event', { type: 'edit', id, path: this.relative(diff.path), old: diff.oldText || '', new: diff.newText || '', whole: !diff.oldText });
     } else {
       this.emit('event', {
         type: 'permission',
@@ -242,7 +259,7 @@ class HermesProcess extends EventEmitter {
           id: u.toolCallId,
           verb: VERBS[u.kind] || 'Tool',
           title: (u.title || '').replace(/^[a-z_]+: /, ''),
-          path: u.kind === 'read' && u.locations && u.locations[0] ? u.locations[0].path : undefined,
+          ...this.where(u),
         });
         break;
       case 'tool_call_update':
@@ -250,6 +267,9 @@ class HermesProcess extends EventEmitter {
         if ((u.status === 'completed' || u.status === 'failed') && !/^(perm-check|edit-approval)/.test(u.toolCallId || '')) {
           this.emit('event', { type: 'result', name: 'hermes', id: u.toolCallId, text: textOf(u.content), failed: u.status === 'failed' });
         }
+        break;
+      case 'config_option_update':
+        this.setModel(u.configOptions);
         break;
       case 'usage_update':
         if (typeof u.used === 'number') {
@@ -259,6 +279,31 @@ class HermesProcess extends EventEmitter {
         }
         break;
     }
+  }
+
+  /** `file` as a path in the project ("src/app.css"), as Hermes may name it in full. */
+  relative(file) {
+    if (file === '~' || file.startsWith('~/')) file = path.join(os.homedir(), file.slice(1));
+    if (!path.isAbsolute(file)) return path.normalize(file);
+    const rel = path.relative(this.project, file);
+    if (!rel.startsWith('..')) return rel;
+    // the folder by its real path (macOS: /var is /private/var)
+    try {
+      return path.relative(fs.realpathSync(this.project), file);
+    } catch {
+      return rel;
+    }
+  }
+
+  /** The file (and line) a tool call is about, when it is one file of the project. */
+  where(u) {
+    // a search names a folder: only reading and editing name one file
+    if (u.kind !== 'read' && u.kind !== 'edit') return {};
+    const loc = Array.isArray(u.locations) && u.locations.length === 1 ? u.locations[0] : undefined;
+    if (!loc || typeof loc.path !== 'string' || !loc.path) return {};
+    const rel = this.relative(loc.path);
+    if (rel.startsWith('..') || path.isAbsolute(rel)) return {};
+    return typeof loc.line === 'number' && loc.line > 0 ? { path: rel, line: loc.line } : { path: rel };
   }
 
   /** Sends a message, with images ({mime, data} in base64) when Hermes takes them; its

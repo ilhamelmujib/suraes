@@ -36,8 +36,9 @@ function until(proc, done) {
 const p = new HermesProcess(fake, project);
 const opened = until(p, (e) => e.type === 'ready');
 p.start();
-await opened;
+const ready = (await opened).at(-1);
 assert.equal(p.sessionId, 's1');
+assert.deepEqual([ready.model, ready.modelId], ['hermes-combo', 'custom:9router:hermes-combo'], 'the model Hermes answers with');
 
 // a turn
 let turn = until(p, (e) => e.type === 'done');
@@ -49,7 +50,8 @@ assert.deepEqual(types, ['thinking', 'tool', 'result', 'usage', 'edit', 'piece',
 const tool = seen[1];
 assert.equal(tool.verb, 'Read');
 assert.equal(tool.title, 'a.txt');
-assert.equal(tool.path, 'a.txt');
+assert.equal(tool.path, 'src/a.txt', 'a path in full is named in the project');
+assert.equal(tool.line, 3);
 assert.equal(seen[2].text, 'one');
 const edit = seen[4];
 assert.deepEqual([seen[3].used, seen[3].size], [1234, 65536]);
@@ -77,12 +79,21 @@ assert.ok(p.send('look', [{ mime: 'image/png', data: 'iVBOR', name: 'a.png' }]))
 seen = await turn;
 assert.equal(seen.find((e) => e.type === 'piece').text, 'saw image/png');
 
+// a model chosen in Hermes is said
+{
+  const switched = until(p, (e) => e.type === 'done');
+  assert.ok(p.send('switch'));
+  const m = (await switched).find((e) => e.type === 'model');
+  assert.deepEqual([m.name, m.id], ['OpenRouter · z-ai/glm-5.3', 'openrouter:z-ai/glm-5.3']);
+}
+
 // an old session opened again: its replay is not drawn; a missing one gives a new session
 const drawn = [];
 const watch = (e) => drawn.push(e);
 p.on('event', watch);
 assert.equal(await p.load('old'), true);
 assert.equal(p.sessionId, 'old');
+assert.equal(p.model, 'OpenRouter · z-ai/glm-5.3', 'an old session has its own model');
 assert.equal(await p.load('gone'), false);
 assert.match(p.sessionId, /^s\d+$/);
 p.off('event', watch);

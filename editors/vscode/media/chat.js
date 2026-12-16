@@ -38,6 +38,10 @@
   let draft = '';
   /** The answer being written. */
   let current = null;
+  /** The status line when nothing is being written, and whether the model is Hermes. */
+  let readyText = '';
+  let hermes = false;
+  let restoring = false;
 
   const FILE_ICON = '<svg viewBox="0 0 16 16"><path d="M4 1.5h5l3 3v10H4z M9 1.5v3h3"/></svg>';
 
@@ -84,6 +88,8 @@
 
   function onStatus(s) {
     state = s.state;
+    hermes = Boolean(s.hermes);
+    if (state !== 'ready') statusText.title = '';
     document.body.dataset.state = state;
     const model = s.model || 'the model';
     const device = s.device && !String(s.device).startsWith('cpu') ? 'GPU' : 'CPU';
@@ -107,7 +113,15 @@
         statusText.textContent = 'Reading the suraes reference (once for this model)…';
         break;
       case 'ready':
-        statusText.textContent = s.hermes ? 'Hermes · sandboxed to this folder' : s.agent ? `Agent · ${model} · ${device}` : `${model} · ${device}`;
+        readyText = s.hermes
+          ? `Hermes · ${s.hermesModel || 'sandboxed to this folder'}`
+          : s.agent
+          ? `Agent · ${model} · ${device}`
+          : `${model} · ${device}`;
+        if (!busy) statusText.textContent = readyText;
+        statusText.title = s.hermes
+          ? `Hermes, sandboxed to this folder${s.hermesModelId ? `. Its model: ${s.hermesModelId}` : ''}`
+          : '';
         emptyText.textContent = s.hermes
           ? 'Ask Hermes for a change in this project. It reads files and runs commands only inside this folder; edits and risky commands wait for your Accept. Its model is the one in ~/.hermes/config.yaml (it may be a cloud model).'
           : s.agent
@@ -181,6 +195,24 @@
     return n;
   }
 
+  /** Makes `node` open the project file `file` (at `line`) when clicked; its tooltip names the file in full. */
+  function fileLink(node, file, line) {
+    if (!file) return node;
+    node.classList.add('link');
+    node.title = `Open ${file}${line ? `:${line}` : ''}`;
+    node.tabIndex = 0;
+    const open = (ev) => {
+      if (ev.target.closest && ev.target.closest('.remove')) return;
+      ev.preventDefault();
+      vscode.postMessage({ type: 'openFile', path: file, line });
+    };
+    node.addEventListener('click', open);
+    node.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') open(ev);
+    });
+    return node;
+  }
+
   function onContext(c) {
     contextBox.textContent = '';
     if (!c.label) {
@@ -190,7 +222,8 @@
     contextBox.hidden = false;
     const chip = el('span', 'chip', FILE_ICON);
     chip.append(document.createTextNode(c.label));
-    chip.title = 'Goes with your message: the selection, or the whole file';
+    if (c.file) fileLink(chip, c.file, c.line);
+    chip.title = `Goes with your message: ${c.file || c.label}${c.file ? ' (click to open)' : ''}`;
     const remove = el('button', 'remove', '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>');
     remove.type = 'button';
     remove.title = 'Leave it out';
@@ -202,11 +235,12 @@
 
   // ---------- messages ----------
 
-  function addUser(text, context, images) {
+  function addUser(text, context, images, file, line) {
     const m = el('div', 'msg user');
     if (context) {
       const chip = el('span', 'chip', FILE_ICON);
       chip.append(document.createTextNode(context));
+      fileLink(chip, file, line);
       m.append(chip);
     }
     const b = el('div', 'bubble');
@@ -363,6 +397,7 @@
   function finish(e, error) {
     const c = current;
     setBusy(false);
+    if (state === 'ready' && readyText) statusText.textContent = readyText;
     if (!c) return;
     if (c.frame) cancelAnimationFrame(c.frame);
     // the last pieces, then no more
@@ -383,7 +418,13 @@
       const parts = [`${e.seconds.toFixed(1)} s`];
       if (e.used) parts.push(`${Math.round(e.used / 1000)}k tokens of context used`);
       if (e.stopped) parts.push('stopped');
-      c.el.append(el('div', 'meta', parts.join(' · ')));
+      const meta = el('div', 'meta', parts.join(' · '));
+      if (c.routed && c.routed.length) {
+        meta.append(document.createTextNode(' · via '));
+        meta.append(el('span', 'via', viaText(c.routed)));
+        meta.title = 'The models 9router sent this answer\'s requests to, and how many requests each';
+      }
+      c.el.append(meta);
     } else if (e) {
       const rate = e.seconds > 0 ? Math.round(e.tokens / e.seconds) : 0;
       const parts = [`${e.tokens} tokens`, `${e.seconds.toFixed(1)} s`];
@@ -394,8 +435,27 @@
     scrollDown(false);
   }
 
+  /** "deepseek-v4.1-flash-free ×2, big-pickle": the models of the requests of an answer. */
+  function viaText(models) {
+    return models.map((m) => (m.count > 1 ? `${m.model} ×${m.count}` : m.model)).join(', ');
+  }
+
+  /** The models 9router has answered Hermes with in this answer: in the status line while
+   *  it is written, under it when it ends. */
+  function onRouted(e) {
+    if (!current || !Array.isArray(e.models)) return;
+    current.routed = e.models;
+    if (busy && !restoring && hermes && e.latest) {
+      statusText.textContent = `Hermes → ${e.latest}`;
+      statusText.title = `9router sent the last request to ${e.latest}`;
+    }
+  }
+
   function onEvent(e) {
     switch (e.type) {
+      case 'routed':
+        onRouted(e);
+        break;
       case 'piece':
         if (current) {
           current.text += e.text;
@@ -487,7 +547,8 @@
     summary.append(el('span', 'step-dot'));
     summary.append(el('span', 'step-verb', verb));
     const target = el('span', 'step-target');
-    target.textContent = what || '';
+    // a step on one file names it by its path in the project, so the name opens that very file
+    target.textContent = e.path && e.title !== undefined ? e.path + (e.line ? `:${e.line}` : '') : what || '';
     summary.append(target);
     summary.append(el('span', 'step-preview'));
     step.append(summary);
@@ -495,14 +556,11 @@
     step.dataset.tool = e.name;
     current.el.append(step);
     current.step = step;
-    if (e.name === 'readFile' || e.path) {
+    if (e.path) fileLink(target, e.path, e.line);
+    else if (['readFile', 'editFile', 'writeFile'].includes(e.name)) {
       try {
-        const p = e.path || JSON.parse(e.args).path;
-        target.classList.add('link');
-        target.addEventListener('click', (ev) => {
-          ev.preventDefault();
-          vscode.postMessage({ type: 'openFile', path: p });
-        });
+        const a = JSON.parse(e.args);
+        if (a.path) fileLink(target, a.path, a.fromLine > 1 ? a.fromLine : undefined);
       } catch {
         // (no link)
       }
@@ -570,11 +628,12 @@
     const head = el('div', 'edit-head');
     const title = el('span', 'edit-path');
     title.textContent = (e.whole && !e.old ? 'New file ' : '') + e.path;
+    fileLink(title, e.path);
     head.append(title);
     const diffButton = el('button', 'link-button');
     diffButton.type = 'button';
     diffButton.textContent = 'Open diff';
-    diffButton.addEventListener('click', () => vscode.postMessage({ type: 'showDiff', id: e.id }));
+    diffButton.addEventListener('click', () => vscode.postMessage({ type: 'showDiff', id: card.dataset.id, path: e.path }));
     head.append(diffButton);
     card.append(head);
     card.append(diffLines(e.old, e.new));
@@ -798,11 +857,12 @@
 
   function restore(turns) {
     if (busy) finish(null);
+    restoring = true;
     messages.textContent = '';
     runs.clear();
     onUsage(0);
     for (const t of turns) {
-      addUser(t.text, t.context, t.images);
+      addUser(t.text, t.context, t.images, t.contextFile, t.contextLine);
       addAnswer();
       let ended = false;
       for (const e of t.events || []) {
@@ -828,6 +888,7 @@
       }
       card.dataset.id = 'earlier-' + card.dataset.id;
     });
+    restoring = false;
     showEmpty();
     scrollDown(true);
   }
@@ -902,7 +963,7 @@
         onContext(m);
         break;
       case 'sent':
-        addUser(m.text, m.context, m.images);
+        addUser(m.text, m.context, m.images, m.contextFile, m.contextLine);
         pending = [];
         drawAttachments();
         addAnswer();

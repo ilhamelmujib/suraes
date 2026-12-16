@@ -505,6 +505,7 @@ details.thinking .think-text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .dot {
@@ -745,9 +746,25 @@ details.step.failed .step-verb {
   white-space: nowrap;
 }
 
-.step-target.link {
+.step-target.link,
+.edit-path.link {
   color: var(--vscode-textLink-foreground);
   cursor: pointer;
+}
+
+.step-target.link:hover,
+.edit-path.link:hover,
+.chip.link:hover {
+  text-decoration: underline;
+}
+
+.chip.link {
+  cursor: pointer;
+}
+
+.link:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
 }
 
 .step-result {
@@ -1151,4 +1168,10 @@ body[data-mic='transcribing'] #composer {
   border-radius: 6px;
   border: 1px solid var(--border);
   object-fit: cover;
+}
+
+.meta .via {
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.95em;
 }
