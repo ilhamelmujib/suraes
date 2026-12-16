@@ -14,7 +14,8 @@ let client;
 
 /** The `suraes` command from the settings. */
 function suraesPath() {
-  const folders = (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+  // a build in the open folder only when the folder is trusted (else it runs the folder's program)
+  const folders = vscode.workspace.isTrusted ? (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath) : [];
   return findSuraes(vscode.workspace.getConfiguration('suraes').get('path') || '', { folders });
 }
 

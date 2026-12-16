@@ -30,7 +30,8 @@ function config() {
 }
 
 function suraesPath() {
-  const folders = (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+  // a build in the open folder only when the folder is trusted (else it runs the folder's program)
+  const folders = vscode.workspace.isTrusted ? (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath) : [];
   return findSuraes(vscode.workspace.getConfiguration('suraes').get('path') || '', { folders });
 }
 
@@ -44,6 +45,12 @@ const HERMES = 'hermes';
  *  for the last time (9router writes a request down when it has sent all of it). */
 const ROUTED_EVERY_MS = 2000;
 const ROUTED_AFTER_MS = 600;
+
+/** Hermes's approval of edits: made at once in a trusted folder, unless set to ask; asked
+ *  in a folder that is not trusted (VS Code's Workspace Trust). */
+function hermesEditPolicy() {
+  return config().get('chat.hermesEdits') === 'ask' || !vscode.workspace.isTrusted ? 'ask' : 'workspace_session';
+}
 
 /** The sandboxed Hermes launcher (see "suraes.chat.hermesPath"). */
 function hermesPath() {
@@ -419,7 +426,7 @@ class ChatViewProvider {
     }
     const proc = new HermesProcess(hermesPath(), folder.uri.fsPath);
     // edits in the project are made at once (the sandbox keeps them in it), unless set to ask
-    proc.editPolicy = config().get('chat.hermesEdits') === 'ask' ? 'ask' : 'workspace_session';
+    proc.editPolicy = hermesEditPolicy();
     this.router = hermesRouter();
     this.agent = true;
     this.edits = new Map();
@@ -457,6 +464,8 @@ class ChatViewProvider {
           images: proc.images,
           hermesModel: e.model,
           hermesModelId: e.modelId,
+          trusted: vscode.workspace.isTrusted,
+          autoEdits: hermesEditPolicy() !== 'ask',
         });
         // the conversation of the history goes on in Hermes's own session, if Hermes still has it
         const id = this.session.hermesSession;
@@ -1152,11 +1161,20 @@ function activateChat(context) {
     }),
     vscode.window.onDidChangeActiveTextEditor((e) => provider.onEditor(e)),
     vscode.window.onDidChangeTextEditorSelection((e) => provider.onEditor(e.textEditor)),
+    // a folder trusted while Hermes runs: its edits are made at once from now on
+    vscode.workspace.onDidGrantWorkspaceTrust(() => {
+      if (provider.proc && provider.proc.applyEditPolicy) {
+        provider.proc.editPolicy = hermesEditPolicy();
+        provider.proc.applyEditPolicy();
+      }
+      if (provider.status && provider.status.hermes) provider.setStatus({ ...provider.status, trusted: true, autoEdits: hermesEditPolicy() !== 'ask' });
+    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       // Hermes's approval of edits changes in its session, without a restart
       if (e.affectsConfiguration('suraes.chat.hermesEdits') && provider.proc && provider.proc.applyEditPolicy) {
-        provider.proc.editPolicy = config().get('chat.hermesEdits') === 'ask' ? 'ask' : 'workspace_session';
+        provider.proc.editPolicy = hermesEditPolicy();
         provider.proc.applyEditPolicy();
+        if (provider.status && provider.status.hermes) provider.setStatus({ ...provider.status, autoEdits: hermesEditPolicy() !== 'ask' });
       }
       const used = ['model', 'languageReference', 'think', 'contextLength', 'systemMessage', 'agent', 'agentContextLength', 'hermesPath'];
       if (used.some((k) => e.affectsConfiguration(`suraes.chat.${k}`)) || e.affectsConfiguration('suraes.path')) {

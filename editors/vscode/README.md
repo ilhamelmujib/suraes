@@ -56,7 +56,8 @@ output.
 
 Hermes creates and edits files in the folder without asking
 (`suraes.chat.hermesEdits`); it still asks for sensitive files (such as `.env`) and
-before commands. The status line names its model, and each answer the models 9router
+before commands. In a folder that is not trusted (VS Code's Workspace Trust) it asks
+before each change, and the folder's settings cannot change which programs run. The status line names its model, and each answer the models 9router
 sent it to.
 
 ## Requirements

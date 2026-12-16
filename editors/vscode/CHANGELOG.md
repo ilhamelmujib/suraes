@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.1
+
+- Workspace Trust: in a folder that is not trusted, Hermes asks before each change to a
+  file (in a trusted one it makes them at once, as `suraes.chat.hermesEdits` says);
+  trusting the folder while Hermes runs takes effect at once. The empty chat says which.
+- In a folder that is not trusted, a `build/suraes` in it is not run (it would be the
+  folder's own program), and `suraes.path`, `suraes.chat.hermesPath`,
+  `suraes.chat.hermesEdits`, and the model settings come from your user settings only,
+  not from the folder's.
+
 ## 0.6.0
 
 - **Set up Hermes**, on a Mac, from nothing: in the empty chat, in the model list, or

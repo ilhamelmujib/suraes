@@ -2,7 +2,7 @@
   "name": "suraes",
   "displayName": "suraes",
   "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server, and a chat with a local model.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "publisher": "suraes",
   "icon": "icon.png",
   "license": "Apache-2.0",
@@ -26,6 +26,20 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In a folder that is not trusted, Hermes asks before each change to a file, a suraes build in the folder is not run, and the paths of programs and models come from your user settings only.",
+      "restrictedConfigurations": [
+        "suraes.path",
+        "suraes.chat.hermesPath",
+        "suraes.chat.hermesEdits",
+        "suraes.chat.model",
+        "suraes.chat.modelFolders",
+        "suraes.speech.model"
+      ]
+    }
+  },
   "contributes": {
     "languages": [
       {

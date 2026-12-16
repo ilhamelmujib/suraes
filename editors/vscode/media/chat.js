@@ -129,7 +129,12 @@
           ? `Hermes, sandboxed to this folder${s.hermesModelId ? `. Its model: ${s.hermesModelId}` : ''}`
           : '';
         emptyText.textContent = s.hermes
-          ? 'Ask Hermes for a change in this project. It reads files and runs commands only inside this folder; edits and risky commands wait for your Accept. Its model is the one in ~/.hermes/config.yaml (it may be a cloud model). To show it an image: the image button, paste one, or drop it here while holding Shift.'
+          ? (s.trusted === false
+              ? 'This folder is not trusted (Workspace Trust): Hermes asks before each change to a file. '
+              : '') +
+            'Ask Hermes for a change in this project. It reads files and runs commands only inside this folder; ' +
+            (s.autoEdits ? 'it makes changes to files at once (sensitive files and commands wait for your Accept).' : 'changes to files and commands wait for your Accept.') +
+            ' Its model is the one in ~/.hermes/config.yaml (it may be a cloud model). To show it an image: the image button, paste one, or drop it here while holding Shift.'
           : s.agent
           ? 'Ask for a change in this project. The agent reads and searches the files, proposes changes (each one waits for your Accept), and runs Gradle to check them.'
           : 'Ask about suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.';
