@@ -196,6 +196,7 @@ name = "sentiment"
 version = "0.1.0"
 edition = "2027"
 license = "MIT"
+suraes = ">=0.3"              # optional: the oldest suraes this works with
 
 [dependencies]
 tokenizers = "1.2"
@@ -206,7 +207,8 @@ venv = ".venv"
 ```
 
 - The lock file `suraes.lock` is generated automatically for reproducible builds.
-- **Implementation status (Phase 3b.5):** dependencies from git (`tok = { git = "URL", tag = "v1" }`, also `branch`/`rev`) or from a directory (`{ path = "../x" }`), with `suraes add`/`update` and `suraes.lock`; packages are cloned into `build/deps/`. Registry versions (`tokenizers = "1.2"`) are not supported yet.
+- **Implementation status (Phase 3b.5):** dependencies from git (`tok = { git = "URL", tag = "v1" }`, also `branch`/`rev`, and `dir = "redis"` for a package in a folder of the repository, so one repository can hold many packages) or from a directory (`{ path = "../x" }`), with `suraes add`/`update` and `suraes.lock`; packages are cloned into `build/deps/`. Registry versions (`tokenizers = "1.2"`) are not supported yet.
+- `suraes = ">=X.Y"` in `[package]`: the oldest suraes the project or package works with (`>=X`, `>=X.Y`, `>=X.Y.Z`). An older suraes refuses to build it, and refuses to add a dependency that needs a newer one, with a message naming both versions. A pre-release (`0.3.0-dev`) counts as its release.
 - Official package registry: **(planned after 0.1)** (for example, `pkg.suraes.dev`). Until then, packages come from git or a local folder (`suraes add`).
 
 ## 6.6 C interop

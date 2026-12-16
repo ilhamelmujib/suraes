@@ -81,6 +81,12 @@ section).
 
 ### Added
 
+- **Many packages in one repository.** A git dependency can name a folder of the
+  repository: `redis = { git = "…", tag = "redis-v0.1.0", dir = "redis" }`, or
+  `suraes add redis --git URL --tag redis-v0.1.0 --dir redis`.
+- **`suraes = ">=0.3"`** in `[package]` says which suraes a project or package needs. An
+  older suraes refuses to build it, or to add such a dependency, and names both versions.
+
 - **`suraes transcribe --mic --live`** writes the text while it is spoken: about once a
   second a JSON line `{"live": "all the text so far", "final": false}`, and after Enter
   the last one, read from all of the recording, with `"final": true`. The language
