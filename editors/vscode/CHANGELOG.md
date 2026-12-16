@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.3
+
+- A conversation opened from the history now looks exactly as it did while it was
+  written: both are drawn from one model of the answer (`editors/chat-core`), so the
+  text of an answer that was cut off no longer moves below its change card.
+- "(no answer)" shows only under an answer with no text and no question (it showed
+  under some answers that had text).
+- A question still open when its answer ends (Hermes withdraws it) says "Not answered."
+  at once, instead of keeping buttons that no longer do anything.
+
 ## 0.6.2
 
 - The panel works as before; inside, the messages between the extension and the page

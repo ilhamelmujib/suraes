@@ -19,60 +19,13 @@ const crypto = require('crypto');
 /** The most sessions kept; the oldest go first. */
 const MAX_SESSIONS = 200;
 
-/** A session's id: letters, digits and `-` only, so that it is a safe file name.
- *  @param {unknown} id @returns {id is string} */
-function validId(id) {
-  return typeof id === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(id);
-}
+// the session's rules (ids, titles, compacting, the transcript) are chat-core's; files are here
+const { validId, titleOf, compact, transcript } = require('../chat-core/src/index.ts');
 
-/** @param {string} [model] @returns {Session} */
+/** A new, empty session. @param {string} [model] @returns {Session} */
 function newSession(model) {
   const now = new Date().toISOString();
   return { id: crypto.randomUUID(), title: '', created: now, updated: now, model: model || '', turns: [] };
-}
-
-/** The title of a session: its first message, on one line, at most 60 characters.
- *  @param {unknown} text @returns {string} */
-function titleOf(text) {
-  const line = String(text || '').replace(/\s+/g, ' ').trim();
-  return line.length > 60 ? line.slice(0, 59) + '…' : line || 'Images';
-}
-
-/** Consecutive `piece` and `thinking` events as one each: a saved answer stays small.
- *  @param {readonly TurnEvent[]} events @returns {TurnEvent[]} */
-function compact(events) {
-  /** @type {TurnEvent[]} */
-  const out = [];
-  for (const e of events) {
-    const last = out[out.length - 1];
-    if (last && (e.type === 'piece' || e.type === 'thinking') && last.type === e.type) {
-      out[out.length - 1] = { ...last, text: last.text + e.text };
-    } else {
-      out.push({ ...e });
-    }
-  }
-  return out;
-}
-
-/** The conversation so far as text, for a model that starts again without it: the
- *  last turns that fit in `max` characters.
- *  @param {Session} session @param {number} max @returns {string} */
-function transcript(session, max) {
-  const parts = [];
-  let size = 0;
-  for (let i = session.turns.length - 1; i >= 0; i--) {
-    const t = session.turns[i];
-    const answer = (t.events || [])
-      .filter((e) => e.type === 'piece')
-      .map((e) => e.text)
-      .join('')
-      .trim();
-    const part = `User: ${t.text || '(images)'}\nAssistant: ${answer || '(no answer)'}`;
-    if (size + part.length > max) break;
-    parts.unshift(part);
-    size += part.length + 2;
-  }
-  return parts.join('\n\n');
 }
 
 class SessionStore {

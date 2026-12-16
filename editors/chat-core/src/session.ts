@@ -32,3 +32,54 @@ export interface SessionSummary {
   readonly updated: string;
   readonly turns: number;
 }
+
+/** A session's id: letters, digits and `-` only, so that it is a safe file name. */
+export function validId(id: unknown): id is string {
+  return typeof id === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(id);
+}
+
+/** The title of a session: its first message, on one line, at most 60 characters. */
+export function titleOf(text: unknown): string {
+  const line = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return line.length > 60 ? line.slice(0, 59) + '…' : line || 'Images';
+}
+
+/** Consecutive `piece` and `thinking` events as one each: a saved answer stays small. */
+export function compact(events: readonly TurnEvent[]): TurnEvent[] {
+  const out: TurnEvent[] = [];
+  for (const e of events) {
+    const last = out[out.length - 1];
+    if (
+      last &&
+      (e.type === 'piece' || e.type === 'thinking') &&
+      last.type === e.type
+    ) {
+      out[out.length - 1] = {...e, text: last.text + e.text};
+    } else {
+      out.push({...e});
+    }
+  }
+  return out;
+}
+
+/** The conversation so far as text, for a model that starts again without it: the
+ *  last turns that fit in `max` characters. */
+export function transcript(session: Session, max: number): string {
+  const parts: string[] = [];
+  let size = 0;
+  for (let i = session.turns.length - 1; i >= 0; i--) {
+    const t = session.turns[i];
+    if (!t) continue;
+    const answer = (t.events || [])
+      .map(e => (e.type === 'piece' ? e.text : ''))
+      .join('')
+      .trim();
+    const part = `User: ${t.text || '(images)'}\nAssistant: ${answer || '(no answer)'}`;
+    if (size + part.length > max) break;
+    parts.unshift(part);
+    size += part.length + 2;
+  }
+  return parts.join('\n\n');
+}

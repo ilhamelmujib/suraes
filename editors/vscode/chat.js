@@ -325,7 +325,9 @@ class ChatViewProvider {
   resolveWebviewView(view) {
     this.view = view;
     const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
-    view.webview.options = { enableScripts: true, localResourceRoots: [media] };
+    // dist/chat-core.js: chat-core bundled for the page
+    const dist = vscode.Uri.joinPath(this.context.extensionUri, 'dist');
+    view.webview.options = { enableScripts: true, localResourceRoots: [media, dist] };
     view.webview.html = this.html(view.webview, media);
     // the page's messages are data from a less trusted side: only known ones are read
     view.webview.onDidReceiveMessage((m) => {
@@ -382,6 +384,7 @@ class ChatViewProvider {
     </div>
   </div>
 </form>
+<script nonce="${n}" src="${webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'chat-core.js'))}"></script>
 <script nonce="${n}" src="${uri('markdown.js')}"></script>
 <script nonce="${n}" src="${uri('chat.js')}"></script>
 </body>

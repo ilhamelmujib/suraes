@@ -9,9 +9,12 @@
   /** @typedef {import('../../chat-core/src/index.ts').Status} Status */
   /** @typedef {import('../../chat-core/src/index.ts').Turn} Turn */
   /** @typedef {import('../../chat-core/src/index.ts').Image} Image */
+  /** @typedef {import('../../chat-core/src/index.ts').Answer} Answer */
 
   const vscode = acquireVsCodeApi();
   const md = window.SuraesMarkdown;
+  /** chat-core (bundled as dist/chat-core.js): the answer's model, shared with the extension. */
+  const core = window.SuraesChatCore;
   /**
    * The page's element `id`, of the kind `type`; a page without it is a bug.
    * @template {HTMLElement} T
@@ -53,8 +56,6 @@
   let inputs = [];
   let at = 0;
   let draft = '';
-  /** The answer being written. */
-  let current = null;
   /** The status line when nothing is being written, and whether the model is Hermes. */
   let readyText = '';
   let hermes = false;
@@ -164,7 +165,7 @@
         if (messages.childElementCount > 0) {
           notice(s.message || 'The model stopped.', true).append(button('Try again', () => vscode.postMessage({ type: 'retry' })));
         }
-        if (busy) finish(null);
+        if (busy) finish();
         break;
       default:
         statusText.textContent = 'Starting…';
@@ -290,52 +291,121 @@
     messages.append(m);
   }
 
-  function addAnswer() {
-    const m = el('div', 'msg assistant writing');
-    const waiting = el('div', 'waiting');
-    m.append(waiting);
+  /**
+   * An answer on the page: its element, its model (chat-core's `Answer`, changed only by
+   * `core.update`), and the element of each part of the model. The live answer and the
+   * answers of a restored conversation are drawn by the same functions from the model.
+   * @typedef {{el: HTMLElement, model: Answer, nodes: HTMLElement[], waiting: HTMLElement | null,
+   *   details: HTMLDetailsElement | null, started: number, thoughtFor: number, frame: number,
+   *   dirty: Set<number>, restored: boolean}} Drawn
+   */
+
+  /** The answers drawn since the conversation was last cleared (their questions can
+   *  still be answered). */
+  /** @type {Drawn[]} */
+  let drawn = [];
+  /** The answer being written. @type {Drawn | null} */
+  let current = null;
+
+  /** @param {boolean} restored @returns {Drawn} */
+  function newAnswerEl(restored) {
+    const m = el('div', restored ? 'msg assistant' : 'msg assistant writing');
     messages.append(m);
-    current = { el: m, waiting, text: '', thinking: '', details: null, md: null, codes: [], started: performance.now(), thoughtFor: 0, frame: 0 };
+    /** @type {Drawn} */
+    const d = { el: m, model: core.EMPTY_ANSWER, nodes: [], waiting: null, details: null, started: performance.now(), thoughtFor: 0, frame: 0, dirty: new Set(), restored };
+    drawn.push(d);
+    return d;
+  }
+
+  function addAnswer() {
+    current = newAnswerEl(false);
+    syncWaiting(current);
     showEmpty();
     scrollDown(true);
   }
 
-  function renderCurrent() {
-    const c = current;
-    if (!c) return;
-    c.frame = 0;
-    const stick = nearBottom();
-    if (c.thinking) {
-      if (!c.details) {
-        c.details = el('details', 'thinking');
-        c.details.append(el('summary', '', 'Thinking…'));
-        c.details.append(el('div', 'think-text'));
-        c.el.insertBefore(c.details, c.el.firstChild);
-      }
-      c.details.querySelector('.think-text').textContent = c.thinking.trim();
-    }
-    if (c.text) {
-      if (c.waiting) {
-        c.waiting.remove();
-        c.waiting = null;
-      }
-      if (!c.md) {
-        c.md = el('div', 'md');
-        c.el.append(c.md);
-        if (c.details && !c.thoughtFor) {
-          c.thoughtFor = (performance.now() - c.started) / 1000;
-          c.details.querySelector('summary').textContent = `Thought for ${Math.max(1, Math.round(c.thoughtFor))} s`;
-        }
-      }
-      c.codes = [];
-      c.md.innerHTML = md.render(c.text, c.codes);
-      addCodeButtons(c.md, c.codes);
-    }
-    if (stick) scrollDown(true);
+  /** Folds event `e` into answer `d` and draws what changed.
+   *  @param {Drawn} d @param {import('../../chat-core/src/index.ts').TurnEvent} e */
+  function apply(d, e) {
+    const before = d.model;
+    d.model = core.update(before, e);
+    if (d.model !== before) sync(d, before);
   }
 
-  function schedule() {
-    if (current && !current.frame) current.frame = requestAnimationFrame(renderCurrent);
+  /** Draws the parts of `d.model` that are new or changed since `before`.
+   *  @param {Drawn} d @param {Answer} before */
+  function sync(d, before) {
+    const a = d.model;
+    if (a.thinking !== before.thinking) drawThinking(d);
+    a.parts.forEach((p, i) => {
+      if (i >= d.nodes.length) {
+        const node = partEl(p, d);
+        d.nodes.push(node);
+        d.el.append(node);
+        if (p.kind === 'text') d.dirty.add(i);
+      } else if (p !== before.parts[i]) {
+        if (p.kind === 'text') d.dirty.add(i);
+        else redrawPart(d.nodes[i], p);
+      }
+    });
+    if (d.dirty.size > 0) {
+      if (d.restored) renderText(d);
+      else if (!d.frame) d.frame = requestAnimationFrame(() => renderText(d));
+    }
+    syncWaiting(d);
+    // a question is scrolled to; the rest only when the page is at its end
+    const added = a.parts.slice(before.parts.length);
+    if (!d.restored) scrollDown(added.some((p) => p.kind === 'edit' || p.kind === 'permission'));
+  }
+
+  /** The dots that say an answer is coming: before anything, and after a step's result. */
+  /** @param {Drawn} d */
+  function syncWaiting(d) {
+    const parts = d.model.parts;
+    const last = parts[parts.length - 1];
+    const want = !d.restored && !d.model.end && (!last || (last.kind === 'step' && Boolean(last.result)));
+    if (want && !d.waiting) {
+      d.waiting = el('div', 'waiting');
+      d.el.append(d.waiting);
+    } else if (!want && d.waiting) {
+      d.waiting.remove();
+      d.waiting = null;
+    } else if (want && d.waiting && d.waiting !== d.el.lastChild) {
+      d.el.append(d.waiting);
+    }
+  }
+
+  /** @param {Drawn} d */
+  function drawThinking(d) {
+    if (!d.details) {
+      d.details = /** @type {HTMLDetailsElement} */ (el('details', 'thinking'));
+      d.details.append(el('summary', '', d.restored ? 'Thoughts' : 'Thinking…'));
+      d.details.append(el('div', 'think-text'));
+      d.el.insertBefore(d.details, d.el.firstChild);
+    }
+    d.details.querySelector('.think-text').textContent = d.model.thinking.trim();
+  }
+
+  /** Renders the text parts that changed (Markdown, then the code blocks' buttons). */
+  /** @param {Drawn} d */
+  function renderText(d) {
+    d.frame = 0;
+    const stick = nearBottom();
+    for (const i of d.dirty) {
+      const p = d.model.parts[i];
+      const node = d.nodes[i];
+      if (!p || p.kind !== 'text' || !node) continue;
+      const codes = [];
+      node.innerHTML = md.render(p.text, codes);
+      addCodeButtons(node, codes);
+    }
+    d.dirty.clear();
+    // how long the model thought: until its first text
+    if (d.details && !d.thoughtFor && !d.restored && core.hasText(d.model)) {
+      d.thoughtFor = (performance.now() - d.started) / 1000;
+      d.details.querySelector('summary').textContent = `Thought for ${Math.max(1, Math.round(d.thoughtFor))} s`;
+    }
+    if (stick && !d.restored) scrollDown(true);
   }
 
   /** Programs run from code blocks, by id (`answer:block`): their output stays when
@@ -423,62 +493,101 @@
     return ids[lang] || lang || 'plaintext';
   }
 
-  /** Ends the answer being written: `e` is its `done` event (nil after an error). */
-  function finish(e, error) {
-    const c = current;
+  /** Ends the answer being written: its last text, then how it ended (from its model). */
+  function finish() {
+    const d = current;
     setBusy(false);
     if (state === 'ready' && readyText) statusText.textContent = readyText;
-    if (!c) return;
-    if (c.frame) cancelAnimationFrame(c.frame);
-    // the last pieces, then no more
-    renderCurrent();
+    if (!d) return;
     current = null;
-    c.el.classList.remove('writing');
-    if (c.waiting) {
-      c.waiting.remove();
-      if (!c.text && !error) c.el.append(el('div', 'meta', e && e.stopped ? 'Stopped before the answer started.' : '(no answer)'));
-    }
-    if (c.details && !c.thoughtFor) c.details.querySelector('summary').textContent = 'Thinking (stopped)';
-    if (error) {
-      const n = el('div', 'notice error');
-      n.textContent = error;
-      c.el.append(n);
-    } else if (e && e.tokens === undefined) {
-      // the agent: the time of the whole request, and how full its context is
-      const parts = [`${e.seconds.toFixed(1)} s`];
-      if (e.used) parts.push(`${Math.round(e.used / 1000)}k tokens of context used`);
-      if (e.stopped) parts.push('stopped');
-      const meta = el('div', 'meta', parts.join(' · '));
-      if (c.routed && c.routed.length) {
-        meta.append(document.createTextNode(' · via '));
-        meta.append(el('span', 'via', viaText(c.routed)));
-        meta.title = 'The models 9router sent this answer\'s requests to, and how many requests each';
-      }
-      c.el.append(meta);
-    } else if (e) {
-      const rate = e.seconds > 0 ? Math.round(e.tokens / e.seconds) : 0;
-      const parts = [`${e.tokens} tokens`, `${e.seconds.toFixed(1)} s`];
-      if (rate) parts.push(`${rate} tokens/s`);
-      if (e.stopped) parts.push('stopped');
-      c.el.append(el('div', 'meta', parts.join(' · ')));
-    }
+    if (d.frame) cancelAnimationFrame(d.frame);
+    renderText(d);
+    drawEnd(d);
     scrollDown(false);
   }
 
-  /** "deepseek-v4.1-flash-free ×2, big-pickle": the models of the requests of an answer. */
-  function viaText(models) {
-    return models.map((m) => (m.count > 1 ? `${m.model} ×${m.count}` : m.model)).join(', ');
+  /** How answer `d` ended, under it: the time and context (or tokens and speed), the
+   *  models 9router used, an error, or that nothing came. */
+  /** @param {Drawn} d */
+  function drawEnd(d) {
+    const a = d.model;
+    const end = a.end;
+    d.el.classList.remove('writing');
+    if (d.waiting) {
+      d.waiting.remove();
+      d.waiting = null;
+    }
+    if (d.details && !d.thoughtFor && !d.restored) d.details.querySelector('summary').textContent = 'Thinking (stopped)';
+    const error = end && end.kind === 'error' ? end.message : end && end.kind === 'interrupted' && end.wrote ? 'Stopped (the window was closed).' : '';
+    // no text and no question at all: say so
+    if (!error && !core.hasText(a) && !a.parts.some((p) => p.kind === 'edit' || p.kind === 'permission')) {
+      d.el.append(el('div', 'meta', end && end.kind === 'done' && end.event.stopped ? 'Stopped before the answer started.' : '(no answer)'));
+    }
+    if (error) {
+      const n = el('div', 'notice error');
+      n.textContent = error;
+      d.el.append(n);
+    } else if (end && end.kind === 'done') {
+      const meta = el('div', 'meta', core.doneText(end.event));
+      if (end.event.tokens === undefined && a.routed.length) {
+        meta.append(document.createTextNode(' · via '));
+        meta.append(el('span', 'via', core.viaText(a.routed)));
+        meta.title = 'The models 9router sent this answer\'s requests to, and how many requests each';
+      }
+      d.el.append(meta);
+    }
   }
 
-  /** The models 9router has answered Hermes with in this answer: in the status line while
-   *  it is written, under it when it ends. */
+  /** The models 9router has answered Hermes with: in the status line while it writes. */
   function onRouted(e) {
-    if (!current || !Array.isArray(e.models)) return;
-    current.routed = e.models;
     if (busy && !restoring && hermes && e.latest) {
       statusText.textContent = `Hermes → ${e.latest}`;
       statusText.title = `9router sent the last request to ${e.latest}`;
     }
+  }
+
+  /** An event of the agent: into the answer being written; the rest to the page.
+   *  @param {AgentEvent} e */
+  function onEvent(e) {
+    switch (e.type) {
+      case 'error':
+        if (current) {
+          apply(current, e);
+          finish();
+        } else if (state === 'ready') notice(e.message, true);
+        return;
+      case 'done':
+        if (e.used) onUsage(e.used, e.size);
+        if (current) {
+          apply(current, e);
+          finish();
+        }
+        return;
+      case 'usage':
+        onUsage(e.used, e.size);
+        break;
+      case 'routed':
+        onRouted(e);
+        break;
+      case 'piece':
+      case 'thinking':
+      case 'tool':
+      case 'result':
+      case 'edit':
+      case 'permission':
+      case 'reset':
+        break;
+      case 'loading':
+      case 'ready':
+      case 'model':
+        // the extension shows these in the status
+        return;
+      default:
+        passOver(e);
+        return;
+    }
+    if (current) apply(current, e);
+    else if (e.type === 'reset' && e.reason === 'full') notice('The conversation filled the model\'s context: a new one started.');
   }
 
   /** A message or event this page does not draw: a type error when one is left out
@@ -486,188 +595,83 @@
    *  @param {never} _m */
   function passOver(_m) {}
 
-  /** @param {AgentEvent} e */
-  function onEvent(e) {
-    switch (e.type) {
-      case 'routed':
-        onRouted(e);
-        break;
-      case 'piece':
-        if (current) {
-          current.text += e.text;
-          schedule();
-        }
-        break;
-      case 'thinking':
-        if (current) {
-          current.thinking += e.text;
-          schedule();
-        }
-        break;
-      case 'tool':
-        onTool(e);
-        break;
-      case 'result':
-        onResult(e);
-        break;
+  // ---------- the parts of an answer ----------
+
+  /** The element of a part of an answer.
+   *  @param {import('../../chat-core/src/index.ts').AnswerPart} p @param {Drawn} d @returns {HTMLElement} */
+  function partEl(p, d) {
+    switch (p.kind) {
+      case 'text':
+        return el('div', 'md');
+      case 'notice': {
+        const n = el('div', 'notice');
+        n.textContent = p.text;
+        return n;
+      }
+      case 'step':
+        return stepEl(p);
       case 'edit':
-        onEdit(e);
-        break;
+        return editEl(p, d);
       case 'permission':
-        onPermission(e);
-        break;
-      case 'usage':
-        onUsage(e.used, e.size);
-        break;
-      case 'done':
-        if (e.used) onUsage(e.used, e.size);
-        finish(e);
-        break;
-      case 'error':
-        if (busy) finish(null, e.message);
-        else if (state === 'ready') notice(e.message, true);
-        break;
-      case 'reset':
-        if (e.reason === 'full') notice('The conversation filled the model\'s context: a new one started.');
-        break;
-      case 'loading':
-      case 'ready':
-      case 'model':
-        // the extension shows these in the status
-        break;
+        return permissionEl(p, d);
       default:
-        passOver(e);
+        passOver(p);
+        return el('div');
     }
   }
 
-  // ---------- the agent's steps ----------
-
-  /** What a tool call does, in a few words: the tool and its main argument. */
-  function describeCall(name, args) {
-    let a = {};
-    try {
-      a = JSON.parse(args);
-    } catch {
-      // (shown as the tool's name only)
-    }
-    switch (name) {
-      case 'listFiles':
-        return ['List files', [a.folder, a.contains && `“${a.contains}”`].filter(Boolean).join(' ') || 'the project'];
-      case 'readFile':
-        return ['Read', a.path + (a.fromLine > 1 ? `:${a.fromLine}` : '')];
-      case 'search':
-        return ['Search', `“${a.text}”` + (a.folder ? ` in ${a.folder}` : '')];
-      case 'editFile':
-        return ['Edit', a.path];
-      case 'writeFile':
-        return ['Write', a.path];
-      case 'gradle':
-        return ['Gradle', a.tasks];
-      default:
-        return [name, ''];
-    }
+  /** Draws a part again that changed: a step's result, a question's answer, a notice. */
+  /** @param {HTMLElement} node @param {import('../../chat-core/src/index.ts').AnswerPart} p */
+  function redrawPart(node, p) {
+    if (p.kind === 'step') drawResult(node, p);
+    else if (p.kind === 'edit' || p.kind === 'permission') drawAnswered(node, p.answer);
   }
 
-  /** Ends the text written so far: what comes after a step goes below it. */
-  function breakText() {
-    if (!current) return;
-    if (current.frame) cancelAnimationFrame(current.frame);
-    renderCurrent();
-    if (current.waiting) {
-      current.waiting.remove();
-      current.waiting = null;
-    }
-    current.md = null;
-    current.text = '';
-  }
-
-  function onTool(e) {
-    if (!current) return;
-    breakText();
-    const [verb, what] = e.title !== undefined ? [e.verb, e.title] : describeCall(e.name, e.args);
+  /** @param {import('../../chat-core/src/index.ts').StepPart} p */
+  function stepEl(p) {
     const step = el('details', 'step running');
     const summary = el('summary');
     summary.append(el('span', 'step-dot'));
-    summary.append(el('span', 'step-verb', verb));
+    summary.append(el('span', 'step-verb', ''));
     const target = el('span', 'step-target');
-    // a step on one file names it by its path in the project, so the name opens that very file
-    target.textContent = e.path && e.title !== undefined ? e.path + (e.line ? `:${e.line}` : '') : what || '';
+    target.textContent = p.target || '';
     summary.append(target);
     summary.append(el('span', 'step-preview'));
     step.append(summary);
     step.append(el('pre', 'step-result'));
-    step.dataset.tool = e.name;
-    current.el.append(step);
-    current.step = step;
-    if (e.path) fileLink(target, e.path, e.line);
-    else if (['readFile', 'editFile', 'writeFile'].includes(e.name)) {
-      try {
-        const a = JSON.parse(e.args);
-        if (a.path) fileLink(target, a.path, a.fromLine > 1 ? a.fromLine : undefined);
-      } catch {
-        // (no link)
-      }
-    }
-    scrollDown(false);
+    step.dataset.tool = p.tool;
+    step.querySelector('.step-verb').textContent = p.verb;
+    if (p.path) fileLink(target, p.path, p.line);
+    drawResult(step, p);
+    return step;
   }
 
-  function onResult(e) {
-    const step = current && current.step;
-    if (!step) return;
+  /** @param {HTMLElement} step @param {import('../../chat-core/src/index.ts').StepPart} p */
+  function drawResult(step, p) {
+    step.querySelector('.step-verb').textContent = p.verb;
+    if (!p.result) return;
     step.classList.remove('running');
-    const text = e.text || '';
-    step.querySelector('.step-result').textContent = text;
-    // the first line of the result, under the step while it is closed
-    // (a command's result: its output, not Hermes's heading)
-    const output = /\*\*output:\*\* ?(.*)/.exec(text);
-    const lines = (output ? output[1] : text).split('\n').map((l) => l.trim());
-    const first = lines.find((l) => l && !/^```/.test(l) && l !== 'terminal result') || (e.failed ? 'failed' : 'done');
-    step.querySelector('.step-preview').textContent = first.slice(0, 140);
-    const failed = e.failed || /^(BUILD FAILED|cannot |`old` |the path must|the programmer rejected)/.test(text);
-    if (failed) step.classList.add('failed');
-    if (e.name === 'gradle') {
-      const verb = step.querySelector('.step-verb');
-      verb.textContent = text.startsWith('BUILD SUCCESSFUL') ? 'Gradle ✓' : 'Gradle ✗';
-    }
-    current.step = null;
-    // the answer goes on below
-    current.waiting = el('div', 'waiting');
-    current.el.append(current.waiting);
-    scrollDown(false);
+    step.querySelector('.step-result').textContent = p.result.text;
+    step.querySelector('.step-preview').textContent = p.result.preview;
+    if (p.result.failed) step.classList.add('failed');
   }
 
-  /** Lines of a change as a small diff: the old ones, then the new ones. */
-  function diffLines(oldText, newText) {
+  /** Lines of a change as a small diff (chat-core's rows). */
+  function diffEl(oldText, newText) {
     const box = el('div', 'diff');
-    const add = (cls, line) => {
-      const d = el('div', cls);
-      d.textContent = line;
+    for (const r of core.diffRows(oldText, newText)) {
+      const d = el('div', r.kind);
+      d.textContent = r.text;
       box.append(d);
-    };
-    const a = oldText ? oldText.split('\n') : [];
-    const b = newText.split('\n');
-    // lines the same at the start and the end are shown once
-    let s = 0;
-    while (s < a.length && s < b.length && a[s] === b[s]) s++;
-    let ea = a.length;
-    let eb = b.length;
-    while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) {
-      ea--;
-      eb--;
     }
-    const ctx = (lines) => lines.slice(-2).forEach((l) => add('ctx', '  ' + l));
-    ctx(a.slice(0, s));
-    a.slice(s, ea).slice(0, 60).forEach((l) => add('del', '- ' + l));
-    b.slice(s, eb).slice(0, 80).forEach((l) => add('ins', '+ ' + l));
-    if (eb - s > 80 || ea - s > 60) add('ctx', '  …');
-    a.slice(ea, ea + 2).forEach((l) => add('ctx', '  ' + l));
     return box;
   }
 
-  function onEdit(e) {
-    if (!current) return;
+  /** @param {import('../../chat-core/src/index.ts').EditPart} p @param {Drawn} d */
+  function editEl(p, d) {
+    const e = p.event;
     const card = el('div', 'edit-card');
-    card.dataset.id = e.id;
+    card.dataset.id = d.restored ? 'earlier-' + e.id : String(e.id);
     const head = el('div', 'edit-head');
     const title = el('span', 'edit-path');
     title.textContent = (e.whole && !e.old ? 'New file ' : '') + e.path;
@@ -679,7 +683,7 @@
     diffButton.addEventListener('click', () => vscode.postMessage({ type: 'showDiff', id: card.dataset.id, path: e.path }));
     head.append(diffButton);
     card.append(head);
-    card.append(diffLines(e.old, e.new));
+    card.append(diffEl(e.old, e.new));
     card.classList.add('pending');
     card.append(el('div', 'ask', `Make this ${e.whole && !e.old ? 'new file' : 'edit'}?`));
     const actions = el('div', 'edit-actions choices');
@@ -689,8 +693,8 @@
     actions.append(choice(2, 'No', false, () => vscode.postMessage({ type: 'reject', id: e.id, reason: reason.value.trim() })));
     actions.append(reason);
     card.append(actions);
-    current.el.append(card);
-    scrollDown(true);
+    drawAnswered(card, p.answer);
+    return card;
   }
 
   /** An answer of a question card: its number (also its key), and its words. */
@@ -704,23 +708,35 @@
     return b;
   }
 
-  function onEditState(m) {
-    const card = messages.querySelector(`.edit-card[data-id="${m.id}"]`);
-    if (!card) return;
+  /** A question card once answered (or no longer open). */
+  /** @param {HTMLElement} card @param {import('../../chat-core/src/index.ts').AnswerState | 'unanswered' | undefined} answer */
+  function drawAnswered(card, answer) {
+    if (!answer) return;
     card.classList.remove('pending');
-    const words = { accepted: 'Accepted: written to the file.', rejected: 'Rejected.', allowed: 'Allowed.', denied: 'Denied.' };
-    card.classList.add(m.state === 'allowed' ? 'accepted' : m.state === 'denied' ? 'rejected' : m.state);
-    const actions = card.querySelector('.edit-actions');
-    actions.textContent = words[m.state] || m.state;
+    const words = { accepted: 'Accepted: written to the file.', rejected: 'Rejected.', allowed: 'Allowed.', denied: 'Denied.', unanswered: 'Not answered.' };
+    if (answer !== 'unanswered') card.classList.add(answer === 'allowed' ? 'accepted' : answer === 'denied' ? 'rejected' : answer);
+    card.querySelector('.edit-actions').textContent = words[answer] || answer;
+  }
+
+  /** The answer the extension took for question `m.id`: in the answer that asked it.
+   *  @param {{id: import('../../chat-core/src/index.ts').QuestionId, state: import('../../chat-core/src/index.ts').AnswerState}} m */
+  function onEditState(m) {
+    const ask = (p) => (p.kind === 'edit' || p.kind === 'permission') && p.event.id === m.id;
+    for (let i = drawn.length - 1; i >= 0; i--) {
+      if (drawn[i].model.parts.some(ask)) {
+        apply(drawn[i], { type: 'editState', id: m.id, state: m.state });
+        return;
+      }
+    }
   }
 
   /** Hermes asks before something other than an edit (a command it thinks risky): its
    *  question, what it would run, and its options (allow once, for the session, deny). */
-  function onPermission(e) {
-    if (!current) return;
-    breakText();
+  /** @param {import('../../chat-core/src/index.ts').PermissionPart} p @param {Drawn} d */
+  function permissionEl(p, d) {
+    const e = p.event;
     const card = el('div', 'edit-card');
-    card.dataset.id = e.id;
+    card.dataset.id = d.restored ? 'earlier-' + e.id : String(e.id);
     const head = el('div', 'edit-head');
     const title = el('span', 'edit-path');
     title.textContent = e.title;
@@ -740,8 +756,8 @@
       actions.append(choice(i + 1, names[o.id] || o.name, allow, () => vscode.postMessage({ type: 'permit', id: e.id, option: o.id, allow })));
     });
     card.append(actions);
-    current.el.append(card);
-    scrollDown(true);
+    drawAnswered(card, p.answer);
+    return card;
   }
 
   // ---------- the input ----------
@@ -940,39 +956,24 @@
 
   // ---------- a conversation of the history, drawn again ----------
 
+  /** Draws a saved conversation: each answer from chat-core's `replay`, by the same
+   *  functions as a live one. */
   function restore(turns) {
-    if (busy) finish(null);
+    if (busy) finish();
     restoring = true;
     messages.textContent = '';
     runs.clear();
+    drawn = [];
     onUsage(0);
-    for (const t of turns) {
-      addUser(t.text, t.context, t.images, t.contextFile, t.contextLine);
-      addAnswer();
-      let ended = false;
-      for (const e of t.events || []) {
-        if (e.type === 'editState') onEditState(e);
-        else if (e.type === 'error') {
-          finish(null, e.message);
-          ended = true;
-        } else {
-          onEvent(e);
-          if (e.type === 'done') ended = true;
-        }
-      }
-      if (!ended) finish(null, t.events && t.events.length ? 'Stopped (the window was closed).' : undefined);
-      setBusy(false);
+    for (const { turn, answer } of core.replay(turns)) {
+      addUser(turn.text, turn.context, turn.images, turn.contextFile, turn.contextLine);
+      const d = newAnswerEl(true);
+      d.model = answer;
+      sync(d, core.EMPTY_ANSWER);
+      drawEnd(d);
+      if (answer.usage) onUsage(answer.usage.used, answer.usage.size);
     }
-    // (how long the model thought is not kept)
-    messages.querySelectorAll('details.thinking > summary').forEach((sum) => (sum.textContent = 'Thoughts'));
-    // questions of earlier answers: no longer open, and their ids are not the model's now
-    messages.querySelectorAll('.edit-card').forEach((card) => {
-      if (card.classList.contains('pending')) {
-        card.classList.remove('pending');
-        card.querySelector('.edit-actions').textContent = 'Not answered.';
-      }
-      if (card instanceof HTMLElement) card.dataset.id = 'earlier-' + card.dataset.id;
-    });
+    setBusy(false);
     restoring = false;
     showEmpty();
     scrollDown(true);
@@ -1065,7 +1066,7 @@
         onEvent(m.event);
         break;
       case 'cleared':
-        if (busy) finish(null);
+        if (busy) finish();
         messages.textContent = '';
         runs.clear();
         onUsage(0);
