@@ -20,6 +20,22 @@ const { SessionStore, newSession, titleOf, compact, transcript } = require('./se
 const { modelsIn, speechModelsIn, describe } = require('./models');
 const { spawn } = require('child_process');
 const { runProgram } = require('./runner');
+const { assertNever, isViewMessage } = require('../chat-core/src/index.ts');
+
+/** @typedef {import('../chat-core/src/index.ts').AgentEvent} AgentEvent */
+/** @typedef {import('../chat-core/src/index.ts').HostMessage} HostMessage */
+/** @typedef {import('../chat-core/src/index.ts').ViewMessage} ViewMessage */
+/** @typedef {import('../chat-core/src/index.ts').Status} Status */
+/** @typedef {import('../chat-core/src/index.ts').Session} Session */
+/** @typedef {import('../chat-core/src/index.ts').Turn} Turn */
+/** @typedef {import('../chat-core/src/index.ts').QuestionId} QuestionId */
+/** @typedef {import('../chat-core/src/index.ts').AnswerState} AnswerState */
+/** The agent behind the panel: `suraes chat|agent`, or Hermes.
+ *  @typedef {ChatProcess | HermesProcess} Agent */
+/** A change the agent asked for: the file, its old and new text, the whole file or a part.
+ *  @typedef {{path: string, old: string, new: string, whole: boolean}} ProposedEdit */
+/** Reading 9router's log while Hermes answers.
+ *  @typedef {{since: string, shown: string, reading: boolean, timer?: ReturnType<typeof setInterval>}} RouterWatch */
 
 /** Files longer than this go with a message as the lines around the cursor. */
 const MAX_FILE_CHARS = 16000;
@@ -35,6 +51,7 @@ function suraesPath() {
   return findSuraes(vscode.workspace.getConfiguration('suraes').get('path') || '', { folders });
 }
 
+/** @param {string} p */
 function expand(p) {
   return p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p;
 }
@@ -78,7 +95,7 @@ function modelFolders() {
       // no /Volumes
     }
   }
-  return [...new Set(folders.map((f) => path.resolve(f)))].filter((f) => {
+  return [...new Set(folders.map((/** @type {string} */ f) => path.resolve(f)))].filter((f) => {
     try {
       return fs.statSync(f).isDirectory();
     } catch {
@@ -104,6 +121,7 @@ function speechModel() {
 /** The short names of model files, kept while the file stays the same. */
 const described = new Map();
 
+/** @param {string} file @param {number} size */
 function info(file, size) {
   const key = `${file}:${size}`;
   if (!described.has(key)) described.set(key, describe(file));
@@ -119,6 +137,7 @@ function allModels() {
   return models;
 }
 
+/** @param {string} file */
 function nameOf(file) {
   if (file === HERMES) return 'Hermes';
   try {
@@ -134,6 +153,7 @@ function nameOf(file) {
 function whereModelsAre() {
   const blocked = [];
   if (process.platform === 'darwin') {
+    /** @type {string[]} */
     let disks = [];
     try {
       disks = fs.readdirSync('/Volumes');
@@ -171,11 +191,13 @@ const MAX_INPUTS = 100;
 /** The scheme of the documents that show a change the agent proposes. */
 const PROPOSED = 'suraes-proposed';
 
+/** @param {number} n */
 function gigabytes(n) {
   return n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`;
 }
 
-/** How long ago an ISO time was, in a few words. */
+/** How long ago an ISO time was, in a few words.
+ *  @param {string} iso */
 function ago(iso) {
   const s = (Date.now() - Date.parse(iso)) / 1000;
   if (!(s >= 0)) return '';
@@ -199,24 +221,40 @@ class ChatViewProvider {
     this.context = context;
     /** @type {vscode.WebviewView | undefined} */
     this.view = undefined;
-    /** @type {ChatProcess | undefined} */
+    /** @type {Agent | undefined} */
     this.proc = undefined;
     /** The last text editor, which keeps being the target while the panel has focus. */
     /** @type {vscode.TextEditor | undefined} */
     this.editor = vscode.window.activeTextEditor;
-    this.includeContext = true;
+    /** @type {Status} */
     this.status = { state: 'idle' };
-    /** The model file that runs, or ran last. */
+    /** The model file that runs, or ran last. @type {string | undefined} */
     this.model = undefined;
-    /** A message to put in the input once the view is there. */
+    /** A message to put in the input once the view is there. @type {string | undefined} */
     this.pendingPrefill = undefined;
-    /** The microphone's `suraes transcribe --mic` process while it records. */
+    /** The microphone's `suraes transcribe --mic` process while it records.
+     *  @type {import('child_process').ChildProcessWithoutNullStreams | undefined} */
     this.mic = undefined;
+    /** An agent on the open folder (`suraes agent` or Hermes), not a plain chat. */
+    this.agent = false;
+    /** The changes the agent asked for, by id. @type {Map<QuestionId, ProposedEdit>} */
+    this.edits = new Map();
+    /** Where Hermes's requests are logged (9router). @type {import('./routerModels').Router | undefined} */
+    this.router = undefined;
+    /** @type {RouterWatch | undefined} */
+    this.routing = undefined;
+    this.settingUp = false;
+    /** @type {vscode.OutputChannel | undefined} */
+    this.setupLog = undefined;
+    this.includeContext = true;
+    /** The label of the file the programmer took out of the next message. @type {string | undefined} */
+    this.removed = undefined;
     /** Programs started with a code block's Run button, by the webview's id. */
     /** @type {Map<string, {stop: () => void}>} */
     this.runs = new Map();
     /** The conversations kept between windows: in the workspace's storage, else the
      *  extension's (a window with no folder). None when VS Code gives neither. */
+    /** @type {SessionStore | undefined} */
     this.store = undefined;
     try {
       const base = context.storageUri?.fsPath || context.globalStorageUri?.fsPath;
@@ -225,12 +263,15 @@ class ChatViewProvider {
       console.warn(`suraes chat: no chat history: ${err.message}`);
     }
     /** The conversation in the panel: the last one of this workspace, or a new one. */
+    /** @type {string | undefined} */
     const last = context.workspaceState.get('suraes.chat.session');
+    /** @type {Session} */
     this.session = (this.store && last && this.store.load(last)) || newSession();
     /** The model does not know the conversation (it was opened from the history, or the
      *  model started again): the first message takes the conversation so far with it. */
     this.carryOver = this.session.turns.length > 0;
-    /** The answer being written: its events, kept with the session when it ends. */
+    /** The answer being written: its events, kept with the session when it ends.
+     *  @type {Turn | undefined} */
     this.turn = undefined;
   }
 
@@ -249,6 +290,7 @@ class ChatViewProvider {
 
   /** Keeps an event of the answer being written with its turn; the turn is saved when
    *  the answer ends. */
+  /** @param {AgentEvent} e */
   record(e) {
     const t = this.turn;
     if (!t || ['loading', 'ready', 'reset', 'model'].includes(e.type)) return;
@@ -262,6 +304,7 @@ class ChatViewProvider {
 
   /** The answer given to the question `id` (an edit, a command), kept with the turn
    *  that asked it so that the history shows it answered. */
+  /** @param {QuestionId} id @param {AnswerState} state */
   recordAnswer(id, state) {
     for (let i = this.session.turns.length - 1; i >= 0; i--) {
       const events = this.session.turns[i].events;
@@ -284,16 +327,20 @@ class ChatViewProvider {
     const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
     view.webview.options = { enableScripts: true, localResourceRoots: [media] };
     view.webview.html = this.html(view.webview, media);
-    view.webview.onDidReceiveMessage((m) => this.onMessage(m));
+    // the page's messages are data from a less trusted side: only known ones are read
+    view.webview.onDidReceiveMessage((m) => {
+      if (isViewMessage(m)) this.onMessage(m);
+    });
     view.onDidDispose(() => {
       this.view = undefined;
     });
   }
 
   /** @param {vscode.Webview} webview @param {vscode.Uri} media */
+  /** @param {vscode.Webview} webview @param {vscode.Uri} media */
   html(webview, media) {
     const n = nonce();
-    const uri = (f) => webview.asWebviewUri(vscode.Uri.joinPath(media, f));
+    const uri = (/** @type {string} */ f) => webview.asWebviewUri(vscode.Uri.joinPath(media, f));
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -341,10 +388,12 @@ class ChatViewProvider {
 </html>`;
   }
 
+  /** @param {HostMessage} message */
   post(message) {
     this.view?.webview.postMessage(message);
   }
 
+  /** @param {Status} status */
   setStatus(status) {
     this.status = status;
     this.post({ type: 'status', ...status });
@@ -433,7 +482,7 @@ class ChatViewProvider {
     this.proc = proc;
     const name = 'Hermes';
     this.setStatus({ state: 'loading', model: name, hermes: true });
-    const deliver = (e) => {
+    const deliver = (/** @type {AgentEvent} */ e) => {
       this.record(e);
       this.post({ type: 'event', event: e });
     };
@@ -526,7 +575,8 @@ class ChatViewProvider {
       for (const c of result.changed) out.appendLine(`  ${c}`);
       out.appendLine(result.routerOk ? '— done: the free models answer' : "— done, but the free models did not answer (see above)");
       // a launcher set by hand that is not there gives way to the one just made
-      if (config().get('chat.hermesPath') && !fs.existsSync(expand(config().get('chat.hermesPath')))) {
+      const launcher = config().get('chat.hermesPath');
+      if (typeof launcher === 'string' && launcher && !fs.existsSync(expand(launcher))) {
         await config().update('chat.hermesPath', undefined, vscode.ConfigurationTarget.Global);
       }
       if (chosenModel() === HERMES) this.restart();
@@ -553,6 +603,7 @@ class ChatViewProvider {
     this.unwatchRouter();
     if (!this.router) return;
     // a little before now: the clocks are the same machine's, but the request may start first
+    /** @type {RouterWatch} */
     const watch = { since: new Date(Date.now() - 500).toISOString(), shown: '', reading: false };
     watch.timer = setInterval(() => {
       if (watch.reading) return;
@@ -575,6 +626,8 @@ class ChatViewProvider {
 
   /** The `routed` event of the requests since the watch began, if they are new to it (or
    *  `always`, for the one kept with the answer). */
+  /** @param {RouterWatch | undefined} watch @param {boolean} [always]
+   *  @returns {Promise<import('../chat-core/src/index.ts').RoutedEvent | undefined>} */
   async readRouter(watch, always) {
     if (!watch || !this.router) return undefined;
     const rows = await routedSince(this.router, watch.since);
@@ -621,6 +674,7 @@ class ChatViewProvider {
   /** Opens conversation `id` of the history in the panel. The model goes on from it:
    *  Hermes in its own session, if it still has it; any other model gets the
    *  conversation so far with the next message. */
+  /** @param {string} id */
   async openSession(id) {
     const s = this.store && this.store.load(id);
     if (!s) {
@@ -648,12 +702,14 @@ class ChatViewProvider {
       return;
     }
     const trash = { iconPath: new vscode.ThemeIcon('trash'), tooltip: 'Delete this conversation' };
+    const store = this.store;
+    /** @type {vscode.QuickPick<vscode.QuickPickItem & {id?: string}>} */
     const pick = vscode.window.createQuickPick();
     pick.title = 'Chat history';
     pick.placeholder = 'Open a conversation';
     pick.matchOnDescription = true;
     const fill = () => {
-      const all = this.store.list();
+      const all = store.list();
       pick.items = all.length
         ? all.map((x) => ({
             label: (x.id === this.session.id ? '$(comment-discussion) ' : '') + (x.title || '(untitled)'),
@@ -665,7 +721,8 @@ class ChatViewProvider {
     };
     fill();
     pick.onDidTriggerItemButton((ev) => {
-      this.store.delete(ev.item.id);
+      if (!ev.item.id) return;
+      store.delete(ev.item.id);
       if (ev.item.id === this.session.id) {
         this.session = newSession();
         this.carryOver = false;
@@ -727,6 +784,7 @@ class ChatViewProvider {
     this.sendContext();
   }
 
+  /** @param {ViewMessage} m */
   async onMessage(m) {
     switch (m.type) {
       case 'ready':
@@ -761,7 +819,7 @@ class ChatViewProvider {
             s.title = titleOf(m.text);
             s.model = this.model || '';
           }
-          if (this.proc.sessionId) s.hermesSession = this.proc.sessionId;
+          if (this.proc instanceof HermesProcess && this.proc.sessionId) s.hermesSession = this.proc.sessionId;
           const where = c ? { context: c.label, contextFile: c.file, contextLine: c.line } : {};
           this.turn = { text: m.text, ...where, images, events: [] };
           s.turns.push(this.turn);
@@ -803,7 +861,7 @@ class ChatViewProvider {
         this.closeDiff(m.id);
         break;
       case 'permit':
-        if (this.proc?.permit?.(m.id, m.option)) {
+        if (this.proc instanceof HermesProcess && this.proc.permit(m.id, m.option)) {
           const state = m.allow ? 'allowed' : 'denied';
           this.recordAnswer(m.id, state);
           this.post({ type: 'editState', id: m.id, state });
@@ -858,6 +916,8 @@ class ChatViewProvider {
       case 'mic':
         this.toggleMic();
         break;
+      default:
+        assertNever(m, 'message from the view');
     }
   }
 
@@ -891,7 +951,7 @@ class ChatViewProvider {
     let rest = '';
     let err = '';
     let text = '';
-    const line = (l) => {
+    const line = (/** @type {string} */ l) => {
       let m;
       try {
         m = JSON.parse(l);
@@ -910,7 +970,7 @@ class ChatViewProvider {
     proc.stdout.on('data', (d) => {
       rest += d;
       const lines = rest.split('\n');
-      rest = lines.pop();
+      rest = lines.pop() || '';
       lines.forEach(line);
     });
     proc.stderr.on('data', (d) => (err += d));
@@ -927,7 +987,8 @@ class ChatViewProvider {
   }
 
   /** Runs the code of a block with `suraes run` (in the sandbox on macOS), its output
-   *  sent to the webview as it comes. */
+   *  sent to the webview as it comes.
+   *  @param {string} id @param {string} code */
   run(id, code) {
     if (this.runs.has(id)) return;
     const r = runProgram(suraesPath(), code, {
@@ -952,7 +1013,8 @@ class ChatViewProvider {
     this.post({ type: 'cleared', reason: 'new' });
   }
 
-  /** The file of the agent's project at `rel`. */
+  /** The file of the agent's project at `rel`.
+   *  @param {unknown} rel @returns {vscode.Uri | undefined} */
   projectUri(rel) {
     const root = vscode.workspace.workspaceFolders?.[0];
     if (!root || typeof rel !== 'string' || !rel) return undefined;
@@ -962,7 +1024,8 @@ class ChatViewProvider {
     return vscode.Uri.joinPath(root.uri, inside);
   }
 
-  /** The text of a file as the agent's change `id` would make it. */
+  /** The text of a file as the agent's change `id` would make it.
+   *  @param {vscode.Uri} uri */
   proposed(uri) {
     const id = Number(new URLSearchParams(uri.query).get('id'));
     const e = this.edits?.get(id);
@@ -971,6 +1034,7 @@ class ChatViewProvider {
     const file = this.projectUri(e.path);
     let text = '';
     try {
+      if (!file) return e.new;
       text = fs.readFileSync(file.fsPath, 'utf8');
     } catch {
       return e.new;
@@ -979,7 +1043,8 @@ class ChatViewProvider {
     return at < 0 ? text : text.slice(0, at) + e.new + text.slice(at + e.old.length);
   }
 
-  /** Opens VS Code's diff of the change `id`: the file now, and as it would be. */
+  /** Opens VS Code's diff of the change `id`: the file now, and as it would be.
+   *  @param {QuestionId} id @param {string} [rel] */
   async showDiff(id, rel) {
     const e = this.edits?.get(Number(id));
     // a change answered already (or from an earlier window) has no diff: its file is opened
@@ -994,7 +1059,8 @@ class ChatViewProvider {
     });
   }
 
-  /** Closes the diff of change `id`, if it is open. */
+  /** Closes the diff of change `id`, if it is open.
+   *  @param {QuestionId} id */
   closeDiff(id) {
     for (const group of vscode.window.tabGroups.all) {
       for (const tab of group.tabs) {
@@ -1006,7 +1072,8 @@ class ChatViewProvider {
     }
   }
 
-  /** Opens a file of the project, at a line (1-based) if given. */
+  /** Opens a file of the project, at a line (1-based) if given.
+   *  @param {string} rel @param {number} [line] */
   async openFile(rel, line) {
     const file = this.projectUri(rel);
     if (!file) {
@@ -1026,7 +1093,8 @@ class ChatViewProvider {
     }
   }
 
-  /** Replaces the selection of the last editor with `code`. */
+  /** Replaces the selection of the last editor with `code`.
+   *  @param {string} code */
   async insert(code) {
     const editor = this.editor;
     if (!editor) {
@@ -1038,12 +1106,13 @@ class ChatViewProvider {
   }
 
   /** A list of the models, by short name, in their folders; also "Browse…" for a file elsewhere and "Add a folder…". Choosing one
-   *  saves "suraes.chat.model", which restarts the model. */
+   *  saves "suraes.chat.model", which restarts the model.
+   *  @returns {Promise<void>} */
   async chooseModel() {
     const current = this.model || chosenModel();
     const memory = os.totalmem();
     const models = allModels();
-    const item = (m) => {
+    const item = (/** @type {ReturnType<typeof allModels>[number]} */ m) => {
       const notes = [m.bits ? `${m.bits}-bit` : '', gigabytes(m.size)].filter(Boolean);
       if (m.size > memory * 0.75) notes.push("too big for this Mac's memory");
       else if (m.params !== undefined && m.params < 1.5) notes.push('small: quick, simple answers');
@@ -1053,6 +1122,7 @@ class ChatViewProvider {
         file: m.file,
       };
     };
+    /** @type {(vscode.QuickPickItem & {action?: string, file?: string})[]} */
     const items = [];
     items.push({ label: 'Agent', kind: vscode.QuickPickItemKind.Separator });
     if (fs.existsSync(hermesPath())) {
@@ -1098,6 +1168,7 @@ class ChatViewProvider {
     }
   }
 
+  /** @returns {Promise<void>} */
   async addModelFolder() {
     const picked = await vscode.window.showOpenDialog({
       canSelectFiles: false,
@@ -1163,7 +1234,7 @@ function activateChat(context) {
     vscode.window.onDidChangeTextEditorSelection((e) => provider.onEditor(e.textEditor)),
     // a folder trusted while Hermes runs: its edits are made at once from now on
     vscode.workspace.onDidGrantWorkspaceTrust(() => {
-      if (provider.proc && provider.proc.applyEditPolicy) {
+      if (provider.proc instanceof HermesProcess) {
         provider.proc.editPolicy = hermesEditPolicy();
         provider.proc.applyEditPolicy();
       }
@@ -1171,7 +1242,7 @@ function activateChat(context) {
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       // Hermes's approval of edits changes in its session, without a restart
-      if (e.affectsConfiguration('suraes.chat.hermesEdits') && provider.proc && provider.proc.applyEditPolicy) {
+      if (e.affectsConfiguration('suraes.chat.hermesEdits') && provider.proc instanceof HermesProcess) {
         provider.proc.editPolicy = hermesEditPolicy();
         provider.proc.applyEditPolicy();
         if (provider.status && provider.status.hermes) provider.setStatus({ ...provider.status, autoEdits: hermesEditPolicy() !== 'ask' });

@@ -35,6 +35,7 @@ function runProgram(suraes, code, options = {}) {
   let output = '';
   let timedOut = false;
   let stopped = false;
+  /** @param {Buffer | string} data */
   const add = (data) => {
     const text = String(data).replace(ANSI, '').split(file).join('main.sur');
     if (output.length < MAX_OUTPUT) {
@@ -44,17 +45,21 @@ function runProgram(suraes, code, options = {}) {
       if (output.length >= MAX_OUTPUT) options.onOutput?.('\n… (more output left out)\n');
     }
   };
+  /** @type {import('child_process').ChildProcess | undefined} */
   let child;
   const kill = () => {
     if (!child || child.exitCode !== null) return;
     try {
-      if (process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL');
+      if (process.platform !== 'win32') {
+        if (child.pid) process.kill(-child.pid, 'SIGKILL');
+      }
       else child.kill('SIGKILL');
     } catch {
       // already gone
     }
   };
   const done = new Promise((resolve) => {
+    /** @param {number | null} code @param {NodeJS.Signals | null} signal */
     const finish = (code, signal) => {
       clearTimeout(timer);
       fs.rm(dir, { recursive: true, force: true }, () => {});
@@ -62,20 +67,21 @@ function runProgram(suraes, code, options = {}) {
     };
     const sandbox = options.sandbox ?? process.platform === 'darwin';
     const args = sandbox ? ['run', file, '--sandbox', '--allow', dir] : ['run', file];
-    child = spawn(suraes, args, {
+    const proc = spawn(suraes, args, {
       cwd: dir,
       env: { ...process.env, NO_COLOR: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
       // its own process group: stopping it stops the program `suraes run` starts too
       detached: process.platform !== 'win32',
     });
-    child.stdout.on('data', add);
-    child.stderr.on('data', add);
-    child.on('error', (err) => {
+    child = proc;
+    proc.stdout.on('data', add);
+    proc.stderr.on('data', add);
+    proc.on('error', (/** @type {NodeJS.ErrnoException} */ err) => {
       add(err.code === 'ENOENT' ? `\`${suraes}\` was not found: install suraes or set "suraes.path".\n` : `${err.message}\n`);
       finish(null, null);
     });
-    child.on('close', finish);
+    proc.on('close', finish);
     const timer = setTimeout(() => {
       timedOut = true;
       kill();

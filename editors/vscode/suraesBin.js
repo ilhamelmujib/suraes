@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
+/** @param {string} file */
 function executable(file) {
   try {
     fs.accessSync(file, fs.constants.X_OK);
@@ -18,7 +19,10 @@ function executable(file) {
 }
 
 /** The `suraes` to run: `setting` when given, else the first one found; 'suraes' when
- *  none is (so that the error names the command). */
+ *  none is (so that the error names the command).
+ *  @param {string | undefined} setting
+ *  @param {{folders?: string[], env?: NodeJS.ProcessEnv, home?: string}} [where]
+ *  @returns {string} */
 function findSuraes(setting, { folders = [], env = process.env, home = os.homedir() } = {}) {
   if (setting) return setting.startsWith('~/') ? path.join(home, setting.slice(2)) : setting;
   const exe = process.platform === 'win32' ? 'suraes.exe' : 'suraes';

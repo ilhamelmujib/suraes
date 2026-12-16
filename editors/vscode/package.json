@@ -2,7 +2,7 @@
   "name": "suraes",
   "displayName": "suraes",
   "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server, and a chat with a local model.",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "publisher": "suraes",
   "icon": "icon.png",
   "license": "Apache-2.0",
@@ -268,7 +268,10 @@
         },
         "suraes.chat.hermesEdits": {
           "type": "string",
-          "enum": ["auto", "ask"],
+          "enum": [
+            "auto",
+            "ask"
+          ],
           "enumDescriptions": [
             "Hermes creates and edits files in the open folder at once (its sandbox keeps it there); it still asks for sensitive files such as .env, and before commands",
             "Hermes asks before each change to a file"
@@ -319,6 +322,10 @@
   "scripts": {
     "vscode:prepublish": "npm run build",
     "build": "esbuild extension.js --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify",
+    "check": "npm run typecheck && npm run lint && npm run test:core && npm test",
+    "typecheck": "tsc -p . && tsc -p media && tsc -p ../chat-core && tsc -p ../chat-core/test",
+    "lint": "cd .. && eslint chat-core vscode",
+    "test:core": "node --test ../chat-core/test/*.test.ts",
     "test": "node test/grammar.test.mjs && node test/markdown.test.mjs && node test/models.test.mjs && node test/chatProcess.test.mjs && node test/runner.test.mjs && node test/hermesProcess.test.mjs && node test/sessions.test.mjs && node test/routerModels.test.mjs && node test/images.test.mjs && node test/suraesBin.test.mjs && node test/hermesSetup.test.mjs",
     "package": "vsce package"
   },
@@ -326,8 +333,12 @@
     "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "^0.24.2",
+    "gts": "^7.0.0",
+    "typescript": "^5.9.3",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.1.0"
   }

@@ -12,7 +12,11 @@ const path = require('path');
 
 const SQLITE = '/usr/bin/sqlite3';
 
-/** The value of `key` in the `model:` block of Hermes's config.yaml (a plain or quoted scalar). */
+/** @typedef {{db: string, key: string}} Router */
+/** @typedef {{provider: string, model: string}} RoutedRow */
+
+/** The value of `key` in the `model:` block of Hermes's config.yaml (a plain or quoted scalar).
+ *  @param {string} yaml @param {string} key @returns {string | undefined} */
 function modelSetting(yaml, key) {
   let inModel = false;
   for (const line of yaml.split('\n')) {
@@ -25,7 +29,8 @@ function modelSetting(yaml, key) {
   return undefined;
 }
 
-/** `VAR` of a .env file's text. */
+/** `VAR` of a .env file's text.
+ *  @param {string} text @param {string} name @returns {string | undefined} */
 function envValue(text, name) {
   for (const line of text.split('\n')) {
     const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
@@ -38,6 +43,8 @@ function envValue(text, name) {
  * Where to look for the models of Hermes's requests: 9router's database, and the key
  * Hermes calls it with (so that the requests of other programs are left out). Undefined
  * when Hermes does not go through a router on this machine, or 9router has no database.
+ * @param {{home?: string, env?: NodeJS.ProcessEnv}} [where]
+ * @returns {Router | undefined}
  */
 function hermesRouter({ home = os.homedir(), env = process.env } = {}) {
   const hermes = env.HERMES_HOME || path.join(home, '.hermes');
@@ -50,6 +57,7 @@ function hermesRouter({ home = os.homedir(), env = process.env } = {}) {
   }
   const base = modelSetting(yaml, 'base_url') || '';
   if (!/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/.test(base) || !fs.existsSync(db) || !fs.existsSync(SQLITE)) return undefined;
+  /** @type {string | undefined} */
   let key = modelSetting(yaml, 'api_key') || '';
   const ref = key.match(/^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/);
   if (ref) {
@@ -65,7 +73,8 @@ function hermesRouter({ home = os.homedir(), env = process.env } = {}) {
   return { db, key: key || '' };
 }
 
-/** A string as an SQL literal. */
+/** A string as an SQL literal.
+ *  @param {unknown} s */
 function quote(s) {
   return `'${String(s).replace(/'/g, "''")}'`;
 }
@@ -73,10 +82,14 @@ function quote(s) {
 /**
  * The requests 9router answered for Hermes after `since` (an ISO time), in order:
  * [{provider, model}]. Resolves to [] when the database cannot be read.
+ * @param {Router} router @param {string} since
+ * @param {{sqlite?: string, timeoutMs?: number}} [options]
+ * @returns {Promise<RoutedRow[]>}
  */
 function routedSince(router, since, { sqlite = SQLITE, timeoutMs = 3000 } = {}) {
   return new Promise((resolve) => {
     let out = '';
+    /** @type {import('child_process').ChildProcessByStdio<import('stream').Writable, import('stream').Readable, null>} */
     let child;
     try {
       // the key goes in by stdin, never on the command line (where `ps` shows it)
@@ -93,6 +106,7 @@ function routedSince(router, since, { sqlite = SQLITE, timeoutMs = 3000 } = {}) 
     });
     child.on('close', () => {
       clearTimeout(timer);
+      /** @type {{provider?: string, model?: unknown}[]} */
       let rows = [];
       try {
         rows = out.trim() ? JSON.parse(out) : [];
@@ -114,7 +128,9 @@ function routedSince(router, since, { sqlite = SQLITE, timeoutMs = 3000 } = {}) 
   });
 }
 
-/** The models of `rows`, each once, in the order of their first request, with how many: [{model, count}]. */
+/** The models of `rows`, each once, in the order of their first request, with how many: [{model, count}].
+ *  @param {readonly RoutedRow[]} rows
+ *  @returns {import('../chat-core/src/index.ts').RoutedModel[]} */
 function tally(rows) {
   const seen = new Map();
   for (const r of rows) seen.set(r.model, (seen.get(r.model) || 0) + 1);

@@ -4,25 +4,42 @@
 (function () {
   'use strict';
 
+  /** @typedef {import('../../chat-core/src/index.ts').AgentEvent} AgentEvent */
+  /** @typedef {import('../../chat-core/src/index.ts').HostMessage} HostMessage */
+  /** @typedef {import('../../chat-core/src/index.ts').Status} Status */
+  /** @typedef {import('../../chat-core/src/index.ts').Turn} Turn */
+  /** @typedef {import('../../chat-core/src/index.ts').Image} Image */
+
   const vscode = acquireVsCodeApi();
   const md = window.SuraesMarkdown;
-  const $ = (id) => document.getElementById(id);
-  const messages = $('messages');
-  const empty = $('empty');
-  const emptyText = $('empty-text');
-  const emptyActions = $('empty-actions');
-  const input = $('input');
-  const form = $('composer');
-  const send = $('send');
-  const statusText = $('status-text');
-  const contextBox = $('context');
-  const statusButton = $('status');
-  const mic = $('mic');
-  const usage = $('usage');
-  const attach = $('attach');
-  const imageInput = $('image-input');
-  const attachments = $('attachments');
-  const dropHint = $('drop-hint');
+  /**
+   * The page's element `id`, of the kind `type`; a page without it is a bug.
+   * @template {HTMLElement} T
+   * @param {string} id
+   * @param {new () => T} type
+   * @returns {T}
+   */
+  const $ = (id, type) => {
+    const e = document.getElementById(id);
+    if (!(e instanceof type)) throw new Error(`the chat page has no #${id}`);
+    return e;
+  };
+  const messages = $('messages', HTMLElement);
+  const empty = $('empty', HTMLElement);
+  const emptyText = $('empty-text', HTMLParagraphElement);
+  const emptyActions = $('empty-actions', HTMLDivElement);
+  const input = $('input', HTMLTextAreaElement);
+  const form = $('composer', HTMLFormElement);
+  const send = $('send', HTMLButtonElement);
+  const statusText = $('status-text', HTMLSpanElement);
+  const contextBox = $('context', HTMLDivElement);
+  const statusButton = $('status', HTMLButtonElement);
+  const mic = $('mic', HTMLButtonElement);
+  const usage = $('usage', HTMLSpanElement);
+  const attach = $('attach', HTMLButtonElement);
+  const imageInput = $('image-input', HTMLInputElement);
+  const attachments = $('attachments', HTMLDivElement);
+  const dropHint = $('drop-hint', HTMLDivElement);
   const placeholder = input.placeholder;
 
   let state = 'idle';
@@ -464,6 +481,12 @@
     }
   }
 
+  /** A message or event this page does not draw: a type error when one is left out
+   *  (at run time, from a newer extension, it is passed over).
+   *  @param {never} _m */
+  function passOver(_m) {}
+
+  /** @param {AgentEvent} e */
   function onEvent(e) {
     switch (e.type) {
       case 'routed':
@@ -507,6 +530,13 @@
       case 'reset':
         if (e.reason === 'full') notice('The conversation filled the model\'s context: a new one started.');
         break;
+      case 'loading':
+      case 'ready':
+      case 'model':
+        // the extension shows these in the status
+        break;
+      default:
+        passOver(e);
     }
   }
 
@@ -745,11 +775,14 @@
   const MAX_SIDE = 1568;
   const MAX_IMAGES = 6;
 
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let flashTimer;
+
   function flash(text) {
     dropHint.textContent = text;
     form.classList.add('hint');
-    clearTimeout(flash.timer);
-    flash.timer = setTimeout(() => {
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
       form.classList.remove('hint');
       dropHint.textContent = 'Drop images to add them';
     }, 2600);
@@ -765,7 +798,7 @@
         img.onerror = () => reject(new Error('not an image: ' + file.name));
         img.onload = () => {
           const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
-          let url = reader.result;
+          let url = /** @type {string} */ (reader.result);
           if (scale < 1 || file.size > 3e6) {
             const canvas = document.createElement('canvas');
             canvas.width = Math.round(img.width * scale);
@@ -777,7 +810,7 @@
           const mime = url.slice(5, url.indexOf(';'));
           resolve({ mime, data: url.slice(comma + 1), name: file.name || 'image', url });
         };
-        img.src = reader.result;
+        img.src = /** @type {string} */ (reader.result);
       };
       reader.readAsDataURL(file);
     });
@@ -938,7 +971,7 @@
         card.classList.remove('pending');
         card.querySelector('.edit-actions').textContent = 'Not answered.';
       }
-      card.dataset.id = 'earlier-' + card.dataset.id;
+      if (card instanceof HTMLElement) card.dataset.id = 'earlier-' + card.dataset.id;
     });
     restoring = false;
     showEmpty();
@@ -991,26 +1024,26 @@
 
   document.addEventListener('keydown', (ev) => {
     if (!/^[1-9]$/.test(ev.key) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-    if (ev.target.classList && ev.target.classList.contains('edit-reason')) return;
+    if (ev.target instanceof Element && ev.target.classList.contains('edit-reason')) return;
     if (ev.target === input && input.value) return;
     const cards = messages.querySelectorAll('.edit-card.pending');
     const card = cards[cards.length - 1];
     const b = card && card.querySelector(`.choice[data-key="${ev.key}"]`);
-    if (b) {
+    if (b instanceof HTMLElement) {
       ev.preventDefault();
       b.click();
     }
   });
 
   messages.addEventListener('click', (ev) => {
-    const a = ev.target.closest('a[data-link]');
-    if (a) {
+    const a = ev.target instanceof Element ? ev.target.closest('a[data-link]') : null;
+    if (a instanceof HTMLElement) {
       ev.preventDefault();
       vscode.postMessage({ type: 'link', url: a.dataset.link });
     }
   });
 
-  window.addEventListener('message', (ev) => {
+  window.addEventListener('message', (/** @type {MessageEvent<HostMessage>} */ ev) => {
     const m = ev.data;
     switch (m.type) {
       case 'status':
@@ -1124,6 +1157,8 @@
         autosize();
         input.focus();
         break;
+      default:
+        passOver(m);
     }
   });
 

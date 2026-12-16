@@ -23,6 +23,7 @@ const suraes = process.env.SURAES || 'suraes';
   assert.notEqual(r.code, 0);
   assert.match(r.output, /nope/);
   assert.match(r.output, /main\.sur:2/, 'errors name the file main.sur, not its temporary path');
+  // eslint-disable-next-line no-control-regex -- the escape of terminal colors
   assert.doesNotMatch(r.output, /\x1b\[/, 'no terminal colors');
 }
 

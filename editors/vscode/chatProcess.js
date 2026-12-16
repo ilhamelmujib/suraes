@@ -22,8 +22,10 @@ class ChatProcess extends EventEmitter {
     this.args = args;
     this.env = env || process.env;
     this.head = head || ['chat', '--json'];
-    /** @type {import('child_process').ChildProcess | undefined} */
+    /** @type {import('child_process').ChildProcessWithoutNullStreams | undefined} */
     this.child = undefined;
+    /** This model reads text only. */
+    this.images = false;
     this.ready = false;
     this.busy = false;
     this.buffer = '';
@@ -50,7 +52,7 @@ class ChatProcess extends EventEmitter {
     child.stderr.on('data', (data) => {
       this.stderr = (this.stderr + data).slice(-4000);
     });
-    child.on('error', (err) => {
+    child.on('error', (/** @type {NodeJS.ErrnoException} */ err) => {
       const missing = err.code === 'ENOENT';
       this.emit('event', {
         type: 'error',
@@ -95,8 +97,9 @@ class ChatProcess extends EventEmitter {
     return true;
   }
 
-  /** Sends a message; its answer comes as events. */
-  send(text) {
+  /** Sends a message; its answer comes as events. (Images are not sent: see `images`.)
+   *  @param {string} text @param {readonly unknown[]} [_images] */
+  send(text, _images) {
     if (!this.ready || this.busy) return false;
     this.busy = this.write({ type: 'send', text });
     return this.busy;
@@ -107,12 +110,14 @@ class ChatProcess extends EventEmitter {
     return this.write({ type: 'stop' });
   }
 
-  /** Lets the agent write the change `id` it asked for. */
+  /** Lets the agent write the change `id` it asked for.
+   *  @param {import('../chat-core/src/index.ts').QuestionId} id */
   approve(id) {
     return this.write({ type: 'approve', id });
   }
 
-  /** Refuses the change `id`; the agent reads the reason. */
+  /** Refuses the change `id`; the agent reads the reason.
+   *  @param {import('../chat-core/src/index.ts').QuestionId} id @param {string} [reason] */
   reject(id, reason) {
     return this.write({ type: 'reject', id, reason: reason || '' });
   }

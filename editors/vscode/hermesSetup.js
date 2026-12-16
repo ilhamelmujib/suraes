@@ -37,12 +37,31 @@ const HERMES_INSTALL = 'https://hermes-agent.nousresearch.com/install.sh';
  *  without the service at login (which would run Hermes outside the sandbox). */
 const HERMES_INSTALL_FLAGS = '--non-interactive --skip-browser --skip-computer-use --no-gateway-service';
 /** The files of the sandbox, from the extension's hermes/ folder, and where they go. */
+/** @typedef {{env?: NodeJS.ProcessEnv, cwd?: string, log?: (text: string) => void, signal?: AbortSignal, quiet?: boolean}} RunOptions */
+/** @typedef {{ok: boolean, status: number | undefined, text: string}} RouterAnswer */
+/**
+ * @typedef {object} SetupOptions
+ * @property {string} bundle
+ * @property {string} [home]
+ * @property {NodeJS.ProcessEnv} [env]
+ * @property {(text: string) => void} [log]
+ * @property {(title: string) => void} [step]
+ * @property {(question: string) => Promise<boolean>} [confirm]
+ * @property {(command: string, args: readonly string[], options?: RunOptions) => Promise<{code: number, out: string}>} [run]
+ * @property {AbortSignal} [signal]
+ * @property {(port: number) => Promise<boolean>} [listening]
+ * @property {(key: string, model: string) => Promise<RouterAnswer>} [askRouter]
+ * @property {(where?: {env?: NodeJS.ProcessEnv, home?: string}) => string | undefined} [findNode]
+ * @property {string} [platform]
+ */
+
 const SANDBOX_FILES = [
   { from: 'sandbox.sb', to: ['.hermes', 'sandbox.sb'], mode: 0o644 },
   { from: 'launchctl', to: ['.hermes', 'sandbox-bin', 'launchctl'], mode: 0o755 },
   { from: 'hermes-here.sh', to: ['.hermes', 'hermes-here.sh'], mode: 0o755 },
 ];
 
+/** @param {string} file */
 function executable(file) {
   try {
     fs.accessSync(file, fs.constants.X_OK);
@@ -52,11 +71,13 @@ function executable(file) {
   }
 }
 
-/** A version folder's name (v24.2.1) as numbers, to sort by. */
+/** A version folder's name (v24.2.1) as numbers, to sort by.
+ *  @param {string} name @returns {number[]} */
 function versionOf(name) {
   return (name.match(/\d+/g) || []).map(Number);
 }
 
+/** @param {string} a @param {string} b */
 function newer(a, b) {
   const x = versionOf(a);
   const y = versionOf(b);
@@ -67,7 +88,8 @@ function newer(a, b) {
 }
 
 /** The folder of a `node` (with its `npm`): the PATH, Homebrew, /usr/local, then nvm's
- *  newest, Volta. Undefined when there is none. */
+ *  newest, Volta. Undefined when there is none.
+ *  @param {{env?: NodeJS.ProcessEnv, home?: string}} [where] @returns {string | undefined} */
 function findNode({ env = process.env, home = os.homedir() } = {}) {
   const dirs = (env.PATH || '').split(path.delimiter).filter(Boolean);
   dirs.push('/opt/homebrew/bin', '/usr/local/bin', path.join(home, 'homebrew', 'bin'));
@@ -84,10 +106,12 @@ function findNode({ env = process.env, home = os.homedir() } = {}) {
   return undefined;
 }
 
-/** Whether something listens on localhost:`port`. */
+/** Whether something listens on localhost:`port`.
+ *  @param {number} port @returns {Promise<boolean>} */
 function listening(port, timeoutMs = 800) {
   return new Promise((resolve) => {
     const socket = net.connect({ host: '127.0.0.1', port });
+    /** @param {boolean} ok */
     const done = (ok) => {
       socket.destroy();
       resolve(ok);
@@ -98,6 +122,7 @@ function listening(port, timeoutMs = 800) {
   });
 }
 
+/** @param {number} port @param {number} ms */
 async function waitListening(port, ms) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
@@ -107,7 +132,8 @@ async function waitListening(port, ms) {
   return false;
 }
 
-/** `name=value` in the text of a .env file: the line replaced, or added. */
+/** `name=value` in the text of a .env file: the line replaced, or added.
+ *  @param {string} text @param {string} name @param {string} value */
 function withEnvValue(text, name, value) {
   const line = `${name}=${value}`;
   const lines = text ? text.replace(/\n$/, '').split('\n') : [];
@@ -118,10 +144,13 @@ function withEnvValue(text, name, value) {
 }
 
 /** Runs a command, its output to `log` (but for stdout when `quiet`: it holds a secret);
- *  resolves {code, out} (out: stdout). */
+ *  resolves {code, out} (out: stdout).
+ *  @param {string} command @param {readonly string[]} args
+ *  @param {RunOptions} [options] @returns {Promise<{code: number, out: string}>} */
 function runCommand(command, args, { env, cwd, log, signal, quiet } = {}) {
   return new Promise((resolve) => {
     let out = '';
+    /** @type {import('child_process').ChildProcessByStdio<null, import('stream').Readable, import('stream').Readable>} */
     let child;
     try {
       child = spawn(command, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -147,7 +176,8 @@ function runCommand(command, args, { env, cwd, log, signal, quiet } = {}) {
   });
 }
 
-/** One short request to 9router with `key`: whether its free models answer. */
+/** One short request to 9router with `key`: whether its free models answer.
+ *  @param {string} key @param {string} model @returns {Promise<RouterAnswer>} */
 function askRouter(key, model, timeoutMs = 60000) {
   return new Promise((resolve) => {
     const body = JSON.stringify({ model, messages: [{ role: 'user', content: 'Reply with the word: ok' }], max_tokens: 8, stream: false });
@@ -168,6 +198,7 @@ function askRouter(key, model, timeoutMs = 60000) {
 
 /** An error the programmer can act on (`action`: what the view offers to do). */
 class SetupError extends Error {
+  /** @param {string} message @param {string} [action] */
   constructor(message, action) {
     super(message);
     this.action = action;
@@ -183,6 +214,7 @@ class SetupError extends Error {
  * - run(command, args, {env, cwd}): runs a command (default: runCommand, logged);
  * - signal: an AbortSignal that cancels it.
  * Resolves {changed: [what was done], model: the combo, routerOk}.
+ * @param {SetupOptions} o
  */
 async function setupHermes(o) {
   const home = o.home || os.homedir();
@@ -190,12 +222,13 @@ async function setupHermes(o) {
   const log = o.log || (() => {});
   const step = o.step || (() => {});
   const confirm = o.confirm || (async () => true);
-  const run = o.run || ((cmd, args, opts) => runCommand(cmd, args, { ...opts, log, signal: o.signal }));
+  const run = o.run || ((/** @type {string} */ cmd, /** @type {readonly string[]} */ args, /** @type {RunOptions} */ opts) => runCommand(cmd, args, { ...opts, log, signal: o.signal }));
   const cancelled = () => {
     if (o.signal && o.signal.aborted) throw new SetupError('Set-up cancelled.');
   };
   const isListening = o.listening || listening;
-  const waitFor = o.listening ? async (port) => o.listening(port) : waitListening;
+  const listen = o.listening;
+  const waitFor = listen ? async (/** @type {number} */ port) => listen(port) : waitListening;
   const changed = [];
   if ((o.platform || process.platform) !== 'darwin') {
     throw new SetupError('Setting up Hermes here needs macOS (its sandbox is a macOS one). On other systems, install Hermes yourself and set "suraes.chat.hermesPath".');
@@ -245,7 +278,7 @@ async function setupHermes(o) {
   const r = await run(node, [path.join(o.bundle, 'router-setup.js'), pkg, JSON.stringify({ keyName: KEY_NAME, comboName: COMBO, prefer: PREFERRED, port: ROUTER_PORT })], { env: withNode, quiet: true });
   let router;
   try {
-    router = JSON.parse(r.out.trim().split('\n').pop());
+    router = JSON.parse(r.out.trim().split('\n').pop() || '');
   } catch {
     router = { ok: false, error: 'no answer' };
   }
@@ -342,7 +375,8 @@ async function setupHermes(o) {
   return { changed, model: COMBO, routerOk: answer.ok, launcher: link };
 }
 
-/** Whether Hermes looks set up: its command, and the sandboxed launcher. */
+/** Whether Hermes looks set up: its command, and the sandboxed launcher.
+ *  @param {{home?: string, launcher?: string}} [where] */
 function hermesReady({ home = os.homedir(), launcher } = {}) {
   return executable(path.join(home, '.local', 'bin', 'hermes')) && executable(launcher || path.join(home, '.local', 'bin', 'hermes-here'));
 }

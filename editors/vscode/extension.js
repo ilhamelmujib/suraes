@@ -19,12 +19,14 @@ function suraesPath() {
   return findSuraes(vscode.workspace.getConfiguration('suraes').get('path') || '', { folders });
 }
 
-/** Quotes an argument for the integrated terminal's shell. */
+/** Quotes an argument for the integrated terminal's shell.
+ *  @param {string} arg */
 function quote(arg) {
   if (/^[\w@%+=:,./-]+$/.test(arg)) return arg;
   return process.platform === 'win32' ? `"${arg.replace(/"/g, '""')}"` : `'${arg.replace(/'/g, "'\\''")}'`;
 }
 
+/** @param {vscode.ExtensionContext} context */
 async function startClient(context) {
   if (!vscode.workspace.getConfiguration('suraes').get('server.enable')) return;
   const run = { command: suraesPath(), args: ['lsp'], transport: TransportKind.stdio };
@@ -61,7 +63,8 @@ async function stopClient() {
   }
 }
 
-/** Saves the active suraes file and runs `suraes <command> <file>` in a terminal. */
+/** Saves the active suraes file and runs `suraes <command> <file>` in a terminal.
+ *  @param {string} command */
 async function runInTerminal(command) {
   const editor = vscode.window.activeTextEditor;
   if (!editor || editor.document.languageId !== 'suraes') {

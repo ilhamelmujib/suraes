@@ -7,11 +7,14 @@ const fs = require('fs');
 const path = require('path');
 const { fileURLToPath } = require('url');
 
+/** @type {Record<string, string>} */
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 /** A bigger file is not read (the view makes images at most 1568 pixels on a side anyway). */
 const MAX_BYTES = 20 * 1024 * 1024;
 
-/** The paths of the `file:` addresses of a text/uri-list (a line each; # starts a comment). */
+/** The paths of the `file:` addresses of a text/uri-list (a line each; # starts a comment).
+ *  @param {unknown} text
+ *  @returns {string[]} */
 function pathsOfUriList(text) {
   const out = [];
   for (const line of String(text || '').split(/\r?\n/)) {
@@ -27,7 +30,9 @@ function pathsOfUriList(text) {
   return out;
 }
 
-/** An image file as {mime, data (base64), name}; an Error says why it is not one. */
+/** An image file as {mime, data (base64), name}; an Error says why it is not one.
+ *  @param {string} file
+ *  @returns {import('../chat-core/src/index.ts').Image | Error} */
 function readImageFile(file) {
   const mime = TYPES[path.extname(file).toLowerCase()];
   if (!mime) return new Error(`${path.basename(file)} is not an image (PNG, JPEG, GIF or WebP)`);

@@ -7,9 +7,14 @@
 const fs = require('fs');
 const path = require('path');
 
-/** The GGUF files in `folder` and in its folders one level down. */
+/** @typedef {{file: string, size: number}} ModelFile */
+
+/** The GGUF files in `folder` and in its folders one level down.
+ *  @param {string} folder @returns {ModelFile[]} */
 function modelsIn(folder) {
+  /** @type {ModelFile[]} */
   const found = [];
+  /** @param {string} dir @param {number} depth */
   const scan = (dir, depth) => {
     let entries;
     try {
@@ -37,7 +42,8 @@ function modelsIn(folder) {
   return found.sort((a, b) => a.file.localeCompare(b.file));
 }
 
-/** The Whisper models (whisper.cpp's `ggml-*.bin` files) in `folder`, the smaller first. */
+/** The Whisper models (whisper.cpp's `ggml-*.bin` files) in `folder`, the smaller first.
+ *  @param {string} folder @returns {ModelFile[]} */
 function speechModelsIn(folder) {
   let names;
   try {
@@ -45,6 +51,7 @@ function speechModelsIn(folder) {
   } catch {
     return [];
   }
+  /** @type {ModelFile[]} */
   const found = [];
   for (const name of names) {
     if (!/^ggml-.*\.bin$/i.test(name)) continue;
@@ -59,8 +66,10 @@ function speechModelsIn(folder) {
 }
 
 /** The `general.*` keys of a GGUF file. They come before the tokenizer, at the start of
- *  the file; reading stops at the first other key. */
+ *  the file; reading stops at the first other key.
+ *  @param {string} file @returns {Record<string, string | number>} */
 function ggufGeneral(file) {
+  /** @type {Record<string, string | number>} */
   const out = {};
   let fd;
   try {
@@ -71,6 +80,7 @@ function ggufGeneral(file) {
     let o = 16;
     const count = Number(buf.readBigUInt64LE(o));
     o += 8;
+    /** @type {Record<number, number>} */
     const SIZES = { 0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8 };
     const str = () => {
       const len = Number(buf.readBigUInt64LE(o));
@@ -106,11 +116,14 @@ function ggufGeneral(file) {
 }
 
 // general.file_type of llama.cpp
+/** @type {Record<number, string>} */
 const FILE_TYPES = { 0: 'F32', 1: 'F16', 2: 'Q4_0', 3: 'Q4_1', 7: 'Q8_0', 8: 'Q5_0', 9: 'Q5_1', 10: 'Q2_K', 11: 'Q3_K_S', 12: 'Q3_K_M', 13: 'Q3_K_L', 14: 'Q4_K_S', 15: 'Q4_K_M', 16: 'Q5_K_S', 17: 'Q5_K_M', 18: 'Q6_K', 32: 'BF16' };
 
+/** @type {Record<string, string>} */
 const BRANDS = { qwen: 'Qwen', smollm: 'SmolLM', llama: 'Llama', gemma: 'Gemma', phi: 'Phi', mistral: 'Mistral', deepseek: 'DeepSeek', ornith: 'Ornith', coder: 'Coder' };
 
-/** "qwen2.5-coder" -> "Qwen 2.5 Coder" */
+/** "qwen2.5-coder" -> "Qwen 2.5 Coder"
+ *  @param {string} family */
 function pretty(family) {
   return family
     .split(/[-_\s]+/)
@@ -126,11 +139,14 @@ function pretty(family) {
 
 const SIZE = /(?:^|[-_\s])(\d+(?:\.\d+)?)([bm])(?=$|[-_\s.])/i;
 
-/** A short name for a model, its parameters (billions), and its bits a weight. */
+/** A short name for a model, its parameters (billions), and its bits a weight.
+ *  @param {string} file @param {Record<string, string | number>} [general]
+ *  @returns {{name: string, params: number | undefined, quant: string | undefined, bits: number | undefined}} */
 function describe(file, general = ggufGeneral(file)) {
   const stem = path.basename(file).replace(/\.gguf$/i, '');
   // the quantization: the metadata, else the file name
-  let quant = FILE_TYPES[general['general.file_type']];
+  /** @type {string | undefined} */
+  let quant = FILE_TYPES[Number(general['general.file_type'])];
   const q = /(?:^|[-_.])(q\d(?:_k)?(?:_[a-z0-9]+)?|iq\d\w*|bf16|f16|f32)(?=$|[-_.])/i.exec(stem);
   if (!quant && q) quant = q[1].toUpperCase();
   const bits = quant ? Number((/\d+/.exec(quant) || [16])[0]) : undefined;
@@ -140,7 +156,7 @@ function describe(file, general = ggufGeneral(file)) {
   let size = inName ? inName[1] + inName[2].toUpperCase() : String(general['general.size_label'] || '').toUpperCase();
   // the family: the metadata's base name, else the name without size and kind
   const KIND = /(^|[-_\s])(instruct|gguf|chat|it)(?=$|[-_\s])/gi;
-  let family = general['general.basename'] || name.replace(SIZE, ' ').replace(KIND, ' ').trim();
+  let family = String(general['general.basename'] || '') || name.replace(SIZE, ' ').replace(KIND, ' ').trim();
   if (!family) family = stem.replace(q ? q[0] : '', '').replace(SIZE, ' ').replace(KIND, ' ');
   family = pretty(family);
   if (/coder/i.test(name + stem) && !/coder/i.test(family)) family += ' Coder';

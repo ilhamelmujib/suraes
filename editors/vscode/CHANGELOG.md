@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.2
+
+- The panel works as before; inside, the messages between the extension and the page
+  are now one set of types (`editors/chat-core`), checked on both sides: a message
+  that one side sends and the other does not handle is an error when the extension is
+  built. The extension reads only the messages the page is known to send.
+- For contributors: `npm run check` runs the type checks, lint (Google's TypeScript
+  style and the rules of which code may import which), and all tests.
+
 ## 0.6.1
 
 - Workspace Trust: in a folder that is not trusted, Hermes asks before each change to a

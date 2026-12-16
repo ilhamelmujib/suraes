@@ -64,6 +64,7 @@
     s = s.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
     s = s.replace(/(^|[^*\w])\*(\S(?:[^*\n]*\S)?)\*(?!\w)/g, '$1<em>$2</em>');
     s = s.replace(/(^|[^_\w])_(\S(?:[^_\n]*\S)?)_(?!\w)/g, '$1<em>$2</em>');
+    // eslint-disable-next-line no-control-regex -- \u0000 marks where inline code goes back
     return s.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[Number(i)]);
   }
 
