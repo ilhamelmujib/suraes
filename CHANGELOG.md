@@ -485,6 +485,12 @@ section).
 
 ### Changed
 
+- A list of structs or tuples of 2 to 16 words keeps its elements in the list itself,
+  one after the other, instead of a heap box per element. Appending 100 rows of three
+  fields now takes 6 allocations instead of 106, and building, updating, filtering, and
+  sorting a list of a million 3-field structs runs in 32 ms instead of 40 ms. A list
+  literal stores its elements straight into the new list, without a capacity check
+  per element.
 - GPU tensor data of more than 1 MiB takes its own size rounded up to whole pages,
   not the next power of two: with its 16-byte header, a 2 MiB key or value cache took
   4 MiB, so the cache of a model used twice the memory it needed. A freed block is
@@ -695,6 +701,8 @@ section).
 
 ### Fixed
 
+- `m.items()` on a map made for the call (`["k": [1]].items()`) leaked the map, as
+  `keys()` and `values()` no longer did.
 - `Result.map` leaked the old value when it held a list, map, or string: the closure's
   result replaced it without freeing it. Found by a sample's leak check.
 - Values made in a loop inside a `scope` leaked. A `loop { }` that starts no task now
