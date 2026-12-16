@@ -8,6 +8,7 @@
 
 const vscode = require('vscode');
 const { findSuraes } = require('./suraesBin');
+const { setupHermes, hermesReady } = require('./hermesSetup');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -349,10 +350,16 @@ class ChatViewProvider {
     const model = chosenModel();
     this.model = model;
     if (!model) {
-      this.setStatus({ state: 'nomodel', message: whereModelsAre() });
+      this.setStatus({ state: 'nomodel', message: whereModelsAre(), setup: process.platform === 'darwin' && !hermesReady({ launcher: hermesPath() }) });
       return;
     }
-    if (model === HERMES) return this.startHermes();
+    if (model === HERMES) {
+      if (!hermesReady({ launcher: hermesPath() })) {
+        this.setStatus({ state: 'nomodel', message: 'Hermes is not set up on this machine yet', setup: process.platform === 'darwin' });
+        return;
+      }
+      return this.startHermes();
+    }
     if (!fs.existsSync(model)) {
       this.setStatus({ state: 'nomodel', message: `The model file was not found: ${model}` });
       return;
@@ -411,6 +418,8 @@ class ChatViewProvider {
       return;
     }
     const proc = new HermesProcess(hermesPath(), folder.uri.fsPath);
+    // edits in the project are made at once (the sandbox keeps them in it), unless set to ask
+    proc.editPolicy = config().get('chat.hermesEdits') === 'ask' ? 'ask' : 'workspace_session';
     this.router = hermesRouter();
     this.agent = true;
     this.edits = new Map();
@@ -472,6 +481,62 @@ class ChatViewProvider {
       this.setStatus({ state: 'error', model: name, message: `Hermes stopped: ${why}`, hermes: true });
     });
     proc.start();
+  }
+
+  /** Sets up Hermes from nothing (hermesSetup.js), with its progress in a notification
+   *  and the commands' output in "suraes: Hermes set-up"; then the chat uses Hermes. */
+  async setupHermes() {
+    if (this.settingUp) {
+      this.setupLog?.show(true);
+      return;
+    }
+    this.settingUp = true;
+    const out = (this.setupLog ||= vscode.window.createOutputChannel('suraes: Hermes set-up'));
+    out.appendLine(`— set-up of Hermes, ${new Date().toLocaleString()}`);
+    const ctl = new AbortController();
+    try {
+      const result = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: 'Setting up Hermes', cancellable: true },
+        (progress, token) => {
+          token.onCancellationRequested(() => ctl.abort());
+          return setupHermes({
+            bundle: path.join(this.context.extensionPath, 'hermes'),
+            signal: ctl.signal,
+            log: (t) => out.append(t),
+            step: (title) => {
+              progress.report({ message: title });
+              out.appendLine(`— ${title}`);
+              this.post({ type: 'setupStep', title });
+            },
+            confirm: async (question) =>
+              (await vscode.window.showWarningMessage(question, { modal: true, detail: 'Its settings are kept in ~/.hermes/config.yaml; the free models need no account.' }, 'Use the free models')) ===
+              'Use the free models',
+          });
+        },
+      );
+      for (const c of result.changed) out.appendLine(`  ${c}`);
+      out.appendLine(result.routerOk ? '— done: the free models answer' : "— done, but the free models did not answer (see above)");
+      // a launcher set by hand that is not there gives way to the one just made
+      if (config().get('chat.hermesPath') && !fs.existsSync(expand(config().get('chat.hermesPath')))) {
+        await config().update('chat.hermesPath', undefined, vscode.ConfigurationTarget.Global);
+      }
+      if (chosenModel() === HERMES) this.restart();
+      else await config().update('chat.model', HERMES, vscode.ConfigurationTarget.Global);
+      if (result.routerOk) vscode.window.showInformationMessage('Hermes is ready, with free models through 9router.');
+      else {
+        const pick = await vscode.window.showWarningMessage("Hermes is set up, but 9router's free models did not answer now.", 'Show the output');
+        if (pick) out.show(true);
+      }
+    } catch (err) {
+      out.appendLine(`— stopped: ${err.message}`);
+      const actions = err.action === 'node' ? ['Get Node.js'] : ['Show the output'];
+      this.post({ type: 'setupStep', title: undefined });
+      const pick = await vscode.window.showErrorMessage(`Hermes set-up: ${err.message}`, ...actions);
+      if (pick === 'Get Node.js') vscode.env.openExternal(vscode.Uri.parse('https://nodejs.org/en/download'));
+      else if (pick) out.show(true);
+    } finally {
+      this.settingUp = false;
+    }
   }
 
   /** Reads 9router's log while Hermes answers, to show which models it answers with. */
@@ -766,6 +831,9 @@ class ChatViewProvider {
         await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One });
         break;
       }
+      case 'setupHermes':
+        await this.setupHermes();
+        break;
       case 'chooseModel':
         await this.chooseModel();
         break;
@@ -977,12 +1045,18 @@ class ChatViewProvider {
       };
     };
     const items = [];
+    items.push({ label: 'Agent', kind: vscode.QuickPickItemKind.Separator });
     if (fs.existsSync(hermesPath())) {
-      items.push({ label: 'Agent', kind: vscode.QuickPickItemKind.Separator });
       items.push({
         label: (current === HERMES ? '$(check) ' : '') + 'Hermes',
         description: 'agent with its own models (~/.hermes/config.yaml) · may write only in this folder',
         file: HERMES,
+      });
+    } else if (process.platform === 'darwin') {
+      items.push({
+        label: '$(cloud-download) Set up Hermes…',
+        description: 'an agent with free models, no account: installs Hermes and 9router (a few minutes)',
+        action: 'setupHermes',
       });
     }
     const folders = [...new Set(models.map((m) => m.folder))];
@@ -1007,6 +1081,7 @@ class ChatViewProvider {
       matchOnDescription: true,
     });
     if (!picked) return;
+    if (picked.action === 'setupHermes') return this.setupHermes();
     if (picked.action === 'browse') return this.browseModel();
     if (picked.action === 'folder') return this.addModelFolder();
     if (picked.file && picked.file !== current) {
@@ -1065,6 +1140,7 @@ function activateChat(context) {
     vscode.commands.registerCommand('suraes.chat.open', () => vscode.commands.executeCommand('suraes.chat.focus')),
     vscode.commands.registerCommand('suraes.chat.new', () => provider.newConversation()),
     vscode.commands.registerCommand('suraes.chat.history', () => provider.showHistory()),
+    vscode.commands.registerCommand('suraes.hermes.setup', () => provider.setupHermes()),
     vscode.commands.registerCommand('suraes.chat.askSelection', () => provider.askAboutSelection()),
     vscode.commands.registerCommand('suraes.chat.chooseModel', () => provider.chooseModel()),
     vscode.commands.registerCommand('suraes.chat.settings', () =>
@@ -1077,6 +1153,11 @@ function activateChat(context) {
     vscode.window.onDidChangeActiveTextEditor((e) => provider.onEditor(e)),
     vscode.window.onDidChangeTextEditorSelection((e) => provider.onEditor(e.textEditor)),
     vscode.workspace.onDidChangeConfiguration((e) => {
+      // Hermes's approval of edits changes in its session, without a restart
+      if (e.affectsConfiguration('suraes.chat.hermesEdits') && provider.proc && provider.proc.applyEditPolicy) {
+        provider.proc.editPolicy = config().get('chat.hermesEdits') === 'ask' ? 'ask' : 'workspace_session';
+        provider.proc.applyEditPolicy();
+      }
       const used = ['model', 'languageReference', 'think', 'contextLength', 'systemMessage', 'agent', 'agentContextLength', 'hermesPath'];
       if (used.some((k) => e.affectsConfiguration(`suraes.chat.${k}`)) || e.affectsConfiguration('suraes.path')) {
         if (provider.view) provider.restart();

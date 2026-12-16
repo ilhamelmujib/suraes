@@ -23,6 +23,7 @@ const update = (u) => out({ method: 'session/update', params: { sessionId: 's1',
 let prompt;
 let sessions = 0;
 
+let policy = 'ask';
 createInterface({ input: process.stdin }).on('line', (line) => {
   const m = JSON.parse(line);
   if (m.method === 'initialize') {
@@ -36,7 +37,10 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     out({ id: m.id, result: { configOptions: models('openrouter:z-ai/glm-5.3') } });
   }
   else if (m.method === 'session/new') out({ id: m.id, result: { sessionId: 's' + ++sessions, cwd: m.params.cwd, configOptions: models('custom:9router:hermes-combo') } });
-  else if (m.method === 'session/cancel') {
+  else if (m.method === 'session/set_config_option') {
+    if (m.params.configId === 'edit_approval_policy') policy = m.params.value;
+    out({ id: m.id, result: { configOptions: [] } });
+  } else if (m.method === 'session/cancel') {
     if (prompt !== undefined) out({ id: prompt, result: { stopReason: 'cancelled' } });
     prompt = undefined;
   } else if (m.method === 'session/prompt') {
@@ -60,6 +64,13 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     update({ sessionUpdate: 'tool_call', toolCallId: 'c1', kind: 'read', title: 'read_file: a.txt', locations: [{ path: `${process.cwd()}/src/a.txt`, line: 3 }] });
     update({ sessionUpdate: 'tool_call_update', toolCallId: 'c1', status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'one' } }] });
     update({ sessionUpdate: 'usage_update', used: 1234, size: 65536 });
+    if (policy === 'workspace_session') {
+      // Accept Edits: an edit in the project is made without asking
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'answer:edited without asking' } });
+      out({ id: prompt, result: { stopReason: 'end_turn' } });
+      prompt = undefined;
+      return;
+    }
     out({
       id: 99,
       method: 'session/request_permission',

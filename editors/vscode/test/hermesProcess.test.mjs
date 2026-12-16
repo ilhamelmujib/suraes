@@ -87,6 +87,19 @@ assert.equal(seen.find((e) => e.type === 'piece').text, 'saw image/png');
   assert.deepEqual([m.name, m.id], ['OpenRouter · z-ai/glm-5.3', 'openrouter:z-ai/glm-5.3']);
 }
 
+// Accept Edits: Hermes is told so, and asks no more
+{
+  p.editPolicy = 'workspace_session';
+  await p.applyEditPolicy();
+  const turn2 = until(p, (e) => e.type === 'done');
+  assert.ok(p.send('hello'));
+  const seen2 = await turn2;
+  assert.equal(seen2.filter((e) => e.type === 'edit').length, 0, 'no question for an edit');
+  assert.equal(seen2.find((e) => e.type === 'piece').text, 'answer:edited without asking');
+  p.editPolicy = 'ask';
+  await p.applyEditPolicy();
+}
+
 // an old session opened again: its replay is not drawn; a missing one gives a new session
 const drawn = [];
 const watch = (e) => drawn.push(e);

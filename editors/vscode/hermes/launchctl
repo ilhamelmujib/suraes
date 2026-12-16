@@ -1,0 +1,9 @@
+#!/bin/sh
+# suraes-sandbox 1 (written by the suraes extension; a newer one replaces it)
+# Stand-in for launchctl inside the Hermes sandbox: no launchd services exist and
+# none can be started, so Hermes runs its gateway as a child, inside the sandbox.
+case "$1" in
+  print|list) echo "Could not find service in domain" >&2; exit 113 ;;
+  managername) echo "Background"; exit 0 ;;
+  *) echo "launchctl is not available in the Hermes sandbox" >&2; exit 1 ;;
+esac

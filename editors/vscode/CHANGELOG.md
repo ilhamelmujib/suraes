@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0
+
+- **Set up Hermes**, on a Mac, from nothing: in the empty chat, in the model list, or
+  with **suraes: Set Up Hermes**. It installs 9router (started at each login) with a
+  key for Hermes and the combo `hermes-combo` of free models that need no account,
+  installs Hermes Agent (without its background service), points it at the combo (its
+  key in `~/.hermes/.env`, never on a command line or in the output), installs the
+  sandbox that keeps it in the open folder, and checks that the models answer. Each
+  step looks first: what is set up already is kept, a Hermes with a model of its own is
+  asked about, and a sandbox file changed by hand is kept aside. Its progress is in a
+  notification (it can be cancelled), its output in **suraes: Hermes set-up**. It needs
+  Node.js; without it, the chat says where to get it.
+- Hermes creates and edits files in the open folder without asking
+  (`suraes.chat.hermesEdits`, `auto` by default; `ask` for the question before each
+  change). It still asks for sensitive files, such as `.env`, and before commands.
+- 9router is made to refuse requests without a key (it listens on the network too).
+
 ## 0.5.4
 
 - The microphone writes as you speak: the text comes into the input about once a

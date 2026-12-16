@@ -1,0 +1,70 @@
+;; suraes-sandbox 1 (written by the suraes extension; a newer one replaces it)
+;; macOS sandbox for Hermes: it may write only in the project folder (and its own
+;; state, caches, temp) and read only the project plus the tools it needs to run.
+;; Parameters: HOME, PROJECT (absolute, resolved paths). Later rules win.
+(version 1)
+(allow default)
+
+;; ---- Writes: nowhere, except these ----
+(deny file-write*
+  (subpath "/"))
+(allow file-write*
+  (subpath (param "PROJECT"))
+  (subpath (string-append (param "HOME") "/.hermes"))
+  (subpath (string-append (param "HOME") "/.cache"))
+  (subpath (string-append (param "HOME") "/.npm"))
+  (subpath (string-append (param "HOME") "/.gradle"))
+  (subpath (string-append (param "HOME") "/.konan"))
+  (subpath (string-append (param "HOME") "/Library/Caches"))
+  (subpath "/private/tmp")
+  (subpath "/private/var/folders")
+  (subpath "/dev"))
+
+;; ---- Reads inside HOME: nothing, except these ----
+(deny file-read-data
+  (subpath (param "HOME")))
+(allow file-read-data
+  (literal (param "HOME"))
+  (subpath (param "PROJECT"))
+  (subpath (string-append (param "HOME") "/.hermes"))
+  (subpath (string-append (param "HOME") "/.local"))
+  (subpath (string-append (param "HOME") "/homebrew"))
+  (subpath (string-append (param "HOME") "/.cache"))
+  (subpath (string-append (param "HOME") "/.config"))
+  (subpath (string-append (param "HOME") "/.nvm"))
+  (subpath (string-append (param "HOME") "/.npm"))
+  (subpath (string-append (param "HOME") "/.rbenv"))
+  (subpath (string-append (param "HOME") "/fvm"))
+  (subpath (string-append (param "HOME") "/.cargo"))
+  (subpath (string-append (param "HOME") "/.rustup"))
+  (subpath (string-append (param "HOME") "/.gradle"))
+  (subpath (string-append (param "HOME") "/.konan"))
+  (subpath (string-append (param "HOME") "/.docker/completions"))
+  (literal (string-append (param "HOME") "/.gitconfig"))
+  (literal (string-append (param "HOME") "/.zshrc"))
+  (literal (string-append (param "HOME") "/.zprofile"))
+  (literal (string-append (param "HOME") "/.zshenv"))
+  (literal (string-append (param "HOME") "/.bash_profile"))
+  (regex (string-append "^" (param "HOME") "/\\.zcompdump"))
+  (subpath (string-append (param "HOME") "/Library/Caches"))
+  (subpath (string-append (param "HOME") "/Library/Preferences")))
+;; Secrets kept closed even inside allowed folders.
+(deny file-read-data
+  (subpath (string-append (param "HOME") "/.config/gh"))
+  (subpath (string-append (param "HOME") "/.config/glab-cli")))
+;; Other disks stay closed too, except a project on one.
+(deny file-read-data file-write*
+  (subpath "/Volumes"))
+(allow file-read-data file-write*
+  (subpath (param "PROJECT")))
+
+;; No way out through launchd: Hermes starts its gateway via osascript/launchctl,
+;; which would run it (and every command it runs) outside this sandbox. Blocked,
+;; Hermes falls back to a plain child process, which stays inside.
+(deny process-exec
+  (literal "/bin/launchctl")
+  (literal "/usr/bin/osascript")
+  (literal "/usr/bin/open")
+  (literal "/usr/bin/crontab")
+  (literal "/usr/bin/at")
+  (literal "/usr/bin/batch"))

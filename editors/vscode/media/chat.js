@@ -101,10 +101,12 @@
     switch (state) {
       case 'nomodel':
         statusText.textContent = 'No model';
-        emptyText.textContent =
-          (s.message ? s.message + '. ' : '') +
-          'Choose a model (a GGUF file) to start. It runs on your own machine.';
-        emptyActions.append(button('Choose a model…', () => vscode.postMessage({ type: 'chooseModel' })));
+        emptyText.textContent = s.setup
+          ? (s.message ? s.message + '. ' : '') +
+            'Hermes is an agent with free models that need no account; setting it up installs Hermes and 9router (a few minutes). Or choose a model that runs on your own machine (a GGUF file).'
+          : (s.message ? s.message + '. ' : '') + 'Choose a model (a GGUF file) to start. It runs on your own machine.';
+        if (s.setup) emptyActions.append(button('Set up Hermes', () => vscode.postMessage({ type: 'setupHermes' })));
+        emptyActions.append(button('Choose a model…', () => vscode.postMessage({ type: 'chooseModel' }), Boolean(s.setup)));
         emptyActions.append(button('Settings', () => vscode.postMessage({ type: 'settings' }), true));
         break;
       case 'loading':
@@ -1098,6 +1100,12 @@
       }
       case 'restore':
         restore(m.turns || []);
+        break;
+      case 'setupStep':
+        // the set-up's step, in the status line while it runs
+        if (m.title) statusText.textContent = `Setting up Hermes: ${m.title}…`;
+        else if (readyText && state === 'ready') statusText.textContent = readyText;
+        else if (state === 'nomodel') statusText.textContent = 'No model';
         break;
       case 'droppedImages':
         onDroppedImages(m);

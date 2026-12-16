@@ -35,6 +35,30 @@ The model remembers the conversation until a new chat, up to `suraes.chat.contex
 tokens. With `suraes.chat.languageReference` the model gets the suraes language
 reference; it is read once for each model (a few seconds) and then kept in a cache file.
 
+## Hermes Agent, with free models (macOS)
+
+**Hermes** is an agent that reads, writes, and runs commands in the open folder. On a
+Mac it is set up for you: choose **Set up Hermes** in the empty chat (or in the model
+list, or run **suraes: Set Up Hermes**). It needs Node.js, and then, in a few minutes:
+
+- installs [9router](https://www.npmjs.com/package/9router), a router on this machine,
+  started at each login, with a key for Hermes and the combo `hermes-combo` of free
+  models that need no account;
+- installs [Hermes Agent](https://github.com/NousResearch/hermes-agent) (without its
+  background service), its model set to that combo;
+- installs a macOS sandbox (`~/.local/bin/hermes-here`): Hermes may write only in the
+  open folder.
+
+What is there already is kept: a Hermes with a model of its own is asked about first,
+and a file of the sandbox changed by hand is kept next to the new one
+(`….before-suraes`). The steps and their output are in the **suraes: Hermes set-up**
+output.
+
+Hermes creates and edits files in the folder without asking
+(`suraes.chat.hermesEdits`); it still asks for sensitive files (such as `.env`) and
+before commands. The status line names its model, and each answer the models 9router
+sent it to.
+
 ## Requirements
 
 The `suraes` command must be installed: download a release or build it from source
@@ -54,6 +78,8 @@ If it is not on `PATH`, set `suraes.path`.
 | `suraes.chat.think` | `false` | Let models that think before they answer (Qwen 3) think |
 | `suraes.chat.contextLength` | `8192` | The most tokens of a conversation |
 | `suraes.chat.systemMessage` | | A system message for the model |
+| `suraes.chat.hermesPath` | `~/.local/bin/hermes-here` | The sandboxed launcher of Hermes |
+| `suraes.chat.hermesEdits` | `auto` | `auto`: Hermes edits files in the folder without asking; `ask`: before each change |
 
 ## Development
 

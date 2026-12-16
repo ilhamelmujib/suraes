@@ -48,6 +48,9 @@ class HermesProcess extends EventEmitter {
     this.command = command;
     this.project = project;
     this.env = env || process.env;
+    /** Hermes's edit approval policy for each session: 'workspace_session' (edits in the
+     *  project are made without asking), or 'ask'. */
+    this.editPolicy = 'ask';
     this.child = undefined;
     this.ready = false;
     this.busy = false;
@@ -132,8 +135,23 @@ class HermesProcess extends EventEmitter {
     const s = await this.request('session/new', { cwd: this.project, mcpServers: [] });
     this.sessionId = s.sessionId;
     this.setModel(s && s.configOptions);
+    await this.applyEditPolicy();
     this.used = 0;
     this.size = 0;
+  }
+
+  /** Tells Hermes the edit approval policy of the session (Hermes asks by default). A
+   *  Hermes that cannot set it goes on asking. */
+  async applyEditPolicy() {
+    if (!this.sessionId || !this.editPolicy) return;
+    // a new session asks already
+    if (this.editPolicy === 'ask' && !this.policySet) return;
+    try {
+      await this.request('session/set_config_option', { sessionId: this.sessionId, configId: 'edit_approval_policy', value: this.editPolicy });
+      this.policySet = this.editPolicy !== 'ask';
+    } catch {
+      // (it asks before each edit)
+    }
   }
 
   /** Takes the model Hermes answers with from its settings (`configOptions`, as Zed shows
@@ -161,6 +179,7 @@ class HermesProcess extends EventEmitter {
       const s = await this.request('session/load', { sessionId: id, cwd: this.project, mcpServers: [] });
       this.sessionId = id;
       this.setModel(s && s.configOptions);
+      await this.applyEditPolicy();
       this.used = 0;
       return true;
     } catch {
