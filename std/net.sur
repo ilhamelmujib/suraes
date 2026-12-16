@@ -51,13 +51,16 @@ unsafe fun srConnect(addr: String, timeout: Double, out: *Int) -> Int
 unsafe fun srRead(fd: Int, max: Int, out: *Int) -> [UInt8]
 
 @extern("sr_net_write")
-unsafe fun srWrite(fd: Int, bytes: [UInt8], from: Int, to: Int, out: *Int) -> Bool
+unsafe fun srWrite(fd: Int, bytes: [UInt8], from: Int, to: Int) -> Int
 
 @extern("sr_net_write_text")
 unsafe fun srWriteText(fd: Int, text: String, out: *Int) -> Bool
 
+@extern("sr_net_read_into")
+unsafe fun srReadInto(fd: Int, into: [UInt8], max: Int) -> Int
+
 @extern("sr_net_text")
-unsafe fun srText(bytes: [UInt8], from: Int, to: Int, out: *Int) -> Bool
+unsafe fun srText(bytes: [UInt8], from: Int, to: Int) -> Int
 
 @extern("sr_net_timeout")
 unsafe fun srTimeout(fd: Int, secs: Double)
@@ -148,6 +151,30 @@ public class Conn: Drop {
         }
     }
 
+    /// Waits for bytes from the other side and adds them to the end of `buf`: the
+    /// fastest way to fill a buffer, since no list is made for them.
+    ///
+    /// @param max the most bytes to add at once.
+    /// @return how many bytes were added (at least one), 0 when the other side has
+    ///   closed the connection, or `err(…)` if the read failed.
+    public fun readInto(inout buf: [UInt8], max: Int = 65536) -> Result[Int, Error] {
+        let fd = self.fd.load()
+        if fd < 0 {
+            return ok(0)
+        }
+        // the list must be this variable's own before the runtime adds to it in place
+        buf.append(0)
+        let _ = buf.removeLast()
+        unsafe {
+            // minus the error message when the read failed
+            let n = srReadInto(fd, buf, max)
+            if n < 0 {
+                return err(Error.msg(mem.transmute[String](-n)))
+            }
+            ok(n)
+        }
+    }
+
     /// Sends `bytes[from..<to]` (all of `bytes` by default).
     ///
     /// @return `ok(())` once every byte is sent, or `err(…)` if the connection failed
@@ -155,11 +182,11 @@ public class Conn: Drop {
     public fun write(bytes: [UInt8], from: Int = 0, to: Int = -1) -> Result[(), Error] {
         let end = if to < 0 { bytes.count } else { to }
         unsafe {
-            let p = slot()
-            if !srWrite(self.fd.load(), bytes, from, end, p) {
-                return err(failure(p))
+            // the error message, or 0
+            let m = srWrite(self.fd.load(), bytes, from, end)
+            if m != 0 {
+                return err(Error.msg(mem.transmute[String](m)))
             }
-            cFree(p.cast[UInt8]())
         }
         ok(())
     }
@@ -256,13 +283,10 @@ public fun connect(addr: String, timeout: Double = 30.0) -> Result[Conn, Error] 
 public fun text(bytes: [UInt8], from: Int = 0, to: Int = -1) -> String? {
     let end = if to < 0 { bytes.count } else { to }
     unsafe {
-        let p = slot()
-        if !srText(bytes, from, end, p) {
-            cFree(p.cast[UInt8]())
+        let w = srText(bytes, from, end)
+        if w == 0 {
             return nil
         }
-        let s = mem.transmute[String](p.read())
-        cFree(p.cast[UInt8]())
-        some(s)
+        some(mem.transmute[String](w))
     }
 }

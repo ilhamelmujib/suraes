@@ -22,7 +22,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.csv` | `parse`, `format`, `quote`; CSV reading/writing with `@derive(Csv)` (see [below](#stdcsv)) |
 | `std.args` | Command-line parsing with `@derive(Args)` (see [06 §6.2](06-modules-tooling.md#62-entry-point)) |
 | `std.http` | `get post` client and a simple server |
-| `std.net` | TCP: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read write writeText setTimeout shutdown close`), `text(bytes)` (see [below](#stdnet)) |
+| `std.net` | TCP: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read readInto write writeText setTimeout shutdown close`), `text(bytes)` (see [below](#stdnet)) |
 | `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
 | `std.date` | `local(t)`, `utc(t)`, `at(t, offset)` → `DateTime` (`year month dayOfMonth hour minute second weekday offset`, `day() clock() iso() toString()`); `startOfDay("yyyy-mm-dd")`, `addDays`, `parseDay`, `offsetAt(t)`, `daysFromCivil`, `civilFromDays`: calendar dates and the local time zone for `time.now()` timestamps |
 | `std.file` | `File.open(path, create=true)` → `File` (`size() readAt(offset, count) writeAt(offset, bytes) sync() truncate(size) close()`, closed by `Drop` too): reading and writing at any offset in a file that stays open, for databases and logs |
@@ -290,7 +290,7 @@ fun main() -> Result[(), Error] {
 
 - `listen(addr) -> Result[Listener, Error]`: `addr` is `host:port`; port `0` picks a free port, and `listener.address` shows which. `listener.accept() -> Result[Conn, Error]` waits for the next connection.
 - `connect(addr, timeout=30.0) -> Result[Conn, Error]` opens a connection (any address the host name resolves to).
-- `conn.read(max=65536) -> Result[[UInt8], Error]` waits for bytes: the bytes that arrived, or an empty list when the other side has closed. `conn.write(bytes, from=0, to=-1)` and `conn.writeText(text)` send everything before they return. Small writes leave at once (Nagle's algorithm is off).
+- `conn.read(max=65536) -> Result[[UInt8], Error]` waits for bytes: the bytes that arrived, or an empty list when the other side has closed. `conn.readInto(&buf, max=65536) -> Result[Int, Error]` adds the bytes to the end of `buf` instead (no list per read: the fastest way to fill a buffer) and returns how many arrived, 0 when the other side has closed. `conn.write(bytes, from=0, to=-1)` and `conn.writeText(text)` send everything before they return. Small writes leave at once (Nagle's algorithm is off).
 - `conn.setTimeout(seconds)` limits how long each later `read` and `write` waits; past it they return `err(…)` with a message ending in `timed out`. `0` (the start) waits without limit. A client sets it so that a server that stops answering cannot block it forever.
 - `conn.shutdown()` ends both directions: a task waiting in `read` on the connection wakes up with no bytes (a server stops its clients' tasks this way). `close()` closes the socket; a `Listener` or `Conn` is also closed when its last reference goes away.
 - `text(bytes, from=0, to=-1) -> String?`: the bytes as text, or `nil` when they are not valid UTF-8.
