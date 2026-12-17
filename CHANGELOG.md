@@ -499,18 +499,22 @@ section).
 
 ### Changed
 
-- **Tasks are lightweight on macOS** (M:N). `spawn` no longer starts a thread: tasks run
+- **Tasks are lightweight on macOS and Linux** (M:N). `spawn` no longer starts a thread: tasks run
   on as many worker threads as there are cores (`SURAES_WORKERS=n` sets the number),
   each with a stack of its own (64 MiB reserved, a 16 KiB page used to start). A task
   that waits for a channel, a `Mutex` or `RwLock`, `join`, `time.sleep`, or a socket of
   `std.net` or `std.http` parks, and its worker runs another task without a call to the
-  system. Each worker has a kqueue: a socket a task waits for becomes non-blocking, and
-  its event wakes the worker of that task; a busy worker takes the events of many tasks
+  system. Each worker has a kqueue (Linux: an epoll, and a heap of timers): a socket a
+  task waits for becomes non-blocking, and its event wakes the worker of that task; a busy worker takes the events of many tasks
   at once, and wakes another when they would wait too long for it. 100,000 tasks that
   each sleep a second take 2.9 s. 16 tasks sharing 8 PostgreSQL connections: 32,000
   one-row queries in 177 ms instead of 212 (deadpool-postgres on tokio: 198), and 3,200
-  queries of 100 rows in 34.9 ms instead of 37.7. Programs do not change. Linux and
-  Windows keep a thread per task, and so does macOS with `SURAES_TASKS=threads`.
+  queries of 100 rows in 34.9 ms instead of 37.7. On Linux (arm64, in Docker on the
+  same machine): 100,000 sleeping tasks take 1.5 s instead of 6.0, and the pool runs
+  in 238 ms and 40.8 ms instead of 279 and 49.8 (deadpool-postgres: 268 and 45.3).
+  Programs do not change. Each stack is two mappings, so Linux's default
+  `vm.max_map_count` (65,530) allows about 32,000 tasks at once, as it did threads.
+  Windows keeps a thread per task, and so does any system with `SURAES_TASKS=threads`.
 - A `Channel` hands an item straight to a receiver that waits, so a receiver that comes
   later cannot take it first and leave the woken one with nothing to do.
 - Tasks no longer wait for each other to count references. Once a program had started
