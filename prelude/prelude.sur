@@ -552,6 +552,12 @@ extension List[T] {
     /// Nothing changes if `n` is at least the length; a negative `n` removes all elements.
     mutating fun truncate(n: Int)
 
+    /// Makes room for at least `n` elements in all, so that the list does not move
+    /// while it grows to that size. A list makes room as it grows anyway: this only
+    /// saves the copies when the final size is known first. Nothing changes if the
+    /// list has room for `n` already.
+    mutating fun reserve_capacity(n: Int)
+
     /// Appends all elements of `other`.
     ///
     /// `other` is copied first, so `xs.addAll(xs)` doubles the list.

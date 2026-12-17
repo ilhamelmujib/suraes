@@ -81,6 +81,9 @@ section).
 
 ### Added
 
+- **`xs.reserveCapacity(n)`** makes room for `n` elements at once, so a list that grows
+  to a size known in advance is not moved on the way (appending 10,000 elements after
+  it: 2 allocations).
 - **Many packages in one repository.** A git dependency can name a folder of the
   repository: `redis = { git = "…", tag = "redis-v0.1.0", dir = "redis" }`, or
   `suraes add redis --git URL --tag redis-v0.1.0 --dir redis`.
@@ -485,6 +488,10 @@ section).
 
 ### Changed
 
+- `Int(x)` of a `Double` takes the integer part from the number's bits instead of
+  calling the C library's `fmod` and `llrint`: 4.6 times faster (10 million conversions
+  in 42 ms instead of 195 ms). Comparing two strings that are the same str returns at
+  once.
 - A list of structs or tuples of 2 to 16 words keeps its elements in the list itself,
   one after the other, instead of a heap box per element. Appending 100 rows of three
   fields now takes 6 allocations instead of 106, and building, updating, filtering, and
