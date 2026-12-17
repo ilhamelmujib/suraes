@@ -499,6 +499,14 @@ section).
 
 ### Changed
 
+- Tasks no longer wait for each other to count references. Once a program had started
+  a task, every reference to a class object taken or given back, and every one to a
+  `Mutex`, `Atomic`, `RwLock`, or `Channel`, went through one lock shared by the whole
+  program; they now use atomic instructions. A `Channel` wakes one waiting receiver per
+  item (and one waiting sender per free place), after it has let go of its lock, instead
+  of waking every waiting task. 16 tasks sharing 8 PostgreSQL connections through a
+  `Channel` and `Mutex`es: 32,000 queries in 212 ms instead of 385, with a quarter of the
+  time in the system.
 - `Int(x)` of a `Double` takes the integer part from the number's bits instead of
   calling the C library's `fmod` and `llrint`: 4.6 times faster (10 million conversions
   in 42 ms instead of 195 ms). Comparing two strings that are the same str returns at
