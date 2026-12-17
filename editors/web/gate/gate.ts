@@ -7,6 +7,7 @@
 //   number a day, so the free providers' quota lasts;
 // - only the models it lists, and the suraes knowledge (llms-full.txt) as the system
 //   message, which it adds itself: it is a suraes assistant, not a free model for all;
+//   with it, the sections of the documentation that match the question (knowledge.ts);
 // - the router's key stays here, never in the page.
 //
 //     node gate.ts                    (configuration: the GATE_* variables below)
@@ -19,6 +20,8 @@ import {createServer} from 'node:http';
 import type {IncomingMessage, Server, ServerResponse} from 'node:http';
 import {homedir} from 'node:os';
 import {fileURLToPath} from 'node:url';
+import {Knowledge, readFolder} from './knowledge.ts';
+import type {Chunk} from './knowledge.ts';
 
 export interface GateModel {
   readonly id: string;
@@ -38,6 +41,8 @@ export interface GateConfig {
   readonly models: readonly GateModel[];
   /** The system message; a function so that it can be refreshed. */
   readonly system: () => string;
+  /** The documentation that matches a question, for the system message ("" if none). */
+  readonly knowledge?: (question: string) => string;
   readonly perMinute: number;
   readonly perDay: number;
   readonly totalPerDay: number;
@@ -167,6 +172,20 @@ export class Limits {
   }
 }
 
+/** What to look up in the documentation: the visitor's last two messages (a follow-up
+ *  as "and in a file?" needs the one before). */
+export function question(messages: readonly Message[]): string {
+  return messages
+    .filter(m => m.role === 'user')
+    .slice(-2)
+    .map(m =>
+      typeof m.content === 'string'
+        ? m.content
+        : m.content.map(p => (p.type === 'text' ? p.text : '')).join('\n'),
+    )
+    .join('\n');
+}
+
 function visitor(req: IncomingMessage, trustProxy: boolean): string {
   const own = req.socket.remoteAddress ?? '';
   const local =
@@ -257,6 +276,9 @@ export function createGate(c: GateConfig): Server {
         const messages = checkMessages(asked.messages, model.images);
         limits.take(visitor(req, c.trustProxy), now());
 
+        const found = c.knowledge?.(question(messages)) ?? '';
+        const system = found ? `${c.system()}\n\n${found}` : c.system();
+
         const ctl = new AbortController();
         res.on('close', () => ctl.abort());
         const started = now();
@@ -271,7 +293,7 @@ export function createGate(c: GateConfig): Server {
             model: model.id,
             stream: true,
             max_tokens: c.maxTokens,
-            messages: [{role: 'system', content: c.system()}, ...messages],
+            messages: [{role: 'system', content: system}, ...messages],
           }),
         });
         if (!up.ok || !up.body) {
@@ -313,6 +335,11 @@ export function createGate(c: GateConfig): Server {
 
 // ---------- run from the command line ----------
 
+/** What the page's Run can do, after the language: the model writes programs that run
+ *  there (GATE_SYSTEM_NOTE replaces it). */
+export const RUN_NOTE =
+  "About this chat: each suraes code block you write has a Run button that runs it in the visitor's browser, with the WebAssembly build of suraes. There are no files, no command-line arguments, no standard input and no network there. Unless the question asks for those, write programs that run as they are: put sample data in the program itself (a string literal for a text, an array for numbers) and print the result.";
+
 function env(name: string, fallback: string): string {
   const v = process.env[name];
   return v === undefined || v === '' ? fallback : v;
@@ -337,8 +364,32 @@ async function main(): Promise<void> {
       console.error(`gate: ${systemUrl}: ${(err as Error).message}`);
     }
   };
-  await refresh();
-  setInterval(() => void refresh(), 3600_000).unref();
+  // the documentation by section: the site's (reference, errors, standard library) and
+  // the gate's own folder (the packages' READMEs, from a repository that is not public)
+  const knowledgeUrl = env(
+    'GATE_KNOWLEDGE_URL',
+    'https://ilhamelmujib.github.io/suraes/chat/knowledge.json',
+  );
+  const knowledgeDir = env(
+    'GATE_KNOWLEDGE_DIR',
+    `${homedir()}/suraes-chat-gate/knowledge`,
+  );
+  const budget = Number(env('GATE_KNOWLEDGE_CHARS', '10000'));
+  let site: Chunk[] = [];
+  let knowledge = new Knowledge(readFolder(knowledgeDir));
+  const learn = async () => {
+    try {
+      const r = await fetch(knowledgeUrl);
+      if (r.ok) site = ((await r.json()) as {chunks: Chunk[]}).chunks;
+      else console.error(`gate: ${knowledgeUrl}: ${r.status}`);
+    } catch (err) {
+      console.error(`gate: ${knowledgeUrl}: ${(err as Error).message}`);
+    }
+    knowledge = new Knowledge([...site, ...readFolder(knowledgeDir)]);
+    console.log(`gate: ${knowledge.chunks.length} sections of documentation`);
+  };
+  await Promise.all([refresh(), learn()]);
+  setInterval(() => void Promise.all([refresh(), learn()]), 3600_000).unref();
   const models = JSON.parse(
     env(
       'GATE_MODELS',
@@ -351,8 +402,11 @@ async function main(): Promise<void> {
     origins: env('GATE_ORIGINS', 'https://ilhamelmujib.github.io').split(','),
     models,
     system: () =>
-      system ||
-      'You are the assistant of the suraes programming language. Answer in the language of the question.',
+      (system ||
+        'You are the assistant of the suraes programming language. Answer in the language of the question.') +
+      '\n\n' +
+      env('GATE_SYSTEM_NOTE', RUN_NOTE),
+    knowledge: q => knowledge.context(q, budget),
     perMinute: Number(env('GATE_PER_MINUTE', '6')),
     perDay: Number(env('GATE_PER_DAY', '40')),
     totalPerDay: Number(env('GATE_TOTAL_PER_DAY', '800')),

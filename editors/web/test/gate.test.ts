@@ -108,6 +108,37 @@ void test('an answer: the system message and the key added, the stream passed on
   }
 });
 
+void test('the documentation that matches the last questions, in the system message', async () => {
+  const asked: string[] = [];
+  const g = await gate({
+    knowledge: q => {
+      asked.push(q);
+      return q.includes('csv') ? 'CSV DOCS' : '';
+    },
+  });
+  try {
+    await g.chat([
+      {role: 'user', content: 'one'},
+      {role: 'assistant', content: 'ok'},
+      {role: 'user', content: 'read a csv'},
+      {role: 'assistant', content: 'ok'},
+      {role: 'user', content: [{type: 'text', text: 'and sum it'}]},
+    ]);
+    await g.chat([{role: 'user', content: 'hello'}]);
+    assert.deepEqual(asked, ['read a csv\nand sum it', 'hello']);
+    const system = (i: number) =>
+      (
+        JSON.parse(String(g.seen[i]!.init.body)) as {
+          messages: {content: unknown}[];
+        }
+      ).messages[0]!.content;
+    assert.equal(system(0), 'SYSTEM\n\nCSV DOCS');
+    assert.equal(system(1), 'SYSTEM');
+  } finally {
+    g.close();
+  }
+});
+
 void test('refused: another model, a system message, images for a text model', async () => {
   const g = await gate();
   try {
