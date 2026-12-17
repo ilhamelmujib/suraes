@@ -42,6 +42,12 @@ interface Chunk {
   error?: {code?: number; message?: string};
 }
 
+/** A model's name without its provider's path: `@cf/qwen/qwen2.5-coder-32b-instruct` is
+ *  `qwen2.5-coder-32b-instruct`. */
+export function shortModel(model: string): string {
+  return model.split('/').filter(Boolean).at(-1) ?? model;
+}
+
 /** What the visitor reads for an HTTP error: the gate writes its messages for them. */
 export function httpError(status: number, body: string): string {
   let message = '';
@@ -178,7 +184,8 @@ export class ChatAgent implements AgentBackend {
         );
         return;
       }
-      const answered = typeof c.model === 'string' ? c.model.trim() : '';
+      const answered =
+        typeof c.model === 'string' ? shortModel(c.model.trim()) : '';
       if (answered && answered !== routed && answered !== this.model.id) {
         routed = answered;
         this.emit({

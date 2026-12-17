@@ -21,6 +21,7 @@ import type {
   Turn,
   ViewMessage,
 } from '../../chat-core/src/index.ts';
+import {shortModel} from './chat-agent.ts';
 import type {RouterModel} from './chat-agent.ts';
 import type {WebSessionStore} from './session-store.ts';
 
@@ -175,7 +176,7 @@ export class WebHost {
 
   /** The model 9router last answered with, in this browser. */
   get routed(): string {
-    return this.p.local.getItem(ROUTED_KEY) ?? '';
+    return shortModel(this.p.local.getItem(ROUTED_KEY) ?? '');
   }
 
   /** The model changed, or the server failed: the model starts again; the conversation stays, and

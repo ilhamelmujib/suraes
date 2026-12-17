@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {AgentEvent} from '../../chat-core/src/index.ts';
-import {ChatAgent, asText, httpError} from '../src/chat-agent.ts';
+import {ChatAgent, asText, httpError, shortModel} from '../src/chat-agent.ts';
 import type {RouterModel} from '../src/chat-agent.ts';
 import {readModels} from '../src/models.ts';
 import {SseReader} from '../src/sse.ts';
@@ -233,4 +233,15 @@ void test('the model 9router chose: told once, from the chunks', async () => {
       latest: 'deepseek-v4.1-flash-free',
     },
   ]);
+});
+
+void test('a model shown without its provider path', () => {
+  assert.equal(
+    shortModel('@cf/qwen/qwen2.5-coder-32b-instruct'),
+    'qwen2.5-coder-32b-instruct',
+  );
+  assert.equal(
+    shortModel('deepseek-v4.1-flash-free'),
+    'deepseek-v4.1-flash-free',
+  );
 });
