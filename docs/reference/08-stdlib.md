@@ -13,7 +13,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedBy enumerate zip take skip chunked windowed any all count first last join`, on lists also `distinct flatMap` and, for a list of lists, `flatten`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
 | `std.math` | `sqrt exp log sin cos`; constants `PI E INF NAN`. `abs min max clamp` are methods of the numbers: `x.abs()`, `a.min(b)`, `x.clamp(lo, hi)` |
 | `std.random` | `Rng(seed=…)` (xorshift64*; without a seed, from the clock) with `next nextInt uniform normal choice shuffle` (see [below](#stdrandom)) |
-| `std.crypto` | `sha256 hmacSha256 pbkdf2 hashPassword checkPassword randomBytes equal hex fromHex`: hashes, signatures, password storage, and secure random bytes (see [below](#stdcrypto)) |
+| `std.crypto` | `sha256 sha384 sha512 hmacSha256 hmac hkdfExtract hkdfExpand pbkdf2 hashPassword checkPassword randomBytes equal hex fromHex`: hashes, signatures, key derivation, password storage, and secure random bytes; `std.crypto.aes` (AES-GCM), `.chacha` (ChaCha20-Poly1305), `.x25519`, `.ec` (P-256, P-384), `.rsa` (see [below](#stdcrypto)) |
 | `std.stats` | `compare(a, b)`: paired scores → mean difference, 95% interval, `verdict` (better, worse, same); `mean(xs)` (see [below](#stdstats)) |
 | `std.fs` | `readText readBytes writeText writeBytes appendText appendBytes rename sync exists remove listDir mkdir`; for files that must survive a crash, write a new file, `sync` it, then `rename` it over the old one |
 | `std.progress` | `start(total=, label=)` → `Bar` with `advance setDone say tick log finish`: a live line on a terminal, plain lines in a log (see [below](#stdprogress)) |
@@ -24,6 +24,8 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.args` | Command-line parsing with `@derive(Args)` (see [06 §6.2](06-modules-tooling.md#62-entry-point)) |
 | `std.http` | `get post` client and a simple server |
 | `std.net` | TCP: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read readInto write writeText trySend tryReadInto wait setTimeout shutdown close`), `text(bytes)` (see [below](#stdnet)) |
+| `std.tls` | `connect(addr, Config(serverName=…))`, `client(conn, cfg)` → `TlsConn` (the methods of `net.Conn`): a TLS 1.3 client written in suraes (see [below](#stdtls)) |
+| `std.x509` | `parsePem parseCert verifyChain matchesHost systemRoots`: certificates (see [below](#stdtls)) |
 | `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
 | `std.date` | `local(t)`, `utc(t)`, `at(t, offset)` → `DateTime` (`year month dayOfMonth hour minute second weekday offset`, `day() clock() iso() toString()`); `startOfDay("yyyy-mm-dd")`, `addDays`, `parseDay`, `offsetAt(t)`, `daysFromCivil`, `civilFromDays`: calendar dates and the local time zone for `time.now()` timestamps |
 | `std.file` | `File.open(path, create=true)` → `File` (`size() readAt(offset, count) writeAt(offset, bytes) sync() truncate(size) close()`, closed by `Drop` too): reading and writing at any offset in a file that stays open, for databases and logs |
@@ -213,6 +215,29 @@ let signature = crypto.hmacSha256(key, message.bytes())
 - `hashPassword(password, rounds=PASSWORD_ROUNDS) -> String` makes `pbkdf2-sha256$<rounds>$<salt>$<hash>` with a new random salt; `checkPassword(password, stored) -> Bool`. `PASSWORD_ROUNDS` is 600000 (OWASP's recommendation for PBKDF2-HMAC-SHA-256); one check takes about 1.3 s on an M-series Mac.
 - `randomBytes(n)` reads the system's secure source (`getentropy`, `rand_s` on Windows, `random_get` in WebAssembly): use it for keys, salts, and tokens, not `std.random`.
 - `equal(a, b)` compares in a time that does not depend on where the bytes differ (for signatures and tokens); `hex(bytes)` and `fromHex(text) -> [UInt8]?`.
+
+- `sha512(data)`, `sha384(data)` (FIPS 180-4); `hmac(h, key, data)` with `h` a `Digest` (`.sha256`, `.sha384`, `.sha512`); `hkdfExtract(h, salt, ikm)` and `hkdfExpand(h, prk, info, length)` (RFC 5869); `hashOf(h, data)`, `hashLen(h)`.
+- `std.crypto.aes`: `aesGcm(key)` (16 or 32 bytes) → `AesGcm`; `seal(k, nonce, aad, plaintext)` → ciphertext and 16-byte tag; `open(k, nonce, aad, sealed) -> [UInt8]?` (`nil`: the tag does not match). On arm64 and x86-64 it runs on the AES and carry-less multiply instructions (about 2.5 GB/s on an M-series Mac); `hardware()` says whether they are there (elsewhere a slow portable version runs).
+- `std.crypto.chacha`: `seal(key, nonce, aad, plaintext)` and `open(…)` for ChaCha20-Poly1305 (RFC 8439), `chacha20`, `poly1305`.
+- `std.crypto.x25519`: `x25519(scalar, point)`, `x25519Base(scalar)` (RFC 7748). `std.crypto.ec`: `p256()`, `p384()`, `newPrivate(c)`, `publicKey(c, k)`, `ecdh(c, k, peer) -> [UInt8]?`, `verify(c, key, digest, r, s)` (ECDSA). `std.crypto.rsa`: `RsaKey(n=, e=)`, `verifyPkcs1(k, h, digest, sig)`, `verifyPss(k, h, digest, sig)`. Signatures are verified, not made: these serve TLS clients and tokens signed elsewhere.
+
+## `std.tls`
+
+```suraes
+import std.tls
+
+let conn = tls.connect("example.com:443", tls.Config(serverName="example.com"))?
+conn.write("GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n".bytes())?
+var page: [UInt8] = []
+while conn.readInto(&page)? > 0 {}
+conn.close()
+```
+
+- A TLS 1.3 client (RFC 8446) written in suraes, with no C library: key exchange X25519, P-256 or P-384 (with HelloRetryRequest); `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (AES first when the processor has AES instructions); server certificates signed with ECDSA (P-256, P-384) or RSA (PKCS #1 v1.5 for the chain, PSS for the handshake). TLS 1.2 servers are refused.
+- `Config`: `serverName` (sent as SNI unless it is an IP address, and the name the certificate must be for), `verifyChain=true`, `verifyName=true`, `roots` (empty: the system's, from `SSL_CERT_FILE` or the usual bundle files), `alpn` (protocols offered; `conn.alpn` is the one chosen).
+- `connect(addr, cfg)` opens the TCP connection too; `client(conn, cfg)` runs the handshake on a `net.Conn` already open (after a protocol's own "start TLS" step, like PostgreSQL's). The `TlsConn` has `net.Conn`'s methods: `read readInto write trySend tryReadInto wait setTimeout shutdown close` (`close` sends close_notify first). `suite`, `group` and `peerCerts` (DER) tell what was agreed; `serverEndPoint()` is the `tls-server-end-point` channel binding (RFC 5929) for SCRAM.
+- Session tickets are ignored (no resumption, no 0-RTT); a client certificate is never sent (a server that asks gets an empty one).
+- `std.x509`: `parsePem(text) -> [Cert]`, `parseCert(der) -> Cert?` (`subject issuer notBefore notAfter dnsNames ips commonName isCa keyType sigAlg`), `verifyChain(chain, roots, now) -> String` (empty: trusted; otherwise why not), `matchesHost(cert, host)` (one `*` in the leftmost label; IP addresses), `systemRoots()`.
 
 ## `std.record`
 

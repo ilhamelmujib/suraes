@@ -81,6 +81,25 @@ section).
 
 ### Added
 
+- **`std.tls`: a TLS 1.3 client written in suraes**, with no C library:
+  `tls.connect(addr, Config(serverName=…))`, or `tls.client(conn, cfg)` on a connection
+  already open. It has X25519, P-256 and P-384 key exchange (with HelloRetryRequest), the
+  AES-128-GCM, AES-256-GCM and ChaCha20-Poly1305 suites, and ECDSA and RSA (PKCS #1,
+  PSS) certificates. It checks the chain against the system's roots or given ones, and
+  the host name. The `TlsConn` has `net.Conn`'s methods, the non-blocking ones
+  included, plus `serverEndPoint()` for SCRAM channel binding. Checked against OpenSSL
+  and public HTTPS servers.
+- **`std.x509`**: certificates from PEM or DER (`parsePem`, `parseCert`), chain checks
+  (`verifyChain`), host names (`matchesHost`), and the system's roots (`systemRoots`).
+- **`std.crypto` gains `sha512`, `sha384`, `hmac(h, key, data)` over SHA-256/384/512, and
+  HKDF** (`hkdfExtract`, `hkdfExpand`), with the `Digest` enum.
+- **`std.crypto.aes`**: AES-128-GCM and AES-256-GCM. On arm64 (AESE/PMULL) and x86-64
+  (AES-NI/PCLMULQDQ) the work runs as machine-code kernels, at about 2.3–2.7 GB/s on an
+  M-series Mac. `aes.hardware()` says whether the instructions are there; without them
+  a portable version runs, and TLS prefers ChaCha20.
+- **`std.crypto.chacha`, `.x25519`, `.ec`, `.rsa`, `.bn`**: ChaCha20-Poly1305 (RFC 8439),
+  X25519 (RFC 7748), P-256/P-384 ECDH and ECDSA verification, RSA PKCS #1 v1.5 and PSS
+  verification, and the constant-time Montgomery arithmetic beneath them.
 - **A protocol's static function through a type parameter**: `T.make(i)` in
   `fun many[T: Make](k: Int)` calls the `make` of the type each instance is made for,
   a built-in type's from its extension.

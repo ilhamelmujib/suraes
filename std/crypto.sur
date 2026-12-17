@@ -401,3 +401,206 @@ public fun checkPassword(password: String, stored: String) -> Bool {
     }
     equal(pbkdf2(password.bytes(), salt, rounds), want)
 }
+
+// SHA-512 and SHA-384 (FIPS 180-4), HMAC over SHA-256/384/512 (RFC 2104), and HKDF
+// (RFC 5869). SHA-512's arithmetic is on 64-bit words, wrapping.
+
+const K512 = [
+    0x428a2f98d728ae22, 0x7137449123ef65cd, -5349999486874862801, -1606136188198331460, 0x3956c25bf348b538, 0x59f111f1b605d019, -7908458776815382629, -6116909921290321640,
+    -2880145864133508542, 0x12835b0145706fbe, 0x243185be4ee4b28c, 0x550c7dc3d5ffb4e2, 0x72be5d74f27b896f, -9160688886553864527, -7215885187991268811, -4495734319001033068,
+    -1973867731355612462, -1171420211273849373, 0xfc19dc68b8cd5b5, 0x240ca1cc77ac9c65, 0x2de92c6f592b0275, 0x4a7484aa6ea6e483, 0x5cb0a9dcbd41fbd4, 0x76f988da831153b5,
+    -7476448914759557205, -6327057829258317296, -5763719355590565569, -4658551843659510044, -4116276920077217854, -3051310485924567259, 0x6ca6351e003826f, 0x142929670a0e6e70,
+    0x27b70a8546d22ffc, 0x2e1b21385c26c926, 0x4d2c6dfc5ac42aed, 0x53380d139d95b3df, 0x650a73548baf63de, 0x766a0abb3c77b2a8, -9096487096722542874, -7894198246740708037,
+    -6719396339535248540, -6333637450476146687, -4446306890439682159, -4076793802049405392, -3345356375505022440, -2983346525034927856, -860691631967231958, 0x106aa07032bbd1b8,
+    0x19a4c116b8d2d0c8, 0x1e376c085141ab53, 0x2748774cdf8eeb99, 0x34b0bcb5e19b48a8, 0x391c0cb3c5c95a63, 0x4ed8aa4ae3418acb, 0x5b9cca4f7763e373, 0x682e6ff3d6b2b8a3,
+    0x748f82ee5defb2fc, 0x78a5636f43172f60, -8878714635349349518, -8302665154208450068, -8016688836872298968, -6606660893046293015, -4685533653050689259, -4147400797238176981,
+    -3880063495543823972, -3348786107499101689, -1523767162380948706, -757361751448694408, 0x6f067aa72176fba, 0xa637dc5a2c898a6, 0x113f9804bef90dae, 0x1b710b35131c471b,
+    0x28db77f523047d84, 0x32caab7b40c72493, 0x3c9ebe0a15c9bebc, 0x431d67c49c100d4c, 0x4cc5d4becb3e42b6, 0x597f299cfc657e2a, 0x5fcb6fab3ad6faec, 0x6c44198c4a475817,
+]
+
+const START512 = [0x6a09e667f3bcc908, -4942790177534073029, 0x3c6ef372fe94f82b, -6534734903238641935, 0x510e527fade682d1, -7276294671716946913, 0x1f83d9abfb41bd6b, 0x5be0cd19137e2179]
+
+const START384 = [-3766243637369397544, 0x629a292a367cd507, -7973340178411365097, 0x152fecd8f70e5939, 0x67332667ffc00b31, -8163818279084223215, -2662702644619276377, 0x47b5481dbefa4fa4]
+
+fun rotr64(x: Int, n: Int) -> Int = x.shr_u(n) | (x << (64 - n))
+
+fun compress512(inout h: [Int], inout w: [Int]) {
+    for t in 16..<80 {
+        let a = w[t - 15]
+        let b = w[t - 2]
+        let s0 = rotr64(a, 1) ^ rotr64(a, 8) ^ a.shr_u(7)
+        let s1 = rotr64(b, 19) ^ rotr64(b, 61) ^ b.shr_u(6)
+        w[t] = w[t - 16].wrapping_add(s0).wrapping_add(w[t - 7]).wrapping_add(s1)
+    }
+    var a = h[0]
+    var b = h[1]
+    var c = h[2]
+    var d = h[3]
+    var e = h[4]
+    var f = h[5]
+    var g = h[6]
+    var k = h[7]
+    for t in 0..<80 {
+        let s1 = rotr64(e, 14) ^ rotr64(e, 18) ^ rotr64(e, 41)
+        let ch = (e & f) ^ (~e & g)
+        let t1 = k.wrapping_add(s1).wrapping_add(ch).wrapping_add(K512[t]).wrapping_add(w[t])
+        let s0 = rotr64(a, 28) ^ rotr64(a, 34) ^ rotr64(a, 39)
+        let maj = (a & b) ^ (a & c) ^ (b & c)
+        let t2 = s0.wrapping_add(maj)
+        k = g
+        g = f
+        f = e
+        e = d.wrapping_add(t1)
+        d = c
+        c = b
+        b = a
+        a = t1.wrapping_add(t2)
+    }
+    h[0] = h[0].wrapping_add(a)
+    h[1] = h[1].wrapping_add(b)
+    h[2] = h[2].wrapping_add(c)
+    h[3] = h[3].wrapping_add(d)
+    h[4] = h[4].wrapping_add(e)
+    h[5] = h[5].wrapping_add(f)
+    h[6] = h[6].wrapping_add(g)
+    h[7] = h[7].wrapping_add(k)
+}
+
+fun word64(data: [UInt8], p: Int) -> Int {
+    var x = 0
+    for i in 0..<8 {
+        x = (x << 8) | Int(data[p + i])
+    }
+    x
+}
+
+/// Hashes `data` into `h` as the end of a message whose first `before` bytes (a
+/// multiple of 128) are already in `h`.
+fun finish512(inout h: [Int], data: [UInt8], before: Int) {
+    var w = List.filled(80, 0)
+    let n = data.count
+    var i = 0
+    while i + 128 <= n {
+        for j in 0..<16 {
+            w[j] = word64(data, i + 8 * j)
+        }
+        compress512(&h, &w)
+        i += 128
+    }
+    var last = List.filled(if n - i < 112 { 128 } else { 256 }, UInt8(0))
+    for j in i..<n {
+        last[j - i] = data[j]
+    }
+    last[n - i] = 0x80
+    // the length in bits (a message of under 2^61 bytes: the top 64 bits are zero)
+    let bits = (before + n) * 8
+    for j in 0..<8 {
+        last[last.count - 1 - j] = UInt8(bits.shr_u(8 * j) & 255)
+    }
+    var at = 0
+    while at < last.count {
+        for j in 0..<16 {
+            w[j] = word64(last, at + 8 * j)
+        }
+        compress512(&h, &w)
+        at += 128
+    }
+}
+
+fun digest512(h: [Int], n: Int) -> [UInt8] {
+    var out: [UInt8] = []
+    for i in 0..<n {
+        let x = h[i]
+        for j in 0..<8 {
+            out.append(UInt8(x.shr_u(56 - 8 * j) & 255))
+        }
+    }
+    out
+}
+
+/// The SHA-512 hash of `data`: 64 bytes.
+public fun sha512(data: [UInt8]) -> [UInt8] {
+    var h = START512
+    finish512(&h, data, 0)
+    digest512(h, 8)
+}
+
+/// The SHA-384 hash of `data`: 48 bytes.
+public fun sha384(data: [UInt8]) -> [UInt8] {
+    var h = START384
+    finish512(&h, data, 0)
+    digest512(h, 6)
+}
+
+/// A hash function for [hmac] and HKDF.
+public enum Digest {
+    /// SHA-256: 32 bytes
+    sha256
+    /// SHA-384: 48 bytes
+    sha384
+    /// SHA-512: 64 bytes
+    sha512
+}
+
+/// The hash of `data` with `h`.
+public fun hashOf(h: Digest, data: [UInt8]) -> [UInt8] = when h {
+    .sha256 -> sha256(data)
+    .sha384 -> sha384(data)
+    .sha512 -> sha512(data)
+}
+
+/// The length of a hash made by `h`, in bytes.
+public fun hashLen(h: Digest) -> Int = when h {
+    .sha256 -> 32
+    .sha384 -> 48
+    .sha512 -> 64
+}
+
+fun blockLen(h: Digest) -> Int = when h {
+    .sha256 -> 64
+    else -> 128
+}
+
+/// HMAC of `data` with `key` over hash `h` (RFC 2104).
+public fun hmac(h: Digest, key: [UInt8], data: [UInt8]) -> [UInt8] {
+    let bl = blockLen(h)
+    let k = if key.count > bl { hashOf(h, key) } else { key }
+    var inner: [UInt8] = []
+    var outer: [UInt8] = []
+    inner.reserveCapacity(bl + data.count)
+    for i in 0..<bl {
+        let b = if i < k.count { Int(k[i]) } else { 0 }
+        inner.append(UInt8(b ^ 0x36))
+        outer.append(UInt8(b ^ 0x5c))
+    }
+    inner.addAll(data)
+    outer.addAll(hashOf(h, inner))
+    hashOf(h, outer)
+}
+
+/// HKDF-Extract (RFC 5869): a pseudorandom key from input keying material `ikm` and
+/// `salt` (empty: zeros).
+public fun hkdfExtract(h: Digest, salt: [UInt8], ikm: [UInt8]) -> [UInt8] {
+    let s = if salt.isEmpty { List.filled(hashLen(h), UInt8(0)) } else { salt }
+    hmac(h, s, ikm)
+}
+
+/// HKDF-Expand (RFC 5869): `length` bytes from pseudorandom key `prk` and `info`.
+public fun hkdfExpand(h: Digest, prk: [UInt8], info: [UInt8], length: Int) -> [UInt8] {
+    var out: [UInt8] = []
+    var t: [UInt8] = []
+    var i = 1
+    while out.count < length {
+        var m = t
+        m.addAll(info)
+        m.append(UInt8(i))
+        t = hmac(h, prk, m)
+        for b in t {
+            if out.count < length {
+                out.append(b)
+            }
+        }
+        i += 1
+    }
+    out
+}

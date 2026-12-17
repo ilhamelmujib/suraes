@@ -1,0 +1,158 @@
+// X25519 key agreement (RFC 7748). Field elements of GF(2^255 - 19) are 16 limbs of
+// 16 bits (TweetNaCl's layout): every product fits in 64 bits, and the ladder runs in
+// the same time for every key (swaps by masks, no branches on secret bits).
+
+/// Carries limbs above 16 bits upward; the top carry wraps to limb 0 times 38.
+fun carry(inout o: [Int]) {
+    for i in 0..<16 {
+        o[i] += 1 << 16
+        let c = o[i] >> 16
+        if i < 15 {
+            o[i + 1] += c - 1
+        } else {
+            o[0] += 38 * (c - 1)
+        }
+        o[i] -= c << 16
+    }
+}
+
+/// Swaps `p` and `q` if `b` is 1, without a branch.
+fun cswap(inout p: [Int], inout q: [Int], b: Int) {
+    let m = -b
+    for i in 0..<16 {
+        let t = m & (p[i] ^ q[i])
+        p[i] = p[i] ^ t
+        q[i] = q[i] ^ t
+    }
+}
+
+fun add(a: [Int], b: [Int]) -> [Int] {
+    var o = List.filled(16, 0)
+    for i in 0..<16 {
+        o[i] = a[i] + b[i]
+    }
+    o
+}
+
+fun sub(a: [Int], b: [Int]) -> [Int] {
+    var o = List.filled(16, 0)
+    for i in 0..<16 {
+        o[i] = a[i] - b[i]
+    }
+    o
+}
+
+fun mul(a: [Int], b: [Int]) -> [Int] {
+    var t = List.filled(31, 0)
+    for i in 0..<16 {
+        let ai = a[i]
+        for j in 0..<16 {
+            t[i + j] += ai * b[j]
+        }
+    }
+    var o = List.filled(16, 0)
+    for i in 0..<15 {
+        o[i] = t[i] + 38 * t[i + 16]
+    }
+    o[15] = t[15]
+    carry(&o)
+    carry(&o)
+    o
+}
+
+fun inv(x: [Int]) -> [Int] {
+    var c = x
+    var a = 253
+    while a >= 0 {
+        c = mul(c, c)
+        if a != 2 && a != 4 {
+            c = mul(c, x)
+        }
+        a -= 1
+    }
+    c
+}
+
+fun unpack(b: [UInt8]) -> [Int] {
+    var o = List.filled(16, 0)
+    for i in 0..<16 {
+        o[i] = Int(b[2 * i]) + (Int(b[2 * i + 1]) << 8)
+    }
+    o[15] = o[15] & 0x7fff
+    o
+}
+
+fun pack(n: [Int]) -> [UInt8] {
+    var t = n
+    carry(&t)
+    carry(&t)
+    carry(&t)
+    var m = List.filled(16, 0)
+    for _ in 0..<2 {
+        m[0] = t[0] - 0xffed
+        for i in 1..<15 {
+            m[i] = t[i] - 0xffff - ((m[i - 1] >> 16) & 1)
+            m[i - 1] = m[i - 1] & 0xffff
+        }
+        m[15] = t[15] - 0x7fff - ((m[14] >> 16) & 1)
+        let b = (m[15] >> 16) & 1
+        m[14] = m[14] & 0xffff
+        cswap(&t, &m, 1 - b)
+    }
+    var o: [UInt8] = []
+    for i in 0..<16 {
+        o.append(UInt8(t[i] & 255))
+        o.append(UInt8((t[i] >> 8) & 255))
+    }
+    o
+}
+
+/// X25519(`scalar`, `point`): 32 bytes each (RFC 7748, section 5).
+public fun x25519(scalar: [UInt8], point: [UInt8]) -> [UInt8] {
+    var z = scalar
+    z[31] = UInt8((Int(scalar[31]) & 127) | 64)
+    z[0] = UInt8(Int(scalar[0]) & 248)
+    let x = unpack(point)
+    var a = List.filled(16, 0)
+    var b = x
+    var c = List.filled(16, 0)
+    var d = List.filled(16, 0)
+    a[0] = 1
+    d[0] = 1
+    let k121665 = [0xDB41, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    var i = 254
+    while i >= 0 {
+        let r = (Int(z[i >> 3]) >> (i & 7)) & 1
+        cswap(&a, &b, r)
+        cswap(&c, &d, r)
+        var e = add(a, c)
+        a = sub(a, c)
+        c = add(b, d)
+        b = sub(b, d)
+        d = mul(e, e)
+        let f = mul(a, a)
+        a = mul(c, a)
+        c = mul(b, e)
+        e = add(a, c)
+        a = sub(a, c)
+        b = mul(a, a)
+        c = sub(d, f)
+        a = mul(c, k121665)
+        a = add(a, d)
+        c = mul(c, a)
+        a = mul(d, f)
+        d = mul(b, x)
+        b = mul(e, e)
+        cswap(&a, &b, r)
+        cswap(&c, &d, r)
+        i -= 1
+    }
+    pack(mul(a, inv(c)))
+}
+
+/// The public key of private key `scalar`: X25519 of the base point 9.
+public fun x25519Base(scalar: [UInt8]) -> [UInt8] {
+    var nine = List.filled(32, UInt8(0))
+    nine[0] = 9
+    x25519(scalar, nine)
+}

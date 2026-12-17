@@ -1,0 +1,892 @@
+// A TLS 1.3 client (RFC 8446) over a std.net connection, in suraes: no C library.
+//
+// Key exchange X25519, P-256 or P-384 (the server picks); records ChaCha20-Poly1305;
+// the server proves itself with an RSA (PSS) or ECDSA signature, and its certificate
+// chain is checked against trusted roots and the server's name.
+
+import std.net
+import std.crypto
+import std.crypto.{Digest, hashOf, hashLen, hmac, hkdfExtract, hkdfExpand, sha384, sha512}
+import std.crypto.chacha.*
+import std.crypto.aes
+import std.crypto.x25519.*
+import std.crypto.ec.*
+import std.crypto.rsa.*
+import std.x509.*
+
+// ---------- settings ----------
+
+/// How a client checks the server.
+public struct Config {
+    /// the name the server's certificate must be for (also sent as SNI); empty: none
+    public serverName: String = ""
+    /// check that the certificate chain leads to a trusted root
+    public verifyChain: Bool = true
+    /// check that the certificate is for `serverName`
+    public verifyName: Bool = true
+    /// the trusted roots; empty: the system's
+    public roots: [Cert] = []
+    /// application protocols to offer (ALPN), for example ["postgresql"]
+    public alpn: [String] = []
+}
+
+// ---------- bytes ----------
+
+fun be16(b: [UInt8], p: Int) -> Int = (Int(b[p]) << 8) | Int(b[p + 1])
+
+fun be24(b: [UInt8], p: Int) -> Int = (Int(b[p]) << 16) | (Int(b[p + 1]) << 8) | Int(b[p + 2])
+
+fun be16put(inout b: [UInt8], v: Int) {
+    b.append(UInt8((v >> 8) & 255))
+    b.append(UInt8(v & 255))
+}
+
+fun put24(inout b: [UInt8], v: Int) {
+    b.append(UInt8((v >> 16) & 255))
+    b.append(UInt8((v >> 8) & 255))
+    b.append(UInt8(v & 255))
+}
+
+/// `body` after its length in `n` bytes.
+fun vec(n: Int, body: [UInt8]) -> [UInt8] {
+    var out: [UInt8] = []
+    if n == 1 {
+        out.append(UInt8(body.count))
+    } else if n == 2 {
+        be16put(&out, body.count)
+    } else {
+        put24(&out, body.count)
+    }
+    out.addAll(body)
+    out
+}
+
+/// A handshake message: type, 24-bit length, body.
+fun hsMsg(typ: Int, body: [UInt8]) -> [UInt8] {
+    var out: [UInt8] = [UInt8(typ)]
+    out.addAll(vec(3, body))
+    out
+}
+
+fun ext(typ: Int, body: [UInt8]) -> [UInt8] {
+    var out: [UInt8] = []
+    be16put(&out, typ)
+    out.addAll(vec(2, body))
+    out
+}
+
+fun fail(msg: String) -> Error = Error.msg("tls: {msg}")
+
+// ---------- key schedule ----------
+
+/// HKDF-Expand-Label (RFC 8446, 7.1).
+fun expandLabel(h: Digest, secret: [UInt8], label: String, context: [UInt8], len: Int) -> [UInt8] {
+    var info: [UInt8] = []
+    be16put(&info, len)
+    var full = "tls13 ".bytes()
+    full.addAll(label.bytes())
+    info.addAll(vec(1, full))
+    info.addAll(vec(1, context))
+    hkdfExpand(h, secret, info, len)
+}
+
+fun deriveSecret(h: Digest, secret: [UInt8], label: String, transcript: [UInt8]) -> [UInt8] = expandLabel(h, secret, label, hashOf(h, transcript), hashLen(h))
+
+/// One direction's record protection: key, IV, and the sequence number.
+struct Keys {
+    key: [UInt8]
+    iv: [UInt8]
+    seq: Int
+    /// the key prepared for AES-GCM (TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384);
+    /// nil: ChaCha20-Poly1305
+    gcm: aes.AesGcm? = nil
+}
+
+const AES_128_GCM = 0x1301
+const AES_256_GCM = 0x1302
+const CHACHA20_POLY1305 = 0x1303
+
+/// The hash of a cipher suite's key schedule.
+fun suiteHash(suite: Int) -> Digest = if suite == AES_256_GCM { Digest.sha384 } else { Digest.sha256 }
+
+fun keysOf(suite: Int, h: Digest, secret: [UInt8]) -> Keys {
+    let key = expandLabel(h, secret, "key", [], if suite == AES_128_GCM { 16 } else { 32 })
+    let iv = expandLabel(h, secret, "iv", [], 12)
+    if suite == CHACHA20_POLY1305 {
+        return Keys(key=key, iv=iv, seq=0)
+    }
+    Keys(key=key, iv=iv, seq=0, gcm=some(aes.aesGcm(key)))
+}
+
+/// Encrypts with `k`'s cipher (AEAD): the ciphertext and the tag.
+fun sealWith(k: Keys, aad: [UInt8], pt: [UInt8]) -> [UInt8] = when k.gcm {
+    some(g) -> aes.seal(g, nonceOf(k), aad, pt)
+    nil -> seal(k.key, nonceOf(k), aad, pt)
+}
+
+/// Decrypts with `k`'s cipher, or nil when the tag does not match.
+fun openWith(k: Keys, aad: [UInt8], ct: [UInt8]) -> [UInt8]? = when k.gcm {
+    some(g) -> aes.open(g, nonceOf(k), aad, ct)
+    nil -> open(k.key, nonceOf(k), aad, ct)
+}
+
+/// The cipher suites offered, best first: AES-GCM when the processor has AES
+/// instructions, otherwise ChaCha20 (fast and constant-time in software).
+fun suitesOffered() -> [Int] = if aes.hardware() {
+    [AES_128_GCM, AES_256_GCM, CHACHA20_POLY1305]
+} else {
+    [CHACHA20_POLY1305, AES_128_GCM, AES_256_GCM]
+}
+
+fun nonceOf(k: Keys) -> [UInt8] {
+    var n = k.iv
+    for i in 0..<8 {
+        n[11 - i] = UInt8(Int(n[11 - i]) ^ ((k.seq >> (8 * i)) & 255))
+    }
+    n
+}
+
+// ---------- the connection ----------
+
+/// A TLS connection: read and write as on a net.Conn.
+public class TlsConn: Drop {
+    conn: net.Conn
+    hash: Digest
+    /// the cipher suite (0x1301, 0x1302 or 0x1303)
+    public suite: Int = 0x1303
+    rk: Keys
+    wk: Keys
+    rsecret: [UInt8]
+    wsecret: [UInt8]
+    /// bytes received and not yet taken as records
+    raw: [UInt8] = []
+    rawPos: Int = 0
+    /// application data decrypted and not yet read
+    plain: [UInt8] = []
+    plainPos: Int = 0
+    /// handshake bytes not yet a whole message (after the handshake: tickets, KeyUpdate)
+    hsBuf: [UInt8] = []
+    closed: Bool = false
+    /// the server's certificates, leaf first (DER)
+    public peerCerts: [[UInt8]] = []
+    /// the application protocol the server chose (ALPN), or empty
+    public alpn: String = ""
+    /// the group of the key exchange and the server's signature scheme
+    public group: Int = 0
+
+    /// ciphertext made by `trySend` and not yet taken by the connection
+    pendingOut: [UInt8] = []
+    /// the connection said it ended
+    eof: Bool = false
+    /// the handshake is over
+    established: Bool = false
+
+    /// Takes one whole record from the bytes received, if there is one: (type,
+    /// plaintext). Protected records are decrypted with the current keys.
+    fun takeRecord() -> Result[(Int, [UInt8])?, Error] {
+        loop {
+            let avail = self.raw.count - self.rawPos
+            if avail < 5 {
+                return ok(nil)
+            }
+            let p = self.rawPos
+            let len = be16(self.raw, p + 3)
+            if len > 16640 {
+                return err(fail("record too long"))
+            }
+            if avail < 5 + len {
+                return ok(nil)
+            }
+            let typ = Int(self.raw[p])
+            self.rawPos = p + 5 + len
+            if typ == 20 {
+                // change_cipher_spec, for middleboxes: ignored
+                continue
+            }
+            if typ != 23 {
+                // unprotected (before the keys): only alerts and the ServerHello
+                return ok(some((typ, self.raw[p + 5:p + 5 + len])))
+            }
+            let opened = when openWith(self.rk, self.raw[p:p + 5], self.raw[p + 5:p + 5 + len]) {
+                some(x) -> x
+                nil -> return err(fail("a record failed to decrypt (bad_record_mac)"))
+            }
+            self.rk.seq += 1
+            // the content, then its type, then zero padding
+            var end = opened.count - 1
+            while end >= 0 && opened[end] == 0 {
+                end -= 1
+            }
+            if end < 0 {
+                return err(fail("an empty record"))
+            }
+            return ok(some((Int(opened[end]), opened[:end])))
+        }
+        ok(nil)
+    }
+
+    /// Drops the bytes of `raw` already taken.
+    fun compact() {
+        if self.rawPos > 0 {
+            self.raw = self.raw[self.rawPos:]
+            self.rawPos = 0
+        }
+    }
+
+    /// Reads one record, waiting for its bytes.
+    fun readRecord() -> Result[(Int, [UInt8]), Error] {
+        loop {
+            if let some(r) = self.takeRecord()? {
+                return ok(r)
+            }
+            self.compact()
+            let n = self.conn.readInto(&self.raw, 32768)?
+            if n == 0 {
+                // many servers close without close_notify: between records that is
+                // the end (like Go's crypto/tls); inside one, the stream was cut
+                if self.established && self.rawPos >= self.raw.count {
+                    return ok((21, [1, 0]))
+                }
+                return err(fail("the server closed the connection"))
+            }
+        }
+        err(fail("unreachable"))
+    }
+
+    /// Encrypts `data` as records of type `typ` onto the end of `out`.
+    fun sealRecords(typ: Int, data: [UInt8], from: Int, to: Int, inout out: [UInt8]) {
+        var i = from
+        loop {
+            let n = (to - i).min(16384)
+            var inner = data[i:i + n]
+            inner.append(UInt8(typ))
+            var header: [UInt8] = [23, 3, 3]
+            be16put(&header, inner.count + 16)
+            let sealed = sealWith(self.wk, header, inner)
+            self.wk.seq += 1
+            out.addAll(header)
+            out.addAll(sealed)
+            i += n
+            if i >= to {
+                break
+            }
+        }
+    }
+
+    /// Sends what `trySend` left, waiting as needed.
+    fun flush() -> Result[(), Error] {
+        if !self.pendingOut.isEmpty {
+            let out = self.pendingOut
+            self.pendingOut = []
+            self.conn.write(out)?
+        }
+        ok(())
+    }
+
+    /// Sends `data` as records of type `typ`, encrypted with the current keys.
+    fun writeRecords(typ: Int, data: [UInt8]) -> Result[(), Error] {
+        self.flush()?
+        var out: [UInt8] = []
+        self.sealRecords(typ, data, 0, data.count, &out)
+        self.conn.write(out)
+    }
+
+    /// An alert from the server: close_notify ends the stream; others are errors.
+    fun alert(body: [UInt8]) -> Result[(), Error] {
+        if body.count >= 2 && body[1] == 0 {
+            self.closed = true
+            return ok(())
+        }
+        let code = if body.count >= 2 { Int(body[1]) } else { -1 }
+        err(fail("the server sent alert {code}"))
+    }
+
+    /// Handshake messages after the handshake: NewSessionTicket (ignored), KeyUpdate.
+    fun postHandshake(data: [UInt8]) -> Result[(), Error] {
+        self.hsBuf.addAll(data)
+        while self.hsBuf.count >= 4 {
+            let len = be24(self.hsBuf, 1)
+            if self.hsBuf.count < 4 + len {
+                break
+            }
+            let typ = Int(self.hsBuf[0])
+            let body = self.hsBuf[4:4 + len]
+            self.hsBuf = self.hsBuf[4 + len:]
+            if typ == 24 {
+                // KeyUpdate: new keys for what the server sends
+                self.rsecret = expandLabel(self.hash, self.rsecret, "traffic upd", [], hashLen(self.hash))
+                self.rk = keysOf(self.suite, self.hash, self.rsecret)
+                if body.count == 1 && body[0] == 1 {
+                    // update_requested: ours change too, after telling the server
+                    self.writeRecords(22, hsMsg(24, [0]))?
+                    self.wsecret = expandLabel(self.hash, self.wsecret, "traffic upd", [], hashLen(self.hash))
+                    self.wk = keysOf(self.suite, self.hash, self.wsecret)
+                }
+            }
+        }
+        ok(())
+    }
+
+    /// Takes a record's content: application data to `plain`, the rest handled.
+    fun absorb(typ: Int, data: [UInt8]) -> Result[(), Error] {
+        if typ == 23 {
+            if self.plainPos >= self.plain.count {
+                self.plain = data
+                self.plainPos = 0
+            } else {
+                self.plain.addAll(data)
+            }
+        } else if typ == 22 {
+            self.postHandshake(data)?
+        } else if typ == 21 {
+            self.alert(data)?
+        } else {
+            return err(fail("unexpected record type {typ}"))
+        }
+        ok(())
+    }
+
+    /// Moves up to `max` decrypted bytes onto the end of `buf`: how many.
+    fun give(inout buf: [UInt8], max: Int) -> Int {
+        let n = (self.plain.count - self.plainPos).min(max)
+        if n > 0 {
+            if self.plainPos == 0 && n == self.plain.count && buf.isEmpty {
+                buf = self.plain
+            } else {
+                buf.addAll(self.plain[self.plainPos:self.plainPos + n])
+            }
+            self.plainPos += n
+        }
+        n
+    }
+
+    /// Waits for bytes from the server: at least one, or none when it closed.
+    public fun read(max: Int = 65536) -> Result[[UInt8], Error] {
+        var out: [UInt8] = []
+        let _ = self.readInto(&out, max)?
+        ok(out)
+    }
+
+    /// Adds bytes from the server to the end of `buf`, waiting for at least one: how
+    /// many (0: it closed).
+    public fun readInto(inout buf: [UInt8], max: Int = 65536) -> Result[Int, Error] {
+        while self.plainPos >= self.plain.count && !self.closed {
+            let (typ, data) = self.readRecord()?
+            self.absorb(typ, data)?
+        }
+        ok(self.give(&buf, max))
+    }
+
+    /// Adds the bytes already here (received and decrypted) to `buf` without waiting:
+    /// how many, 0 when the server closed, or nil when none have come yet.
+    public fun tryReadInto(inout buf: [UInt8], max: Int = 65536) -> Result[Int?, Error] {
+        if self.plainPos >= self.plain.count && !self.closed {
+            loop {
+                if let some((typ, data)) = self.takeRecord()? {
+                    self.absorb(typ, data)?
+                    if self.plainPos < self.plain.count || self.closed {
+                        break
+                    }
+                    continue
+                }
+                if self.eof {
+                    if self.rawPos < self.raw.count {
+                        return err(fail("the server closed the connection inside a record"))
+                    }
+                    self.closed = true
+                    return ok(some(0))
+                }
+                self.compact()
+                when self.conn.tryReadInto(&self.raw, 32768)? {
+                    some(0) -> { self.eof = true }
+                    some(_) -> {}
+                    nil -> return ok(nil)
+                }
+            }
+        }
+        if self.plainPos >= self.plain.count {
+            return ok(some(0))
+        }
+        ok(some(self.give(&buf, max)))
+    }
+
+    /// Sends `bytes[from..<to]`, waiting until the connection has taken it all.
+    public fun write(bytes: [UInt8], from: Int = 0, to: Int = -1) -> Result[(), Error] {
+        let end = if to < 0 { bytes.count } else { to }
+        if end <= from {
+            return ok(())
+        }
+        self.flush()?
+        var out: [UInt8] = []
+        self.sealRecords(23, bytes, from, end, &out)
+        self.conn.write(out)
+    }
+
+    /// Sends what the connection takes now of `bytes[from..<to]` without waiting: how
+    /// many of them it took (they are encrypted and will go out; 0: try again after
+    /// `wait`).
+    public fun trySend(bytes: [UInt8], from: Int = 0, to: Int = -1) -> Result[Int, Error] {
+        if !self.pendingOut.isEmpty {
+            let k = self.conn.trySend(self.pendingOut)?
+            self.pendingOut = self.pendingOut[k:]
+            if !self.pendingOut.isEmpty {
+                return ok(0)
+            }
+        }
+        let end = if to < 0 { bytes.count } else { to }
+        let n = (end - from).min(65536)
+        if n <= 0 {
+            return ok(0)
+        }
+        var out: [UInt8] = []
+        self.sealRecords(23, bytes, from, from + n, &out)
+        let k = self.conn.trySend(out)?
+        self.pendingOut = out[k:]
+        ok(n)
+    }
+
+    /// Waits until bytes can be read (`read`) or sent (`write`), up to `seconds` (-1:
+    /// no limit): which.
+    public fun wait(read: Bool = true, write: Bool = false, seconds: Double = -1.0) -> Result[(Bool, Bool), Error] {
+        if read && (self.plainPos < self.plain.count || self.closed) {
+            return ok((true, false))
+        }
+        self.conn.wait(read=read, write=write || !self.pendingOut.isEmpty, seconds=seconds)
+    }
+
+    /// The `tls-server-end-point` channel binding (RFC 5929): the hash of the server's
+    /// certificate with its signature's hash (SHA-256 for MD5 and SHA-1); empty without
+    /// a certificate. SCRAM's `-PLUS` logins sign it.
+    public fun serverEndPoint() -> [UInt8] {
+        if self.peerCerts.isEmpty {
+            return []
+        }
+        let der = self.peerCerts[0]
+        let alg = when parseCert(der) {
+            some(c) -> c.sigAlg
+            nil -> ""
+        }
+        when signatureDigest(alg) {
+            .sha384 -> sha384(der)
+            .sha512 -> sha512(der)
+            else -> crypto.sha256(der)
+        }
+    }
+
+    /// The longest each read or write may wait (seconds; 0: no limit).
+    public fun setTimeout(seconds: Double) {
+        self.conn.setTimeout(seconds)
+    }
+
+    /// Ends both directions at once, without close_notify: a task waiting in `read`
+    /// wakes up with no bytes (as `net.Conn`'s `shutdown`).
+    public fun shutdown() {
+        self.conn.shutdown()
+    }
+
+    /// Sends close_notify and closes the connection.
+    public fun close() {
+        if !self.closed {
+            self.closed = true
+            let _ = self.writeRecords(21, [1, 0])
+        }
+        self.conn.close()
+    }
+
+    fun drop() {
+        self.conn.close()
+    }
+}
+
+// ---------- the handshake ----------
+
+const HRR_RANDOM = "cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c"
+
+const X25519 = 0x001d
+const SECP256R1 = 0x0017
+const SECP384R1 = 0x0018
+
+/// Our key shares: (group, private key, public key).
+struct Share {
+    group: Int
+    priv: [UInt8]
+    key: [UInt8]
+}
+
+fun newShare(group: Int) -> Share {
+    if group == X25519 {
+        let k = crypto.randomBytes(32)
+        return Share(group=group, priv=k, key=x25519Base(k))
+    }
+    let c = if group == SECP256R1 { p256() } else { p384() }
+    let k = newPrivate(c)
+    Share(group=group, priv=k, key=publicKey(c, k))
+}
+
+fun sharedSecret(s: Share, peer: [UInt8]) -> [UInt8]? {
+    if s.group == X25519 {
+        if peer.count != 32 {
+            return nil
+        }
+        let z = x25519(s.priv, peer)
+        // an all-zero result: a low-order point
+        var acc = 0
+        for b in z {
+            acc = acc | Int(b)
+        }
+        return if acc == 0 { nil } else { some(z) }
+    }
+    ecdh(if s.group == SECP256R1 { p256() } else { p384() }, s.priv, peer)
+}
+
+fun isIp(name: String) -> Bool {
+    for c in name.bytes() {
+        let x = Int(c)
+        if !(x == 46 || x == 58 || (x >= 48 && x <= 57) || (x >= 97 && x <= 102) || (x >= 65 && x <= 70)) {
+            return false
+        }
+    }
+    true
+}
+
+fun clientHello(cfg: Config, random: [UInt8], session: [UInt8], shares: [Share], cookie: [UInt8]) -> [UInt8] {
+    var body: [UInt8] = [3, 3]
+    body.addAll(random)
+    body.addAll(vec(1, session))
+    // TLS_CHACHA20_POLY1305_SHA256
+    var suites: [UInt8] = []
+    for x in suitesOffered() {
+        be16put(&suites, x)
+    }
+    body.addAll(vec(2, suites))
+    body.addAll([1, 0])
+    var exts: [UInt8] = []
+    if !cfg.serverName.isEmpty && !isIp(cfg.serverName) {
+        var name: [UInt8] = [0]
+        name.addAll(vec(2, cfg.serverName.bytes()))
+        exts.addAll(ext(0, vec(2, name)))
+    }
+    exts.addAll(ext(10, vec(2, [0x00, 0x1d, 0x00, 0x17, 0x00, 0x18])))
+    // ECDSA P-256/P-384, RSA-PSS, and PKCS #1 (for certificate signatures)
+    exts.addAll(ext(13, vec(2, [0x04, 0x03, 0x05, 0x03, 0x08, 0x04, 0x08, 0x05, 0x08, 0x06, 0x04, 0x01, 0x05, 0x01, 0x06, 0x01])))
+    exts.addAll(ext(43, vec(1, [3, 4])))
+    var ks: [UInt8] = []
+    for s in shares {
+        be16put(&ks, s.group)
+        ks.addAll(vec(2, s.key))
+    }
+    exts.addAll(ext(51, vec(2, ks)))
+    if !cookie.isEmpty {
+        exts.addAll(ext(44, vec(2, cookie)))
+    }
+    if !cfg.alpn.isEmpty {
+        var names: [UInt8] = []
+        for a in cfg.alpn {
+            names.addAll(vec(1, a.bytes()))
+        }
+        exts.addAll(ext(16, vec(2, names)))
+    }
+    body.addAll(vec(2, exts))
+    hsMsg(1, body)
+}
+
+/// What a ServerHello (or HelloRetryRequest) says.
+struct ServerHello {
+    retry: Bool
+    suite: Int
+    group: Int
+    key: [UInt8]
+    cookie: [UInt8]
+    version: Int
+}
+
+fun parseServerHello(b: [UInt8]) -> ServerHello? {
+    // version 2, random 32, session id, suite 2, compression 1, extensions
+    if b.count < 38 {
+        return nil
+    }
+    let retry = crypto.hex(b[2:34]) == HRR_RANDOM
+    var p = 34
+    let sl = Int(b[p])
+    p += 1 + sl
+    let suite = be16(b, p)
+    p += 3
+    let end = p + 2 + be16(b, p)
+    p += 2
+    var group = 0
+    var key: [UInt8] = []
+    var cookie: [UInt8] = []
+    var version = 0
+    while p + 4 <= end {
+        let typ = be16(b, p)
+        let len = be16(b, p + 2)
+        let d = b[p + 4:p + 4 + len]
+        if typ == 43 && len == 2 {
+            version = be16(d, 0)
+        } else if typ == 51 {
+            group = be16(d, 0)
+            if !retry && len >= 4 {
+                key = d[4:4 + be16(d, 2)]
+            }
+        } else if typ == 44 && len >= 2 {
+            cookie = d[2:2 + be16(d, 0)]
+        }
+        p += 4 + len
+    }
+    some(ServerHello(retry=retry, suite=suite, group=group, key=key, cookie=cookie, version=version))
+}
+
+/// Takes the next whole handshake message from `buf` (type, the message with its
+/// header), reading records from `t` as needed.
+fun nextMsg(t: TlsConn, inout buf: [UInt8]) -> Result[(Int, [UInt8]), Error] {
+    loop {
+        if buf.count >= 4 {
+            let len = be24(buf, 1)
+            if buf.count >= 4 + len {
+                let m = buf[:4 + len]
+                buf = buf[4 + len:]
+                return ok((Int(m[0]), m))
+            }
+        }
+        let (typ, data) = t.readRecord()?
+        if typ == 21 {
+            let code = if data.count >= 2 { Int(data[1]) } else { -1 }
+            return err(fail("the server refused the handshake (alert {code})"))
+        }
+        if typ != 22 {
+            return err(fail("unexpected record type {typ} in the handshake"))
+        }
+        buf.addAll(data)
+    }
+    err(fail("unreachable"))
+}
+
+/// Checks the server's CertificateVerify: `scheme` and `sig` over the transcript hash.
+fun checkVerify(leaf: Cert, scheme: Int, sig: [UInt8], th: [UInt8]) -> Bool {
+    var content = List.filled(64, UInt8(32))
+    content.addAll("TLS 1.3, server CertificateVerify".bytes())
+    content.append(0)
+    content.addAll(th)
+    if scheme == 0x0403 || scheme == 0x0503 {
+        let c = if leaf.keyType == "p256" && scheme == 0x0403 { p256() } else if leaf.keyType == "p384" && scheme == 0x0503 { p384() } else { return false }
+        let h = if scheme == 0x0403 { Digest.sha256 } else { Digest.sha384 }
+        return when ecdsaParts(sig) {
+            some((r, s)) -> verify(c, ecPoint(leaf), hashOf(h, content), r, s)
+            nil -> false
+        }
+    }
+    if scheme == 0x0804 || scheme == 0x0805 || scheme == 0x0806 {
+        if leaf.keyType != "rsa" {
+            return false
+        }
+        let h = if scheme == 0x0804 { Digest.sha256 } else if scheme == 0x0805 { Digest.sha384 } else { Digest.sha512 }
+        return verifyPss(rsaKey(leaf), h, hashOf(h, content), sig)
+    }
+    false
+}
+
+/// Runs the TLS 1.3 handshake on `conn` (already connected; for PostgreSQL, after
+/// its SSLRequest) and returns the protected connection.
+public fun client(conn: net.Conn, cfg: Config) -> Result[TlsConn, Error] {
+    var h = Digest.sha256
+    let random = crypto.randomBytes(32)
+    let session = crypto.randomBytes(32)
+    var shares = [newShare(X25519), newShare(SECP256R1)]
+    var ch = clientHello(cfg, random, session, shares, [])
+    var hello: [UInt8] = [22, 3, 1]
+    be16put(&hello, ch.count)
+    hello.addAll(ch)
+    conn.write(hello)?
+    let t = TlsConn(conn=conn, hash=h, rk=Keys(key=[], iv=[], seq=0), wk=Keys(key=[], iv=[], seq=0), rsecret=[], wsecret=[])
+    var transcript = ch
+    var buf: [UInt8] = []
+    var (typ0, first) = nextMsg(t, &buf)?
+    if typ0 != 2 {
+        return err(fail("expected ServerHello, got message {typ0}"))
+    }
+    var sh = when parseServerHello(first[4:]) {
+        some(x) -> x
+        nil -> return err(fail("a malformed ServerHello"))
+    }
+    if !suitesOffered().contains(sh.suite) {
+        return err(fail("the server chose cipher suite {sh.suite}, which was not offered"))
+    }
+    let suite = sh.suite
+    h = suiteHash(suite)
+    if sh.retry {
+        // HelloRetryRequest: the transcript restarts as message_hash(ClientHello1),
+        // the HelloRetryRequest, then a second ClientHello with the group it asks for
+        if sh.group != X25519 && sh.group != SECP256R1 && sh.group != SECP384R1 {
+            return err(fail("the server wants key exchange group {sh.group}"))
+        }
+        var mh: [UInt8] = [254, 0, 0, UInt8(hashLen(h))]
+        mh.addAll(hashOf(h, ch))
+        transcript = mh
+        transcript.addAll(first)
+        shares = [newShare(sh.group)]
+        ch = clientHello(cfg, random, session, shares, sh.cookie)
+        var again: [UInt8] = [22, 3, 3]
+        be16put(&again, ch.count)
+        again.addAll(ch)
+        conn.write(again)?
+        transcript.addAll(ch)
+        let (typ1, second) = nextMsg(t, &buf)?
+        if typ1 != 2 {
+            return err(fail("expected ServerHello, got message {typ1}"))
+        }
+        sh = when parseServerHello(second[4:]) {
+            some(x) -> x
+            nil -> return err(fail("a malformed ServerHello"))
+        }
+        if sh.retry {
+            return err(fail("a second HelloRetryRequest"))
+        }
+        first = second
+    }
+    transcript.addAll(first)
+    if sh.version != 0x0304 {
+        return err(fail("the server does not speak TLS 1.3"))
+    }
+    if sh.suite != suite {
+        return err(fail("the server changed its cipher suite after HelloRetryRequest"))
+    }
+    t.suite = suite
+    t.hash = h
+    var mine: Share? = nil
+    for s in shares {
+        if s.group == sh.group {
+            mine = some(s)
+        }
+    }
+    let share = when mine {
+        some(x) -> x
+        nil -> return err(fail("the server chose a key share we did not send"))
+    }
+    let shared = when sharedSecret(share, sh.key) {
+        some(x) -> x
+        nil -> return err(fail("the server's key share is not valid"))
+    }
+    t.group = sh.group
+    // the key schedule
+    let zeros = List.filled(hashLen(h), UInt8(0))
+    let early = hkdfExtract(h, [], zeros)
+    let hsSecret = hkdfExtract(h, deriveSecret(h, early, "derived", []), shared)
+    let cHs = deriveSecret(h, hsSecret, "c hs traffic", transcript)
+    let sHs = deriveSecret(h, hsSecret, "s hs traffic", transcript)
+    t.rk = keysOf(suite, h, sHs)
+    t.wk = keysOf(suite, h, cHs)
+    // EncryptedExtensions, [CertificateRequest], Certificate, CertificateVerify, Finished
+    var certs: [Cert] = []
+    var askedForCert = false
+    var certContext: [UInt8] = []
+    loop {
+        let (typ, m) = nextMsg(t, &buf)?
+        let body = m[4:]
+        if typ == 8 {
+            // ALPN in EncryptedExtensions
+            var p = 2
+            let end = 2 + be16(body, 0)
+            while p + 4 <= end {
+                let et = be16(body, p)
+                let el = be16(body, p + 2)
+                if et == 16 && el >= 3 {
+                    t.alpn = net.text(body[p + 7:p + 7 + Int(body[p + 6])]) ?? ""
+                }
+                p += 4 + el
+            }
+            transcript.addAll(m)
+        } else if typ == 13 {
+            askedForCert = true
+            certContext = body[1:1 + Int(body[0])]
+            transcript.addAll(m)
+        } else if typ == 11 {
+            var p = 1 + Int(body[0])
+            let end = p + 3 + be24(body, p)
+            p += 3
+            while p + 3 <= end {
+                let len = be24(body, p)
+                let der = body[p + 3:p + 3 + len]
+                t.peerCerts.append(der)
+                when parseCert(der) {
+                    some(c) -> certs.append(c)
+                    nil -> return err(fail("a certificate that cannot be read"))
+                }
+                p += 3 + len
+                p += 2 + be16(body, p)
+            }
+            transcript.addAll(m)
+        } else if typ == 15 {
+            if certs.isEmpty {
+                return err(fail("the server sent no certificate"))
+            }
+            let scheme = be16(body, 0)
+            let sig = body[4:4 + be16(body, 2)]
+            if !checkVerify(certs[0], scheme, sig, hashOf(h, transcript)) {
+                return err(fail("the server's signature does not match its certificate"))
+            }
+            transcript.addAll(m)
+        } else if typ == 20 {
+            let fk = expandLabel(h, sHs, "finished", [], hashLen(h))
+            let want = hmac(h, fk, hashOf(h, transcript))
+            if !crypto.equal(want, body) {
+                return err(fail("the server's Finished does not match"))
+            }
+            transcript.addAll(m)
+            break
+        } else {
+            return err(fail("unexpected handshake message {typ}"))
+        }
+    }
+    if certs.isEmpty {
+        return err(fail("the server sent no certificate"))
+    }
+    // the certificate: a trusted chain, for this name
+    if cfg.verifyChain {
+        let roots = if cfg.roots.isEmpty { systemRoots() } else { cfg.roots }
+        let why = verifyChain(certs, roots, nowSeconds())
+        if why != "" {
+            return err(fail(why))
+        }
+    }
+    if cfg.verifyName && !cfg.serverName.isEmpty && !matchesHost(certs[0], cfg.serverName) {
+        return err(fail("the certificate is not for {cfg.serverName}"))
+    }
+    // application secrets (from the transcript through the server's Finished)
+    let master = hkdfExtract(h, deriveSecret(h, hsSecret, "derived", []), zeros)
+    let cAp = deriveSecret(h, master, "c ap traffic", transcript)
+    let sAp = deriveSecret(h, master, "s ap traffic", transcript)
+    // our side: change_cipher_spec (for middleboxes), [an empty Certificate], Finished
+    conn.write([20, 3, 3, 0, 1, 1])?
+    var flight: [UInt8] = []
+    if askedForCert {
+        var cb = vec(1, certContext)
+        cb.addAll([0, 0, 0])
+        let cm = hsMsg(11, cb)
+        transcript.addAll(cm)
+        flight.addAll(cm)
+    }
+    let fk = expandLabel(h, cHs, "finished", [], hashLen(h))
+    flight.addAll(hsMsg(20, hmac(h, fk, hashOf(h, transcript))))
+    t.writeRecords(22, flight)?
+    t.rsecret = sAp
+    t.wsecret = cAp
+    t.rk = keysOf(suite, h, sAp)
+    t.wk = keysOf(suite, h, cAp)
+    t.established = true
+    ok(t)
+}
+
+/// Connects to `addr` (`host:port`) and runs the handshake, checking the server as
+/// `cfg` says (its serverName defaults to the host).
+public fun connect(addr: String, cfg: Config = Config()) -> Result[TlsConn, Error] {
+    let conn = net.connect(addr)?
+    var c = cfg
+    if c.serverName.isEmpty {
+        let host = when addr.find(":") {
+            some(i) -> addr[:i]
+            nil -> addr
+        }
+        c = Config(serverName=host, verifyChain=cfg.verifyChain, verifyName=cfg.verifyName, roots=cfg.roots, alpn=cfg.alpn)
+    }
+    client(conn, c)
+}

@@ -1,0 +1,155 @@
+// RSA signature verification (RFC 8017): PKCS #1 v1.5 (certificates) and PSS (TLS
+// 1.3's CertificateVerify). Only public keys are involved, so nothing here is secret.
+
+import std.crypto.bn.*
+import std.crypto.{Digest, hashOf, hashLen, hmac, hkdfExtract, hkdfExpand, sha384, sha512}
+
+/// An RSA public key: modulus and exponent, big-endian bytes.
+public struct RsaKey {
+    /// the modulus
+    public n: [UInt8]
+    /// the public exponent
+    public e: [UInt8]
+}
+
+/// The key's modulus without leading zero bytes.
+fun modulus(k: RsaKey) -> [UInt8] {
+    var i = 0
+    while i < k.n.count && k.n[i] == 0 {
+        i += 1
+    }
+    k.n[i:]
+}
+
+/// sig^e mod n as `len` bytes (len = the modulus's), or nil if sig is not below n.
+fun encrypt(k: RsaKey, sig: [UInt8]) -> [UInt8]? {
+    let n = modulus(k)
+    let len = n.count
+    if len < 128 || sig.count != len || (Int(n[len - 1]) & 1) == 0 {
+        // under 1024 bits, or an even modulus: not a key to trust
+        return nil
+    }
+    let limbs = (len + 7) / 8
+    let m = fromBytes(n, limbs)
+    let s = fromBytes(sig, limbs)
+    if !lessThan(s, m) {
+        return nil
+    }
+    let c = mont(m)
+    let e = fromBytes(k.e, (k.e.count + 7) / 8)
+    some(toBytes(fromMont(c, powMont(c, toMont(c, s), e)), len))
+}
+
+/// The DER prefix of a DigestInfo for hash `h`.
+fun digestInfo(h: Digest) -> [UInt8] = when h {
+    .sha256 -> [0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20]
+    .sha384 -> [0x30, 0x41, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02, 0x05, 0x00, 0x04, 0x30]
+    .sha512 -> [0x30, 0x51, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03, 0x05, 0x00, 0x04, 0x40]
+}
+
+/// Whether `sig` is a PKCS #1 v1.5 signature by `k` of `digest` (made with `h`).
+public fun verifyPkcs1(k: RsaKey, h: Digest, digest: [UInt8], sig: [UInt8]) -> Bool {
+    let em = when encrypt(k, sig) {
+        some(x) -> x
+        nil -> return false
+    }
+    // 00 01 FF … FF 00 DigestInfo digest
+    var want: [UInt8] = [0, 1]
+    let tail = digestInfo(h).count + digest.count
+    for _ in 0..<(em.count - 3 - tail) {
+        want.append(0xff)
+    }
+    want.append(0)
+    want.addAll(digestInfo(h))
+    want.addAll(digest)
+    if want.count != em.count {
+        return false
+    }
+    var diff = 0
+    for i in 0..<em.count {
+        diff = diff | (Int(em[i]) ^ Int(want[i]))
+    }
+    diff == 0
+}
+
+/// MGF1 with `h`: `len` bytes from `seed`.
+fun mgf1(h: Digest, seed: [UInt8], len: Int) -> [UInt8] {
+    var out: [UInt8] = []
+    var counter = 0
+    while out.count < len {
+        var m = seed
+        m.append(UInt8((counter >> 24) & 255))
+        m.append(UInt8((counter >> 16) & 255))
+        m.append(UInt8((counter >> 8) & 255))
+        m.append(UInt8(counter & 255))
+        for b in hashOf(h, m) {
+            if out.count < len {
+                out.append(b)
+            }
+        }
+        counter += 1
+    }
+    out
+}
+
+/// Whether `sig` is an RSASSA-PSS signature by `k` of `digest` (hash and MGF1 both
+/// `h`, salt as long as the hash, as TLS 1.3 and most certificates use).
+public fun verifyPss(k: RsaKey, h: Digest, digest: [UInt8], sig: [UInt8]) -> Bool {
+    let em0 = when encrypt(k, sig) {
+        some(x) -> x
+        nil -> return false
+    }
+    let n = modulus(k)
+    // bits of the modulus, and emLen = ceil((bits - 1) / 8)
+    var top = Int(n[0])
+    var bits = 8 * (n.count - 1)
+    while top > 0 {
+        bits += 1
+        top = top >> 1
+    }
+    let emBits = bits - 1
+    let emLen = (emBits + 7) / 8
+    // em0 has the modulus's length; drop the leading zero byte when emLen is shorter
+    if em0.count > emLen && em0[0] != 0 {
+        return false
+    }
+    let em = em0[em0.count - emLen:]
+    let hLen = hashLen(h)
+    let sLen = hLen
+    if emLen < hLen + sLen + 2 || em[emLen - 1] != 0xbc {
+        return false
+    }
+    let dbLen = emLen - hLen - 1
+    let masked = em[:dbLen]
+    let hh = em[dbLen:dbLen + hLen]
+    // the bits above emBits must be zero
+    let zeroBits = 8 * emLen - emBits
+    if (Int(masked[0]) >> (8 - zeroBits)) != 0 {
+        return false
+    }
+    let mask = mgf1(h, hh, dbLen)
+    var db = List.filled(dbLen, UInt8(0))
+    for i in 0..<dbLen {
+        db[i] = UInt8(Int(masked[i]) ^ Int(mask[i]))
+    }
+    db[0] = UInt8(Int(db[0]) & (255 >> zeroBits))
+    // zeros, 01, salt
+    let ps = dbLen - sLen - 1
+    for i in 0..<ps {
+        if db[i] != 0 {
+            return false
+        }
+    }
+    if db[ps] != 1 {
+        return false
+    }
+    var mp = List.filled(8, UInt8(0))
+    mp.addAll(digest)
+    mp.addAll(db[ps + 1:])
+    let want = hashOf(h, mp)
+    var diff = 0
+    for i in 0..<hLen {
+        diff = diff | (Int(want[i]) ^ Int(hh[i]))
+    }
+    diff == 0
+}

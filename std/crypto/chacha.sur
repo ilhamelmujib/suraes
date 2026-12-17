@@ -1,0 +1,306 @@
+// ChaCha20 and Poly1305, and the AEAD made of them (RFC 8439). Everything runs in
+// the same time whatever the key and the data: no table lookups, no branches on
+// secrets.
+
+const M32 = 0xFFFFFFFF
+
+fun le32(b: [UInt8], p: Int) -> Int = Int(b[p]) | (Int(b[p + 1]) << 8) | (Int(b[p + 2]) << 16) | (Int(b[p + 3]) << 24)
+
+fun rotl32(x: Int, n: Int) -> Int = ((x << n) | (x >> (32 - n))) & M32
+
+/// The 16 words of ChaCha20 block `counter` for `key` (8 words) and `nonce` (3 words).
+fun block(key: [Int], counter: Int, nonce: [Int], inout out: [Int]) {
+    var x0 = 0x61707865
+    var x1 = 0x3320646e
+    var x2 = 0x79622d32
+    var x3 = 0x6b206574
+    var x4 = key[0]
+    var x5 = key[1]
+    var x6 = key[2]
+    var x7 = key[3]
+    var x8 = key[4]
+    var x9 = key[5]
+    var x10 = key[6]
+    var x11 = key[7]
+    var x12 = counter & M32
+    var x13 = nonce[0]
+    var x14 = nonce[1]
+    var x15 = nonce[2]
+    for _ in 0..<10 {
+        x0 = (x0 + x4) & M32
+        x12 = rotl32(x12 ^ x0, 16)
+        x8 = (x8 + x12) & M32
+        x4 = rotl32(x4 ^ x8, 12)
+        x0 = (x0 + x4) & M32
+        x12 = rotl32(x12 ^ x0, 8)
+        x8 = (x8 + x12) & M32
+        x4 = rotl32(x4 ^ x8, 7)
+        x1 = (x1 + x5) & M32
+        x13 = rotl32(x13 ^ x1, 16)
+        x9 = (x9 + x13) & M32
+        x5 = rotl32(x5 ^ x9, 12)
+        x1 = (x1 + x5) & M32
+        x13 = rotl32(x13 ^ x1, 8)
+        x9 = (x9 + x13) & M32
+        x5 = rotl32(x5 ^ x9, 7)
+        x2 = (x2 + x6) & M32
+        x14 = rotl32(x14 ^ x2, 16)
+        x10 = (x10 + x14) & M32
+        x6 = rotl32(x6 ^ x10, 12)
+        x2 = (x2 + x6) & M32
+        x14 = rotl32(x14 ^ x2, 8)
+        x10 = (x10 + x14) & M32
+        x6 = rotl32(x6 ^ x10, 7)
+        x3 = (x3 + x7) & M32
+        x15 = rotl32(x15 ^ x3, 16)
+        x11 = (x11 + x15) & M32
+        x7 = rotl32(x7 ^ x11, 12)
+        x3 = (x3 + x7) & M32
+        x15 = rotl32(x15 ^ x3, 8)
+        x11 = (x11 + x15) & M32
+        x7 = rotl32(x7 ^ x11, 7)
+        x0 = (x0 + x5) & M32
+        x15 = rotl32(x15 ^ x0, 16)
+        x10 = (x10 + x15) & M32
+        x5 = rotl32(x5 ^ x10, 12)
+        x0 = (x0 + x5) & M32
+        x15 = rotl32(x15 ^ x0, 8)
+        x10 = (x10 + x15) & M32
+        x5 = rotl32(x5 ^ x10, 7)
+        x1 = (x1 + x6) & M32
+        x12 = rotl32(x12 ^ x1, 16)
+        x11 = (x11 + x12) & M32
+        x6 = rotl32(x6 ^ x11, 12)
+        x1 = (x1 + x6) & M32
+        x12 = rotl32(x12 ^ x1, 8)
+        x11 = (x11 + x12) & M32
+        x6 = rotl32(x6 ^ x11, 7)
+        x2 = (x2 + x7) & M32
+        x13 = rotl32(x13 ^ x2, 16)
+        x8 = (x8 + x13) & M32
+        x7 = rotl32(x7 ^ x8, 12)
+        x2 = (x2 + x7) & M32
+        x13 = rotl32(x13 ^ x2, 8)
+        x8 = (x8 + x13) & M32
+        x7 = rotl32(x7 ^ x8, 7)
+        x3 = (x3 + x4) & M32
+        x14 = rotl32(x14 ^ x3, 16)
+        x9 = (x9 + x14) & M32
+        x4 = rotl32(x4 ^ x9, 12)
+        x3 = (x3 + x4) & M32
+        x14 = rotl32(x14 ^ x3, 8)
+        x9 = (x9 + x14) & M32
+        x4 = rotl32(x4 ^ x9, 7)
+    }
+    out[0] = (x0 + 0x61707865) & M32
+    out[1] = (x1 + 0x3320646e) & M32
+    out[2] = (x2 + 0x79622d32) & M32
+    out[3] = (x3 + 0x6b206574) & M32
+    out[4] = (x4 + key[0]) & M32
+    out[5] = (x5 + key[1]) & M32
+    out[6] = (x6 + key[2]) & M32
+    out[7] = (x7 + key[3]) & M32
+    out[8] = (x8 + key[4]) & M32
+    out[9] = (x9 + key[5]) & M32
+    out[10] = (x10 + key[6]) & M32
+    out[11] = (x11 + key[7]) & M32
+    out[12] = (x12 + (counter & M32)) & M32
+    out[13] = (x13 + nonce[0]) & M32
+    out[14] = (x14 + nonce[1]) & M32
+    out[15] = (x15 + nonce[2]) & M32
+}
+
+fun words(b: [UInt8], n: Int) -> [Int] {
+    var w = List.filled(n, 0)
+    for i in 0..<n {
+        w[i] = le32(b, 4 * i)
+    }
+    w
+}
+
+/// `data` XORed with the ChaCha20 keystream of `key` (32 bytes) and `nonce` (12
+/// bytes), from block `counter`: encrypts and decrypts alike.
+public fun chacha20(key: [UInt8], nonce: [UInt8], counter: Int, data: [UInt8]) -> [UInt8] {
+    let k = words(key, 8)
+    let n = words(nonce, 3)
+    var ks = List.filled(16, 0)
+    var out = data
+    var i = 0
+    var c = counter
+    while i < data.count {
+        block(k, c, n, &ks)
+        let m = (data.count - i).min(64)
+        for j in 0..<m {
+            out[i + j] = UInt8(Int(data[i + j]) ^ ((ks[j >> 2] >> (8 * (j & 3))) & 255))
+        }
+        i += 64
+        c += 1
+    }
+    out
+}
+
+/// The Poly1305 tag of `msg` with the one-time key `key` (32 bytes): 16 bytes. The
+/// accumulator is five 26-bit limbs, so every product fits in 64 bits.
+public fun poly1305(key: [UInt8], msg: [UInt8]) -> [UInt8] {
+    let r0 = le32(key, 0) & 0x3ffffff
+    let r1 = (le32(key, 3) >> 2) & 0x3ffff03
+    let r2 = (le32(key, 6) >> 4) & 0x3ffc0ff
+    let r3 = (le32(key, 9) >> 6) & 0x3f03fff
+    let r4 = (le32(key, 12) >> 8) & 0x00fffff
+    let s1 = r1 * 5
+    let s2 = r2 * 5
+    let s3 = r3 * 5
+    let s4 = r4 * 5
+    var h0 = 0
+    var h1 = 0
+    var h2 = 0
+    var h3 = 0
+    var h4 = 0
+    var blk = List.filled(17, UInt8(0))
+    var i = 0
+    while i < msg.count {
+        let m = (msg.count - i).min(16)
+        for j in 0..<16 {
+            blk[j] = if j < m { msg[i + j] } else { 0 }
+        }
+        // the 2^128 bit, after the bytes (a short last block: right after them)
+        blk[16] = 0
+        blk[m] = 1
+        let hibit = if m == 16 { 1 << 24 } else { 0 }
+        h0 += le32(blk, 0) & 0x3ffffff
+        h1 += (le32(blk, 3) >> 2) & 0x3ffffff
+        h2 += (le32(blk, 6) >> 4) & 0x3ffffff
+        h3 += (le32(blk, 9) >> 6) & 0x3ffffff
+        h4 += (le32(blk, 12) >> 8) | hibit
+        let d0 = h0 * r0 + h1 * s4 + h2 * s3 + h3 * s2 + h4 * s1
+        var d1 = h0 * r1 + h1 * r0 + h2 * s4 + h3 * s3 + h4 * s2
+        var d2 = h0 * r2 + h1 * r1 + h2 * r0 + h3 * s4 + h4 * s3
+        var d3 = h0 * r3 + h1 * r2 + h2 * r1 + h3 * r0 + h4 * s4
+        var d4 = h0 * r4 + h1 * r3 + h2 * r2 + h3 * r1 + h4 * r0
+        var c = d0 >> 26
+        h0 = d0 & 0x3ffffff
+        d1 += c
+        c = d1 >> 26
+        h1 = d1 & 0x3ffffff
+        d2 += c
+        c = d2 >> 26
+        h2 = d2 & 0x3ffffff
+        d3 += c
+        c = d3 >> 26
+        h3 = d3 & 0x3ffffff
+        d4 += c
+        c = d4 >> 26
+        h4 = d4 & 0x3ffffff
+        h0 += c * 5
+        c = h0 >> 26
+        h0 = h0 & 0x3ffffff
+        h1 += c
+        i += 16
+    }
+    // full carry, then h mod 2^130 - 5 without a branch
+    var c = h1 >> 26
+    h1 = h1 & 0x3ffffff
+    h2 += c
+    c = h2 >> 26
+    h2 = h2 & 0x3ffffff
+    h3 += c
+    c = h3 >> 26
+    h3 = h3 & 0x3ffffff
+    h4 += c
+    c = h4 >> 26
+    h4 = h4 & 0x3ffffff
+    h0 += c * 5
+    c = h0 >> 26
+    h0 = h0 & 0x3ffffff
+    h1 += c
+    var g0 = h0 + 5
+    c = g0 >> 26
+    g0 = g0 & 0x3ffffff
+    var g1 = h1 + c
+    c = g1 >> 26
+    g1 = g1 & 0x3ffffff
+    var g2 = h2 + c
+    c = g2 >> 26
+    g2 = g2 & 0x3ffffff
+    var g3 = h3 + c
+    c = g3 >> 26
+    g3 = g3 & 0x3ffffff
+    let g4 = h4 + c - (1 << 26)
+    // g4 < 0: h < p, keep h; else take g
+    let keepH = g4 >> 63
+    let takeG = ~keepH
+    h0 = (h0 & keepH) | (g0 & takeG)
+    h1 = (h1 & keepH) | (g1 & takeG)
+    h2 = (h2 & keepH) | (g2 & takeG)
+    h3 = (h3 & keepH) | (g3 & takeG)
+    h4 = (h4 & keepH) | (g4 & takeG)
+    let w0 = (h0 | (h1 << 26)) & M32
+    let w1 = ((h1 >> 6) | (h2 << 20)) & M32
+    let w2 = ((h2 >> 12) | (h3 << 14)) & M32
+    let w3 = ((h3 >> 18) | (h4 << 8)) & M32
+    var f = w0 + le32(key, 16)
+    let o0 = f & M32
+    f = w1 + le32(key, 20) + (f >> 32)
+    let o1 = f & M32
+    f = w2 + le32(key, 24) + (f >> 32)
+    let o2 = f & M32
+    f = w3 + le32(key, 28) + (f >> 32)
+    let o3 = f & M32
+    var tag: [UInt8] = []
+    for w in [o0, o1, o2, o3] {
+        tag.append(UInt8(w & 255))
+        tag.append(UInt8((w >> 8) & 255))
+        tag.append(UInt8((w >> 16) & 255))
+        tag.append(UInt8((w >> 24) & 255))
+    }
+    tag
+}
+
+/// The Poly1305 input of the AEAD: `aad`, padding, `ct`, padding, both lengths.
+fun macData(aad: [UInt8], ct: [UInt8]) -> [UInt8] {
+    var m: [UInt8] = []
+    m.reserveCapacity(aad.count + ct.count + 32)
+    m.addAll(aad)
+    while m.count % 16 != 0 {
+        m.append(0)
+    }
+    m.addAll(ct)
+    while m.count % 16 != 0 {
+        m.append(0)
+    }
+    for len in [aad.count, ct.count] {
+        for j in 0..<8 {
+            m.append(UInt8((len >> (8 * j)) & 255))
+        }
+    }
+    m
+}
+
+/// ChaCha20-Poly1305 encryption (RFC 8439): `plaintext` encrypted, followed by the
+/// 16-byte tag that also covers `aad`.
+public fun seal(key: [UInt8], nonce: [UInt8], aad: [UInt8], plaintext: [UInt8]) -> [UInt8] {
+    let otk = chacha20(key, nonce, 0, List.filled(32, UInt8(0)))
+    var ct = chacha20(key, nonce, 1, plaintext)
+    let tag = poly1305(otk, macData(aad, ct))
+    ct.addAll(tag)
+    ct
+}
+
+/// ChaCha20-Poly1305 decryption: the plaintext, or `nil` if the tag does not match.
+public fun open(key: [UInt8], nonce: [UInt8], aad: [UInt8], sealed: [UInt8]) -> [UInt8]? {
+    if sealed.count < 16 {
+        return nil
+    }
+    let n = sealed.count - 16
+    let ct = sealed[:n]
+    let otk = chacha20(key, nonce, 0, List.filled(32, UInt8(0)))
+    let want = poly1305(otk, macData(aad, ct))
+    var diff = 0
+    for i in 0..<16 {
+        diff = diff | (Int(want[i]) ^ Int(sealed[n + i]))
+    }
+    if diff != 0 {
+        return nil
+    }
+    chacha20(key, nonce, 1, ct)
+}

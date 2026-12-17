@@ -1,0 +1,261 @@
+// Fixed-size unsigned integers of 64-bit limbs (least significant first) and
+// Montgomery arithmetic modulo an odd number: the fields and scalars of the elliptic
+// curves, and RSA. Carries and selections use masks, not branches, so arithmetic on
+// secrets runs in the same time whatever their value; only the sizes are public.
+
+/// The carry out of `a + b` that gave `s` (0 or 1).
+fun carryOf(a: Int, b: Int, s: Int) -> Int = ((a & b) | ((a | b) & ~s)).shr_u(63)
+
+/// The borrow out of `a - b` that gave `d` (0 or 1).
+fun borrowOf(a: Int, b: Int, d: Int) -> Int = ((~a & b) | (~(a ^ b) & d)).shr_u(63)
+
+/// `a + b` into `o` (all of `n` limbs): the carry out.
+public fun addTo(inout o: [Int], a: [Int], b: [Int], n: Int) -> Int {
+    var c = 0
+    for i in 0..<n {
+        let s0 = a[i].wrapping_add(b[i])
+        let c0 = carryOf(a[i], b[i], s0)
+        let s = s0.wrapping_add(c)
+        o[i] = s
+        c = c0 | carryOf(s0, c, s)
+    }
+    c
+}
+
+/// `a - b` into `o`: the borrow out.
+public fun subTo(inout o: [Int], a: [Int], b: [Int], n: Int) -> Int {
+    var bw = 0
+    for i in 0..<n {
+        let d0 = a[i].wrapping_sub(b[i])
+        let b0 = borrowOf(a[i], b[i], d0)
+        let d = d0.wrapping_sub(bw)
+        o[i] = d
+        bw = b0 | borrowOf(d0, bw, d)
+    }
+    bw
+}
+
+/// `a` if `bit` is 1, else `b`, without a branch.
+public fun pick(bit: Int, a: [Int], b: [Int]) -> [Int] {
+    let m = -bit
+    var o = b
+    for i in 0..<a.count {
+        o[i] = (a[i] & m) | (b[i] & ~m)
+    }
+    o
+}
+
+/// Whether `a` is zero (1) or not (0), without a branch.
+public fun isZero(a: [Int]) -> Int {
+    var x = 0
+    for v in a {
+        x = x | v
+    }
+    // x == 0 exactly when both x and -x have a clear top bit
+    1 - (x | 0.wrapping_sub(x)).shr_u(63)
+}
+
+/// The `n`-limb integer of big-endian bytes `b` (at most 8n of them).
+public fun fromBytes(b: [UInt8], n: Int) -> [Int] {
+    var o = List.filled(n, 0)
+    let len = b.count
+    for i in 0..<len {
+        let k = len - 1 - i
+        o[k >> 3] = o[k >> 3] | (Int(b[i]) << (8 * (k & 7)))
+    }
+    o
+}
+
+/// The `len` big-endian bytes of `a`.
+public fun toBytes(a: [Int], len: Int) -> [UInt8] {
+    var o = List.filled(len, UInt8(0))
+    for i in 0..<len {
+        let k = len - 1 - i
+        if (k >> 3) < a.count {
+            o[i] = UInt8(a[k >> 3].shr_u(8 * (k & 7)) & 255)
+        }
+    }
+    o
+}
+
+/// Whether `a < b` (public values: may branch).
+public fun lessThan(a: [Int], b: [Int]) -> Bool {
+    var i = a.count - 1
+    while i >= 0 {
+        if a[i] != b[i] {
+            return a[i].lt_u(b[i])
+        }
+        i -= 1
+    }
+    false
+}
+
+/// An odd modulus with what Montgomery multiplication needs: `R = 2^(64n)`.
+public struct Mont {
+    /// the modulus
+    public m: [Int]
+    /// its number of limbs
+    public n: Int
+    /// -m^-1 mod 2^64
+    k: Int
+    /// R^2 mod m
+    rr: [Int]
+    /// R mod m (one, in Montgomery form)
+    public one: [Int]
+}
+
+/// The Montgomery context of odd modulus `m`.
+public fun mont(m: [Int]) -> Mont {
+    let n = m.count
+    // the inverse of m[0] mod 2^64 by Newton's iteration (each step doubles the bits)
+    var x = 1
+    for _ in 0..<6 {
+        x = x.wrapping_mul(2.wrapping_sub(m[0].wrapping_mul(x)))
+    }
+    // R mod m and R^2 mod m by doubling 1 (the modulus is public)
+    var r = List.filled(n, 0)
+    r[0] = 1
+    var one = r
+    var t = List.filled(n, 0)
+    for i in 0..<(128 * n) {
+        let c = addTo(&t, r, r, n)
+        var u = List.filled(n, 0)
+        let bw = subTo(&u, t, m, n)
+        // keep t - m when t >= m: a carry out, or no borrow
+        r = pick(c | (1 - bw), u, t)
+        if i == 64 * n - 1 {
+            one = r
+        }
+    }
+    Mont(m=m, n=n, k=0.wrapping_sub(x), rr=r, one=one)
+}
+
+/// a * b * R^-1 mod m (CIOS), for `a` and `b` below m.
+public fun mul(c: Mont, a: [Int], b: [Int]) -> [Int] {
+    let n = c.n
+    let m = c.m
+    var t = List.filled(n + 2, 0)
+    for i in 0..<n {
+        let bi = b[i]
+        var carry = 0
+        for j in 0..<n {
+            // t[j] + a[j] * bi + carry
+            let lo = a[j].wrapping_mul(bi)
+            var hi = a[j].mul_hi_u(bi)
+            let s1 = lo.wrapping_add(t[j])
+            hi = hi.wrapping_add(carryOf(lo, t[j], s1))
+            let s2 = s1.wrapping_add(carry)
+            hi = hi.wrapping_add(carryOf(s1, carry, s2))
+            t[j] = s2
+            carry = hi
+        }
+        let s = t[n].wrapping_add(carry)
+        t[n + 1] = carryOf(t[n], carry, s)
+        t[n] = s
+        let q = t[0].wrapping_mul(c.k)
+        // t + q * m, shifted down one limb
+        var lo = q.wrapping_mul(m[0])
+        var hi = q.mul_hi_u(m[0])
+        let s0 = lo.wrapping_add(t[0])
+        carry = hi.wrapping_add(carryOf(lo, t[0], s0))
+        for j in 1..<n {
+            lo = q.wrapping_mul(m[j])
+            hi = q.mul_hi_u(m[j])
+            let s1 = lo.wrapping_add(t[j])
+            hi = hi.wrapping_add(carryOf(lo, t[j], s1))
+            let s2 = s1.wrapping_add(carry)
+            hi = hi.wrapping_add(carryOf(s1, carry, s2))
+            t[j - 1] = s2
+            carry = hi
+        }
+        let s3 = t[n].wrapping_add(carry)
+        t[n - 1] = s3
+        t[n] = t[n + 1] + carryOf(t[n], carry, s3)
+    }
+    // the result is below 2m: subtract m once if it is not below m
+    var u = List.filled(n, 0)
+    let bw = subTo(&u, t, m, n)
+    var r = List.filled(n, 0)
+    for j in 0..<n {
+        r[j] = t[j]
+    }
+    pick(t[n] | (1 - bw), u, r)
+}
+
+/// `a` (below m) in Montgomery form: a * R mod m.
+public fun toMont(c: Mont, a: [Int]) -> [Int] = mul(c, a, c.rr)
+
+/// `a` from Montgomery form back to an ordinary integer.
+public fun fromMont(c: Mont, a: [Int]) -> [Int] {
+    var one = List.filled(c.n, 0)
+    one[0] = 1
+    mul(c, a, one)
+}
+
+/// (a + b) mod m, for `a` and `b` below m (any form, both the same).
+public fun addMod(c: Mont, a: [Int], b: [Int]) -> [Int] {
+    var t = List.filled(c.n, 0)
+    let carry = addTo(&t, a, b, c.n)
+    var u = List.filled(c.n, 0)
+    let bw = subTo(&u, t, c.m, c.n)
+    pick(carry | (1 - bw), u, t)
+}
+
+/// (a - b) mod m.
+public fun subMod(c: Mont, a: [Int], b: [Int]) -> [Int] {
+    var t = List.filled(c.n, 0)
+    let bw = subTo(&t, a, b, c.n)
+    var u = List.filled(c.n, 0)
+    let _ = addTo(&u, t, c.m, c.n)
+    pick(bw, u, t)
+}
+
+/// `a` (Montgomery form) to the power `e` (an ordinary integer, public: the exponent
+/// of RSA, or m - 2 for an inverse), in Montgomery form.
+public fun powMont(c: Mont, a: [Int], e: [Int]) -> [Int] {
+    var r = c.one
+    var i = 64 * e.count - 1
+    while i >= 0 {
+        r = mul(c, r, r)
+        if (e[i >> 6].shr_u(i & 63) & 1) == 1 {
+            r = mul(c, r, a)
+        }
+        i -= 1
+    }
+    r
+}
+
+/// The inverse of `a` (Montgomery form) modulo a prime m: a^(m-2).
+public fun invMont(c: Mont, a: [Int]) -> [Int] {
+    var two = List.filled(c.n, 0)
+    two[0] = 2
+    var e = List.filled(c.n, 0)
+    let _ = subTo(&e, c.m, two, c.n)
+    powMont(c, a, e)
+}
+
+/// `a` mod m for `a` of any number of limbs (public values: RSA input, a hash).
+public fun reduce(c: Mont, a: [Int]) -> [Int] {
+    // fold limb by limb from the top: r = r * 2^64 + limb, mod m
+    var r = List.filled(c.n, 0)
+    var i = a.count - 1
+    while i >= 0 {
+        for _ in 0..<64 {
+            let top = r[c.n - 1].shr_u(63)
+            var t = List.filled(c.n, 0)
+            let _ = addTo(&t, r, r, c.n)
+            var u = List.filled(c.n, 0)
+            let bw = subTo(&u, t, c.m, c.n)
+            r = pick(top | (1 - bw), u, t)
+        }
+        var limb = List.filled(c.n, 0)
+        limb[0] = a[i]
+        // limb < 2^64 <= m for any m of more than one limb; one limb: reduce first
+        if c.n == 1 && !a[i].lt_u(c.m[0]) {
+            limb[0] = a[i].wrapping_sub(c.m[0])
+        }
+        r = addMod(c, r, limb)
+        i -= 1
+    }
+    r
+}

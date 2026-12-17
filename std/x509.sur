@@ -1,0 +1,515 @@
+// X.509 certificates (RFC 5280): DER reading, PEM files, signature checks, chains up
+// to a trusted root, and the server-name check (RFC 6125).
+
+import std.date
+import std.time
+import std.fs
+import std.env
+import std.net
+import std.crypto.{Digest, hashOf, hashLen, hmac, hkdfExtract, hkdfExpand, sha384, sha512}
+import std.crypto.rsa.*
+import std.crypto.ec.*
+
+// ---------- DER ----------
+
+/// One DER element: its tag, where its contents start and end in `b`, and where the
+/// whole element starts (for the raw bytes of names and of the signed part).
+public struct Der {
+    /// the tag byte
+    public tag: Int
+    /// where the contents start in `b`
+    public start: Int
+    /// where the contents end in `b`
+    public end: Int
+    /// where the element (its tag) starts in `b`
+    public head: Int
+}
+
+/// The element at `p` in `b`, ending by `limit`, or nil if malformed.
+public fun derAt(b: [UInt8], p: Int, limit: Int) -> Der? {
+    if p + 2 > limit {
+        return nil
+    }
+    let tag = Int(b[p])
+    var len = Int(b[p + 1])
+    var q = p + 2
+    if len >= 0x80 {
+        let k = len - 0x80
+        if k < 1 || k > 4 || q + k > limit {
+            return nil
+        }
+        len = 0
+        for i in 0..<k {
+            len = (len << 8) | Int(b[q + i])
+        }
+        q += k
+    }
+    if q + len > limit {
+        return nil
+    }
+    some(Der(tag=tag, start=q, end=q + len, head=p))
+}
+
+/// The elements inside constructed element `d`.
+public fun children(b: [UInt8], d: Der) -> [Der]? {
+    var out: [Der] = []
+    var p = d.start
+    while p < d.end {
+        let c = derAt(b, p, d.end)?
+        out.append(c)
+        p = c.end
+    }
+    some(out)
+}
+
+fun bytesOf(b: [UInt8], d: Der) -> [UInt8] = b[d.start:d.end]
+
+fun rawOf(b: [UInt8], d: Der) -> [UInt8] = b[d.head:d.end]
+
+/// An INTEGER's bytes without the sign padding.
+fun intBytes(b: [UInt8], d: Der) -> [UInt8] {
+    var s = d.start
+    while s < d.end - 1 && b[s] == 0 {
+        s += 1
+    }
+    b[s:d.end]
+}
+
+// OIDs, as the hex of their DER contents
+const OID_RSA = "2a864886f70d010101"
+const OID_RSA_SHA256 = "2a864886f70d01010b"
+const OID_RSA_SHA384 = "2a864886f70d01010c"
+const OID_RSA_SHA512 = "2a864886f70d01010d"
+const OID_RSA_PSS = "2a864886f70d01010a"
+const OID_EC = "2a8648ce3d0201"
+const OID_P256 = "2a8648ce3d030107"
+const OID_P384 = "2b81040022"
+const OID_ECDSA_SHA256 = "2a8648ce3d040302"
+const OID_ECDSA_SHA384 = "2a8648ce3d040303"
+const OID_ECDSA_SHA512 = "2a8648ce3d040304"
+const OID_SAN = "551d11"
+
+/// The hash a certificate signature algorithm (an OID in hex, like [Cert.sigAlg]) signs
+/// with: SHA-256 for the others.
+public fun signatureDigest(alg: String) -> Digest {
+    if alg == OID_RSA_SHA384 || alg == OID_ECDSA_SHA384 {
+        return Digest.sha384
+    }
+    if alg == OID_RSA_SHA512 || alg == OID_ECDSA_SHA512 {
+        return Digest.sha512
+    }
+    Digest.sha256
+}
+const OID_BASIC = "551d13"
+const OID_CN = "550403"
+
+fun hexOf(b: [UInt8]) -> String {
+    let digits = "0123456789abcdef".bytes()
+    var out: [UInt8] = []
+    for x in b {
+        out.append(digits[Int(x) >> 4])
+        out.append(digits[Int(x) & 15])
+    }
+    net.text(out) ?? ""
+}
+
+// ---------- certificates ----------
+
+/// A certificate's parts that checking it needs.
+public struct Cert {
+    /// the whole certificate (DER)
+    public der: [UInt8]
+    /// the signed part (tbsCertificate)
+    tbs: [UInt8]
+    /// the signature algorithm's OID, in hex
+    public sigAlg: String
+    /// the signature
+    sig: [UInt8]
+    /// the issuer's name, raw DER (compared byte for byte)
+    public issuer: [UInt8]
+    /// the subject's name, raw DER
+    public subject: [UInt8]
+    /// valid from, Unix seconds
+    public notBefore: Int
+    /// valid until, Unix seconds
+    public notAfter: Int
+    /// the key: "rsa" (n, e), "p256" or "p384" (an uncompressed point)
+    public keyType: String
+    keyN: [UInt8]
+    keyE: [UInt8]
+    keyPoint: [UInt8]
+    /// basicConstraints cA
+    public isCa: Bool
+    /// subjectAltName DNS names
+    public dnsNames: [String]
+    /// subjectAltName IP addresses (4 or 16 bytes)
+    public ips: [[UInt8]]
+    /// the subject's common name (for old certificates without names)
+    public commonName: String
+}
+
+fun num(digits: [Int], at: Int, n: Int) -> Int {
+    var v = 0
+    for i in 0..<n {
+        v = v * 10 + digits[at + i]
+    }
+    v
+}
+
+/// Seconds since 1970 of a UTCTime (YYMMDDhhmmssZ) or GeneralizedTime
+/// (YYYYMMDDhhmmssZ).
+fun timeOf(b: [UInt8], d: Der) -> Int? {
+    let s = bytesOf(b, d)
+    var digits: [Int] = []
+    for c in s {
+        if Int(c) >= 48 && Int(c) <= 57 {
+            digits.append(Int(c) - 48)
+        }
+    }
+    var year = 0
+    var at = 0
+    if d.tag == 0x17 && digits.count >= 12 {
+        let yy = num(digits, 0, 2)
+        year = if yy >= 50 { 1900 + yy } else { 2000 + yy }
+        at = 2
+    } else if d.tag == 0x18 && digits.count >= 14 {
+        year = num(digits, 0, 4)
+        at = 4
+    } else {
+        return nil
+    }
+    let days = date.daysFromCivil(year, num(digits, at, 2), num(digits, at + 2, 2))
+    some(days * 86400 + num(digits, at + 4, 2) * 3600 + num(digits, at + 6, 2) * 60 + num(digits, at + 8, 2))
+}
+
+/// Parses one DER certificate.
+public fun parseCert(der: [UInt8]) -> Cert? {
+    let top = derAt(der, 0, der.count)?
+    let parts = children(der, top)?
+    if parts.count != 3 {
+        return nil
+    }
+    let tbsD = parts[0]
+    let algs = children(der, parts[1])?
+    let sigAlg = hexOf(bytesOf(der, algs[0]))
+    // the signature BIT STRING: its first byte counts unused bits (0)
+    let sig = der[parts[2].start + 1:parts[2].end]
+    var f = children(der, tbsD)?
+    // an explicit version [0] comes first
+    var i = if f[0].tag == 0xa0 { 1 } else { 0 }
+    // serial, signature algorithm
+    i += 2
+    let issuer = rawOf(der, f[i])
+    let validity = children(der, f[i + 1])?
+    let notBefore = timeOf(der, validity[0])?
+    let notAfter = timeOf(der, validity[1])?
+    let subjectD = f[i + 2]
+    let subject = rawOf(der, subjectD)
+    let spki = children(der, f[i + 3])?
+    let keyAlg = children(der, spki[0])?
+    let algOid = hexOf(bytesOf(der, keyAlg[0]))
+    let bits = der[spki[1].start + 1:spki[1].end]
+    var keyType = ""
+    var keyN: [UInt8] = []
+    var keyE: [UInt8] = []
+    var keyPoint: [UInt8] = []
+    if algOid == OID_RSA {
+        let k = derAt(bits, 0, bits.count)?
+        let ne = children(bits, k)?
+        keyType = "rsa"
+        keyN = intBytes(bits, ne[0])
+        keyE = intBytes(bits, ne[1])
+    } else if algOid == OID_EC && keyAlg.count > 1 {
+        let curveOid = hexOf(bytesOf(der, keyAlg[1]))
+        keyType = if curveOid == OID_P256 { "p256" } else if curveOid == OID_P384 { "p384" } else { "" }
+        keyPoint = bits
+    }
+    // extensions [3]
+    var isCa = false
+    var dns: [String] = []
+    var ips: [[UInt8]] = []
+    var j = i + 4
+    while j < f.count {
+        if f[j].tag == 0xa3 {
+            let seq = children(der, f[j])?
+            for ext in children(der, seq[0])? {
+                let e = children(der, ext)?
+                let oid = hexOf(bytesOf(der, e[0]))
+                // the value is the last element, an OCTET STRING holding DER
+                let v = e[e.count - 1]
+                let inner = derAt(der, v.start, v.end)?
+                if oid == OID_BASIC {
+                    for c in children(der, inner)? {
+                        if c.tag == 0x01 && c.end > c.start && der[c.start] != 0 {
+                            isCa = true
+                        }
+                    }
+                } else if oid == OID_SAN {
+                    for n in children(der, inner)? {
+                        if n.tag == 0x82 {
+                            dns.append(net.text(bytesOf(der, n)) ?? "")
+                        } else if n.tag == 0x87 {
+                            ips.append(bytesOf(der, n))
+                        }
+                    }
+                }
+            }
+        }
+        j += 1
+    }
+    // the common name, from the subject's RDNs
+    var cn = ""
+    for rdn in children(der, subjectD)? {
+        for atv in children(der, rdn)? {
+            let kv = children(der, atv)?
+            if kv.count == 2 && hexOf(bytesOf(der, kv[0])) == OID_CN {
+                cn = net.text(bytesOf(der, kv[1])) ?? ""
+            }
+        }
+    }
+    some(Cert(der=der, tbs=rawOf(der, tbsD), sigAlg=sigAlg, sig=sig, issuer=issuer, subject=subject, notBefore=notBefore, notAfter=notAfter, keyType=keyType, keyN=keyN, keyE=keyE, keyPoint=keyPoint, isCa=isCa, dnsNames=dns, ips=ips, commonName=cn))
+}
+
+/// The two INTEGERs of a DER ECDSA signature.
+public fun ecdsaParts(sig: [UInt8]) -> ([UInt8], [UInt8])? {
+    let d = derAt(sig, 0, sig.count)?
+    let rs = children(sig, d)?
+    if rs.count != 2 {
+        return nil
+    }
+    some((intBytes(sig, rs[0]), intBytes(sig, rs[1])))
+}
+
+/// Whether `signer`'s key made signature `sig` (algorithm OID `alg`) of `data`.
+public fun checkSig(signer: Cert, alg: String, data: [UInt8], sig: [UInt8]) -> Bool {
+    if alg == OID_RSA_SHA256 || alg == OID_RSA_SHA384 || alg == OID_RSA_SHA512 {
+        if signer.keyType != "rsa" {
+            return false
+        }
+        let h = if alg == OID_RSA_SHA256 { Digest.sha256 } else if alg == OID_RSA_SHA384 { Digest.sha384 } else { Digest.sha512 }
+        return verifyPkcs1(RsaKey(n=signer.keyN, e=signer.keyE), h, hashOf(h, data), sig)
+    }
+    if alg == OID_ECDSA_SHA256 || alg == OID_ECDSA_SHA384 || alg == OID_ECDSA_SHA512 {
+        let c = if signer.keyType == "p256" { p256() } else if signer.keyType == "p384" { p384() } else { return false }
+        let h = if alg == OID_ECDSA_SHA256 { Digest.sha256 } else if alg == OID_ECDSA_SHA384 { Digest.sha384 } else { Digest.sha512 }
+        return when ecdsaParts(sig) {
+            some((r, s)) -> verify(c, signer.keyPoint, hashOf(h, data), r, s)
+            nil -> false
+        }
+    }
+    // RSASSA-PSS in a certificate and anything else: not supported
+    false
+}
+
+/// The RSA key of a certificate (keyType "rsa").
+public fun rsaKey(c: Cert) -> RsaKey = RsaKey(n=c.keyN, e=c.keyE)
+
+/// The EC point of a certificate (keyType "p256" or "p384").
+public fun ecPoint(c: Cert) -> [UInt8] = c.keyPoint
+
+// ---------- PEM ----------
+
+fun b64Value(c: Int) -> Int {
+    if c >= 65 && c <= 90 {
+        return c - 65
+    }
+    if c >= 97 && c <= 122 {
+        return c - 71
+    }
+    if c >= 48 && c <= 57 {
+        return c + 4
+    }
+    if c == 43 {
+        return 62
+    }
+    if c == 47 {
+        return 63
+    }
+    -1
+}
+
+/// The bytes of base64 text `s` (whitespace ignored), or nil.
+public fun fromBase64(s: [UInt8]) -> [UInt8]? {
+    var out: [UInt8] = []
+    var acc = 0
+    var bits = 0
+    for ch in s {
+        let c = Int(ch)
+        if c == 61 || c == 10 || c == 13 || c == 32 || c == 9 {
+            continue
+        }
+        let v = b64Value(c)
+        if v < 0 {
+            return nil
+        }
+        acc = ((acc << 6) | v) & 0xffffff
+        bits += 6
+        if bits >= 8 {
+            bits -= 8
+            out.append(UInt8((acc >> bits) & 255))
+        }
+    }
+    some(out)
+}
+
+/// The certificates of PEM text (`-----BEGIN CERTIFICATE-----` blocks); others are
+/// skipped.
+public fun parsePem(text: String) -> [Cert] {
+    var out: [Cert] = []
+    let begin = "-----BEGIN CERTIFICATE-----"
+    let end = "-----END CERTIFICATE-----"
+    var rest = text
+    loop {
+        let a = when rest.find(begin) {
+            some(i) -> i
+            nil -> break
+        }
+        let after = rest[a + begin.count:]
+        let z = when after.find(end) {
+            some(i) -> i
+            nil -> break
+        }
+        if let some(der) = fromBase64(after[:z].bytes()) {
+            if let some(c) = parseCert(der) {
+                out.append(c)
+            }
+        }
+        rest = after[z + end.count:]
+    }
+    out
+}
+
+/// The system's trusted roots: $SSL_CERT_FILE, else the usual bundle files of macOS
+/// and Linux distributions.
+public fun systemRoots() -> [Cert] {
+    var files: [String] = []
+    if let some(f) = env.var("SSL_CERT_FILE") {
+        files.append(f)
+    }
+    files.addAll(["/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"])
+    for f in files {
+        if let ok(text) = fs.readText(f) {
+            let certs = parsePem(text)
+            if !certs.isEmpty {
+                return certs
+            }
+        }
+    }
+    []
+}
+
+// ---------- chains and names ----------
+
+/// Why a chain was refused (empty: accepted).
+public fun verifyChain(chain: [Cert], roots: [Cert], now: Int) -> String {
+    if chain.isEmpty {
+        return "the server sent no certificate"
+    }
+    for c in chain {
+        if now < c.notBefore {
+            return "a certificate is not valid yet"
+        }
+        if now > c.notAfter {
+            return "a certificate has expired"
+        }
+    }
+    // walk up: each certificate signed by the next one sent, or by a trusted root
+    var cur = chain[0]
+    var depth = 0
+    loop {
+        // a trusted root with the same subject and key as this one: trusted as is
+        for r in roots {
+            if r.der == cur.der {
+                return ""
+            }
+        }
+        for r in roots {
+            if r.subject == cur.issuer && checkSig(r, cur.sigAlg, cur.tbs, cur.sig) {
+                if now > r.notAfter || now < r.notBefore {
+                    return "the root certificate is not valid now"
+                }
+                return ""
+            }
+        }
+        var next: Cert? = nil
+        for k in 1..<chain.count {
+            let c = chain[k]
+            if c.subject == cur.issuer && c.isCa && checkSig(c, cur.sigAlg, cur.tbs, cur.sig) {
+                next = some(c)
+                break
+            }
+        }
+        cur = when next {
+            some(c) -> c
+            nil -> return "the certificate is not signed by a trusted authority"
+        }
+        depth += 1
+        if depth > 8 {
+            return "the certificate chain is too long"
+        }
+    }
+    ""
+}
+
+fun lower(s: String) -> String = s.lowercased()
+
+/// `s` without one trailing dot (a fully qualified name).
+fun noDot(s: String) -> String = if s.endsWith(".") { s[:s.count - 1] } else { s }
+
+/// Whether DNS name `pattern` (from a certificate; a `*.` wildcard allowed in the
+/// leftmost label only) matches `host`.
+fun nameMatches(pattern: String, host: String) -> Bool {
+    let p = noDot(lower(pattern))
+    let h = noDot(lower(host))
+    if !p.startsWith("*.") {
+        return p == h
+    }
+    // *.example.com matches one label: a.example.com, not example.com or a.b.example.com
+    let suffix = p[1:]
+    when h.find(".") {
+        some(i) -> i > 0 && h[i:] == suffix
+        nil -> false
+    }
+}
+
+/// The 4 or 16 bytes of an IP address literal, or nil for a DNS name.
+fun ipBytes(host: String) -> [UInt8]? {
+    let parts = host.split(".")
+    if parts.count == 4 {
+        var out: [UInt8] = []
+        for p in parts {
+            let v = p.parseInt().ok()?
+            if v < 0 || v > 255 {
+                return nil
+            }
+            out.append(UInt8(v))
+        }
+        return some(out)
+    }
+    nil
+}
+
+/// Whether leaf certificate `c` is for `host` (a DNS name or an IPv4 address).
+public fun matchesHost(c: Cert, host: String) -> Bool {
+    if let some(ip) = ipBytes(host) {
+        for a in c.ips {
+            if a == ip {
+                return true
+            }
+        }
+        return false
+    }
+    if !c.dnsNames.isEmpty {
+        for n in c.dnsNames {
+            if nameMatches(n, host) {
+                return true
+            }
+        }
+        return false
+    }
+    // no names: the common name, as older certificates do
+    nameMatches(c.commonName, host)
+}
+
+/// Now, in Unix seconds.
+public fun nowSeconds() -> Int = Int(time.now())

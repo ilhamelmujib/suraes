@@ -1,0 +1,400 @@
+//! AES-128 and AES-256 in GCM mode (NIST SP 800-38D), the AEAD of TLS's
+//! `TLS_AES_128_GCM_SHA256` and `TLS_AES_256_GCM_SHA384`. On arm64 and x86-64 (not
+//! Windows) the counter mode and GHASH run as machine code with the AES and carry-less
+//! multiply instructions (`aes_ctr`, `ghash` in compiler/kernels.sur); elsewhere the
+//! portable bodies run, which are slow and not constant-time: [hardware] says which,
+//! so that TLS prefers ChaCha20 without it.
+
+import std.unsafe as mem
+
+const SBOX = [
+    0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
+    0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
+    0xb7, 0xfd, 0x93, 0x26, 0x36, 0x3f, 0xf7, 0xcc, 0x34, 0xa5, 0xe5, 0xf1, 0x71, 0xd8, 0x31, 0x15,
+    0x04, 0xc7, 0x23, 0xc3, 0x18, 0x96, 0x05, 0x9a, 0x07, 0x12, 0x80, 0xe2, 0xeb, 0x27, 0xb2, 0x75,
+    0x09, 0x83, 0x2c, 0x1a, 0x1b, 0x6e, 0x5a, 0xa0, 0x52, 0x3b, 0xd6, 0xb3, 0x29, 0xe3, 0x2f, 0x84,
+    0x53, 0xd1, 0x00, 0xed, 0x20, 0xfc, 0xb1, 0x5b, 0x6a, 0xcb, 0xbe, 0x39, 0x4a, 0x4c, 0x58, 0xcf,
+    0xd0, 0xef, 0xaa, 0xfb, 0x43, 0x4d, 0x33, 0x85, 0x45, 0xf9, 0x02, 0x7f, 0x50, 0x3c, 0x9f, 0xa8,
+    0x51, 0xa3, 0x40, 0x8f, 0x92, 0x9d, 0x38, 0xf5, 0xbc, 0xb6, 0xda, 0x21, 0x10, 0xff, 0xf3, 0xd2,
+    0xcd, 0x0c, 0x13, 0xec, 0x5f, 0x97, 0x44, 0x17, 0xc4, 0xa7, 0x7e, 0x3d, 0x64, 0x5d, 0x19, 0x73,
+    0x60, 0x81, 0x4f, 0xdc, 0x22, 0x2a, 0x90, 0x88, 0x46, 0xee, 0xb8, 0x14, 0xde, 0x5e, 0x0b, 0xdb,
+    0xe0, 0x32, 0x3a, 0x0a, 0x49, 0x06, 0x24, 0x5c, 0xc2, 0xd3, 0xac, 0x62, 0x91, 0x95, 0xe4, 0x79,
+    0xe7, 0xc8, 0x37, 0x6d, 0x8d, 0xd5, 0x4e, 0xa9, 0x6c, 0x56, 0xf4, 0xea, 0x65, 0x7a, 0xae, 0x08,
+    0xba, 0x78, 0x25, 0x2e, 0x1c, 0xa6, 0xb4, 0xc6, 0xe8, 0xdd, 0x74, 0x1f, 0x4b, 0xbd, 0x8b, 0x8a,
+    0x70, 0x3e, 0xb5, 0x66, 0x48, 0x03, 0xf6, 0x0e, 0x61, 0x35, 0x57, 0xb9, 0x86, 0xc1, 0x1d, 0x9e,
+    0xe1, 0xf8, 0x98, 0x11, 0x69, 0xd9, 0x8e, 0x94, 0x9b, 0x1e, 0x87, 0xe9, 0xce, 0x55, 0x28, 0xdf,
+    0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16,
+]
+
+const BYTE_ELEMS = 2
+
+/// A key ready for sealing and opening.
+public struct AesGcm {
+    /// the round keys, 240 bytes: AES-128's 11 start at byte 64
+    rk: [UInt8]
+    rounds: Int
+    /// H, H², H³, H⁴ (64 bytes)
+    h: [UInt8]
+}
+
+fun xtime(b: Int) -> Int = ((b << 1) ^ (if b >= 128 { 0x1b } else { 0 })) & 255
+
+/// The round keys of `key` (16 or 32 bytes) in [AesGcm.rk]'s layout.
+fun expand(key: [UInt8]) -> [UInt8] {
+    let nk = key.count / 4
+    let nr = nk + 6
+    let total = 4 * (nr + 1)
+    var w = List.filled(4 * total, UInt8(0))
+    for i in 0..<key.count {
+        w[i] = key[i]
+    }
+    var rc = 1
+    for i in nk..<total {
+        var t0 = Int(w[4 * i - 4])
+        var t1 = Int(w[4 * i - 3])
+        var t2 = Int(w[4 * i - 2])
+        var t3 = Int(w[4 * i - 1])
+        if i % nk == 0 {
+            let a = t0
+            t0 = Int(SBOX[t1]) ^ rc
+            t1 = Int(SBOX[t2])
+            t2 = Int(SBOX[t3])
+            t3 = Int(SBOX[a])
+            rc = xtime(rc)
+        } else if nk > 6 && i % nk == 4 {
+            t0 = Int(SBOX[t0])
+            t1 = Int(SBOX[t1])
+            t2 = Int(SBOX[t2])
+            t3 = Int(SBOX[t3])
+        }
+        let b = 4 * (i - nk)
+        w[4 * i] = UInt8(Int(w[b]) ^ t0)
+        w[4 * i + 1] = UInt8(Int(w[b + 1]) ^ t1)
+        w[4 * i + 2] = UInt8(Int(w[b + 2]) ^ t2)
+        w[4 * i + 3] = UInt8(Int(w[b + 3]) ^ t3)
+    }
+    var rk = List.filled(240, UInt8(0))
+    let at = if nr == 10 { 64 } else { 0 }
+    for i in 0..<w.count {
+        rk[at + i] = w[i]
+    }
+    rk
+}
+
+// ---------- the portable bodies of the kernels (raw addresses) ----------
+
+unsafe fun rd(p: Int) -> Int = Int(mem.ptr[UInt8](p).read())
+
+unsafe fun wr(p: Int, v: Int) {
+    mem.ptr[UInt8](p).write(UInt8(v & 255))
+}
+
+/// Encrypts the block `s` in place with the round keys at `rk`.
+unsafe fun encryptBlock(inout s: [Int], rk: Int, nr: Int) {
+    let base = if nr == 10 { rk + 64 } else { rk }
+    for i in 0..<16 {
+        s[i] = s[i] ^ rd(base + i)
+    }
+    var t = List.filled(16, 0)
+    for r in 1..=nr {
+        // SubBytes and ShiftRows: byte (row i % 4, column i / 4)
+        for i in 0..<16 {
+            let row = i % 4
+            let col = i / 4
+            t[i] = Int(SBOX[s[row + 4 * ((col + row) % 4)]])
+        }
+        if r < nr {
+            // MixColumns
+            for c in 0..<4 {
+                let a0 = t[4 * c]
+                let a1 = t[4 * c + 1]
+                let a2 = t[4 * c + 2]
+                let a3 = t[4 * c + 3]
+                let x = a0 ^ a1 ^ a2 ^ a3
+                s[4 * c] = a0 ^ x ^ xtime(a0 ^ a1)
+                s[4 * c + 1] = a1 ^ x ^ xtime(a1 ^ a2)
+                s[4 * c + 2] = a2 ^ x ^ xtime(a2 ^ a3)
+                s[4 * c + 3] = a3 ^ x ^ xtime(a3 ^ a0)
+            }
+        } else {
+            for i in 0..<16 {
+                s[i] = t[i]
+            }
+        }
+        for i in 0..<16 {
+            s[i] = s[i] ^ rd(base + 16 * r + i)
+        }
+    }
+}
+
+/// Counter mode: `blocks` blocks from `src` to `dst`, the counter block at `ctr`
+/// (its last four bytes count up, big-endian, and are written back).
+@kernel("aes_ctr")
+unsafe fun aesCtr(rk: Int, nr: Int, ctr: Int, src: Int, dst: Int, blocks: Int) {
+    var n = (rd(ctr + 12) << 24) | (rd(ctr + 13) << 16) | (rd(ctr + 14) << 8) | rd(ctr + 15)
+    var s = List.filled(16, 0)
+    for b in 0..<blocks {
+        for i in 0..<12 {
+            s[i] = rd(ctr + i)
+        }
+        s[12] = (n >> 24) & 255
+        s[13] = (n >> 16) & 255
+        s[14] = (n >> 8) & 255
+        s[15] = n & 255
+        encryptBlock(&s, rk, nr)
+        for i in 0..<16 {
+            wr(dst + 16 * b + i, rd(src + 16 * b + i) ^ s[i])
+        }
+        n = (n + 1) & 0xFFFFFFFF
+    }
+    wr(ctr + 12, n >> 24)
+    wr(ctr + 13, n >> 16)
+    wr(ctr + 14, n >> 8)
+    wr(ctr + 15, n)
+}
+
+/// x · y in GF(2^128), GCM's bit order (16-byte lists of Int).
+fun gfMul(x: [Int], y: [Int]) -> [Int] {
+    var z = List.filled(16, 0)
+    var v = y
+    for i in 0..<128 {
+        if (x[i / 8] >> (7 - i % 8)) & 1 == 1 {
+            for j in 0..<16 {
+                z[j] = z[j] ^ v[j]
+            }
+        }
+        let lsb = v[15] & 1
+        var j = 15
+        while j > 0 {
+            v[j] = (v[j] >> 1) | ((v[j - 1] << 7) & 255)
+            j -= 1
+        }
+        v[0] = v[0] >> 1
+        if lsb == 1 {
+            v[0] = v[0] ^ 0xe1
+        }
+    }
+    z
+}
+
+/// GHASH: for each of `blocks` blocks at `src`, Xi = (Xi ^ block) · H; Xi at `xi`,
+/// H (then H², H³, H⁴) at `h`.
+@kernel("ghash")
+unsafe fun ghash(xi: Int, h: Int, src: Int, blocks: Int) {
+    var x = List.filled(16, 0)
+    var hh = List.filled(16, 0)
+    for i in 0..<16 {
+        x[i] = rd(xi + i)
+        hh[i] = rd(h + i)
+    }
+    for b in 0..<blocks {
+        for i in 0..<16 {
+            x[i] = x[i] ^ rd(src + 16 * b + i)
+        }
+        x = gfMul(x, hh)
+    }
+    for i in 0..<16 {
+        wr(xi + i, x[i])
+    }
+}
+
+// ---------- the API ----------
+
+/// Whether AES runs on the processor's AES instructions (constant-time and fast).
+public fun hardware() -> Bool = hasAes()
+
+@cfg("aarch64")
+@cfg("macos")
+fun hasAes() -> Bool = true
+
+@extern("getauxval")
+@cfg("aarch64")
+@cfg("linux")
+unsafe fun cGetauxval(kind: Int) -> Int
+
+/// AT_HWCAP's AES and PMULL bits.
+@cfg("aarch64")
+@cfg("linux")
+fun hasAes() -> Bool = unsafe { (cGetauxval(16) & 24) == 24 }
+
+/// 1 when the processor has AES-NI, PCLMULQDQ, SSSE3 and SSE4.1 (CPUID); the
+/// portable body says no.
+@kernel("cpu_aes")
+unsafe fun cpuAes() -> Int = 0
+
+@cfg("x86_64")
+@cfg("linux", "macos")
+fun hasAes() -> Bool = unsafe { cpuAes() == 1 }
+
+@cfg("x86_64")
+@cfg("windows")
+fun hasAes() -> Bool = false
+
+@cfg("wasm32")
+fun hasAes() -> Bool = false
+
+@extern("sr_list_release")
+unsafe fun listRelease(l: Int) -> Bool
+
+/// The address of a byte list's first byte, when its elements are bytes.
+unsafe fun bytesAt(l: [UInt8]) -> Int? {
+    let p = mem.transmute[Int](l)
+    let flags = mem.ptr[Int](p + 24).read()
+    let data = mem.ptr[Int](p + 16).read()
+    // the word took a reference of its own: given back (the caller's keeps the list)
+    let _ = listRelease(p)
+    if (flags & BYTE_ELEMS) == 0 {
+        return nil
+    }
+    some(data)
+}
+
+/// `l` as a list whose elements are bytes (itself, or a copy).
+fun packed(l: [UInt8]) -> [UInt8] {
+    if unsafe { bytesAt(l) } != nil {
+        return l
+    }
+    var out = List.filled(l.count, UInt8(0))
+    for i in 0..<l.count {
+        out[i] = l[i]
+    }
+    out
+}
+
+/// A key (16 bytes: AES-128; 32: AES-256; others are a caller's bug).
+public fun aesGcm(key: [UInt8]) -> AesGcm {
+    if key.count != 16 && key.count != 32 {
+        panic("aesGcm: a key of {key.count} bytes: AES-GCM takes 16 or 32")
+    }
+    let rk = packed(expand(key))
+    let rounds = if key.count == 16 { 10 } else { 14 }
+    var h0 = packed(List.filled(16, UInt8(0)))
+    var ctr = packed(List.filled(16, UInt8(0)))
+    unsafe {
+        let p = bytesAt(h0) ?? 0
+        aesCtr(bytesAt(rk) ?? 0, rounds, bytesAt(ctr) ?? 0, p, p, 1)
+    }
+    var x: [Int] = []
+    for b in h0 {
+        x.append(Int(b))
+    }
+    var hp = x
+    var all: [UInt8] = []
+    for b in x {
+        all.append(UInt8(b))
+    }
+    for _ in 0..<3 {
+        hp = gfMul(hp, x)
+        for b in hp {
+            all.append(UInt8(b))
+        }
+    }
+    AesGcm(rk=rk, rounds=rounds, h=packed(all))
+}
+
+/// The counter block for `nonce` (12 bytes) and count `n`.
+fun counter(nonce: [UInt8], n: Int) -> [UInt8] {
+    var c = List.filled(16, UInt8(0))
+    for i in 0..<12 {
+        c[i] = nonce[i]
+    }
+    c[15] = UInt8(n)
+    packed(c)
+}
+
+/// Runs GHASH over `data[from..<to]` (padded with zeros to whole blocks) into `xi`.
+unsafe fun hashInto(k: AesGcm, xi: Int, data: [UInt8], from: Int, to: Int) {
+    let n = to - from
+    let whole = n / 16
+    let h = bytesAt(k.h) ?? 0
+    if whole > 0 {
+        ghash(xi, h, (bytesAt(data) ?? 0) + from, whole)
+    }
+    if n % 16 != 0 {
+        var last = packed(List.filled(16, UInt8(0)))
+        for i in 0..<(n % 16) {
+            last[i] = data[from + 16 * whole + i]
+        }
+        ghash(xi, h, bytesAt(last) ?? 0, 1)
+    }
+}
+
+/// Counter mode over `src[from..<to]` into `dst` from `at` (room already there).
+unsafe fun ctrInto(k: AesGcm, ctr: [UInt8], src: [UInt8], from: Int, to: Int, inout dst: [UInt8], at: Int) {
+    let n = to - from
+    let whole = n / 16
+    let rk = bytesAt(k.rk) ?? 0
+    let c = bytesAt(ctr) ?? 0
+    if whole > 0 {
+        aesCtr(rk, k.rounds, c, (bytesAt(src) ?? 0) + from, (bytesAt(dst) ?? 0) + at, whole)
+    }
+    let rest = n % 16
+    if rest != 0 {
+        var block = packed(List.filled(16, UInt8(0)))
+        for i in 0..<rest {
+            block[i] = src[from + 16 * whole + i]
+        }
+        let b = bytesAt(block) ?? 0
+        aesCtr(rk, k.rounds, c, b, b, 1)
+        for i in 0..<rest {
+            dst[at + 16 * whole + i] = block[i]
+        }
+    }
+}
+
+/// The tag: E(J0) ^ GHASH(aad, ciphertext, lengths).
+unsafe fun tagOf(k: AesGcm, nonce: [UInt8], aad: [UInt8], ct: [UInt8], from: Int, to: Int) -> [UInt8] {
+    var xi = packed(List.filled(16, UInt8(0)))
+    let x = bytesAt(xi) ?? 0
+    hashInto(k, x, packed(aad), 0, aad.count)
+    hashInto(k, x, ct, from, to)
+    var lens = packed(List.filled(16, UInt8(0)))
+    let al = aad.count * 8
+    let cl = (to - from) * 8
+    for i in 0..<8 {
+        lens[7 - i] = UInt8((al >> (8 * i)) & 255)
+        lens[15 - i] = UInt8((cl >> (8 * i)) & 255)
+    }
+    ghash(x, bytesAt(k.h) ?? 0, bytesAt(lens) ?? 0, 1)
+    var tag = packed(List.filled(16, UInt8(0)))
+    let j0 = counter(nonce, 1)
+    aesCtr(bytesAt(k.rk) ?? 0, k.rounds, bytesAt(j0) ?? 0, x, bytesAt(tag) ?? 0, 1)
+    tag
+}
+
+/// Encrypts `pt` and appends the 16-byte tag; `nonce` is 12 bytes, never used twice
+/// with one key.
+public fun seal(k: AesGcm, nonce: [UInt8], aad: [UInt8], pt: [UInt8]) -> [UInt8] {
+    let src = packed(pt)
+    var out = packed(List.filled(src.count + 16, UInt8(0)))
+    unsafe {
+        ctrInto(k, counter(nonce, 2), src, 0, src.count, &out, 0)
+        let tag = tagOf(k, nonce, aad, out, 0, src.count)
+        for i in 0..<16 {
+            out[src.count + i] = tag[i]
+        }
+    }
+    out
+}
+
+/// Decrypts `ct` (the ciphertext then the tag), or `nil` when the tag does not match.
+public fun open(k: AesGcm, nonce: [UInt8], aad: [UInt8], ct: [UInt8]) -> [UInt8]? {
+    if ct.count < 16 {
+        return nil
+    }
+    let src = packed(ct)
+    let n = src.count - 16
+    unsafe {
+        let tag = tagOf(k, nonce, aad, src, 0, n)
+        var diff = 0
+        for i in 0..<16 {
+            diff = diff | (Int(tag[i]) ^ Int(src[n + i]))
+        }
+        if diff != 0 {
+            return nil
+        }
+        var out = packed(List.filled(n, UInt8(0)))
+        ctrInto(k, counter(nonce, 2), src, 0, n, &out, 0)
+        some(out)
+    }
+}

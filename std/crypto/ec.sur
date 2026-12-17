@@ -1,0 +1,269 @@
+// The NIST curves P-256 and P-384 (FIPS 186-5, SEC 1): ECDH for TLS key exchange and
+// ECDSA verification for certificates. Points are projective (X:Y:Z) with the
+// complete formulas of Renes, Costello and Batina (2016, a = -3): one formula for
+// every pair of points, the point at infinity included, so the ladder that uses the
+// secret key has no special cases to branch on.
+
+import std.crypto.bn.*
+import std.crypto
+
+/// A curve y^2 = x^3 - 3x + b over GF(p), with its base point and the group order n.
+public struct Curve {
+    /// the field GF(p)
+    f: Mont
+    /// the scalars mod n
+    s: Mont
+    /// b, in Montgomery form
+    b: [Int]
+    gx: [Int]
+    gy: [Int]
+    /// bytes in an element of the field (and in a scalar)
+    public size: Int
+}
+
+fun hexInts(s: String, n: Int) -> [Int] = fromBytes(crypto.fromHex(s) ?? [], n)
+
+fun curve(p: String, b: String, n: String, gx: String, gy: String, limbs: Int) -> Curve {
+    let f = mont(hexInts(p, limbs))
+    let s = mont(hexInts(n, limbs))
+    Curve(f=f, s=s, b=toMont(f, hexInts(b, limbs)), gx=toMont(f, hexInts(gx, limbs)), gy=toMont(f, hexInts(gy, limbs)), size=8 * limbs)
+}
+
+/// P-256 (secp256r1).
+public fun p256() -> Curve = curve("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff", "5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b", "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551", "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296", "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5", 4)
+
+/// P-384 (secp384r1).
+public fun p384() -> Curve = curve("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff", "b3312fa7e23ee7e4988e056be3f82d19181d9c6efe8141120314088f5013875ac656398d8a2ed19d2a85c8edd3ec2aef", "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973", "aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7", "3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f", 6)
+
+/// A point in projective coordinates, Montgomery form.
+struct Pt {
+    x: [Int]
+    y: [Int]
+    z: [Int]
+}
+
+fun infinity(c: Curve) -> Pt = Pt(x=List.filled(c.f.n, 0), y=c.f.one, z=List.filled(c.f.n, 0))
+
+/// P + Q (Renes-Costello-Batina, algorithm 4).
+fun add(c: Curve, p: Pt, q: Pt) -> Pt {
+    let f = c.f
+    var t0 = mul(f, p.x, q.x)
+    var t1 = mul(f, p.y, q.y)
+    var t2 = mul(f, p.z, q.z)
+    var t3 = addMod(f, p.x, p.y)
+    var t4 = addMod(f, q.x, q.y)
+    t3 = mul(f, t3, t4)
+    t4 = addMod(f, t0, t1)
+    t3 = subMod(f, t3, t4)
+    t4 = addMod(f, p.y, p.z)
+    var x3 = addMod(f, q.y, q.z)
+    t4 = mul(f, t4, x3)
+    x3 = addMod(f, t1, t2)
+    t4 = subMod(f, t4, x3)
+    x3 = addMod(f, p.x, p.z)
+    var y3 = addMod(f, q.x, q.z)
+    x3 = mul(f, x3, y3)
+    y3 = addMod(f, t0, t2)
+    y3 = subMod(f, x3, y3)
+    var z3 = mul(f, c.b, t2)
+    x3 = subMod(f, y3, z3)
+    z3 = addMod(f, x3, x3)
+    x3 = addMod(f, x3, z3)
+    z3 = subMod(f, t1, x3)
+    x3 = addMod(f, t1, x3)
+    y3 = mul(f, c.b, y3)
+    t1 = addMod(f, t2, t2)
+    t2 = addMod(f, t1, t2)
+    y3 = subMod(f, y3, t2)
+    y3 = subMod(f, y3, t0)
+    t1 = addMod(f, y3, y3)
+    y3 = addMod(f, t1, y3)
+    t1 = addMod(f, t0, t0)
+    t0 = addMod(f, t1, t0)
+    t0 = subMod(f, t0, t2)
+    t1 = mul(f, t4, y3)
+    t2 = mul(f, t0, y3)
+    y3 = mul(f, x3, z3)
+    y3 = addMod(f, y3, t2)
+    x3 = mul(f, x3, t3)
+    x3 = subMod(f, x3, t1)
+    z3 = mul(f, z3, t4)
+    t1 = mul(f, t3, t0)
+    z3 = addMod(f, z3, t1)
+    Pt(x=x3, y=y3, z=z3)
+}
+
+/// 2P (Renes-Costello-Batina, algorithm 6).
+fun dbl(c: Curve, p: Pt) -> Pt {
+    let f = c.f
+    var t0 = mul(f, p.x, p.x)
+    let t1 = mul(f, p.y, p.y)
+    var t2 = mul(f, p.z, p.z)
+    var t3 = mul(f, p.x, p.y)
+    t3 = addMod(f, t3, t3)
+    var z3 = mul(f, p.x, p.z)
+    z3 = addMod(f, z3, z3)
+    var y3 = mul(f, c.b, t2)
+    y3 = subMod(f, y3, z3)
+    var x3 = addMod(f, y3, y3)
+    y3 = addMod(f, x3, y3)
+    x3 = subMod(f, t1, y3)
+    y3 = addMod(f, t1, y3)
+    y3 = mul(f, x3, y3)
+    x3 = mul(f, x3, t3)
+    t3 = addMod(f, t2, t2)
+    t2 = addMod(f, t2, t3)
+    z3 = mul(f, c.b, z3)
+    z3 = subMod(f, z3, t2)
+    z3 = subMod(f, z3, t0)
+    t3 = addMod(f, z3, z3)
+    z3 = addMod(f, z3, t3)
+    t3 = addMod(f, t0, t0)
+    t0 = addMod(f, t3, t0)
+    t0 = subMod(f, t0, t2)
+    t0 = mul(f, t0, z3)
+    y3 = addMod(f, y3, t0)
+    t0 = mul(f, p.y, p.z)
+    t0 = addMod(f, t0, t0)
+    z3 = mul(f, t0, z3)
+    x3 = subMod(f, x3, z3)
+    z3 = mul(f, t0, t1)
+    z3 = addMod(f, z3, z3)
+    z3 = addMod(f, z3, z3)
+    Pt(x=x3, y=y3, z=z3)
+}
+
+fun swapIf(bit: Int, inout a: Pt, inout b: Pt) {
+    let na = Pt(x=pick(bit, b.x, a.x), y=pick(bit, b.y, a.y), z=pick(bit, b.z, a.z))
+    let nb = Pt(x=pick(bit, a.x, b.x), y=pick(bit, a.y, b.y), z=pick(bit, a.z, b.z))
+    a = na
+    b = nb
+}
+
+/// k * P for a secret scalar `k` (big-endian bytes): a Montgomery ladder over every
+/// bit, the same work for every key.
+fun ladder(c: Curve, k: [UInt8], p: Pt) -> Pt {
+    var r0 = infinity(c)
+    var r1 = p
+    for byte in k {
+        var i = 7
+        while i >= 0 {
+            let bit = (Int(byte) >> i) & 1
+            swapIf(bit, &r0, &r1)
+            r1 = add(c, r0, r1)
+            r0 = dbl(c, r0)
+            swapIf(bit, &r0, &r1)
+            i -= 1
+        }
+    }
+    r0
+}
+
+/// The affine (x, y) of `p` as ordinary integers; nil for the point at infinity.
+fun affine(c: Curve, p: Pt) -> ([Int], [Int])? {
+    if isZero(p.z) == 1 {
+        return nil
+    }
+    let zi = invMont(c.f, p.z)
+    some((fromMont(c.f, mul(c.f, p.x, zi)), fromMont(c.f, mul(c.f, p.y, zi))))
+}
+
+/// The point of an uncompressed encoding 04 || x || y, if it is on the curve.
+fun decode(c: Curve, b: [UInt8]) -> Pt? {
+    let s = c.size
+    if b.count != 1 + 2 * s || b[0] != 4 {
+        return nil
+    }
+    let x = fromBytes(b[1:1 + s], c.f.n)
+    let y = fromBytes(b[1 + s:], c.f.n)
+    if !lessThan(x, c.f.m) || !lessThan(y, c.f.m) {
+        return nil
+    }
+    let xm = toMont(c.f, x)
+    let ym = toMont(c.f, y)
+    // y^2 = x^3 - 3x + b
+    let lhs = mul(c.f, ym, ym)
+    var rhs = mul(c.f, mul(c.f, xm, xm), xm)
+    let three = addMod(c.f, addMod(c.f, xm, xm), xm)
+    rhs = addMod(c.f, subMod(c.f, rhs, three), c.b)
+    var d = List.filled(c.f.n, 0)
+    let _ = subTo(&d, lhs, rhs, c.f.n)
+    if isZero(d) == 0 {
+        return nil
+    }
+    Pt(x=xm, y=ym, z=c.f.one)
+}
+
+fun encode(c: Curve, x: [Int], y: [Int]) -> [UInt8] {
+    var out: [UInt8] = [4]
+    out.addAll(toBytes(x, c.size))
+    out.addAll(toBytes(y, c.size))
+    out
+}
+
+/// A new private key: a random scalar in [1, n - 1], as `size` big-endian bytes.
+public fun newPrivate(c: Curve) -> [UInt8] {
+    loop {
+        let k = crypto.randomBytes(c.size)
+        let ki = fromBytes(k, c.s.n)
+        if isZero(ki) == 0 && lessThan(ki, c.s.m) {
+            return k
+        }
+    }
+    []
+}
+
+/// The public key (04 || x || y) of private key `k`.
+public fun publicKey(c: Curve, k: [UInt8]) -> [UInt8] {
+    let g = Pt(x=c.gx, y=c.gy, z=c.f.one)
+    when affine(c, ladder(c, k, g)) {
+        some((x, y)) -> encode(c, x, y)
+        nil -> []
+    }
+}
+
+/// ECDH: the x coordinate (`size` bytes) of k * `peer`, or nil if `peer` is not a
+/// point of the curve (or the result is the point at infinity).
+public fun ecdh(c: Curve, k: [UInt8], peer: [UInt8]) -> [UInt8]? {
+    let p = decode(c, peer)?
+    when affine(c, ladder(c, k, p)) {
+        some((x, _)) -> some(toBytes(x, c.size))
+        nil -> nil
+    }
+}
+
+/// The integer of hash `e` for ECDSA: its leftmost bits, as many as the order has.
+fun hashInt(c: Curve, e: [UInt8]) -> [Int] {
+    let t = if e.count > c.size { e[:c.size] } else { e }
+    reduce(c.s, fromBytes(t, c.s.n))
+}
+
+/// Whether (`r`, `s`) is a valid ECDSA signature by public key `key` (04 || x || y)
+/// of hash `e`. Public data only: it may take more or less time.
+public fun verify(c: Curve, key: [UInt8], e: [UInt8], r: [UInt8], s: [UInt8]) -> Bool {
+    let q = when decode(c, key) {
+        some(p) -> p
+        nil -> return false
+    }
+    if r.count > c.size || s.count > c.size {
+        return false
+    }
+    let ri = fromBytes(r, c.s.n)
+    let si = fromBytes(s, c.s.n)
+    if isZero(ri) == 1 || isZero(si) == 1 || !lessThan(ri, c.s.m) || !lessThan(si, c.s.m) {
+        return false
+    }
+    let n = c.s
+    let w = invMont(n, toMont(n, si))
+    let u1 = fromMont(n, mul(n, toMont(n, hashInt(c, e)), w))
+    let u2 = fromMont(n, mul(n, toMont(n, ri), w))
+    let g = Pt(x=c.gx, y=c.gy, z=c.f.one)
+    let sum = add(c, ladder(c, toBytes(u1, c.size), g), ladder(c, toBytes(u2, c.size), q))
+    when affine(c, sum) {
+        some((x, _)) -> {
+            let v = reduce(n, x)
+            !lessThan(v, ri) && !lessThan(ri, v)
+        }
+        nil -> false
+    }
+}
