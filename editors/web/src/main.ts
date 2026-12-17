@@ -88,7 +88,6 @@ async function main(): Promise<void> {
       host.newConversation();
       sidebar.closeOnNarrow();
     });
-  byId('settings').addEventListener('click', openSettings);
   if (!store) byId('recent').setAttribute('hidden', '');
   void sidebar.draw();
   chat.connect(channel);

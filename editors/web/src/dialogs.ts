@@ -1,4 +1,4 @@
-// The page's dialog: the settings (Hermes's combo of models). Plain DOM, in a <dialog>.
+// The page's dialog: the model (the router, and the model of the last answer). Plain DOM.
 // The history of conversations is in the sidebar (sidebar.ts).
 
 import type {RouterModel} from './chat-agent.ts';
@@ -51,23 +51,10 @@ export interface SettingsActions {
   chooseModel(id: string): void;
 }
 
-/** Hermes: its model, and where the messages go. */
+/** The router the server offers, and the model that answered last. */
 export function showSettings(s: SettingsState, a: SettingsActions): void {
-  const {d, body} = dialog('Settings');
+  const {d, body} = dialog('Model');
   const models = el('section');
-  models.append(el('h3', '', 'Model'));
-  const now = el('p', 'sx-model-now');
-  now.append(
-    el('span', 'sx-model-name', s.routed || 'Chosen with your first message'),
-  );
-  models.append(now);
-  models.append(
-    el(
-      'p',
-      'sx-note',
-      'Hermes takes a free model for each message: the one that answered shows here, in the status, and under each answer.',
-    ),
-  );
   if (s.models.length > 0) {
     const label = el('label', 'sx-field');
     label.append(el('span', '', 'Router'));
@@ -85,11 +72,17 @@ export function showSettings(s: SettingsState, a: SettingsActions): void {
   } else {
     models.append(el('p', '', 'The chat server is not reachable now.'));
   }
+  const now = el('div', 'sx-field');
+  now.append(el('span', '', 'Last answer from'));
+  const name = el('p', 'sx-model-now');
+  name.append(el('span', 'sx-model-name', s.routed || 'none yet'));
+  now.append(name);
+  models.append(now);
   models.append(
     el(
       'p',
       'sx-note',
-      'Free, with a daily limit of messages for each visitor. Your messages go to the suraes server and the model’s provider; conversations are kept in this browser only.',
+      '9router sends each message to one of its free models. A daily limit of messages for each visitor; conversations stay in this browser.',
     ),
   );
   body.append(models);
