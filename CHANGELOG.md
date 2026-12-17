@@ -88,6 +88,10 @@ section).
   database row) with `T.fromRecord(reader)`, each field by position and name. The
   `postgres` package's `db.queryAs(sql)` reads results into the program's structs
   while the rows arrive.
+- **`bytes.int16BE(at)`, `int32BE(at)`, `int64BE(at)`** read a signed big-endian
+  number from a `[UInt8]` (a field of a binary format) with one bounds check and one
+  load, the bytes reversed by one instruction (a new `Bswap` operation in the arm64,
+  x86-64, and WebAssembly backends).
 - **`xs.reserveCapacity(n)`** makes room for `n` elements at once, so a list that grows
   to a size known in advance is not moved on the way (appending 10,000 elements after
   it: 2 allocations).

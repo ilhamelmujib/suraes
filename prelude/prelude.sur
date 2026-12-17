@@ -552,6 +552,23 @@ extension List[T] {
     /// Nothing changes if `n` is at least the length; a negative `n` removes all elements.
     mutating fun truncate(n: Int)
 
+    /// The signed big-endian 16-bit number in the 2 bytes at `at` of a `[UInt8]` (a
+    /// field of a binary format): one check that they are inside the list, then one
+    /// load.
+    ///
+    /// @panics if `at..<at + 2` is not inside the list.
+    fun int16BE(at: Int) -> Int
+
+    /// The signed big-endian 32-bit number in the 4 bytes at `at` of a `[UInt8]`.
+    ///
+    /// @panics if `at..<at + 4` is not inside the list.
+    fun int32BE(at: Int) -> Int
+
+    /// The big-endian 64-bit number in the 8 bytes at `at` of a `[UInt8]`.
+    ///
+    /// @panics if `at..<at + 8` is not inside the list.
+    fun int64BE(at: Int) -> Int
+
     /// Makes room for at least `n` elements in all, so that the list does not move
     /// while it grows to that size. A list makes room as it grows anyway: this only
     /// saves the copies when the final size is known first. Nothing changes if the
