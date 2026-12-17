@@ -2,6 +2,7 @@
 // The history of conversations is in the sidebar (sidebar.ts).
 
 import type {RouterModel} from './chat-agent.ts';
+import type {UsedModel} from './web-host.ts';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -43,12 +44,22 @@ function dialog(title: string): {d: HTMLDialogElement; body: HTMLElement} {
 export interface SettingsState {
   readonly models: readonly RouterModel[];
   readonly model: string;
-  /** The model 9router last answered with, if any. */
-  readonly routed: string;
+  /** The models that answered in this browser, the latest first. */
+  readonly used: readonly UsedModel[];
 }
 
 export interface SettingsActions {
   chooseModel(id: string): void;
+}
+
+/** How long ago `iso` was, in words: "just now", "5 min ago", "3 h ago", "2 d ago". */
+export function ago(iso: string, now = Date.now()): string {
+  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
+  if (Number.isNaN(s)) return '';
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
 }
 
 /** The router the server offers, and the model that answered last. */
@@ -72,12 +83,22 @@ export function showSettings(s: SettingsState, a: SettingsActions): void {
   } else {
     models.append(el('p', '', 'The chat server is not reachable now.'));
   }
-  const now = el('div', 'sx-field');
-  now.append(el('span', '', 'Last answer from'));
-  const name = el('p', 'sx-model-now');
-  name.append(el('span', 'sx-model-name', s.routed || 'none yet'));
-  now.append(name);
-  models.append(now);
+  const used = el('div', 'sx-field');
+  used.append(el('span', '', 'Models used'));
+  if (s.used.length === 0) {
+    used.append(el('p', 'sx-note', 'None yet: send a message.'));
+  } else {
+    const list = el('ol', 'sx-used');
+    s.used.forEach((u, i) => {
+      const li = el('li', i === 0 ? 'latest' : '');
+      li.append(el('span', 'sx-model-name', u.model));
+      if (i === 0) li.append(el('span', 'sx-used-tag', 'latest'));
+      else if (u.at) li.append(el('span', 'sx-used-when', ago(u.at)));
+      list.append(li);
+    });
+    used.append(list);
+  }
+  models.append(used);
   models.append(
     el(
       'p',

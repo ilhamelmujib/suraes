@@ -12,7 +12,8 @@ import type {
 } from '../../chat-core/src/index.ts';
 import type {RouterModel} from '../src/chat-agent.ts';
 import type {WebSessionStore} from '../src/session-store.ts';
-import {PAGE_HOST, WebHost} from '../src/web-host.ts';
+import {PAGE_HOST, WebHost, useModel} from '../src/web-host.ts';
+import {ago} from '../src/dialogs.ts';
 
 const MODELS: RouterModel[] = [
   {id: 'a:free', name: 'A', context: 1000, images: false},
@@ -224,4 +225,40 @@ void test('Hermes: named with the model 9router answered with, kept for the next
     (next.last('status') as {model: string}).model,
     'Hermes · deepseek-v4.1-flash-free',
   );
+});
+
+void test('models used: the latest first, each once, at most ten', () => {
+  let list = useModel([], 'a', '1');
+  list = useModel(list, 'b', '2');
+  list = useModel(list, 'a', '3');
+  assert.deepEqual(list, [
+    {model: 'a', at: '3'},
+    {model: 'b', at: '2'},
+  ]);
+  for (let i = 0; i < 20; i++) list = useModel(list, `m${i}`, `${i}`);
+  assert.equal(list.length, 10);
+  assert.equal(list[0]?.model, 'm19');
+});
+
+void test('models used: kept in the browser, the latest first', async () => {
+  const t = setup();
+  await t.host.onMessage({type: 'ready'});
+  const a = t.agents[0];
+  for (const m of ['@cf/qwen/qwen2.5-coder', 'deepseek-v4.1-flash']) {
+    await t.host.onMessage({type: 'send', text: 'hi', images: []});
+    a?.fire({type: 'routed', models: [{model: m, count: 1}], latest: m});
+    a?.fire({type: 'done'});
+  }
+  assert.deepEqual(
+    t.host.used.map(u => u.model),
+    ['deepseek-v4.1-flash', 'qwen2.5-coder'],
+  );
+});
+
+void test('how long ago, in words', () => {
+  const now = Date.parse('2026-12-17T12:00:00Z');
+  assert.equal(ago('2026-12-17T11:59:30Z', now), 'just now');
+  assert.equal(ago('2026-12-17T11:55:00Z', now), '5 min ago');
+  assert.equal(ago('2026-12-17T09:00:00Z', now), '3 h ago');
+  assert.equal(ago('2026-12-15T12:00:00Z', now), '2 d ago');
 });

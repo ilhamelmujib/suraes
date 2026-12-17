@@ -48,7 +48,7 @@ async function main(): Promise<void> {
   const post = (m: HostMessage) => queueMicrotask(() => channel.send(m));
   const openSettings = () =>
     showSettings(
-      {models: host.models, model: host.modelId, routed: host.routed},
+      {models: host.models, model: host.modelId, used: host.used},
       {chooseModel: id => host.chooseModel(id)},
     );
   const host: WebHost = new WebHost({

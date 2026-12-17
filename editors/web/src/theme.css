@@ -716,10 +716,6 @@ body:not(.side-closed) #new-top {
   color: var(--sx-input-fg);
 }
 
-.sx-model-now {
-  margin: 6px 0 4px;
-}
-
 .sx-model-name {
   display: inline-block;
   padding: 4px 12px;
@@ -728,4 +724,43 @@ body:not(.side-closed) #new-top {
   background: var(--sx-hover);
   font-family: var(--sx-mono);
   font-size: 13px;
+}
+
+.sx-used {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 400;
+}
+
+.sx-used li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sx-used li:not(.latest) .sx-model-name {
+  background: transparent;
+  color: var(--sx-muted);
+}
+
+.sx-used li.latest .sx-model-name {
+  border-color: color-mix(in srgb, var(--sx-accent) 55%, var(--sx-border));
+}
+
+.sx-used-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--sx-accent);
+  color: var(--sx-button-fg);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sx-used-when {
+  color: var(--sx-muted);
+  font-size: 12px;
 }

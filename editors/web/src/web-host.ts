@@ -52,6 +52,27 @@ export const PAGE_HOST: HostInfo = {
 
 const MODEL_KEY = 'suraes.chat.model';
 const ROUTED_KEY = 'suraes.chat.routed';
+const USED_KEY = 'suraes.chat.used';
+const MAX_USED = 10;
+
+/** A model that answered, and when it last did. */
+export interface UsedModel {
+  readonly model: string;
+  /** An ISO time. */
+  readonly at: string;
+}
+
+/** `list` with `model` first, used `at`; each model once, at most MAX_USED. */
+export function useModel(
+  list: readonly UsedModel[],
+  model: string,
+  at: string,
+): UsedModel[] {
+  return [{model, at}, ...list.filter(u => u.model !== model)].slice(
+    0,
+    MAX_USED,
+  );
+}
 const SESSION_KEY = 'suraes.chat.session';
 const INPUTS_KEY = 'suraes.chat.inputs';
 const MAX_INPUTS = 100;
@@ -157,6 +178,12 @@ export class WebHost {
       }
       if (e.type === 'routed' && e.latest) {
         this.p.local.setItem(ROUTED_KEY, e.latest);
+        this.p.local.setItem(
+          USED_KEY,
+          JSON.stringify(
+            useModel(this.used, shortModel(e.latest), new Date().toISOString()),
+          ),
+        );
         this.ready(model);
       }
       this.record(e);
@@ -177,6 +204,26 @@ export class WebHost {
   /** The model 9router last answered with, in this browser. */
   get routed(): string {
     return shortModel(this.p.local.getItem(ROUTED_KEY) ?? '');
+  }
+
+  /** The models that answered in this browser, the latest first. */
+  get used(): UsedModel[] {
+    try {
+      const v: unknown = JSON.parse(this.p.local.getItem(USED_KEY) ?? '[]');
+      if (Array.isArray(v)) {
+        const list = v.filter(
+          (u): u is UsedModel =>
+            typeof (u as UsedModel)?.model === 'string' &&
+            typeof (u as UsedModel)?.at === 'string',
+        );
+        if (list.length > 0) return list;
+      }
+    } catch {
+      // read as none
+    }
+    // before the list was kept: the last model alone
+    const last = this.routed;
+    return last ? [{model: last, at: ''}] : [];
   }
 
   /** The model changed, or the server failed: the model starts again; the conversation stays, and
