@@ -66,10 +66,9 @@ protocol Error: Debug + Sendable {         // Display derived automatically from
 
 ### B.1 Execution model
 
-- A **task** runs on its own OS thread: `spawn` starts a thread, and `join()` (or the end of its `scope`) waits for it. Thousands of tasks are fine; for many small pieces of work, use `par for` or `parMap`, which split the work over as many threads as there are CPU cores.
-- **Blocking** calls (file and network I/O, a channel `receive()`) block only the task's own thread, so the other tasks keep running. I/O code is written in the ordinary (synchronous) style, without `await`.
+- A **task** is started by `spawn`, and `join()` (or the end of its `scope`) waits for it. On macOS tasks are lightweight: they run on a few OS threads, as many as there are CPU cores (`SURAES_WORKERS=n` sets the number), and a task that waits lets its thread run other tasks. Each has a stack of its own (64 MiB reserved, of which it uses only the pages it touches), so 100,000 tasks fit. On Linux and Windows each task runs on its own OS thread, and thousands of tasks are fine; `SURAES_TASKS=threads` does the same on macOS. For many small pieces of work, use `par for` or `parMap`, which split the work over as many threads as there are CPU cores.
+- **Waiting** (a channel `receive()`, a `Mutex`, `join()`, a socket of `std.net`, `std.http`, or a package built on them, `time.sleep`) blocks only the task that waits, so the other tasks keep running. On macOS the network is non-blocking underneath: the waiting task is parked, and the operating system's event queue (kqueue) wakes it. I/O code is written in the ordinary (synchronous) style, without `await`. A call that blocks in the operating system itself (a file read, `process.run`, a C function) holds its thread until it returns; the other threads go on.
 - A call into C or Python runs on the thread of the task that makes it.
-- **(planned after 0.1)** Lightweight tasks scheduled over a few OS threads (M:N, like Go), with non-blocking I/O underneath, so that 100,000 tasks are cheap. Programs will not need to change.
 
 ### B.2 `spawn` and `scope`
 

@@ -499,6 +499,20 @@ section).
 
 ### Changed
 
+- **Tasks are lightweight on macOS** (M:N). `spawn` no longer starts a thread: tasks run
+  on as many worker threads as there are cores (`SURAES_WORKERS=n` sets the number),
+  each with a stack of its own (64 MiB reserved, a 16 KiB page used to start). A task
+  that waits for a channel, a `Mutex` or `RwLock`, `join`, `time.sleep`, or a socket of
+  `std.net` or `std.http` parks, and its worker runs another task without a call to the
+  system. Each worker has a kqueue: a socket a task waits for becomes non-blocking, and
+  its event wakes the worker of that task; a busy worker takes the events of many tasks
+  at once, and wakes another when they would wait too long for it. 100,000 tasks that
+  each sleep a second take 2.9 s. 16 tasks sharing 8 PostgreSQL connections: 32,000
+  one-row queries in 177 ms instead of 212 (deadpool-postgres on tokio: 198), and 3,200
+  queries of 100 rows in 34.9 ms instead of 37.7. Programs do not change. Linux and
+  Windows keep a thread per task, and so does macOS with `SURAES_TASKS=threads`.
+- A `Channel` hands an item straight to a receiver that waits, so a receiver that comes
+  later cannot take it first and leave the woken one with nothing to do.
 - Tasks no longer wait for each other to count references. Once a program had started
   a task, every reference to a class object taken or given back, and every one to a
   `Mutex`, `Atomic`, `RwLock`, or `Channel`, went through one lock shared by the whole
