@@ -77,6 +77,9 @@ unsafe fun srTimeout(fd: Int, secs: Double)
 @extern("sr_net_shutdown")
 unsafe fun srShutdown(fd: Int)
 
+@extern("sr_net_unlink")
+unsafe fun srUnlink(path: String)
+
 @extern("sr_net_close")
 unsafe fun srClose(fd: Int)
 
@@ -99,7 +102,7 @@ public class Listener: Drop {
     fd: Atomic[Int]
 
     /// The address the socket listens on, `host:port` (with the port the system picked
-    /// when [listen] was given port 0).
+    /// when [listen] was given port 0), or `unix:` and the path of a unix socket.
     public let address: String
 
     /// Waits for the next connection.
@@ -122,11 +125,17 @@ public class Listener: Drop {
         }
     }
 
-    /// Stops listening. Further calls do nothing.
+    /// Stops listening (and removes a unix socket's file). Further calls do nothing.
     public fun close() {
         let fd = self.fd.load()
         if fd >= 0 && self.fd.compareSwap(fd, -1) {
-            unsafe { srClose(fd) }
+            unsafe {
+                srClose(fd)
+                if self.address.startsWith("unix:") {
+                    let path = self.address[5:]
+                    srUnlink(path)
+                }
+            }
         }
     }
 
@@ -135,7 +144,8 @@ public class Listener: Drop {
     }
 }
 
-/// A TCP connection, from [Listener.accept] or [connect].
+/// A TCP connection (or one over a unix-domain socket), from [Listener.accept] or
+/// [connect].
 public class Conn: Drop {
     fd: Atomic[Int]
 
@@ -315,11 +325,13 @@ public class Conn: Drop {
     }
 }
 
-/// Listens for TCP connections on `addr`.
+/// Listens for TCP connections on `addr`, or on a unix-domain socket.
 ///
 /// @param addr `host:port`, for example `"127.0.0.1:6379"` (this machine only),
 ///   `"0.0.0.0:6379"` (every network), or `"[::1]:6379"`. Port 0 picks a free port:
-///   [Listener.address] shows which.
+///   [Listener.address] shows which. A path (`"/tmp/app.sock"`, or `"unix:app.sock"`
+///   for a relative one) makes a unix socket (not on Windows); the file must not exist
+///   yet, and [Listener.close] removes it.
 /// @return the listener, or `err(…)` with a message like
 ///   `cannot listen on 127.0.0.1:80: Permission denied (os error 13)`.
 public fun listen(addr: String) -> Result[Listener, Error] {
@@ -334,9 +346,10 @@ public fun listen(addr: String) -> Result[Listener, Error] {
     }
 }
 
-/// Opens a TCP connection to `addr`.
+/// Opens a TCP connection to `addr`, or a connection to a unix-domain socket.
 ///
-/// @param addr `host:port`, for example `"127.0.0.1:6379"` or `"example.com:80"`.
+/// @param addr `host:port`, for example `"127.0.0.1:6379"` or `"example.com:80"`; or
+///   a socket file's path, `"/tmp/.s.PGSQL.5432"` (or `"unix:"` and a path).
 /// @param timeout the most seconds to wait for the connection.
 /// @return the connection, or `err(…)` if no address of `addr` accepted it in time.
 public fun connect(addr: String, timeout: Double = 30.0) -> Result[Conn, Error] {

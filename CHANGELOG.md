@@ -89,6 +89,10 @@ section).
   the host name. The `TlsConn` has `net.Conn`'s methods, the non-blocking ones
   included, plus `serverEndPoint()` for SCRAM channel binding. Checked against OpenSSL
   and public HTTPS servers.
+- **Unix-domain sockets in `std.net`**: `net.listen("/tmp/app.sock")` and
+  `net.connect(path)` (or `unix:` and a relative path) work as TCP's do, with the same
+  `Conn`. The listener's `address` is `unix:` and the path, and `close` removes the
+  socket file. Not on Windows.
 - **`std.x509`**: certificates from PEM or DER (`parsePem`, `parseCert`), chain checks
   (`verifyChain`), host names (`matchesHost`), and the system's roots (`systemRoots`).
 - **`std.crypto` gains `sha512`, `sha384`, `hmac(h, key, data)` over SHA-256/384/512, and
