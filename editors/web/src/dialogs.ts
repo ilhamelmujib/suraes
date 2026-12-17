@@ -136,7 +136,7 @@ export function showSettings(s: SettingsState, a: SettingsActions): void {
     el(
       'p',
       'sx-note',
-      '9router sends each message to one of its free models. A daily limit of messages for each visitor; conversations stay in this browser.',
+      'Free models, with a daily limit of messages for each visitor; conversations stay in this browser.',
     ),
   );
   body.append(models);

@@ -172,7 +172,7 @@ export class SxChat extends HTMLElement {
         }
         this.emptyText.textContent = s.setup
           ? msg +
-            'Hermes is an agent with free models that need no account; setting it up installs Hermes and 9router (a few minutes). Or choose a model that runs on your own machine (a GGUF file).'
+            'Hermes is an agent with free models that need no account; setting it up installs Hermes and 9Router (a few minutes). Or choose a model that runs on your own machine (a GGUF file).'
           : msg +
             'Choose a model (a GGUF file) to start. It runs on your own machine.';
         if (s.setup)
@@ -364,7 +364,7 @@ export class SxChat extends HTMLElement {
         if (this.busy && !this.restoring && e.latest) {
           c.setStatusText(
             `Hermes → ${e.latest}`,
-            `9router sent the last request to ${e.latest}`,
+            `9Router sent the last request to ${e.latest}`,
           );
         }
         break;

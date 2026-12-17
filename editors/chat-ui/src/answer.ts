@@ -244,7 +244,7 @@ export class SxAnswer extends HTMLElement {
           el('span', 'via', viaText(a.routed)),
         );
         meta.title =
-          "The models 9router sent this answer's requests to, and how many requests each";
+          "The models 9Router sent this answer's requests to, and how many requests each";
       }
       this.append(meta);
     }
