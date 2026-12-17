@@ -256,14 +256,16 @@ export class WebHost {
     if (e.type === 'done' || e.type === 'error') {
       t.events = compact(t.events);
       this.turn = undefined;
-      void this.save();
+      void this.save(true);
     }
   }
 
-  private async save(): Promise<void> {
+  /** Keeps the conversation; `touched`: a message or an answer is new, so it is now the
+   *  latest (the sidebar's order), not when it was only opened or left. */
+  private async save(touched = false): Promise<void> {
     const s = this.session;
     if (!this.p.store || s.turns.length === 0) return;
-    s.updated = new Date().toISOString();
+    if (touched || !s.updated) s.updated = new Date().toISOString();
     try {
       await this.p.store.save(s);
       this.p.local.setItem(SESSION_KEY, s.id);
@@ -415,7 +417,7 @@ export class WebHost {
     }
     this.turn = {text: said, images, events: []};
     s.turns.push(this.turn);
-    void this.save();
+    void this.save(true);
     this.post({type: 'sent', text: said, images});
   }
 }

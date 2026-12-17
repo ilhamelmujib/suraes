@@ -262,3 +262,23 @@ void test('how long ago, in words', () => {
   assert.equal(ago('2026-12-17T09:00:00Z', now), '3 h ago');
   assert.equal(ago('2026-12-15T12:00:00Z', now), '2 d ago');
 });
+
+void test('the sidebar order: a conversation is newer when it gets a message, not when it is left', async () => {
+  const t = setup();
+  await t.host.onMessage({type: 'ready'});
+  const a = t.agents[0];
+  await t.host.onMessage({type: 'send', text: 'first', images: []});
+  a?.fire({type: 'done'});
+  await new Promise(r => setTimeout(r, 0));
+  const id = t.host.session.id;
+  const before = t.saved.get(id)?.updated;
+  assert.ok(before);
+  await new Promise(r => setTimeout(r, 5));
+  t.host.newConversation();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(
+    t.saved.get(id)?.updated,
+    before,
+    'leaving it does not touch it',
+  );
+});
