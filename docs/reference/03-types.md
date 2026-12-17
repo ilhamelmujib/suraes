@@ -277,6 +277,7 @@ fun show(items: [any Describe]) { for x in items { print(x.describe()) } }
 - **`any Protocol`** = dynamic dispatch through a vtable, for heterogeneous collections.
 - Generic bounds are written `[T: Comparable + Hashable]` or `where T: Comparable`.
 - **Type arguments at a call**: a type parameter that the arguments do not fix is written at the call, `parse[Config](text)`, `model.askAs[Plan](question)`, for functions and methods alike; default values and named arguments work as at any other call.
+- **A protocol's static function** (`static fun make(n: Int) -> Self`) is called through a type parameter bounded by the protocol: `T.make(i)` inside `fun many[T: Make](k: Int) -> [T]`. Each instance calls the function of its own type, a built-in type's from its `extension Int: Make`. A library uses this to make values of the program's types, as `T.fromRecord(row)` does for `@derive(Record)`.
 - **`extension`** works on the program's own types, on `Int` and `Double` (all their widths), `Bool`, `Char`, and `String`, and on `List[T]`, `Map[K, V]`, and `Set[T]`.
 - **A constrained extension** applies only to some instances of a generic type: `extension [Int] { … }` to lists of `Int`, `extension Stack[Int]` to stacks of `Int`, and `extension List[T] where T: Comparable { … }` to lists whose elements implement `Comparable` (inside, `T` has those bounds). Calling its methods on another instance is a compile error. Two constrained extensions of one type cannot share a method name, and a constrained extension cannot add a protocol.
 
@@ -313,10 +314,11 @@ For a struct/enum whose fields all satisfy the protocol, the following protocols
 - `Sendable`: may be moved to another thread
 - `Params`: a structure containing tensors, for autodiff (see [07](07-ai.md))
 
-Protocols that **must be requested explicitly** with `@derive(…)` (non-exhaustive; libraries may add more): `Comparable`, `Default`, `Json`, `Csv`, `Args`. A type that satisfies `Error` gets its `Display` from `message()`.
+Protocols that **must be requested explicitly** with `@derive(…)` (non-exhaustive; libraries may add more): `Comparable`, `Default`, `Json`, `Csv`, `Args`, `Record`. A type that satisfies `Error` gets its `Display` from `message()`.
 - `Comparable` compares field by field, in declaration order; every field must be ordered. Tuples, options, and lists are ordered the same way.
 - `Default` gives `T.default()`: each field's default value, or the default of its type (`0`, `""`, `false`, empty collections, `nil`).
 - `Csv` gives `T.from_csv(text)` and `T.to_csv(rows)` ([08](08-stdlib.md#stdcsv)); `Args` gives `T.parse_args()`, `T.from_args(argv)`, and `T.usage()` ([06 §6.2](06-modules-tooling.md#62-entry-point)). Both work on structs without type parameters whose fields are numbers, `Bool`, `Char`, `String`, or optionals of them (and, for `Args`, one `[String]` field).
+- `Record` gives `T.fromRecord(r)` ([08](08-stdlib.md#stdrecord)), which reads each field from a `record.RecordReader` (a database row, for one) by position and name; fields are numbers, `Bool`, `String`, or optionals of them.
 Protocols that **must be implemented by hand**: `Error`, `Drop`, and the operator protocols (`Add`, `Mul`, `MatMul`, `Index`, `Call`, …).
 
 ### Operators are protocols

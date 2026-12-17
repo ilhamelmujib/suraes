@@ -1,0 +1,46 @@
+//! Records read into structs: a database row, a line of a file, any source of
+//! values by position and name.
+//!
+//! ```
+//! @derive(Record)
+//! struct Todo {
+//!     id: Int
+//!     title: String
+//!     done: Bool
+//!     note: String?
+//! }
+//! ```
+//!
+//! `@derive(Record)` on a struct gives it `fromRecord(r)`, which reads each field
+//! from a [RecordReader]: field `k` (0 for the first) with its name, so that a reader
+//! can match fields to its columns by position or by name. A field may be an
+//! integer, `Double`, `Bool`, or `String`, or an optional of one of them (a missing
+//! value is `nil`). A library that reads records (the `postgres` package's rows)
+//! implements [RecordReader] and calls `T.fromRecord(reader)` for a `T: Record`, so
+//! its results come as values of the program's own types.
+
+/// The values of one record, for [Record.fromRecord]: field `at` of the struct
+/// being read, named `name`. A reader of columns by name looks `name` up (once per
+/// result, at best); a reader by position uses `at`.
+public protocol RecordReader {
+    /// An integer.
+    fun fieldInt(at: Int, name: String) -> Result[Int, Error]
+
+    /// A floating-point number (an integer is converted).
+    fun fieldDouble(at: Int, name: String) -> Result[Double, Error]
+
+    /// A boolean.
+    fun fieldBool(at: Int, name: String) -> Result[Bool, Error]
+
+    /// Text.
+    fun fieldText(at: Int, name: String) -> Result[String, Error]
+
+    /// Whether the value is missing (SQL `NULL`, an empty cell), for an optional field.
+    fun fieldIsNull(at: Int, name: String) -> Result[Bool, Error]
+}
+
+/// A type read from records: `@derive(Record)` writes [Record.fromRecord].
+public protocol Record {
+    /// A value read from the fields of `r`.
+    static fun fromRecord[R: RecordReader](r: R) -> Result[Self, Error]
+}

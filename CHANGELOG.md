@@ -81,6 +81,13 @@ section).
 
 ### Added
 
+- **A protocol's static function through a type parameter**: `T.make(i)` in
+  `fun many[T: Make](k: Int)` calls the `make` of the type each instance is made for,
+  a built-in type's from its extension.
+- **`@derive(Record)` and `std.record`**: a struct read from any record reader (a
+  database row) with `T.fromRecord(reader)`, each field by position and name. The
+  `postgres` package's `db.queryAs(sql)` reads results into the program's structs
+  while the rows arrive.
 - **`xs.reserveCapacity(n)`** makes room for `n` elements at once, so a list that grows
   to a size known in advance is not moved on the way (appending 10,000 elements after
   it: 2 allocations).

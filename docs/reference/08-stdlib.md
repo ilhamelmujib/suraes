@@ -20,6 +20,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.io` | `readLine() -> String?`, `read(n) -> String?` (standard input), `write(s)`, `flush()`, `isTerminal()`, `terminalWidth()` (standard output) |
 | `std.json` | `encode`, `decode[T]`, dynamic `Value`, `@derive(Json)` |
 | `std.csv` | `parse`, `format`, `quote`; CSV reading/writing with `@derive(Csv)` (see [below](#stdcsv)) |
+| `std.record` | `Record` and `RecordReader`: values of the program's structs read from records (database rows) with `@derive(Record)` (see [below](#stdrecord)) |
 | `std.args` | Command-line parsing with `@derive(Args)` (see [06 §6.2](06-modules-tooling.md#62-entry-point)) |
 | `std.http` | `get post` client and a simple server |
 | `std.net` | TCP: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read readInto write writeText trySend tryReadInto wait setTimeout shutdown close`), `text(bytes)` (see [below](#stdnet)) |
@@ -212,6 +213,23 @@ let signature = crypto.hmacSha256(key, message.bytes())
 - `hashPassword(password, rounds=PASSWORD_ROUNDS) -> String` makes `pbkdf2-sha256$<rounds>$<salt>$<hash>` with a new random salt; `checkPassword(password, stored) -> Bool`. `PASSWORD_ROUNDS` is 600000 (OWASP's recommendation for PBKDF2-HMAC-SHA-256); one check takes about 1.3 s on an M-series Mac.
 - `randomBytes(n)` reads the system's secure source (`getentropy`, `rand_s` on Windows, `random_get` in WebAssembly): use it for keys, salts, and tokens, not `std.random`.
 - `equal(a, b)` compares in a time that does not depend on where the bytes differ (for signatures and tokens); `hex(bytes)` and `fromHex(text) -> [UInt8]?`.
+
+## `std.record`
+
+`@derive(Record)` on a struct gives it `fromRecord(r)`, which reads field `k` with its name from a `RecordReader`: `r.fieldInt(k, "id")`, `fieldDouble`, `fieldBool`, `fieldText`, and `fieldIsNull` for an optional field. A library that reads records implements `RecordReader` for its rows and calls `T.fromRecord(row)` for a `T: Record` (a static function called through a type parameter, [03 §3.9](03-types.md#39-protocols-and-generics)); the `postgres` package reads query results this way with `db.queryAs(sql)`:
+
+```suraes
+@derive(Record)
+struct Todo {
+    id: Int
+    title: String
+    note: String?
+}
+
+let todos: [Todo] = db.queryAs("select id, title, note from todo")?
+```
+
+A field may be an integer of any width, `Double`, `Bool`, or `String`, or an optional of one of them; other fields are a compile error.
 
 ## `std.csv`
 
