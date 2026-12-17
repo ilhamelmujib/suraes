@@ -14,6 +14,7 @@ import type {RouterModel} from '../src/chat-agent.ts';
 import type {WebSessionStore} from '../src/session-store.ts';
 import {PAGE_HOST, WebHost, useModel} from '../src/web-host.ts';
 import {ago} from '../src/dialogs.ts';
+import type {Checked} from '../src/code-runs.ts';
 
 const MODELS: RouterModel[] = [
   {id: 'a:free', name: 'A', context: 1000, images: false},
@@ -66,7 +67,11 @@ class FakeAgent implements AgentBackend {
   dispose() {}
 }
 
-function setup(local = new Map<string, string>(), up = true) {
+function setup(
+  local = new Map<string, string>(),
+  up = true,
+  check?: (code: string) => Promise<Checked | null>,
+) {
   const posted: HostMessage[] = [];
   const agents: FakeAgent[] = [];
   const runs: string[] = [];
@@ -100,6 +105,7 @@ function setup(local = new Map<string, string>(), up = true) {
       run: id => void runs.push(id),
       stop: () => {},
       stopAll: () => {},
+      ...(check ? {check} : {}),
     },
     openSettings: () => void settingsOpened++,
     copy: async () => {},
@@ -284,4 +290,118 @@ void test('the sidebar order: a conversation is newer when it gets a message, no
     before,
     'leaving it does not touch it',
   );
+});
+
+const PROGRAM = 'Here:\n\n```suraes\nfun main() {\n    print(1)\n}\n```\n';
+
+/** The events of the answers the view was told of, by type. */
+function steps(posted: HostMessage[]): string[] {
+  return posted.flatMap(m =>
+    m.type === 'event' && ['tool', 'result', 'done'].includes(m.event.type)
+      ? [
+          m.event.type === 'result'
+            ? `result:${m.event.failed ? 'failed' : 'ok'}`
+            : m.event.type,
+        ]
+      : m.type === 'sent'
+        ? ['sent']
+        : [],
+  );
+}
+
+const settle = () => new Promise(r => setTimeout(r, 0));
+
+void test('an answer’s program: checked by the compiler before the answer ends', async () => {
+  const checked: string[] = [];
+  const t = setup(new Map(), true, async code => {
+    checked.push(code);
+    return {ok: true, output: 'ok: main.sur\n'};
+  });
+  await t.host.onMessage({type: 'ready'});
+  await t.host.onMessage({type: 'send', text: 'print one', images: []});
+  const a = t.agents[0]!;
+  a.fire({type: 'piece', text: PROGRAM});
+  a.fire({type: 'done'});
+  await settle();
+  assert.deepEqual(checked, ['fun main() {\n    print(1)\n}\n']);
+  assert.deepEqual(steps(t.posted), ['sent', 'tool', 'result:ok', 'done']);
+  assert.equal(a.sent.length, 1, 'no correction asked');
+  const turn = t.saved.get('s1')!.turns[0]!;
+  assert.deepEqual(
+    turn.events.map(e => e.type),
+    ['piece', 'tool', 'result', 'done'],
+  );
+});
+
+void test('errors: the model corrects its program, at most twice in a row', async () => {
+  const t = setup(new Map(), true, async () => ({
+    ok: false,
+    output: 'error: type `[Int]` has no method `sortt`\n',
+  }));
+  await t.host.onMessage({type: 'ready'});
+  await t.host.onMessage({type: 'send', text: 'sort', images: []});
+  const a = t.agents[0]!;
+  for (let i = 0; i < 3; i++) {
+    a.fire({type: 'piece', text: PROGRAM});
+    a.fire({type: 'done'});
+    await settle();
+  }
+  assert.deepEqual(steps(t.posted), [
+    'sent',
+    'tool',
+    'result:failed',
+    'done',
+    'sent',
+    'tool',
+    'result:failed',
+    'done',
+    'sent',
+    'tool',
+    'result:failed',
+    'done',
+  ]);
+  assert.equal(a.sent.length, 3);
+  assert.match(a.sent[1]!, /^Automatic check 1 of 2: [\s\S]*no method `sortt`/);
+  assert.match(a.sent[2]!, /^Automatic check 2 of 2/);
+  const last = t.posted.filter(
+    m => m.type === 'event' && m.event.type === 'result',
+  );
+  assert.match(JSON.stringify(last.at(-1)), /The compiler still finds errors/);
+  // the visitor's next message: two more corrections at most
+  await t.host.onMessage({type: 'send', text: 'again', images: []});
+  a.fire({type: 'piece', text: PROGRAM});
+  a.fire({type: 'done'});
+  await settle();
+  assert.match(a.sent.at(-1)!, /^Automatic check 1 of 2/);
+});
+
+void test('no program, a stopped answer, no compiler: the answer ends as it is', async () => {
+  const t = setup(new Map(), true, async () => null);
+  await t.host.onMessage({type: 'ready'});
+  await t.host.onMessage({type: 'send', text: 'hi', images: []});
+  const a = t.agents[0]!;
+  a.fire({type: 'piece', text: 'Hello! `fun main()` starts a program.'});
+  a.fire({type: 'done'});
+  await t.host.onMessage({type: 'send', text: 'more', images: []});
+  a.fire({type: 'piece', text: PROGRAM});
+  a.fire({type: 'done', stopped: true});
+  await t.host.onMessage({type: 'send', text: 'again', images: []});
+  a.fire({type: 'piece', text: PROGRAM});
+  a.fire({type: 'done'});
+  await settle();
+  assert.deepEqual(steps(t.posted), [
+    'sent',
+    'done',
+    'sent',
+    'done',
+    'sent',
+    'tool',
+    'result:ok',
+    'done',
+  ]);
+  assert.match(
+    JSON.stringify(t.posted.at(-2)),
+    /Not checked: the compiler did not load/,
+  );
+  assert.equal(a.sent.length, 3);
 });

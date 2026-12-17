@@ -1,7 +1,8 @@
 // The page's host: what the VS Code extension's controller is for the editor. It reads
 // the view's messages, runs a model of the suraes server (9router, through the gate)
 // through an AgentBackend, keeps the
-// conversations in this browser, and runs code blocks in the playground's worker. No
+// conversations in this browser, and runs code blocks in the playground's worker,
+// where it also checks the programs of each answer (answer-check.ts). No
 // DOM here: the page gives its parts as ports (main.ts), the tests give fakes.
 
 import {
@@ -21,8 +22,17 @@ import type {
   Turn,
   ViewMessage,
 } from '../../chat-core/src/index.ts';
+import {
+  MAX_FIXES,
+  checkResult,
+  checkTitle,
+  fixRequest,
+  programs,
+} from './answer-check.ts';
+import type {Failure} from './answer-check.ts';
 import {shortModel} from './chat-agent.ts';
 import type {RouterModel} from './chat-agent.ts';
+import type {Checked} from './code-runs.ts';
 import type {WebSessionStore} from './session-store.ts';
 
 /** The agent's name: the page's answers come from Hermes, whatever model 9router
@@ -100,6 +110,8 @@ export interface PagePorts {
     run(id: string, code: string): void;
     stop(id: string): void;
     stopAll(): void;
+    /** Compiles `code` without running it; null if the compiler could not tell. */
+    check?(code: string): Promise<Checked | null>;
   };
   /** The settings: the model. */
   openSettings(): void;
@@ -122,6 +134,8 @@ export class WebHost {
   /** The model does not know the conversation: the next message takes it along. */
   private carryOver = false;
   private starting: Promise<void> | undefined;
+  /** The corrections asked for since the visitor's last message. */
+  private fixes = 0;
 
   constructor(ports: PagePorts) {
     this.p = ports;
@@ -189,10 +203,76 @@ export class WebHost {
         );
         this.ready(model);
       }
+      // an answer's programs are checked before it ends
+      const check = this.p.runs.check?.bind(this.p.runs);
+      if (e.type === 'done' && !e.stopped && this.turn && check) {
+        void this.checkAnswer(this.turn, e, check);
+        return;
+      }
       this.record(e);
       this.post({type: 'event', event: e});
     });
     agent.start();
+  }
+
+  /** Checks the programs of turn `t`'s answer, shows the result as a step, then ends
+   *  the answer with `done`; asks for a correction when the compiler finds errors. */
+  private async checkAnswer(
+    t: Turn,
+    done: AgentEvent,
+    check: (code: string) => Promise<Checked | null>,
+  ): Promise<void> {
+    // the visitor may start another conversation meanwhile: then nothing more is shown
+    const emit = (e: AgentEvent) => {
+      if (this.turn !== t) return;
+      this.record(e);
+      this.post({type: 'event', event: e});
+    };
+    const found = programs(
+      t.events.map(e => (e.type === 'piece' ? e.text : '')).join(''),
+    );
+    if (found.length === 0) {
+      emit(done);
+      return;
+    }
+    const id = `check-${Date.now()}`;
+    const name = 'suraes check';
+    emit({
+      type: 'tool',
+      name,
+      id,
+      verb: 'Compiler',
+      title: checkTitle(found.length),
+    });
+    const failures: Failure[] = [];
+    for (const program of found) {
+      const r = await check(program.code);
+      if (!r) {
+        emit({
+          type: 'result',
+          name,
+          id,
+          text: 'Not checked: the compiler did not load',
+        });
+        emit(done);
+        return;
+      }
+      if (!r.ok) failures.push({program, output: r.output});
+    }
+    if (this.turn !== t) return;
+    const left = failures.length > 0 ? MAX_FIXES - this.fixes : 0;
+    emit({
+      type: 'result',
+      name,
+      id,
+      text: checkResult(found.length, failures, left),
+      failed: failures.length > 0,
+    });
+    emit(done);
+    if (left > 0) {
+      this.fixes++;
+      await this.send(fixRequest(failures, found.length, this.fixes), [], true);
+    }
   }
 
   /** Ready, named as Hermes and the model 9router last answered with. */
@@ -311,6 +391,7 @@ export class WebHost {
 
   newConversation(): void {
     this.p.runs.stopAll();
+    this.fixes = 0;
     this.agent?.reset();
     if (this.turn) this.turn.events = compact(this.turn.events);
     this.turn = undefined;
@@ -398,7 +479,13 @@ export class WebHost {
     }
   }
 
-  private async send(said: string, images: readonly Image[]): Promise<void> {
+  /** Sends a message: the visitor's, or (`auto`) the page's request for a correction. */
+  private async send(
+    said: string,
+    images: readonly Image[],
+    auto = false,
+  ): Promise<void> {
+    if (!auto) this.fixes = 0;
     if (!this.agent) await this.start();
     const agent = this.agent;
     if (!agent) {
