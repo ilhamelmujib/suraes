@@ -25,6 +25,8 @@ export interface GateModel {
   readonly name: string;
   readonly context: number;
   readonly images: boolean;
+  /** What it does, for the page's Model dialog. */
+  readonly description?: string;
 }
 
 export interface GateConfig {

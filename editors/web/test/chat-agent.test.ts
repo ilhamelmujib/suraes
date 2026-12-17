@@ -245,3 +245,12 @@ void test('a model shown without its provider path', () => {
     'deepseek-v4.1-flash-free',
   );
 });
+
+void test("models: a router's description, when the gate gives one", () => {
+  const [a, b] = readModels([
+    {id: 'x', name: 'X', description: 'tries in order'},
+    {id: 'y', name: 'Y', description: ''},
+  ]);
+  assert.equal(a?.description, 'tries in order');
+  assert.equal(b?.description, undefined);
+});

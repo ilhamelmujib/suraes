@@ -572,7 +572,7 @@ body:not(.side-closed) #new-top {
 
 /* the line under the input */
 .sx-page sx-composer::after {
-  content: 'Hermes can be wrong: check what matters. Run runs the code in your browser.';
+  content: 'Answers come from AI models and can be wrong: check what matters. Run runs the code in your browser.';
   display: block;
   padding: 2px 20px 10px;
   color: var(--sx-muted);
@@ -787,4 +787,9 @@ body:not(.side-closed) #new-top {
   stroke: currentColor;
   stroke-width: 1.6;
   stroke-linecap: round;
+}
+
+.sx-dialog .sx-router-about {
+  margin: -4px 0 12px;
+  line-height: 1.5;
 }

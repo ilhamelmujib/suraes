@@ -8,6 +8,7 @@ interface Listed {
   name?: unknown;
   context?: unknown;
   images?: unknown;
+  description?: unknown;
 }
 
 /** The gate's list, read field by field. */
@@ -20,6 +21,9 @@ export function readModels(listed: readonly Listed[]): RouterModel[] {
       context:
         typeof m.context === 'number' && m.context > 0 ? m.context : 32768,
       images: m.images === true,
+      ...(typeof m.description === 'string' && m.description
+        ? {description: m.description}
+        : {}),
     }));
 }
 

@@ -21,6 +21,8 @@ export interface RouterModel {
   readonly name: string;
   readonly context: number;
   readonly images: boolean;
+  /** What the server says it does (a router's strategy), if anything. */
+  readonly description?: string;
 }
 
 type Part =

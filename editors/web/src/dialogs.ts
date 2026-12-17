@@ -99,9 +99,20 @@ export function showSettings(s: SettingsState, a: SettingsActions): void {
       o.selected = m.id === s.model;
       select.append(o);
     }
-    select.addEventListener('change', () => a.chooseModel(select.value));
+    // what the chosen one does, as the server says it
+    const about = el('p', 'sx-note sx-router-about');
+    const describe = () => {
+      const m = s.models.find(x => x.id === select.value);
+      about.textContent = m?.description ?? '';
+      about.hidden = !about.textContent;
+    };
+    describe();
+    select.addEventListener('change', () => {
+      describe();
+      a.chooseModel(select.value);
+    });
     label.append(select);
-    models.append(label);
+    models.append(label, about);
   } else {
     models.append(el('p', '', 'The chat server is not reachable now.'));
   }
