@@ -764,3 +764,27 @@ body:not(.side-closed) #new-top {
   color: var(--sx-muted);
   font-size: 12px;
 }
+
+.sx-dialog .sx-dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: var(--sx-muted);
+}
+
+.sx-dialog .sx-dialog-close:hover {
+  color: var(--sx-fg);
+  background: var(--sx-hover);
+}
+
+.sx-dialog-close svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}

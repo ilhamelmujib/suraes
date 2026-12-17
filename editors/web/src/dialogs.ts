@@ -31,10 +31,20 @@ function button(
 function dialog(title: string): {d: HTMLDialogElement; body: HTMLElement} {
   const d = el('dialog', 'sx-dialog');
   const head = el('div', 'sx-dialog-head');
-  head.append(
-    el('h2', '', title),
-    button('Close', () => d.close()),
-  );
+  const close = button('', () => d.close());
+  close.className = 'sx-dialog-close';
+  close.title = 'Close';
+  close.setAttribute('aria-label', 'Close');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('aria-hidden', 'true');
+  const x = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  x.setAttribute('d', 'M4 4l8 8M12 4l-8 8');
+  svg.append(x);
+  close.append(svg);
+  head.append(el('h2', '', title), close);
   const body = el('div', 'sx-dialog-body');
   d.append(head, body);
   d.addEventListener('close', () => d.remove());
