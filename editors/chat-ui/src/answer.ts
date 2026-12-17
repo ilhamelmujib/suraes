@@ -238,7 +238,7 @@ export class SxAnswer extends HTMLElement {
       this.append(n);
     } else if (end?.kind === 'done') {
       const meta = el('div', 'meta', doneText(end.event));
-      if (end.event.tokens === undefined && a.routed.length) {
+      if (a.routed.length) {
         meta.append(
           document.createTextNode(' · via '),
           el('span', 'via', viaText(a.routed)),

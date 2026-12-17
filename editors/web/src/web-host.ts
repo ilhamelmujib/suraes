@@ -24,14 +24,24 @@ import type {
 import type {RouterModel} from './chat-agent.ts';
 import type {WebSessionStore} from './session-store.ts';
 
+/** The agent's name: the page's answers come from Hermes, whatever model 9router
+ *  sends each one to. */
+export const AGENT = 'Hermes';
+
+/** What the status names: Hermes, and the model of the last answer once there is one. */
+export function agentLabel(routed: string | null | undefined): string {
+  return routed ? `${AGENT} · ${routed}` : AGENT;
+}
+
 /** What the page tells the view about itself. */
 export const PAGE_HOST: HostInfo = {
   editor: false,
   mic: false,
+  heading: 'What shall we build in suraes?',
   runTitle:
     'Run in this browser, with the playground’s WebAssembly build of suraes',
   welcome:
-    'Ask about suraes: the model has read the language in one file (llms-full.txt), and Run runs its programs here, in your browser.',
+    'Hermes has read the whole language (llms-full.txt). Ask it anything about suraes, and press Run on a code block to run it here, in your browser.',
   suggestions: [
     'Write a program that counts the words in a text',
     'How do errors work in suraes?',
@@ -40,6 +50,7 @@ export const PAGE_HOST: HostInfo = {
 };
 
 const MODEL_KEY = 'suraes.chat.model';
+const ROUTED_KEY = 'suraes.chat.routed';
 const SESSION_KEY = 'suraes.chat.session';
 const INPUTS_KEY = 'suraes.chat.inputs';
 const MAX_INPUTS = 100;
@@ -70,6 +81,8 @@ export interface PagePorts {
   copy(text: string): Promise<void>;
   openLink(url: string): void;
   newSession(): Session;
+  /** The conversations, or the one in the chat, changed (the sidebar draws them again). */
+  changed?(): void;
 }
 
 export class WebHost {
@@ -116,7 +129,7 @@ export class WebHost {
   }
 
   private async startAgent(): Promise<void> {
-    this.setStatus({state: 'loading', model: 'suraes server'});
+    this.setStatus({state: 'loading', model: AGENT});
     try {
       if (this.models.length === 0) this.models = await this.p.models();
     } catch (err) {
@@ -138,17 +151,31 @@ export class WebHost {
     agent.onEvent(e => {
       if (this.agent !== agent) return;
       if (e.type === 'ready') {
-        this.setStatus({
-          state: 'ready',
-          model: model.name,
-          images: model.images,
-        });
+        this.ready(model);
         return;
+      }
+      if (e.type === 'routed' && e.latest) {
+        this.p.local.setItem(ROUTED_KEY, e.latest);
+        this.ready(model);
       }
       this.record(e);
       this.post({type: 'event', event: e});
     });
     agent.start();
+  }
+
+  /** Ready, named as Hermes and the model 9router last answered with. */
+  private ready(model: RouterModel): void {
+    this.setStatus({
+      state: 'ready',
+      model: agentLabel(this.routed),
+      images: model.images,
+    });
+  }
+
+  /** The model 9router last answered with, in this browser. */
+  get routed(): string {
+    return this.p.local.getItem(ROUTED_KEY) ?? '';
   }
 
   /** The model changed, or the server failed: the model starts again; the conversation stays, and
@@ -192,6 +219,7 @@ export class WebHost {
     try {
       await this.p.store.save(s);
       this.p.local.setItem(SESSION_KEY, s.id);
+      this.p.changed?.();
     } catch (err) {
       console.warn(`suraes chat: not saved: ${(err as Error).message}`);
     }
@@ -205,6 +233,7 @@ export class WebHost {
     this.session = s;
     this.carryOver = s.turns.length > 0;
     this.post({type: 'restore', turns: s.turns});
+    this.p.changed?.();
   }
 
   /** Opens conversation `id` of the history. */
@@ -217,12 +246,14 @@ export class WebHost {
     this.p.local.setItem(SESSION_KEY, s.id);
     this.post({type: 'cleared', reason: 'load'});
     this.post({type: 'restore', turns: s.turns});
+    this.p.changed?.();
   }
 
   /** Deletes conversation `id`; the one in the chat starts again. */
   async deleteSession(id: string): Promise<void> {
     await this.p.store?.delete(id);
     if (id === this.session.id) this.newConversation();
+    else this.p.changed?.();
   }
 
   newConversation(): void {
@@ -235,6 +266,7 @@ export class WebHost {
     this.carryOver = false;
     this.p.local.removeItem(SESSION_KEY);
     this.post({type: 'cleared', reason: 'new'});
+    this.p.changed?.();
   }
 
   // ---------- the view's messages ----------

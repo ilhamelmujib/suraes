@@ -1,7 +1,6 @@
-// The page's two dialogs: the settings (the model) and the
-// history of conversations. Plain DOM, in <dialog> elements.
+// The page's dialog: the settings (Hermes's combo of models). Plain DOM, in a <dialog>.
+// The history of conversations is in the sidebar (sidebar.ts).
 
-import type {SessionSummary} from '../../chat-core/src/index.ts';
 import type {RouterModel} from './chat-agent.ts';
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -44,27 +43,41 @@ function dialog(title: string): {d: HTMLDialogElement; body: HTMLElement} {
 export interface SettingsState {
   readonly models: readonly RouterModel[];
   readonly model: string;
+  /** The model 9router last answered with, if any. */
+  readonly routed: string;
 }
 
 export interface SettingsActions {
   chooseModel(id: string): void;
 }
 
-/** The model, and where the messages go. */
+/** Hermes: the combo of 9router it answers through, and where the messages go. */
 export function showSettings(s: SettingsState, a: SettingsActions): void {
   const {d, body} = dialog('Settings');
   const models = el('section');
-  models.append(el('h3', '', 'Model'));
+  models.append(el('h3', '', 'Hermes'));
+  models.append(
+    el(
+      'p',
+      'sx-note',
+      s.routed
+        ? `The last answer came from ${s.routed}.`
+        : 'The model of each answer shows under it, and in the status, once it has answered.',
+    ),
+  );
   if (s.models.length > 0) {
+    const label = el('label', 'sx-field');
+    label.append(el('span', '', 'Combo of models (9router)'));
     const select = el('select');
     for (const m of s.models) {
-      const o = el('option', '', m.name + (m.images ? ' · reads images' : ''));
+      const o = el('option', '', m.id + (m.images ? ' · reads images' : ''));
       o.value = m.id;
       o.selected = m.id === s.model;
       select.append(o);
     }
     select.addEventListener('change', () => a.chooseModel(select.value));
-    models.append(select);
+    label.append(select);
+    models.append(label);
   } else {
     models.append(el('p', '', 'The chat server is not reachable now.'));
   }
@@ -72,46 +85,9 @@ export function showSettings(s: SettingsState, a: SettingsActions): void {
     el(
       'p',
       'sx-note',
-      'Free: the models run on the suraes server through 9router, with a daily limit of messages for each visitor. Your messages go to the suraes server and the model’s provider; conversations are kept in this browser only.',
+      'Free: Hermes answers on the suraes server, where 9router sends each message to one free model of the combo, with a daily limit of messages for each visitor. Your messages go to the suraes server and the model’s provider; conversations are kept in this browser only.',
     ),
   );
   body.append(models);
-  d.showModal();
-}
-
-export interface HistoryActions {
-  open(id: string): void;
-  delete(id: string): Promise<void>;
-  list(): Promise<SessionSummary[]>;
-}
-
-/** The conversations kept in this browser. */
-export function showHistory(current: string, a: HistoryActions): void {
-  const {d, body} = dialog('History');
-  const fill = async () => {
-    const rows = await a.list();
-    body.textContent = '';
-    if (rows.length === 0) {
-      body.append(el('p', 'sx-note', 'No conversations yet.'));
-      return;
-    }
-    const list = el('ul', 'sx-history');
-    for (const r of rows) {
-      const li = el('li', r.id === current ? 'current' : '');
-      const open = button(r.title || '(untitled)', () => {
-        a.open(r.id);
-        d.close();
-      });
-      open.className = 'sx-history-open';
-      const when = new Date(r.updated).toLocaleString();
-      open.title = `${when} · ${r.turns} message${r.turns === 1 ? '' : 's'}`;
-      const del = button('Delete', () => void a.delete(r.id).then(fill));
-      del.className = 'sx-history-delete';
-      li.append(open, del);
-      list.append(li);
-    }
-    body.append(list);
-  };
-  void fill();
   d.showModal();
 }

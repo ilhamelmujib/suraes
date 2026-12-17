@@ -36,6 +36,12 @@
   --sx-warn: #9a7426;
   --sx-diff-del: rgba(179, 38, 30, 0.12);
   --sx-diff-ins: rgba(39, 101, 82, 0.14);
+  /* the page's own */
+  --pg-side: #efefe9;
+  --pg-bubble: #eaebe3;
+  --pg-shadow: 0 1px 2px rgba(14, 21, 18, 0.05), 0 8px 28px rgba(14, 21, 18, 0.08);
+  --pg-col: 768px;
+  --pg-side-w: 268px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -70,110 +76,618 @@
     --sx-warn: #c9a45c;
     --sx-diff-del: rgba(242, 135, 126, 0.15);
     --sx-diff-ins: rgba(143, 195, 168, 0.15);
+    --sx-bg: #0d1210;
+    --sx-surface: #141b18;
+    --sx-input-bg: #161e1a;
+    --sx-input-border: #2a3530;
+    --pg-side: #0a0f0d;
+    --pg-bubble: #1c2621;
+    --pg-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.35);
   }
 }
 
-/* ---- the page: a bar on top, the chat under it, centered on wide screens */
 
-body {
+/* ---- the page: the conversations on the left, the chat in a centered column.
+   Everything below is the page's own (body.sx-page): the editor's chat is unchanged. */
+
+body.sx-page {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+  font-size: 15.5px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sx-page button {
+  font: inherit;
+  color: inherit;
+}
+
+.sx-page svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sx-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sx-muted);
+  cursor: pointer;
+}
+
+.sx-icon:hover {
+  color: var(--sx-fg);
+  background: var(--sx-hover);
+}
+
+.sx-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* the sidebar */
+
+.sx-side {
   display: flex;
   flex-direction: column;
+  width: var(--pg-side-w);
+  flex: none;
+  padding: 10px;
+  background: var(--pg-side);
+  border-right: 1px solid var(--sx-border);
+  transition: margin-left 0.22s ease, transform 0.22s ease;
+}
+
+body.side-closed .sx-side {
+  margin-left: calc(-1 * var(--pg-side-w));
+}
+
+.sx-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 8px 6px;
+}
+
+.sx-side .home {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sx-fg);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+}
+
+.sx-side .home img {
+  height: 22px;
+}
+
+.sx-new,
+.sx-side-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sx-new {
+  margin-bottom: 10px;
+  border: 1px solid var(--sx-border);
+  background: var(--sx-bg);
+  font-weight: 550;
+}
+
+.sx-new:hover,
+.sx-side-item:hover {
+  background: var(--sx-hover);
+}
+
+.sx-new svg,
+.sx-side-item svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.sx-recent {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+  scrollbar-width: thin;
+}
+
+.sx-recent-label {
+  margin: 14px 10px 4px;
+  color: var(--sx-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.sx-recent-label:first-child {
+  margin-top: 4px;
+}
+
+.sx-recent-none {
+  margin: 12px 10px;
+  color: var(--sx-muted);
+  font-size: 13px;
+}
+
+.sx-recent-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+}
+
+.sx-recent-row:hover,
+.sx-recent-row.current {
+  background: var(--sx-hover);
+}
+
+.sx-recent-open {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.sx-recent-row.current .sx-recent-open {
+  font-weight: 550;
+}
+
+.sx-recent-delete {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--sx-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.sx-recent-row:hover .sx-recent-delete,
+.sx-recent-delete:focus-visible {
+  opacity: 1;
+}
+
+.sx-recent-delete:hover {
+  color: var(--sx-error);
+  background: var(--sx-hover);
+}
+
+.sx-side-foot {
+  padding-top: 8px;
+  border-top: 1px solid var(--sx-border);
+}
+
+.sx-side-note {
+  margin: 4px 10px 2px;
+  color: var(--sx-muted);
+  font-size: 12px;
+}
+
+.sx-scrim {
+  display: none;
+}
+
+/* the chat's column */
+
+.sx-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 
 .sx-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--sx-border);
+  gap: 4px;
+  height: 52px;
+  flex: none;
+  padding: 0 10px;
 }
 
-.sx-bar .home {
+.sx-agent {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--sx-fg);
-  font-weight: 600;
-  text-decoration: none;
   margin-right: auto;
+  padding: 0 6px;
+  font-weight: 600;
+  font-size: 16px;
 }
 
-.sx-bar .home img {
-  height: 22px;
+.sx-agent img {
+  height: 20px;
 }
 
-.sx-bar button,
-.sx-dialog button {
-  font: inherit;
-  font-size: 13px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--sx-border);
-  background: transparent;
-  color: var(--sx-fg);
-  cursor: pointer;
+/* the sidebar's own close button, and the bar's open one, only where they help */
+body:not(.side-closed) #side-open,
+body:not(.side-closed) #new-top {
+  display: none;
 }
 
-.sx-bar button:hover,
-.sx-dialog button:hover {
-  background: var(--sx-hover);
-}
-
-.sx-dialog button.primary {
-  background: var(--sx-button-bg);
-  color: var(--sx-button-fg);
-  border-color: transparent;
-}
-
-body > sx-chat {
+.sx-main > sx-chat {
   flex: 1;
   min-height: 0;
   width: 100%;
-  max-width: 860px;
-  margin: 0 auto;
+  --pg-pad: max(20px, calc((100% - var(--pg-col)) / 2));
 }
 
-/* ---- the dialogs */
+/* the messages scroll the whole width; their content keeps to the column */
+.sx-page #messages {
+  padding: 12px var(--pg-pad) 24px;
+  scrollbar-width: thin;
+  scroll-behavior: smooth;
+}
+
+.sx-page .msg {
+  margin: 0 0 28px;
+}
+
+.sx-page .msg.user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.sx-page .msg.user .bubble {
+  max-width: min(85%, 620px);
+  padding: 10px 16px;
+  border: none;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--pg-bubble);
+  line-height: 1.55;
+}
+
+.sx-page .msg.assistant {
+  line-height: 1.7;
+}
+
+.sx-page .md h1,
+.sx-page .md h2,
+.sx-page .md h3,
+.sx-page .md h4 {
+  margin: 1.3em 0 0.5em;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.sx-page .md code {
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  font-size: 0.88em;
+}
+
+.sx-page .md li + li {
+  margin-top: 0.25em;
+}
+
+.sx-page .code {
+  margin: 14px 0;
+  border-radius: 12px;
+  background: var(--sx-code-bg);
+}
+
+.sx-page .code-head {
+  padding: 4px 6px 4px 14px;
+  border-bottom-color: transparent;
+  font-size: 12.5px;
+}
+
+.sx-page .code-actions button {
+  padding: 3px 9px;
+  border-radius: 7px;
+}
+
+.sx-page .code pre {
+  padding: 4px 16px 14px;
+}
+
+.sx-page .meta {
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+
+.sx-page .meta .via {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--sx-border);
+  border-radius: 999px;
+  color: var(--sx-fg);
+  font-family: var(--sx-mono);
+  font-size: 11.5px;
+}
+
+.sx-page details.thinking {
+  margin-bottom: 10px;
+}
+
+.sx-page .notice.error {
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--sx-error) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--sx-error) 7%, transparent);
+}
+
+/* the welcome: a heading, and the input under it, in the middle of the page */
+
+.sx-page #empty {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding: 24px var(--pg-pad) 22px;
+}
+
+.sx-page #empty[hidden] {
+  display: none;
+}
+
+.sx-page #empty .mark {
+  width: 40px;
+  height: 46px;
+  margin-bottom: 14px;
+}
+
+.sx-page #empty h1 {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 3.2vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.sx-page #empty p {
+  max-width: 520px;
+  margin: 0 auto 6px;
+  line-height: 1.55;
+}
+
+.sx-page #empty-actions {
+  align-items: center;
+  width: 100%;
+}
+
+.sx-page .suggestions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-top: 18px;
+}
+
+.sx-page .suggestion {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--sx-fg);
+  font-size: 14px;
+  line-height: 1.4;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.sx-page .suggestion:hover {
+  border-color: var(--sx-border);
+  background: var(--sx-hover);
+}
+
+.sx-page .button {
+  padding: 8px 18px;
+  border-radius: 999px;
+}
+
+/* the input: a card that floats over the end of the messages */
+
+.sx-page #composer {
+  margin: 0 var(--pg-pad) 6px;
+  padding: 6px 6px 4px;
+  border-radius: 26px;
+  box-shadow: var(--pg-shadow);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.sx-page #composer:focus-within {
+  border-color: color-mix(in srgb, var(--sx-accent) 55%, var(--sx-input-border));
+}
+
+/* with no messages, the welcome and the input sit together in the middle */
+.sx-page #messages:empty ~ sx-composer {
+  margin-bottom: auto;
+  padding-bottom: 8vh;
+}
+
+.sx-page #input {
+  min-height: 44px;
+  padding: 10px 14px 6px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.sx-page .bar {
+  padding: 2px 4px 4px 8px;
+}
+
+.sx-page #status {
+  margin-left: 0;
+  padding: 4px 10px 4px 9px;
+  border: 1px solid var(--sx-border);
+  border-radius: 999px;
+  font-size: 12.5px;
+}
+
+.sx-page #status-text {
+  max-width: min(46vw, 340px);
+}
+
+.sx-page #send {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.sx-page #send svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sx-page #attach,
+.sx-page #mic {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+
+/* the line under the input */
+.sx-page sx-composer::after {
+  content: 'Hermes can be wrong: check what matters. Run runs the code in your browser.';
+  display: block;
+  padding: 2px 20px 10px;
+  color: var(--sx-muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* ---- narrow screens: the sidebar slides over the chat */
+
+@media (max-width: 820px) {
+  .sx-side {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    margin-left: 0;
+    transform: translateX(-100%);
+    box-shadow: var(--pg-shadow);
+  }
+
+  body.side-open .sx-side {
+    transform: none;
+  }
+
+  body.side-open .sx-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: rgba(14, 21, 18, 0.4);
+  }
+
+  body:not(.side-closed) #side-open,
+  body:not(.side-closed) #new-top {
+    display: inline-flex;
+  }
+
+  /* the sidebar's close button: the scrim and Escape close it too */
+  body.side-closed .sx-side {
+    margin-left: 0;
+  }
+
+  .sx-page .suggestions {
+    grid-template-columns: 1fr;
+  }
+
+  .sx-page .suggestion:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sx-side {
+    transition: none;
+  }
+
+  .sx-page #messages {
+    scroll-behavior: auto;
+  }
+}
+
+/* ---- the dialog */
 
 .sx-dialog {
-  width: min(520px, calc(100vw - 32px));
+  width: min(480px, calc(100vw - 32px));
   border: 1px solid var(--sx-border);
-  border-radius: 10px;
+  border-radius: 18px;
   padding: 0;
   color: var(--sx-fg);
   background: var(--sx-bg);
+  box-shadow: var(--pg-shadow);
 }
 
 .sx-dialog::backdrop {
   background: rgba(14, 21, 18, 0.45);
+  backdrop-filter: blur(2px);
 }
 
 .sx-dialog-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--sx-border);
+  padding: 14px 18px 6px;
 }
 
 .sx-dialog-head h2 {
-  font-size: 16px;
+  font-size: 17px;
   margin: 0;
 }
 
 .sx-dialog-body {
-  padding: 4px 16px 16px;
+  padding: 0 18px 18px;
   max-height: 70vh;
   overflow: auto;
 }
 
 .sx-dialog h3 {
   font-size: 14px;
-  margin: 16px 0 6px;
+  margin: 12px 0 4px;
 }
 
 .sx-dialog p {
-  margin: 6px 0 10px;
+  margin: 6px 0 12px;
+}
+
+.sx-dialog button {
+  padding: 5px 12px;
+  border: 1px solid var(--sx-border);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sx-dialog button:hover {
+  background: var(--sx-hover);
 }
 
 .sx-note {
@@ -181,51 +695,23 @@ body > sx-chat {
   font-size: 13px;
 }
 
-.sx-key-form {
+.sx-field {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 13px;
+  font-weight: 550;
 }
 
-.sx-dialog input,
 .sx-dialog select {
-  flex: 1;
   width: 100%;
   font: inherit;
-  font-size: 13px;
-  padding: 5px 8px;
-  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 400;
+  padding: 8px 10px;
+  border-radius: 10px;
   border: 1px solid var(--sx-input-border);
   background: var(--sx-input-bg);
   color: var(--sx-input-fg);
-}
-
-.sx-history {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-}
-
-.sx-history li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 2px 0;
-}
-
-.sx-history li.current .sx-history-open {
-  font-weight: 600;
-}
-
-.sx-dialog .sx-history-open {
-  flex: 1;
-  text-align: left;
-  border: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sx-dialog .sx-history-delete {
-  color: var(--sx-muted);
 }

@@ -149,7 +149,8 @@ void test('no sign-in: the chosen model answers, and the turn is kept', async ()
     model: string;
     images: boolean;
   };
-  assert.deepEqual([st.state, st.model, st.images], ['ready', 'B', true]);
+  // the page names Hermes, not the gate's name of the combo
+  assert.deepEqual([st.state, st.model, st.images], ['ready', 'Hermes', true]);
   await t.host.onMessage({type: 'send', text: 'hello', images: []});
   assert.deepEqual(a?.sent, ['hello']);
   assert.equal((t.last('sent') as {text: string}).text, 'hello');
@@ -197,4 +198,30 @@ void test('another model: the agent starts again with it', async () => {
   await new Promise(r => setTimeout(r, 0));
   assert.equal(t.agents[1]?.model.id, 'b:free');
   assert.equal(t.local.get('suraes.chat.model'), 'b:free');
+});
+
+void test('Hermes: named with the model 9router answered with, kept for the next visit', async () => {
+  const t = setup();
+  await t.host.onMessage({type: 'ready'});
+  const a = t.agents[0];
+  await t.host.onMessage({type: 'send', text: 'hi', images: []});
+  a?.fire({
+    type: 'routed',
+    models: [{model: 'deepseek-v4.1-flash-free', count: 1}],
+    latest: 'deepseek-v4.1-flash-free',
+  });
+  const st = t.last('status') as {state: string; model: string};
+  assert.deepEqual(
+    [st.state, st.model],
+    ['ready', 'Hermes · deepseek-v4.1-flash-free'],
+  );
+  assert.equal(t.last('event')?.type, 'event', 'the answer hears it too');
+  a?.fire({type: 'done'});
+  // the next visit names it from the start
+  const next = setup(t.local);
+  await next.host.onMessage({type: 'ready'});
+  assert.equal(
+    (next.last('status') as {model: string}).model,
+    'Hermes · deepseek-v4.1-flash-free',
+  );
 });

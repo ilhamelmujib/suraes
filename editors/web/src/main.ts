@@ -1,14 +1,15 @@
 // The public chat's page: the composition root. It defines the view's elements, makes
-// the page's parts (the server's models, the history, the runs, the dialogs), and
-// connects <sx-chat> to the page's host through an in-page channel.
+// the page's parts (the server's models, the history and its sidebar, the runs, the
+// settings), and connects <sx-chat> to the page's host through an in-page channel.
 
 import type {HostMessage, Session} from '../../chat-core/src/index.ts';
 import {LocalChannel, SxChat, defineElements} from '../../chat-ui/src/index.ts';
 import {PageRuns} from './code-runs.ts';
-import {showHistory, showSettings} from './dialogs.ts';
+import {showSettings} from './dialogs.ts';
 import {ChatAgent} from './chat-agent.ts';
 import {fetchModels} from './models.ts';
 import {openIndexedStore} from './session-store.ts';
+import {Sidebar} from './sidebar.ts';
 import {WebHost} from './web-host.ts';
 
 /** The site's root, from this page (chat/). */
@@ -47,7 +48,7 @@ async function main(): Promise<void> {
   const post = (m: HostMessage) => queueMicrotask(() => channel.send(m));
   const openSettings = () =>
     showSettings(
-      {models: host.models, model: host.modelId},
+      {models: host.models, model: host.modelId, routed: host.routed},
       {chooseModel: id => host.chooseModel(id)},
     );
   const host: WebHost = new WebHost({
@@ -64,20 +65,32 @@ async function main(): Promise<void> {
     copy: text => navigator.clipboard.writeText(text),
     openLink: url => void window.open(url, '_blank', 'noopener'),
     newSession,
+    changed: () => void sidebar.draw(),
   });
-  document
-    .getElementById('new')
-    ?.addEventListener('click', () => host.newConversation());
-  document.getElementById('settings')?.addEventListener('click', openSettings);
-  document.getElementById('history')?.addEventListener('click', () => {
-    if (!store) return;
-    showHistory(host.session.id, {
-      list: () => store.list(),
+  const byId = (id: string) =>
+    document.getElementById(id) ?? document.createElement('div');
+  const sidebar = new Sidebar(
+    {
+      side: byId('side'),
+      list: byId('recent'),
+      toggles: [byId('side-close'), byId('side-open')],
+      scrim: byId('scrim'),
+    },
+    {
+      list: () => store?.list() ?? Promise.resolve([]),
+      current: () => host.session.id,
       open: id => void host.openSession(id),
       delete: id => host.deleteSession(id),
+    },
+  );
+  for (const id of ['new', 'new-top'])
+    byId(id).addEventListener('click', () => {
+      host.newConversation();
+      sidebar.closeOnNarrow();
     });
-  });
-  if (!store) document.getElementById('history')?.setAttribute('hidden', '');
+  byId('settings').addEventListener('click', openSettings);
+  if (!store) byId('recent').setAttribute('hidden', '');
+  void sidebar.draw();
   chat.connect(channel);
 }
 

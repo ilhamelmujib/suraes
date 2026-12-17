@@ -26,11 +26,11 @@ export class SxChat extends HTMLElement {
   private readonly messages = el('main');
   private readonly empty = el('section');
   private readonly emptyText = el('p');
+  private readonly heading = el('h1', '', 'suraes chat');
   private readonly emptyActions = el('div');
   private composer!: SxComposer;
   private state: Status['state'] = 'idle';
   private busy = false;
-  private hermes = false;
   /** The status line when nothing is being written. */
   private readyText = '';
   private restoring = false;
@@ -62,12 +62,7 @@ export class SxChat extends HTMLElement {
     this.emptyText.textContent =
       'A model on your own machine. Nothing you write leaves it.';
     this.emptyActions.id = 'empty-actions';
-    this.empty.append(
-      mark,
-      el('h1', '', 'suraes chat'),
-      this.emptyText,
-      this.emptyActions,
-    );
+    this.empty.append(mark, this.heading, this.emptyText, this.emptyActions);
     this.composer = (document.createElement('sx-composer') as SxComposer).init(
       this.env,
     );
@@ -152,7 +147,6 @@ export class SxChat extends HTMLElement {
     const channel = this.env.channel;
     const c = this.composer;
     this.state = s.state;
-    this.hermes = Boolean(s.hermes);
     if (s.state !== 'ready') c.statusText.title = '';
     this.dataset['state'] = s.state;
     const model = s.model || 'the model';
@@ -365,8 +359,9 @@ export class SxChat extends HTMLElement {
         c.setUsage(e.used, e.size);
         break;
       case 'routed':
-        // the model 9router sent the last request to, while Hermes writes
-        if (this.busy && !this.restoring && this.hermes && e.latest) {
+        // the model 9router sent the last request to, while Hermes writes (in the
+        // editor, or on the page, whose answers come from Hermes through 9router)
+        if (this.busy && !this.restoring && e.latest) {
           c.setStatusText(
             `Hermes → ${e.latest}`,
             `9router sent the last request to ${e.latest}`,
@@ -433,6 +428,7 @@ export class SxChat extends HTMLElement {
     switch (m.type) {
       case 'host':
         this.env.host = m.host;
+        if (m.host.heading) this.heading.textContent = m.host.heading;
         c.setMicAvailable(m.host.mic);
         break;
       case 'status':

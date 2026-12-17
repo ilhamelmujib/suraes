@@ -32,6 +32,8 @@ interface Message {
 
 /** One chunk of the stream, read field by field. */
 interface Chunk {
+  /** The model that answered: 9router names the model of the combo it chose. */
+  model?: unknown;
   choices?: {
     delta?: {content?: unknown; reasoning?: unknown};
     finish_reason?: string | null;
@@ -141,6 +143,8 @@ export class ChatAgent implements AgentBackend {
     // some providers send usage in every chunk, the prompt only in the first
     let prompt = 0;
     let failed: string | undefined;
+    // the model 9router sent this request to, told once
+    let routed = '';
     const end = () => {
       this.busy = undefined;
       // what was written stays in the conversation, even when it was stopped
@@ -173,6 +177,15 @@ export class ChatAgent implements AgentBackend {
           JSON.stringify({error: c.error}),
         );
         return;
+      }
+      const answered = typeof c.model === 'string' ? c.model.trim() : '';
+      if (answered && answered !== routed && answered !== this.model.id) {
+        routed = answered;
+        this.emit({
+          type: 'routed',
+          models: [{model: answered, count: 1}],
+          latest: answered,
+        });
       }
       const d = c.choices?.[0]?.delta;
       const thought = asText(d?.reasoning);

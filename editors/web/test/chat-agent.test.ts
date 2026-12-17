@@ -206,3 +206,31 @@ void test("models: the gate's list, read field by field", () => {
     {id: 'eyes', name: 'eyes', context: 32768, images: true},
   ]);
 });
+
+void test('the model 9router chose: told once, from the chunks', async () => {
+  const chunk = (o: object) => `data: ${JSON.stringify(o)}\n\n`;
+  const agent = new ChatAgent(
+    API,
+    MODEL,
+    fakeFetch([
+      chunk({model: 'deepseek-v4.1-flash-free', choices: [{delta: {}}]}),
+      chunk({
+        model: 'deepseek-v4.1-flash-free',
+        choices: [{delta: {content: 'ok'}}],
+      }),
+      chunk({model: 'suraes', choices: [{delta: {}, finish_reason: 'stop'}]}),
+      'data: [DONE]\n\n',
+    ]),
+  );
+  agent.start();
+  const done = until(agent, 'done');
+  agent.send('hi');
+  const routed = (await done).filter(e => e.type === 'routed');
+  assert.deepEqual(routed, [
+    {
+      type: 'routed',
+      models: [{model: 'deepseek-v4.1-flash-free', count: 1}],
+      latest: 'deepseek-v4.1-flash-free',
+    },
+  ]);
+});
