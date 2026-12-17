@@ -254,3 +254,64 @@ void test("models: a router's description, when the gate gives one", () => {
   assert.equal(a?.description, 'tries in order');
   assert.equal(b?.description, undefined);
 });
+
+/** A fake `fetch` that answers each request with the next of `answers`. */
+function fakeFetches(answers: string[][], seen: RequestInit[] = []) {
+  let i = 0;
+  return (async (url: string | URL | Request, init?: RequestInit) => {
+    const chunks = answers[Math.min(i++, answers.length - 1)]!;
+    return fakeFetch(chunks, 200, seen)(url, init);
+  }) as typeof fetch;
+}
+
+const data = (o: object) => `data: ${JSON.stringify(o)}\n\n`;
+const THOUGHT_ONLY = [
+  data({choices: [{delta: {reasoning_content: 'let me think'}}]}),
+  data({choices: [{delta: {}, finish_reason: 'stop'}]}),
+  'data: [DONE]\n\n',
+];
+
+void test('9router’s reasoning_content is thinking; a thought with no answer is asked again', async () => {
+  const seen: RequestInit[] = [];
+  const agent = new ChatAgent(
+    API,
+    MODEL,
+    fakeFetches(
+      [
+        THOUGHT_ONLY,
+        [data({choices: [{delta: {content: 'Hi'}}]}), 'data: [DONE]\n\n'],
+      ],
+      seen,
+    ),
+  );
+  agent.start();
+  const turn = until(agent, 'done');
+  agent.send('hi', []);
+  const events = await turn;
+  assert.deepEqual(
+    events.map(e => e.type),
+    ['thinking', 'thinking', 'piece', 'done'],
+  );
+  assert.equal((events[0] as {text: string}).text, 'let me think');
+  assert.equal(seen.length, 2);
+  // the same conversation both times
+  assert.equal(String(seen[0]?.body), String(seen[1]?.body));
+});
+
+void test('no answer twice: an error, and the message leaves the conversation', async () => {
+  const seen: RequestInit[] = [];
+  const agent = new ChatAgent(API, MODEL, fakeFetches([THOUGHT_ONLY], seen));
+  agent.start();
+  const turn = until(agent, 'done');
+  agent.send('hi', []);
+  const events = await turn;
+  const last = events.at(-1) as {type: string; message: string};
+  assert.equal(last.type, 'error');
+  assert.match(last.message, /no answer, twice/);
+  assert.equal(seen.length, 2);
+  const next = until(agent, 'done');
+  agent.send('again', []);
+  await next;
+  const body = JSON.parse(String(seen[2]?.body)) as {messages: unknown[]};
+  assert.deepEqual(body.messages, [{role: 'user', content: 'again'}]);
+});

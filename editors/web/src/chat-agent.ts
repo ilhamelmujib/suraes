@@ -37,7 +37,12 @@ interface Chunk {
   /** The model that answered: 9router names the model of the combo it chose. */
   model?: unknown;
   choices?: {
-    delta?: {content?: unknown; reasoning?: unknown};
+    /** The thinking: `reasoning_content` from 9router (DeepSeek's name), `reasoning` from others. */
+    delta?: {
+      content?: unknown;
+      reasoning?: unknown;
+      reasoning_content?: unknown;
+    };
     finish_reason?: string | null;
   }[];
   usage?: {prompt_tokens?: number; completion_tokens?: number};
@@ -143,7 +148,9 @@ export class ChatAgent implements AgentBackend {
     return true;
   }
 
-  private async stream(ctl: AbortController): Promise<void> {
+  /** Asks again, once, when the model only thought and wrote nothing (free models
+   *  do, sometimes); `again`: this is that second time. */
+  private async stream(ctl: AbortController, again = false): Promise<void> {
     const started = Date.now();
     let text = '';
     let tokens: number | undefined;
@@ -154,6 +161,18 @@ export class ChatAgent implements AgentBackend {
     // the model 9router sent this request to, told once
     let routed = '';
     const end = () => {
+      if (!text && !failed && !this.stopped && !again) {
+        // the thinking of the first try stays on the page; the answer follows it
+        this.emit({
+          type: 'thinking',
+          text: '\n\n(no answer came: asking again)\n\n',
+        });
+        void this.stream(ctl, true);
+        return;
+      }
+      if (!text && !failed && !this.stopped)
+        failed =
+          'The model wrote no answer, twice: send it again, or choose another router in the Model dialog';
       this.busy = undefined;
       // what was written stays in the conversation, even when it was stopped
       if (text) this.messages.push({role: 'assistant', content: text});
@@ -197,7 +216,7 @@ export class ChatAgent implements AgentBackend {
         });
       }
       const d = c.choices?.[0]?.delta;
-      const thought = asText(d?.reasoning);
+      const thought = asText(d?.reasoning_content) || asText(d?.reasoning);
       if (thought) this.emit({type: 'thinking', text: thought});
       const piece = asText(d?.content);
       if (piece) {
