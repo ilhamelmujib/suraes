@@ -97,6 +97,15 @@ section).
   (`verifyChain`), host names (`matchesHost`), and the system's roots (`systemRoots`).
 - **`std.crypto` gains `sha512`, `sha384`, `hmac(h, key, data)` over SHA-256/384/512, and
   HKDF** (`hkdfExtract`, `hkdfExpand`), with the `Digest` enum.
+- **`crypto.sha1(data)`**, for the protocols that name it (Redis script digests, the
+  WebSocket handshake, Git object ids); not for signatures or passwords.
+- **`s.byteCount()`**: the size of a string's UTF-8 encoding in bytes, without making
+  the bytes (constant time).
+- **`m.reserveCapacity(n)` on maps**: room for `n` entries at once, so a map filled to a
+  size known in advance does not grow its storage on the way.
+- **`net.textOr(bytes, from, to, &bad)`**: `net.text` without an optional, `""` with
+  `bad` set when the bytes are not UTF-8, for loops that read many values: the string
+  goes straight into a list or map, with no reference counting on the way.
 - **`std.crypto.aes`**: AES-128-GCM and AES-256-GCM. On arm64 (AESE/PMULL) and x86-64
   (AES-NI/PCLMULQDQ) the work runs as machine-code kernels, at about 2.3–2.7 GB/s on an
   M-series Mac. `aes.hardware()` says whether the instructions are there; without them
@@ -522,6 +531,13 @@ section).
 
 ### Changed
 
+- **`bytes.addAll(s.bytes())` copies the string's bytes straight into the list**, with no
+  list in between (a protocol encoder writes many words this way).
+- **A big list (64 KB to 8 MB) freed on a thread is kept for the next one of the same
+  size** on that thread, instead of going back to the system: a value read again and
+  again (a 1 MB reply) no longer takes fresh pages, and faults them in, each time.
+- **`time.now()` allocates nothing** (it read the clock into a `malloc`'d block).
+
 - **Tasks are lightweight on macOS and Linux** (M:N). `spawn` no longer starts a thread: tasks run
   on as many worker threads as there are cores (`SURAES_WORKERS=n` sets the number),
   each with a stack of its own (64 MiB reserved, a 16 KiB page used to start). A task
@@ -768,6 +784,9 @@ section).
 
 ### Fixed
 
+- **A server whose chain ends in a self-signed CA that is not trusted** was refused with
+  "the certificate chain is too long" (the CA counted as its own issuer, eight times);
+  it is now "the certificate is not signed by a trusted authority".
 - `m.items()` on a map made for the call (`["k": [1]].items()`) leaked the map, as
   `keys()` and `values()` no longer did.
 - `Result.map` leaked the old value when it held a list, map, or string: the closure's

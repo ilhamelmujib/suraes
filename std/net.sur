@@ -364,6 +364,19 @@ public fun connect(addr: String, timeout: Double = 30.0) -> Result[Conn, Error] 
     }
 }
 
+/// The text of `bytes[from..<to]`, or `""` with `bad` set when the bytes are not valid
+/// UTF-8: [text] without an optional to unwrap, for loops that read many values.
+public fun textOr(bytes: [UInt8], from: Int, to: Int, inout bad: Bool) -> String {
+    unsafe {
+        let w = srText(bytes, from, to)
+        if w == 0 {
+            bad = true
+            return ""
+        }
+        mem.transmute[String](w)
+    }
+}
+
 /// The text of `bytes[from..<to]` (all of `bytes` by default).
 ///
 /// @return the text, or `nil` when the bytes are not valid UTF-8.

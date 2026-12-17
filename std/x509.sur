@@ -431,6 +431,11 @@ public fun verifyChain(chain: [Cert], roots: [Cert], now: Int) -> String {
                 return ""
             }
         }
+        // a self-signed certificate that is not a trusted root: the top of a chain no
+        // one here trusts (it would otherwise be its own next step)
+        if cur.subject == cur.issuer {
+            return "the certificate is not signed by a trusted authority"
+        }
         var next: Cert? = nil
         for k in 1..<chain.count {
             let c = chain[k]

@@ -146,6 +146,70 @@ fun digest(h: [Int]) -> [UInt8] {
     out
 }
 
+/// The SHA-1 hash of `data`: 20 bytes. SHA-1 is broken for signatures and passwords;
+/// it is here for the protocols that name it (Redis script digests, the WebSocket
+/// handshake, Git object ids).
+public fun sha1(data: [UInt8]) -> [UInt8] {
+    var h = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0]
+    let n = data.count
+    // the message, the 0x80 marker, zeros, and the length in bits: whole 64-byte blocks
+    let total = (n + 9 + 63) / 64 * 64
+    var w = List.filled(80, 0)
+    var at = 0
+    while at < total {
+        for j in 0..<16 {
+            var x = 0
+            for b in 0..<4 {
+                let i = at + 4 * j + b
+                let byte = if i < n { Int(data[i]) } else if i == n { 0x80 } else if i >= total - 8 {
+                    ((n * 8) >> (8 * (total - 1 - i))) & 255
+                } else { 0 }
+                x = (x << 8) | byte
+            }
+            w[j] = x
+        }
+        for j in 16..<80 {
+            let x = w[j - 3] ^ w[j - 8] ^ w[j - 14] ^ w[j - 16]
+            w[j] = ((x << 1) | (x >> 31)) & MASK
+        }
+        var a = h[0]
+        var b = h[1]
+        var c = h[2]
+        var d = h[3]
+        var e = h[4]
+        for j in 0..<80 {
+            var f = 0
+            var k = 0
+            if j < 20 {
+                f = (b & c) | ((b ^ MASK) & d)
+                k = 0x5A827999
+            } else if j < 40 {
+                f = b ^ c ^ d
+                k = 0x6ED9EBA1
+            } else if j < 60 {
+                f = (b & c) | (b & d) | (c & d)
+                k = 0x8F1BBCDC
+            } else {
+                f = b ^ c ^ d
+                k = 0xCA62C1D6
+            }
+            let t = ((((a << 5) | (a >> 27)) & MASK) + f + e + k + w[j]) & MASK
+            e = d
+            d = c
+            c = ((b << 30) | (b >> 2)) & MASK
+            b = a
+            a = t
+        }
+        h[0] = (h[0] + a) & MASK
+        h[1] = (h[1] + b) & MASK
+        h[2] = (h[2] + c) & MASK
+        h[3] = (h[3] + d) & MASK
+        h[4] = (h[4] + e) & MASK
+        at += 64
+    }
+    digest(h)
+}
+
 /// The SHA-256 hash of `data`: 32 bytes.
 public fun sha256(data: [UInt8]) -> [UInt8] {
     var h = START

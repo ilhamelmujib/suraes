@@ -432,6 +432,10 @@ extension String {
     /// Returns the UTF-8 encoding of the string: `"é".bytes() == [195, 169]`.
     fun bytes() -> [UInt8]
 
+    /// Returns the size of the string's UTF-8 encoding in bytes, without making it:
+    /// `"é".byteCount() == 2`. It takes constant time.
+    fun byte_count() -> Int
+
     /// Whether `s` occurs in the string. Every string contains `""`.
     fun contains(s: String) -> Bool
 
@@ -911,6 +915,10 @@ extension Map[K, V] {
 
     /// Removes all entries.
     mutating fun clear()
+
+    /// Makes room for `n` entries in all, so that adding up to that many does not
+    /// make the map grow its storage again.
+    mutating fun reserve_capacity(n: Int)
 }
 
 /// Methods of `Set[T]`: a hash set of distinct values that keeps insertion order.
