@@ -51,15 +51,6 @@ export interface SettingsActions {
   chooseModel(id: string): void;
 }
 
-/** What a combo of 9router is called here: the first is "Auto", the others by what
- *  their name adds to the first's (`suraes-tokenrouter` after `suraes`: "Auto ·
- *  tokenrouter"). */
-export function comboLabel(id: string, first: string): string {
-  if (id === first) return 'Auto';
-  const rest = id.startsWith(first) ? id.slice(first.length) : id;
-  return `Auto · ${rest.replace(/^[-_.:]+/, '') || id}`;
-}
-
 /** Hermes: its model, and where the messages go. */
 export function showSettings(s: SettingsState, a: SettingsActions): void {
   const {d, body} = dialog('Settings');
@@ -77,18 +68,13 @@ export function showSettings(s: SettingsState, a: SettingsActions): void {
       'Hermes takes a free model for each message: the one that answered shows here, in the status, and under each answer.',
     ),
   );
-  // a choice only when the server offers more than one
-  if (s.models.length > 1) {
+  if (s.models.length > 0) {
     const label = el('label', 'sx-field');
-    label.append(el('span', '', 'Models to choose from'));
+    label.append(el('span', '', 'Router'));
     const select = el('select');
-    const first = s.models[0]?.id ?? '';
+    // the names the server gives (its router: "9router")
     for (const m of s.models) {
-      const o = el(
-        'option',
-        '',
-        comboLabel(m.id, first) + (m.images ? ' · reads images' : ''),
-      );
+      const o = el('option', '', m.name + (m.images ? ' · reads images' : ''));
       o.value = m.id;
       o.selected = m.id === s.model;
       select.append(o);
@@ -96,7 +82,7 @@ export function showSettings(s: SettingsState, a: SettingsActions): void {
     select.addEventListener('change', () => a.chooseModel(select.value));
     label.append(select);
     models.append(label);
-  } else if (s.models.length === 0) {
+  } else {
     models.append(el('p', '', 'The chat server is not reachable now.'));
   }
   models.append(

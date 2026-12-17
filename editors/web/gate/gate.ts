@@ -340,7 +340,7 @@ async function main(): Promise<void> {
   const models = JSON.parse(
     env(
       'GATE_MODELS',
-      '[{"id":"suraes","name":"Hermes","context":32768,"images":false}]',
+      '[{"id":"suraes","name":"9router","context":32768,"images":false}]',
     ),
   ) as GateModel[];
   const gate = createGate({
