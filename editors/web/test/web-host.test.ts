@@ -150,8 +150,11 @@ void test('no sign-in: the chosen model answers, and the turn is kept', async ()
     model: string;
     images: boolean;
   };
-  // the page names Hermes, not the gate's name of the combo
-  assert.deepEqual([st.state, st.model, st.images], ['ready', 'Hermes', true]);
+  // the page names Hermes, then the router (the gate's name)
+  assert.deepEqual(
+    [st.state, st.model, st.images],
+    ['ready', 'Hermes · B', true],
+  );
   await t.host.onMessage({type: 'send', text: 'hello', images: []});
   assert.deepEqual(a?.sent, ['hello']);
   assert.equal((t.last('sent') as {text: string}).text, 'hello');
@@ -214,7 +217,7 @@ void test('Hermes: named with the model 9router answered with, kept for the next
   const st = t.last('status') as {state: string; model: string};
   assert.deepEqual(
     [st.state, st.model],
-    ['ready', 'Hermes · deepseek-v4.1-flash-free'],
+    ['ready', 'Hermes · A · deepseek-v4.1-flash-free'],
   );
   assert.equal(t.last('event')?.type, 'event', 'the answer hears it too');
   a?.fire({type: 'done'});
@@ -223,7 +226,7 @@ void test('Hermes: named with the model 9router answered with, kept for the next
   await next.host.onMessage({type: 'ready'});
   assert.equal(
     (next.last('status') as {model: string}).model,
-    'Hermes · deepseek-v4.1-flash-free',
+    'Hermes · A · deepseek-v4.1-flash-free',
   );
 });
 

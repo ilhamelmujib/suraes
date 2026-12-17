@@ -29,9 +29,12 @@ import type {WebSessionStore} from './session-store.ts';
  *  sends each one to. */
 export const AGENT = 'Hermes';
 
-/** What the status names: Hermes, and the model of the last answer once there is one. */
-export function agentLabel(routed: string | null | undefined): string {
-  return routed ? `${AGENT} · ${routed}` : AGENT;
+/** What the status names: Hermes, its router, and the model of the last answer once there is one. */
+export function agentLabel(
+  router: string,
+  routed: string | null | undefined,
+): string {
+  return [AGENT, router, routed].filter(Boolean).join(' · ');
 }
 
 /** What the page tells the view about itself. */
@@ -196,7 +199,7 @@ export class WebHost {
   private ready(model: RouterModel): void {
     this.setStatus({
       state: 'ready',
-      model: agentLabel(this.routed),
+      model: agentLabel(model.name, this.routed),
       images: model.images,
     });
   }

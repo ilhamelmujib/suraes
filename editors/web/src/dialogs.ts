@@ -2,6 +2,7 @@
 // The history of conversations is in the sidebar (sidebar.ts).
 
 import type {RouterModel} from './chat-agent.ts';
+import {AGENT} from './web-host.ts';
 import type {UsedModel} from './web-host.ts';
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -62,10 +63,21 @@ export function ago(iso: string, now = Date.now()): string {
   return `${Math.floor(s / 86400)} d ago`;
 }
 
-/** The router the server offers, and the model that answered last. */
+/** A choice of one, for what the page has one of now (the agent). */
+function only(label: string, value: string): HTMLElement {
+  const field = el('label', 'sx-field');
+  field.append(el('span', '', label));
+  const select = el('select');
+  select.append(el('option', '', value));
+  field.append(select);
+  return field;
+}
+
+/** The agent, the router the server offers, and the models that answered. */
 export function showSettings(s: SettingsState, a: SettingsActions): void {
   const {d, body} = dialog('Model');
   const models = el('section');
+  models.append(only('Agent', AGENT));
   if (s.models.length > 0) {
     const label = el('label', 'sx-field');
     label.append(el('span', '', 'Router'));
