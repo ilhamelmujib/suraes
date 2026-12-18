@@ -72,6 +72,17 @@ version is `0.x`, a minor release may break code: every such change is listed un
   (`suraes add postgres@0.1.0`), and writes the full git line to `suraes.toml`.
   `SURAES_PACKAGES_REPO` points it at another repository (a mirror, or a local copy).
 
+### Changed
+
+- **`std.crypto`: SHA-256, HMAC and PBKDF2 run on the processor's SHA instructions.** On
+  arm64 (all Apple chips; Linux when the kernel reports SHA2) and on x86-64 with SHA-NI
+  (Linux and macOS; found at run time, other CPUs and Windows keep the portable code), the
+  blocks are machine code. `sha256` of 50 MB takes 30 ms instead of 392 ms (1.7 GB/s), and
+  `pbkdf2` with 15,000 rounds 1.4 ms instead of 22 ms (M-series Mac). The x86-64 kernels were
+  checked under QEMU with SHA-NI and without it (same output as the arm64 build). The
+  mongodb package's SCRAM login, which was mostly this PBKDF2, now takes about 3.6 ms instead
+  of 19 ms to connect.
+
 ### Breaking
 
 - Class declarations that make a reference cycle are an error (E0408, above). Make the
