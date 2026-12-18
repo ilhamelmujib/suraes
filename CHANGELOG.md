@@ -11,6 +11,18 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **A shared package cache and checksums in `suraes.lock`.** Git packages now live in one
+  cache per machine, `~/.suraes/cache` (`$SURAES_CACHE` replaces it; delete the folder to
+  clear it): a bare mirror of each repository and the files of each commit used, read in
+  place by every project. A second project that uses the same package version fetches
+  nothing, and a locked package builds with no network. `suraes.lock` also records
+  `sum = "sha256:…"`, the hash of each package's files, and every build checks it, so a
+  file changed in the cache (or a tag moved upstream and then fetched again) stops the build
+  with a message instead of being used. Checking costs about 8 ms for a package of 40
+  files (`postgres`: 44 files, 9 ms; `mongodb`: 28 files, 7 ms), against 0.3 s for a
+  `suraes run` of a project that uses both. Old lock files get their sums at the next
+  build, and `build/deps/` of older projects is no longer used.
+
 - **`std.compress`**: `gzip`/`gunzip`, `zlibCompress`/`zlibDecompress`, raw `deflate`/`inflate`
   (levels 0 to 9) and `crc32`/`adler32`, written in suraes. Its output is read by `gunzip`
   and Python's `zlib`, and it reads theirs, including gzip files of several members; at
