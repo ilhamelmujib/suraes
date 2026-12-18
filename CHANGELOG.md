@@ -81,6 +81,13 @@ section).
 
 ### Added
 
+- **`std.tls` speaks TLS 1.2** to servers without 1.3: ECDHE (X25519, P-256, P-384)
+  with AES-128-GCM, AES-256-GCM or ChaCha20-Poly1305, server keys RSA (PKCS #1 v1.5 or
+  PSS signatures) or ECDSA, the extended master secret when the server has it, and the
+  TLS 1.3 downgrade check. No CBC, RC4, RSA key exchange, or SHA-1 signatures. Checked
+  against OpenSSL in every suite, group and signature, with and without the extended
+  master secret, and against public servers. The postgres and redis packages reach TLS
+  1.2 servers through it.
 - **`std.tls`: a TLS 1.3 client written in suraes**, with no C library:
   `tls.connect(addr, Config(serverName=…))`, or `tls.client(conn, cfg)` on a connection
   already open. It has X25519, P-256 and P-384 key exchange (with HelloRetryRequest), the
@@ -531,12 +538,12 @@ section).
 
 ### Changed
 
-- **`std.http` speaks HTTPS through `std.tls`, without libcurl.** `http.get`, `post`,
-  and `request` on an `https://` URL connect with the TLS 1.3 client written in suraes
-  (certificates checked against the system's roots, or `$SSL_CERT_FILE`), and parse the
-  response with the same code as `http://`. libcurl is now only a fallback for servers
-  that speak no TLS 1.3, used if it is installed; without it, such a request fails with
-  an error that says so.
+- **`std.http` speaks HTTPS through `std.tls`; libcurl is gone.** `http.get`, `post`,
+  and `request` on an `https://` URL connect with the TLS client written in suraes
+  (1.3, or 1.2; certificates checked against the system's roots, or `$SSL_CERT_FILE`),
+  and parse the response with the same code as `http://`. Nothing has to be installed
+  for HTTPS any more. Servers that offer only TLS 1.1 or older, or only CBC or RC4
+  suites, are refused (libcurl reached them before).
 - **`bytes.addAll(s.bytes())` copies the string's bytes straight into the list**, with no
   list in between (a protocol encoder writes many words this way).
 - **A big list (64 KB to 8 MB) freed on a thread is kept for the next one of the same

@@ -1,8 +1,12 @@
-// A TLS 1.3 client (RFC 8446) over a std.net connection, in suraes: no C library.
+// A TLS client over a std.net connection, in suraes: no C library. TLS 1.3 (RFC 8446),
+// and TLS 1.2 (RFC 5246) for servers without it.
 //
-// Key exchange X25519, P-256 or P-384 (the server picks); records ChaCha20-Poly1305;
-// the server proves itself with an RSA (PSS) or ECDSA signature, and its certificate
-// chain is checked against trusted roots and the server's name.
+// Key exchange X25519, P-256 or P-384 (the server picks); records AES-GCM or
+// ChaCha20-Poly1305; the server proves itself with an RSA (PKCS #1 in TLS 1.2, PSS) or
+// ECDSA signature, and its certificate chain is checked against trusted roots and the
+// server's name. TLS 1.2 is only ECDHE with AEAD suites (RFC 8422, 5288, 7905), with
+// the extended master secret (RFC 7627) when the server has it, and the TLS 1.3
+// downgrade check.
 
 import std.net
 import std.crypto
@@ -130,6 +134,108 @@ fun openWith(k: Keys, aad: [UInt8], ct: [UInt8]) -> [UInt8]? = when k.gcm {
     nil -> open(k.key, nonceOf(k), aad, ct)
 }
 
+// TLS 1.2: ECDHE, signed with ECDSA or RSA, and an AEAD
+const ECDHE_ECDSA_AES_128_GCM = 0xc02b
+const ECDHE_RSA_AES_128_GCM = 0xc02f
+const ECDHE_ECDSA_AES_256_GCM = 0xc02c
+const ECDHE_RSA_AES_256_GCM = 0xc030
+const ECDHE_ECDSA_CHACHA20 = 0xcca9
+const ECDHE_RSA_CHACHA20 = 0xcca8
+
+/// The TLS 1.2 suites offered, best first (as `suitesOffered`).
+fun suites12() -> [Int] {
+    let gcm = [ECDHE_ECDSA_AES_128_GCM, ECDHE_RSA_AES_128_GCM, ECDHE_ECDSA_AES_256_GCM, ECDHE_RSA_AES_256_GCM]
+    let cha = [ECDHE_ECDSA_CHACHA20, ECDHE_RSA_CHACHA20]
+    var out: [Int] = []
+    out.addAll(if aes.hardware() { gcm } else { cha })
+    out.addAll(if aes.hardware() { cha } else { gcm })
+    out
+}
+
+/// A TLS 1.2 suite's PRF hash.
+fun suite12Hash(suite: Int) -> Digest = if suite == ECDHE_ECDSA_AES_256_GCM || suite == ECDHE_RSA_AES_256_GCM { Digest.sha384 } else { Digest.sha256 }
+
+fun suite12Chacha(suite: Int) -> Bool = suite == ECDHE_ECDSA_CHACHA20 || suite == ECDHE_RSA_CHACHA20
+
+fun suite12Ecdsa(suite: Int) -> Bool = suite == ECDHE_ECDSA_AES_128_GCM || suite == ECDHE_ECDSA_AES_256_GCM || suite == ECDHE_ECDSA_CHACHA20
+
+/// The TLS 1.2 PRF (RFC 5246, 5): P_hash of `secret` over `label` and `seed`.
+fun prf(h: Digest, secret: [UInt8], label: String, seed: [UInt8], len: Int) -> [UInt8] {
+    var ls = label.bytes()
+    ls.addAll(seed)
+    var a = ls
+    var out: [UInt8] = []
+    while out.count < len {
+        a = hmac(h, secret, a)
+        var x = a
+        x.addAll(ls)
+        out.addAll(hmac(h, secret, x))
+    }
+    out[:len]
+}
+
+/// TLS 1.2 record keys: AES-GCM keeps a 4-byte implicit IV (the record carries the
+/// other 8 bytes of the nonce), ChaCha20 a 12-byte one (as in TLS 1.3).
+fun keys12(suite: Int, key: [UInt8], iv: [UInt8]) -> Keys {
+    if suite12Chacha(suite) {
+        return Keys(key=key, iv=iv, seq=0)
+    }
+    Keys(key=key, iv=iv, seq=0, gcm=some(aes.aesGcm(key)))
+}
+
+fun seqBytes(seq: Int) -> [UInt8] {
+    var out: [UInt8] = []
+    for i in 0..<8 {
+        out.append(UInt8((seq >> (8 * (7 - i))) & 255))
+    }
+    out
+}
+
+/// TLS 1.2's additional data: sequence number, type, version, plaintext length.
+fun aad12(seq: Int, typ: Int, len: Int) -> [UInt8] {
+    var a = seqBytes(seq)
+    a.append(UInt8(typ))
+    a.addAll([3, 3])
+    be16put(&a, len)
+    a
+}
+
+/// A TLS 1.2 record's protected content (explicit nonce, ciphertext and tag).
+fun seal12(k: Keys, typ: Int, pt: [UInt8]) -> [UInt8] {
+    let aad = aad12(k.seq, typ, pt.count)
+    when k.gcm {
+        some(g) -> {
+            let explicit = seqBytes(k.seq)
+            var nonce = k.iv
+            nonce.addAll(explicit)
+            var out = explicit
+            out.addAll(aes.seal(g, nonce, aad, pt))
+            out
+        }
+        nil -> seal(k.key, nonceOf(k), aad, pt)
+    }
+}
+
+/// A TLS 1.2 record's plaintext, or nil when it does not decrypt.
+fun open12(k: Keys, typ: Int, body: [UInt8]) -> [UInt8]? {
+    when k.gcm {
+        some(g) -> {
+            if body.count < 24 {
+                return nil
+            }
+            var nonce = k.iv
+            nonce.addAll(body[:8])
+            aes.open(g, nonce, aad12(k.seq, typ, body.count - 24), body[8:])
+        }
+        nil -> {
+            if body.count < 16 {
+                return nil
+            }
+            open(k.key, nonceOf(k), aad12(k.seq, typ, body.count - 16), body)
+        }
+    }
+}
+
 /// The cipher suites offered, best first: AES-GCM when the processor has AES
 /// instructions, otherwise ChaCha20 (fast and constant-time in software).
 fun suitesOffered() -> [Int] = if aes.hardware() {
@@ -180,6 +286,11 @@ public class TlsConn: Drop {
     eof: Bool = false
     /// the handshake is over
     established: Bool = false
+    /// TLS 1.2: the version, whether the server's ChangeCipherSpec may come now, and
+    /// whether its records are protected (after it)
+    v12: Bool = false
+    ccsOk: Bool = false
+    rOn: Bool = false
 
     /// Takes one whole record from the bytes received, if there is one: (type,
     /// plaintext). Protected records are decrypted with the current keys.
@@ -191,7 +302,7 @@ public class TlsConn: Drop {
             }
             let p = self.rawPos
             let len = be16(self.raw, p + 3)
-            if len > 16640 {
+            if len > (if self.v12 { 18432 } else { 16640 }) {
                 return err(fail("record too long"))
             }
             if avail < 5 + len {
@@ -200,8 +311,28 @@ public class TlsConn: Drop {
             let typ = Int(self.raw[p])
             self.rawPos = p + 5 + len
             if typ == 20 {
-                // change_cipher_spec, for middleboxes: ignored
+                // TLS 1.2: the server's records are protected from here; TLS 1.3:
+                // for middleboxes, ignored
+                if self.v12 {
+                    if !self.ccsOk {
+                        return err(fail("an unexpected ChangeCipherSpec"))
+                    }
+                    self.ccsOk = false
+                    self.rOn = true
+                }
                 continue
+            }
+            if self.v12 {
+                let body = self.raw[p + 5:p + 5 + len]
+                if !self.rOn {
+                    return ok(some((typ, body)))
+                }
+                let pt = when open12(self.rk, typ, body) {
+                    some(x) -> x
+                    nil -> return err(fail("a record failed to decrypt (bad_record_mac)"))
+                }
+                self.rk.seq += 1
+                return ok(some((typ, pt)))
             }
             if typ != 23 {
                 // unprotected (before the keys): only alerts and the ServerHello
@@ -256,6 +387,22 @@ public class TlsConn: Drop {
     /// Encrypts `data` as records of type `typ` onto the end of `out`.
     fun sealRecords(typ: Int, data: [UInt8], from: Int, to: Int, inout out: [UInt8]) {
         var i = from
+        if self.v12 {
+            loop {
+                let n = (to - i).min(16384)
+                let body = seal12(self.wk, typ, data[i:i + n])
+                self.wk.seq += 1
+                var header: [UInt8] = [UInt8(typ), 3, 3]
+                be16put(&header, body.count)
+                out.addAll(header)
+                out.addAll(body)
+                i += n
+                if i >= to {
+                    break
+                }
+            }
+            return
+        }
         loop {
             let n = (to - i).min(16384)
             var inner = data[i:i + n]
@@ -298,11 +445,19 @@ public class TlsConn: Drop {
             return ok(())
         }
         let code = if body.count >= 2 { Int(body[1]) } else { -1 }
+        if self.v12 && body.count >= 2 && body[0] == 1 {
+            // TLS 1.2 warnings (no_renegotiation, …) are not errors
+            return ok(())
+        }
         err(fail("the server sent alert {code}"))
     }
 
     /// Handshake messages after the handshake: NewSessionTicket (ignored), KeyUpdate.
     fun postHandshake(data: [UInt8]) -> Result[(), Error] {
+        if self.v12 {
+            // TLS 1.2: a HelloRequest (renegotiation) is ignored, as RFC 5246 allows
+            return ok(())
+        }
         self.hsBuf.addAll(data)
         while self.hsBuf.count >= 4 {
             let len = be24(self.hsBuf, 1)
@@ -553,9 +708,12 @@ fun clientHello(cfg: Config, random: [UInt8], session: [UInt8], shares: [Share],
     var body: [UInt8] = [3, 3]
     body.addAll(random)
     body.addAll(vec(1, session))
-    // TLS_CHACHA20_POLY1305_SHA256
+    // TLS 1.3's suites, then TLS 1.2's
     var suites: [UInt8] = []
     for x in suitesOffered() {
+        be16put(&suites, x)
+    }
+    for x in suites12() {
         be16put(&suites, x)
     }
     body.addAll(vec(2, suites))
@@ -569,7 +727,12 @@ fun clientHello(cfg: Config, random: [UInt8], session: [UInt8], shares: [Share],
     exts.addAll(ext(10, vec(2, [0x00, 0x1d, 0x00, 0x17, 0x00, 0x18])))
     // ECDSA P-256/P-384, RSA-PSS, and PKCS #1 (for certificate signatures)
     exts.addAll(ext(13, vec(2, [0x04, 0x03, 0x05, 0x03, 0x08, 0x04, 0x08, 0x05, 0x08, 0x06, 0x04, 0x01, 0x05, 0x01, 0x06, 0x01])))
-    exts.addAll(ext(43, vec(1, [3, 4])))
+    // TLS 1.3, then 1.2; for 1.2: uncompressed points, the extended master secret,
+    // and secure renegotiation (none here: an empty one)
+    exts.addAll(ext(43, vec(1, [3, 4, 3, 3])))
+    exts.addAll(ext(11, vec(1, [0])))
+    exts.addAll(ext(23, []))
+    exts.addAll(ext(0xff01, [0]))
     var ks: [UInt8] = []
     for s in shares {
         be16put(&ks, s.group)
@@ -597,7 +760,13 @@ struct ServerHello {
     group: Int
     key: [UInt8]
     cookie: [UInt8]
+    /// supported_versions (0: none, TLS 1.2 or older) and the version field
     version: Int
+    legacy: Int
+    random: [UInt8]
+    /// TLS 1.2: extended master secret, and the application protocol (ALPN)
+    ems: Bool
+    alpn: String
 }
 
 fun parseServerHello(b: [UInt8]) -> ServerHello? {
@@ -609,19 +778,32 @@ fun parseServerHello(b: [UInt8]) -> ServerHello? {
     var p = 34
     let sl = Int(b[p])
     p += 1 + sl
+    if p + 3 > b.count {
+        return nil
+    }
     let suite = be16(b, p)
     p += 3
-    let end = p + 2 + be16(b, p)
+    // no extensions at all: allowed in TLS 1.2
+    let end = if p + 2 <= b.count { (p + 2 + be16(b, p)).min(b.count) } else { p }
     p += 2
     var group = 0
     var key: [UInt8] = []
     var cookie: [UInt8] = []
     var version = 0
+    var ems = false
+    var alpn = ""
     while p + 4 <= end {
         let typ = be16(b, p)
         let len = be16(b, p + 2)
+        if p + 4 + len > end {
+            return nil
+        }
         let d = b[p + 4:p + 4 + len]
-        if typ == 43 && len == 2 {
+        if typ == 23 {
+            ems = true
+        } else if typ == 16 && len >= 3 && 3 + Int(d[2]) <= len {
+            alpn = net.text(d[3:3 + Int(d[2])]) ?? ""
+        } else if typ == 43 && len == 2 {
             version = be16(d, 0)
         } else if typ == 51 {
             group = be16(d, 0)
@@ -633,7 +815,7 @@ fun parseServerHello(b: [UInt8]) -> ServerHello? {
         }
         p += 4 + len
     }
-    some(ServerHello(retry=retry, suite=suite, group=group, key=key, cookie=cookie, version=version))
+    some(ServerHello(retry=retry, suite=suite, group=group, key=key, cookie=cookie, version=version, legacy=be16(b, 0), random=b[2:34], ems=ems, alpn=alpn))
 }
 
 /// Takes the next whole handshake message from `buf` (type, the message with its
@@ -651,7 +833,8 @@ fun nextMsg(t: TlsConn, inout buf: [UInt8]) -> Result[(Int, [UInt8]), Error] {
         let (typ, data) = t.readRecord()?
         if typ == 21 {
             let code = if data.count >= 2 { Int(data[1]) } else { -1 }
-            return err(fail("the server refused the handshake (alert {code})"))
+            let why = if code == 40 { ": no cipher suite, key exchange or signature in common" } else if code == 70 { ": it speaks only TLS 1.1 or older" } else { "" }
+            return err(fail("the server refused the handshake (alert {code}){why}"))
         }
         if typ != 22 {
             return err(fail("unexpected record type {typ} in the handshake"))
@@ -685,7 +868,208 @@ fun checkVerify(leaf: Cert, scheme: Int, sig: [UInt8], th: [UInt8]) -> Bool {
     false
 }
 
-/// Runs the TLS 1.3 handshake on `conn` (already connected; for PostgreSQL, after
+/// Checks the server's certificates: a trusted chain, for the name `cfg` gives.
+fun checkServer(cfg: Config, certs: [Cert]) -> Result[(), Error] {
+    if certs.isEmpty {
+        return err(fail("the server sent no certificate"))
+    }
+    if cfg.verifyChain {
+        let roots = if cfg.roots.isEmpty { systemRoots() } else { cfg.roots }
+        let why = verifyChain(certs, roots, nowSeconds())
+        if why != "" {
+            return err(fail(why))
+        }
+    }
+    if cfg.verifyName && !cfg.serverName.isEmpty && !matchesHost(certs[0], cfg.serverName) {
+        return err(fail("the certificate is not for {cfg.serverName}"))
+    }
+    ok(())
+}
+
+/// Checks a TLS 1.2 ServerKeyExchange signature: `scheme` and `sig` over `content`,
+/// by the key of `leaf`, which must be of the kind the suite says.
+fun checkVerify12(leaf: Cert, suite: Int, scheme: Int, sig: [UInt8], content: [UInt8]) -> Bool {
+    let hb = scheme >> 8
+    if scheme == 0x0403 || scheme == 0x0503 || scheme == 0x0603 {
+        // ECDSA: in TLS 1.2 the hash is not tied to the curve
+        if !suite12Ecdsa(suite) {
+            return false
+        }
+        let c = if leaf.keyType == "p256" { p256() } else if leaf.keyType == "p384" { p384() } else { return false }
+        let h = if hb == 4 { Digest.sha256 } else if hb == 5 { Digest.sha384 } else { Digest.sha512 }
+        return when ecdsaParts(sig) {
+            some((r, s)) -> verify(c, ecPoint(leaf), hashOf(h, content), r, s)
+            nil -> false
+        }
+    }
+    if suite12Ecdsa(suite) || leaf.keyType != "rsa" {
+        return false
+    }
+    if scheme == 0x0401 || scheme == 0x0501 || scheme == 0x0601 {
+        let h = if hb == 4 { Digest.sha256 } else if hb == 5 { Digest.sha384 } else { Digest.sha512 }
+        return verifyPkcs1(rsaKey(leaf), h, hashOf(h, content), sig)
+    }
+    if scheme == 0x0804 || scheme == 0x0805 || scheme == 0x0806 {
+        let h = if scheme == 0x0804 { Digest.sha256 } else if scheme == 0x0805 { Digest.sha384 } else { Digest.sha512 }
+        return verifyPss(rsaKey(leaf), h, hashOf(h, content), sig)
+    }
+    false
+}
+
+/// A plaintext record of type `typ` holding `data` (at most 16 KB).
+fun record(typ: Int, data: [UInt8]) -> [UInt8] {
+    var out: [UInt8] = [UInt8(typ), 3, 3]
+    be16put(&out, data.count)
+    out.addAll(data)
+    out
+}
+
+/// The TLS 1.2 handshake, after the ServerHello `first` (parsed: `sh`) answered the
+/// ClientHello `ch`: the server's Certificate, ServerKeyExchange, [CertificateRequest],
+/// ServerHelloDone; our [empty Certificate], ClientKeyExchange, ChangeCipherSpec,
+/// Finished; the server's ChangeCipherSpec and Finished.
+fun client12(t: TlsConn, cfg: Config, random: [UInt8], ch: [UInt8], first: [UInt8], sh: ServerHello, shares: [Share], inout buf: [UInt8]) -> Result[TlsConn, Error] {
+    let suite = sh.suite
+    if !suites12().contains(suite) {
+        return err(fail("the server chose cipher suite {suite}, which was not offered"))
+    }
+    // a server that has TLS 1.3 says so here when something made it answer with 1.2
+    if crypto.hex(sh.random[24:32]) == "444f574e47524401" {
+        return err(fail("the server has TLS 1.3 but answered with TLS 1.2: the connection may be under attack"))
+    }
+    let h = suite12Hash(suite)
+    t.v12 = true
+    t.suite = suite
+    t.hash = h
+    t.alpn = sh.alpn
+    var transcript = ch
+    transcript.addAll(first)
+    var certs: [Cert] = []
+    var askedForCert = false
+    var group = 0
+    var peer: [UInt8] = []
+    loop {
+        let (typ, m) = nextMsg(t, &buf)?
+        let body = m[4:]
+        transcript.addAll(m)
+        if typ == 11 && certs.isEmpty && peer.isEmpty {
+            if body.count < 3 {
+                return err(fail("a malformed Certificate"))
+            }
+            let end = (3 + be24(body, 0)).min(body.count)
+            var p = 3
+            while p + 3 <= end {
+                let len = be24(body, p)
+                if p + 3 + len > end {
+                    return err(fail("a malformed Certificate"))
+                }
+                let der = body[p + 3:p + 3 + len]
+                t.peerCerts.append(der)
+                when parseCert(der) {
+                    some(c) -> certs.append(c)
+                    nil -> return err(fail("a certificate that cannot be read"))
+                }
+                p += 3 + len
+            }
+            if certs.isEmpty {
+                return err(fail("the server sent no certificate"))
+            }
+        } else if typ == 12 && peer.isEmpty {
+            // ECDHE parameters (named curve, point), then their signature
+            if certs.isEmpty {
+                return err(fail("the server sent no certificate"))
+            }
+            if body.count < 4 || body[0] != 3 {
+                return err(fail("the server's key exchange is not ECDHE"))
+            }
+            group = be16(body, 1)
+            let q = 4 + Int(body[3])
+            if q + 4 > body.count || q + 4 + be16(body, q + 2) > body.count {
+                return err(fail("a malformed ServerKeyExchange"))
+            }
+            peer = body[4:q]
+            let scheme = be16(body, q)
+            let sig = body[q + 4:q + 4 + be16(body, q + 2)]
+            var signed = random
+            signed.addAll(sh.random)
+            signed.addAll(body[:q])
+            if !checkVerify12(certs[0], suite, scheme, sig, signed) {
+                return err(fail("the server's signature does not match its certificate"))
+            }
+        } else if typ == 13 {
+            askedForCert = true
+        } else if typ == 14 {
+            break
+        } else {
+            return err(fail("unexpected handshake message {typ}"))
+        }
+    }
+    if peer.isEmpty {
+        return err(fail("the server sent no key exchange"))
+    }
+    if !buf.isEmpty {
+        return err(fail("handshake data after ServerHelloDone"))
+    }
+    checkServer(cfg, certs)?
+    if group != X25519 && group != SECP256R1 && group != SECP384R1 {
+        return err(fail("the server wants key exchange group {group}"))
+    }
+    var share = newShare(X25519)
+    var found = false
+    for x in shares {
+        if x.group == group {
+            share = x
+            found = true
+        }
+    }
+    if !found {
+        share = newShare(group)
+    }
+    t.group = group
+    let pms = when sharedSecret(share, peer) {
+        some(x) -> x
+        nil -> return err(fail("the server's key share is not valid"))
+    }
+    // our flight: [an empty Certificate], ClientKeyExchange
+    var flight: [UInt8] = []
+    if askedForCert {
+        let cm = hsMsg(11, [0, 0, 0])
+        transcript.addAll(cm)
+        flight.addAll(cm)
+    }
+    let cke = hsMsg(16, vec(1, share.key))
+    transcript.addAll(cke)
+    flight.addAll(cke)
+    var randoms = random
+    randoms.addAll(sh.random)
+    let master = if sh.ems { prf(h, pms, "extended master secret", hashOf(h, transcript), 48) } else { prf(h, pms, "master secret", randoms, 48) }
+    var seed = sh.random
+    seed.addAll(random)
+    let kl = if suite12Chacha(suite) || suite == ECDHE_ECDSA_AES_256_GCM || suite == ECDHE_RSA_AES_256_GCM { 32 } else { 16 }
+    let il = if suite12Chacha(suite) { 12 } else { 4 }
+    let kb = prf(h, master, "key expansion", seed, 2 * kl + 2 * il)
+    t.wk = keys12(suite, kb[:kl], kb[2 * kl:2 * kl + il])
+    t.rk = keys12(suite, kb[kl:2 * kl], kb[2 * kl + il:2 * kl + 2 * il])
+    var out = record(22, flight)
+    out.addAll([20, 3, 3, 0, 1, 1])
+    t.conn.write(out)?
+    let cf = hsMsg(20, prf(h, master, "client finished", hashOf(h, transcript), 12))
+    transcript.addAll(cf)
+    t.writeRecords(22, cf)?
+    // the server's ChangeCipherSpec, then its Finished (protected)
+    t.ccsOk = true
+    let (typ, m) = nextMsg(t, &buf)?
+    if typ != 20 || !t.rOn {
+        return err(fail("expected the server's Finished, got message {typ}"))
+    }
+    if !crypto.equal(m[4:], prf(h, master, "server finished", hashOf(h, transcript), 12)) {
+        return err(fail("the server's Finished does not match"))
+    }
+    t.established = true
+    ok(t)
+}
+
+/// Runs the TLS handshake (1.3, or 1.2 when the server has no 1.3) on `conn` (already connected; for PostgreSQL, after
 /// its SSLRequest) and returns the protected connection.
 public fun client(conn: net.Conn, cfg: Config) -> Result[TlsConn, Error] {
     var h = Digest.sha256
@@ -707,6 +1091,12 @@ public fun client(conn: net.Conn, cfg: Config) -> Result[TlsConn, Error] {
     var sh = when parseServerHello(first[4:]) {
         some(x) -> x
         nil -> return err(fail("a malformed ServerHello"))
+    }
+    if !sh.retry && sh.version == 0 {
+        if sh.legacy != 0x0303 {
+            return err(fail("the server speaks only TLS 1.1 or older"))
+        }
+        return client12(t, cfg, random, ch, first, sh, shares, &buf)
     }
     if !suitesOffered().contains(sh.suite) {
         return err(fail("the server chose cipher suite {sh.suite}, which was not offered"))
@@ -837,20 +1227,7 @@ public fun client(conn: net.Conn, cfg: Config) -> Result[TlsConn, Error] {
             return err(fail("unexpected handshake message {typ}"))
         }
     }
-    if certs.isEmpty {
-        return err(fail("the server sent no certificate"))
-    }
-    // the certificate: a trusted chain, for this name
-    if cfg.verifyChain {
-        let roots = if cfg.roots.isEmpty { systemRoots() } else { cfg.roots }
-        let why = verifyChain(certs, roots, nowSeconds())
-        if why != "" {
-            return err(fail(why))
-        }
-    }
-    if cfg.verifyName && !cfg.serverName.isEmpty && !matchesHost(certs[0], cfg.serverName) {
-        return err(fail("the certificate is not for {cfg.serverName}"))
-    }
+    checkServer(cfg, certs)?
     // application secrets (from the transcript through the server's Finished)
     let master = hkdfExtract(h, deriveSecret(h, hsSecret, "derived", []), zeros)
     let cAp = deriveSecret(h, master, "c ap traffic", transcript)

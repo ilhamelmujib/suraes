@@ -24,7 +24,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.args` | Command-line parsing with `@derive(Args)` (see [06 §6.2](06-modules-tooling.md#62-entry-point)) |
 | `std.http` | `get post` client and a simple server |
 | `std.net` | TCP and unix sockets: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read readInto write writeText trySend tryReadInto wait setTimeout shutdown close`), `text(bytes)`, `textOr(bytes, from, to, &bad)` (see [below](#stdnet)) |
-| `std.tls` | `connect(addr, Config(serverName=…))`, `client(conn, cfg)` → `TlsConn` (the methods of `net.Conn`): a TLS 1.3 client written in suraes (see [below](#stdtls)) |
+| `std.tls` | `connect(addr, Config(serverName=…))`, `client(conn, cfg)` → `TlsConn` (the methods of `net.Conn`): a TLS 1.3 and 1.2 client written in suraes (see [below](#stdtls)) |
 | `std.x509` | `parsePem parseCert verifyChain matchesHost systemRoots`: certificates (see [below](#stdtls)) |
 | `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
 | `std.date` | `local(t)`, `utc(t)`, `at(t, offset)` → `DateTime` (`year month dayOfMonth hour minute second weekday offset`, `day() clock() iso() toString()`); `startOfDay("yyyy-mm-dd")`, `addDays`, `parseDay`, `offsetAt(t)`, `daysFromCivil`, `civilFromDays`: calendar dates and the local time zone for `time.now()` timestamps |
@@ -234,10 +234,11 @@ while conn.readInto(&page)? > 0 {}
 conn.close()
 ```
 
-- A TLS 1.3 client (RFC 8446) written in suraes, with no C library: key exchange X25519, P-256 or P-384 (with HelloRetryRequest); `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (AES first when the processor has AES instructions); server certificates signed with ECDSA (P-256, P-384) or RSA (PKCS #1 v1.5 for the chain, PSS for the handshake). TLS 1.2 servers are refused.
+- A TLS 1.3 client (RFC 8446) written in suraes, with no C library: key exchange X25519, P-256 or P-384 (with HelloRetryRequest); `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (AES first when the processor has AES instructions); server certificates signed with ECDSA (P-256, P-384) or RSA (PKCS #1 v1.5 for the chain, PSS for the handshake).
+- TLS 1.2 (RFC 5246) for servers without 1.3: ECDHE (the same groups) with an AEAD only, `ECDHE_ECDSA` and `ECDHE_RSA` with AES-128-GCM, AES-256-GCM or ChaCha20-Poly1305 (RFC 5288, 7905); signatures RSA PKCS #1 v1.5 or PSS, or ECDSA, with SHA-256/384/512; the extended master secret (RFC 7627) when the server has it. A server that has TLS 1.3 but answers with 1.2 is refused (the downgrade check of RFC 8446). CBC and RC4 suites, RSA key exchange, SHA-1 signatures and TLS 1.1 or older are not offered: such servers refuse the handshake. `conn.suite` is the TLS 1.2 suite number (`0xc02f` …) when 1.2 was agreed.
 - `Config`: `serverName` (sent as SNI unless it is an IP address, and the name the certificate must be for), `verifyChain=true`, `verifyName=true`, `roots` (empty: the system's, from `SSL_CERT_FILE` or the usual bundle files), `alpn` (protocols offered; `conn.alpn` is the one chosen).
 - `connect(addr, cfg)` opens the TCP connection too; `client(conn, cfg)` runs the handshake on a `net.Conn` already open (after a protocol's own "start TLS" step, like PostgreSQL's). The `TlsConn` has `net.Conn`'s methods: `read readInto write trySend tryReadInto wait setTimeout shutdown close` (`close` sends close_notify first). `suite`, `group` and `peerCerts` (DER) tell what was agreed; `serverEndPoint()` is the `tls-server-end-point` channel binding (RFC 5929) for SCRAM.
-- Session tickets are ignored (no resumption, no 0-RTT); a client certificate is never sent (a server that asks gets an empty one).
+- Session tickets are ignored (no resumption, no 0-RTT), and TLS 1.2 renegotiation is refused; a client certificate is never sent (a server that asks gets an empty one).
 - `std.x509`: `parsePem(text) -> [Cert]`, `parseCert(der) -> Cert?` (`subject issuer notBefore notAfter dnsNames ips commonName isCa keyType sigAlg`), `verifyChain(chain, roots, now) -> String` (empty: trusted; otherwise why not), `matchesHost(cert, host)` (one `*` in the leftmost label; IP addresses), `systemRoots()`.
 
 ## `std.record`
