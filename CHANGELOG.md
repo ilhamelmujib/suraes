@@ -531,6 +531,12 @@ section).
 
 ### Changed
 
+- **`std.http` speaks HTTPS through `std.tls`, without libcurl.** `http.get`, `post`,
+  and `request` on an `https://` URL connect with the TLS 1.3 client written in suraes
+  (certificates checked against the system's roots, or `$SSL_CERT_FILE`), and parse the
+  response with the same code as `http://`. libcurl is now only a fallback for servers
+  that speak no TLS 1.3, used if it is installed; without it, such a request fails with
+  an error that says so.
 - **`bytes.addAll(s.bytes())` copies the string's bytes straight into the list**, with no
   list in between (a protocol encoder writes many words this way).
 - **A big list (64 KB to 8 MB) freed on a thread is kept for the next one of the same
@@ -784,6 +790,10 @@ section).
 
 ### Fixed
 
+- **`std.http` redirects**: a relative `Location` from an `https://` server was followed
+  over `http://`; it keeps the scheme now (also for `//host/path`). An IPv6 address is
+  written in brackets in the `Host` header and in redirects, and interim `1xx`
+  responses (`100 Continue`, `103 Early Hints`) are skipped instead of being returned.
 - **A server whose chain ends in a self-signed CA that is not trusted** was refused with
   "the certificate chain is too long" (the CA counted as its own issuer, eight times);
   it is now "the certificate is not signed by a trusted authority".

@@ -1,0 +1,134 @@
+// The `https://` side of std.http, loaded with it: the runtime builds the request
+// and parses the response; this module carries the bytes over std.tls. Not meant to
+// be imported by programs.
+
+import std.net
+import std.tls
+
+/// Hands the outcome to the runtime, which copies `msg` and `bytes`.
+@extern("sr_http_tls_reply") unsafe fun tlsReply(out: Int, code: Int, msg: String, bytes: [UInt8])
+
+/// Reports a failure (code 1 or 2) with its message: the code.
+unsafe fun failed(out: Int, code: Int, msg: String) -> Int {
+    let empty: [UInt8] = []
+    tlsReply(out, code, msg, empty)
+    code
+}
+
+/// Where the head of an HTTP response ends (after its blank line), looking from
+/// `from`, or -1.
+fun headEnd(b: [UInt8], from: Int) -> Int {
+    var i = from.max(3)
+    while i < b.count {
+        if b[i] == 10 && b[i - 1] == 13 && b[i - 2] == 10 && b[i - 3] == 13 {
+            return i + 1
+        }
+        i += 1
+    }
+    -1
+}
+
+fun intOr(s: String, other: Int) -> Int = when s.trim().parseInt() {
+    ok(v) -> v
+    err(_) -> other
+}
+
+/// How many bytes the response whose head is `head` has in all, when that is known
+/// before the server closes: its head with no body, or with `Content-Length` bytes.
+/// -2: another head follows (1xx); -1: it ends when the server closes (the request
+/// says `Connection: close`).
+fun knownLength(head: String, end: Int, noBody: Bool) -> Int {
+    let lines = head.lowercased().split("\r\n")
+    let parts = lines[0].splitWhitespace()
+    let status = if parts.count >= 2 { intOr(parts[1], -1) } else { -1 }
+    if status >= 100 && status < 200 {
+        return -2
+    }
+    if noBody || status == 204 || status == 304 {
+        return end
+    }
+    var length = -1
+    for line in lines {
+        if line.startsWith("transfer-encoding:") {
+            return -1
+        }
+        if line.startsWith("content-length:") {
+            length = intOr(line[15:], -1)
+        }
+    }
+    if length < 0 { -1 } else { end + length }
+}
+
+/// Why the exchange failed: (code, message). Code 2: the server speaks no TLS 1.3, so
+/// the runtime may try another way.
+fun failure(e: Error) -> (Int, String) {
+    let m = e.message()
+    let older = m.contains("(alert 40)") || m.contains("(alert 70)") || m.contains("does not speak TLS 1.3")
+    (if older { 2 } else { 1 }, m)
+}
+
+/// Sends `req` to `host:port` over TLS and reads the response: the result goes to
+/// `out` through `sr_http_tls_reply` (code 0: the response's bytes; 1: an error; 2:
+/// the server speaks no TLS 1.3). Called by the runtime through its address.
+unsafe fun httpsExchange(host: String, port: Int, req: [UInt8], timeoutMs: Int, out: Int) -> Int {
+    let secs = Double(timeoutMs) / 1000.0
+    let addr = if host.contains(":") { "[{host}]:{port}" } else { "{host}:{port}" }
+    let conn = when net.connect(addr, timeout=secs) {
+        ok(c) -> c
+        err(e) -> {
+            return failed(out, 1, e.message())
+        }
+    }
+    conn.setTimeout(secs)
+    let t = when tls.client(conn, tls.Config(serverName=host)) {
+        ok(c) -> c
+        err(e) -> {
+            let (code, m) = failure(e)
+            return failed(out, code, m)
+        }
+    }
+    if let err(e) = t.write(req) {
+        t.close()
+        return failed(out, 1, e.message())
+    }
+    let noBody = req.count >= 5 && req[0] == 72 && req[1] == 69 && req[2] == 65 && req[3] == 68 && req[4] == 32
+    var buf: [UInt8] = []
+    // where the current head starts, how far it was searched, and the response's
+    // whole length once known
+    var start = 0
+    var seen = 0
+    var total = -1
+    loop {
+        let n = when t.readInto(&buf) {
+            ok(k) -> k
+            err(e) -> {
+                t.close()
+                return failed(out, 1, e.message())
+            }
+        }
+        if n == 0 {
+            break
+        }
+        while total == -1 {
+            let end = headEnd(buf, seen)
+            if end < 0 {
+                seen = (buf.count - 3).max(start)
+                break
+            }
+            let head = net.text(buf, from=start, to=end) ?? ""
+            let k = knownLength(head, end, noBody)
+            if k == -2 {
+                start = end
+                seen = end
+            } else {
+                total = if k < 0 { -3 } else { k }
+            }
+        }
+        if total >= 0 && buf.count >= total {
+            break
+        }
+    }
+    t.close()
+    tlsReply(out, 0, "", buf)
+    0
+}
