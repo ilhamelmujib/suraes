@@ -73,6 +73,17 @@ version is `0.x`, a minor release may break code: every such change is listed un
   longer be called inside `spawn` or `par for` (E0601): two tasks could change the object
   at the same time. Put the shared state in a `Mutex` or an `Atomic`.
 
+### Fixed
+
+- **A type named `List`, `Map` or `Set` is refused** (E0202). `List()`, `Map()` and `Set()`
+  always made the built-in collection, so such a class or struct was never made: its fields
+  read as garbage, and the program crashed when it ended (`recursion too deep`). Other
+  built-in names (`Task`, `Channel`, `Range`, …) may still be reused.
+- **WebAssembly: maps with struct or tuple keys, and values a `scope` keeps for its tasks**,
+  no longer stop the program with `null function or function signature mismatch` when they
+  are freed: the helpers the runtime calls through a pointer now have the type it calls them
+  with, which WebAssembly checks on every such call.
+
 ## [0.3.0] - 2026-12-18
 
 ### Security
