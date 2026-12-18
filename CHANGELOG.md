@@ -87,6 +87,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **`m.x(…)` calls the module's `x` when a local variable is also named `x`.** With
+  `let text = bytes`, `net.text(text)` failed with "a value of type `[UInt8]` cannot be
+  called", for library modules and the program's own modules alike.
+
 - **A type named `List`, `Map` or `Set` is refused** (E0202). `List()`, `Map()` and `Set()`
   always made the built-in collection, so such a class or struct was never made: its fields
   read as garbage, and the program crashed when it ended (`recursion too deep`). Other
