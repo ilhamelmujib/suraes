@@ -27,19 +27,23 @@ public class File: Drop {
     public let path: String
     fd: Int
     closed: Bool = false
+    /// Whether it was opened with `readOnly`.
+    public let readOnly: Bool = false
 
     /// Opens the file at `path` for reading and writing, creating it (empty) when it
-    /// does not exist and `create` is true.
-    public static fun open(path: String, create: Bool = true) -> Result[File, Error] {
+    /// does not exist and `create` is true; with `readOnly`, for reading only (a file the
+    /// program may not change, such as the files a web server sends: `create` is then
+    /// ignored, and writing fails).
+    public static fun open(path: String, create: Bool = true, readOnly: Bool = false) -> Result[File, Error] {
         unsafe {
             let c = cString(path)
-            let flags = 2 | (if create { oCreat() } else { 0 }) | oExtra()
+            let flags = if readOnly { oExtra() } else { 2 | (if create { oCreat() } else { 0 }) | oExtra() }
             let fd = Int(cOpen(c, Int32(flags), 420))
             cFree(c)
             if fd < 0 {
                 return err(failure(path, errno()))
             }
-            ok(File(path=path, fd=fd))
+            ok(File(path=path, fd=fd, readOnly=readOnly))
         }
     }
 
@@ -59,70 +63,48 @@ public class File: Drop {
 
     /// Reads up to `count` bytes starting at `offset`: fewer only at the end of the file.
     public fun readAt(offset: Int, count: Int) -> Result[[UInt8], Error] {
+        var out: [UInt8] = []
+        let _ = readInto(&out, offset, count)?
+        ok(out)
+    }
+
+    /// Adds up to `count` bytes of the file, from `offset`, to the end of `buf`, read
+    /// straight into it (no list is made: the fastest way to read a file in pieces).
+    ///
+    /// @return how many bytes were added: fewer than `count` only at the end of the file,
+    ///   0 past it.
+    public fun readInto(inout buf: [UInt8], offset: Int, count: Int) -> Result[Int, Error] {
         check()?
         if offset < 0 || count < 0 {
             return err(Error.msg("{path}: readAt({offset}, {count}): negative position or count"))
         }
-        var out: [UInt8] = []
+        // the list must be this variable's own before the runtime adds to it in place
+        buf.append(0)
+        let _ = buf.removeLast()
         unsafe {
-            if cLseek(Int32(fd), offset, Int32(0)) < 0 {
-                return err(failure(path, errno()))
+            let n = srReadInto(fd, buf, offset, count)
+            if n < 0 {
+                return err(failure(path, -n))
             }
-            let buf = cMalloc(count.max(1))
-            var got = 0
-            while got < count {
-                let k = cRead(Int32(fd), buf.offset(got), count - got)
-                if k < 0 {
-                    let e = errno()
-                    if e == 4 {
-                        continue
-                    }
-                    cFree(buf)
-                    return err(failure(path, e))
-                }
-                if k == 0 {
-                    break
-                }
-                got += k
-            }
-            for i in 0..<got {
-                out.append(buf.offset(i).read())
-            }
-            cFree(buf)
+            ok(n)
         }
-        ok(out)
     }
 
     /// Writes `data` starting at `offset`, growing the file if needed (a gap after the
     /// old end reads as zeros).
     public fun writeAt(offset: Int, data: [UInt8]) -> Result[(), Error] {
         check()?
+        if readOnly {
+            return err(Error.msg("{path}: the file was opened read-only"))
+        }
         if offset < 0 {
             return err(Error.msg("{path}: writeAt({offset}): negative position"))
         }
         unsafe {
-            if cLseek(Int32(fd), offset, Int32(0)) < 0 {
-                return err(failure(path, errno()))
+            let code = srWriteAt(fd, data, offset)
+            if code < 0 {
+                return err(failure(path, -code))
             }
-            let n = data.count
-            let buf = cMalloc(n.max(1))
-            for i in 0..<n {
-                buf.offset(i).write(data[i])
-            }
-            var done = 0
-            while done < n {
-                let k = cWrite(Int32(fd), buf.offset(done), n - done)
-                if k < 0 {
-                    let e = errno()
-                    if e == 4 {
-                        continue
-                    }
-                    cFree(buf)
-                    return err(failure(path, e))
-                }
-                done += k
-            }
-            cFree(buf)
         }
         ok(())
     }
@@ -142,6 +124,9 @@ public class File: Drop {
     /// Cuts the file to `size` bytes (or grows it with zeros).
     public fun truncate(size: Int) -> Result[(), Error] {
         check()?
+        if readOnly {
+            return err(Error.msg("{path}: the file was opened read-only"))
+        }
         unsafe {
             if Int(cTruncate(Int32(fd), size)) != 0 {
                 return err(failure(path, errno()))
@@ -191,6 +176,12 @@ unsafe fun cString(s: String) -> *UInt8 {
 
 unsafe fun errno() -> Int = Int(cErrno().read())
 
+@extern("sr_file_read_into")
+unsafe fun srReadInto(fd: Int, buf: [UInt8], offset: Int, count: Int) -> Int
+
+@extern("sr_file_write_at")
+unsafe fun srWriteAt(fd: Int, data: [UInt8], offset: Int) -> Int
+
 @extern("malloc")
 unsafe fun cMalloc(n: Int) -> *UInt8
 
@@ -200,12 +191,6 @@ unsafe fun cFree(p: *UInt8)
 @extern("open")
 @variadic
 unsafe fun cOpen(path: *UInt8, flags: Int32) -> Int32
-
-@extern("read")
-unsafe fun cRead(fd: Int32, p: *UInt8, n: Int) -> Int
-
-@extern("write")
-unsafe fun cWrite(fd: Int32, p: *UInt8, n: Int) -> Int
 
 @extern("close")
 unsafe fun cClose(fd: Int32) -> Int32

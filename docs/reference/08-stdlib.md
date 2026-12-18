@@ -28,7 +28,8 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.x509` | `parsePem parseCert verifyChain matchesHost systemRoots`: certificates (see [below](#stdtls)) |
 | `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
 | `std.date` | `local(t)`, `utc(t)`, `at(t, offset)` → `DateTime` (`year month dayOfMonth hour minute second weekday offset`, `day() clock() iso() toString()`); `startOfDay("yyyy-mm-dd")`, `addDays`, `parseDay`, `offsetAt(t)`, `daysFromCivil`, `civilFromDays`: calendar dates and the local time zone for `time.now()` timestamps |
-| `std.file` | `File.open(path, create=true)` → `File` (`size() readAt(offset, count) writeAt(offset, bytes) sync() truncate(size) close()`, closed by `Drop` too): reading and writing at any offset in a file that stays open, for databases and logs |
+| `std.file` | `File.open(path, create=true, readOnly=false)` → `File` (`size() readAt(offset, count) readInto(&buf, offset, count) writeAt(offset, bytes) sync() truncate(size) close()`, closed by `Drop` too): reading and writing at any offset in a file that stays open, for databases, logs, and files sent in pieces; `readInto` adds to a buffer without making a list |
+| `std.compress` | `gzip gunzip deflate inflate zlibCompress zlibDecompress crc32 adler32`: DEFLATE (RFC 1951), gzip (RFC 1952) and zlib (RFC 1950) data, read and written in suraes (see [below](#stdcompress)) |
 | `std.env` | `args()`, `var(name) -> String?` |
 | `std.process` | `run(cmd, args) -> Result[Int, Error]`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code; `exit(code)` |
 | `std.task` | `Task`, `Channel`, `Mutex`, `RwLock`, `Atomic`, `spawnDetached`, `checkCancel` |
@@ -286,6 +287,27 @@ fun main() -> Result[(), Error] {
 - Errors name the line and the column: ``line 3, column `amount`: `abc` is not a number``. A `Bool` cell is `true`/`false` (any case) or `1`/`0`.
 - `to_csv` writes a header row and quotes fields only where needed.
 - `std.csv`, `std.args`, and `std.testing` are written in suraes (`std/`); the derives are expanded by the compiler into methods that call them.
+
+## `std.compress`
+
+```suraes
+import std.compress
+import std.fs
+
+fun main() -> Result[(), Error] {
+    let data = fs.readBytes("log.txt")?
+    fs.writeBytes("log.txt.gz", compress.gzip(data))?         // `gunzip log.txt.gz` reads it
+    let back = compress.gunzip(fs.readBytes("log.txt.gz")?, maxSize=100_000_000)?
+    assert(back == data)
+    ok(())
+}
+```
+
+- `deflate(data, level=6)` and `inflate(data)` are raw DEFLATE; `gzip`/`gunzip` and `zlibCompress`/`zlibDecompress` add the header and checksum of each format. `level` is 0 (stored, no compression) to 9 (smallest); 1 is fastest.
+- Each block is written stored, with the fixed codes, or with its own codes, whichever is smallest; at level 6 the output is about as small as `gzip -6`.
+- `gunzip` reads files of several members (as `cat a.gz b.gz` makes) and every header field; the CRC-32 and the length are checked. `zlibDecompress` checks the Adler-32 and refuses a preset dictionary.
+- `maxSize` (in bytes, `-1`: no limit) stops reading data that would grow past it, so a small file cannot fill the memory. Damaged data is an error, never a crash.
+- `crc32(data, crc=0)` and `adler32(data, adler=1)` take the value of the bytes before, to sum data that arrives in pieces.
 
 ## `std.http`
 

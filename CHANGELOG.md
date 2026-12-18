@@ -11,6 +11,18 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`std.compress`**: `gzip`/`gunzip`, `zlibCompress`/`zlibDecompress`, raw `deflate`/`inflate`
+  (levels 0 to 9) and `crc32`/`adler32`, written in suraes. Its output is read by `gunzip`
+  and Python's `zlib`, and it reads theirs, including gzip files of several members; at
+  level 6 a 3 MB program shrinks to 1,024,016 bytes (`gzip -6`: 1,029,189). `maxSize` caps
+  what damaged or hostile data can grow to. It is 2 to 3 times slower than the C `gzip`.
+
+- **`std.file`: read-only files and fast reads.** `File.open(path, readOnly=true)` opens a
+  file the program may not change (writes then fail with a clear error), and
+  `f.readInto(&buf, offset, count)` adds bytes to a buffer without making a list. `readAt`
+  and `writeAt` now read and write straight into the list (`pread`/`pwrite`, one system
+  call): 64 MB in 1 MB pieces reads in 3 ms instead of 81 ms, and writes in 5 ms instead of 26.
+
 - **Smaller WebAssembly modules**: `--target wasm32-wasi` links only the runtime functions
   and string constants that the program can reach (from `_start`, through calls, closures,
   `spawn` and runtime symbols), as the native linker already did. A hello world drops from

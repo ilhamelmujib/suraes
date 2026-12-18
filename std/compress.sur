@@ -1,0 +1,991 @@
+//! Compression with DEFLATE (RFC 1951), and its two wrappers: gzip (RFC 1952: `.gz` files,
+//! `Content-Encoding: gzip`) and zlib (RFC 1950: PNG, `Content-Encoding: deflate`).
+//! Written in suraes; the output is read by every other implementation, and theirs by this.
+//!
+//! ```suraes
+//! import std.compress
+//!
+//! fun main() -> Result[(), Error] {
+//!     let text = "to be or not to be, that is the question; to be or not to be".bytes()
+//!     let packed = compress.gzip(text)
+//!     print(packed.count < text.count)              // true
+//!     print(compress.gunzip(packed)? == text)       // true
+//!     ok(())
+//! }
+//! ```
+//!
+//! `level` goes from 0 (stored, no compression) to 9 (smallest, slowest); 6 is the
+//! default, as in zlib. The readers take `maxSize`: the most bytes the result may have,
+//! so that a small input that expands to gigabytes (a "zip bomb") is refused.
+
+// ---------- checksums ----------
+
+/// The table of CRC-32 (the reflected polynomial 0xEDB88320).
+fun crcTable() -> [Int] {
+    var t = List.filled(256, 0)
+    for n in 0..<256 {
+        var c = n
+        for _ in 0..<8 {
+            c = if (c & 1) != 0 { 0xedb88320 ^ (c >> 1) } else { c >> 1 }
+        }
+        t[n] = c
+    }
+    t
+}
+
+/// The CRC-32 of `data`, as in gzip, zip and PNG. Pass the CRC of the bytes before as
+/// `crc` to go on from it.
+public fun crc32(data: [UInt8], crc: Int = 0) -> Int {
+    let table = crcTable()
+    var c = crc ^ 0xffffffff
+    for b in data {
+        c = table[(c ^ Int(b)) & 255] ^ (c >> 8)
+    }
+    c ^ 0xffffffff
+}
+
+/// The Adler-32 checksum of `data`, as in zlib. Pass the checksum of the bytes before
+/// as `adler` to go on from it.
+public fun adler32(data: [UInt8], adler: Int = 1) -> Int {
+    var a = adler & 0xffff
+    var b = (adler >> 16) & 0xffff
+    var i = 0
+    let n = data.count
+    while i < n {
+        let end = (i + 5552).min(n)
+        while i < end {
+            a += Int(data[i])
+            b += a
+            i += 1
+        }
+        a = a % 65521
+        b = b % 65521
+    }
+    (b << 16) | a
+}
+
+// ---------- tables of DEFLATE ----------
+
+const LBASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]
+const LEXT = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0]
+const DBASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097,
+    6145, 8193, 12289, 16385, 24577]
+const DEXT = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13]
+// the order in which the lengths of the code length code are sent
+const CLORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+
+/// The lowest `n` bits of `code`, in the opposite order.
+fun reverse(code: Int, n: Int) -> Int {
+    var r = 0
+    var c = code
+    for _ in 0..<n {
+        r = (r << 1) | (c & 1)
+        c = c >> 1
+    }
+    r
+}
+
+/// The canonical codes (RFC 1951 3.2.2) of the code lengths `lens`, bit-reversed as they
+/// are sent; `nil` when the lengths ask for more codes than there are.
+fun canonical(lens: [Int]) -> [Int]? {
+    var count = List.filled(16, 0)
+    for l in lens {
+        count[l] += 1
+    }
+    count[0] = 0
+    var left = 1
+    for l in 1..<16 {
+        left = (left << 1) - count[l]
+        if left < 0 {
+            return nil
+        }
+    }
+    var next = List.filled(16, 0)
+    var code = 0
+    for l in 1..<16 {
+        code = (code + count[l - 1]) << 1
+        next[l] = code
+    }
+    var out = List.filled(lens.count, 0)
+    for (sym, l) in lens.enumerate() {
+        if l > 0 {
+            out[sym] = reverse(next[l], l)
+            next[l] += 1
+        }
+    }
+    some(out)
+}
+
+/// A table that decodes a Huffman code at once: the entry at the next `bits` bits (as
+/// they arrive) is `symbol << 4 | length`, 0 for a code that does not exist.
+struct Huff {
+    table: [Int]
+    bits: Int
+}
+
+fun huffman(lens: [Int]) -> Huff? {
+    let codes = canonical(lens)?
+    var most = 0
+    for l in lens {
+        most = most.max(l)
+    }
+    if most == 0 {
+        return some(Huff(table=[0], bits=0))
+    }
+    let size = 1 << most
+    var table = List.filled(size, 0)
+    for (sym, l) in lens.enumerate() {
+        if l == 0 {
+            continue
+        }
+        var i = codes[sym]
+        let step = 1 << l
+        while i < size {
+            table[i] = (sym << 4) | l
+            i += step
+        }
+    }
+    some(Huff(table=table, bits=most))
+}
+
+fun fixedLitLens() -> [Int] {
+    var l = List.filled(288, 8)
+    for i in 144..<256 {
+        l[i] = 9
+    }
+    for i in 256..<280 {
+        l[i] = 7
+    }
+    l
+}
+
+// ---------- inflate ----------
+
+/// The state of a decoder: the input, the bits read but not used, and the output.
+class Inflater {
+    let src: [UInt8]
+    pos: Int
+    bitbuf: Int = 0
+    bitcnt: Int = 0
+    out: [UInt8] = []
+    let limit: Int
+
+    /// Fills the bit buffer to at least `n` bits when the input has them.
+    fun fill(n: Int) {
+        while bitcnt < n && pos < src.count {
+            bitbuf = bitbuf | (Int(src[pos]) << bitcnt)
+            pos += 1
+            bitcnt += 8
+        }
+    }
+
+    /// The next `n` bits as a number, or -1 when the input ends first.
+    fun bits(n: Int) -> Int {
+        if n == 0 {
+            return 0
+        }
+        fill(n)
+        if bitcnt < n {
+            return -1
+        }
+        let v = bitbuf & ((1 << n) - 1)
+        bitbuf = bitbuf >> n
+        bitcnt -= n
+        v
+    }
+
+    /// The next symbol of code `h`, or -1.
+    fun decode(h: Huff) -> Int {
+        fill(h.bits)
+        let e = h.table[bitbuf & ((1 << h.bits) - 1)]
+        let l = e & 15
+        if l == 0 || l > bitcnt {
+            return -1
+        }
+        bitbuf = bitbuf >> l
+        bitcnt -= l
+        e >> 4
+    }
+
+    fun stored() -> Result[(), Error] {
+        // to the next byte; the bytes in the bit buffer go back to the input
+        let drop = bitcnt & 7
+        bitbuf = bitbuf >> drop
+        bitcnt -= drop
+        pos -= bitcnt / 8
+        bitbuf = 0
+        bitcnt = 0
+        if pos + 4 > src.count {
+            return err(Error.msg("compress: the data ends inside a stored block"))
+        }
+        let len = Int(src[pos]) | (Int(src[pos + 1]) << 8)
+        let nlen = Int(src[pos + 2]) | (Int(src[pos + 3]) << 8)
+        if len != (nlen ^ 0xffff) {
+            return err(Error.msg("compress: a stored block's length does not match its complement"))
+        }
+        pos += 4
+        if pos + len > src.count {
+            return err(Error.msg("compress: the data ends inside a stored block"))
+        }
+        if limit >= 0 && out.count + len > limit {
+            return err(Error.msg("compress: the result is larger than {limit} bytes"))
+        }
+        out.addAll(src[pos:pos + len])
+        pos += len
+        ok(())
+    }
+
+    fun codes(lit: Huff, dist: Huff) -> Result[(), Error] {
+        loop {
+            let sym = decode(lit)
+            if sym < 0 {
+                return err(Error.msg("compress: a bad code, or the data ends inside a block"))
+            }
+            if sym < 256 {
+                if limit >= 0 && out.count >= limit {
+                    return err(Error.msg("compress: the result is larger than {limit} bytes"))
+                }
+                out.append(UInt8(sym))
+                continue
+            }
+            if sym == 256 {
+                return ok(())
+            }
+            let li = sym - 257
+            if li >= 29 {
+                return err(Error.msg("compress: a bad length code"))
+            }
+            let le = bits(LEXT[li])
+            if le < 0 {
+                return err(Error.msg("compress: the data ends inside a block"))
+            }
+            let len = LBASE[li] + le
+            let ds = decode(dist)
+            if ds < 0 || ds >= 30 {
+                return err(Error.msg("compress: a bad distance code"))
+            }
+            let de = bits(DEXT[ds])
+            if de < 0 {
+                return err(Error.msg("compress: the data ends inside a block"))
+            }
+            let d = DBASE[ds] + de
+            if d > out.count {
+                return err(Error.msg("compress: a distance before the start of the data"))
+            }
+            if limit >= 0 && out.count + len > limit {
+                return err(Error.msg("compress: the result is larger than {limit} bytes"))
+            }
+            var from = out.count - d
+            for _ in 0..<len {
+                out.append(out[from])
+                from += 1
+            }
+        }
+        ok(())
+    }
+
+    fun dynamic() -> Result[(), Error] {
+        let hlit = bits(5) + 257
+        let hdist = bits(5) + 1
+        let hclen = bits(4) + 4
+        if hclen < 4 {
+            return err(Error.msg("compress: the data ends inside a block header"))
+        }
+        var cl = List.filled(19, 0)
+        for i in 0..<hclen {
+            let v = bits(3)
+            if v < 0 {
+                return err(Error.msg("compress: the data ends inside a block header"))
+            }
+            cl[CLORDER[i]] = v
+        }
+        let some(clh) = huffman(cl) else {
+            return err(Error.msg("compress: a bad code length code"))
+        }
+        var lens: [Int] = []
+        let total = hlit + hdist
+        while lens.count < total {
+            let sym = decode(clh)
+            if sym < 0 {
+                return err(Error.msg("compress: a bad code length"))
+            }
+            if sym < 16 {
+                lens.append(sym)
+                continue
+            }
+            var rep = 0
+            var v = 0
+            if sym == 16 {
+                if lens.isEmpty {
+                    return err(Error.msg("compress: a repeat with nothing before it"))
+                }
+                v = lens[lens.count - 1]
+                rep = 3 + bits(2)
+            } else if sym == 17 {
+                rep = 3 + bits(3)
+            } else {
+                rep = 11 + bits(7)
+            }
+            if rep < 3 || lens.count + rep > total {
+                return err(Error.msg("compress: too many code lengths"))
+            }
+            for _ in 0..<rep {
+                lens.append(v)
+            }
+        }
+        if lens[256] == 0 {
+            return err(Error.msg("compress: a block without an end code"))
+        }
+        let some(lit) = huffman(lens[0:hlit]) else {
+            return err(Error.msg("compress: a bad literal/length code"))
+        }
+        let some(dist) = huffman(lens[hlit:]) else {
+            return err(Error.msg("compress: a bad distance code"))
+        }
+        codes(lit, dist)
+    }
+
+    /// Decodes blocks up to the last one.
+    fun run() -> Result[(), Error] {
+        var fixedLit: Huff? = nil
+        var fixedDist: Huff? = nil
+        loop {
+            let last = bits(1)
+            let kind = bits(2)
+            if last < 0 || kind < 0 {
+                return err(Error.msg("compress: the data ends before its last block"))
+            }
+            if kind == 0 {
+                stored()?
+            } else if kind == 1 {
+                if fixedLit == nil {
+                    fixedLit = huffman(fixedLitLens())
+                    fixedDist = huffman(List.filled(30, 5))
+                }
+                let some(fl) = fixedLit else { return err(Error.msg("compress: internal error")) }
+                let some(fd) = fixedDist else { return err(Error.msg("compress: internal error")) }
+                codes(fl, fd)?
+            } else if kind == 2 {
+                dynamic()?
+            } else {
+                return err(Error.msg("compress: a block of the reserved type 3"))
+            }
+            if last == 1 {
+                break
+            }
+        }
+        // the unused bits of the last byte stay; whole bytes go back to the input
+        pos -= bitcnt / 8
+        bitbuf = 0
+        bitcnt = 0
+        ok(())
+    }
+}
+
+/// Decodes raw DEFLATE data starting at `from`: the bytes, and where the data ended.
+fun inflateAt(data: [UInt8], from: Int, maxSize: Int) -> Result[([UInt8], Int), Error] {
+    let st = Inflater(src=data, pos=from, limit=maxSize)
+    st.run()?
+    ok((st.out, st.pos))
+}
+
+/// Decodes raw DEFLATE data (no header or checksum), at most `maxSize` bytes of it
+/// (-1: no limit).
+public fun inflate(data: [UInt8], maxSize: Int = -1) -> Result[[UInt8], Error] {
+    let (out, _) = inflateAt(data, 0, maxSize)?
+    ok(out)
+}
+
+// ---------- deflate ----------
+
+/// The bits written so far, least significant first, as DEFLATE sends them.
+class BitOut {
+    out: [UInt8] = []
+    buf: Int = 0
+    cnt: Int = 0
+
+    fun put(v: Int, n: Int) {
+        buf = buf | (v << cnt)
+        cnt += n
+        while cnt >= 8 {
+            out.append(UInt8(buf & 255))
+            buf = buf >> 8
+            cnt -= 8
+        }
+    }
+
+    /// Up to the next byte.
+    fun align() {
+        if cnt > 0 {
+            out.append(UInt8(buf & 255))
+        }
+        buf = 0
+        cnt = 0
+    }
+}
+
+/// Code lengths, at most `limit`, for symbols that occur `freq` times (a Huffman code;
+/// when it would be longer than `limit`, the counts are flattened and it is made again).
+@allow(slow)
+fun codeLengths(freq: [Int], limit: Int) -> [Int] {
+    let n = freq.count
+    var f = freq
+    loop {
+        var lens = List.filled(n, 0)
+        // the nodes: the symbols, then the inner nodes; each has a weight and a parent
+        var weight: [Int] = []
+        var parent: [Int] = []
+        var active: [Int] = []
+        var leaf = List.filled(n, -1)
+        for s in 0..<n {
+            if f[s] > 0 {
+                leaf[s] = weight.count
+                active.append(weight.count)
+                weight.append(f[s])
+                parent.append(-1)
+            }
+        }
+        if active.isEmpty {
+            return lens
+        }
+        if active.count == 1 {
+            for s in 0..<n {
+                if f[s] > 0 {
+                    lens[s] = 1
+                }
+            }
+            return lens
+        }
+        while active.count > 1 {
+            // the two lightest
+            var a = 0
+            var b = 1
+            if weight[active[b]] < weight[active[a]] {
+                a = 1
+                b = 0
+            }
+            for k in 2..<active.count {
+                let w = weight[active[k]]
+                if w < weight[active[a]] {
+                    b = a
+                    a = k
+                } else if w < weight[active[b]] {
+                    b = k
+                }
+            }
+            let x = active[a]
+            let y = active[b]
+            let node = weight.count
+            weight.append(weight[x] + weight[y])
+            parent.append(-1)
+            parent[x] = node
+            parent[y] = node
+            // remove a and b (the larger index first), add the new node
+            let hi = a.max(b)
+            let lo = a.min(b)
+            active[hi] = active[active.count - 1]
+            let _ = active.removeLast()
+            active[lo] = active[active.count - 1]
+            let _ = active.removeLast()
+            active.append(node)
+        }
+        var longest = 0
+        for s in 0..<n {
+            let i = leaf[s]
+            if i < 0 {
+                continue
+            }
+            var d = 0
+            var p = i
+            while parent[p] >= 0 {
+                d += 1
+                p = parent[p]
+            }
+            lens[s] = d
+            longest = longest.max(d)
+        }
+        if longest <= limit {
+            return lens
+        }
+        for s in 0..<n {
+            if f[s] > 0 {
+                f[s] = (f[s] >> 1) | 1
+            }
+        }
+    }
+    []
+}
+
+/// The settings of each level: how many earlier places to compare at most, a match long
+/// enough to stop looking, and whether to look one byte further for a longer one.
+fun chainOf(level: Int) -> (Int, Int, Bool) = when level {
+    1 -> (4, 8, false)
+    2 -> (8, 16, false)
+    3 -> (16, 32, false)
+    4 -> (16, 16, true)
+    5 -> (32, 32, true)
+    6 -> (128, 128, true)
+    7 -> (256, 128, true)
+    8 -> (1024, 258, true)
+    else -> (4096, 258, true)
+}
+
+const WSIZE = 32768
+const WMASK = 32767
+const HMASK = 32767
+const BLOCK = 16384
+
+/// The matches of a block: for each, a length (0 for a literal) and a distance (the byte
+/// for a literal).
+struct Syms {
+    lens: [Int] = []
+    dists: [Int] = []
+    from: Int = 0
+}
+
+/// The finder of earlier copies of the bytes at a position.
+class Matcher {
+    let d: [UInt8]
+    head: [Int] = List.filled(32768, -1)
+    prev: [Int] = List.filled(32768, -1)
+    let chain: Int
+    let nice: Int
+
+    fun hash(i: Int) -> Int = ((Int(d[i]) << 10) ^ (Int(d[i + 1]) << 5) ^ Int(d[i + 2])) & HMASK
+
+    fun insert(i: Int) {
+        if i + 2 < d.count {
+            let h = hash(i)
+            prev[i & WMASK] = head[h]
+            head[h] = i
+        }
+    }
+
+    /// The longest earlier copy of the bytes at `i` (at least 3): (length, distance), or (0, 0).
+    fun find(i: Int) -> (Int, Int) {
+        let n = d.count
+        if i + 2 >= n {
+            return (0, 0)
+        }
+        let most = (n - i).min(258)
+        var best = 2
+        var bestDist = 0
+        var cand = head[hash(i)]
+        var left = chain
+        let lowest = i - WSIZE
+        while cand >= 0 && cand > lowest && left > 0 {
+            if d[cand + best] == d[i + best] && d[cand] == d[i] {
+                var l = 0
+                while l < most && d[cand + l] == d[i + l] {
+                    l += 1
+                }
+                if l > best {
+                    best = l
+                    bestDist = i - cand
+                    if l >= nice || l == most {
+                        break
+                    }
+                }
+            }
+            let next = prev[cand & WMASK]
+            if next >= cand {
+                break
+            }
+            cand = next
+            left -= 1
+        }
+        if bestDist == 0 {
+            return (0, 0)
+        }
+        (best, bestDist)
+    }
+}
+
+/// The length code (257–285) of each match length (3–258), and the distance code of
+/// each distance (1–32768).
+fun lengthCodes() -> [Int] {
+    var t = List.filled(259, 0)
+    for li in 0..<29 {
+        let top = if li == 28 { 259 } else { LBASE[li + 1] }
+        for l in LBASE[li]..<top {
+            t[l] = li
+        }
+    }
+    t[258] = 28
+    t
+}
+
+fun distCode(d: Int) -> Int {
+    var lo = 0
+    var hi = 29
+    while lo < hi {
+        let mid = (lo + hi + 1) / 2
+        if DBASE[mid] <= d {
+            lo = mid
+        } else {
+            hi = mid - 1
+        }
+    }
+    lo
+}
+
+/// Writes the bytes `data[from:to]` as stored blocks.
+fun writeStored(w: BitOut, data: [UInt8], from: Int, to: Int, last: Bool) {
+    var at = from
+    loop {
+        let n = (to - at).min(65535)
+        let end = at + n == to
+        w.put(if last && end { 1 } else { 0 }, 1)
+        w.put(0, 2)
+        w.align()
+        w.out.append(UInt8(n & 255))
+        w.out.append(UInt8(n >> 8))
+        w.out.append(UInt8((n ^ 0xffff) & 255))
+        w.out.append(UInt8((n ^ 0xffff) >> 8))
+        w.out.addAll(data[at:at + n])
+        at += n
+        if end {
+            break
+        }
+    }
+}
+
+/// The run-length form of code lengths: (symbol 0–18, extra bits value).
+fun rleLengths(lens: [Int]) -> [(Int, Int)] {
+    var out: [(Int, Int)] = []
+    var i = 0
+    while i < lens.count {
+        let v = lens[i]
+        var r = 1
+        while i + r < lens.count && lens[i + r] == v {
+            r += 1
+        }
+        i += r
+        if v == 0 {
+            while r >= 11 {
+                let k = r.min(138)
+                out.append((18, k - 11))
+                r -= k
+            }
+            if r >= 3 {
+                out.append((17, r - 3))
+                r = 0
+            }
+            for _ in 0..<r {
+                out.append((0, 0))
+            }
+        } else {
+            out.append((v, 0))
+            r -= 1
+            while r >= 3 {
+                let k = r.min(6)
+                out.append((16, k - 3))
+                r -= k
+            }
+            for _ in 0..<r {
+                out.append((v, 0))
+            }
+        }
+    }
+    out
+}
+
+/// The bits that `lens` take for symbols counted in `freq` (without extra bits).
+fun cost(freq: [Int], lens: [Int]) -> Int {
+    var c = 0
+    for i in 0..<freq.count {
+        c += freq[i] * lens[i]
+    }
+    c
+}
+
+/// Writes one block of symbols, as the smallest of stored, fixed and dynamic codes.
+fun writeBlock(w: BitOut, data: [UInt8], s: Syms, to: Int, last: Bool, lcode: [Int]) {
+    var litFreq = List.filled(286, 0)
+    var distFreq = List.filled(30, 0)
+    var extra = 0
+    for k in 0..<s.lens.count {
+        let l = s.lens[k]
+        if l == 0 {
+            litFreq[s.dists[k]] += 1
+        } else {
+            let li = lcode[l]
+            litFreq[257 + li] += 1
+            extra += LEXT[li]
+            let dc = distCode(s.dists[k])
+            distFreq[dc] += 1
+            extra += DEXT[dc]
+        }
+    }
+    litFreq[256] = 1
+    var litLens = codeLengths(litFreq, 15)
+    var distLens = codeLengths(distFreq, 15)
+    var anyDist = false
+    for x in distLens {
+        if x > 0 {
+            anyDist = true
+        }
+    }
+    if !anyDist {
+        distLens[0] = 1
+    }
+    var hlit = 286
+    while hlit > 257 && litLens[hlit - 1] == 0 {
+        hlit -= 1
+    }
+    var hdist = 30
+    while hdist > 1 && distLens[hdist - 1] == 0 {
+        hdist -= 1
+    }
+    var all: [Int] = []
+    all.addAll(litLens[0:hlit])
+    all.addAll(distLens[0:hdist])
+    let rle = rleLengths(all)
+    var clFreq = List.filled(19, 0)
+    for (sym, _) in rle {
+        clFreq[sym] += 1
+    }
+    let clLens = codeLengths(clFreq, 7)
+    var hclen = 19
+    while hclen > 4 && clLens[CLORDER[hclen - 1]] == 0 {
+        hclen -= 1
+    }
+    var dynBits = 3 + 14 + 3 * hclen + cost(litFreq, litLens) + cost(distFreq, distLens) + extra
+    for (sym, _) in rle {
+        dynBits += clLens[sym] + (if sym == 16 { 2 } else if sym == 17 { 3 } else if sym == 18 { 7 } else { 0 })
+    }
+    let fixedLit = fixedLitLens()
+    let fixedDist = List.filled(30, 5)
+    var fixedBits = 3 + extra + cost(distFreq, fixedDist)
+    for i in 0..<286 {
+        fixedBits += litFreq[i] * fixedLit[i]
+    }
+    let storedBits = (to - s.from) * 8 + 40 * ((to - s.from) / 65535 + 1)
+    if storedBits <= dynBits && storedBits <= fixedBits {
+        writeStored(w, data, s.from, to, last)
+        return
+    }
+    let useFixed = fixedBits <= dynBits
+    if useFixed {
+        litLens = fixedLit
+        distLens = fixedDist
+    }
+    let litCodes = canonical(litLens) ?? []
+    let distCodes = canonical(distLens) ?? []
+    w.put(if last { 1 } else { 0 }, 1)
+    if useFixed {
+        w.put(1, 2)
+    } else {
+        w.put(2, 2)
+        w.put(hlit - 257, 5)
+        w.put(hdist - 1, 5)
+        w.put(hclen - 4, 4)
+        for i in 0..<hclen {
+            w.put(clLens[CLORDER[i]], 3)
+        }
+        let clCodes = canonical(clLens) ?? []
+        for (sym, x) in rle {
+            w.put(clCodes[sym], clLens[sym])
+            if sym == 16 {
+                w.put(x, 2)
+            } else if sym == 17 {
+                w.put(x, 3)
+            } else if sym == 18 {
+                w.put(x, 7)
+            }
+        }
+    }
+    for k in 0..<s.lens.count {
+        let l = s.lens[k]
+        if l == 0 {
+            let b = s.dists[k]
+            w.put(litCodes[b], litLens[b])
+        } else {
+            let li = lcode[l]
+            w.put(litCodes[257 + li], litLens[257 + li])
+            w.put(l - LBASE[li], LEXT[li])
+            let dist = s.dists[k]
+            let dc = distCode(dist)
+            w.put(distCodes[dc], distLens[dc])
+            w.put(dist - DBASE[dc], DEXT[dc])
+        }
+    }
+    w.put(litCodes[256], litLens[256])
+}
+
+/// Encodes `data` as raw DEFLATE (no header or checksum). `level`: 0 (stored) to 9
+/// (smallest); 6 by default.
+public fun deflate(data: [UInt8], level: Int = 6) -> [UInt8] {
+    let w = BitOut()
+    let n = data.count
+    if level <= 0 || n == 0 {
+        writeStored(w, data, 0, n, true)
+        return w.out
+    }
+    let (chain, nice, lazy) = chainOf(level.min(9))
+    let m = Matcher(d=data, chain=chain, nice=nice)
+    let lcode = lengthCodes()
+    var s = Syms()
+    var i = 0
+    while i < n {
+        let (len, dist) = m.find(i)
+        m.insert(i)
+        if len >= 3 {
+            if lazy && len < nice && i + 1 < n {
+                let (len2, _) = m.find(i + 1)
+                if len2 > len {
+                    s.lens.append(0)
+                    s.dists.append(Int(data[i]))
+                    i += 1
+                    if s.lens.count >= BLOCK {
+                        writeBlock(w, data, s, i, false, lcode)
+                        s = Syms(from=i)
+                    }
+                    continue
+                }
+            }
+            s.lens.append(len)
+            s.dists.append(dist)
+            for k in 1..<len {
+                m.insert(i + k)
+            }
+            i += len
+        } else {
+            s.lens.append(0)
+            s.dists.append(Int(data[i]))
+            i += 1
+        }
+        if s.lens.count >= BLOCK && i < n {
+            writeBlock(w, data, s, i, false, lcode)
+            s = Syms(from=i)
+        }
+    }
+    writeBlock(w, data, s, n, true, lcode)
+    w.align()
+    w.out
+}
+
+// ---------- gzip ----------
+
+fun putLe32(inout out: [UInt8], v: Int) {
+    out.append(UInt8(v & 255))
+    out.append(UInt8((v >> 8) & 255))
+    out.append(UInt8((v >> 16) & 255))
+    out.append(UInt8((v >> 24) & 255))
+}
+
+fun le32(b: [UInt8], at: Int) -> Int = Int(b[at]) | (Int(b[at + 1]) << 8) | (Int(b[at + 2]) << 16) | (Int(b[at + 3]) << 24)
+
+/// `data` in the gzip format (RFC 1952), as `gzip` writes it.
+public fun gzip(data: [UInt8], level: Int = 6) -> [UInt8] {
+    let xfl = if level >= 9 { 2 } else if level <= 1 { 4 } else { 0 }
+    var out = [UInt8(0x1f), UInt8(0x8b), UInt8(8), UInt8(0), UInt8(0), UInt8(0), UInt8(0), UInt8(0), UInt8(xfl), UInt8(255)]
+    out.addAll(deflate(data, level=level))
+    putLe32(&out, crc32(data))
+    putLe32(&out, data.count & 0xffffffff)
+    out
+}
+
+/// The bytes of gzip data (RFC 1952; several members one after the other are joined, as
+/// `gunzip` does), at most `maxSize` of them (-1: no limit). The checksums are checked.
+public fun gunzip(data: [UInt8], maxSize: Int = -1) -> Result[[UInt8], Error] {
+    var out: [UInt8] = []
+    var at = 0
+    loop {
+        if at + 18 > data.count || data[at] != 0x1f || data[at + 1] != 0x8b {
+            if at > 0 && at == data.count {
+                break
+            }
+            return err(Error.msg("compress: not gzip data"))
+        }
+        if data[at + 2] != 8 {
+            return err(Error.msg("compress: gzip data not compressed with DEFLATE"))
+        }
+        let flags = Int(data[at + 3])
+        var p = at + 10
+        if (flags & 4) != 0 {
+            if p + 2 > data.count {
+                return err(Error.msg("compress: a gzip header cut short"))
+            }
+            p += 2 + (Int(data[p]) | (Int(data[p + 1]) << 8))
+        }
+        for bit in [8, 16] {
+            if (flags & bit) != 0 {
+                while p < data.count && data[p] != 0 {
+                    p += 1
+                }
+                p += 1
+            }
+        }
+        if (flags & 2) != 0 {
+            p += 2
+        }
+        if p > data.count {
+            return err(Error.msg("compress: a gzip header cut short"))
+        }
+        let left = if maxSize < 0 { -1 } else { maxSize - out.count }
+        let (part, end) = inflateAt(data, p, left)?
+        if end + 8 > data.count {
+            return err(Error.msg("compress: gzip data without its trailer"))
+        }
+        if le32(data, end) != crc32(part) {
+            return err(Error.msg("compress: the gzip checksum does not match (the data is damaged)"))
+        }
+        if le32(data, end + 4) != (part.count & 0xffffffff) {
+            return err(Error.msg("compress: the gzip length does not match"))
+        }
+        out.addAll(part)
+        at = end + 8
+        // padding of zeros after the last member is allowed
+        while at < data.count && data[at] == 0 {
+            at += 1
+        }
+        if at >= data.count {
+            break
+        }
+    }
+    ok(out)
+}
+
+// ---------- zlib ----------
+
+/// `data` in the zlib format (RFC 1950).
+public fun zlibCompress(data: [UInt8], level: Int = 6) -> [UInt8] {
+    let flevel = if level <= 1 { 0 } else if level <= 5 { 1 } else if level == 6 { 2 } else { 3 }
+    let cmf = 0x78
+    var flg = flevel << 6
+    flg += 31 - ((cmf * 256 + flg) % 31)
+    var out = [UInt8(cmf), UInt8(flg)]
+    out.addAll(deflate(data, level=level))
+    let a = adler32(data)
+    out.append(UInt8((a >> 24) & 255))
+    out.append(UInt8((a >> 16) & 255))
+    out.append(UInt8((a >> 8) & 255))
+    out.append(UInt8(a & 255))
+    out
+}
+
+/// The bytes of zlib data (RFC 1950), at most `maxSize` of them (-1: no limit). The
+/// checksum is checked.
+public fun zlibDecompress(data: [UInt8], maxSize: Int = -1) -> Result[[UInt8], Error] {
+    if data.count < 6 {
+        return err(Error.msg("compress: not zlib data"))
+    }
+    let cmf = Int(data[0])
+    let flg = Int(data[1])
+    if (cmf & 15) != 8 || (cmf * 256 + flg) % 31 != 0 {
+        return err(Error.msg("compress: not zlib data"))
+    }
+    if (flg & 0x20) != 0 {
+        return err(Error.msg("compress: zlib data with a preset dictionary is not supported"))
+    }
+    let (out, end) = inflateAt(data, 2, maxSize)?
+    if end + 4 > data.count {
+        return err(Error.msg("compress: zlib data without its checksum"))
+    }
+    let want = (Int(data[end]) << 24) | (Int(data[end + 1]) << 16) | (Int(data[end + 2]) << 8) | Int(data[end + 3])
+    if want != adler32(out) {
+        return err(Error.msg("compress: the zlib checksum does not match (the data is damaged)"))
+    }
+    ok(out)
+}
