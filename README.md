@@ -56,19 +56,19 @@ Swift, Java, Kotlin, JavaScript, PHP and Python, with the same program in each. 
 median of 21 interleaved runs, wall-clock time including process startup; suraes keeps
 its overflow and bounds checks on.
 
-| Benchmark (ms) | **suraes** | C | Rust | Go | Java | Python |
+| Benchmark (ms) | suraes | C<br><sub>clang 21</sub> | Rust<br><sub>rustc 1.98</sub> | Go<br><sub>go 1.27</sub> | JavaScript<br><sub>Node.js 24</sub> | Python<br><sub>CPython 3.15</sub> |
 |---|---:|---:|---:|---:|---:|---:|
-| startup | **2.9** | 3.0 | 3.1 | 3.4 | 28.1 | 14.5 |
-| fib | **58.2** | 60.2 | 59.4 | 92.4 | 80.4 | 2,101 |
-| mandelbrot | **58.4** | 71.2 | 71.5 | 67.8 | 98.4 | 2,130 |
-| hash map | **15.3** | 17.9 | 61.9 | 62.5 | 90.7 | 207 |
-| binary trees | **26.1** | 155 | 171 | 101 | 78.4 | 1,465 |
-| n-body | **19.7** | 31.4 | 21.0 | 33.1 | 87.1 | 1,978 |
-| word count | **27.8** | 38.5 | 50.4 | 71.4 | 190 | 498 |
-| sort | **11.6** | 69.3 | 13.9 | 57.5 | 109 | 261 |
-| matrix multiply | **8.7** | 17.9 | 18.1 | 36.2 | 74.9 | 3,115 |
+| startup | **2.9** | 3.0 | 3.1 | 3.4 | 20.6 | 14.5 |
+| fib | **58.2** | 60.2 | 59.4 | 92.4 | 201 | 2,101 |
+| mandelbrot | **58.4** | 71.2 | 71.5 | 67.8 | 91.6 | 2,130 |
+| hash map | **15.3** | 17.9 | 61.9 | 62.5 | 93.7 | 207 |
+| binary trees | **26.1** | 155 | 171 | 101 | 100 | 1,465 |
+| n-body | **19.7** | 31.4 | 21.0 | 33.1 | 62.7 | 1,978 |
+| word count | **27.8** | 38.5 | 50.4 | 71.4 | 482 | 498 |
+| sort | **11.6** | 69.3 | 13.9 | 57.5 | 143 | 261 |
+| matrix multiply | **8.7** | 17.9 | 18.1 | 36.2 | 103 | 3,115 |
 
-[All results](benchmarks/results.md), with C++, Swift, Kotlin, JavaScript and PHP, peak memory, and
+[All results](benchmarks/results.md), with C++, Swift, Java, Kotlin and PHP too, peak memory, and
 build times.
 
 <p align="center">
