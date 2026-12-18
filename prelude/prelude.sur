@@ -522,6 +522,10 @@ extension String {
 /// print(xs.filter { it % 2 == 0 }.map { it * 10 }, xs.sum())  // [20, 40] 10
 /// ```
 extension List[T] {
+    /// A lazy view of the list: `map`, `filter`, `take`, … on it make no lists; the
+    /// work is done by the call that ends the chain, in one loop. See [Seq].
+    fun lazy() -> Seq[T]
+
     /// Adds `x` at the end of the list, in amortized constant time.
     mutating fun append(take x: T)
 
@@ -875,6 +879,9 @@ extension Map[K, V] {
     /// Returns the number of entries.
     fun len() -> Int
 
+    /// A lazy view of the entries, as `(key, value)` pairs. See [Seq].
+    fun lazy() -> Seq[(K, V)]
+
     /// Returns a copy of the map; changing one does not change the other.
     fun clone() -> [K: V]
 
@@ -935,6 +942,9 @@ extension Set[T] {
     /// Returns the number of values.
     fun len() -> Int
 
+    /// A lazy view of the values. See [Seq].
+    fun lazy() -> Seq[T]
+
     /// Returns a copy of the set; changing one does not change the other.
     fun clone() -> Set[T]
 
@@ -974,6 +984,10 @@ extension Set[T] {
 /// print(dice, total, (1..=4).map { it * it })  // 1..=6 21 [1, 4, 9, 16]
 /// ```
 extension Range {
+    /// A lazy view of the integers of the range: `(1..<1_000_000).lazy().filter { … }.first()`
+    /// stops at the first match. See [Seq].
+    fun lazy() -> Seq[Int]
+
     /// Returns the number of integers in the range; zero if the end is before the start:
     /// `(0..<10).count == 10`, `(0..=10).count == 11`, `(5..<2).count == 0`.
     fun len() -> Int
@@ -981,6 +995,85 @@ extension Range {
     /// Whether `x` lies in the range: `(0..<10).contains(10)` is `false`,
     /// `(0..=10).contains(10)` is `true`.
     fun contains(x: Int) -> Bool
+}
+
+/// A lazy sequence: the steps of a chain (`map`, `filter`, `take`, …) make no lists, and
+/// run element by element when the call that ends the chain (`toList`, `sum`, `first`,
+/// …) or a `for` loop asks for the elements. The compiler turns the whole chain into one
+/// loop with the lambdas inlined, so a chain allocates nothing but its result, and
+/// `first`, `find`, `any`, `take` stop as soon as they can.
+///
+/// Make one with `.lazy()` on a list, map, set, or range. A `Seq` is used where it is
+/// made: end the chain, or loop over it with `for`; it cannot be stored in a variable.
+///
+/// ```suraes
+/// let xs = [3, 8, 1, 12, 7, 20]
+/// print(xs.lazy().filter { it > 5 }.map { it * 10 }.take(2).toList())  // [80, 120]
+/// print((1..<1_000_000).lazy().map { it * it }.find { it > 50 })        // some(64)
+/// for (i, x) in (xs.lazy().filter { it % 2 == 0 }.enumerate()) {
+///     print(i, x)
+/// }
+/// ```
+extension Seq[T] {
+    /// `f` applied to each element.
+    fun map[U](f: (T) -> U) -> Seq[U]
+
+    /// The elements for which `f` returns `true`.
+    fun filter(f: (T) -> Bool) -> Seq[T]
+
+    /// The first `n` elements, written `s.take(n)`: no element after them is asked for.
+    fun take_(n: Int) -> Seq[T]
+
+    /// The elements after the first `n`.
+    fun skip(n: Int) -> Seq[T]
+
+    /// The elements up to the first for which `f` returns `false`.
+    fun take_while(f: (T) -> Bool) -> Seq[T]
+
+    /// The elements from the first for which `f` returns `false` on.
+    fun skip_while(f: (T) -> Bool) -> Seq[T]
+
+    /// Each element paired with its position in this sequence: `(0, x0)`, `(1, x1)`, ….
+    fun enumerate() -> Seq[(Int, T)]
+
+    /// The elements paired with those of `other` by position; ends with the shorter.
+    fun zip[U](other: [U]) -> Seq[(T, U)]
+
+    /// The elements, in a new list.
+    fun to_list() -> [T]
+
+    /// Calls `f` on each element.
+    fun for_each(f: (T) -> ())
+
+    /// The sum of the elements (`Int` or `Double`); `0` for none.
+    fun sum() -> T
+
+    /// The number of elements for which `f` returns `true`; every element without `f`.
+    fun count(f: (T) -> Bool = nil) -> Int
+
+    /// The first element, or `none` if there is none.
+    fun first() -> T?
+
+    /// The first element for which `f` returns `true`, or `none`.
+    fun find(f: (T) -> Bool) -> T?
+
+    /// Whether `f` returns `true` for an element; stops at the first.
+    fun any(f: (T) -> Bool) -> Bool
+
+    /// Whether `f` returns `true` for every element; stops at the first that does not.
+    fun all(f: (T) -> Bool) -> Bool
+
+    /// Combines the elements from left to right, starting from `init`.
+    fun reduce[A](init: A, f: (A, T) -> A) -> A
+
+    /// The same as [Seq.reduce].
+    fun fold[A](init: A, f: (A, T) -> A) -> A
+
+    /// The smallest element (`Int`, `Double`, or `String`), or `none` if there is none.
+    fun min() -> T?
+
+    /// The largest element (`Int`, `Double`, or `String`), or `none` if there is none.
+    fun max() -> T?
 }
 
 /// Methods of `Option[T]`, written `T?`: a value that may be absent.

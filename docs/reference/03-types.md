@@ -87,6 +87,7 @@ If a literal does not fit in the target type, it is a compile error: `let b: UIn
 | Map | `[K: V]` = `Map[K, V]` | `["a": 1]`, `[:]` (empty) | Preserves insertion order; the older `{K: V}` and `{"a": 1}` are the same |
 | Set | `Set[T]` | `Set([1, 2])` | |
 | Range | `Range[Int]` | `0..<10`, `0..=9`, `5..`, `..3` | A value: `let r = 0..10`, printed as `0..10` |
+| Lazy sequence | `Seq[T]` | `xs.lazy().map { it * 2 }` | Used where it is made; see below |
 | Function | `(Int) -> Int` | `{ x -> x + 1 }` | |
 | Tensor | `Float[B, 784]` | `zeros(32, 784)` | See [07](07-ai.md) |
 
@@ -96,6 +97,7 @@ If a literal does not fit in the target type, it is a compile error: `let b: UIn
 - **Slicing** `xs[a:b]`, `xs[:k]`, `xs[::2]` → a new list (sharing the buffer through CoW, so it is cheap).
 - **Iterating** a `Map` yields `(K, V)` tuples.
 - **A range** holds `Int`s. `0..<10` excludes the end and `0..=10` includes it. `5..` goes up to the largest `Int`, and `..<3` starts at 0. Besides `count` and `contains(x)`, a range has the methods of a list of its values (`(1..=4).sum()`, `(0..<5).map { it * it }`). A line that ends with `..` continues on the next line (01 §1.2), so an open range at the end of a line is written `(5..)`.
+- **A lazy sequence** `Seq[T]` comes from `.lazy()` on a list, set, map (of `(K, V)`) or range. Its steps (`map`, `filter`, `take`, `skip`, `takeWhile`, `skipWhile`, `enumerate`, `zip`) run one element at a time, without lists in between. It is fused into one loop when compiled. The chain ends in the same expression with a terminal (`toList()`, `forEach`, `sum()`, `count()`, `first()`, `find`, `any`, `all`, `reduce`, `fold`, `min()`, `max()`) or is the iterable of a `for`. A `Seq` cannot be stored, returned or passed on (E0318). `find`, `first`, `any`, `all`, `take` and `takeWhile` stop early, so `(1..).lazy()` is a valid source.
 
 ## 3.4 Structs (value types)
 

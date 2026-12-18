@@ -11,6 +11,15 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **Lazy sequences**: `xs.lazy()` on a list, set, map or range gives a `Seq[T]`. Its steps
+  (`map`, `filter`, `take`, `skip`, `takeWhile`, `skipWhile`, `enumerate`, `zip`) are fused
+  into one loop with no lists in between, and `find`/`first`/`any`/`take` stop early, so
+  `(1..).lazy().map { it * it }.find { it > 50 }` ends. A chain ends with a terminal
+  (`toList`, `sum`, `count`, `first`, `find`, `any`, `all`, `reduce`, `fold`, `min`, `max`,
+  `forEach`) or a `for` loop, in the expression that makes it. Storing a `Seq` is E0318.
+  On 5 million integers `filter.map.sum` takes 3.3 ms lazy against 6.2 ms eager (a written
+  loop: 3.2 ms).
+
 - **Reference cycles are found when compiling** (E0408): classes that refer to each
   other through fields that are not `weak` (`Dept.staff: [Emp]` and `Emp.dept: Dept?`),
   and a class with a collection of its own objects and a parent (`children: [Node]` and

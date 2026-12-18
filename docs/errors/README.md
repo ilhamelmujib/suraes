@@ -63,6 +63,7 @@ compiles).
 | [E0315](E0315.md) | invalid `static var` |
 | [E0316](E0316.md) | `inout` argument without `&` |
 | [E0317](E0317.md) | `let` pattern that does not match every value |
+| [E0318](E0318.md) | lazy sequence not ended |
 
 ## Mutation and ownership
 
