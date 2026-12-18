@@ -11,6 +11,14 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **Closures can change variables of their function**, also when they are stored,
+  returned, or passed to a function (`fun counter() -> () -> Int { var n = 0; { n += 1; n } }`).
+  Such a variable is kept in a shared, reference-counted cell: the function and its closures
+  use the same one. Variables no closure changes are copied as before, and lambdas passed to
+  built-in methods (`xs.forEach { total += it }`) still change them in place, with no cell
+  (reference 04 §4.6). Using such a variable, or a closure that changes it, inside `spawn` or
+  `par for` is a data race error (E0601).
+
 - **`suraes = ">=0.3, <0.4"`**: a project or package can name the first suraes it was not
   checked with. A suraes at or past that bound (`0.4.0-dev` included) refuses to build
   it, or to add it as a dependency, and says why; `SURAES_ALLOW_NEWER=1` tries anyway.
@@ -22,6 +30,12 @@ version is `0.x`, a minor release may break code: every such change is listed un
   newest release tag (`redis-v0.2.1`) that works with this suraes, or the one asked for
   (`suraes add postgres@0.1.0`), and writes the full git line to `suraes.toml`.
   `SURAES_PACKAGES_REPO` points it at another repository (a mirror, or a local copy).
+
+### Breaking
+
+- A closure stored in a variable that reaches a class object which is not `Sync` can no
+  longer be called inside `spawn` or `par for` (E0601): two tasks could change the object
+  at the same time. Put the shared state in a `Mutex` or an `Atomic`.
 
 ## [0.3.0] - 2026-12-18
 

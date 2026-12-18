@@ -101,12 +101,30 @@ This is the price suraes pays: some patterns that are easy to write in Rust/C++ 
 | Kind of closure | Example | How variables are captured |
 |---|---|---|
 | **Non-escaping**: written directly as an argument to a borrowed parameter | `xs.map { it * k }` | Borrows `k` (no copy) |
-| **Escaping**: stored (`let`, field, list), returned, or passed to a `take` parameter | `let f = { x -> x * k }` | **Copies** `k` when the closure is created |
+| **Escaping**: stored (`let`, field, list), returned, or passed to a `take` parameter | `let f = { x -> x * k }` | **Copies** `k` when the closure is created (shares it if a closure changes `k`) |
 | **`spawn` inside `scope`** | `scope { spawn work(data) }` | Borrows read-only (the scope guarantees the task finishes first) |
 
 A closure value is shared, not copied: like a class object, it is reference counted. When its last reference goes away (the end of a variable's scope, an overwritten field or element, a list that held it freed), the copies it made of its captures are released. A `fun` declared in a block holds no count on itself, so a function that calls itself is still freed.
 
-A non-escaping closure may modify an outer `var` variable (`xs.forEach { x -> total += x }`). An escaping closure may not, because its copy is separate from the original variable. If you need shared mutable state, use a `class` or a `Mutex`.
+A closure may change an outer variable declared with a value (`var total = 0`). A lambda written directly as the argument of a built-in method (`xs.forEach { total += it }`) changes it in place. In every other case (a closure that is stored, returned, or passed to a function) the compiler keeps the variable in a shared, reference-counted cell: the function and all its closures see the same variable, also after the function has returned. A variable that no closure changes is still copied by escaping closures.
+
+```suraes
+fun counter() -> () -> Int {
+    var n = 0
+    {
+        n += 1
+        n
+    }
+}
+
+fun main() {
+    let next = counter()
+    next()
+    print(next())    // 2
+}
+```
+
+A variable that a closure changes cannot be used inside `spawn` or `par for`, and neither can a closure that changes it (E0601): tasks could change it at the same time. For state shared between tasks, use a `Mutex` or an `Atomic` (05 §B.3). A variable declared without a value (`var x: Int`) cannot be changed by an escaping closure (E0403).
 
 Function-typed parameters follow the same convention: `f: (Int) -> Int` is borrowed, so it may only be called or passed on as an argument. A function that needs to store or return it writes `take f: (Int) -> Int`, and a closure passed to such a parameter is considered escaping.
 
