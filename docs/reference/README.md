@@ -55,7 +55,7 @@ The example above shows that:
 | [03 – Types](03-types.md) | Primitive types, structs, enums, classes, protocols, generics, inference |
 | [04 – Memory model](04-memory.md) | Value semantics, CoW, `inout`/`take`, arenas, classes, `unsafe` |
 | [05 – Errors and concurrency](05-errors-concurrency.md) | `T?`, `Result`, `?`, panics, tasks, `scope`, `par for`, channels |
-| [06 – Modules, tooling, C interop](06-modules-tooling.md) | Imports, packages, `suraes.toml`, attributes, tests, editions, C FFI |
+| [06 – Modules, tooling, C interop](06-modules-tooling.md) | Imports, packages, `suraes.toml`, attributes, tests, versions, C FFI |
 | [07 – AI](07-ai.md) | Shape-typed tensors, devices, autodiff, `nn`/`optim`/`data`, the Python bridge |
 | [08 – Standard library](08-stdlib.md) | Outline of the `std` modules |
 

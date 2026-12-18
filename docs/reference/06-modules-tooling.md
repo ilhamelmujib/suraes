@@ -194,9 +194,8 @@ fun saves(store: Store) {
 [package]
 name = "sentiment"
 version = "0.1.0"
-edition = "2027"
 license = "MIT"
-suraes = ">=0.3"              # optional: the oldest suraes this works with
+suraes = ">=0.3, <0.4"        # optional: the suraes versions this works with
 
 [dependencies]
 tokenizers = "1.2"
@@ -208,7 +207,7 @@ venv = ".venv"
 
 - The lock file `suraes.lock` is generated automatically for reproducible builds.
 - **Implementation status (Phase 3b.5):** dependencies from git (`tok = { git = "URL", tag = "v1" }`, also `branch`/`rev`, and `dir = "redis"` for a package in a folder of the repository, so one repository can hold many packages) or from a directory (`{ path = "../x" }`), with `suraes add`/`update` and `suraes.lock`; packages are cloned into `build/deps/`. Registry versions (`tokenizers = "1.2"`) are not supported yet.
-- `suraes = ">=X.Y"` in `[package]`: the oldest suraes the project or package works with (`>=X`, `>=X.Y`, `>=X.Y.Z`). An older suraes refuses to build it, and refuses to add a dependency that needs a newer one, with a message naming both versions. A pre-release (`0.3.0-dev`) counts as its release.
+- `suraes = ">=X.Y"` or `suraes = ">=X.Y, <X.Z"` in `[package]`: the oldest suraes the project or package works with, and optionally the first one it was not checked with (versions are `X`, `X.Y`, or `X.Y.Z`). A suraes outside the range refuses to build it, and refuses to add a dependency it does not fit, with a message naming both versions; `SURAES_ALLOW_NEWER=1` lets a suraes past the `<` bound try anyway. A pre-release (`0.4.0-dev`) counts as its release, so `<0.4` refuses it too. Official packages always give the `<` bound (see [§6.7](#67-versions-and-stability)).
 - Official packages: `suraes add redis` (or `redis@0.2.1`) looks up the release tags `NAME-vX.Y.Z` of [suraes-packages](https://github.com/ilhamelmujib/suraes-packages), takes the newest one this suraes can build (or the version asked for), and writes `redis = { git = "…/suraes-packages.git", tag = "redis-v0.2.1", dir = "redis" }`. Pre-release tags are skipped. `SURAES_PACKAGES_REPO` replaces the repository (a mirror or a local copy). A registry server (for example, `pkg.suraes.dev`) is **planned**; other packages come from git or a local folder.
 
 ## 6.6 C interop
@@ -228,8 +227,23 @@ fun main() {
 - Exporting a suraes function to C: `@export("suraes_add") public fun add(a: Int32, b: Int32) -> Int32`. The argument is the C symbol name; `suraes build --lib` writes an object file with only the exported functions.
 - Recommended pattern: wrap C calls in safe suraes functions once, in a single module.
 
-## 6.7 Editions and stability
+## 6.7 Versions and stability
 
-- Every package declares `edition = "2027"`. **Breaking changes may only be introduced in a new edition.** Packages from different editions can still use each other.
-- `suraes fix --edition 2030` migrates code automatically.
-- There is no stability guarantee before 1.0. After 1.0, code that compiles under edition X **continues to compile** with every later compiler version.
+suraes and its packages follow [semantic versioning](https://semver.org/), with these
+rules while the version is `0.x`:
+
+| Release | suraes | A package |
+|---|---|---|
+| Patch (`0.3.1`) | never breaks code that worked: fixes only | the same |
+| Minor (`0.4.0`) | may break code; every such change is listed under **Breaking** in the CHANGELOG with how to move, and `suraes fmt --migrate` rewrites it where it can | the same, and the package's `suraes = ">=…, <…"` names the suraes versions it was checked with |
+| Removal | a feature is deprecated (with a warning) in one minor release before it goes in the next | the same |
+
+- A program that uses packages is safe to rebuild: `suraes.lock` pins every package's
+  commit, and a package past its `<` bound is refused instead of failing to compile.
+- When suraes `0.N` comes out, the official packages are tested with it and released
+  again with `<0.N+1` (only the bound changes, in a patch release) or with the changes it
+  needs (a minor release).
+- **Editions (planned for 1.0, not implemented yet):** after 1.0, breaking changes will
+  only come in a new edition (`edition = "2027"` in `[package]`), packages of different
+  editions will use each other, and `suraes fix --edition` will migrate code. Code that
+  compiles under an edition will keep compiling with every later suraes.

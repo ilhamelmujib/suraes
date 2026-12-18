@@ -3,12 +3,19 @@
 All notable changes to suraes are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
-project will follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from its
-first release.
+project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the
+version is `0.x`, a minor release may break code: every such change is listed under
+**Breaking**, with how to move ([the rules](docs/reference/06-modules-tooling.md#67-versions-and-stability)).
 
 ## [Unreleased]
 
 ### Added
+
+- **`suraes = ">=0.3, <0.4"`**: a project or package can name the first suraes it was not
+  checked with. A suraes at or past that bound (`0.4.0-dev` included) refuses to build
+  it, or to add it as a dependency, and says why; `SURAES_ALLOW_NEWER=1` tries anyway.
+  `suraes add NAME` no longer looks for an older version of an official package when
+  the newest one was made for an older suraes.
 
 - **`suraes add redis`**: a name with no `--git` or `--path` is an official package from
   [suraes-packages](https://github.com/ilhamelmujib/suraes-packages). suraes picks the
