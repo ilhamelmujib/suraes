@@ -110,6 +110,13 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **Closing a socket wakes a task that waits on it.** A task blocked in `read`, `readInto`
+  or `accept` while another task closed that connection or listener could sleep for ever:
+  on Linux every time (a closed socket leaves epoll without an event), on macOS when the
+  close came just before the wait began (8 of 15 runs of a test that closes 400 reading
+  connections). The close now wakes the waiter, and a wait that starts after it ends at
+  once, so the call returns an error. Test: `tests/misc/netCloseWakes.sur`.
+
 - **Lightweight tasks no longer wake sleeping workers for nothing.** A task spawned
   while workers slept woke one without counting it, so the count of workers looking for
   work went below zero and stayed there: from then on every busy worker woke all the
