@@ -11,6 +11,13 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **Smaller WebAssembly modules**: `--target wasm32-wasi` links only the runtime functions
+  and string constants that the program can reach (from `_start`, through calls, closures,
+  `spawn` and runtime symbols), as the native linker already did. A hello world drops from
+  1,382,305 to 95,904 bytes, a program with `import std.ai.*` and `zeros(2, 3)` from
+  1,382,393 to 215,582 bytes, and one using `std.stats` to 103,357 bytes. `std.ai` and
+  `std.stats` in the standard library cost nothing in a program that does not use them.
+
 - **Lazy sequences**: `xs.lazy()` on a list, set, map or range gives a `Seq[T]`. Its steps
   (`map`, `filter`, `take`, `skip`, `takeWhile`, `skipWhile`, `enumerate`, `zip`) are fused
   into one loop with no lists in between, and `find`/`first`/`any`/`take` stop early, so
