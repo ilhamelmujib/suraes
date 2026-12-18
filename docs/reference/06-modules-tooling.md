@@ -176,7 +176,7 @@ fun saves(store: Store) {
 | `suraes test` / `suraes bench` | Tests / benchmarks |
 | `suraes fmt` | The **official formatter, with no options**. One style for everyone. `--migrate` rewrites old syntax the new way (`fn` → `fun`, `match` → `when`, `and` → `&&`, `int` → `Int`, `{k: v}` → `[k: v]`, `0..n` → `0..<n`, `extend` → `extension`, library names such as `xs.len()` → `xs.count`); `--migrate --program main.sur files…` does the same for the modules of one program |
 | `suraes lint` | Linter (including `perf`, `style`, `correctness`) |
-| `suraes add <package>` | Add a dependency |
+| `suraes add <package>[@version]` | Add a dependency: an official package by name, or any package with `--git URL` / `--path DIR` |
 | `suraes doc` | Documentation from `///` comments |
 | `suraes repl` | Interactive REPL (since Phase 1) |
 | `suraes ai "request" [file.sur]` | A local model (a GGUF file: `--model`, or `$SURAES_AI_MODEL`) writes a program for the request, with the language reference for models (website/llms-full.txt) as its system message. The program is checked (`suraes check --json`), built, and run (`--no-run`: not run); when it does not compile or stops with an error, the model sees the errors and writes it again, for at most three rounds (`--rounds N`). With a file, the model changes that program, or writes a new one there, and the file is replaced, formatted, only when the program works. `--cpu` runs the model on the CPU. The program of the command is embedded in `suraes` and built once, then cached in `$TMPDIR`; so is the model's cache of the system message (`Llm.saveCache`), so that a request only reads the request |
@@ -209,7 +209,7 @@ venv = ".venv"
 - The lock file `suraes.lock` is generated automatically for reproducible builds.
 - **Implementation status (Phase 3b.5):** dependencies from git (`tok = { git = "URL", tag = "v1" }`, also `branch`/`rev`, and `dir = "redis"` for a package in a folder of the repository, so one repository can hold many packages) or from a directory (`{ path = "../x" }`), with `suraes add`/`update` and `suraes.lock`; packages are cloned into `build/deps/`. Registry versions (`tokenizers = "1.2"`) are not supported yet.
 - `suraes = ">=X.Y"` in `[package]`: the oldest suraes the project or package works with (`>=X`, `>=X.Y`, `>=X.Y.Z`). An older suraes refuses to build it, and refuses to add a dependency that needs a newer one, with a message naming both versions. A pre-release (`0.3.0-dev`) counts as its release.
-- Official package registry: **(planned after 0.1)** (for example, `pkg.suraes.dev`). Until then, packages come from git or a local folder (`suraes add`).
+- Official packages: `suraes add redis` (or `redis@0.2.1`) looks up the release tags `NAME-vX.Y.Z` of [suraes-packages](https://github.com/ilhamelmujib/suraes-packages), takes the newest one this suraes can build (or the version asked for), and writes `redis = { git = "…/suraes-packages.git", tag = "redis-v0.2.1", dir = "redis" }`. Pre-release tags are skipped. `SURAES_PACKAGES_REPO` replaces the repository (a mirror or a local copy). A registry server (for example, `pkg.suraes.dev`) is **planned**; other packages come from git or a local folder.
 
 ## 6.6 C interop
 

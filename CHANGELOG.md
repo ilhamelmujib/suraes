@@ -8,6 +8,14 @@ first release.
 
 ## [Unreleased]
 
+### Added
+
+- **`suraes add redis`**: a name with no `--git` or `--path` is an official package from
+  [suraes-packages](https://github.com/ilhamelmujib/suraes-packages). suraes picks the
+  newest release tag (`redis-v0.2.1`) that works with this suraes, or the one asked for
+  (`suraes add postgres@0.1.0`), and writes the full git line to `suraes.toml`.
+  `SURAES_PACKAGES_REPO` points it at another repository (a mirror, or a local copy).
+
 ## [0.3.0] - 2026-12-18
 
 ### Security
