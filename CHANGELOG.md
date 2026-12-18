@@ -11,6 +11,18 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **Signing in `std.crypto`, and big numbers and curves on machine code.** `ec.sign`
+  makes ECDSA signatures with the deterministic nonces of RFC 6979 (checked against its
+  test vectors), and `rsa.signPkcs1`/`signPss` sign with an `RsaPrivateKey` (the Chinese
+  remainder theorem, blinded exponents, the result checked before it is returned).
+  `crypto.hmacKey`/`hmacWith` prepare an HMAC key once. Montgomery arithmetic in
+  `std.crypto.bn` runs as machine code on arm64 and x86-64 without allocating, and the
+  curves use a fixed-base table for their base point. On an M-series Mac: P-256 public key
+  1,555 → 92 µs, P-256 ECDH 1,541 → 188 µs, P-384 public key 2,989 → 176 µs, RSA-2048
+  verify 767 → 26 µs; P-256 sign 105 µs, verify 240 µs, RSA-2048 sign 697 µs. Same
+  results on arm64 and x86-64 Linux and in WebAssembly (the portable code). TLS, x509,
+  `postgres` and `jwt` pass unchanged.
+
 - **A shared package cache and checksums in `suraes.lock`.** Git packages now live in one
   cache per machine, `~/.suraes/cache` (`$SURAES_CACHE` replaces it; delete the folder to
   clear it): a bare mirror of each repository and the files of each commit used, read in

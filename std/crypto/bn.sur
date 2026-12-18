@@ -2,6 +2,127 @@
 // Montgomery arithmetic modulo an odd number: the fields and scalars of the elliptic
 // curves, and RSA. Carries and selections use masks, not branches, so arithmetic on
 // secrets runs in the same time whatever their value; only the sizes are public.
+//
+// The products work on a flat workspace: one `[Int]` that holds the operands, the
+// result and the scratch limbs of a whole computation, each a run of `n` limbs at an
+// offset the caller chooses ([mulAt], [sqrAt], [addAt], [subAt]). Nothing allocates
+// while they run, so an exponentiation or a point multiplication allocates once. The
+// list-returning functions ([mul], [addMod], [powMont], …) are the convenient forms.
+
+import std.unsafe as mem
+
+// ---------- machine-code kernels ----------
+//
+// On arm64 and on x86-64 (not Windows) the Montgomery product, the modular sum and
+// the modular difference run as machine code (`bn_montmul`, `bn_addmod`, `bn_submod`
+// in compiler/kernels.sur): plain multiply and add-with-carry instructions, no branch
+// on a limb. They take raw addresses of limbs; the portable bodies below (what runs
+// on a target without kernels, were they called) do the same on lists. The workspace
+// list passed to [mulAt] and the others must not be shared with another variable: the
+// kernels write through its address.
+
+@extern("sr_list_release")
+unsafe fun listRelease(l: Int) -> Bool
+
+/// The address of the first limb of `l` (valid while `l` lives and is not changed in
+/// size).
+unsafe fun intsAt(l: [Int]) -> Int {
+    let p = mem.transmute[Int](l)
+    let data = mem.ptr[Int](p + 16).read()
+    // the word took a reference of its own: given back (the caller's keeps the list)
+    let _ = listRelease(p)
+    data
+}
+
+@cfg("aarch64")
+@cfg("macos")
+fun hasKernel() -> Bool = true
+
+@cfg("aarch64")
+@cfg("linux")
+fun hasKernel() -> Bool = true
+
+@cfg("x86_64")
+@cfg("linux", "macos")
+fun hasKernel() -> Bool = true
+
+@cfg("x86_64")
+@cfg("windows")
+fun hasKernel() -> Bool = false
+
+@cfg("wasm32")
+fun hasKernel() -> Bool = false
+
+unsafe fun rdLimbs(p: Int, n: Int) -> [Int] {
+    var l = List.filled(n, 0)
+    for i in 0..<n {
+        l[i] = mem.ptr[Int](p + 8 * i).read()
+    }
+    l
+}
+
+unsafe fun wrLimbs(p: Int, l: [Int]) {
+    for i in 0..<l.count {
+        mem.ptr[Int](p + 8 * i).write(l[i])
+    }
+}
+
+/// d = a * b / 2^(64n) mod m on limbs at raw addresses (k = -m^-1 mod 2^64).
+@kernel("bn_montmul")
+unsafe fun kMontMul(d: Int, a: Int, b: Int, m: Int, n: Int, k: Int) {
+    var w = List.filled(5 * n + 2, 0)
+    let al = rdLimbs(a, n)
+    let bl = rdLimbs(b, n)
+    for j in 0..<n {
+        w[j] = al[j]
+        w[n + j] = bl[j]
+    }
+    let c = Mont(m=rdLimbs(m, n), n=n, k=k, rr=[], one=[], mp=0)
+    mulPortable(c, &w, 2 * n, 0, n, 3 * n)
+    var r = List.filled(n, 0)
+    for j in 0..<n {
+        r[j] = w[2 * n + j]
+    }
+    wrLimbs(d, r)
+}
+
+/// d = (a + b) mod m on limbs at raw addresses.
+@kernel("bn_addmod")
+unsafe fun kAddMod(d: Int, a: Int, b: Int, m: Int, n: Int) {
+    var w = List.filled(3 * n, 0)
+    let al = rdLimbs(a, n)
+    let bl = rdLimbs(b, n)
+    for j in 0..<n {
+        w[j] = al[j]
+        w[n + j] = bl[j]
+    }
+    let c = Mont(m=rdLimbs(m, n), n=n, k=0, rr=[], one=[], mp=0)
+    addPortable(c, &w, 2 * n, 0, n)
+    var r = List.filled(n, 0)
+    for j in 0..<n {
+        r[j] = w[2 * n + j]
+    }
+    wrLimbs(d, r)
+}
+
+/// d = (a - b) mod m on limbs at raw addresses.
+@kernel("bn_submod")
+unsafe fun kSubMod(d: Int, a: Int, b: Int, m: Int, n: Int) {
+    var w = List.filled(3 * n, 0)
+    let al = rdLimbs(a, n)
+    let bl = rdLimbs(b, n)
+    for j in 0..<n {
+        w[j] = al[j]
+        w[n + j] = bl[j]
+    }
+    let c = Mont(m=rdLimbs(m, n), n=n, k=0, rr=[], one=[], mp=0)
+    subPortable(c, &w, 2 * n, 0, n)
+    var r = List.filled(n, 0)
+    for j in 0..<n {
+        r[j] = w[2 * n + j]
+    }
+    wrLimbs(d, r)
+}
 
 /// The carry out of `a + b` that gave `s` (0 or 1).
 fun carryOf(a: Int, b: Int, s: Int) -> Int = ((a & b) | ((a | b) & ~s)).shr_u(63)
@@ -99,87 +220,365 @@ public struct Mont {
     /// -m^-1 mod 2^64
     k: Int
     /// R^2 mod m
-    rr: [Int]
+    public rr: [Int]
     /// R mod m (one, in Montgomery form)
     public one: [Int]
+    /// the address of the limbs of `m` for the kernels (0 where there are none)
+    mp: Int
 }
 
-/// The Montgomery context of odd modulus `m`.
+/// A context of `m` with the address of its limbs.
+fun ctxOf(m: [Int], n: Int, k: Int, rr: [Int], one: [Int]) -> Mont {
+    let mp = if hasKernel() { unsafe { intsAt(m) } } else { 0 }
+    Mont(m=m, n=n, k=k, rr=rr, one=one, mp=mp)
+}
+
+/// The Montgomery context of odd modulus `m`: the inverse by Newton's iteration, R mod
+/// m by one subtraction (or a few doublings), and R^2 mod m in about log2(64n)
+/// Montgomery squarings.
 public fun mont(m: [Int]) -> Mont {
     let n = m.count
-    // the inverse of m[0] mod 2^64 by Newton's iteration (each step doubles the bits)
+    // the inverse of m[0] mod 2^64 (each step doubles the bits)
     var x = 1
     for _ in 0..<6 {
         x = x.wrapping_mul(2.wrapping_sub(m[0].wrapping_mul(x)))
     }
-    // R mod m and R^2 mod m by doubling 1 (the modulus is public)
-    var r = List.filled(n, 0)
-    r[0] = 1
-    var one = r
-    var t = List.filled(n, 0)
-    for i in 0..<(128 * n) {
-        let c = addTo(&t, r, r, n)
-        var u = List.filled(n, 0)
-        let bw = subTo(&u, t, m, n)
-        // keep t - m when t >= m: a carry out, or no borrow
-        r = pick(c | (1 - bw), u, t)
-        if i == 64 * n - 1 {
-            one = r
+    let k = 0.wrapping_sub(x)
+    // R mod m: R - m when the top bit is set, else 2^(L-1) (L the bit length of m)
+    // doubled up to 2^(64n) (the modulus is public)
+    var one = List.filled(n, 0)
+    var top = n - 1
+    while top > 0 && m[top] == 0 {
+        top -= 1
+    }
+    let c0 = ctxOf(m, n, k, [], [])
+    if m[n - 1] < 0 {
+        let _ = subTo(&one, List.filled(n, 0), m, n)
+    } else {
+        var bits = 64 * top
+        var v = m[top]
+        while v != 0 {
+            bits += 1
+            v = v.shr_u(1)
+        }
+        // 2^(bits-1) < m
+        one[(bits - 1) >> 6] = 1 << ((bits - 1) & 63)
+        for _ in 0..<(64 * n - bits + 1) {
+            one = addMod(c0, one, one)
         }
     }
-    Mont(m=m, n=n, k=0.wrapping_sub(x), rr=r, one=one)
+    // y_e = 2^e R mod m has mul(y_a, y_b) = y_(a+b): from y_1 = 2R, squarings and
+    // doublings reach y_(64n) = R^2
+    let c1 = ctxOf(m, n, k, [], one)
+    let y1 = addMod(c1, one, one)
+    var y = y1
+    let e = 64 * n
+    var bit = 62
+    while bit >= 0 && ((e >> bit) & 1) == 0 {
+        bit -= 1
+    }
+    var i = bit - 1
+    while i >= 0 {
+        y = mul(c1, y, y)
+        if ((e >> i) & 1) == 1 {
+            y = mul(c1, y, y1)
+        }
+        i -= 1
+    }
+    ctxOf(m, n, k, y, one)
 }
 
-/// a * b * R^-1 mod m (CIOS), for `a` and `b` below m.
-public fun mul(c: Mont, a: [Int], b: [Int]) -> [Int] {
+/// The limbs that [mulAt] and [sqrAt] need after their operands: `2n + 2`.
+public fun scratchLimbs(c: Mont) -> Int = 2 * c.n + 2
+
+/// d = a * b * R^-1 mod m, each a run of `n` limbs of `w` at offsets `d`, `a` and `b`
+/// (below m; `d` may be `a` or `b`), with `s` the offset of `n + 2` scratch limbs.
+/// Interleaved Montgomery product, the multiplication and the reduction in one pass.
+public fun mulAt(c: Mont, inout w: [Int], d: Int, a: Int, b: Int, s: Int) {
+    if hasKernel() {
+        unsafe {
+            let p = intsAt(w)
+            kMontMul(p + 8 * d, p + 8 * a, p + 8 * b, c.mp, c.n, c.k)
+        }
+        return
+    }
+    mulPortable(c, &w, d, a, b, s)
+}
+
+/// [mulAt] without the kernel.
+fun mulPortable(c: Mont, inout w: [Int], d: Int, a: Int, b: Int, s: Int) {
     let n = c.n
+    let k = c.k
     let m = c.m
-    var t = List.filled(n + 2, 0)
+    for i in 0..<(n + 1) {
+        w[s + i] = 0
+    }
+    let m0 = m[0]
     for i in 0..<n {
-        let bi = b[i]
+        let bi = w[b + i]
+        let a0 = w[a]
+        var lo = a0.wrapping_mul(bi)
+        var hi = a0.mul_hi_u(bi)
+        let t0 = w[s]
+        let s0 = lo.wrapping_add(t0)
+        hi = hi.wrapping_add(carryOf(lo, t0, s0))
+        let q = s0.wrapping_mul(k)
+        let l0 = q.wrapping_mul(m0)
+        var h0 = q.mul_hi_u(m0)
+        // s0 + l0 is 0 mod 2^64: only its carry is left
+        h0 = h0.wrapping_add(carryOf(s0, l0, s0.wrapping_add(l0)))
+        var ca = hi
+        var cm = h0
+        for j in 1..<n {
+            let aj = w[a + j]
+            lo = aj.wrapping_mul(bi)
+            hi = aj.mul_hi_u(bi)
+            let tj = w[s + j]
+            let x1 = lo.wrapping_add(tj)
+            hi = hi.wrapping_add(carryOf(lo, tj, x1))
+            let x2 = x1.wrapping_add(ca)
+            hi = hi.wrapping_add(carryOf(x1, ca, x2))
+            ca = hi
+            let mj = m[j]
+            let l = q.wrapping_mul(mj)
+            var hh = q.mul_hi_u(mj)
+            let y1 = l.wrapping_add(x2)
+            hh = hh.wrapping_add(carryOf(l, x2, y1))
+            let y2 = y1.wrapping_add(cm)
+            hh = hh.wrapping_add(carryOf(y1, cm, y2))
+            cm = hh
+            w[s + j - 1] = y2
+        }
+        let tn = w[s + n]
+        let u1 = tn.wrapping_add(ca)
+        let u2 = u1.wrapping_add(cm)
+        w[s + n - 1] = u2
+        w[s + n] = carryOf(tn, ca, u1) | carryOf(u1, cm, u2)
+    }
+    finishAt(c, &w, d, s, w[s + n])
+}
+
+/// d = a^2 * R^-1 mod m (see [mulAt]); `s` is the offset of `2n + 2` scratch limbs.
+/// The square of `a` takes about half the multiplications of a product, then a
+/// Montgomery reduction of the `2n` limbs.
+public fun sqrAt(c: Mont, inout w: [Int], d: Int, a: Int, s: Int) {
+    // a kernel product, or (small n) the product: the dedicated square pays from about 12 limbs
+    if hasKernel() || c.n < 12 {
+        mulAt(c, &w, d, a, a, s)
+        return
+    }
+    let n = c.n
+    let k = c.k
+    let m = c.m
+    for i in 0..<(2 * n + 1) {
+        w[s + i] = 0
+    }
+    // the products a[i] * a[j] for i < j
+    for i in 0..<(n - 1) {
+        let ai = w[a + i]
+        var carry = 0
+        for j in (i + 1)..<n {
+            let aj = w[a + j]
+            let lo = ai.wrapping_mul(aj)
+            var hi = ai.mul_hi_u(aj)
+            let tk = w[s + i + j]
+            let x1 = lo.wrapping_add(tk)
+            hi = hi.wrapping_add(carryOf(lo, tk, x1))
+            let x2 = x1.wrapping_add(carry)
+            hi = hi.wrapping_add(carryOf(x1, carry, x2))
+            carry = hi
+            w[s + i + j] = x2
+        }
+        w[s + i + n] = carry
+    }
+    // doubled, plus the squares a[i]^2
+    var prev = 0
+    for i in 0..<(2 * n) {
+        let v = w[s + i]
+        w[s + i] = (v << 1) | prev
+        prev = v.shr_u(63)
+    }
+    var cr = 0
+    for i in 0..<n {
+        let ai = w[a + i]
+        let lo = ai.wrapping_mul(ai)
+        let hi = ai.mul_hi_u(ai)
+        let t0 = w[s + 2 * i]
+        let x1 = t0.wrapping_add(lo)
+        let x2 = x1.wrapping_add(cr)
+        w[s + 2 * i] = x2
+        let cin = carryOf(t0, lo, x1) | carryOf(x1, cr, x2)
+        let t1 = w[s + 2 * i + 1]
+        let y1 = t1.wrapping_add(hi)
+        let y2 = y1.wrapping_add(cin)
+        w[s + 2 * i + 1] = y2
+        cr = carryOf(t1, hi, y1) | carryOf(y1, cin, y2)
+    }
+    // Montgomery reduction: row i adds q * m at limb i, which clears limb i
+    var top = 0
+    for i in 0..<n {
+        let q = w[s + i].wrapping_mul(k)
         var carry = 0
         for j in 0..<n {
-            // t[j] + a[j] * bi + carry
-            let lo = a[j].wrapping_mul(bi)
-            var hi = a[j].mul_hi_u(bi)
-            let s1 = lo.wrapping_add(t[j])
-            hi = hi.wrapping_add(carryOf(lo, t[j], s1))
-            let s2 = s1.wrapping_add(carry)
-            hi = hi.wrapping_add(carryOf(s1, carry, s2))
-            t[j] = s2
+            let mj = m[j]
+            let lo = q.wrapping_mul(mj)
+            var hi = q.mul_hi_u(mj)
+            let tk = w[s + i + j]
+            let x1 = lo.wrapping_add(tk)
+            hi = hi.wrapping_add(carryOf(lo, tk, x1))
+            let x2 = x1.wrapping_add(carry)
+            hi = hi.wrapping_add(carryOf(x1, carry, x2))
             carry = hi
+            w[s + i + j] = x2
         }
-        let s = t[n].wrapping_add(carry)
-        t[n + 1] = carryOf(t[n], carry, s)
-        t[n] = s
-        let q = t[0].wrapping_mul(c.k)
-        // t + q * m, shifted down one limb
-        var lo = q.wrapping_mul(m[0])
-        var hi = q.mul_hi_u(m[0])
-        let s0 = lo.wrapping_add(t[0])
-        carry = hi.wrapping_add(carryOf(lo, t[0], s0))
-        for j in 1..<n {
-            lo = q.wrapping_mul(m[j])
-            hi = q.mul_hi_u(m[j])
-            let s1 = lo.wrapping_add(t[j])
-            hi = hi.wrapping_add(carryOf(lo, t[j], s1))
-            let s2 = s1.wrapping_add(carry)
-            hi = hi.wrapping_add(carryOf(s1, carry, s2))
-            t[j - 1] = s2
-            carry = hi
-        }
-        let s3 = t[n].wrapping_add(carry)
-        t[n - 1] = s3
-        t[n] = t[n + 1] + carryOf(t[n], carry, s3)
+        let tk = w[s + i + n]
+        let y1 = tk.wrapping_add(carry)
+        let y2 = y1.wrapping_add(top)
+        w[s + i + n] = y2
+        top = carryOf(tk, carry, y1) | carryOf(y1, top, y2)
     }
-    // the result is below 2m: subtract m once if it is not below m
-    var u = List.filled(n, 0)
-    let bw = subTo(&u, t, m, n)
+    finishAt(c, &w, d, s + n, top)
+}
+
+/// d = the `n` limbs at `src` (below 2m, with `top` the carry above them) minus m when
+/// they are not below m: a mask, not a branch.
+fun finishAt(c: Mont, inout w: [Int], d: Int, src: Int, top: Int) {
+    let n = c.n
+    let m = c.m
+    var bw = 0
+    for j in 0..<n {
+        let x = w[src + j]
+        let d0 = x.wrapping_sub(m[j])
+        bw = borrowOf(x, m[j], d0) | borrowOf(d0, bw, d0.wrapping_sub(bw))
+    }
+    let mask = 0.wrapping_sub(top | (1 - bw))
+    bw = 0
+    for j in 0..<n {
+        let x = w[src + j]
+        let mj = m[j] & mask
+        let d0 = x.wrapping_sub(mj)
+        let r = d0.wrapping_sub(bw)
+        bw = borrowOf(x, mj, d0) | borrowOf(d0, bw, r)
+        w[d + j] = r
+    }
+}
+
+/// d = (a + b) mod m, for `a` and `b` below m (`d` may be either).
+public fun addAt(c: Mont, inout w: [Int], d: Int, a: Int, b: Int) {
+    if hasKernel() {
+        unsafe {
+            let p = intsAt(w)
+            kAddMod(p + 8 * d, p + 8 * a, p + 8 * b, c.mp, c.n)
+        }
+        return
+    }
+    addPortable(c, &w, d, a, b)
+}
+
+fun addPortable(c: Mont, inout w: [Int], d: Int, a: Int, b: Int) {
+    let n = c.n
+    var cr = 0
+    for j in 0..<n {
+        let x = w[a + j]
+        let y = w[b + j]
+        let s0 = x.wrapping_add(y)
+        let s1 = s0.wrapping_add(cr)
+        cr = carryOf(x, y, s0) | carryOf(s0, cr, s1)
+        w[d + j] = s1
+    }
+    finishAt(c, &w, d, d, cr)
+}
+
+/// d = (a - b) mod m (`d` may be either).
+public fun subAt(c: Mont, inout w: [Int], d: Int, a: Int, b: Int) {
+    if hasKernel() {
+        unsafe {
+            let p = intsAt(w)
+            kSubMod(p + 8 * d, p + 8 * a, p + 8 * b, c.mp, c.n)
+        }
+        return
+    }
+    subPortable(c, &w, d, a, b)
+}
+
+fun subPortable(c: Mont, inout w: [Int], d: Int, a: Int, b: Int) {
+    let n = c.n
+    let m = c.m
+    var bw = 0
+    for j in 0..<n {
+        let x = w[a + j]
+        let y = w[b + j]
+        let d0 = x.wrapping_sub(y)
+        let d1 = d0.wrapping_sub(bw)
+        bw = borrowOf(x, y, d0) | borrowOf(d0, bw, d1)
+        w[d + j] = d1
+    }
+    // add m back when it borrowed
+    let mask = 0.wrapping_sub(bw)
+    var cr = 0
+    for j in 0..<n {
+        let x = w[d + j]
+        let mj = m[j] & mask
+        let s0 = x.wrapping_add(mj)
+        let s1 = s0.wrapping_add(cr)
+        cr = carryOf(x, mj, s0) | carryOf(s0, cr, s1)
+        w[d + j] = s1
+    }
+}
+
+/// The `n` limbs at `src` into `d`.
+public fun copyAt(inout w: [Int], d: Int, src: Int, n: Int) {
+    for j in 0..<n {
+        w[d + j] = w[src + j]
+    }
+}
+
+/// d = the run of `n` limbs number `idx` of `table`, chosen by reading all `count` of
+/// them (the same work and memory accesses for every `idx`).
+public fun selectAt(inout w: [Int], d: Int, table: [Int], idx: Int, count: Int, n: Int) {
+    for j in 0..<n {
+        w[d + j] = 0
+    }
+    for i in 0..<count {
+        let x = i ^ idx
+        // all ones when i == idx
+        let mask = (x | 0.wrapping_sub(x)).shr_u(63) - 1
+        let at = i * n
+        for j in 0..<n {
+            w[d + j] = w[d + j] | (table[at + j] & mask)
+        }
+    }
+}
+
+/// Like [selectAt], with the table inside `w`, at offset `tb`.
+public fun selectIn(inout w: [Int], d: Int, tb: Int, idx: Int, count: Int, n: Int) {
+    for j in 0..<n {
+        w[d + j] = 0
+    }
+    for i in 0..<count {
+        let x = i ^ idx
+        let mask = (x | 0.wrapping_sub(x)).shr_u(63) - 1
+        let at = tb + i * n
+        for j in 0..<n {
+            w[d + j] = w[d + j] | (w[at + j] & mask)
+        }
+    }
+}
+
+/// a * b * R^-1 mod m (for `a` and `b` below m).
+public fun mul(c: Mont, a: [Int], b: [Int]) -> [Int] {
+    let n = c.n
+    var w = List.filled(5 * n + 2, 0)
+    for j in 0..<n {
+        w[j] = a[j]
+        w[n + j] = b[j]
+    }
+    mulAt(c, &w, 2 * n, 0, n, 3 * n)
     var r = List.filled(n, 0)
     for j in 0..<n {
-        r[j] = t[j]
+        r[j] = w[2 * n + j]
     }
-    pick(t[n] | (1 - bw), u, r)
+    r
 }
 
 /// `a` (below m) in Montgomery form: a * R mod m.
@@ -194,38 +593,170 @@ public fun fromMont(c: Mont, a: [Int]) -> [Int] {
 
 /// (a + b) mod m, for `a` and `b` below m (any form, both the same).
 public fun addMod(c: Mont, a: [Int], b: [Int]) -> [Int] {
-    var t = List.filled(c.n, 0)
-    let carry = addTo(&t, a, b, c.n)
-    var u = List.filled(c.n, 0)
-    let bw = subTo(&u, t, c.m, c.n)
-    pick(carry | (1 - bw), u, t)
-}
-
-/// (a - b) mod m.
-public fun subMod(c: Mont, a: [Int], b: [Int]) -> [Int] {
-    var t = List.filled(c.n, 0)
-    let bw = subTo(&t, a, b, c.n)
-    var u = List.filled(c.n, 0)
-    let _ = addTo(&u, t, c.m, c.n)
-    pick(bw, u, t)
-}
-
-/// `a` (Montgomery form) to the power `e` (an ordinary integer, public: the exponent
-/// of RSA, or m - 2 for an inverse), in Montgomery form.
-public fun powMont(c: Mont, a: [Int], e: [Int]) -> [Int] {
-    var r = c.one
-    var i = 64 * e.count - 1
-    while i >= 0 {
-        r = mul(c, r, r)
-        if (e[i >> 6].shr_u(i & 63) & 1) == 1 {
-            r = mul(c, r, a)
-        }
-        i -= 1
+    let n = c.n
+    var w = List.filled(3 * n, 0)
+    for j in 0..<n {
+        w[j] = a[j]
+        w[n + j] = b[j]
+    }
+    addAt(c, &w, 2 * n, 0, n)
+    var r = List.filled(n, 0)
+    for j in 0..<n {
+        r[j] = w[2 * n + j]
     }
     r
 }
 
-/// The inverse of `a` (Montgomery form) modulo a prime m: a^(m-2).
+/// (a - b) mod m.
+public fun subMod(c: Mont, a: [Int], b: [Int]) -> [Int] {
+    let n = c.n
+    var w = List.filled(3 * n, 0)
+    for j in 0..<n {
+        w[j] = a[j]
+        w[n + j] = b[j]
+    }
+    subAt(c, &w, 2 * n, 0, n)
+    var r = List.filled(n, 0)
+    for j in 0..<n {
+        r[j] = w[2 * n + j]
+    }
+    r
+}
+
+/// `a * b` in `a.count + b.count` limbs (schoolbook; no branch on the values).
+public fun mulFull(a: [Int], b: [Int]) -> [Int] {
+    var o = List.filled(a.count + b.count, 0)
+    for i in 0..<b.count {
+        let bi = b[i]
+        var carry = 0
+        for j in 0..<a.count {
+            let lo = a[j].wrapping_mul(bi)
+            var hi = a[j].mul_hi_u(bi)
+            let t = o[i + j]
+            let x1 = lo.wrapping_add(t)
+            hi = hi.wrapping_add(carryOf(lo, t, x1))
+            let x2 = x1.wrapping_add(carry)
+            hi = hi.wrapping_add(carryOf(x1, carry, x2))
+            carry = hi
+            o[i + j] = x2
+        }
+        o[i + a.count] = carry
+    }
+    o
+}
+
+/// The number of bits of `a` (0 for zero). Public values only.
+public fun bitLength(a: [Int]) -> Int {
+    var i = a.count - 1
+    while i >= 0 {
+        if a[i] != 0 {
+            var b = 0
+            var v = a[i]
+            while v != 0 {
+                b += 1
+                v = v.shr_u(1)
+            }
+            return 64 * i + b
+        }
+        i -= 1
+    }
+    0
+}
+
+/// Bits `at ..< at + k` of `e` (k at most 8; bits past the end are zero).
+fun bitsAt(e: [Int], at: Int, k: Int) -> Int {
+    let i = at >> 6
+    let sh = at & 63
+    var v = 0
+    if i < e.count {
+        v = e[i].shr_u(sh)
+        if sh + k > 64 && i + 1 < e.count {
+            v = v | (e[i + 1] << (64 - sh))
+        }
+    }
+    v & ((1 << k) - 1)
+}
+
+/// `a` (Montgomery form) to the power `e` (an ordinary integer), in Montgomery form.
+/// The exponent is PUBLIC: the time depends on its bits (RSA's e, or m - 2 for the
+/// inverse modulo a public prime). Squarings and a window of 1 to 5 bits.
+public fun powMont(c: Mont, a: [Int], e: [Int]) -> [Int] {
+    let n = c.n
+    let bits = bitLength(e)
+    if bits == 0 {
+        return c.one
+    }
+    let k = if bits > 512 { 5 } else if bits > 128 { 4 } else if bits > 24 { 3 } else { 1 }
+    // slot 0: the result, slot i: a^i (1 <= i < 2^k), then the scratch
+    let slots = 1 << k
+    let sc = slots * n
+    var w = List.filled(sc + 2 * n + 2, 0)
+    for j in 0..<n {
+        w[n + j] = a[j]
+    }
+    if k > 1 {
+        sqrAt(c, &w, 2 * n, n, sc)
+        for i in 3..<slots {
+            mulAt(c, &w, i * n, (i - 1) * n, n, sc)
+        }
+    }
+    let wins = (bits + k - 1) / k
+    copyAt(&w, 0, bitsAt(e, (wins - 1) * k, k) * n, n)
+    var i = wins - 2
+    while i >= 0 {
+        for _ in 0..<k {
+            sqrAt(c, &w, 0, 0, sc)
+        }
+        let v = bitsAt(e, i * k, k)
+        if v != 0 {
+            mulAt(c, &w, 0, 0, v * n, sc)
+        }
+        i -= 1
+    }
+    var r = List.filled(n, 0)
+    for j in 0..<n {
+        r[j] = w[j]
+    }
+    r
+}
+
+/// `a` (Montgomery form) to the power `e` (limbs) for a SECRET exponent, in Montgomery
+/// form: the same sequence of operations and memory accesses for every `e` of the same
+/// number of limbs. Fixed 4-bit windows; the table entry is read by scanning all 16.
+public fun powSecret(c: Mont, a: [Int], e: [Int]) -> [Int] {
+    let n = c.n
+    // slots: 0 result, 1 selected entry, 2 and 3 scratch (2n + 2 limbs), then the table of 16
+    let sc = 2 * n
+    let tb = 4 * n + 2
+    var w = List.filled(tb + 16 * n, 0)
+    for j in 0..<n {
+        w[tb + j] = c.one[j]
+        w[tb + n + j] = a[j]
+        w[j] = c.one[j]
+    }
+    sqrAt(c, &w, tb + 2 * n, tb + n, sc)
+    for i in 3..<16 {
+        mulAt(c, &w, tb + i * n, tb + (i - 1) * n, tb + n, sc)
+    }
+    var i = 16 * e.count - 1
+    while i >= 0 {
+        for _ in 0..<4 {
+            sqrAt(c, &w, 0, 0, sc)
+        }
+        let v = (e[i >> 4].shr_u(4 * (i & 15))) & 15
+        selectIn(&w, n, tb, v, 16, n)
+        mulAt(c, &w, 0, 0, n, sc)
+        i -= 1
+    }
+    var r = List.filled(n, 0)
+    for j in 0..<n {
+        r[j] = w[j]
+    }
+    r
+}
+
+/// The inverse of `a` (Montgomery form) modulo a prime m: a^(m-2). The exponent is the
+/// public modulus, so this is as constant-time in `a` as the products are.
 public fun invMont(c: Mont, a: [Int]) -> [Int] {
     var two = List.filled(c.n, 0)
     two[0] = 2
@@ -234,28 +765,25 @@ public fun invMont(c: Mont, a: [Int]) -> [Int] {
     powMont(c, a, e)
 }
 
-/// `a` mod m for `a` of any number of limbs (public values: RSA input, a hash).
+/// `a` mod m for `a` of any number of limbs (public values: RSA input, a hash). In
+/// pieces of `n` limbs, from the top: r = r * R + piece, by Montgomery products.
 public fun reduce(c: Mont, a: [Int]) -> [Int] {
-    // fold limb by limb from the top: r = r * 2^64 + limb, mod m
-    var r = List.filled(c.n, 0)
-    var i = a.count - 1
-    while i >= 0 {
-        for _ in 0..<64 {
-            let top = r[c.n - 1].shr_u(63)
-            var t = List.filled(c.n, 0)
-            let _ = addTo(&t, r, r, c.n)
-            var u = List.filled(c.n, 0)
-            let bw = subTo(&u, t, c.m, c.n)
-            r = pick(top | (1 - bw), u, t)
+    let n = c.n
+    var r = List.filled(n, 0)
+    var one = List.filled(n, 0)
+    one[0] = 1
+    var p = (a.count + n - 1) / n - 1
+    while p >= 0 {
+        var piece = List.filled(n, 0)
+        var j = 0
+        while j < n && p * n + j < a.count {
+            piece[j] = a[p * n + j]
+            j += 1
         }
-        var limb = List.filled(c.n, 0)
-        limb[0] = a[i]
-        // limb < 2^64 <= m for any m of more than one limb; one limb: reduce first
-        if c.n == 1 && !a[i].lt_u(c.m[0]) {
-            limb[0] = a[i].wrapping_sub(c.m[0])
-        }
-        r = addMod(c, r, limb)
-        i -= 1
+        // r * R mod m, then the piece below m (a product takes any input below R)
+        let pm = mul(c, mul(c, piece, c.rr), one)
+        r = addMod(c, mul(c, r, c.rr), pm)
+        p -= 1
     }
     r
 }

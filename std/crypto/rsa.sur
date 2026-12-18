@@ -1,6 +1,21 @@
-// RSA signature verification (RFC 8017): PKCS #1 v1.5 (certificates) and PSS (TLS
-// 1.3's CertificateVerify). Only public keys are involved, so nothing here is secret.
+// RSA signatures (RFC 8017): PKCS #1 v1.5 (certificates, JWT's RS*) and PSS (TLS 1.3's
+// CertificateVerify, JWT's PS*), verification and signing.
+//
+// Verification involves only public values, so nothing in it is secret and it may
+// take more or less time. Signing uses the private key through the Chinese remainder
+// theorem. What is constant-time: the exponentiations modulo p and q (fixed 4-bit
+// windows, the table entry read by scanning all 16, products and squarings of masks
+// and mulhi with no branch on a limb), and the recombination (products and
+// subtractions of limbs). What is not: the arithmetic on the public values (the
+// message padding, a hash, the check `n = p * q`, the Montgomery constants of p and
+// q, which depend only on the sizes and on p and q through a handful of products) and
+// the length of each operand, which is the key's size. Protections: the exponents are
+// blinded (dp + r (p - 1) with a fresh random r of 64 bits, so the same key never
+// repeats an exponent), and the result is checked with the public exponent before it
+// is returned, so a fault in the computation yields nil, not a signature that would
+// reveal a prime factor. The message itself is not blinded.
 
+import std.crypto
 import std.crypto.bn.*
 import std.crypto.{Digest, hashOf, hashLen, hmac, hkdfExtract, hkdfExpand, sha384, sha512}
 
@@ -47,23 +62,33 @@ fun digestInfo(h: Digest) -> [UInt8] = when h {
     .sha512 -> [0x30, 0x51, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03, 0x05, 0x00, 0x04, 0x40]
 }
 
+/// The encoded message of PKCS #1 v1.5 for `digest`, `len` bytes: 00 01 FF … FF 00
+/// DigestInfo digest. Nil if the key is too short for it.
+fun pkcs1Encode(len: Int, h: Digest, digest: [UInt8]) -> [UInt8]? {
+    let info = digestInfo(h)
+    let tail = info.count + digest.count
+    if len < tail + 11 {
+        return nil
+    }
+    var em: [UInt8] = [0, 1]
+    for _ in 0..<(len - 3 - tail) {
+        em.append(0xff)
+    }
+    em.append(0)
+    em.addAll(info)
+    em.addAll(digest)
+    some(em)
+}
+
 /// Whether `sig` is a PKCS #1 v1.5 signature by `k` of `digest` (made with `h`).
 public fun verifyPkcs1(k: RsaKey, h: Digest, digest: [UInt8], sig: [UInt8]) -> Bool {
     let em = when encrypt(k, sig) {
         some(x) -> x
         nil -> return false
     }
-    // 00 01 FF … FF 00 DigestInfo digest
-    var want: [UInt8] = [0, 1]
-    let tail = digestInfo(h).count + digest.count
-    for _ in 0..<(em.count - 3 - tail) {
-        want.append(0xff)
-    }
-    want.append(0)
-    want.addAll(digestInfo(h))
-    want.addAll(digest)
-    if want.count != em.count {
-        return false
+    let want = when pkcs1Encode(em.count, h, digest) {
+        some(x) -> x
+        nil -> return false
     }
     var diff = 0
     for i in 0..<em.count {
@@ -153,3 +178,184 @@ public fun verifyPss(k: RsaKey, h: Digest, digest: [UInt8], sig: [UInt8]) -> Boo
     }
     diff == 0
 }
+
+// ---------- signing ----------
+
+/// An RSA private key (RFC 8017's RSAPrivateKey), big-endian bytes. Signing uses `n`,
+/// `e`, `p`, `q`, `dp`, `dq` and `qinv`; `d` is not used (it is there so that a parsed
+/// key maps field for field).
+public struct RsaPrivateKey {
+    /// the modulus, p * q
+    public n: [UInt8]
+    /// the public exponent
+    public e: [UInt8]
+    /// the private exponent (not used)
+    public d: [UInt8] = []
+    /// the first prime
+    public p: [UInt8]
+    /// the second prime
+    public q: [UInt8]
+    /// d mod (p - 1)
+    public dp: [UInt8]
+    /// d mod (q - 1)
+    public dq: [UInt8]
+    /// q^-1 mod p
+    public qinv: [UInt8]
+}
+
+/// The public key of `k`.
+public fun publicKeyOf(k: RsaPrivateKey) -> RsaKey = RsaKey(n=k.n, e=k.e)
+
+fun strip(b: [UInt8]) -> [UInt8] {
+    var i = 0
+    while i < b.count && b[i] == 0 {
+        i += 1
+    }
+    b[i:]
+}
+
+/// c^dx mod prime (c below R of `cx`, the context of the prime), with the exponent
+/// blinded: dx + r (prime - 1) with a random r, one limb longer than the prime.
+fun half(cx: Mont, c: [Int], dx: [UInt8]) -> [Int] {
+    let n = cx.n
+    let rnd = fromBytes(crypto.randomBytes(8), 1)
+    let r = [rnd[0] | (1 << 63)]
+    var one = List.filled(n, 0)
+    one[0] = 1
+    var pm1 = List.filled(n, 0)
+    let _ = subTo(&pm1, cx.m, one, n)
+    let prod = mulFull(pm1, r)
+    var d = List.filled(n + 1, 0)
+    let dl = fromBytes(dx, n)
+    for j in 0..<n {
+        d[j] = dl[j]
+    }
+    var e = List.filled(n + 1, 0)
+    let _ = addTo(&e, d, prod, n + 1)
+    let base = toMont(cx, reduce(cx, c))
+    fromMont(cx, powSecret(cx, base, e))
+}
+
+/// c^d mod n as `len` bytes by the Chinese remainder theorem, or nil for a key that is
+/// not usable (parts that do not fit together, a result that does not check).
+fun decrypt(k: RsaPrivateKey, c: [UInt8]) -> [UInt8]? {
+    let nb = strip(k.n)
+    let pb = strip(k.p)
+    let qb = strip(k.q)
+    let len = nb.count
+    if len < 128 || c.count != len || pb.isEmpty || qb.isEmpty || (Int(nb[len - 1]) & 1) == 0 {
+        return nil
+    }
+    if (Int(pb[pb.count - 1]) & 1) == 0 || (Int(qb[qb.count - 1]) & 1) == 0 || pb.count > len || qb.count > len {
+        return nil
+    }
+    let nl = (len + 7) / 8
+    let pl = (pb.count + 7) / 8
+    let ql = (qb.count + 7) / 8
+    let pm = fromBytes(pb, pl)
+    let qm = fromBytes(qb, ql)
+    let nm = fromBytes(nb, nl)
+    // the parts must make the modulus
+    let pq = mulFull(pm, qm)
+    for i in 0..<pq.count {
+        if pq[i] != (if i < nl { nm[i] } else { 0 }) {
+            return nil
+        }
+    }
+    let cl = fromBytes(c, nl)
+    if !lessThan(cl, nm) {
+        return nil
+    }
+    let cp = mont(pm)
+    let cq = mont(qm)
+    let m1 = half(cp, cl, k.dp)
+    let m2 = half(cq, cl, k.dq)
+    // h = qinv (m1 - m2) mod p, m = m2 + h q
+    let diff = subMod(cp, m1, reduce(cp, m2))
+    let hh = mul(cp, diff, toMont(cp, fromBytes(k.qinv, pl)))
+    let prod = mulFull(hh, qm)
+    var m2x = List.filled(prod.count, 0)
+    for j in 0..<ql {
+        m2x[j] = m2[j]
+    }
+    var m = List.filled(prod.count, 0)
+    let _ = addTo(&m, prod, m2x, prod.count)
+    let out = toBytes(m, len)
+    // a fault in the computation must not leave the machine as a signature
+    let back = when encrypt(RsaKey(n=nb, e=k.e), out) {
+        some(x) -> x
+        nil -> return nil
+    }
+    var diffb = 0
+    for i in 0..<len {
+        diffb = diffb | (Int(back[i]) ^ Int(c[i]))
+    }
+    if diffb != 0 {
+        return nil
+    }
+    some(out)
+}
+
+/// A PKCS #1 v1.5 signature of `digest` (made with `h`) by `k`: as many bytes as the
+/// modulus. Nil if the key is too short for the hash or is not a usable key.
+public fun signPkcs1(k: RsaPrivateKey, h: Digest, digest: [UInt8]) -> [UInt8]? {
+    let em = pkcs1Encode(strip(k.n).count, h, digest)?
+    decrypt(k, em)
+}
+
+/// The EMSA-PSS encoding of `digest` with `salt` for a modulus of `len` bytes whose top
+/// byte is `top`: `len` bytes, or nil if it does not fit.
+fun pssEncode(h: Digest, digest: [UInt8], salt: [UInt8], len: Int, top: Int) -> [UInt8]? {
+    var bits = 8 * (len - 1)
+    var t = top
+    while t > 0 {
+        bits += 1
+        t = t >> 1
+    }
+    let emBits = bits - 1
+    let emLen = (emBits + 7) / 8
+    let hLen = hashLen(h)
+    if digest.count != hLen || emLen < hLen + salt.count + 2 {
+        return nil
+    }
+    var mp = List.filled(8, UInt8(0))
+    mp.addAll(digest)
+    mp.addAll(salt)
+    let hh = hashOf(h, mp)
+    let dbLen = emLen - hLen - 1
+    let ps = dbLen - salt.count - 1
+    var db = List.filled(dbLen, UInt8(0))
+    db[ps] = 1
+    for i in 0..<salt.count {
+        db[ps + 1 + i] = salt[i]
+    }
+    let mask = mgf1(h, hh, dbLen)
+    let zeroBits = 8 * emLen - emBits
+    var em = List.filled(len - emLen, UInt8(0))
+    for i in 0..<dbLen {
+        var v = Int(db[i]) ^ Int(mask[i])
+        if i == 0 {
+            v = v & (255 >> zeroBits)
+        }
+        em.append(UInt8(v))
+    }
+    em.addAll(hh)
+    em.append(0xbc)
+    some(em)
+}
+
+/// An RSASSA-PSS signature of `digest` (made with `h`) by `k`, with the salt given
+/// (RFC 8017 allows any length up to the room the modulus leaves; TLS 1.3 and most
+/// certificates use the hash's length). Nil if it does not fit or the key is unusable.
+public fun signPssWithSalt(k: RsaPrivateKey, h: Digest, digest: [UInt8], salt: [UInt8]) -> [UInt8]? {
+    let nb = strip(k.n)
+    if nb.isEmpty {
+        return nil
+    }
+    let em = pssEncode(h, digest, salt, nb.count, Int(nb[0]))?
+    decrypt(k, em)
+}
+
+/// An RSASSA-PSS signature of `digest` (made with `h`) by `k`, with a fresh random salt
+/// as long as the hash. Nil if it does not fit or the key is unusable.
+public fun signPss(k: RsaPrivateKey, h: Digest, digest: [UInt8]) -> [UInt8]? = signPssWithSalt(k, h, digest, crypto.randomBytes(hashLen(h)))

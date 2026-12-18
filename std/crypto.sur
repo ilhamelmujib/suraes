@@ -230,9 +230,25 @@ struct Keyed {
 
 fun keyed(key: [UInt8]) -> Keyed {
     let k = if key.count > 64 { sha256(key) } else { key }
-    var w = List.filled(64, 0)
     var inner = START
     var outer = START
+    if hasSha2() {
+        // the two pad blocks on the SHA2 instructions
+        for pass in 0..<2 {
+            let pad = if pass == 0 { 0x36 } else { 0x5c }
+            var block = List.filled(64, UInt8(0))
+            for i in 0..<64 {
+                block[i] = UInt8((if i < k.count { Int(k[i]) } else { 0 }) ^ pad)
+            }
+            if pass == 0 {
+                blockHw(&inner, block)
+            } else {
+                blockHw(&outer, block)
+            }
+        }
+        return Keyed(inner=inner, outer=outer)
+    }
+    var w = List.filled(64, 0)
     for pass in 0..<2 {
         let pad = if pass == 0 { 0x36 } else { 0x5c }
         for j in 0..<16 {
@@ -430,6 +446,14 @@ fun fromLe(b: [UInt8], at: Int, inout ws: [Int]) {
         let p = at + 4 * i
         ws[i] = Int(b[p]) | (Int(b[p + 1]) << 8) | (Int(b[p + 2]) << 16) | (Int(b[p + 3]) << 24)
     }
+}
+
+/// One 64-byte block into the state `h`, on the SHA2 instructions.
+fun blockHw(inout h: [Int], block: [UInt8]) {
+    var st = le(h)
+    let d = packed(block)
+    unsafe { sha256Blocks(bytesAt(st) ?? 0, bytesAt(d) ?? 0, 1) }
+    fromLe(st, 0, &h)
 }
 
 /// [finish] on the SHA2 instructions.
@@ -808,21 +832,142 @@ fun blockLen(h: Digest) -> Int = when h {
     else -> 128
 }
 
-/// HMAC of `data` with `key` over hash `h` (RFC 2104).
-public fun hmac(h: Digest, key: [UInt8], data: [UInt8]) -> [UInt8] {
-    let bl = blockLen(h)
-    let k = if key.count > bl { hashOf(h, key) } else { key }
-    var inner: [UInt8] = []
-    var outer: [UInt8] = []
-    inner.reserveCapacity(bl + data.count)
-    for i in 0..<bl {
-        let b = if i < k.count { Int(k[i]) } else { 0 }
-        inner.append(UInt8(b ^ 0x36))
-        outer.append(UInt8(b ^ 0x5c))
+/// A key prepared for HMAC (RFC 2104) over one hash: the hash's state after the first
+/// block of each pass (key ^ ipad, key ^ opad), made once. A message then costs its own
+/// blocks and two more (the outer hash), so a short message takes two compressions:
+/// the way to sign many tokens or messages with one key.
+public struct HmacKey {
+    h: Digest
+    inner: [Int]
+    outer: [Int]
+    /// SHA-256 only: the same states as the SHA2 instructions keep them (little-endian words)
+    innerLe: [UInt8]
+    outerLe: [UInt8]
+}
+
+/// A fresh packed copy of the 32 bytes of a state (the kernel changes it in place).
+fun copyState(src: [UInt8]) -> [UInt8] {
+    var st = List.filled(32, UInt8(0))
+    for i in 0..<32 {
+        st[i] = src[i]
     }
-    inner.addAll(data)
-    outer.addAll(hashOf(h, inner))
-    hashOf(h, outer)
+    packed(st)
+}
+
+/// The last block (or two) of a message of `n` bytes whose first `before` bytes are
+/// already hashed: `tail` bytes at `at` of `data`, the 0x80 marker, zeros, the length.
+fun lastBlocks(data: [UInt8], at: Int, before: Int) -> [UInt8] {
+    let n = data.count
+    var last = List.filled(if n - at < 56 { 64 } else { 128 }, UInt8(0))
+    for j in at..<n {
+        last[j - at] = data[j]
+    }
+    last[n - at] = 0x80
+    let bits = (before + n) * 8
+    for j in 0..<8 {
+        last[last.count - 1 - j] = UInt8((bits >> (8 * j)) & 255)
+    }
+    packed(last)
+}
+
+/// HMAC-SHA-256 on the SHA2 instructions: the prepared states are copied, the message's
+/// whole blocks and its last one go through the kernel, then the inner hash (32 bytes
+/// and padding: one block) through the outer state.
+fun macHw(k: HmacKey, data: [UInt8]) -> [UInt8] {
+    var st = copyState(k.innerLe)
+    let whole = data.count / 64
+    if whole > 0 {
+        let d = packed(data)
+        unsafe { sha256Blocks(bytesAt(st) ?? 0, bytesAt(d) ?? 0, whole) }
+    }
+    let l = lastBlocks(data, 64 * whole, 64)
+    unsafe { sha256Blocks(bytesAt(st) ?? 0, bytesAt(l) ?? 0, l.count / 64) }
+    // the outer message: the 32 bytes of the inner hash (big-endian words), padding, the
+    // length of 64 + 32 bytes
+    var blk = List.filled(64, UInt8(0))
+    for i in 0..<8 {
+        for j in 0..<4 {
+            blk[4 * i + j] = st[4 * i + 3 - j]
+        }
+    }
+    blk[32] = 0x80
+    blk[62] = 3
+    blk[63] = 0
+    let b2 = packed(blk)
+    var so = copyState(k.outerLe)
+    unsafe { sha256Blocks(bytesAt(so) ?? 0, bytesAt(b2) ?? 0, 1) }
+    var out = List.filled(32, UInt8(0))
+    for i in 0..<8 {
+        for j in 0..<4 {
+            out[4 * i + j] = so[4 * i + 3 - j]
+        }
+    }
+    out
+}
+
+/// The 128-byte-block states of HMAC-SHA-384 and HMAC-SHA-512 with `key`.
+fun keyed512(h: Digest, key: [UInt8]) -> HmacKey {
+    let k = if key.count > 128 { hashOf(h, key) } else { key }
+    var inner = if h == Digest.sha384 { START384 } else { START512 }
+    var outer = inner
+    var w = List.filled(80, 0)
+    for pass in 0..<2 {
+        let pad = if pass == 0 { 0x36 } else { 0x5c }
+        for j in 0..<16 {
+            var x = 0
+            for b in 0..<8 {
+                let i = 8 * j + b
+                let byte = if i < k.count { Int(k[i]) } else { 0 }
+                x = (x << 8) | (byte ^ pad)
+            }
+            w[j] = x
+        }
+        if pass == 0 {
+            compress512(&inner, &w)
+        } else {
+            compress512(&outer, &w)
+        }
+    }
+    HmacKey(h=h, inner=inner, outer=outer, innerLe=[], outerLe=[])
+}
+
+/// The prepared HMAC key of `key` for hash `h`. Any length of key is accepted (one
+/// longer than the hash's block is hashed first, as RFC 2104 says).
+public fun hmacKey(h: Digest, key: [UInt8]) -> HmacKey = when h {
+    .sha256 -> {
+        let k = keyed(key)
+        if hasSha2() {
+            HmacKey(h=h, inner=k.inner, outer=k.outer, innerLe=le(k.inner), outerLe=le(k.outer))
+        } else {
+            HmacKey(h=h, inner=k.inner, outer=k.outer, innerLe=[], outerLe=[])
+        }
+    }
+    else -> keyed512(h, key)
+}
+
+/// The HMAC of `data` with the prepared key `k`: the length of the hash, in bytes.
+public fun hmacWith(k: HmacKey, data: [UInt8]) -> [UInt8] {
+    if k.h == Digest.sha256 {
+        if !k.innerLe.isEmpty {
+            return macHw(k, data)
+        }
+        return mac(Keyed(inner=k.inner, outer=k.outer), data)
+    }
+    let words = if k.h == Digest.sha384 { 6 } else { 8 }
+    var hi = k.inner
+    finish512(&hi, data, 128)
+    var ho = k.outer
+    finish512(&ho, digest512(hi, words), 128)
+    digest512(ho, words)
+}
+
+/// HMAC of `data` with `key` over hash `h` (RFC 2104). To sign many messages with one
+/// key, make an [HmacKey] once and use [hmacWith].
+public fun hmac(h: Digest, key: [UInt8], data: [UInt8]) -> [UInt8] {
+    if h == Digest.sha256 {
+        return mac(keyed(key), data)
+    }
+    hmacWith(keyed512(h, key), data)
 }
 
 /// HKDF-Extract (RFC 5869): a pseudorandom key from input keying material `ikm` and
