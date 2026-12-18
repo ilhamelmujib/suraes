@@ -1,12 +1,12 @@
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/banner-dark.svg?v=3">
-  <img alt="suraes" src="https://ilhamelmujib.github.io/suraes/assets/readme/banner-light.svg?v=3" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/banner-dark.svg?v=4">
+  <img alt="suraes" src="https://ilhamelmujib.github.io/suraes/assets/readme/banner-light.svg?v=4" width="100%">
 </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ilhamelmujib/suraes/releases"><img alt="release" src="https://img.shields.io/github/v/release/ilhamelmujib/suraes?style=flat-square&color=c9a45c&label=release"></a>
+  <img alt="status: pre-beta" src="https://img.shields.io/badge/status-pre--beta-c9a45c?style=flat-square">
   <img alt="platforms" src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux%20%C2%B7%20WebAssembly-0e1512?style=flat-square">
   <img alt="self-hosted" src="https://img.shields.io/badge/compiler-self--hosted-0e1512?style=flat-square">
   <a href="https://ilhamelmujib.github.io/suraes/play/"><img alt="playground" src="https://img.shields.io/badge/try%20it-in%20the%20browser-0e1512?style=flat-square"></a>
@@ -46,8 +46,8 @@ fun main() {
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/bench-dark.svg?v=3">
-  <img alt="suraes against the fastest other language in each benchmark" src="https://ilhamelmujib.github.io/suraes/assets/readme/bench-light.svg?v=3" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/bench-dark.svg?v=4">
+  <img alt="suraes against the fastest other language in each benchmark" src="https://ilhamelmujib.github.io/suraes/assets/readme/bench-light.svg?v=4" width="100%">
 </picture>
 </p>
 
@@ -73,8 +73,8 @@ build times.
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/llm-dark.svg?v=3">
-  <img alt="A language model on the CPU: suraes against llama.cpp" src="https://ilhamelmujib.github.io/suraes/assets/readme/llm-light.svg?v=3" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/llm-dark.svg?v=4">
+  <img alt="A language model on the CPU: suraes against llama.cpp" src="https://ilhamelmujib.github.io/suraes/assets/readme/llm-light.svg?v=4" width="100%">
 </picture>
 </p>
 
@@ -127,12 +127,12 @@ of C, Go and Rust ([suraes-packages](https://github.com/ilhamelmujib/suraes-pack
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-postgres.svg?v=3" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-postgres.svg?v=4" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/postgres">postgres</a></b><br>
       PostgreSQL with TLS 1.3, pools, migrations and COPY. Up to 1.9× faster than libpq.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-redis.svg?v=3" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-redis.svg?v=4" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/redis">redis</a></b><br>
       Redis with pools, pub/sub and scripts. At least 1.3× faster than hiredis.
     </td>
