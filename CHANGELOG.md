@@ -87,6 +87,14 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **Lightweight tasks no longer wake sleeping workers for nothing.** A task spawned
+  while workers slept woke one without counting it, so the count of workers looking for
+  work went below zero and stayed there: from then on every busy worker woke all the
+  sleeping ones, over and over. A web server that starts 256 tasks did this for its whole
+  life; on macOS its 99th percentile latency drops from about 1.25 ms to 0.92 ms and the
+  same requests take less system time. Each worker also polls into a buffer of its own
+  instead of allocating one each time.
+
 - **`m.x(…)` calls the module's `x` when a local variable is also named `x`.** With
   `let text = bytes`, `net.text(text)` failed with "a value of type `[UInt8]` cannot be
   called", for library modules and the program's own modules alike.
