@@ -145,13 +145,16 @@ try {
     /cancelled/,
   );
 
-  // node found through nvm when it is not on the PATH (the newest version)
+  // node found through nvm when it is not on the PATH (the newest version), unless
+  // this machine has one where findNode looks first (a CI runner, in /usr/local/bin)
   const nvmHome = path.join(dir, 'nvm');
   for (const v of ['v18.2.0', 'v24.10.1', 'v9.9.9']) {
     exe(path.join(nvmHome, '.nvm', 'versions', 'node', v, 'bin', 'node'));
     exe(path.join(nvmHome, '.nvm', 'versions', 'node', v, 'bin', 'npm'));
   }
-  assert.equal(findNode({ env: { PATH: '' }, home: nvmHome }), path.join(nvmHome, '.nvm', 'versions', 'node', 'v24.10.1', 'bin'));
+  const system = ['/opt/homebrew/bin', '/usr/local/bin'].find((d) =>
+    fs.existsSync(path.join(d, 'node')) && fs.existsSync(path.join(d, 'npm')));
+  assert.equal(findNode({ env: { PATH: '' }, home: nvmHome }), system ?? path.join(nvmHome, '.nvm', 'versions', 'node', 'v24.10.1', 'bin'));
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }
