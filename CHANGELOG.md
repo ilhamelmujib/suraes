@@ -95,6 +95,23 @@ version is `0.x`, a minor release may break code: every such change is listed un
   same requests take less system time. Each worker also polls into a buffer of its own
   instead of allocating one each time.
 
+- **macOS: a socket is registered with the kernel once, not on every wait.** A task that
+  waited for a socket added it to the worker's kqueue and took it out again, and armed a
+  timer event for its timeout: two `kevent` calls for each request a web server answered.
+  Now a socket stays registered (edge-triggered) from its first wait until it is closed,
+  and timeouts live in the scheduler's own timer heap, as on Linux. Reads and writes
+  remember whether the socket was drained, so a task waits only after the kernel said
+  there was nothing more, and closing a socket wakes a task still waiting on it rather
+  than leaving it asleep. A plaintext web server spends 21.7 µs of CPU per
+  request instead of 25.7, and makes fewer `kevent` calls than actix-web for the same
+  requests. The table of registered sockets is mapped zeroed memory, so it costs
+  nothing until used.
+
+- **JSON text is written without a new buffer each time.** `json.encode` (and
+  `@derive(Json)` types) allocated a buffer, grew it, copied it into the string and freed
+  it for every text; each thread and task now keeps its last buffer for the next one.
+  A web server answering with JSON spends less user CPU per request than actix-web.
+
 - **`m.x(…)` calls the module's `x` when a local variable is also named `x`.** With
   `let text = bytes`, `net.text(text)` failed with "a value of type `[UInt8]` cannot be
   called", for library modules and the program's own modules alike.
