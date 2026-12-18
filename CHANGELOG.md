@@ -8,6 +8,8 @@ first release.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Security
 
 A security audit found ways for code without `unsafe`, or input from outside the
