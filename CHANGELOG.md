@@ -23,6 +23,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
   results on arm64 and x86-64 Linux and in WebAssembly (the portable code). TLS, x509,
   `postgres` and `jwt` pass unchanged.
 
+- **`rsa.verifier(k)`** keeps the Montgomery context of an RSA public key for
+  `verifyPkcs1With` and `verifyPssWith`: a key that checks many signatures (a JWT
+  verifier) skips remaking it on every call. RSA-2048 verify: 26 → 16 µs.
+
 - **A shared package cache and checksums in `suraes.lock`.** Git packages now live in one
   cache per machine, `~/.suraes/cache` (`$SURAES_CACHE` replaces it; delete the folder to
   clear it): a bare mirror of each repository and the files of each commit used, read in
