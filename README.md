@@ -1,7 +1,7 @@
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/banner-dark.svg?v=4">
-  <img alt="suraes" src="https://ilhamelmujib.github.io/suraes/assets/readme/banner-light.svg?v=4" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/banner-dark.svg?v=5">
+  <img alt="suraes" src="https://ilhamelmujib.github.io/suraes/assets/readme/banner-light.svg?v=5" width="100%">
 </picture>
 </p>
 
@@ -46,8 +46,8 @@ fun main() {
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/bench-dark.svg?v=4">
-  <img alt="suraes against the fastest other language in each benchmark" src="https://ilhamelmujib.github.io/suraes/assets/readme/bench-light.svg?v=4" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/bench-dark.svg?v=5">
+  <img alt="suraes against the fastest other language in each benchmark" src="https://ilhamelmujib.github.io/suraes/assets/readme/bench-light.svg?v=5" width="100%">
 </picture>
 </p>
 
@@ -73,8 +73,8 @@ build times.
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/llm-dark.svg?v=4">
-  <img alt="A language model on the CPU: suraes against llama.cpp" src="https://ilhamelmujib.github.io/suraes/assets/readme/llm-light.svg?v=4" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/llm-dark.svg?v=5">
+  <img alt="A language model on the CPU: suraes against llama.cpp" src="https://ilhamelmujib.github.io/suraes/assets/readme/llm-light.svg?v=5" width="100%">
 </picture>
 </p>
 
@@ -127,12 +127,12 @@ of C, Go and Rust ([suraes-packages](https://github.com/ilhamelmujib/suraes-pack
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-postgres.svg?v=4" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-postgres.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/postgres">postgres</a></b><br>
       PostgreSQL with TLS 1.3, pools, migrations and COPY. Up to 1.9× faster than libpq.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-redis.svg?v=4" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-redis.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/redis">redis</a></b><br>
       Redis with pools, pub/sub and scripts. At least 1.3× faster than hiredis.
     </td>
