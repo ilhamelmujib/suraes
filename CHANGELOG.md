@@ -11,6 +11,14 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **Reference cycles are found when compiling** (E0408): classes that refer to each
+  other through fields that are not `weak` (`Dept.staff: [Emp]` and `Emp.dept: Dept?`),
+  and a class with a collection of its own objects and a parent (`children: [Node]` and
+  `parent: Node?`). The error names the field to make `weak`. Trees, lists and binary
+  trees are not reported; `@allow(cycle)` on a class allows a cycle on purpose.
+  `SURAES_LEAKS=trace` now also prints the cycles among the leaked objects, with their
+  fields (`` reference cycle: `Emp.dept` → `Dept`, `Dept.staff` → `Emp` ``).
+
 - **`it` belongs to the lambda that uses it.** A lambda without parameters takes `it`
   only when `it` appears outside the lambdas inside it, so `run { xs.map { it * 2 } }`
   passes `run` a lambda without parameters (before, the outer lambda also took an `it`
@@ -37,6 +45,9 @@ version is `0.x`, a minor release may break code: every such change is listed un
   `SURAES_PACKAGES_REPO` points it at another repository (a mirror, or a local copy).
 
 ### Breaking
+
+- Class declarations that make a reference cycle are an error (E0408, above). Make the
+  reference back `weak`, or put `@allow(cycle)` on the class.
 
 - An `it` lambda inside another `it` lambda (`rows.map { it.map { it * 10 } }`) is an
   error (E0112), since a reader cannot tell the two apart. Name the parameter of one of

@@ -76,6 +76,7 @@ compiles).
 | [E0405](E0405.md) | invalid `weak` field |
 | [E0406](E0406.md) | stored reference |
 | [E0407](E0407.md) | `Drop` on a value type |
+| [E0408](E0408.md) | reference cycle |
 
 ## Tensors
 
