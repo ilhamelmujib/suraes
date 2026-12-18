@@ -328,7 +328,7 @@ Protocols that **must be implemented by hand**: `Error`, `Drop`, and the operato
 
 - Functions are values: `let f: (Int) -> Int = square`.
 - Closures: `{ x -> x * 2 }`, `{ a, b -> a + b }`, or `{ it * 2 }` (one parameter named `it`). Parameter types are inferred from context; if the context is insufficient, annotate them: `{ x: Int -> … }`. A closure has no return type annotation; use a named `fun` for that.
-- **Trailing lambdas.** A closure written in braces right after a call (on the same line) is its last argument; with no other arguments the parentheses can go. Parameters come before `->`; without parameters, a closure that uses `it` takes one parameter named `it`. Its body is a block, so the last expression is its value.
+- **Trailing lambdas.** A closure written in braces right after a call (on the same line) is its last argument; with no other arguments the parentheses can go. Parameters come before `->`; without parameters, a closure that uses `it` takes one parameter named `it` (an `it` only used in closures inside it does not count). A closure with an implicit `it` inside another one is an error (E0112): name one of the parameters. Its body is a block, so the last expression is its value.
 
 ```suraes
 xs.map { it * 2 }

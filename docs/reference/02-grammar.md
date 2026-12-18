@@ -166,6 +166,8 @@ spawn_expr     = "spawn" ( block | expr ) ;
 lambda         = "{" [ lambda_param { "," lambda_param } "->" ] { NL } { stmt NL { NL } } [ stmt ] "}" ;
                  (* `{ x -> x + 1 }`, `{ a, b -> a + b }`, `{ x: Int -> x * 2 }`, `{ 5 }`; without
                     parameters, a lambda that uses `it` takes one parameter named `it`: `{ it * 2 }`.
+                    Only an `it` outside the lambdas inside it counts, and an `it` that would
+                    hide the `it` of a lambda around it is an error (E0112).
                     The body is a list of statements, so `{ x -> total += x }` needs no extra braces.
                     A lambda has no return type annotation; use a named `fun` for that. *)
 lambda_param   = [ "inout" ] pattern_atom [ ":" type ] ;

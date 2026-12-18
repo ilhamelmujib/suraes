@@ -11,6 +11,11 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`it` belongs to the lambda that uses it.** A lambda without parameters takes `it`
+  only when `it` appears outside the lambdas inside it, so `run { xs.map { it * 2 } }`
+  passes `run` a lambda without parameters (before, the outer lambda also took an `it`
+  and the call failed with a type error).
+
 - **Closures can change variables of their function**, also when they are stored,
   returned, or passed to a function (`fun counter() -> () -> Int { var n = 0; { n += 1; n } }`).
   Such a variable is kept in a shared, reference-counted cell: the function and its closures
@@ -32,6 +37,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
   `SURAES_PACKAGES_REPO` points it at another repository (a mirror, or a local copy).
 
 ### Breaking
+
+- An `it` lambda inside another `it` lambda (`rows.map { it.map { it * 10 } }`) is an
+  error (E0112), since a reader cannot tell the two apart. Name the parameter of one of
+  them: `rows.map { row -> row.map { it * 10 } }`.
 
 - A closure stored in a variable that reaches a class object which is not `Sync` can no
   longer be called inside `spawn` or `par for` (E0601): two tasks could change the object
