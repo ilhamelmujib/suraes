@@ -27,7 +27,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
   (levels 0 to 9) and `crc32`/`adler32`, written in suraes. Its output is read by `gunzip`
   and Python's `zlib`, and it reads theirs, including gzip files of several members; at
   level 6 a 3 MB program shrinks to 1,024,016 bytes (`gzip -6`: 1,029,189). `maxSize` caps
-  what damaged or hostile data can grow to. It is 2 to 3 times slower than the C `gzip`.
+  what damaged or hostile data can grow to. Its inner loops read and write the lists'
+  memory directly: `inflate` makes 300 to 1,000 MB/s and `crc32` 1.5 GB/s.
+  `filtered=true` (zlib's `Z_FILTERED`) writes short matches as literals, for data of
+  differences such as PNG rows.
 
 - **`std.file`: read-only files and fast reads.** `File.open(path, readOnly=true)` opens a
   file the program may not change (writes then fail with a clear error), and
@@ -115,7 +118,9 @@ version is `0.x`, a minor release may break code: every such change is listed un
   on Linux every time (a closed socket leaves epoll without an event), on macOS when the
   close came just before the wait began (8 of 15 runs of a test that closes 400 reading
   connections). The close now wakes the waiter, and a wait that starts after it ends at
-  once, so the call returns an error. Test: `tests/misc/netCloseWakes.sur`.
+  once, so the call returns an error. A new socket that gets a closed one's number starts
+  with its waits cleared, so a `connect` that has to wait for the connection is not taken
+  as done at once. Test: `tests/misc/netCloseWakes.sur`.
 
 - **Lightweight tasks no longer wake sleeping workers for nothing.** A task spawned
   while workers slept woke one without counting it, so the count of workers looking for
