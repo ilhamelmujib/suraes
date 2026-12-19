@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.log - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a class="current" href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.log</code></h1>
+<div class="doc">
+<p>Structured logging: one line per event, as JSON or as logfmt text, with typed fields.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.log
+
+log.info().<span class="ty">str</span>(<span class="str">&quot;user&quot;</span>, <span class="str">&quot;ana&quot;</span>).<span class="ty">int</span>(<span class="str">&quot;items&quot;</span>, <span class="num">3</span>).msg(<span class="str">&quot;order placed&quot;</span>)
+<span class="com">// {&quot;level&quot;:&quot;info&quot;,&quot;time&quot;:&quot;2026-12-19T09:30:00.123Z&quot;,&quot;user&quot;:&quot;ana&quot;,&quot;items&quot;:3,&quot;msg&quot;:&quot;order placed&quot;}</span>
+
+<span class="kw">let</span> db = log.logger().<span class="ty">str</span>(<span class="str">&quot;component&quot;</span>, <span class="str">&quot;db&quot;</span>)
+db.warn().<span class="ty">float</span>(<span class="str">&quot;seconds&quot;</span>, <span class="num">1.5</span>).msg(<span class="str">&quot;slow query&quot;</span>)
+log.debug().<span class="ty">str</span>(<span class="str">&quot;sql&quot;</span>, <span class="str">&quot;select 1&quot;</span>).msg(<span class="str">&quot;query&quot;</span>)    <span class="com">// off: the default level is info</span></code></pre>
+<p>An event starts at a level (<a href="std.log.html#fn.trace"><code>trace</code></a>, <a href="std.log.html#fn.debug"><code>debug</code></a>, <a href="std.log.html#fn.info"><code>info</code></a>, <a href="std.log.html#fn.warn"><code>warn</code></a>, <a href="std.log.html#fn.error"><code>error</code></a> or <a href="std.log.html#fn.at"><code>at</code></a>), takes
+its fields one call each (<a href="std.log.html#Event.str"><code>Event.str</code></a>, <a href="std.log.html#Event.int"><code>Event.int</code></a>, <a href="std.log.html#Event.float"><code>Event.float</code></a>, <a href="std.log.html#Event.bool"><code>Event.bool</code></a>) and
+goes out with <a href="std.log.html#Event.msg"><code>Event.msg</code></a> or <a href="std.log.html#Event.send"><code>Event.send</code></a>: every event has to end with one of them.
+The line is written as the fields are added, into a buffer each thread keeps, and goes
+out in one <code>write</code>: an event allocates nothing, and lines from different threads do
+not mix. An event below the level does nothing at all (its field values are still
+worked out, as arguments are).</p>
+<p>The level and the format come from the environment variable <code>SURAES_LOG</code>: a level
+(<code>trace</code>, <code>debug</code>, <code>info</code>, <code>warn</code>, <code>error</code> or <code>off</code>; <code>info</code> if it is not set),
+then <code>,text</code> for logfmt text (<code>time=… level=info user=ana msg=&quot;order placed&quot;</code>) or
+<code>,json</code> (the default), for example <code>SURAES_LOG=debug,text</code>. <a href="std.log.html#fn.setLevel"><code>setLevel</code></a>, <a href="std.log.html#fn.setText"><code>setText</code></a>,
+<a href="std.log.html#fn.setTime"><code>setTime</code></a> and <a href="std.log.html#fn.useStdout"><code>useStdout</code></a> change them in the program. Lines go to standard error
+unless <a href="std.log.html#fn.useStdout"><code>useStdout</code></a> says otherwise; to standard output, they come in order with what
+<code>print</code> writes.</p>
+<p>A <a href="std.log.html#struct.Logger"><code>Logger</code></a> carries fields that every event it starts has, written once when they are
+added.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#enum.Level"><code>Level</code></a></td><td>How much an event matters, from the least.</td></tr>
+<tr><td><a href="#struct.Event"><code>Event</code></a></td><td>A log line being written: add fields, then end it with <a href="type.Error.html#Error.msg"><code>msg</code></a> or <a href="type.Channel.html#Channel.send"><code>send</code></a>.</td></tr>
+<tr><td><a href="#struct.Logger"><code>Logger</code></a></td><td>Fields that every event a logger starts has, before the event's own.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.setLevel"><code>setLevel</code></a></td><td>Sets the lowest level that is written.</td></tr>
+<tr><td><a href="#fn.level"><code>level</code></a></td><td>The lowest level that is written.</td></tr>
+<tr><td><a href="#fn.enabled"><code>enabled</code></a></td><td>Whether events at level <code>l</code> are written: to skip work that is only for a log line.</td></tr>
+<tr><td><a href="#fn.setText"><code>setText</code></a></td><td>Writes logfmt text (<code>true</code>) or JSON lines (<code>false</code>, the default).</td></tr>
+<tr><td><a href="#fn.setTime"><code>setTime</code></a></td><td>Writes the time in each line (<code>true</code>, the default) or leaves it out, for output that is the same on each run, or when something else stamps the lines.</td></tr>
+<tr><td><a href="#fn.useStdout"><code>useStdout</code></a></td><td>Writes lines to standard output (<code>true</code>) or standard error (<code>false</code>, the default).</td></tr>
+<tr><td><a href="#fn.at"><code>at</code></a></td><td>An event at level <code>l</code>.</td></tr>
+<tr><td><a href="#fn.trace"><code>trace</code></a></td><td>An event at level <code>trace</code>.</td></tr>
+<tr><td><a href="#fn.debug"><code>debug</code></a></td><td>An event at level <code>debug</code>.</td></tr>
+<tr><td><a href="#fn.info"><code>info</code></a></td><td>An event at level <code>info</code>.</td></tr>
+<tr><td><a href="#fn.warn"><code>warn</code></a></td><td>An event at level <code>warn</code>.</td></tr>
+<tr><td><a href="#fn.error"><code>error</code></a></td><td>An event at level <code>error</code>.</td></tr>
+<tr><td><a href="#fn.logger"><code>logger</code></a></td><td>A logger with no fields of its own, to add some to.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="enum.Level">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">enum</span> <span class="ty">Level</span></code><a class="anchor" href="#enum.Level" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>How much an event matters, from the least.</p>
+</div>
+<h4>Variants</h4>
+<dl class="members">
+<dt id="Level.trace"><code>trace</code></dt>
+<dd><p>Step by step detail, the most there is.</p>
+</dd>
+<dt id="Level.debug"><code>debug</code></dt>
+<dd><p>What helps find a bug.</p>
+</dd>
+<dt id="Level.info"><code>info</code></dt>
+<dd><p>What the program does, in the normal run of things.</p>
+</dd>
+<dt id="Level.warn"><code>warn</code></dt>
+<dd><p>Something went wrong but the program goes on.</p>
+</dd>
+<dt id="Level.error"><code>error</code></dt>
+<dd><p>Something failed.</p>
+</dd>
+<dt id="Level.off"><code>off</code></dt>
+<dd><p>No events at all (for <a href="std.log.html#fn.setLevel"><code>setLevel</code></a>).</p>
+</dd>
+</dl>
+</section>
+<section class="item" id="struct.Event">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Event</span></code><a class="anchor" href="#struct.Event" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A log line being written: add fields, then end it with <a href="type.Error.html#Error.msg"><code>msg</code></a> or <a href="type.Channel.html#Channel.send"><code>send</code></a>. An event of
+a level that is off holds nothing, and its calls do nothing.</p>
+</div>
+<h4>Methods</h4>
+<section class="item" id="Event.str">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">str</span>(key: <span class="ty">String</span>, value: <span class="ty">String</span>) -&gt; <span class="ty">Event</span></code><a class="anchor" href="#Event.str" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds a text field.</p>
+</div>
+</section>
+<section class="item" id="Event.int">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">int</span>(key: <span class="ty">String</span>, value: <span class="ty">Int</span>) -&gt; <span class="ty">Event</span></code><a class="anchor" href="#Event.int" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds an integer field.</p>
+</div>
+</section>
+<section class="item" id="Event.float">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">float</span>(key: <span class="ty">String</span>, value: <span class="ty">Double</span>) -&gt; <span class="ty">Event</span></code><a class="anchor" href="#Event.float" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds a number field (<code>null</code> in JSON for NaN and the infinities, which JSON has
+not got).</p>
+</div>
+</section>
+<section class="item" id="Event.bool">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">bool</span>(key: <span class="ty">String</span>, value: <span class="ty">Bool</span>) -&gt; <span class="ty">Event</span></code><a class="anchor" href="#Event.bool" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds a true or false field.</p>
+</div>
+</section>
+<section class="item" id="Event.msg">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">msg</span>(message: <span class="ty">String</span>)</code><a class="anchor" href="#Event.msg" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Ends the event with its message (the field <code>msg</code>, last) and writes it.</p>
+</div>
+</section>
+<section class="item" id="Event.send">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">send</span>()</code><a class="anchor" href="#Event.send" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Ends the event without a message and writes it.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Logger">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Logger</span></code><a class="anchor" href="#struct.Logger" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Fields that every event a logger starts has, before the event's own. Adding one makes
+a new logger; the fields are written once, as JSON and as logfmt text, when they are
+added.</p>
+</div>
+<h4>Methods</h4>
+<section class="item" id="Logger.str">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">str</span>(key: <span class="ty">String</span>, value: <span class="ty">String</span>) -&gt; <span class="ty">Logger</span></code><a class="anchor" href="#Logger.str" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A logger with a text field more.</p>
+</div>
+</section>
+<section class="item" id="Logger.int">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">int</span>(key: <span class="ty">String</span>, value: <span class="ty">Int</span>) -&gt; <span class="ty">Logger</span></code><a class="anchor" href="#Logger.int" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A logger with an integer field more.</p>
+</div>
+</section>
+<section class="item" id="Logger.float">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">float</span>(key: <span class="ty">String</span>, value: <span class="ty">Double</span>) -&gt; <span class="ty">Logger</span></code><a class="anchor" href="#Logger.float" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A logger with a number field more.</p>
+</div>
+</section>
+<section class="item" id="Logger.bool">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">bool</span>(key: <span class="ty">String</span>, value: <span class="ty">Bool</span>) -&gt; <span class="ty">Logger</span></code><a class="anchor" href="#Logger.bool" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A logger with a true or false field more.</p>
+</div>
+</section>
+<section class="item" id="Logger.at">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">at</span>(l: <span class="ty">Level</span>) -&gt; <span class="ty">Event</span></code><a class="anchor" href="#Logger.at" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>l</code>, with the logger's fields.</p>
+</div>
+</section>
+<section class="item" id="Logger.trace">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">trace</span>() -&gt; <span class="ty">Event</span></code><a class="anchor" href="#Logger.trace" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>trace</code>, with the logger's fields.</p>
+</div>
+</section>
+<section class="item" id="Logger.debug">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">debug</span>() -&gt; <span class="ty">Event</span></code><a class="anchor" href="#Logger.debug" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>debug</code>, with the logger's fields.</p>
+</div>
+</section>
+<section class="item" id="Logger.info">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">info</span>() -&gt; <span class="ty">Event</span></code><a class="anchor" href="#Logger.info" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>info</code>, with the logger's fields.</p>
+</div>
+</section>
+<section class="item" id="Logger.warn">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">warn</span>() -&gt; <span class="ty">Event</span></code><a class="anchor" href="#Logger.warn" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>warn</code>, with the logger's fields.</p>
+</div>
+</section>
+<section class="item" id="Logger.error">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">error</span>() -&gt; <span class="ty">Event</span></code><a class="anchor" href="#Logger.error" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>error</code>, with the logger's fields.</p>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.setLevel">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">setLevel</span>(l: <span class="ty">Level</span>)</code><a class="anchor" href="#fn.setLevel" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sets the lowest level that is written.</p>
+<pre class="code"><code class="language-suraes">log.setLevel(log.<span class="ty">Level</span>.debug)</code></pre>
+</div>
+</section>
+<section class="item" id="fn.level">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">level</span>() -&gt; <span class="ty">Level</span></code><a class="anchor" href="#fn.level" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The lowest level that is written.</p>
+</div>
+</section>
+<section class="item" id="fn.enabled">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">enabled</span>(l: <span class="ty">Level</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.enabled" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether events at level <code>l</code> are written: to skip work that is only for a log line.</p>
+</div>
+</section>
+<section class="item" id="fn.setText">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">setText</span>(on: <span class="ty">Bool</span>)</code><a class="anchor" href="#fn.setText" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes logfmt text (<code>true</code>) or JSON lines (<code>false</code>, the default).</p>
+</div>
+</section>
+<section class="item" id="fn.setTime">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">setTime</span>(on: <span class="ty">Bool</span>)</code><a class="anchor" href="#fn.setTime" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes the time in each line (<code>true</code>, the default) or leaves it out, for output that
+is the same on each run, or when something else stamps the lines.</p>
+</div>
+</section>
+<section class="item" id="fn.useStdout">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">useStdout</span>(on: <span class="ty">Bool</span>)</code><a class="anchor" href="#fn.useStdout" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes lines to standard output (<code>true</code>) or standard error (<code>false</code>, the default).</p>
+</div>
+</section>
+<section class="item" id="fn.at">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">at</span>(l: <span class="ty">Level</span>) -&gt; <span class="ty">Event</span></code><a class="anchor" href="#fn.at" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>l</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.trace">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">trace</span>() -&gt; <span class="ty">Event</span></code><a class="anchor" href="#fn.trace" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>trace</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.debug">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">debug</span>() -&gt; <span class="ty">Event</span></code><a class="anchor" href="#fn.debug" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>debug</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.info">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">info</span>() -&gt; <span class="ty">Event</span></code><a class="anchor" href="#fn.info" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>info</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.warn">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">warn</span>() -&gt; <span class="ty">Event</span></code><a class="anchor" href="#fn.warn" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>warn</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.error">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">error</span>() -&gt; <span class="ty">Event</span></code><a class="anchor" href="#fn.error" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An event at level <code>error</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.logger">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">logger</span>() -&gt; <span class="ty">Logger</span></code><a class="anchor" href="#fn.logger" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A logger with no fields of its own, to add some to.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> req = log.logger().<span class="ty">str</span>(<span class="str">&quot;request&quot;</span>, <span class="str">&quot;8f2c&quot;</span>).<span class="ty">str</span>(<span class="str">&quot;path&quot;</span>, <span class="str">&quot;/orders&quot;</span>)
+req.info().<span class="ty">int</span>(<span class="str">&quot;status&quot;</span>, <span class="num">200</span>).msg(<span class="str">&quot;done&quot;</span>)</code></pre>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

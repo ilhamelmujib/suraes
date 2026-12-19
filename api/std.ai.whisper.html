@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.ai.whisper - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a class="current" href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.ai.whisper</code></h1>
+<div class="doc">
+<p>Speech to text with Whisper models, on this machine.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.audio.{<span class="ty">Audio</span>}
+<span class="kw">import</span> std.ai.whisper.{<span class="ty">Whisper</span>}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">var</span> w = <span class="ty">Whisper</span>.load(<span class="str">&quot;ggml-base.en.bin&quot;</span>)?
+    <span class="kw">let</span> a = (<span class="ty">Audio</span>.readWav(<span class="str">&quot;talk.wav&quot;</span>)?).mono().resampled(<span class="num">16000</span>)
+    print(w.transcribe(a))
+    ok(())
+}</code></pre>
+<p>The models are the files of whisper.cpp (<code>ggml-*.bin</code>, from
+huggingface.co/ggerganov/whisper.cpp). The first <a href="std.ai.whisper.html#Whisper.load"><code>Whisper.load</code></a> of one writes a GGUF
+copy next to it (<code>ggml-base.en.gguf</code>), which later loads map without reading: the
+weights stay in their file, in float16 as they were.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Segment"><code>Segment</code></a></td><td>A piece of the text of some audio, from <code>start</code> to <code>end</code> (in seconds).</td></tr>
+<tr><td><a href="#struct.Whisper"><code>Whisper</code></a></td><td>A Whisper model: the audio encoder and the text decoder.</td></tr>
+</table>
+<h2 id="constants">Constants</h2>
+<table class="summary">
+<tr><td><a href="#const.LANGUAGES"><code>LANGUAGES</code></a></td><td>The languages of multilingual Whisper models, in the order of their tokens: ISO 639-1 codes (<code>haw</code>, <code>yue</code> have none).</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Segment">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Segment</span></code><a class="anchor" href="#struct.Segment" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A piece of the text of some audio, from <code>start</code> to <code>end</code> (in seconds).</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Segment.start"><code>start: <span class="ty">Double</span></code></dt>
+<dd><p>Where the piece starts, in seconds from the start of the audio.</p>
+</dd>
+<dt id="Segment.end"><code>end: <span class="ty">Double</span></code></dt>
+<dd><p>Where it ends.</p>
+</dd>
+<dt id="Segment.text"><code>text: <span class="ty">String</span></code></dt>
+<dd><p>Its text, with the space before it as the model writes it (<code>&quot; Hello&quot;</code>).</p>
+</dd>
+</dl>
+</section>
+<section class="item" id="struct.Whisper">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Whisper</span></code><a class="anchor" href="#struct.Whisper" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A Whisper model: the audio encoder and the text decoder.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Whisper.mels"><code>mels: <span class="ty">Int</span></code></dt>
+<dd><p>The number of mel bands the model reads (80, or 128 for large-v3).</p>
+</dd>
+<dt id="Whisper.multilingual"><code>multilingual: <span class="ty">Bool</span></code></dt>
+<dd><p>Whether the model knows several languages (the <code>.en</code> models do not).</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Whisper.load">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">static</span> <span class="kw">fun</span> <span class="fn">load</span>(path: <span class="ty">String</span>, device: <span class="ty">Device</span> = cpu) -&gt; <span class="ty">Result</span>[<span class="ty">Whisper</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Whisper.load" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Loads a whisper.cpp model file (<code>ggml-*.bin</code>), or the GGUF copy that the first
+load of one writes next to it, onto <code>device</code> (<code>gpu</code>, or <code>auto</code>: the GPU when there
+is one).</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the model, or <code>err</code> if the file cannot be read or is not a Whisper model.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Whisper.transcribe">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">transcribe</span>(audio: <span class="ty">Audio</span>, language: <span class="ty">String</span>? = <span class="lit">nil</span>, translate: <span class="ty">Bool</span> = <span class="lit">false</span>, prompt: <span class="ty">String</span>? = <span class="lit">nil</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#Whisper.transcribe" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The text of <code>audio</code> (one channel at 16 kHz).</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>language</code>: the language spoken, as a code of <a href="std.ai.whisper.html#const.LANGUAGES"><code>LANGUAGES</code></a> (<code>&quot;en&quot;</code>, <code>&quot;id&quot;</code>, …); <code>nil</code>: found from the first 30 seconds (<a href="std.ai.whisper.html#Whisper.detectLanguage"><code>Whisper.detectLanguage</code></a>). An English-only model (<code>.en</code>) hears English whatever is given.</dd>
+<dd><code>translate</code>: write the text in English, whatever the language spoken (multilingual models).</dd>
+<dd><code>prompt</code>: text that comes before what is said, as in OpenAI's Whisper (<code>initial_prompt</code>): words and names written there, such as <code>&quot;suraes, Toko Sari&quot;</code>, are written that way when they are heard, and its style (punctuation, case) is followed.</dd>
+<dt>Panics</dt>
+<dd>if <code>language</code> is not a code of <a href="std.ai.whisper.html#const.LANGUAGES"><code>LANGUAGES</code></a> that the model knows.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Whisper.detectLanguage">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">detectLanguage</span>(audio: <span class="ty">Audio</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#Whisper.detectLanguage" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The language spoken in the first 30 seconds of <code>audio</code>, as a code of <a href="std.ai.whisper.html#const.LANGUAGES"><code>LANGUAGES</code></a>:
+the language token the model finds most likely after the start of a transcript.
+<code>&quot;en&quot;</code> for an English-only model.</p>
+</div>
+</section>
+<section class="item" id="Whisper.segments">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">segments</span>(audio: <span class="ty">Audio</span>, language: <span class="ty">String</span>? = <span class="lit">nil</span>, translate: <span class="ty">Bool</span> = <span class="lit">false</span>, prompt: <span class="ty">String</span>? = <span class="lit">nil</span>) -&gt; [<span class="ty">Segment</span>]</code><a class="anchor" href="#Whisper.segments" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The text of <code>audio</code> (one channel at 16 kHz) in pieces, each with its time.</p>
+<p>The audio is read 30 seconds at a time. The model marks where each piece of text
+starts and ends (timestamp tokens, with the rules of OpenAI's Whisper: in pairs,
+never going back, and the first within a second); the next window starts at the
+end of the last whole piece, so that no word is cut at the edge of a window.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>language</code>: the language spoken, as for <a href="std.ai.whisper.html#Whisper.transcribe"><code>Whisper.transcribe</code></a>.</dd>
+<dd><code>translate</code>: write the text in English.</dd>
+<dd><code>prompt</code>: text that comes before what is said, as for <a href="std.ai.whisper.html#Whisper.transcribe"><code>Whisper.transcribe</code></a>.</dd>
+<dt>Panics</dt>
+<dd>if <code>language</code> is not a code of <a href="std.ai.whisper.html#const.LANGUAGES"><code>LANGUAGES</code></a> that the model knows.</dd>
+</dl>
+</div>
+</section>
+</section>
+<h2>Constants in detail</h2>
+<section class="item" id="const.LANGUAGES">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">const</span> <span class="ty">LANGUAGES</span> = [<span class="str">&quot;en&quot;</span>, <span class="str">&quot;zh&quot;</span>, <span class="str">&quot;de&quot;</span>, <span class="str">&quot;es&quot;</span>, <span class="str">&quot;ru&quot;</span>, <span class="str">&quot;ko&quot;</span>, <span class="str">&quot;fr&quot;</span>, <span class="str">&quot;ja&quot;</span>, <span class="str">&quot;pt&quot;</span>, <span class="str">&quot;tr&quot;</span>, <span class="str">&quot;pl&quot;</span>, <span class="str">&quot;ca&quot;</span>, <span class="str">&quot;nl&quot;</span>, <span class="str">&quot;ar&quot;</span>, <span class="str">&quot;sv&quot;</span>, <span class="str">&quot;it&quot;</span>, <span class="str">&quot;id&quot;</span>, <span class="str">&quot;hi&quot;</span>, <span class="str">&quot;fi&quot;</span>, <span class="str">&quot;vi&quot;</span>, <span class="str">&quot;he&quot;</span>, <span class="str">&quot;uk&quot;</span>, <span class="str">&quot;el&quot;</span>, <span class="str">&quot;ms&quot;</span>, <span class="str">&quot;cs&quot;</span>, <span class="str">&quot;ro&quot;</span>, <span class="str">&quot;da&quot;</span>, <span class="str">&quot;hu&quot;</span>, <span class="str">&quot;ta&quot;</span>, <span class="str">&quot;no&quot;</span>, <span class="str">&quot;th&quot;</span>, <span class="str">&quot;ur&quot;</span>, <span class="str">&quot;hr&quot;</span>, <span class="str">&quot;bg&quot;</span>, <span class="str">&quot;lt&quot;</span>, <span class="str">&quot;la&quot;</span>, <span class="str">&quot;mi&quot;</span>, <span class="str">&quot;ml&quot;</span>, <span class="str">&quot;cy&quot;</span>, <span class="str">&quot;sk&quot;</span>, <span class="str">&quot;te&quot;</span>, <span class="str">&quot;fa&quot;</span>, <span class="str">&quot;lv&quot;</span>, <span class="str">&quot;bn&quot;</span>, <span class="str">&quot;sr&quot;</span>, <span class="str">&quot;az&quot;</span>, <span class="str">&quot;sl&quot;</span>, <span class="str">&quot;kn&quot;</span>, <span class="str">&quot;et&quot;</span>, <span class="str">&quot;mk&quot;</span>, <span class="str">&quot;br&quot;</span>, <span class="str">&quot;eu&quot;</span>, <span class="str">&quot;is&quot;</span>, <span class="str">&quot;hy&quot;</span>, <span class="str">&quot;ne&quot;</span>, <span class="str">&quot;mn&quot;</span>, <span class="str">&quot;bs&quot;</span>, <span class="str">&quot;kk&quot;</span>, <span class="str">&quot;sq&quot;</span>, <span class="str">&quot;sw&quot;</span>, <span class="str">&quot;gl&quot;</span>, <span class="str">&quot;mr&quot;</span>, <span class="str">&quot;pa&quot;</span>, <span class="str">&quot;si&quot;</span>, <span class="str">&quot;km&quot;</span>, <span class="str">&quot;sn&quot;</span>, <span class="str">&quot;yo&quot;</span>, <span class="str">&quot;so&quot;</span>, <span class="str">&quot;af&quot;</span>, <span class="str">&quot;oc&quot;</span>, <span class="str">&quot;ka&quot;</span>, <span class="str">&quot;be&quot;</span>, <span class="str">&quot;tg&quot;</span>, <span class="str">&quot;sd&quot;</span>, <span class="str">&quot;gu&quot;</span>, <span class="str">&quot;am&quot;</span>, <span class="str">&quot;yi&quot;</span>, <span class="str">&quot;lo&quot;</span>, <span class="str">&quot;uz&quot;</span>, <span class="str">&quot;fo&quot;</span>, <span class="str">&quot;ht&quot;</span>, <span class="str">&quot;ps&quot;</span>, <span class="str">&quot;tk&quot;</span>, <span class="str">&quot;nn&quot;</span>, <span class="str">&quot;mt&quot;</span>, <span class="str">&quot;sa&quot;</span>, <span class="str">&quot;lb&quot;</span>, <span class="str">&quot;my&quot;</span>, <span class="str">&quot;bo&quot;</span>, <span class="str">&quot;tl&quot;</span>, <span class="str">&quot;mg&quot;</span>, <span class="str">&quot;as&quot;</span>, <span class="str">&quot;tt&quot;</span>, <span class="str">&quot;haw&quot;</span>, <span class="str">&quot;ln&quot;</span>, <span class="str">&quot;ha&quot;</span>, <span class="str">&quot;ba&quot;</span>, <span class="str">&quot;jw&quot;</span>, <span class="str">&quot;su&quot;</span>, <span class="str">&quot;yue&quot;</span>]</code><a class="anchor" href="#const.LANGUAGES" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The languages of multilingual Whisper models, in the order of their tokens: ISO 639-1
+codes (<code>haw</code>, <code>yue</code> have none). large-v3 knows all 100; the earlier models the first 99.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

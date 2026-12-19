@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.x509 - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a class="current" href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.x509</code></h1>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Der"><code>Der</code></a></td><td>One DER element: its tag, where its contents start and end in <code>b</code>, and where the whole element starts (for the raw bytes of names and of the signed part).</td></tr>
+<tr><td><a href="#struct.Cert"><code>Cert</code></a></td><td>A certificate's parts that checking it needs.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.derAt"><code>derAt</code></a></td><td>The element at <code>p</code> in <code>b</code>, ending by <code>limit</code>, or nil if malformed.</td></tr>
+<tr><td><a href="#fn.children"><code>children</code></a></td><td>The elements inside constructed element <code>d</code>.</td></tr>
+<tr><td><a href="#fn.signatureDigest"><code>signatureDigest</code></a></td><td>The hash a certificate signature algorithm (an OID in hex, like <a href="std.x509.html#Cert.sigAlg"><code>Cert.sigAlg</code></a>) signs with: SHA-256 for the others.</td></tr>
+<tr><td><a href="#fn.parseCert"><code>parseCert</code></a></td><td>Parses one DER certificate.</td></tr>
+<tr><td><a href="#fn.ecdsaParts"><code>ecdsaParts</code></a></td><td>The two INTEGERs of a DER ECDSA signature.</td></tr>
+<tr><td><a href="#fn.checkSig"><code>checkSig</code></a></td><td>Whether <code>signer</code>'s key made signature <code>sig</code> (algorithm OID <code>alg</code>) of <code>data</code>.</td></tr>
+<tr><td><a href="#fn.rsaKey"><code>rsaKey</code></a></td><td>The RSA key of a certificate (keyType &quot;rsa&quot;).</td></tr>
+<tr><td><a href="#fn.ecPoint"><code>ecPoint</code></a></td><td>The EC point of a certificate (keyType &quot;p256&quot; or &quot;p384&quot;).</td></tr>
+<tr><td><a href="#fn.fromBase64"><code>fromBase64</code></a></td><td>The bytes of base64 text <code>s</code> (whitespace ignored), or nil.</td></tr>
+<tr><td><a href="#fn.parsePem"><code>parsePem</code></a></td><td>The certificates of PEM text (<code>-----BEGIN CERTIFICATE-----</code> blocks); others are skipped.</td></tr>
+<tr><td><a href="#fn.systemRoots"><code>systemRoots</code></a></td><td>The system's trusted roots: $SSL_CERT_FILE, else the usual bundle files of macOS and Linux distributions.</td></tr>
+<tr><td><a href="#fn.verifyChain"><code>verifyChain</code></a></td><td>Why a chain was refused (empty: accepted).</td></tr>
+<tr><td><a href="#fn.matchesHost"><code>matchesHost</code></a></td><td>Whether leaf certificate <code>c</code> is for <code>host</code> (a DNS name or an IPv4 address).</td></tr>
+<tr><td><a href="#fn.nowSeconds"><code>nowSeconds</code></a></td><td>Now, in Unix seconds.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Der">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Der</span></code><a class="anchor" href="#struct.Der" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>One DER element: its tag, where its contents start and end in <code>b</code>, and where the
+whole element starts (for the raw bytes of names and of the signed part).</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Der.tag"><code>tag: <span class="ty">Int</span></code></dt>
+<dd><p>the tag byte</p>
+</dd>
+<dt id="Der.start"><code>start: <span class="ty">Int</span></code></dt>
+<dd><p>where the contents start in <code>b</code></p>
+</dd>
+<dt id="Der.end"><code>end: <span class="ty">Int</span></code></dt>
+<dd><p>where the contents end in <code>b</code></p>
+</dd>
+<dt id="Der.head"><code>head: <span class="ty">Int</span></code></dt>
+<dd><p>where the element (its tag) starts in <code>b</code></p>
+</dd>
+</dl>
+</section>
+<section class="item" id="struct.Cert">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Cert</span></code><a class="anchor" href="#struct.Cert" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A certificate's parts that checking it needs.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Cert.der"><code>der: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>the whole certificate (DER)</p>
+</dd>
+<dt id="Cert.sigAlg"><code>sigAlg: <span class="ty">String</span></code></dt>
+<dd><p>the signature algorithm's OID, in hex</p>
+</dd>
+<dt id="Cert.issuer"><code>issuer: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>the issuer's name, raw DER (compared byte for byte)</p>
+</dd>
+<dt id="Cert.subject"><code>subject: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>the subject's name, raw DER</p>
+</dd>
+<dt id="Cert.notBefore"><code>notBefore: <span class="ty">Int</span></code></dt>
+<dd><p>valid from, Unix seconds</p>
+</dd>
+<dt id="Cert.notAfter"><code>notAfter: <span class="ty">Int</span></code></dt>
+<dd><p>valid until, Unix seconds</p>
+</dd>
+<dt id="Cert.keyType"><code>keyType: <span class="ty">String</span></code></dt>
+<dd><p>the key: &quot;rsa&quot; (n, e), &quot;p256&quot; or &quot;p384&quot; (an uncompressed point)</p>
+</dd>
+<dt id="Cert.isCa"><code>isCa: <span class="ty">Bool</span></code></dt>
+<dd><p>basicConstraints cA</p>
+</dd>
+<dt id="Cert.dnsNames"><code>dnsNames: [<span class="ty">String</span>]</code></dt>
+<dd><p>subjectAltName DNS names</p>
+</dd>
+<dt id="Cert.ips"><code>ips: [[<span class="ty">UInt8</span>]]</code></dt>
+<dd><p>subjectAltName IP addresses (4 or 16 bytes)</p>
+</dd>
+<dt id="Cert.commonName"><code>commonName: <span class="ty">String</span></code></dt>
+<dd><p>the subject's common name (for old certificates without names)</p>
+</dd>
+</dl>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.derAt">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">derAt</span>(b: [<span class="ty">UInt8</span>], p: <span class="ty">Int</span>, limit: <span class="ty">Int</span>) -&gt; <span class="ty">Der</span>?</code><a class="anchor" href="#fn.derAt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The element at <code>p</code> in <code>b</code>, ending by <code>limit</code>, or nil if malformed.</p>
+</div>
+</section>
+<section class="item" id="fn.children">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">children</span>(b: [<span class="ty">UInt8</span>], d: <span class="ty">Der</span>) -&gt; [<span class="ty">Der</span>]?</code><a class="anchor" href="#fn.children" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The elements inside constructed element <code>d</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.signatureDigest">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">signatureDigest</span>(alg: <span class="ty">String</span>) -&gt; <span class="ty">Digest</span></code><a class="anchor" href="#fn.signatureDigest" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The hash a certificate signature algorithm (an OID in hex, like <a href="std.x509.html#Cert.sigAlg"><code>Cert.sigAlg</code></a>) signs
+with: SHA-256 for the others.</p>
+</div>
+</section>
+<section class="item" id="fn.parseCert">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">parseCert</span>(der: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Cert</span>?</code><a class="anchor" href="#fn.parseCert" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Parses one DER certificate.</p>
+</div>
+</section>
+<section class="item" id="fn.ecdsaParts">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">ecdsaParts</span>(sig: [<span class="ty">UInt8</span>]) -&gt; ([<span class="ty">UInt8</span>], [<span class="ty">UInt8</span>])?</code><a class="anchor" href="#fn.ecdsaParts" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The two INTEGERs of a DER ECDSA signature.</p>
+</div>
+</section>
+<section class="item" id="fn.checkSig">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">checkSig</span>(signer: <span class="ty">Cert</span>, alg: <span class="ty">String</span>, data: [<span class="ty">UInt8</span>], sig: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.checkSig" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>signer</code>'s key made signature <code>sig</code> (algorithm OID <code>alg</code>) of <code>data</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.rsaKey">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">rsaKey</span>(c: <span class="ty">Cert</span>) -&gt; <span class="ty">RsaKey</span></code><a class="anchor" href="#fn.rsaKey" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The RSA key of a certificate (keyType &quot;rsa&quot;).</p>
+</div>
+</section>
+<section class="item" id="fn.ecPoint">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">ecPoint</span>(c: <span class="ty">Cert</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.ecPoint" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The EC point of a certificate (keyType &quot;p256&quot; or &quot;p384&quot;).</p>
+</div>
+</section>
+<section class="item" id="fn.fromBase64">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">fromBase64</span>(s: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]?</code><a class="anchor" href="#fn.fromBase64" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The bytes of base64 text <code>s</code> (whitespace ignored), or nil.</p>
+</div>
+</section>
+<section class="item" id="fn.parsePem">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">parsePem</span>(text: <span class="ty">String</span>) -&gt; [<span class="ty">Cert</span>]</code><a class="anchor" href="#fn.parsePem" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The certificates of PEM text (<code>-----BEGIN CERTIFICATE-----</code> blocks); others are
+skipped.</p>
+</div>
+</section>
+<section class="item" id="fn.systemRoots">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">systemRoots</span>() -&gt; [<span class="ty">Cert</span>]</code><a class="anchor" href="#fn.systemRoots" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The system's trusted roots: $SSL_CERT_FILE, else the usual bundle files of macOS
+and Linux distributions.</p>
+</div>
+</section>
+<section class="item" id="fn.verifyChain">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verifyChain</span>(chain: [<span class="ty">Cert</span>], roots: [<span class="ty">Cert</span>], now: <span class="ty">Int</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#fn.verifyChain" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Why a chain was refused (empty: accepted).</p>
+</div>
+</section>
+<section class="item" id="fn.matchesHost">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">matchesHost</span>(c: <span class="ty">Cert</span>, host: <span class="ty">String</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.matchesHost" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether leaf certificate <code>c</code> is for <code>host</code> (a DNS name or an IPv4 address).</p>
+</div>
+</section>
+<section class="item" id="fn.nowSeconds">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">nowSeconds</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.nowSeconds" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Now, in Unix seconds.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.tls - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a class="current" href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.tls</code></h1>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Config"><code>Config</code></a></td><td>How a client checks the server.</td></tr>
+<tr><td><a href="#class.TlsConn"><code>TlsConn</code></a></td><td>A TLS connection: read and write as on a net.Conn.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.client"><code>client</code></a></td><td>Runs the TLS handshake (1.3, or 1.2 when the server has no 1.3) on <code>conn</code> (already connected; for PostgreSQL, after its SSLRequest) and returns the protected connection.</td></tr>
+<tr><td><a href="#fn.connect"><code>connect</code></a></td><td>Connects to <code>addr</code> (<code>host:port</code>) and runs the handshake, checking the server as <code>cfg</code> says (its serverName defaults to the host).</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Config">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Config</span></code><a class="anchor" href="#struct.Config" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>How a client checks the server.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Config.serverName"><code>serverName: <span class="ty">String</span> = <span class="str">&quot;&quot;</span></code></dt>
+<dd><p>the name the server's certificate must be for (also sent as SNI); empty: none</p>
+</dd>
+<dt id="Config.verifyChain"><code>verifyChain: <span class="ty">Bool</span> = <span class="lit">true</span></code></dt>
+<dd><p>check that the certificate chain leads to a trusted root</p>
+</dd>
+<dt id="Config.verifyName"><code>verifyName: <span class="ty">Bool</span> = <span class="lit">true</span></code></dt>
+<dd><p>check that the certificate is for <code>serverName</code></p>
+</dd>
+<dt id="Config.roots"><code>roots: [<span class="ty">Cert</span>] = []</code></dt>
+<dd><p>the trusted roots; empty: the system's</p>
+</dd>
+<dt id="Config.alpn"><code>alpn: [<span class="ty">String</span>] = []</code></dt>
+<dd><p>application protocols to offer (ALPN), for example [&quot;postgresql&quot;]</p>
+</dd>
+</dl>
+</section>
+<section class="item" id="class.TlsConn">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">class</span> <span class="ty">TlsConn</span>: <span class="ty">Drop</span></code><a class="anchor" href="#class.TlsConn" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A TLS connection: read and write as on a net.Conn.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="TlsConn.suite"><code>suite: <span class="ty">Int</span> = <span class="num">0x1303</span></code></dt>
+<dd><p>the cipher suite (0x1301, 0x1302 or 0x1303)</p>
+</dd>
+<dt id="TlsConn.peerCerts"><code>peerCerts: [[<span class="ty">UInt8</span>]] = []</code></dt>
+<dd><p>the server's certificates, leaf first (DER)</p>
+</dd>
+<dt id="TlsConn.alpn"><code>alpn: <span class="ty">String</span> = <span class="str">&quot;&quot;</span></code></dt>
+<dd><p>the application protocol the server chose (ALPN), or empty</p>
+</dd>
+<dt id="TlsConn.group"><code>group: <span class="ty">Int</span> = <span class="num">0</span></code></dt>
+<dd><p>the group of the key exchange and the server's signature scheme</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="TlsConn.read">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">read</span>(max: <span class="ty">Int</span> = <span class="num">65536</span>) -&gt; <span class="ty">Result</span>[[<span class="ty">UInt8</span>], <span class="ty">Error</span>]</code><a class="anchor" href="#TlsConn.read" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Waits for bytes from the server: at least one, or none when it closed.</p>
+</div>
+</section>
+<section class="item" id="TlsConn.readInto">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">readInto</span>(<span class="kw">inout</span> buf: [<span class="ty">UInt8</span>], max: <span class="ty">Int</span> = <span class="num">65536</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#TlsConn.readInto" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds bytes from the server to the end of <code>buf</code>, waiting for at least one: how
+many (0: it closed).</p>
+</div>
+</section>
+<section class="item" id="TlsConn.tryReadInto">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">tryReadInto</span>(<span class="kw">inout</span> buf: [<span class="ty">UInt8</span>], max: <span class="ty">Int</span> = <span class="num">65536</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>?, <span class="ty">Error</span>]</code><a class="anchor" href="#TlsConn.tryReadInto" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds the bytes already here (received and decrypted) to <code>buf</code> without waiting:
+how many, 0 when the server closed, or nil when none have come yet.</p>
+</div>
+</section>
+<section class="item" id="TlsConn.write">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">write</span>(bytes: [<span class="ty">UInt8</span>], from: <span class="ty">Int</span> = <span class="num">0</span>, to: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>]</code><a class="anchor" href="#TlsConn.write" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sends <code>bytes[from..&lt;to]</code>, waiting until the connection has taken it all.</p>
+</div>
+</section>
+<section class="item" id="TlsConn.trySend">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">trySend</span>(bytes: [<span class="ty">UInt8</span>], from: <span class="ty">Int</span> = <span class="num">0</span>, to: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#TlsConn.trySend" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sends what the connection takes now of <code>bytes[from..&lt;to]</code> without waiting: how
+many of them it took (they are encrypted and will go out; 0: try again after
+<code>wait</code>).</p>
+</div>
+</section>
+<section class="item" id="TlsConn.wait">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">wait</span>(read: <span class="ty">Bool</span> = <span class="lit">true</span>, write: <span class="ty">Bool</span> = <span class="lit">false</span>, seconds: <span class="ty">Double</span> = -<span class="num">1.0</span>) -&gt; <span class="ty">Result</span>[(<span class="ty">Bool</span>, <span class="ty">Bool</span>), <span class="ty">Error</span>]</code><a class="anchor" href="#TlsConn.wait" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Waits until bytes can be read (<code>read</code>) or sent (<code>write</code>), up to <code>seconds</code> (-1:
+no limit): which.</p>
+</div>
+</section>
+<section class="item" id="TlsConn.serverEndPoint">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">serverEndPoint</span>() -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#TlsConn.serverEndPoint" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The <code>tls-server-end-point</code> channel binding (RFC 5929): the hash of the server's
+certificate with its signature's hash (SHA-256 for MD5 and SHA-1); empty without
+a certificate. SCRAM's <code>-PLUS</code> logins sign it.</p>
+</div>
+</section>
+<section class="item" id="TlsConn.setTimeout">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">setTimeout</span>(seconds: <span class="ty">Double</span>)</code><a class="anchor" href="#TlsConn.setTimeout" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The longest each read or write may wait (seconds; 0: no limit).</p>
+</div>
+</section>
+<section class="item" id="TlsConn.shutdown">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">shutdown</span>()</code><a class="anchor" href="#TlsConn.shutdown" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Ends both directions at once, without close_notify: a task waiting in <code>read</code>
+wakes up with no bytes (as <code>net.Conn</code>'s <code>shutdown</code>).</p>
+</div>
+</section>
+<section class="item" id="TlsConn.close">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">close</span>()</code><a class="anchor" href="#TlsConn.close" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sends close_notify and closes the connection.</p>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.client">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">client</span>(conn: net.<span class="ty">Conn</span>, cfg: <span class="ty">Config</span>) -&gt; <span class="ty">Result</span>[<span class="ty">TlsConn</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.client" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Runs the TLS handshake (1.3, or 1.2 when the server has no 1.3) on <code>conn</code> (already connected; for PostgreSQL, after
+its SSLRequest) and returns the protected connection.</p>
+</div>
+</section>
+<section class="item" id="fn.connect">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">connect</span>(addr: <span class="ty">String</span>, cfg: <span class="ty">Config</span> = <span class="ty">Config</span>()) -&gt; <span class="ty">Result</span>[<span class="ty">TlsConn</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.connect" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Connects to <code>addr</code> (<code>host:port</code>) and runs the handshake, checking the server as
+<code>cfg</code> says (its serverName defaults to the host).</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

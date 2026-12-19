@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.stats - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a class="current" href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.stats</code></h1>
+<div class="doc">
+<p>Statistics for deciding whether a change is better, or only noise.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.stats
+
+<span class="com">// the share of samples that passed, task by task, for two models on the same tasks</span>
+<span class="kw">let</span> new = [<span class="num">1.0</span>, <span class="num">0.6</span>, <span class="num">0.0</span>, <span class="num">0.8</span>, <span class="num">1.0</span>]
+<span class="kw">let</span> old = [<span class="num">0.8</span>, <span class="num">0.6</span>, <span class="num">0.0</span>, <span class="num">0.4</span>, <span class="num">1.0</span>]
+<span class="kw">let</span> c = stats.compare(new, old)
+print(c.verdict)          <span class="com">// better, worse, or same: within the noise</span>
+print(c.mean, c.low, c.high)</code></pre>
+<p><code>compare</code> pairs the scores item by item (the same task, test case, or file in both),
+so that the items' own difficulty cancels out, and finds an interval for the mean
+difference by the paired bootstrap: the items are drawn again, with replacement, many
+times, and the middle <code>level</code> of the means drawn is the interval. A change is <code>better</code>
+only when the whole interval is above zero. With few items the interval is wide: on
+50 tasks a difference of a few tasks is usually <code>same</code>.</p>
+<p>The draws use a fixed seed, so the same scores give the same answer on every run.</p>
+<p>This module is written in suraes and embedded in the compiler (see <code>tools/genstd.sur</code>).</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#enum.Verdict"><code>Verdict</code></a></td><td>What a comparison found.</td></tr>
+<tr><td><a href="#struct.Comparison"><code>Comparison</code></a></td><td>The result of <a href="std.stats.html#fn.compare"><code>compare</code></a>: the mean difference of the first scores minus the second, its interval, and the verdict.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.mean"><code>mean</code></a></td><td>The mean of <code>xs</code>; 0 when it is empty.</td></tr>
+<tr><td><a href="#fn.compare"><code>compare</code></a></td><td>Compares the paired scores <code>a</code> and <code>b</code> (<code>a[i]</code> and <code>b[i]</code> are the same item, scored twice): their mean difference, an interval for it that holds the true difference with probability <code>level</code> (paired bootstrap, <code>resamples</code> draws), and whether <code>a</code> is better, worse, or the same within the noise.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="enum.Verdict">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">enum</span> <span class="ty">Verdict</span></code><a class="anchor" href="#enum.Verdict" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>What a comparison found.</p>
+</div>
+<h4>Variants</h4>
+<dl class="members">
+<dt id="Verdict.better"><code>better</code></dt>
+<dd><p>The first scores are higher: the whole interval is above zero.</p>
+</dd>
+<dt id="Verdict.worse"><code>worse</code></dt>
+<dd><p>The first scores are lower: the whole interval is below zero.</p>
+</dd>
+<dt id="Verdict.same"><code>same</code></dt>
+<dd><p>The interval holds zero: no difference beyond the noise.</p>
+</dd>
+</dl>
+</section>
+<section class="item" id="struct.Comparison">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Comparison</span></code><a class="anchor" href="#struct.Comparison" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The result of <a href="std.stats.html#fn.compare"><code>compare</code></a>: the mean difference of the first scores minus the second,
+its interval, and the verdict.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Comparison.items"><code>items: <span class="ty">Int</span></code></dt>
+<dd><p>The number of pairs.</p>
+</dd>
+<dt id="Comparison.mean"><code>mean: <span class="ty">Double</span></code></dt>
+<dd><p>The mean of <code>a[i] - b[i]</code>.</p>
+</dd>
+<dt id="Comparison.low"><code>low: <span class="ty">Double</span></code></dt>
+<dd><p>The low end of the interval of the mean difference.</p>
+</dd>
+<dt id="Comparison.high"><code>high: <span class="ty">Double</span></code></dt>
+<dd><p>The high end of the interval.</p>
+</dd>
+<dt id="Comparison.wins"><code>wins: <span class="ty">Int</span></code></dt>
+<dd><p>The pairs where <code>a</code> is higher.</p>
+</dd>
+<dt id="Comparison.losses"><code>losses: <span class="ty">Int</span></code></dt>
+<dd><p>The pairs where <code>b</code> is higher.</p>
+</dd>
+<dt id="Comparison.verdict"><code>verdict: <span class="ty">Verdict</span></code></dt>
+<dd><p>Whether <code>a</code> is better, worse, or the same, from where the interval lies.</p>
+</dd>
+</dl>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.mean">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">mean</span>(xs: [<span class="ty">Double</span>]) -&gt; <span class="ty">Double</span></code><a class="anchor" href="#fn.mean" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The mean of <code>xs</code>; 0 when it is empty.</p>
+</div>
+</section>
+<section class="item" id="fn.compare">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">compare</span>(a: [<span class="ty">Double</span>], b: [<span class="ty">Double</span>], level: <span class="ty">Double</span> = <span class="num">0.95</span>, resamples: <span class="ty">Int</span> = <span class="num">10000</span>, seed: <span class="ty">Int</span> = <span class="num">1</span>) -&gt; <span class="ty">Comparison</span></code><a class="anchor" href="#fn.compare" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Compares the paired scores <code>a</code> and <code>b</code> (<code>a[i]</code> and <code>b[i]</code> are the same item, scored
+twice): their mean difference, an interval for it that holds the true difference
+with probability <code>level</code> (paired bootstrap, <code>resamples</code> draws), and whether <code>a</code> is
+better, worse, or the same within the noise.</p>
+<p>Panics when <code>a</code> and <code>b</code> differ in length, or <code>level</code> is not between 0 and 1.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> c = stats.compare([<span class="num">1.0</span>, <span class="num">1.0</span>, <span class="num">0.0</span>], [<span class="num">0.0</span>, <span class="num">1.0</span>, <span class="num">0.0</span>])
+assert(c.wins == <span class="num">1</span> &amp;&amp; c.losses == <span class="num">0</span>)</code></pre>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

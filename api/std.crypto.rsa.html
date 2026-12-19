@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.crypto.rsa - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a class="current" href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.crypto.rsa</code></h1>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.RsaKey"><code>RsaKey</code></a></td><td>An RSA public key: modulus and exponent, big-endian bytes.</td></tr>
+<tr><td><a href="#struct.RsaVerifier"><code>RsaVerifier</code></a></td><td>An RSA public key made ready to verify with (<code>verifier</code>): the Montgomery context of its modulus, made once.</td></tr>
+<tr><td><a href="#struct.RsaPrivateKey"><code>RsaPrivateKey</code></a></td><td>An RSA private key (RFC 8017's RSAPrivateKey), big-endian bytes.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.verifier"><code>verifier</code></a></td><td><code>k</code> made ready to verify with.</td></tr>
+<tr><td><a href="#fn.verifyPkcs1"><code>verifyPkcs1</code></a></td><td>Whether <code>sig</code> is a PKCS #1 v1.5 signature by <code>k</code> of <code>digest</code> (made with <code>h</code>).</td></tr>
+<tr><td><a href="#fn.verifyPkcs1With"><code>verifyPkcs1With</code></a></td><td><code>verifyPkcs1</code> with a key made ready once (<code>verifier</code>).</td></tr>
+<tr><td><a href="#fn.verifyPss"><code>verifyPss</code></a></td><td>Whether <code>sig</code> is an RSASSA-PSS signature by <code>k</code> of <code>digest</code> (hash and MGF1 both <code>h</code>, salt as long as the hash, as TLS 1.3 and most certificates use).</td></tr>
+<tr><td><a href="#fn.verifyPssWith"><code>verifyPssWith</code></a></td><td><code>verifyPss</code> with a key made ready once (<code>verifier</code>).</td></tr>
+<tr><td><a href="#fn.publicKeyOf"><code>publicKeyOf</code></a></td><td>The public key of <code>k</code>.</td></tr>
+<tr><td><a href="#fn.signPkcs1"><code>signPkcs1</code></a></td><td>A PKCS #1 v1.5 signature of <code>digest</code> (made with <code>h</code>) by <code>k</code>: as many bytes as the modulus.</td></tr>
+<tr><td><a href="#fn.signPssWithSalt"><code>signPssWithSalt</code></a></td><td>An RSASSA-PSS signature of <code>digest</code> (made with <code>h</code>) by <code>k</code>, with the salt given (RFC 8017 allows any length up to the room the modulus leaves; TLS 1.3 and most certificates use the hash's length).</td></tr>
+<tr><td><a href="#fn.signPss"><code>signPss</code></a></td><td>An RSASSA-PSS signature of <code>digest</code> (made with <code>h</code>) by <code>k</code>, with a fresh random salt as long as the hash.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.RsaKey">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">RsaKey</span></code><a class="anchor" href="#struct.RsaKey" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An RSA public key: modulus and exponent, big-endian bytes.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="RsaKey.n"><code>n: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>the modulus</p>
+</dd>
+<dt id="RsaKey.e"><code>e: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>the public exponent</p>
+</dd>
+</dl>
+</section>
+<section class="item" id="struct.RsaVerifier">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">RsaVerifier</span></code><a class="anchor" href="#struct.RsaVerifier" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An RSA public key made ready to verify with (<code>verifier</code>): the Montgomery context of
+its modulus, made once. A key that checks many signatures (a JWT verifier, a store of
+certificates) keeps one and calls <code>verifyPkcs1With</code> and <code>verifyPssWith</code>, which skip what
+<code>verifyPkcs1</code> and <code>verifyPss</code> make on every call (2048 bits: 16 µs instead of 26).</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="RsaVerifier.key"><code>key: <span class="ty">RsaKey</span></code></dt>
+<dd><p>the key</p>
+</dd>
+</dl>
+</section>
+<section class="item" id="struct.RsaPrivateKey">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">RsaPrivateKey</span></code><a class="anchor" href="#struct.RsaPrivateKey" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An RSA private key (RFC 8017's RSAPrivateKey), big-endian bytes. Signing uses <code>n</code>,
+<code>e</code>, <code>p</code>, <code>q</code>, <code>dp</code>, <code>dq</code> and <code>qinv</code>; <code>d</code> is not used (it is there so that a parsed
+key maps field for field).</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="RsaPrivateKey.n"><code>n: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>the modulus, p * q</p>
+</dd>
+<dt id="RsaPrivateKey.e"><code>e: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>the public exponent</p>
+</dd>
+<dt id="RsaPrivateKey.d"><code>d: [<span class="ty">UInt8</span>] = []</code></dt>
+<dd><p>the private exponent (not used)</p>
+</dd>
+<dt id="RsaPrivateKey.p"><code>p: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>the first prime</p>
+</dd>
+<dt id="RsaPrivateKey.q"><code>q: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>the second prime</p>
+</dd>
+<dt id="RsaPrivateKey.dp"><code>dp: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>d mod (p - 1)</p>
+</dd>
+<dt id="RsaPrivateKey.dq"><code>dq: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>d mod (q - 1)</p>
+</dd>
+<dt id="RsaPrivateKey.qinv"><code>qinv: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>q^-1 mod p</p>
+</dd>
+</dl>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.verifier">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verifier</span>(k: <span class="ty">RsaKey</span>) -&gt; <span class="ty">RsaVerifier</span></code><a class="anchor" href="#fn.verifier" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>k</code> made ready to verify with.</p>
+</div>
+</section>
+<section class="item" id="fn.verifyPkcs1">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verifyPkcs1</span>(k: <span class="ty">RsaKey</span>, h: <span class="ty">Digest</span>, digest: [<span class="ty">UInt8</span>], sig: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.verifyPkcs1" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>sig</code> is a PKCS #1 v1.5 signature by <code>k</code> of <code>digest</code> (made with <code>h</code>).</p>
+</div>
+</section>
+<section class="item" id="fn.verifyPkcs1With">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verifyPkcs1With</span>(v: <span class="ty">RsaVerifier</span>, h: <span class="ty">Digest</span>, digest: [<span class="ty">UInt8</span>], sig: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.verifyPkcs1With" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>verifyPkcs1</code> with a key made ready once (<code>verifier</code>).</p>
+</div>
+</section>
+<section class="item" id="fn.verifyPss">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verifyPss</span>(k: <span class="ty">RsaKey</span>, h: <span class="ty">Digest</span>, digest: [<span class="ty">UInt8</span>], sig: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.verifyPss" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>sig</code> is an RSASSA-PSS signature by <code>k</code> of <code>digest</code> (hash and MGF1 both
+<code>h</code>, salt as long as the hash, as TLS 1.3 and most certificates use).</p>
+</div>
+</section>
+<section class="item" id="fn.verifyPssWith">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verifyPssWith</span>(v: <span class="ty">RsaVerifier</span>, h: <span class="ty">Digest</span>, digest: [<span class="ty">UInt8</span>], sig: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.verifyPssWith" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>verifyPss</code> with a key made ready once (<code>verifier</code>).</p>
+</div>
+</section>
+<section class="item" id="fn.publicKeyOf">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">publicKeyOf</span>(k: <span class="ty">RsaPrivateKey</span>) -&gt; <span class="ty">RsaKey</span></code><a class="anchor" href="#fn.publicKeyOf" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The public key of <code>k</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.signPkcs1">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">signPkcs1</span>(k: <span class="ty">RsaPrivateKey</span>, h: <span class="ty">Digest</span>, digest: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]?</code><a class="anchor" href="#fn.signPkcs1" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A PKCS #1 v1.5 signature of <code>digest</code> (made with <code>h</code>) by <code>k</code>: as many bytes as the
+modulus. Nil if the key is too short for the hash or is not a usable key.</p>
+</div>
+</section>
+<section class="item" id="fn.signPssWithSalt">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">signPssWithSalt</span>(k: <span class="ty">RsaPrivateKey</span>, h: <span class="ty">Digest</span>, digest: [<span class="ty">UInt8</span>], salt: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]?</code><a class="anchor" href="#fn.signPssWithSalt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An RSASSA-PSS signature of <code>digest</code> (made with <code>h</code>) by <code>k</code>, with the salt given
+(RFC 8017 allows any length up to the room the modulus leaves; TLS 1.3 and most
+certificates use the hash's length). Nil if it does not fit or the key is unusable.</p>
+</div>
+</section>
+<section class="item" id="fn.signPss">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">signPss</span>(k: <span class="ty">RsaPrivateKey</span>, h: <span class="ty">Digest</span>, digest: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]?</code><a class="anchor" href="#fn.signPss" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An RSASSA-PSS signature of <code>digest</code> (made with <code>h</code>) by <code>k</code>, with a fresh random salt
+as long as the hash. Nil if it does not fit or the key is unusable.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

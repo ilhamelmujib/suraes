@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- scripts and styles of this site only; the page talks to the suraes chat server
+     (website/chat/server.txt, written in by website/build.sh) and nothing else -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://20-24-66-26.sslip.io; form-action 'none'; base-uri 'none'">
+<meta name="suraes-chat-api" content="https://20-24-66-26.sslip.io/v1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#f7f7f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1210" media="(prefers-color-scheme: dark)">
+<title>suraes chat</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="chat.css?v=1297310400">
+</head>
+<body class="sx-page">
+<aside id="side" class="sx-side" aria-label="Conversations">
+  <div class="sx-side-head">
+    <a class="home" href="../"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+    <button id="side-close" class="sx-icon" type="button" title="Close the sidebar" aria-label="Close the sidebar">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3"/><path d="M8 3.5v13"/></svg>
+    </button>
+  </div>
+  <button id="new" class="sx-new" type="button">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg>
+    New chat
+  </button>
+  <nav id="recent" class="sx-recent" aria-label="Recent conversations"></nav>
+  <div class="sx-side-foot">
+    <p class="sx-side-note">Conversations stay in this browser.</p>
+  </div>
+</aside>
+<div id="scrim" class="sx-scrim"></div>
+<div class="sx-main">
+  <header class="sx-bar">
+    <button id="side-open" class="sx-icon" type="button" title="Conversations" aria-label="Open the sidebar">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3"/><path d="M8 3.5v13"/></svg>
+    </button>
+    <span class="sx-agent"><img src="../assets/mark-brass.svg" alt="">Chat</span>
+    <button id="new-top" class="sx-icon" type="button" title="New chat" aria-label="New chat">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3.5H5.5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9"/><path d="M14.5 3.2l2.3 2.3-6.3 6.3-3 .7.7-3z"/></svg>
+    </button>
+  </header>
+  <sx-chat mark="../assets/mark-brass.svg"></sx-chat>
+</div>
+<script src="chat.js?v=1297310400"></script>
+</body>
+</html>

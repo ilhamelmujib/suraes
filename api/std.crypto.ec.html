@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.crypto.ec - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a class="current" href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.crypto.ec</code></h1>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Curve"><code>Curve</code></a></td><td>A curve y^2 = x^3 - 3x + b over GF(p), with its base point and the group order n.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.p256"><code>p256</code></a></td><td>P-256 (secp256r1).</td></tr>
+<tr><td><a href="#fn.p384"><code>p384</code></a></td><td>P-384 (secp384r1).</td></tr>
+<tr><td><a href="#fn.newPrivate"><code>newPrivate</code></a></td><td>A new private key: a random scalar in [1, n - 1], as <code>size</code> big-endian bytes.</td></tr>
+<tr><td><a href="#fn.publicKey"><code>publicKey</code></a></td><td>The public key (04 || x || y) of private key <code>k</code>.</td></tr>
+<tr><td><a href="#fn.ecdh"><code>ecdh</code></a></td><td>ECDH: the x coordinate (<code>size</code> bytes) of k * <code>peer</code>, or nil if <code>peer</code> is not a point of the curve (or the result is the point at infinity).</td></tr>
+<tr><td><a href="#fn.verify"><code>verify</code></a></td><td>Whether (<code>r</code>, <code>s</code>) is a valid ECDSA signature by public key <code>key</code> (04 || x || y) of hash <code>e</code>.</td></tr>
+<tr><td><a href="#fn.nonce"><code>nonce</code></a></td><td>The RFC 6979 nonce for private key <code>d</code>, hash <code>e</code> (made with <code>h</code>, which also keys the HMAC): <code>size</code> bytes.</td></tr>
+<tr><td><a href="#fn.sign"><code>sign</code></a></td><td>An ECDSA signature (<code>size</code> bytes of r, then <code>size</code> of s) of hash <code>e</code> by private key <code>d</code> (<code>size</code> bytes), with the deterministic nonce of RFC 6979 (HMAC over <code>h</code>, the hash that made <code>e</code>).</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Curve">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Curve</span></code><a class="anchor" href="#struct.Curve" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A curve y^2 = x^3 - 3x + b over GF(p), with its base point and the group order n.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Curve.size"><code>size: <span class="ty">Int</span></code></dt>
+<dd><p>bytes in an element of the field (and in a scalar)</p>
+</dd>
+</dl>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.p256">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">p256</span>() -&gt; <span class="ty">Curve</span></code><a class="anchor" href="#fn.p256" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>P-256 (secp256r1).</p>
+</div>
+</section>
+<section class="item" id="fn.p384">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">p384</span>() -&gt; <span class="ty">Curve</span></code><a class="anchor" href="#fn.p384" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>P-384 (secp384r1).</p>
+</div>
+</section>
+<section class="item" id="fn.newPrivate">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">newPrivate</span>(c: <span class="ty">Curve</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.newPrivate" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A new private key: a random scalar in [1, n - 1], as <code>size</code> big-endian bytes.</p>
+</div>
+</section>
+<section class="item" id="fn.publicKey">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">publicKey</span>(c: <span class="ty">Curve</span>, k: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.publicKey" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The public key (04 || x || y) of private key <code>k</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.ecdh">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">ecdh</span>(c: <span class="ty">Curve</span>, k: [<span class="ty">UInt8</span>], peer: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]?</code><a class="anchor" href="#fn.ecdh" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>ECDH: the x coordinate (<code>size</code> bytes) of k * <code>peer</code>, or nil if <code>peer</code> is not a
+point of the curve (or the result is the point at infinity).</p>
+</div>
+</section>
+<section class="item" id="fn.verify">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verify</span>(c: <span class="ty">Curve</span>, key: [<span class="ty">UInt8</span>], e: [<span class="ty">UInt8</span>], r: [<span class="ty">UInt8</span>], s: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.verify" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether (<code>r</code>, <code>s</code>) is a valid ECDSA signature by public key <code>key</code> (04 || x || y)
+of hash <code>e</code>. Public data only: it may take more or less time.</p>
+</div>
+</section>
+<section class="item" id="fn.nonce">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">nonce</span>(c: <span class="ty">Curve</span>, d: [<span class="ty">UInt8</span>], e: [<span class="ty">UInt8</span>], h: <span class="ty">Digest</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.nonce" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The RFC 6979 nonce for private key <code>d</code>, hash <code>e</code> (made with <code>h</code>, which also keys
+the HMAC): <code>size</code> bytes. Public so that tests can check it against the RFC.</p>
+</div>
+</section>
+<section class="item" id="fn.sign">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">sign</span>(c: <span class="ty">Curve</span>, d: [<span class="ty">UInt8</span>], e: [<span class="ty">UInt8</span>], h: <span class="ty">Digest</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.sign" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An ECDSA signature (<code>size</code> bytes of r, then <code>size</code> of s) of hash <code>e</code> by private
+key <code>d</code> (<code>size</code> bytes), with the deterministic nonce of RFC 6979 (HMAC over <code>h</code>, the
+hash that made <code>e</code>). Constant-time in <code>d</code> and the nonce (see the top of this file);
+the same inputs always give the same signature.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

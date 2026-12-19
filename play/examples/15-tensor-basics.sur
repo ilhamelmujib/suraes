@@ -1,0 +1,26 @@
+// Tensors: the shape is part of the type.
+import std.ai.*
+
+fun main() {
+    let a = tensor([[1.0, 2.0], [3.0, 4.0]])     // Float[2, 2]
+    let b = ones(2, 2)                           // Float[2, 2]
+    let c = a @ b                                // matrix multiplication → Float[2, 2]
+    let d = a * 2 + 1                            // elementwise; scalars are broadcast
+    print(c)                                     // [[3, 3], [7, 7]]
+    print(d)                                     // [[3, 5], [7, 9]]
+
+    let v = arange(6).reshape(2, 3).cast[Float]()  // Float[2, 3]
+    print(v.shape)                               // (2, 3)
+    print(v.sum(axis=1))                         // [3, 12]      → Float[2]
+    print(v[0])                                  // [0, 1, 2]    → Float[3]
+    print(v[:, 1])                               // [1, 4]       → Float[2]
+    print(v.T.shape)                             // (3, 2)
+
+    // The device is a runtime property
+    let x = randn(1000, 1000).to(auto)           // GPU if available, CPU otherwise
+    let y = (x @ x.T).relu().mean()              // f32 (scalar)
+    print("mean = {y:.4}")
+
+    // let bad = a @ ones(3, 3)
+    // ERROR: matmul expects [N, K] @ [K, M], found Float[2, 2] @ Float[3, 3] (K: 2 ≠ 3)
+}

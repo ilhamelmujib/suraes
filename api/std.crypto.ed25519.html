@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.crypto.ed25519 - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a class="current" href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.crypto.ed25519</code></h1>
+<div class="doc">
+<p>Ed25519 signatures (RFC 8032, section 5.1): keys from a 32-byte seed, 64-byte
+signatures, verification.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.crypto.ed25519
+<span class="kw">import</span> std.crypto
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> key = ed25519.generateKey()                 <span class="com">// 64 bytes: seed, then public key</span>
+    <span class="kw">let</span> pk = key[<span class="num">32</span>:<span class="num">64</span>]
+    <span class="kw">let</span> sig = ed25519.sign(key, <span class="str">&quot;attack at dawn&quot;</span>.bytes())
+    print(ed25519.verify(pk, <span class="str">&quot;attack at dawn&quot;</span>.bytes(), sig))   <span class="com">// true</span>
+    print(ed25519.verify(pk, <span class="str">&quot;attack at dusk&quot;</span>.bytes(), sig))   <span class="com">// false</span>
+}</code></pre>
+<p>A private key is the 32-byte seed, or the 64 bytes <code>seed ++ publicKey</code> that
+<a href="std.crypto.ed25519.html#fn.privateKey"><code>privateKey</code></a> and <a href="std.crypto.ed25519.html#fn.generateKey"><code>generateKey</code></a> return (NaCl's and Go's form: signing then skips
+the derivation of the public key: 5.6 us instead of 10.2). The 64-byte form is
+trusted: its second half is not checked against the seed.</p>
+<p>What <code>verify</code> accepts (strict RFC 8032, cofactorless, as Go's <code>crypto/ed25519</code>):
+the signature is 64 bytes, <code>S</code> is below the group order L (a signature with
+<code>S + L</code> is rejected: signatures are not malleable), the public key is the
+canonical encoding of a point (<code>y</code> below 2^255 - 19, <code>x = 0</code> with the sign bit
+set is refused), and the encoding of <code>S B - k A</code> equals the signature's <code>R</code>
+bytes, so a non-canonical <code>R</code> fails. Keys of small order are not refused. A
+wrong length of any argument gives <code>false</code>, not a panic.</p>
+<p>Constant time: for a secret (seed, nonce, derived scalar) the work is the same
+for every value: the fixed-base multiplication reads its table by scanning every
+entry under masks, there are no branches or indexes on secret data, and the
+scalar arithmetic is fixed-length. <code>verify</code> works on public data and branches
+freely.</p>
+<p>A key that checks many signatures can be prepared once with <a href="std.crypto.ed25519.html#fn.verifier"><code>verifier</code></a> (its point
+decoded, the multiples of it and of 2^128 times it tabulated): <a href="std.crypto.ed25519.html#fn.verifyWith"><code>verifyWith</code></a> then
+does half the doublings and no decoding.</p>
+<p>On arm64 the work runs in one machine-code kernel (<code>ed25519</code>, from
+tools/kernels/ed25519.c): field elements are five 51-bit limbs with 64x64 -&gt; 128
+bit products; signing and key derivation use a table of 256 multiples of the base
+point (a signed radix-16 comb, built on first use in 0.1 ms); verification
+interleaves a width-5 NAF of the key with a width-8 NAF of the base point; SHA-512
+and the scalars modulo L are in the kernel too. Elsewhere a portable path in suraes
+runs (TweetNaCl's 16-bit limbs): the same results, about a thousand times slower
+(5 to 8 ms an operation).</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Verifier"><code>Verifier</code></a></td><td>A public key made ready to verify with (<a href="std.crypto.ed25519.html#fn.verifier"><code>verifier</code></a>): its point decoded and the tables of its multiples built once (about 9 us), so that each <a href="std.crypto.ed25519.html#fn.verifyWith"><code>verifyWith</code></a> halves the doublings and does not decode the key again: 9.6 us instead of 16.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.publicKey"><code>publicKey</code></a></td><td>The public key (32 bytes) of the 32-byte <code>seed</code>.</td></tr>
+<tr><td><a href="#fn.privateKey"><code>privateKey</code></a></td><td>The 64-byte private key <code>seed ++ publicKey(seed)</code> of a 32-byte seed.</td></tr>
+<tr><td><a href="#fn.generateKey"><code>generateKey</code></a></td><td>A new private key (64 bytes: the seed, then the public key) from the operating system's random source.</td></tr>
+<tr><td><a href="#fn.sign"><code>sign</code></a></td><td>The signature (64 bytes: R, then S) of <code>message</code> under <code>key</code>: a 32-byte seed, or the 64 bytes of <a href="std.crypto.ed25519.html#fn.privateKey"><code>privateKey</code></a> (whose public half is trusted).</td></tr>
+<tr><td><a href="#fn.verify"><code>verify</code></a></td><td>Whether <code>signature</code> (64 bytes) is <code>publicKey</code>'s (32 bytes) signature of <code>message</code>; the rules are in the module's description.</td></tr>
+<tr><td><a href="#fn.verifier"><code>verifier</code></a></td><td>Prepares <code>publicKey</code> (32 bytes) for <a href="std.crypto.ed25519.html#fn.verifyWith"><code>verifyWith</code></a>.</td></tr>
+<tr><td><a href="#fn.verifyWith"><code>verifyWith</code></a></td><td><a href="std.crypto.ed25519.html#fn.verify"><code>verify</code></a> with a key made ready by <a href="std.crypto.ed25519.html#fn.verifier"><code>verifier</code></a>: the same verdicts.</td></tr>
+<tr><td><a href="#fn.publicKeyPortable"><code>publicKeyPortable</code></a></td><td><a href="std.crypto.ed25519.html#fn.publicKey"><code>publicKey</code></a> on the portable path.</td></tr>
+<tr><td><a href="#fn.signPortable"><code>signPortable</code></a></td><td><a href="std.crypto.ed25519.html#fn.sign"><code>sign</code></a> on the portable path (<code>seed</code>: 32 bytes).</td></tr>
+<tr><td><a href="#fn.verifyPortable"><code>verifyPortable</code></a></td><td><a href="std.crypto.ed25519.html#fn.verify"><code>verify</code></a> on the portable path (a public key of 32 bytes, a signature of 64).</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Verifier">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Verifier</span></code><a class="anchor" href="#struct.Verifier" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A public key made ready to verify with (<a href="std.crypto.ed25519.html#fn.verifier"><code>verifier</code></a>): its point decoded and the tables
+of its multiples built once (about 9 us), so that each <a href="std.crypto.ed25519.html#fn.verifyWith"><code>verifyWith</code></a> halves the
+doublings and does not decode the key again: 9.6 us instead of 16. Worth it for a
+key that checks more than one signature (a service's token issuer, a signed
+release's key).</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Verifier.key"><code>key: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>the key</p>
+</dd>
+<dt id="Verifier.valid"><code>valid: <span class="ty">Bool</span></code></dt>
+<dd><p>whether the key is a point (a verifier of another key verifies nothing)</p>
+</dd>
+</dl>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.publicKey">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">publicKey</span>(seed: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.publicKey" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The public key (32 bytes) of the 32-byte <code>seed</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.privateKey">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">privateKey</span>(seed: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.privateKey" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The 64-byte private key <code>seed ++ publicKey(seed)</code> of a 32-byte seed.</p>
+</div>
+</section>
+<section class="item" id="fn.generateKey">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">generateKey</span>() -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.generateKey" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A new private key (64 bytes: the seed, then the public key) from the operating
+system's random source.</p>
+</div>
+</section>
+<section class="item" id="fn.sign">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">sign</span>(key: [<span class="ty">UInt8</span>], message: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.sign" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The signature (64 bytes: R, then S) of <code>message</code> under <code>key</code>: a 32-byte seed, or
+the 64 bytes of <a href="std.crypto.ed25519.html#fn.privateKey"><code>privateKey</code></a> (whose public half is trusted). The signature is
+deterministic (RFC 8032): the same key and message give the same bytes. Panics if
+the key has another length.</p>
+</div>
+</section>
+<section class="item" id="fn.verify">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verify</span>(publicKey: [<span class="ty">UInt8</span>], message: [<span class="ty">UInt8</span>], signature: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.verify" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>signature</code> (64 bytes) is <code>publicKey</code>'s (32 bytes) signature of <code>message</code>;
+the rules are in the module's description. False for any wrong length.</p>
+</div>
+</section>
+<section class="item" id="fn.verifier">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verifier</span>(publicKey: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Verifier</span></code><a class="anchor" href="#fn.verifier" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Prepares <code>publicKey</code> (32 bytes) for <a href="std.crypto.ed25519.html#fn.verifyWith"><code>verifyWith</code></a>.</p>
+</div>
+</section>
+<section class="item" id="fn.verifyWith">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verifyWith</span>(v: <span class="ty">Verifier</span>, message: [<span class="ty">UInt8</span>], signature: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.verifyWith" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><a href="std.crypto.ed25519.html#fn.verify"><code>verify</code></a> with a key made ready by <a href="std.crypto.ed25519.html#fn.verifier"><code>verifier</code></a>: the same verdicts.</p>
+</div>
+</section>
+<section class="item" id="fn.publicKeyPortable">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">publicKeyPortable</span>(seed: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.publicKeyPortable" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><a href="std.crypto.ed25519.html#fn.publicKey"><code>publicKey</code></a> on the portable path.</p>
+</div>
+</section>
+<section class="item" id="fn.signPortable">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">signPortable</span>(seed: [<span class="ty">UInt8</span>], message: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.signPortable" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><a href="std.crypto.ed25519.html#fn.sign"><code>sign</code></a> on the portable path (<code>seed</code>: 32 bytes).</p>
+</div>
+</section>
+<section class="item" id="fn.verifyPortable">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">verifyPortable</span>(publicKey: [<span class="ty">UInt8</span>], message: [<span class="ty">UInt8</span>], signature: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.verifyPortable" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><a href="std.crypto.ed25519.html#fn.verify"><code>verify</code></a> on the portable path (a public key of 32 bytes, a signature of 64).</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

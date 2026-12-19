@@ -1,0 +1,29 @@
+// Built-in autodiff: linear regression with gradient descent.
+import std.ai.*
+
+struct Model {                              // automatically satisfies the Params trait (all fields are floats)
+    w: Float
+    b: Float
+}
+
+fun loss(m: Model, x: Float[?], y: Float[?]) -> Float {
+    let pred = x * m.w + m.b
+    ((pred - y) ** 2).mean()
+}
+
+fun main() {
+    seed(42)
+    let x = randn(1000)
+    let y = 3 * x + 2 + 0.1 * randn(1000)   // data: y = 3x + 2 + noise
+
+    var m = Model(w=0.0, b=0.0)
+    let lr: Float = 0.1
+    for epoch in 0..<100 {
+        let (l, g) = valueAndGrad(loss)(m, x, y)     // g has type Model: one gradient per field
+        m = m - lr * g                               // automatic arithmetic for Params types
+        if epoch % 20 == 0 {
+            print("epoch {epoch}: loss = {l:.4}")
+        }
+    }
+    print("w = {m.w:.2}, b = {m.b:.2}")              // ≈ 3.00, 2.00
+}

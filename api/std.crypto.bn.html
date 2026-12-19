@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.crypto.bn - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a class="current" href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.crypto.bn</code></h1>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Mont"><code>Mont</code></a></td><td>An odd modulus with what Montgomery multiplication needs: <code>R = 2^(64n)</code>.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.addTo"><code>addTo</code></a></td><td><code>a + b</code> into <code>o</code> (all of <code>n</code> limbs): the carry out.</td></tr>
+<tr><td><a href="#fn.subTo"><code>subTo</code></a></td><td><code>a - b</code> into <code>o</code>: the borrow out.</td></tr>
+<tr><td><a href="#fn.pick"><code>pick</code></a></td><td><code>a</code> if <code>bit</code> is 1, else <code>b</code>, without a branch.</td></tr>
+<tr><td><a href="#fn.isZero"><code>isZero</code></a></td><td>Whether <code>a</code> is zero (1) or not (0), without a branch.</td></tr>
+<tr><td><a href="#fn.fromBytes"><code>fromBytes</code></a></td><td>The <code>n</code>-limb integer of big-endian bytes <code>b</code> (at most 8n of them).</td></tr>
+<tr><td><a href="#fn.toBytes"><code>toBytes</code></a></td><td>The <code>len</code> big-endian bytes of <code>a</code>.</td></tr>
+<tr><td><a href="#fn.lessThan"><code>lessThan</code></a></td><td>Whether <code>a &lt; b</code> (public values: may branch).</td></tr>
+<tr><td><a href="#fn.mont"><code>mont</code></a></td><td>The Montgomery context of odd modulus <code>m</code>: the inverse by Newton's iteration, R mod m by one subtraction (or a few doublings), and R^2 mod m in about log2(64n) Montgomery squarings.</td></tr>
+<tr><td><a href="#fn.scratchLimbs"><code>scratchLimbs</code></a></td><td>The limbs that <a href="std.crypto.bn.html#fn.mulAt"><code>mulAt</code></a> and <a href="std.crypto.bn.html#fn.sqrAt"><code>sqrAt</code></a> need after their operands: <code>2n + 2</code>.</td></tr>
+<tr><td><a href="#fn.mulAt"><code>mulAt</code></a></td><td>d = a * b * R^-1 mod m, each a run of <code>n</code> limbs of <code>w</code> at offsets <code>d</code>, <code>a</code> and <code>b</code> (below m; <code>d</code> may be <code>a</code> or <code>b</code>), with <code>s</code> the offset of <code>n + 2</code> scratch limbs.</td></tr>
+<tr><td><a href="#fn.sqrAt"><code>sqrAt</code></a></td><td>d = a^2 * R^-1 mod m (see <a href="std.crypto.bn.html#fn.mulAt"><code>mulAt</code></a>); <code>s</code> is the offset of <code>2n + 2</code> scratch limbs.</td></tr>
+<tr><td><a href="#fn.addAt"><code>addAt</code></a></td><td>d = (a + b) mod m, for <code>a</code> and <code>b</code> below m (<code>d</code> may be either).</td></tr>
+<tr><td><a href="#fn.subAt"><code>subAt</code></a></td><td>d = (a - b) mod m (<code>d</code> may be either).</td></tr>
+<tr><td><a href="#fn.copyAt"><code>copyAt</code></a></td><td>The <code>n</code> limbs at <code>src</code> into <code>d</code>.</td></tr>
+<tr><td><a href="#fn.selectAt"><code>selectAt</code></a></td><td>d = the run of <code>n</code> limbs number <code>idx</code> of <code>table</code>, chosen by reading all <code>count</code> of them (the same work and memory accesses for every <code>idx</code>).</td></tr>
+<tr><td><a href="#fn.selectIn"><code>selectIn</code></a></td><td>Like <a href="std.crypto.bn.html#fn.selectAt"><code>selectAt</code></a>, with the table inside <code>w</code>, at offset <code>tb</code>.</td></tr>
+<tr><td><a href="#fn.mul"><code>mul</code></a></td><td>a * b * R^-1 mod m (for <code>a</code> and <code>b</code> below m).</td></tr>
+<tr><td><a href="#fn.toMont"><code>toMont</code></a></td><td><code>a</code> (below m) in Montgomery form: a * R mod m.</td></tr>
+<tr><td><a href="#fn.fromMont"><code>fromMont</code></a></td><td><code>a</code> from Montgomery form back to an ordinary integer.</td></tr>
+<tr><td><a href="#fn.addMod"><code>addMod</code></a></td><td>(a + b) mod m, for <code>a</code> and <code>b</code> below m (any form, both the same).</td></tr>
+<tr><td><a href="#fn.subMod"><code>subMod</code></a></td><td>(a - b) mod m.</td></tr>
+<tr><td><a href="#fn.mulFull"><code>mulFull</code></a></td><td><code>a * b</code> in <code>a.count + b.count</code> limbs (schoolbook; no branch on the values).</td></tr>
+<tr><td><a href="#fn.bitLength"><code>bitLength</code></a></td><td>The number of bits of <code>a</code> (0 for zero).</td></tr>
+<tr><td><a href="#fn.powMont"><code>powMont</code></a></td><td><code>a</code> (Montgomery form) to the power <code>e</code> (an ordinary integer), in Montgomery form.</td></tr>
+<tr><td><a href="#fn.powSecret"><code>powSecret</code></a></td><td><code>a</code> (Montgomery form) to the power <code>e</code> (limbs) for a SECRET exponent, in Montgomery form: the same sequence of operations and memory accesses for every <code>e</code> of the same number of limbs.</td></tr>
+<tr><td><a href="#fn.invMont"><code>invMont</code></a></td><td>The inverse of <code>a</code> (Montgomery form) modulo a prime m: a^(m-2).</td></tr>
+<tr><td><a href="#fn.reduce"><code>reduce</code></a></td><td><code>a</code> mod m for <code>a</code> of any number of limbs (public values: RSA input, a hash).</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Mont">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Mont</span></code><a class="anchor" href="#struct.Mont" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An odd modulus with what Montgomery multiplication needs: <code>R = 2^(64n)</code>.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Mont.m"><code>m: [<span class="ty">Int</span>]</code></dt>
+<dd><p>the modulus</p>
+</dd>
+<dt id="Mont.n"><code>n: <span class="ty">Int</span></code></dt>
+<dd><p>its number of limbs</p>
+</dd>
+<dt id="Mont.rr"><code>rr: [<span class="ty">Int</span>]</code></dt>
+<dd><p>R^2 mod m</p>
+</dd>
+<dt id="Mont.one"><code>one: [<span class="ty">Int</span>]</code></dt>
+<dd><p>R mod m (one, in Montgomery form)</p>
+</dd>
+</dl>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.addTo">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">addTo</span>(<span class="kw">inout</span> o: [<span class="ty">Int</span>], a: [<span class="ty">Int</span>], b: [<span class="ty">Int</span>], n: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.addTo" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>a + b</code> into <code>o</code> (all of <code>n</code> limbs): the carry out.</p>
+</div>
+</section>
+<section class="item" id="fn.subTo">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">subTo</span>(<span class="kw">inout</span> o: [<span class="ty">Int</span>], a: [<span class="ty">Int</span>], b: [<span class="ty">Int</span>], n: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.subTo" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>a - b</code> into <code>o</code>: the borrow out.</p>
+</div>
+</section>
+<section class="item" id="fn.pick">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">pick</span>(bit: <span class="ty">Int</span>, a: [<span class="ty">Int</span>], b: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.pick" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>a</code> if <code>bit</code> is 1, else <code>b</code>, without a branch.</p>
+</div>
+</section>
+<section class="item" id="fn.isZero">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">isZero</span>(a: [<span class="ty">Int</span>]) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.isZero" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>a</code> is zero (1) or not (0), without a branch.</p>
+</div>
+</section>
+<section class="item" id="fn.fromBytes">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">fromBytes</span>(b: [<span class="ty">UInt8</span>], n: <span class="ty">Int</span>) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.fromBytes" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The <code>n</code>-limb integer of big-endian bytes <code>b</code> (at most 8n of them).</p>
+</div>
+</section>
+<section class="item" id="fn.toBytes">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">toBytes</span>(a: [<span class="ty">Int</span>], len: <span class="ty">Int</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.toBytes" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The <code>len</code> big-endian bytes of <code>a</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.lessThan">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">lessThan</span>(a: [<span class="ty">Int</span>], b: [<span class="ty">Int</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.lessThan" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>a &lt; b</code> (public values: may branch).</p>
+</div>
+</section>
+<section class="item" id="fn.mont">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">mont</span>(m: [<span class="ty">Int</span>]) -&gt; <span class="ty">Mont</span></code><a class="anchor" href="#fn.mont" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The Montgomery context of odd modulus <code>m</code>: the inverse by Newton's iteration, R mod
+m by one subtraction (or a few doublings), and R^2 mod m in about log2(64n)
+Montgomery squarings.</p>
+</div>
+</section>
+<section class="item" id="fn.scratchLimbs">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">scratchLimbs</span>(c: <span class="ty">Mont</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.scratchLimbs" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The limbs that <a href="std.crypto.bn.html#fn.mulAt"><code>mulAt</code></a> and <a href="std.crypto.bn.html#fn.sqrAt"><code>sqrAt</code></a> need after their operands: <code>2n + 2</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.mulAt">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">mulAt</span>(c: <span class="ty">Mont</span>, <span class="kw">inout</span> w: [<span class="ty">Int</span>], d: <span class="ty">Int</span>, a: <span class="ty">Int</span>, b: <span class="ty">Int</span>, s: <span class="ty">Int</span>)</code><a class="anchor" href="#fn.mulAt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>d = a * b * R^-1 mod m, each a run of <code>n</code> limbs of <code>w</code> at offsets <code>d</code>, <code>a</code> and <code>b</code>
+(below m; <code>d</code> may be <code>a</code> or <code>b</code>), with <code>s</code> the offset of <code>n + 2</code> scratch limbs.
+Interleaved Montgomery product, the multiplication and the reduction in one pass.</p>
+</div>
+</section>
+<section class="item" id="fn.sqrAt">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">sqrAt</span>(c: <span class="ty">Mont</span>, <span class="kw">inout</span> w: [<span class="ty">Int</span>], d: <span class="ty">Int</span>, a: <span class="ty">Int</span>, s: <span class="ty">Int</span>)</code><a class="anchor" href="#fn.sqrAt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>d = a^2 * R^-1 mod m (see <a href="std.crypto.bn.html#fn.mulAt"><code>mulAt</code></a>); <code>s</code> is the offset of <code>2n + 2</code> scratch limbs.
+The square of <code>a</code> takes about half the multiplications of a product, then a
+Montgomery reduction of the <code>2n</code> limbs.</p>
+</div>
+</section>
+<section class="item" id="fn.addAt">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">addAt</span>(c: <span class="ty">Mont</span>, <span class="kw">inout</span> w: [<span class="ty">Int</span>], d: <span class="ty">Int</span>, a: <span class="ty">Int</span>, b: <span class="ty">Int</span>)</code><a class="anchor" href="#fn.addAt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>d = (a + b) mod m, for <code>a</code> and <code>b</code> below m (<code>d</code> may be either).</p>
+</div>
+</section>
+<section class="item" id="fn.subAt">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">subAt</span>(c: <span class="ty">Mont</span>, <span class="kw">inout</span> w: [<span class="ty">Int</span>], d: <span class="ty">Int</span>, a: <span class="ty">Int</span>, b: <span class="ty">Int</span>)</code><a class="anchor" href="#fn.subAt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>d = (a - b) mod m (<code>d</code> may be either).</p>
+</div>
+</section>
+<section class="item" id="fn.copyAt">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">copyAt</span>(<span class="kw">inout</span> w: [<span class="ty">Int</span>], d: <span class="ty">Int</span>, src: <span class="ty">Int</span>, n: <span class="ty">Int</span>)</code><a class="anchor" href="#fn.copyAt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The <code>n</code> limbs at <code>src</code> into <code>d</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.selectAt">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">selectAt</span>(<span class="kw">inout</span> w: [<span class="ty">Int</span>], d: <span class="ty">Int</span>, table: [<span class="ty">Int</span>], idx: <span class="ty">Int</span>, count: <span class="ty">Int</span>, n: <span class="ty">Int</span>)</code><a class="anchor" href="#fn.selectAt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>d = the run of <code>n</code> limbs number <code>idx</code> of <code>table</code>, chosen by reading all <code>count</code> of
+them (the same work and memory accesses for every <code>idx</code>).</p>
+</div>
+</section>
+<section class="item" id="fn.selectIn">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">selectIn</span>(<span class="kw">inout</span> w: [<span class="ty">Int</span>], d: <span class="ty">Int</span>, tb: <span class="ty">Int</span>, idx: <span class="ty">Int</span>, count: <span class="ty">Int</span>, n: <span class="ty">Int</span>)</code><a class="anchor" href="#fn.selectIn" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Like <a href="std.crypto.bn.html#fn.selectAt"><code>selectAt</code></a>, with the table inside <code>w</code>, at offset <code>tb</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.mul">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">mul</span>(c: <span class="ty">Mont</span>, a: [<span class="ty">Int</span>], b: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.mul" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>a * b * R^-1 mod m (for <code>a</code> and <code>b</code> below m).</p>
+</div>
+</section>
+<section class="item" id="fn.toMont">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">toMont</span>(c: <span class="ty">Mont</span>, a: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.toMont" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>a</code> (below m) in Montgomery form: a * R mod m.</p>
+</div>
+</section>
+<section class="item" id="fn.fromMont">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">fromMont</span>(c: <span class="ty">Mont</span>, a: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.fromMont" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>a</code> from Montgomery form back to an ordinary integer.</p>
+</div>
+</section>
+<section class="item" id="fn.addMod">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">addMod</span>(c: <span class="ty">Mont</span>, a: [<span class="ty">Int</span>], b: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.addMod" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>(a + b) mod m, for <code>a</code> and <code>b</code> below m (any form, both the same).</p>
+</div>
+</section>
+<section class="item" id="fn.subMod">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">subMod</span>(c: <span class="ty">Mont</span>, a: [<span class="ty">Int</span>], b: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.subMod" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>(a - b) mod m.</p>
+</div>
+</section>
+<section class="item" id="fn.mulFull">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">mulFull</span>(a: [<span class="ty">Int</span>], b: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.mulFull" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>a * b</code> in <code>a.count + b.count</code> limbs (schoolbook; no branch on the values).</p>
+</div>
+</section>
+<section class="item" id="fn.bitLength">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">bitLength</span>(a: [<span class="ty">Int</span>]) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.bitLength" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of bits of <code>a</code> (0 for zero). Public values only.</p>
+</div>
+</section>
+<section class="item" id="fn.powMont">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">powMont</span>(c: <span class="ty">Mont</span>, a: [<span class="ty">Int</span>], e: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.powMont" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>a</code> (Montgomery form) to the power <code>e</code> (an ordinary integer), in Montgomery form.
+The exponent is PUBLIC: the time depends on its bits (RSA's e, or m - 2 for the
+inverse modulo a public prime). Squarings and a window of 1 to 5 bits.</p>
+</div>
+</section>
+<section class="item" id="fn.powSecret">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">powSecret</span>(c: <span class="ty">Mont</span>, a: [<span class="ty">Int</span>], e: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.powSecret" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>a</code> (Montgomery form) to the power <code>e</code> (limbs) for a SECRET exponent, in Montgomery
+form: the same sequence of operations and memory accesses for every <code>e</code> of the same
+number of limbs. Fixed 4-bit windows; the table entry is read by scanning all 16.</p>
+</div>
+</section>
+<section class="item" id="fn.invMont">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">invMont</span>(c: <span class="ty">Mont</span>, a: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.invMont" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The inverse of <code>a</code> (Montgomery form) modulo a prime m: a^(m-2). The exponent is the
+public modulus, so this is as constant-time in <code>a</code> as the products are.</p>
+</div>
+</section>
+<section class="item" id="fn.reduce">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">reduce</span>(c: <span class="ty">Mont</span>, a: [<span class="ty">Int</span>]) -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#fn.reduce" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>a</code> mod m for <code>a</code> of any number of limbs (public values: RSA input, a hash). In
+pieces of <code>n</code> limbs, from the top: r = r * R + piece, by Montgomery products.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

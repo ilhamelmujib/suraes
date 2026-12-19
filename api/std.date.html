@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.date - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a class="current" href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.date</code></h1>
+<div class="doc">
+<p>Calendar dates and clock times from timestamps (seconds since 1970, as
+<code>time.now()</code> gives them), in UTC or in the computer's time zone.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.date
+<span class="kw">import</span> std.time
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> now = date.local(time.now())
+    print(now)                   <span class="com">// 2026-12-15 21:40:05</span>
+    print(now.day(), now.weekday) <span class="com">// 2026-12-15 2</span>
+    print(date.utc(<span class="num">0.0</span>))         <span class="com">// 1970-01-01 00:00:00</span>
+    <span class="kw">let</span> start = date.startOfDay(<span class="str">&quot;2026-12-15&quot;</span>) ?? <span class="num">0.0</span>  <span class="com">// local midnight, as a timestamp</span>
+}</code></pre>
+<p>The time zone is the system's (on Linux and macOS <code>TZ</code> or /etc/localtime, on
+Windows the system setting); in WebAssembly local time is UTC.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.DateTime"><code>DateTime</code></a></td><td>A moment as a calendar date and a clock time in one time zone.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.daysFromCivil"><code>daysFromCivil</code></a></td><td>Days since 1970-01-01 of a date in the proleptic Gregorian calendar.</td></tr>
+<tr><td><a href="#fn.civilFromDays"><code>civilFromDays</code></a></td><td>The date <code>days</code> days after 1970-01-01: (year, month, day).</td></tr>
+<tr><td><a href="#fn.at"><code>at</code></a></td><td>The moment <code>t</code> (seconds since 1970) with the clock <code>offset</code> seconds ahead of UTC.</td></tr>
+<tr><td><a href="#fn.utc"><code>utc</code></a></td><td>The moment <code>t</code> in UTC.</td></tr>
+<tr><td><a href="#fn.local"><code>local</code></a></td><td>The moment <code>t</code> in the computer's time zone.</td></tr>
+<tr><td><a href="#fn.offsetAt"><code>offsetAt</code></a></td><td>The local time zone's distance from UTC in seconds at the moment <code>t</code> (it changes with daylight saving time).</td></tr>
+<tr><td><a href="#fn.parseDay"><code>parseDay</code></a></td><td>Parses <code>yyyy-mm-dd</code> into (year, month, day), or <code>nil</code> if it is not a valid date.</td></tr>
+<tr><td><a href="#fn.startOfDay"><code>startOfDay</code></a></td><td>The timestamp of local midnight at the start of the day <code>yyyy-mm-dd</code>, or <code>nil</code> if <code>day</code> is not a valid date.</td></tr>
+<tr><td><a href="#fn.addDays"><code>addDays</code></a></td><td>The local day <code>n</code> days after <code>day</code> (<code>yyyy-mm-dd</code>; negative <code>n</code> goes back), or <code>nil</code> if <code>day</code> is not a valid date.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.DateTime">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">DateTime</span></code><a class="anchor" href="#struct.DateTime" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A moment as a calendar date and a clock time in one time zone.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="DateTime.year"><code>year: <span class="ty">Int</span></code></dt>
+<dd><p>The year, such as 2026.</p>
+</dd>
+<dt id="DateTime.month"><code>month: <span class="ty">Int</span></code></dt>
+<dd><p>1 (January) to 12.</p>
+</dd>
+<dt id="DateTime.dayOfMonth"><code>dayOfMonth: <span class="ty">Int</span></code></dt>
+<dd><p>1 to 31.</p>
+</dd>
+<dt id="DateTime.hour"><code>hour: <span class="ty">Int</span></code></dt>
+<dd><p>0 to 23.</p>
+</dd>
+<dt id="DateTime.minute"><code>minute: <span class="ty">Int</span></code></dt>
+<dd><p>0 to 59.</p>
+</dd>
+<dt id="DateTime.second"><code>second: <span class="ty">Int</span></code></dt>
+<dd><p>0 to 59 (60 during a leap second where the system reports one).</p>
+</dd>
+<dt id="DateTime.weekday"><code>weekday: <span class="ty">Int</span></code></dt>
+<dd><p>1 (Monday) to 7 (Sunday), as in ISO 8601.</p>
+</dd>
+<dt id="DateTime.offset"><code>offset: <span class="ty">Int</span></code></dt>
+<dd><p>The time zone's distance from UTC in seconds (east is positive): 25200 for UTC+7.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="DateTime.day">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">day</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#DateTime.day" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The date as <code>yyyy-mm-dd</code>.</p>
+</div>
+</section>
+<section class="item" id="DateTime.clock">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">clock</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#DateTime.clock" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The clock time as <code>hh:mm</code>.</p>
+</div>
+</section>
+<section class="item" id="DateTime.toString">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">toString</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#DateTime.toString" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The date and time as <code>yyyy-mm-dd hh:mm:ss</code>.</p>
+</div>
+</section>
+<section class="item" id="DateTime.iso">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">iso</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#DateTime.iso" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The date and time in ISO 8601 with the offset: <code>2026-12-15T21:40:05+07:00</code>.</p>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.daysFromCivil">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">daysFromCivil</span>(year: <span class="ty">Int</span>, month: <span class="ty">Int</span>, day: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.daysFromCivil" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Days since 1970-01-01 of a date in the proleptic Gregorian calendar.</p>
+</div>
+</section>
+<section class="item" id="fn.civilFromDays">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">civilFromDays</span>(days: <span class="ty">Int</span>) -&gt; (<span class="ty">Int</span>, <span class="ty">Int</span>, <span class="ty">Int</span>)</code><a class="anchor" href="#fn.civilFromDays" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The date <code>days</code> days after 1970-01-01: (year, month, day).</p>
+</div>
+</section>
+<section class="item" id="fn.at">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">at</span>(t: <span class="ty">Double</span>, offset: <span class="ty">Int</span>) -&gt; <span class="ty">DateTime</span></code><a class="anchor" href="#fn.at" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The moment <code>t</code> (seconds since 1970) with the clock <code>offset</code> seconds ahead of UTC.</p>
+</div>
+</section>
+<section class="item" id="fn.utc">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">utc</span>(t: <span class="ty">Double</span>) -&gt; <span class="ty">DateTime</span></code><a class="anchor" href="#fn.utc" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The moment <code>t</code> in UTC.</p>
+</div>
+</section>
+<section class="item" id="fn.local">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">local</span>(t: <span class="ty">Double</span>) -&gt; <span class="ty">DateTime</span></code><a class="anchor" href="#fn.local" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The moment <code>t</code> in the computer's time zone.</p>
+</div>
+</section>
+<section class="item" id="fn.offsetAt">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">offsetAt</span>(t: <span class="ty">Double</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.offsetAt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The local time zone's distance from UTC in seconds at the moment <code>t</code> (it changes
+with daylight saving time).</p>
+</div>
+</section>
+<section class="item" id="fn.parseDay">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">parseDay</span>(text: <span class="ty">String</span>) -&gt; (<span class="ty">Int</span>, <span class="ty">Int</span>, <span class="ty">Int</span>)?</code><a class="anchor" href="#fn.parseDay" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Parses <code>yyyy-mm-dd</code> into (year, month, day), or <code>nil</code> if it is not a valid date.</p>
+</div>
+</section>
+<section class="item" id="fn.startOfDay">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">startOfDay</span>(day: <span class="ty">String</span>) -&gt; <span class="ty">Double</span>?</code><a class="anchor" href="#fn.startOfDay" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The timestamp of local midnight at the start of the day <code>yyyy-mm-dd</code>, or <code>nil</code> if
+<code>day</code> is not a valid date. The day ends where the next one starts (23, 24, or 25
+hours later where daylight saving time changes).</p>
+</div>
+</section>
+<section class="item" id="fn.addDays">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">addDays</span>(day: <span class="ty">String</span>, n: <span class="ty">Int</span>) -&gt; <span class="ty">String</span>?</code><a class="anchor" href="#fn.addDays" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The local day <code>n</code> days after <code>day</code> (<code>yyyy-mm-dd</code>; negative <code>n</code> goes back), or <code>nil</code>
+if <code>day</code> is not a valid date.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

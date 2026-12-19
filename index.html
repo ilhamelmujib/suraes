@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>suraes</title>
+<link rel="stylesheet" href="site.css?v=999280678">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script defer src="site-index.js"></script>
+<script defer src="site.js"></script>
+</head>
+<body data-root="" data-api="api/">
+<header class="site">
+<a class="brand" href="index.html"><img src="assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="why.html">Why</a>
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/">Docs</a>
+<a href="api/">API</a>
+<a href="packages.html">Packages</a>
+<a href="play/">Playground</a>
+<a href="benchmarks.html">Benchmarks</a>
+<a href="compare/">Compare</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page wide">
+<main class="content">
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <a class="badge" href="https://github.com/ilhamelmujib/suraes/releases/tag/v0.6.1"><b>0.6</b> Streaming CSV, timed channel receives and a faster optimizer</a>
+      <h1>Fast to run.<br>Simple to write.<br><em>Nothing leaks.</em></h1>
+      <p class="sub">A compiled language for AI and systems work. Tensor shapes are part of the
+        type, memory is freed without a garbage collector, a leak fails the program, and
+        language models run on your own machine from the standard library.</p>
+      <div class="btns">
+        <a class="btn primary" href="learn/">Get started →</a>
+        <a class="btn ghost" href="play/">Try it in your browser</a>
+      </div>
+      <p class="hint"><span>$</span> suraes run hello.sur &nbsp;·&nbsp; <a href="install.html">download a release</a></p>
+    </div>
+    <div class="editor" id="hero-editor" data-state="ok">
+      <div class="ed-bar">
+        <span class="ed-dots"><i></i><i></i><i></i></span>
+        <span class="ed-tab">words.sur</span>
+        <span class="ed-switch" role="group" aria-label="Show the program">
+          <button type="button" data-show="ok" aria-pressed="true">Runs</button>
+          <button type="button" data-show="slow" aria-pressed="false">Make it slow</button>
+        </span>
+      </div>
+      <div class="ed-main">
+        <pre class="ed-gutter" aria-hidden="true"><span>1</span>
+<span>2</span>
+<span>3</span>
+<span>4</span>
+<span>5</span>
+<span>6</span>
+<span>7</span>
+<span>8</span>
+<span>9</span>
+<span>10</span>
+<span>11</span>
+<span>12</span>
+<span>13</span>
+<span>14</span>
+<span>15</span></pre>
+        <div class="ed-code">
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> text = <span class="str">&quot;the cat and the dog and the bird&quot;</span>
+    <span class="kw">var</span> counts: [<span class="ty">String</span>: <span class="ty">Int</span>] = [:]
+    <span class="kw">for</span> w <span class="kw">in</span> text.split(<span class="str">&quot; &quot;</span>) {
+        <span class="kw">if</span> counts.containsKey(w) {
+            counts[w] += <span class="num">1</span>
+        } <span class="kw">else</span> {
+            counts[w] = <span class="num">1</span>
+        }
+    }
+    <span class="kw">let</span> top = counts.items().sortedBy { -it.<span class="num">1</span> }
+    <span class="kw">for</span> (w, n) <span class="kw">in</span> top[:<span class="num">3</span>] {
+        print(<span class="str">&quot;{w}: {n}&quot;</span>)
+    }
+}</code></pre>
+<pre class="code ed-marks" aria-hidden="true">
+
+
+
+
+           <span class="squiggle">counts.keys().contains(w)</span>
+<span class="diag"><b>slow</b> <code>keys()</code> builds a list of every key, then searches it: the loop takes time proportional to n²<span>use counts.containsKey(w): constant time</span></span></pre>
+        </div>
+      </div>
+      <div class="ed-term" aria-live="polite">
+        <div class="ln cmd"><span class="p">$</span> suraes run words.sur<span class="spin" aria-hidden="true"></span></div>
+        <div class="ed-out ok-only">
+          <div class="lines">
+            <div class="ln">the: 3</div>
+            <div class="ln">and: 2</div>
+            <div class="ln">cat: 1</div>
+          </div>
+        </div>
+        <div class="ed-out slow-only">
+          <div class="lines">
+            <div class="ln"><span class="e">error:</span> `counts.keys().contains(…)` builds a list</div>
+            <div class="ln">       of every key and then searches it</div>
+            <div class="ln"><span class="p">  --&gt;</span> words.sur:5:12</div>
+            <div class="ln"><span class="p">   =</span> use `counts.containsKey(k)`</div>
+          </div>
+          <span class="caught ln">✕ slow code, caught at compile time</span>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="stats-band">
+  <div class="wrap">
+    <div class="stats">
+<div class="stat"><b>9 of 9</b><span>benchmark programs where suraes is fastest, against 10 other languages</span></div>
+<div class="stat"><b>107%</b><span>of llama.cpp's speed generating text on the CPU, from a 0.5 MB program</span></div>
+
+      <div class="stat"><b>0</b><span>leaks allowed: every program is checked when <code>main</code> returns, at a cost of 1–5% of run time on our benchmarks</span></div>
+      <div class="stat"><b>6 s</b><span>for the compiler, written in suraes, to build itself from source</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="lead">
+      <div class="eyebrow">Why suraes</div>
+      <h2>The compiler catches the mistakes. The program just runs.</h2>
+      <p>Each point is a mechanism of the language, described in the
+        <a href="docs/reference/README.html">reference</a>, not a promise.</p>
+    </div>
+    <div class="pillars">
+      <div class="pillar spot"><div class="n">01</div><h3>Shapes are types</h3><p>A wrong matrix product or broadcast is a compile error that names the dimension. Autodiff, layers, and optimizers are built in.</p></div>
+      <div class="pillar spot"><div class="n">02</div><h3>No GC, no lifetimes, no leaks</h3><p>Every value has one owner and is freed when it is no longer used. Classes are reference-counted, <code>weak</code> breaks a cycle, and a block left behind is an error.</p></div>
+      <div class="pillar spot"><div class="n">03</div><h3>Slow code is an error too</h3><p>Patterns measured to be slow, like searching a list of a map's keys in a loop, fail to compile and the message names the fast way.</p></div>
+      <div class="pillar spot"><div class="n">04</div><h3>Models on your machine</h3><p><code>std.ai.llm</code> loads GGUF models, answers as typed values, calls your functions as tools, and fine-tunes with LoRA on an Apple GPU.</p></div>
+      <div class="pillar spot"><div class="n">05</div><h3>Structured concurrency</h3><p><code>spawn</code>, <code>scope</code>, <code>select</code>, and <code>par for</code> on real threads. Tasks end before their scope; data races are compile errors.</p></div>
+      <div class="pillar spot"><div class="n">06</div><h3>Native, and open to C and Python</h3><p>Its own backend for AArch64 and x86-64, plus WebAssembly. <code>import c "math.h"</code> calls C, and <code>import py "numpy" as np</code> reaches Python's libraries.</p></div>
+    </div>
+    <p class="after-pillars"><a href="why.html">Why we built suraes, and what it is not for →</a></p>
+  </div>
+</section>
+
+<section class="block dark racing">
+  <div class="wrap">
+    <div class="lead">
+      <div class="eyebrow">Benchmarks</div>
+      <h2>Same program, same machine. <em>Who finishes first?</em></h2>
+      <p>The same algorithm in every language, release builds, and the overflow and bounds
+        checks left on in suraes. Small programs on one machine: a guide, not a promise
+        about yours.</p>
+    </div>
+<div class="race" data-race='{"trees":{"about":"Allocation: building and walking 20 binary trees of depth 18","times":[["suraes",0.026056],["C",0.15486],["Rust",0.170848],["Go",0.100808],["Python",1.464584]]},"matmul":{"about":"A 500 × 500 matrix product of doubles (the core of machine learning)","times":[["suraes",0.008668],["C",0.017913],["Rust",0.018078],["Go",0.03619],["Python",3.114686]]},"wordfreq":{"about":"Text: counting the words of a 3,000,000-word text, the 10 most frequent","times":[["suraes",0.027753],["C",0.038455],["Rust",0.050443],["Go",0.071384],["Python",0.49817]]},"hashmap":{"about":"A hash map with integer keys: a million inserts and lookups","times":[["suraes",0.01529],["C",0.017932],["Rust",0.061874],["Go",0.062469],["Python",0.20739]]},"sort":{"about":"Sorting 1,000,000 integers with the standard sort","times":[["suraes",0.011563],["C",0.069318],["Rust",0.013889],["Go",0.057511],["Python",0.261412]]},"fib":{"about":"Function calls: naive recursive Fibonacci of 38","times":[["suraes",0.058249],["C",0.060254],["Rust",0.059369],["Go",0.092445],["Python",2.10088]]}}'>
+<div class="race-top"><div class="race-tabs" role="group" aria-label="Program"><button type="button" data-bench="trees" aria-pressed="true">trees</button><button type="button" data-bench="matmul">matmul</button><button type="button" data-bench="wordfreq">wordfreq</button><button type="button" data-bench="hashmap">hashmap</button><button type="button" data-bench="sort">sort</button><button type="button" data-bench="fib">fib</button></div><button type="button" class="race-again">↻ Run again</button></div>
+<div class="race-about"></div>
+<div class="race-lanes"></div>
+<p class="race-note">Each bar runs at its language's measured time, slowed down by the same factor for all; the clock shows the real time, and the badge how many times longer than the fastest a language took.</p>
+<noscript><div class="charts">
+<div class="chart">
+<h3>trees</h3>
+<div class="sub">Allocation: building and walking 20 binary trees of depth 18 · time, log scale</div>
+<div class="bar-row us"><span class="lang">suraes</span><div class="track"><div class="fill" style="width:15%"></div></div><span class="val">26.1 ms</span></div>
+<div class="bar-row"><span class="lang">Go</span><div class="track"><div class="fill" style="width:43%"></div></div><span class="val">100.8 ms</span></div>
+<div class="bar-row"><span class="lang">C</span><div class="track"><div class="fill" style="width:52%"></div></div><span class="val">154.9 ms</span></div>
+<div class="bar-row"><span class="lang">Rust</span><div class="track"><div class="fill" style="width:55%"></div></div><span class="val">170.8 ms</span></div>
+<div class="bar-row"><span class="lang">Python</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val">1.46 s</span></div>
+</div>
+<div class="chart">
+<h3>matmul</h3>
+<div class="sub">A 500 × 500 matrix product of doubles (the core of machine learning) · time, log scale</div>
+<div class="bar-row us"><span class="lang">suraes</span><div class="track"><div class="fill" style="width:11%"></div></div><span class="val">8.67 ms</span></div>
+<div class="bar-row"><span class="lang">C</span><div class="track"><div class="fill" style="width:22%"></div></div><span class="val">17.9 ms</span></div>
+<div class="bar-row"><span class="lang">Rust</span><div class="track"><div class="fill" style="width:22%"></div></div><span class="val">18.1 ms</span></div>
+<div class="bar-row"><span class="lang">Go</span><div class="track"><div class="fill" style="width:32%"></div></div><span class="val">36.2 ms</span></div>
+<div class="bar-row"><span class="lang">Python</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val">3.11 s</span></div>
+</div>
+</div></noscript>
+</div>
+<div class="method"><span>Apple M5, 16 GB · median of 21 runs</span><a href="benchmarks.html">All 9 programs in 11 languages, with memory and how to reproduce →</a></div>
+
+  </div>
+</section>
+
+<section class="block tint">
+  <div class="wrap">
+    <div class="lead">
+      <div class="eyebrow">Caught, not shipped</div>
+      <h2>Three bugs other languages let you run</h2>
+      <p>Each one compiles, or runs to the end, in most languages. These are the messages
+        suraes prints, word for word.</p>
+    </div>
+    <div class="errs">
+      <div class="err">
+        <h3>A wrong matrix product</h3>
+        <div class="window">
+          <pre class="code"><code class="language-suraes"><span class="kw">let</span> x = randn(<span class="num">32</span>, <span class="num">784</span>)
+<span class="kw">let</span> w = randn(<span class="num">100</span>, <span class="num">10</span>)
+<span class="kw">let</span> y = x @ w</code></pre>
+          <div class="out"><span class="e">error:</span> matmul expects [N, K] @ [K, M], but found Float[32, 784] @ Float[100, 10] (K: 784 ≠ 100)<br><span class="p"> --&gt;</span> shape.sur:6:15</div>
+        </div>
+        <p>NumPy and PyTorch find this when the line runs, maybe hours into training.
+          suraes finds it before the program exists.</p>
+      </div>
+      <div class="err">
+        <h3>A data race</h3>
+        <div class="window">
+          <pre class="code"><code class="language-suraes"><span class="kw">var</span> total = <span class="num">0</span>
+<span class="kw">par</span> <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">1000</span> {
+    total += i
+}</code></pre>
+          <div class="out"><span class="e">error:</span> `total` is mutated by many parallel iterations (data race)<br><span class="p">  =</span> to sum, use `xs.parSum()` or `xs.parMap { … }.sum()`</div>
+        </div>
+        <p>In C, Go, and Python the sum is wrong only sometimes. Here the loop does not
+          compile, and the message names the parallel sum.</p>
+      </div>
+      <div class="err">
+        <h3>A cycle that never frees</h3>
+        <div class="window">
+          <pre class="code"><code class="language-suraes"><span class="kw">class</span> <span class="ty">Node</span> {
+    name: <span class="ty">String</span>
+    next: <span class="ty">Node</span>?
+}
+a.next = some(b)
+b.next = some(a)</code></pre>
+          <div class="out"><span class="e">error:</span> memory leak: 2 block(s) of program values were not freed when `main` returned<br><span class="p">  =</span> run it again with SURAES_LEAKS=trace to see the blocks</div>
+        </div>
+        <p>Swift and Rust leak a reference cycle silently. suraes fails the program and
+          your test; <code>next: weak Node?</code> fixes it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block dark">
+  <div class="wrap split top">
+    <div>
+      <div class="lead tight">
+        <div class="eyebrow">AI on your own machine</div>
+        <h2>A local model is a library call</h2>
+        <p>No server to run and no Python environment. The program loads a GGUF file,
+          and the answer arrives as a typed value: each token is chosen only among those
+          that keep the text valid for the struct, so it always decodes.</p>
+      </div>
+      <div class="window">
+        <div class="bar"><i></i><i></i><i></i><span>review.sur</span></div>
+        <pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.llm.{<span class="ty">Llm</span>}
+
+<span class="attr">@derive</span>(<span class="ty">Json</span>)
+<span class="kw">struct</span> <span class="ty">Review</span> {
+    stars: <span class="ty">Int</span>
+    summary: <span class="ty">String</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">var</span> model = <span class="ty">Llm</span>.load(<span class="str">&quot;qwen2.5-0.5b-instruct-q4_k_m.gguf&quot;</span>)?
+    <span class="kw">let</span> r = model.askAs[<span class="ty">Review</span>](<span class="str">&quot;Rate it: the soup was cold, the staff were kind.&quot;</span>)?
+    print(<span class="str">&quot;{r.stars} stars: {r.summary}&quot;</span>)
+    ok(())
+}</code></pre>
+      </div>
+    </div>
+    <div class="llm">
+<div class="duel">
+<div class="duel-key"><span class="us">suraes</span><span>llama.cpp</span></div>
+<div class="duel-row"><div class="duel-label">Prompt<span>tokens/s, higher is better</span></div>
+<div class="duel-bar us"><i style="--w:100.0%"></i><b>964 </b></div>
+<div class="duel-bar"><i style="--w:80.1%"></i><b>772 </b></div>
+</div>
+<div class="duel-row"><div class="duel-label">Generation<span>tokens/s, higher is better</span></div>
+<div class="duel-bar us"><i style="--w:100.0%"></i><b>182 </b></div>
+<div class="duel-bar"><i style="--w:93.6%"></i><b>170 </b></div>
+</div>
+<div class="duel-row"><div class="duel-label">First token<span>ms, lower is better</span></div>
+<div class="duel-bar us"><i style="--w:74.8%"></i><b>66 ms</b></div>
+<div class="duel-bar"><i style="--w:100.0%"></i><b>89 ms</b></div>
+</div>
+<div class="duel-row"><div class="duel-label">Peak memory<span>MB, lower is better</span></div>
+<div class="duel-bar us"><i style="--w:56.9%"></i><b>418 MB</b></div>
+<div class="duel-bar"><i style="--w:100.0%"></i><b>735 MB</b></div>
+</div>
+<div class="duel-row"><div class="duel-label">Program size<span>MB, lower is better</span></div>
+<div class="duel-bar us"><i style="--w:2.3%"></i><b>0.5 MB</b></div>
+<div class="duel-bar"><i style="--w:100.0%"></i><b>21.6 MB</b></div>
+</div>
+<p class="note">Apple M5, CPU only, 4 threads, <code>qwen05-q4_k_m.gguf</code> (Qwen2.5 0.5B), median of 5 runs. <a href="benchmarks.html#llm">Method and how to reproduce →</a></p>
+</div>
+
+      <ul class="facts">
+        <li><b>Apple GPUs</b> through Metal, for inference and for training: forward and backward passes, LoRA adapters, AdamW.</li>
+        <li><b>Tools and chat:</b> <code>@tool</code> on a function lets the model call it; <code>Chat</code> asks before a tool it was not told to trust.</li>
+        <li><b>Larger than memory:</b> <code>x.to(disk)</code> reads weights from the model file as they are needed.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap split">
+    <div>
+      <div class="lead tight">
+        <div class="eyebrow">One tool</div>
+        <h2>Everything is in one command</h2>
+        <p>No build system to choose and no formatter to configure. The compiler is written
+          in suraes, builds itself in about six seconds, and is one 8 MB file.</p>
+      </div>
+      <div class="cmds">
+        <code>run · build</code><span>native executables or WebAssembly</span>
+        <code>test · bench</code><span>tests, fixtures, snapshots, timings</span>
+        <code>fmt · doc</code><span>the official formatter and API docs</span>
+        <code>add · update</code><span>packages from git or a folder</span>
+        <code>lsp · repl</code><span>editor support and an interactive shell</span>
+        <code>run --sandbox</code><span>on macOS, a program that reaches only the folders you allow</span>
+        <code>check --json</code><span>errors with codes, for editors and AI agents</span>
+      </div>
+    </div>
+    <div class="window">
+      <div class="bar"><i></i><i></i><i></i><span>terminal</span></div>
+      <div class="out term"><span class="p">$</span> suraes new hello &amp;&amp; cd hello<br>
+<span class="c">created project `hello`</span><br>
+<span class="p">$</span> suraes test<br>
+<span class="ok">ok</span>&nbsp;&nbsp;&nbsp;&nbsp;tests/greet_test.sur: greets<br>
+1 passed, 0 failed<br>
+<span class="p">$</span> suraes build<br>
+<span class="p">$</span> ./build/hello<br>
+Hello, world!</div>
+    </div>
+  </div>
+</section>
+
+<section class="block tint">
+  <div class="wrap">
+    <div class="lead">
+      <div class="eyebrow">Coming from another language?</div>
+      <h2>What you gain, and what you give up</h2>
+      <p>An honest guide for each language, with the same code side by side.</p>
+    </div>
+    <div class="cards">
+      <a class="card spot" href="compare/python.html"><span class="from">Coming from</span><h3>Python</h3><dl>
+        <dt class="gain">You gain</dt><dd>Native speed, static types, and shape errors before the program runs; one binary to ship.</dd>
+        <dt class="give">You give up</dt><dd>PyPI's size and the freedom of dynamic types. Python libraries stay reachable with <code>import py</code>.</dd></dl>
+        <span class="more">suraes for Python users →</span></a>
+      <a class="card spot" href="compare/rust.html"><span class="from">Coming from</span><h3>Rust</h3><dl>
+        <dt class="gain">You gain</dt><dd>Ownership without lifetime annotations, built-in tensors and autodiff, and faster builds.</dd>
+        <dt class="give">You give up</dt><dd>Rust's maturity, crates.io, LLVM's last bit of speed, and fine control over memory layout.</dd></dl>
+        <span class="more">suraes for Rust users →</span></a>
+      <a class="card spot" href="compare/go.html"><span class="from">Coming from</span><h3>Go</h3><dl>
+        <dt class="gain">You gain</dt><dd>No garbage collector, no nil pointers, enums with exhaustive <code>when</code>, and tensors in the language.</dd>
+        <dt class="give">You give up</dt><dd>Go's ecosystem, its production track record, and its large standard library.</dd></dl>
+        <span class="more">suraes for Go users →</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap status">
+    <div>
+      <div class="eyebrow">Status</div>
+      <h2>Young, and honest about it</h2>
+      <p>suraes implements its whole language reference, builds itself, and runs every test
+        without a leak. It is not yet used in production, and the language may change
+        before 1.0. Here is what you get today, and what you do not.</p>
+    </div>
+    <div class="goodnot">
+      <div>
+        <h3>Ready today</h3>
+        <ul class="checks">
+          <li>The language, standard library, and tools of the reference</li>
+          <li>macOS and Linux on arm64 and x86-64, Windows on x86-64, and WebAssembly</li>
+          <li>Local models: GGUF, Metal on Apple GPUs, LoRA fine-tuning</li>
+          <li>A self-hosted compiler that needs only a C linker</li>
+          <li><a href="packages.html">PostgreSQL, MySQL, Redis and SQLite clients, and MCP</a>, as fast as or faster than the best of C, Rust and Go; and <a href="packages.html#more">fifteen more packages</a>: MongoDB, S3, NATS, MQTT, RabbitMQ, Kafka, SMTP, gRPC, OpenAI, the Hugging Face Hub, a web framework, WebSocket, YAML, JWT and images</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Not yet</h3>
+        <ul class="checks plan">
+          <li>A package registry: packages come from git or a folder</li>
+          <li>A Jupyter kernel</li>
+          <li>GPUs other than Apple's: no CUDA or Vulkan backend</li>
+          <li>An open-source compiler: the library, docs, and releases are public, the compiler source is not</li>
+          <li>Production users, and a large ecosystem of libraries</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="dark final">
+  <div class="wrap">
+    <h2>Write it once. Run it fast.</h2>
+    <p>Start with the tutorial, or try suraes without installing anything.</p>
+    <div class="btns"><a class="btn primary" href="learn/">Get started →</a><a class="btn ghost" href="play/">Open the playground</a></div>
+  </div>
+</section>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/reference/">Reference</a>
+<a href="packages.html">Packages</a>
+<a href="play/">Playground</a>
+<a href="benchmarks.html">Benchmarks</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

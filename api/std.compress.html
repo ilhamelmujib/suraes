@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.compress - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a class="current" href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.compress</code></h1>
+<div class="doc">
+<p>Compression with DEFLATE (RFC 1951), and its two wrappers: gzip (RFC 1952: <code>.gz</code> files,
+<code>Content-Encoding: gzip</code>) and zlib (RFC 1950: PNG, <code>Content-Encoding: deflate</code>).
+Written in suraes; the output is read by every other implementation, and theirs by this.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.compress
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> text = <span class="str">&quot;to be or not to be, that is the question; to be or not to be&quot;</span>.bytes()
+    <span class="kw">let</span> packed = compress.gzip(text)
+    print(packed.count &lt; text.count)              <span class="com">// true</span>
+    print(compress.gunzip(packed)? == text)       <span class="com">// true</span>
+    ok(())
+}</code></pre>
+<p><code>level</code> goes from 0 (stored, no compression) to 9 (smallest, slowest); 6 is the
+default, as in zlib. The readers take <code>maxSize</code>: the most bytes the result may have,
+so that a small input that expands to gigabytes (a &quot;zip bomb&quot;) is refused.</p>
+</div>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.crc32"><code>crc32</code></a></td><td>The CRC-32 of <code>data</code>, as in gzip, zip and PNG.</td></tr>
+<tr><td><a href="#fn.adler32"><code>adler32</code></a></td><td>The Adler-32 checksum of <code>data</code>, as in zlib.</td></tr>
+<tr><td><a href="#fn.inflate"><code>inflate</code></a></td><td>Decodes raw DEFLATE data (no header or checksum), at most <code>maxSize</code> bytes of it (-1: no limit).</td></tr>
+<tr><td><a href="#fn.deflate"><code>deflate</code></a></td><td>Encodes <code>data</code> as raw DEFLATE (no header or checksum).</td></tr>
+<tr><td><a href="#fn.gzip"><code>gzip</code></a></td><td><code>data</code> in the gzip format (RFC 1952), as <code>gzip</code> writes it.</td></tr>
+<tr><td><a href="#fn.gunzip"><code>gunzip</code></a></td><td>The bytes of gzip data (RFC 1952; several members one after the other are joined, as <code>gunzip</code> does), at most <code>maxSize</code> of them (-1: no limit).</td></tr>
+<tr><td><a href="#fn.zlibCompress"><code>zlibCompress</code></a></td><td><code>data</code> in the zlib format (RFC 1950); <code>filtered</code> as for <a href="std.compress.html#fn.deflate"><code>deflate</code></a>.</td></tr>
+<tr><td><a href="#fn.zlibDecompress"><code>zlibDecompress</code></a></td><td>The bytes of zlib data (RFC 1950), at most <code>maxSize</code> of them (-1: no limit).</td></tr>
+</table>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.crc32">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">crc32</span>(data: [<span class="ty">UInt8</span>], crc: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.crc32" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The CRC-32 of <code>data</code>, as in gzip, zip and PNG. Pass the CRC of the bytes before as
+<code>crc</code> to go on from it.</p>
+</div>
+</section>
+<section class="item" id="fn.adler32">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">adler32</span>(data: [<span class="ty">UInt8</span>], adler: <span class="ty">Int</span> = <span class="num">1</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.adler32" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The Adler-32 checksum of <code>data</code>, as in zlib. Pass the checksum of the bytes before
+as <code>adler</code> to go on from it.</p>
+</div>
+</section>
+<section class="item" id="fn.inflate">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">inflate</span>(data: [<span class="ty">UInt8</span>], maxSize: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">Result</span>[[<span class="ty">UInt8</span>], <span class="ty">Error</span>]</code><a class="anchor" href="#fn.inflate" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Decodes raw DEFLATE data (no header or checksum), at most <code>maxSize</code> bytes of it
+(-1: no limit).</p>
+</div>
+</section>
+<section class="item" id="fn.deflate">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">deflate</span>(data: [<span class="ty">UInt8</span>], level: <span class="ty">Int</span> = <span class="num">6</span>, filtered: <span class="ty">Bool</span> = <span class="lit">false</span>, last: <span class="ty">Bool</span> = <span class="lit">true</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.deflate" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Encodes <code>data</code> as raw DEFLATE (no header or checksum). <code>level</code>: 0 (stored) to 9
+(smallest); 6 by default. <code>filtered</code>: the data is made of differences (the rows of a PNG
+after its filters): matches of 5 bytes or fewer are written as literals, which is faster
+and, for such data, smaller (zlib's <code>Z_FILTERED</code>). <code>last</code>: false when more data follows
+in the same stream (the pieces of one stream made one after the other, as <code>Z_SYNC_FLUSH</code>
+does: the output ends on a byte boundary and the next piece may start right after it).</p>
+</div>
+</section>
+<section class="item" id="fn.gzip">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">gzip</span>(data: [<span class="ty">UInt8</span>], level: <span class="ty">Int</span> = <span class="num">6</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.gzip" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>data</code> in the gzip format (RFC 1952), as <code>gzip</code> writes it.</p>
+</div>
+</section>
+<section class="item" id="fn.gunzip">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">gunzip</span>(data: [<span class="ty">UInt8</span>], maxSize: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">Result</span>[[<span class="ty">UInt8</span>], <span class="ty">Error</span>]</code><a class="anchor" href="#fn.gunzip" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The bytes of gzip data (RFC 1952; several members one after the other are joined, as
+<code>gunzip</code> does), at most <code>maxSize</code> of them (-1: no limit). The checksums are checked.</p>
+</div>
+</section>
+<section class="item" id="fn.zlibCompress">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">zlibCompress</span>(data: [<span class="ty">UInt8</span>], level: <span class="ty">Int</span> = <span class="num">6</span>, filtered: <span class="ty">Bool</span> = <span class="lit">false</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.zlibCompress" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>data</code> in the zlib format (RFC 1950); <code>filtered</code> as for <a href="std.compress.html#fn.deflate"><code>deflate</code></a>.</p>
+</div>
+</section>
+<section class="item" id="fn.zlibDecompress">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">zlibDecompress</span>(data: [<span class="ty">UInt8</span>], maxSize: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">Result</span>[[<span class="ty">UInt8</span>], <span class="ty">Error</span>]</code><a class="anchor" href="#fn.zlibDecompress" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The bytes of zlib data (RFC 1950), at most <code>maxSize</code> of them (-1: no limit). The
+checksum is checked.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

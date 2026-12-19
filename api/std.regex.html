@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.regex - suraes standard library</title>
+<link rel="stylesheet" href="doc.css">
+<script defer src="search-index.js"></script>
+<script defer src="doc.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">suraes standard library</a>
+<input id="search" type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off">
+<a class="home" href="../">Home</a>
+</header>
+<div id="results" hidden></div>
+<div class="layout">
+<nav class="sidebar">
+<h2>Modules</h2>
+<ul>
+<li><a href="builtins.html">Built-in functions</a></li>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.bn.html">std.crypto.bn</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.http.tls.html">std.http.tls</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a class="current" href="std.regex.html">std.regex</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>Built-in types</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.regex</code></h1>
+<div class="doc">
+<p>Regular expressions with a guaranteed linear-time search (no backtracking).</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.regex
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> re = regex.compile(<span class="str">&quot;(?P&lt;user&gt;[a-z.]+)@(?P&lt;host&gt;[a-z]+\\.com)&quot;</span>)?
+    <span class="kw">if</span> <span class="kw">let</span> some(c) = re.captures(<span class="str">&quot;mail ana.b@example.com today&quot;</span>) {
+        print(c.named(<span class="str">&quot;host&quot;</span>)?.text())   <span class="com">// example.com</span>
+    }
+    print(re.replaceAll(<span class="str">&quot;x@a.com, y@b.com&quot;</span>, <span class="str">&quot;&lt;$user&gt;&quot;</span>))   <span class="com">// &lt;x&gt;, &lt;y&gt;</span>
+    ok(())
+}</code></pre>
+<p>The syntax is RE2's (Go's <code>regexp</code>, Rust's <code>regex</code>): <code>.</code>, <code>[a-z]</code>, <code>[^…]</code>,
+<code>[[:alpha:]]</code>, <code>\d \w \s</code> (ASCII) and their negations, the Unicode classes <code>\pL</code>,
+<code>\p{Lu}</code>, <code>\p{Ll}</code>, <code>\pN</code> and <code>\p{Z}</code>, <code>* + ? {n} {n,} {n,m}</code> and their lazy forms
+(<code>*?</code>), <code>|</code>, <code>(…)</code>, <code>(?:…)</code>, <code>(?P&lt;name&gt;…)</code> and <code>(?&lt;name&gt;…)</code>, the flags <code>i m s U x</code> as
+<code>(?i)</code> or <code>(?i:…)</code>, the anchors <code>^ $ \A \z</code>, the ASCII word boundaries <code>\b \B</code>,
+and <code>\Q…\E</code>. There are no back-references and no look-around: they would rule out a
+linear-time search.</p>
+<p>Positions (<code>Match.start()</code>, <code>Match.end()</code>) count characters, as <code>s.find</code> and <code>s[a:b]</code>
+do; they are counted when asked for, so a search that only needs the text or the
+number of matches does not count them.</p>
+<p>A search runs a lazy DFA over the UTF-8 bytes: forwards to where the match ends, then
+backwards to where it starts. When every match starts with one of a few short
+sequences, those are looked for first (memchr on the rarest byte, or a Teddy search
+of up to 8 sequences at once, NEON on arm64); a pattern that is only such sequences
+needs no DFA. Groups at fixed places are read off the match; others are found by a
+bounded backtracker (a Pike VM for long matches) within the match. A <code>Regex</code> keeps
+the DFA states it has built, so it is faster the second time; it is not shared
+between tasks (<code>spawn</code>): give each task its own.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Match"><code>Match</code></a></td><td>A match.</td></tr>
+<tr><td><a href="#struct.Captures"><code>Captures</code></a></td><td>The groups of a match: group 0 is the whole match.</td></tr>
+<tr><td><a href="#class.Regex"><code>Regex</code></a></td><td>A compiled regular expression.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.compile"><code>compile</code></a></td><td>Compiles <code>pattern</code>; the error says what is wrong and where.</td></tr>
+<tr><td><a href="#fn.escape"><code>escape</code></a></td><td><code>s</code> with every character that has a meaning in a pattern escaped.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Match">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Match</span></code><a class="anchor" href="#struct.Match" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A match. What is asked of it is worked out then: a list of matches holds no copies
+of their text, and character positions are counted only for the matches asked
+(going through the text once when they are asked in order).</p>
+</div>
+<h4>Methods</h4>
+<section class="item" id="Match.start">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">start</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Match.start" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Where the match starts, in characters (as <code>s.find</code> and <code>s[a:b]</code> count).</p>
+</div>
+</section>
+<section class="item" id="Match.end">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">end</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Match.end" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Where the match ends, in characters: <code>text() == s[start():end()]</code>.</p>
+</div>
+</section>
+<section class="item" id="Match.text">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">text</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Match.text" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The text of the match.</p>
+</div>
+</section>
+<section class="item" id="Match.count">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">count</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Match.count" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of characters of the match (<code>text().count</code>).</p>
+</div>
+</section>
+<section class="item" id="Match.isEmpty">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">isEmpty</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Match.isEmpty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the match is empty.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Captures">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Captures</span></code><a class="anchor" href="#struct.Captures" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The groups of a match: group 0 is the whole match.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Captures.groups"><code>groups: [<span class="ty">Match</span>?]</code></dt>
+<dd><p>Every group by number, <code>nil</code> for one that took no part in the match.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Captures.group">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">group</span>(i: <span class="ty">Int</span>) -&gt; <span class="ty">Match</span>?</code><a class="anchor" href="#Captures.group" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Group <code>i</code> (0: the whole match), or <code>nil</code> when it took no part in the match.</p>
+</div>
+</section>
+<section class="item" id="Captures.named">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">named</span>(name: <span class="ty">String</span>) -&gt; <span class="ty">Match</span>?</code><a class="anchor" href="#Captures.named" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The group named <code>name</code>, or <code>nil</code>.</p>
+</div>
+</section>
+<section class="item" id="Captures.whole">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">whole</span>() -&gt; <span class="ty">Match</span></code><a class="anchor" href="#Captures.whole" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The whole match.</p>
+</div>
+</section>
+</section>
+<section class="item" id="class.Regex">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">class</span> <span class="ty">Regex</span></code><a class="anchor" href="#class.Regex" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A compiled regular expression.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Regex.pattern"><code><span class="kw">let</span> pattern: <span class="ty">String</span></code></dt>
+<dd><p>The pattern it was made from.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Regex.groupCount">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">groupCount</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Regex.groupCount" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of groups, not counting group 0 (the whole match).</p>
+</div>
+</section>
+<section class="item" id="Regex.groupNames">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">groupNames</span>() -&gt; [<span class="ty">String</span>]</code><a class="anchor" href="#Regex.groupNames" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The name of each group (<code>&quot;&quot;</code> for an unnamed one), group 0 first.</p>
+</div>
+</section>
+<section class="item" id="Regex.isMatch">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">isMatch</span>(s: <span class="ty">String</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Regex.isMatch" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the text has a match.</p>
+</div>
+</section>
+<section class="item" id="Regex.find">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">find</span>(s: <span class="ty">String</span>, from: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; <span class="ty">Match</span>?</code><a class="anchor" href="#Regex.find" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The first match at or after character <code>from</code>, or <code>nil</code>.</p>
+</div>
+</section>
+<section class="item" id="Regex.findAll">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">findAll</span>(s: <span class="ty">String</span>) -&gt; [<span class="ty">Match</span>]</code><a class="anchor" href="#Regex.findAll" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Every match, left to right, without overlaps.</p>
+</div>
+</section>
+<section class="item" id="Regex.count">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">count</span>(s: <span class="ty">String</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Regex.count" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of matches.</p>
+</div>
+</section>
+<section class="item" id="Regex.captures">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">captures</span>(s: <span class="ty">String</span>) -&gt; <span class="ty">Captures</span>?</code><a class="anchor" href="#Regex.captures" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The groups of the first match, or <code>nil</code>.</p>
+</div>
+</section>
+<section class="item" id="Regex.capturesAll">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">capturesAll</span>(s: <span class="ty">String</span>) -&gt; [<span class="ty">Captures</span>]</code><a class="anchor" href="#Regex.capturesAll" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The groups of every match, left to right.</p>
+</div>
+</section>
+<section class="item" id="Regex.replace">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">replace</span>(s: <span class="ty">String</span>, with: <span class="ty">String</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#Regex.replace" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>s</code> with the first match replaced (see <code>replaceAll</code> for <code>$1</code> and <code>${name}</code>).</p>
+</div>
+</section>
+<section class="item" id="Regex.replaceAll">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">replaceAll</span>(s: <span class="ty">String</span>, with: <span class="ty">String</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#Regex.replaceAll" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>s</code> with every match replaced by <code>with</code>, in which <code>$1</code>, <code>${1}</code>, <code>$name</code> and
+<code>${name}</code> stand for a group and <code>$$</code> for a <code>$</code>.</p>
+</div>
+</section>
+<section class="item" id="Regex.replaceAllWith">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">replaceAllWith</span>(s: <span class="ty">String</span>, f: (<span class="ty">Captures</span>) -&gt; <span class="ty">String</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#Regex.replaceAllWith" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>s</code> with every match replaced by what <code>f</code> makes of its groups.</p>
+</div>
+</section>
+<section class="item" id="Regex.split">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">split</span>(s: <span class="ty">String</span>, limit: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; [<span class="ty">String</span>]</code><a class="anchor" href="#Regex.split" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The parts of <code>s</code> between matches (at most <code>limit</code> parts, 0: all).</p>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.compile">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">compile</span>(pattern: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Regex</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.compile" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Compiles <code>pattern</code>; the error says what is wrong and where.</p>
+</div>
+</section>
+<section class="item" id="fn.escape">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">escape</span>(s: <span class="ty">String</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#fn.escape" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>s</code> with every character that has a meaning in a pattern escaped.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>
