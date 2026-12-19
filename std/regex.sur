@@ -2923,6 +2923,7 @@ public struct Match {
 
 /// The groups of a match: group 0 is the whole match.
 public struct Captures {
+    /// Every group by number, `nil` for one that took no part in the match.
     public groups: [Match?]
     names: [String]
 

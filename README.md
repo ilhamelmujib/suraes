@@ -117,12 +117,17 @@ The VS Code extension (`suraes-<version>.vsix`) is attached to each release.
     <td width="33%" valign="top"><b>Interop</b><br>Call C directly (<code>import c "header.h"</code>) and use Python libraries (<code>import py "numpy" as np</code>).</td>
     <td width="33%" valign="top"><b>One tool</b><br><code>suraes</code> builds, runs, tests, formats and manages packages, with a language server and a REPL.</td>
   </tr>
+  <tr>
+    <td width="33%" valign="top"><b>Batteries included</b><br>JSON, HTTP and HTTPS, regular expressions, Base64, URLs and compression in the standard library.</td>
+    <td width="33%" valign="top"><b>Crypto without OpenSSL</b><br>TLS 1.3 and 1.2, SHA-2, AES-GCM, ECDSA, RSA and Ed25519, written in suraes, on machine code where it counts.</td>
+    <td width="33%" valign="top"><b>Packages by name</b><br><code>suraes add redis</code> picks the newest release that fits; one cache per machine and checksums in <code>suraes.lock</code>.</td>
+  </tr>
 </table>
 
 ## Packages
 
-Database clients written in suraes, with no C library, and faster than the best clients
-of C, Go and Rust ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)):
+Database clients, messaging, storage, the web and AI, written in suraes with no C library.
+The database clients are faster than the best clients of C, Go and Rust ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)):
 
 <table>
   <tr>
@@ -138,6 +143,9 @@ of C, Go and Rust ([suraes-packages](https://github.com/ilhamelmujib/suraes-pack
     </td>
   </tr>
 </table>
+
+Also [mongodb](https://github.com/ilhamelmujib/suraes-packages/tree/main/mongodb), [nats](https://github.com/ilhamelmujib/suraes-packages/tree/main/nats), [mqtt](https://github.com/ilhamelmujib/suraes-packages/tree/main/mqtt), [s3](https://github.com/ilhamelmujib/suraes-packages/tree/main/s3), [smtp](https://github.com/ilhamelmujib/suraes-packages/tree/main/smtp), [web](https://github.com/ilhamelmujib/suraes-packages/tree/main/web), [websocket](https://github.com/ilhamelmujib/suraes-packages/tree/main/websocket), [yaml](https://github.com/ilhamelmujib/suraes-packages/tree/main/yaml), [jwt](https://github.com/ilhamelmujib/suraes-packages/tree/main/jwt), [image](https://github.com/ilhamelmujib/suraes-packages/tree/main/image), [openai](https://github.com/ilhamelmujib/suraes-packages/tree/main/openai) and [hf](https://github.com/ilhamelmujib/suraes-packages/tree/main/hf): see the
+[Packages page](https://ilhamelmujib.github.io/suraes/packages.html) for all of them and their benchmarks.
 
 ## What is in this repository
 

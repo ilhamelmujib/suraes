@@ -752,10 +752,13 @@ public struct Url {
 public struct Parts {
     /// `https`
     public scheme: String = ""
+    /// the user name, `nil` for none
     public user: String? = nil
+    /// `nil` for none (`ana@host` has a user and no password)
     public password: String? = nil
     /// a name or address (`::1` for IPv6)
     public host: String = ""
+    /// `nil` when the URL names none
     public port: Int? = nil
     /// the hosts after the first, for a list (`mongodb://h1,h2/db`)
     public more: [(String, Int?)] = []
@@ -763,6 +766,7 @@ public struct Parts {
     public path: String = ""
     /// as it is written, escaped (see [encodeQuery])
     public query: String = ""
+    /// decoded, without the `#`
     public fragment: String = ""
 
     /// The URL of these parts as text (see [Url.toString]).

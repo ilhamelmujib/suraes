@@ -9,6 +9,8 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
 ### Added
 
 - **`std.base64` and `std.url`.** Base64 (RFC 4648, standard and URL-safe, padded or not,
