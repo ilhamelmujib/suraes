@@ -145,6 +145,16 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **Memory grew without bound when one thread made small objects and another freed
+  them.** A freed small block went on the free list of the thread that freed it, so the
+  thread that made the blocks (the reader task of a network client: nats, mqtt, grpc,
+  amqp) never got them back and took new memory for ever: an AMQP consumer of 1,000,000
+  messages with at most 1,000 alive peaked at 364 MB. Blocks now belong to the thread
+  whose bump chunk they come from (chunks are aligned, with an owner record in the first
+  word, as in mimalloc); a free from another thread pushes the block on the owner's
+  lock-free list for its size, and the owner takes the whole list at once when its own list
+  is empty. The one-thread path is unchanged, and a thread that ends hands its blocks to
+  the main thread. Three million lists made by a task and freed by the main task: 697 → 4 MB.
 - **A list literal passed to `extend` on a class field was freed twice.**
   `o.buf.extend([UInt8(p), 7])` (a field of a class, of a struct in a class, or of the
   `inout` value of `Mutex.with`, with a call in the literal) crashed, or stopped
