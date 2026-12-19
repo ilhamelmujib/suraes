@@ -85,7 +85,13 @@ of 0.5 MB ([results](benchmarks/llm/results.md)).
 
 ## Install
 
-Download the archive for your platform from the
+With [Homebrew](https://brew.sh), on macOS or Linux:
+
+```sh
+brew install ilhamelmujib/tap/suraes
+```
+
+Or download the archive for your platform from the
 [releases](https://github.com/ilhamelmujib/suraes/releases), unpack it, and put its `bin/`
 folder on your `PATH`:
 
