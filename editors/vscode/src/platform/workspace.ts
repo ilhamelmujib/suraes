@@ -65,7 +65,7 @@ export class VsWorkspace implements Workspace {
       label,
       file: rel,
       line: range ? range[0] : undefined,
-      prompt: `\`${rel}\`${where}:\n${fence}${lang}\n${text.replace(/\s+$/, '')}\n${fence}`,
+      prompt: `\`${rel}\`${where}:\n${fence}${lang}\n${text.trimEnd()}\n${fence}`,
     };
   }
 

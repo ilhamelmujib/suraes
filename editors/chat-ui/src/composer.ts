@@ -448,7 +448,7 @@ export class SxComposer extends HTMLElement {
   setMic(state: MicState, text?: string, autoSend?: boolean): void {
     const input = this.input;
     if (state === 'recording' && this.voiceBase === null) {
-      const before = input.value.replace(/\s+$/, '');
+      const before = input.value.trimEnd();
       this.voiceBase = before ? before + ' ' : '';
     }
     this.micState = state;
@@ -468,7 +468,7 @@ export class SxComposer extends HTMLElement {
     // while it records, the input shows what is said (and is not typed in)
     input.readOnly = state !== 'idle';
     if (state === 'idle' && this.voiceBase !== null) {
-      input.value = (this.voiceBase + (text || '')).replace(/\s+$/, '');
+      input.value = (this.voiceBase + (text || '')).trimEnd();
       this.voiceBase = null;
       this.autosize();
       this.updateSend();
