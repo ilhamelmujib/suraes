@@ -11,6 +11,12 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **A String from bytes in memory, for std modules.** The runtime exports
+  `sr_str_from_utf8(p, n)` (a new String of the `n` bytes at `p`, or 0 when they are
+  not UTF-8) and `sr_str_from_utf8_unchecked(p, n)` (no check, for parts of a String
+  cut at character boundaries). A module that reads a String's bytes directly, such as
+  a parser or a regex engine, can return parts of it with one copy and no `[UInt8]`
+  list in between (`tests/misc/strFromUtf8`).
 - **Signing in `std.crypto`, and big numbers and curves on machine code.** `ec.sign`
   makes ECDSA signatures with the deterministic nonces of RFC 6979 (checked against its
   test vectors), and `rsa.signPkcs1`/`signPss` sign with an `RsaPrivateKey` (the Chinese
@@ -145,6 +151,12 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **`break` and `continue` in a `for` over a small list held in a `let`.** A list literal
+  of up to 8 elements kept in variables had its `for x in xs` loop written out once per
+  element, so a `break` or `continue` in the body bound to the enclosing loop, or failed
+  with "`break` outside of a loop" when there was none. Such a list now stays a list
+  when its loop body has a `break` or `continue`; loops without them keep the speed
+  (`tests/misc/forLiteralBreak`).
 - **Memory grew without bound when one thread made small objects and another freed
   them.** A freed small block went on the free list of the thread that freed it, so the
   thread that made the blocks (the reader task of a network client: nats, mqtt, grpc,
