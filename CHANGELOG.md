@@ -9,6 +9,23 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ## [Unreleased]
 
+### Added
+
+- **`suraes new` makes a project ready for GitHub.** Besides `suraes.toml`, `src/` and
+  `tests/`, it writes a `README.md` and a GitHub Actions workflow,
+  `.github/workflows/ci.yml`, which installs suraes with the
+  [setup-suraes](https://github.com/ilhamelmujib/setup-suraes) action, checks the
+  formatting, runs the tests and builds the program on Linux and macOS. The folder becomes
+  a git repository, unless it is already inside one or git is not installed.
+
+### Fixed
+
+- **The x86-64 macOS compiler made AArch64 programs on Intel Macs.** It took the machine's
+  architecture from `AppleARMPlatform.kext`, which macOS 15 also has on Intel, so
+  `suraes run` and `suraes test` failed with "Bad CPU type in executable". On macOS the
+  compiler now builds for its own architecture (so an x86-64 compiler under Rosetta makes
+  x86-64 programs), and C headers are read with the same rule.
+
 ## [0.6.0] - 2026-12-20
 
 ### Added

@@ -109,7 +109,12 @@ folder on your `PATH`:
 
 ```sh
 suraes run examples/01-hello.sur
+suraes new hello    # a project: src/, tests/, README, and a GitHub Actions workflow
 ```
+
+On GitHub, [suraes-template](https://github.com/ilhamelmujib/suraes-template) is the same
+project as a repository template, and [setup-suraes](https://github.com/ilhamelmujib/setup-suraes)
+installs suraes in a workflow.
 
 The VS Code extension (`suraes-<version>.vsix`) is attached to each release.
 
