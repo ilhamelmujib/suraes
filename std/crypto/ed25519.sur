@@ -1,0 +1,696 @@
+//! Ed25519 signatures (RFC 8032, section 5.1): keys from a 32-byte seed, 64-byte
+//! signatures, verification.
+//!
+//! ```
+//! import std.crypto.ed25519
+//! import std.crypto
+//!
+//! fun main() {
+//!     let key = ed25519.generateKey()                 // 64 bytes: seed, then public key
+//!     let pk = key[32:64]
+//!     let sig = ed25519.sign(key, "attack at dawn".bytes())
+//!     print(ed25519.verify(pk, "attack at dawn".bytes(), sig))   // true
+//!     print(ed25519.verify(pk, "attack at dusk".bytes(), sig))   // false
+//! }
+//! ```
+//!
+//! A private key is the 32-byte seed, or the 64 bytes `seed ++ publicKey` that
+//! [privateKey] and [generateKey] return (NaCl's and Go's form: signing then skips
+//! the derivation of the public key: 5.6 us instead of 10.2). The 64-byte form is
+//! trusted: its second half is not checked against the seed.
+//!
+//! What `verify` accepts (strict RFC 8032, cofactorless, as Go's `crypto/ed25519`):
+//! the signature is 64 bytes, `S` is below the group order L (a signature with
+//! `S + L` is rejected: signatures are not malleable), the public key is the
+//! canonical encoding of a point (`y` below 2^255 - 19, `x = 0` with the sign bit
+//! set is refused), and the encoding of `S B - k A` equals the signature's `R`
+//! bytes, so a non-canonical `R` fails. Keys of small order are not refused. A
+//! wrong length of any argument gives `false`, not a panic.
+//!
+//! Constant time: for a secret (seed, nonce, derived scalar) the work is the same
+//! for every value: the fixed-base multiplication reads its table by scanning every
+//! entry under masks, there are no branches or indexes on secret data, and the
+//! scalar arithmetic is fixed-length. `verify` works on public data and branches
+//! freely.
+//!
+//! A key that checks many signatures can be prepared once with [verifier] (its point
+//! decoded, the multiples of it and of 2^128 times it tabulated): [verifyWith] then
+//! does half the doublings and no decoding.
+//!
+//! On arm64 the work runs in one machine-code kernel (`ed25519`, from
+//! tools/kernels/ed25519.c): field elements are five 51-bit limbs with 64x64 -> 128
+//! bit products; signing and key derivation use a table of 256 multiples of the base
+//! point (a signed radix-16 comb, built on first use in 0.1 ms); verification
+//! interleaves a width-5 NAF of the key with a width-8 NAF of the base point; SHA-512
+//! and the scalars modulo L are in the kernel too. Elsewhere a portable path in suraes
+//! runs (TweetNaCl's 16-bit limbs): the same results, about a thousand times slower
+//! (5 to 8 ms an operation).
+
+import std.crypto
+import std.unsafe as mem
+
+const K512 = [
+    0x428a2f98d728ae22, 0x7137449123ef65cd, -5349999486874862801, -1606136188198331460, 0x3956c25bf348b538, 0x59f111f1b605d019, -7908458776815382629, -6116909921290321640,
+    -2880145864133508542, 0x12835b0145706fbe, 0x243185be4ee4b28c, 0x550c7dc3d5ffb4e2, 0x72be5d74f27b896f, -9160688886553864527, -7215885187991268811, -4495734319001033068,
+    -1973867731355612462, -1171420211273849373, 0xfc19dc68b8cd5b5, 0x240ca1cc77ac9c65, 0x2de92c6f592b0275, 0x4a7484aa6ea6e483, 0x5cb0a9dcbd41fbd4, 0x76f988da831153b5,
+    -7476448914759557205, -6327057829258317296, -5763719355590565569, -4658551843659510044, -4116276920077217854, -3051310485924567259, 0x6ca6351e003826f, 0x142929670a0e6e70,
+    0x27b70a8546d22ffc, 0x2e1b21385c26c926, 0x4d2c6dfc5ac42aed, 0x53380d139d95b3df, 0x650a73548baf63de, 0x766a0abb3c77b2a8, -9096487096722542874, -7894198246740708037,
+    -6719396339535248540, -6333637450476146687, -4446306890439682159, -4076793802049405392, -3345356375505022440, -2983346525034927856, -860691631967231958, 0x106aa07032bbd1b8,
+    0x19a4c116b8d2d0c8, 0x1e376c085141ab53, 0x2748774cdf8eeb99, 0x34b0bcb5e19b48a8, 0x391c0cb3c5c95a63, 0x4ed8aa4ae3418acb, 0x5b9cca4f7763e373, 0x682e6ff3d6b2b8a3,
+    0x748f82ee5defb2fc, 0x78a5636f43172f60, -8878714635349349518, -8302665154208450068, -8016688836872298968, -6606660893046293015, -4685533653050689259, -4147400797238176981,
+    -3880063495543823972, -3348786107499101689, -1523767162380948706, -757361751448694408, 0x6f067aa72176fba, 0xa637dc5a2c898a6, 0x113f9804bef90dae, 0x1b710b35131c471b,
+    0x28db77f523047d84, 0x32caab7b40c72493, 0x3c9ebe0a15c9bebc, 0x431d67c49c100d4c, 0x4cc5d4becb3e42b6, 0x597f299cfc657e2a, 0x5fcb6fab3ad6faec, 0x6c44198c4a475817,
+]
+
+// --- the kernel path ----------------------------------------------------------------
+
+@extern("sr_list_release")
+unsafe fun listRelease(l: Int) -> Bool
+
+/// The ed25519 kernel: `op` 0 builds the tables in `p` (a block of words), 1 derives a
+/// public key, 2 signs, 3 verifies; `p` is the address of the arguments (see
+/// tools/kernels/ed25519.c). The portable body (no kernel on this target) says -1.
+@kernel("ed25519")
+unsafe fun edKernel(op: Int, p: Int) -> Int = -1
+
+const BYTE_ELEMS = 2
+
+/// The address of an `[Int]` list's first element (its owner keeps it alive).
+unsafe fun intsAddr(l: [Int]) -> Int {
+    let p = mem.transmute[Int](l)
+    let data = mem.ptr[Int](p + 16).read()
+    let _ = listRelease(p)
+    data
+}
+
+/// The address of a byte list's first byte, or 0 when its elements are not bytes.
+unsafe fun bytesAt(l: [UInt8]) -> Int {
+    let p = mem.transmute[Int](l)
+    let flags = mem.ptr[Int](p + 24).read()
+    let data = mem.ptr[Int](p + 16).read()
+    let _ = listRelease(p)
+    if (flags & BYTE_ELEMS) == 0 {
+        return 0
+    }
+    data
+}
+
+/// `l` as a list whose elements are bytes (itself, or a copy).
+fun packed(l: [UInt8]) -> [UInt8] {
+    if l.count == 0 || unsafe { bytesAt(l) } != 0 {
+        return l
+    }
+    var out = List.filled(l.count, UInt8(0))
+    for i in 0..<l.count {
+        out[i] = l[i]
+    }
+    out
+}
+
+/// A zeroed byte list of `n` bytes whose address can be taken.
+fun buffer(n: Int) -> [UInt8] = packed(List.filled(n, UInt8(0)))
+
+const TABLE_WORDS = 96 + 32 * 8 * 16 + 2 * 64 * 16
+
+/// The ready flag of a table: the last of the 96 words before the comb table.
+const READY = 95
+
+/// The runtime's atomic load and store of the word at `o + 8`.
+@extern("sr_atomic_load")
+unsafe fun atomicLoadAt(o: Int) -> Int
+
+@extern("sr_atomic_store")
+unsafe fun atomicStoreAt(o: Int, w: Int)
+
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> Int
+
+@extern("free")
+unsafe fun cFree(p: Int)
+
+/// The address of the kernel's table block (SHA-512's constants, the multiples of the
+/// base point and of 2^128 times it), built on first use and kept for the life of the program; 0 before that,
+/// -1 where there is no kernel.
+static var TABLE_PTR: Int = 0
+
+/// The table block's address, building it the first time (two tasks that race build one
+/// each; the later pointer wins and the other block stays unused); -1 without a kernel.
+unsafe fun tableAddr() -> Int {
+    let known = TABLE_PTR
+    if known == -1 {
+        return -1
+    }
+    if known != 0 {
+        // the builder sets the flag (with release) after the last word of the table
+        while atomicLoadAt(known + 8 * READY - 8) == 0 {
+        }
+        return known
+    }
+    // 128-byte aligned: a table entry is two whole cache lines
+    let raw = cMalloc(8 * TABLE_WORDS + 128)
+    let blk = (raw + 127) & -128
+    for i in 0..<TABLE_WORDS {
+        mem.ptr[Int](blk + 8 * i).write(0)
+    }
+    for i in 0..<80 {
+        mem.ptr[Int](blk + 8 * i).write(K512[i])
+    }
+    if edKernel(0, blk) != 0 {
+        cFree(raw)
+        TABLE_PTR = -1
+        return -1
+    }
+    atomicStoreAt(blk + 8 * READY - 8, 1)
+    TABLE_PTR = blk
+    blk
+}
+
+fun kernelPublicKey(tbl: Int, seed: [UInt8]) -> [UInt8] {
+    let s = packed(seed)
+    var out = buffer(32)
+    var a = List.filled(3, 0)
+    unsafe {
+        a[0] = tbl
+        a[1] = bytesAt(s)
+        a[2] = bytesAt(out)
+        let _ = edKernel(1, intsAddr(a))
+    }
+    out
+}
+
+fun kernelSign(tbl: Int, seed: [UInt8], pk: [UInt8], message: [UInt8]) -> [UInt8] {
+    let s = packed(seed)
+    let k = packed(pk)
+    let m = packed(message)
+    var out = buffer(64)
+    var a = List.filled(6, 0)
+    unsafe {
+        a[0] = tbl
+        a[1] = bytesAt(s)
+        a[2] = if k.count == 32 { bytesAt(k) } else { 0 }
+        a[3] = bytesAt(m)
+        a[4] = m.count
+        a[5] = bytesAt(out)
+        let _ = edKernel(2, intsAddr(a))
+    }
+    out
+}
+
+fun kernelVerify(tbl: Int, pk: [UInt8], message: [UInt8], sig: [UInt8]) -> Bool {
+    let k = packed(pk)
+    let m = packed(message)
+    let sg = packed(sig)
+    var a = List.filled(5, 0)
+    unsafe {
+        a[0] = tbl
+        a[1] = bytesAt(k)
+        a[2] = bytesAt(m)
+        a[3] = m.count
+        a[4] = bytesAt(sg)
+        return edKernel(3, intsAddr(a)) == 1
+    }
+}
+
+/// 16 cached points (20 words each): the odd multiples 1, 3, ..., 15 of -A and of 2^128 (-A).
+const VERIFIER_WORDS = 320
+
+// --- the API ------------------------------------------------------------------------
+
+/// The public key (32 bytes) of the 32-byte `seed`.
+public fun publicKey(seed: [UInt8]) -> [UInt8] {
+    if seed.count != 32 {
+        panic("ed25519.publicKey: the seed must be 32 bytes")
+    }
+    let tbl = unsafe { tableAddr() }
+    if tbl < 0 {
+        return publicKeyPortable(seed)
+    }
+    kernelPublicKey(tbl, seed)
+}
+
+/// The 64-byte private key `seed ++ publicKey(seed)` of a 32-byte seed.
+public fun privateKey(seed: [UInt8]) -> [UInt8] {
+    var out = seed
+    for b in publicKey(seed) {
+        out.append(b)
+    }
+    out
+}
+
+/// A new private key (64 bytes: the seed, then the public key) from the operating
+/// system's random source.
+public fun generateKey() -> [UInt8] = privateKey(crypto.randomBytes(32))
+
+/// The signature (64 bytes: R, then S) of `message` under `key`: a 32-byte seed, or
+/// the 64 bytes of [privateKey] (whose public half is trusted). The signature is
+/// deterministic (RFC 8032): the same key and message give the same bytes. Panics if
+/// the key has another length.
+public fun sign(key: [UInt8], message: [UInt8]) -> [UInt8] {
+    if key.count != 32 && key.count != 64 {
+        panic("ed25519.sign: the private key must be 32 or 64 bytes")
+    }
+    let seed = key[0:32]
+    let pk = if key.count == 64 { key[32:64] } else { [] }
+    let tbl = unsafe { tableAddr() }
+    if tbl < 0 {
+        return signPortable(seed, message)
+    }
+    kernelSign(tbl, seed, pk, message)
+}
+
+/// Whether `signature` (64 bytes) is `publicKey`'s (32 bytes) signature of `message`;
+/// the rules are in the module's description. False for any wrong length.
+public fun verify(publicKey: [UInt8], message: [UInt8], signature: [UInt8]) -> Bool {
+    if publicKey.count != 32 || signature.count != 64 {
+        return false
+    }
+    let tbl = unsafe { tableAddr() }
+    if tbl < 0 {
+        return verifyPortable(publicKey, message, signature)
+    }
+    kernelVerify(tbl, publicKey, message, signature)
+}
+
+/// A public key made ready to verify with ([verifier]): its point decoded and the tables
+/// of its multiples built once (about 9 us), so that each [verifyWith] halves the
+/// doublings and does not decode the key again: 9.6 us instead of 16. Worth it for a
+/// key that checks more than one signature (a service's token issuer, a signed
+/// release's key).
+public struct Verifier {
+    /// the key
+    public key: [UInt8]
+    /// whether the key is a point (a verifier of another key verifies nothing)
+    public valid: Bool
+    tables: [Int]
+}
+
+/// Prepares `publicKey` (32 bytes) for [verifyWith].
+public fun verifier(publicKey: [UInt8]) -> Verifier {
+    if publicKey.count != 32 {
+        return Verifier(key=publicKey, valid=false, tables=[])
+    }
+    let tbl = unsafe { tableAddr() }
+    if tbl < 0 {
+        return Verifier(key=publicKey, valid=unpackNeg(publicKey) != nil, tables=[])
+    }
+    let k = packed(publicKey)
+    var t = List.filled(VERIFIER_WORDS, 0)
+    var a = List.filled(3, 0)
+    var ok = 0
+    unsafe {
+        a[0] = tbl
+        a[1] = bytesAt(k)
+        a[2] = intsAddr(t)
+        ok = edKernel(4, intsAddr(a))
+    }
+    if ok != 1 {
+        return Verifier(key=publicKey, valid=false, tables=[])
+    }
+    Verifier(key=publicKey, valid=true, tables=t)
+}
+
+/// [verify] with a key made ready by [verifier]: the same verdicts.
+public fun verifyWith(v: Verifier, message: [UInt8], signature: [UInt8]) -> Bool {
+    if !v.valid || signature.count != 64 {
+        return false
+    }
+    if v.tables.count == 0 {
+        return verifyPortable(v.key, message, signature)
+    }
+    let tbl = unsafe { tableAddr() }
+    let k = packed(v.key)
+    let m = packed(message)
+    let sg = packed(signature)
+    var a = List.filled(6, 0)
+    unsafe {
+        a[0] = tbl
+        a[1] = intsAddr(v.tables)
+        a[2] = bytesAt(k)
+        a[3] = bytesAt(m)
+        a[4] = m.count
+        a[5] = bytesAt(sg)
+        return edKernel(5, intsAddr(a)) == 1
+    }
+}
+
+// --- the portable path --------------------------------------------------------------
+//
+// TweetNaCl's Ed25519 on 16 limbs of 16 bits (the field arithmetic of x25519.sur),
+// points in extended coordinates (X, Y, Z, T), the scalar multiplications by a ladder
+// of one addition and one doubling per bit with swaps by masks, so a secret scalar
+// takes the same steps. It runs where there is no kernel, and is public so a test can
+// check the kernel against it.
+
+const FD = [0x78a3, 0x1359, 0x4dca, 0x75eb, 0xd8ab, 0x4141, 0xa4d, 0x70, 0xe898, 0x7779, 0x4079, 0x8cc7, 0xfe73, 0x2b6f, 0x6cee, 0x5203]
+const FD2 = [0xf159, 0x26b2, 0x9b94, 0xebd6, 0xb156, 0x8283, 0x149a, 0xe0, 0xd130, 0xeef3, 0x80f2, 0x198e, 0xfce7, 0x56df, 0xd9dc, 0x2406]
+const FBX = [0xd51a, 0x8f25, 0x2d60, 0xc956, 0xa7b2, 0x9525, 0xc760, 0x692c, 0xdc5c, 0xfdd6, 0xe231, 0xc0a4, 0x53fe, 0xcd6e, 0x36d3, 0x2169]
+const FBY = [0x6658, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666]
+const FI = [0xa0b0, 0x4a0e, 0x1b27, 0xc4ee, 0xe478, 0xad2f, 0x1806, 0x2f43, 0xd7a7, 0x3dfb, 0x99, 0x2b4d, 0xdf0b, 0x4fc1, 0x2480, 0x2b83]
+const ORDER = [237, 211, 245, 92, 26, 99, 18, 88, 214, 156, 247, 162, 222, 249, 222, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16]
+
+fun fcarry(inout o: [Int]) {
+    for i in 0..<16 {
+        o[i] += 1 << 16
+        let c = o[i] >> 16
+        if i < 15 {
+            o[i + 1] += c - 1
+        } else {
+            o[0] += 38 * (c - 1)
+        }
+        o[i] -= c << 16
+    }
+}
+
+fun fswap(inout p: [Int], inout q: [Int], b: Int) {
+    let m = -b
+    for i in 0..<16 {
+        let t = m & (p[i] ^ q[i])
+        p[i] = p[i] ^ t
+        q[i] = q[i] ^ t
+    }
+}
+
+fun fadd(a: [Int], b: [Int]) -> [Int] {
+    var o = List.filled(16, 0)
+    for i in 0..<16 {
+        o[i] = a[i] + b[i]
+    }
+    o
+}
+
+fun fsub(a: [Int], b: [Int]) -> [Int] {
+    var o = List.filled(16, 0)
+    for i in 0..<16 {
+        o[i] = a[i] - b[i]
+    }
+    o
+}
+
+fun fmul(a: [Int], b: [Int]) -> [Int] {
+    var t = List.filled(31, 0)
+    for i in 0..<16 {
+        let ai = a[i]
+        for j in 0..<16 {
+            t[i + j] += ai * b[j]
+        }
+    }
+    var o = List.filled(16, 0)
+    for i in 0..<15 {
+        o[i] = t[i] + 38 * t[i + 16]
+    }
+    o[15] = t[15]
+    fcarry(&o)
+    fcarry(&o)
+    o
+}
+
+fun finv(x: [Int]) -> [Int] {
+    var c = x
+    var a = 253
+    while a >= 0 {
+        c = fmul(c, c)
+        if a != 2 && a != 4 {
+            c = fmul(c, x)
+        }
+        a -= 1
+    }
+    c
+}
+
+/// x^((p - 5) / 8)
+fun fpow2523(x: [Int]) -> [Int] {
+    var c = x
+    var a = 250
+    while a >= 0 {
+        c = fmul(c, c)
+        if a != 1 {
+            c = fmul(c, x)
+        }
+        a -= 1
+    }
+    c
+}
+
+fun funpack(b: [UInt8]) -> [Int] {
+    var o = List.filled(16, 0)
+    for i in 0..<16 {
+        o[i] = Int(b[2 * i]) + (Int(b[2 * i + 1]) << 8)
+    }
+    o[15] = o[15] & 0x7fff
+    o
+}
+
+fun fpack(n: [Int]) -> [UInt8] {
+    var t = n
+    fcarry(&t)
+    fcarry(&t)
+    fcarry(&t)
+    var m = List.filled(16, 0)
+    for _ in 0..<2 {
+        m[0] = t[0] - 0xffed
+        for i in 1..<15 {
+            m[i] = t[i] - 0xffff - ((m[i - 1] >> 16) & 1)
+            m[i - 1] = m[i - 1] & 0xffff
+        }
+        m[15] = t[15] - 0x7fff - ((m[14] >> 16) & 1)
+        let b = (m[15] >> 16) & 1
+        m[14] = m[14] & 0xffff
+        fswap(&t, &m, 1 - b)
+    }
+    var o: [UInt8] = []
+    for i in 0..<16 {
+        o.append(UInt8(t[i] & 255))
+        o.append(UInt8((t[i] >> 8) & 255))
+    }
+    o
+}
+
+fun fzero() -> [Int] = List.filled(16, 0)
+
+fun fone() -> [Int] {
+    var o = List.filled(16, 0)
+    o[0] = 1
+    o
+}
+
+/// A point: X, Y, Z, T.
+fun identity() -> [[Int]] = [fzero(), fone(), fone(), fzero()]
+
+/// p = p + q
+fun padd(inout p: [[Int]], q: [[Int]]) {
+    let a = fmul(fsub(p[1], p[0]), fsub(q[1], q[0]))
+    let b = fmul(fadd(p[0], p[1]), fadd(q[0], q[1]))
+    let c = fmul(fmul(p[3], q[3]), FD2)
+    var d = fmul(p[2], q[2])
+    d = fadd(d, d)
+    let e = fsub(b, a)
+    let f = fsub(d, c)
+    let g = fadd(d, c)
+    let h = fadd(b, a)
+    p[0] = fmul(e, f)
+    p[1] = fmul(h, g)
+    p[2] = fmul(g, f)
+    p[3] = fmul(e, h)
+}
+
+fun pswap(inout p: [[Int]], inout q: [[Int]], b: Int) {
+    for i in 0..<4 {
+        var x = p[i]
+        var y = q[i]
+        fswap(&x, &y, b)
+        p[i] = x
+        q[i] = y
+    }
+}
+
+fun ppack(p: [[Int]]) -> [UInt8] {
+    let zi = finv(p[2])
+    let tx = fmul(p[0], zi)
+    let ty = fmul(p[1], zi)
+    var r = fpack(ty)
+    r[31] = r[31] ^ UInt8((Int(fpack(tx)[0]) & 1) << 7)
+    r
+}
+
+/// s * q for a 32-byte scalar s
+fun pmul(q0: [[Int]], s: [UInt8]) -> [[Int]] {
+    var p = identity()
+    var q = q0
+    var i = 255
+    while i >= 0 {
+        let b = (Int(s[i >> 3]) >> (i & 7)) & 1
+        pswap(&p, &q, b)
+        padd(&q, p)
+        let pc = p
+        padd(&p, pc)
+        pswap(&p, &q, b)
+        i -= 1
+    }
+    p
+}
+
+fun basePoint() -> [[Int]] = [FBX, FBY, fone(), fmul(FBX, FBY)]
+
+/// -A for the point encoded in `s`, or nil when `s` is not a canonical point.
+fun unpackNeg(s: [UInt8]) -> [[Int]]? {
+    // y below 2^255 - 19
+    var big = (Int(s[31]) & 0x7f) == 0x7f && Int(s[0]) >= 0xed
+    for i in 1..<31 {
+        if Int(s[i]) != 0xff {
+            big = false
+        }
+    }
+    if big {
+        return nil
+    }
+    let y = funpack(s)
+    let one = fone()
+    let num = fsub(fmul(y, y), one)
+    let den = fadd(fmul(fmul(y, y), FD), one)
+    let den2 = fmul(den, den)
+    let den4 = fmul(den2, den2)
+    let den6 = fmul(den4, den2)
+    var t = fmul(fmul(den6, num), den)
+    t = fpow2523(t)
+    t = fmul(fmul(fmul(t, num), den), den)
+    var x = fmul(t, den)
+    if fpack(fsub(fmul(fmul(x, x), den), num)) != zeroBytes() {
+        x = fmul(x, FI)
+    }
+    if fpack(fsub(fmul(fmul(x, x), den), num)) != zeroBytes() {
+        return nil
+    }
+    let xb = fpack(x)
+    let sign = Int(s[31]) >> 7
+    let isZero = xb == zeroBytes()
+    if isZero && sign == 1 {
+        return nil
+    }
+    if (Int(xb[0]) & 1) == sign && !isZero {
+        x = fsub(fzero(), x)
+    }
+    some([x, y, one, fmul(x, y)])
+}
+
+fun zeroBytes() -> [UInt8] = List.filled(32, UInt8(0))
+
+/// Reduces the 64 limbs of 8 bits `x` modulo L into 32 bytes (TweetNaCl's modL).
+fun modL(inout x: [Int]) -> [UInt8] {
+    var i = 63
+    while i >= 32 {
+        var carry = 0
+        var j = i - 32
+        while j < i - 12 {
+            x[j] += carry - 16 * x[i] * ORDER[j - (i - 32)]
+            carry = (x[j] + 128) >> 8
+            x[j] -= carry << 8
+            j += 1
+        }
+        x[j] += carry
+        x[i] = 0
+        i -= 1
+    }
+    var carry = 0
+    for j in 0..<32 {
+        x[j] += carry - (x[31] >> 4) * ORDER[j]
+        carry = x[j] >> 8
+        x[j] = x[j] & 255
+    }
+    for j in 0..<32 {
+        x[j] -= carry * ORDER[j]
+    }
+    var r: [UInt8] = []
+    for k in 0..<32 {
+        x[k + 1] += x[k] >> 8
+        r.append(UInt8(x[k] & 255))
+    }
+    r
+}
+
+fun reduce64(h: [UInt8]) -> [UInt8] {
+    var x = List.filled(64, 0)
+    for i in 0..<64 {
+        x[i] = Int(h[i])
+    }
+    return modL(&x)
+}
+
+fun clampedHash(seed: [UInt8]) -> [UInt8] {
+    var h = crypto.sha512(seed)
+    h[0] = UInt8(Int(h[0]) & 248)
+    h[31] = UInt8((Int(h[31]) & 127) | 64)
+    h
+}
+
+/// [publicKey] on the portable path.
+public fun publicKeyPortable(seed: [UInt8]) -> [UInt8] {
+    let h = clampedHash(seed)
+    ppack(pmul(basePoint(), h[0:32]))
+}
+
+/// [sign] on the portable path (`seed`: 32 bytes).
+public fun signPortable(seed: [UInt8], message: [UInt8]) -> [UInt8] {
+    let h = clampedHash(seed)
+    let a = h[0:32]
+    let pk = ppack(pmul(basePoint(), a))
+    var rin = h[32:64]
+    rin += message
+    let r = reduce64(crypto.sha512(rin))
+    let rb = ppack(pmul(basePoint(), r))
+    var kin = rb
+    kin += pk
+    kin += message
+    let k = reduce64(crypto.sha512(kin))
+    var x = List.filled(64, 0)
+    for i in 0..<32 {
+        x[i] = Int(r[i])
+    }
+    for i in 0..<32 {
+        for j in 0..<32 {
+            x[i + j] += Int(k[i]) * Int(a[j])
+        }
+    }
+    var out = rb
+    out += modL(&x)
+    out
+}
+
+/// [verify] on the portable path (a public key of 32 bytes, a signature of 64).
+public fun verifyPortable(publicKey: [UInt8], message: [UInt8], signature: [UInt8]) -> Bool {
+    if publicKey.count != 32 || signature.count != 64 {
+        return false
+    }
+    // S below L
+    var i = 31
+    var less = false
+    while i >= 0 {
+        let s = Int(signature[32 + i])
+        if s < ORDER[i] {
+            less = true
+            break
+        }
+        if s > ORDER[i] {
+            return false
+        }
+        i -= 1
+    }
+    if !less {
+        return false
+    }
+    let nA = unpackNeg(publicKey) else {
+        return false
+    }
+    var kin = signature[0:32]
+    kin += publicKey
+    kin += message
+    let k = reduce64(crypto.sha512(kin))
+    var p = pmul(nA, k)
+    let sb = pmul(basePoint(), signature[32:64])
+    padd(&p, sb)
+    let enc = ppack(p)
+    var diff = 0
+    for j in 0..<32 {
+        diff = diff | (Int(enc[j]) ^ Int(signature[j]))
+    }
+    diff == 0
+}

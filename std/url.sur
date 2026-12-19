@@ -1,0 +1,1207 @@
+//! URLs (RFC 3986): taking one apart and putting it together, percent-escapes, and query
+//! strings (`a=1&b=2`, and the `application/x-www-form-urlencoded` form of a body).
+//!
+//! ```suraes
+//! import std.url
+//!
+//! fun main() -> Result[(), String] {
+//!     let u = url.parse("postgres://ana:p%40ss@db.example.com:5432/shop?sslmode=require#top")?
+//!     print("{u.scheme()} {u.user()} {u.password()}")   // postgres some("ana") some("p@ss")
+//!     print("{u.host()} {u.port()} {u.path()}")         // db.example.com some(5432) /shop
+//!     print(u.queryValue("sslmode"))                    // some("require")
+//!     print(u.fragment())                               // top
+//!     print(url.percentEncode("a b/ü"))                 // a%20b%2F%C3%BC
+//!     print(url.encodeQuery([("q", "a b"), ("n", "1&2")]))   // q=a+b&n=1%262
+//!     ok(())
+//! }
+//! ```
+//!
+//! [parse] is as lenient as the connection strings of databases and brokers need, and no
+//! more: after the scheme comes an optional `//authority` (`user:password@host:port`, the
+//! host may be `[::1]` for an IPv6 address, or several hosts separated by commas, as in
+//! `mongodb://h1:27017,h2/db`, see [Url.hosts]), then the path, `?query`, and `#fragment`.
+//! A [Url] keeps the text it was given and where each part is in it (as ada-url and
+//! Rust's `url` do), so taking a URL apart makes no string. Its methods give the user,
+//! the password, the host, the path, and the fragment decoded (as Go's `net/url` does),
+//! and the query as it was written, because `&`, `=`, and `+` in it have a meaning that
+//! decoding would lose: read it with [Url.queryValue], [Url.queryPairs], or [parseQuery].
+//! A broken escape (`%zz`) or a bad port is an error, not a guess. To change a part,
+//! change the [Parts] of the URL and [build] a new one.
+
+import std.net
+import std.unsafe as mem
+
+// (the scans read the memory of the strings and lists directly, as `std.compress` does)
+const BYTE_ELEMS = 2
+
+@extern("sr_list_release")
+unsafe fun listRelease(l: Int) -> Bool
+
+@extern("sr_str_release")
+unsafe fun strRelease(s: Int)
+
+/// The address of a byte list's first byte, when its elements are bytes.
+@cfg("wasm32")
+unsafe fun bytesAt(l: [UInt8]) -> Int? = nil
+
+/// The address of a byte list's first byte, when its elements are bytes.
+@cfg("aarch64", "x86_64")
+unsafe fun bytesAt(l: [UInt8]) -> Int? {
+    let p = mem.transmute[Int](l)
+    let flags = mem.ptr[Int](p + 24).read()
+    let data = mem.ptr[Int](p + 16).read()
+    let _ = listRelease(p)
+    if (flags & BYTE_ELEMS) == 0 {
+        return nil
+    }
+    some(data)
+}
+
+/// The address of the bytes of a string (after its length), when the memory can be read.
+@cfg("wasm32")
+unsafe fun strAt(s: String) -> Int? = nil
+
+/// The address of the bytes of a string (after its length), when the memory can be read.
+@cfg("aarch64", "x86_64")
+unsafe fun strAt(s: String) -> Int? {
+    // (the cast counts a reference, which is given back at once: `s` stays alive)
+    let p = mem.transmute[Int](s)
+    strRelease(p)
+    some(p + 8)
+}
+
+@extern("sr_str_from_utf8_unchecked")
+unsafe fun strCut(p: Int, n: Int) -> Int
+
+@extern("sr_str_new")
+unsafe fun strNew(n: Int) -> Int
+
+@extern("sr_str_new_ascii")
+unsafe fun strNewAscii(n: Int) -> Int
+
+@extern("sr_utf8_valid")
+unsafe fun utf8Valid(p: Int, n: Int) -> Bool
+
+/// The str of the bytes `sp[lo..<hi]` of a str, cut at ASCII bytes (so UTF-8 still).
+unsafe fun cut(sp: Int, lo: Int, hi: Int) -> String {
+    if hi <= lo {
+        return ""
+    }
+    mem.transmute[String](strCut(add(sp, lo), hi - lo))
+}
+
+fun add(a: Int, b: Int) -> Int = a.wrappingAdd(b)
+
+fun sub(a: Int, b: Int) -> Int = a.wrappingSub(b)
+
+unsafe fun r8(p: Int) -> Int = Int(mem.ptr[UInt8](p).read())
+
+unsafe fun w8(p: Int, v: Int) {
+    mem.ptr[UInt8](p).write(UInt8(v))
+}
+
+/// The byte at `s` copied to `d` (no check of its range, as `w8` makes).
+unsafe fun cp8(d: Int, s: Int) {
+    mem.ptr[UInt8](d).write(mem.ptr[UInt8](s).read())
+}
+
+/// The length of the string at `a` (an address from `strAt`).
+unsafe fun strLen(a: Int) -> Int = mem.ptr[Int](a - 8).read()
+
+// ---------- the bytes that are kept as they are ----------
+
+/// Whether the byte `c` is one of the `m` bytes at `k` (the `keep` of `percentEncode`).
+unsafe fun inKeep(k: Int, m: Int, c: Int) -> Bool {
+    // (controls and 127 are never kept)
+    if c < 32 || c >= 127 {
+        return false
+    }
+    var i = 0
+    while i < m {
+        if r8(add(k, i)) == c {
+            return true
+        }
+        i = add(i, 1)
+    }
+    false
+}
+
+/// 1 for the bytes that `percentEncode` leaves as they are by default: letters, digits,
+/// and `-._~`.
+const UNRESERVED: [UInt8] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+]
+
+const HEX_DIGITS = "0123456789ABCDEF"
+
+/// The characters that the parts of a URL keep unescaped when it is written.
+const USER_KEEP = "-._~!$&'()*+,;="
+const PATH_KEEP = "-._~!$&'()*+,;=:@/"
+const FRAGMENT_KEEP = "-._~!$&'()*+,;=:@/?"
+
+/// The table of the bytes that stay: letters and digits, and the bytes of `keep`.
+fun keepTable(keep: String) -> [UInt8] {
+    var t = UNRESERVED
+    if keep == "-._~" {
+        return t
+    }
+    for i in 0..<256 {
+        if i == 45 || i == 46 || i == 95 || i == 126 {
+            t[i] = 0
+        }
+    }
+    for c in keep.bytes() {
+        t[Int(c)] = 1
+    }
+    t
+}
+
+/// The value of a hexadecimal digit, or -1.
+fun hexVal(c: Int) -> Int {
+    let d = c.wrappingSub(48)
+    if d >= 0 && d <= 9 {
+        return d
+    }
+    // (`| 32` is the lower case of a letter)
+    let l = (c | 32).wrappingSub(97)
+    if l >= 0 && l <= 5 {
+        return l + 10
+    }
+    -1
+}
+
+// ---------- percent-escapes ----------
+
+/// The bytes of `data[lo..<hi]` with the bytes that are not in `tb` written as `%XX`, or
+/// a space as `+` when `plus`; `nil` when nothing needs it (the text is the same).
+fun escapeRange(data: [UInt8], lo: Int, hi: Int, tb: [UInt8], plus: Bool) -> [UInt8]? {
+    var extra = 0
+    var spaces = 0
+    for i in lo..<hi {
+        let c = Int(data[i])
+        if tb[c] == 0 {
+            if plus && c == 32 {
+                spaces += 1
+            } else {
+                extra += 2
+            }
+        }
+    }
+    if extra == 0 && spaces == 0 {
+        return nil
+    }
+    let hex = HEX_DIGITS.bytes()
+    var out: [UInt8] = []
+    out.reserveCapacity(hi - lo + extra)
+    for i in lo..<hi {
+        let c = Int(data[i])
+        if tb[c] != 0 {
+            out.append(data[i])
+        } else if plus && c == 32 {
+            out.append(43)
+        } else {
+            out.append(37)
+            out.append(hex[c >> 4])
+            out.append(hex[c & 15])
+        }
+    }
+    some(out)
+}
+
+/// `s` with every byte but letters, digits, and the characters of `keep` written as `%XX`
+/// (the bytes of its UTF-8, so `ü` is `%C3%BC`).
+///
+/// With the default `keep`, `-._~`, this is what RFC 3986 calls unreserved: right for one
+/// piece of a URL (a path segment, a user, a value in a query). To keep more, give them:
+/// `percentEncode(path, keep="-._~!$&'()*+,;=:@/")` leaves the slashes of a path alone.
+///
+/// ```
+/// print(url.percentEncode("a b&c=é"))   // a%20b%26c%3D%C3%A9
+/// print(url.percentEncode("a/b", keep="/"))   // a/b
+/// ```
+public fun percentEncode(s: String, keep: String = "-._~") -> String {
+    let a = unsafe { strAt(s) }
+    if a == nil {
+        let data = s.bytes()
+        return when escapeRange(data, 0, data.count, keepTable(keep), false) {
+            some(out) -> net.text(out) ?? s
+            nil -> s
+        }
+    }
+    unsafe {
+        // the bytes that stay: letters and digits (16), and `-._~` (32) or the bytes of `keep`
+        let t = strAt(TABLES) ?? 0
+        let k = if keep == "-._~" { 0 } else { strAt(keep) ?? 0 }
+        let m = if k == 0 { 0 } else { strLen(k) }
+        let mask = if k == 0 { 48 } else { 16 }
+        let p = a ?? 0
+        let n = strLen(p)
+        // the first byte to escape: none, and the string is as it is
+        var i = 0
+        while i < n {
+            let c = r8(add(p, i))
+            if (r8(add(t, c)) & mask) == 0 && (k == 0 || !inKeep(k, m, c)) {
+                break
+            }
+            i = add(i, 1)
+        }
+        if i == n {
+            return s
+        }
+        // the size: 2 more bytes for each escape
+        var size = n
+        var j = i
+        while j < n {
+            let c = r8(add(p, j))
+            if (r8(add(t, c)) & mask) == 0 && (k == 0 || !inKeep(k, m, c)) {
+                size = add(size, 2)
+            }
+            j = add(j, 1)
+        }
+        let o0 = strNewAscii(size)
+        let d = o0 + 8
+        let e = t + ESC_AT
+        j = 0
+        while j < i {
+            cp8(add(d, j), add(p, j))
+            j = add(j, 1)
+        }
+        var o = i
+        while i < n {
+            let c = r8(add(p, i))
+            if (r8(add(t, c)) & mask) != 0 || (k != 0 && inKeep(k, m, c)) {
+                cp8(add(d, o), add(p, i))
+                o = add(o, 1)
+            } else {
+                let x = add(e, add(add(c, c), c))
+                let at = add(d, o)
+                cp8(at, x)
+                cp8(add(at, 1), add(x, 1))
+                cp8(add(at, 2), add(x, 2))
+                o = add(o, 3)
+            }
+            i = add(i, 1)
+        }
+        mem.transmute[String](o0)
+    }
+}
+
+/// The text of the bytes `b[lo..<hi]` with `%XX` escapes decoded (and `+` as a space when
+/// `plus`), or `nil` when an escape is broken (unless `lenient`: then it stays as it is) or
+/// the result is not UTF-8.
+fun decodeRange(b: [UInt8], lo: Int, hi: Int, plus: Bool, lenient: Bool) -> String? {
+    var i = lo
+    var plain = true
+    while i < hi {
+        let c = b[i]
+        if c == 37 || (plus && c == 43) {
+            plain = false
+            break
+        }
+        i += 1
+    }
+    if plain {
+        return net.text(b, lo, hi)
+    }
+    var out: [UInt8] = []
+    out.reserveCapacity(hi - lo)
+    out.addAll(b[lo:i])
+    while i < hi {
+        let c = b[i]
+        if c == 37 {
+            let h = if i + 2 < hi { hexVal(Int(b[i + 1])) } else { -1 }
+            let l = if i + 2 < hi { hexVal(Int(b[i + 2])) } else { -1 }
+            if h >= 0 && l >= 0 {
+                out.append(UInt8(h * 16 + l))
+                i += 3
+                continue
+            }
+            if !lenient {
+                return nil
+            }
+            out.append(c)
+        } else if plus && c == 43 {
+            out.append(32)
+        } else {
+            out.append(c)
+        }
+        i += 1
+    }
+    net.text(out)
+}
+
+/// `decodeRange` on the bytes `sp[lo..<hi]` of a str: the result is written in place in a
+/// new str of its size, and checked for UTF-8 only when an escape gave a byte above 127.
+unsafe fun decodeAt(sp: Int, lo: Int, hi: Int, plus: Bool, lenient: Bool) -> String? {
+    var i = lo
+    while i < hi {
+        let c = r8(add(sp, i))
+        if c == 37 || (plus && c == 43) {
+            break
+        }
+        i = add(i, 1)
+    }
+    if i == hi {
+        return some(cut(sp, lo, hi))
+    }
+    decodeFrom(sp, lo, i, hi, plus, lenient)
+}
+
+/// `decodeAt` without an optional: `""`, with `bad` set, when it gives `nil`.
+unsafe fun decodeOr(sp: Int, lo: Int, hi: Int, plus: Bool, lenient: Bool, inout bad: Bool) -> String {
+    var i = lo
+    while i < hi {
+        let c = r8(add(sp, i))
+        if c == 37 || (plus && c == 43) {
+            break
+        }
+        i = add(i, 1)
+    }
+    if i == hi {
+        return cut(sp, lo, hi)
+    }
+    if let some(t) = decodeFrom(sp, lo, i, hi, plus, lenient) {
+        return t
+    }
+    bad = true
+    ""
+}
+
+/// `decodeAt` where the first byte to decode (a `%`, or a `+` when `plus`) is at `i`.
+unsafe fun decodeFrom(sp: Int, lo: Int, first: Int, hi: Int, plus: Bool, lenient: Bool) -> String? {
+    var i = first
+    // the size, and whether every escape is whole
+    let hv = (strAt(TABLES) ?? 0) + HEX_AT
+    var size = hi - lo
+    var k = i
+    while k < hi {
+        if r8(add(sp, k)) == 37 {
+            if add(k, 2) < hi && (sub(r8(add(hv, r8(add(sp, add(k, 1))))), 48) | sub(r8(add(hv, r8(add(sp, add(k, 2))))), 48)) < 16 {
+                size = sub(size, 2)
+                k = add(k, 3)
+                continue
+            }
+            if !lenient {
+                return nil
+            }
+        }
+        k = add(k, 1)
+    }
+    let o0 = strNew(size)
+    let d = o0 + 8
+    var j = lo
+    while j < i {
+        cp8(add(d, j - lo), add(sp, j))
+        j = add(j, 1)
+    }
+    var o = i - lo
+    var high = 0
+    while i < hi {
+        let c = r8(add(sp, i))
+        if c == 37 && add(i, 2) < hi {
+            let h = sub(r8(add(hv, r8(add(sp, add(i, 1))))), 48)
+            let l = sub(r8(add(hv, r8(add(sp, add(i, 2))))), 48)
+            if (h | l) < 16 {
+                let v = (h << 4) | l
+                high = high | v
+                w8(add(d, o), v)
+                o = add(o, 1)
+                i = add(i, 3)
+                continue
+            }
+        }
+        if plus && c == 43 {
+            w8(add(d, o), 32)
+        } else {
+            cp8(add(d, o), add(sp, i))
+        }
+        o = add(o, 1)
+        i = add(i, 1)
+    }
+    let out = mem.transmute[String](o0)
+    if high >= 128 && !utf8Valid(d, size) {
+        return nil
+    }
+    some(out)
+}
+
+/// `s` with its `%XX` escapes decoded, `+` as a space when `plus` (the form of a query),
+/// or `nil` when an escape is broken (`%`, `%4`, `%zz`) or the bytes are not UTF-8.
+///
+/// With `lenient=true` a `%` that does not start an escape stays as it is (the
+/// `grpc-message` and the browsers' way); a result that is not UTF-8 is still `nil`.
+///
+/// ```
+/// print(url.percentDecode("a%20b%2Fc"))        // some("a b/c")
+/// print(url.percentDecode("a+b", plus=true))   // some("a b")
+/// print(url.percentDecode("100%"))             // nil
+/// print(url.percentDecode("100%", lenient=true))   // some("100%")
+/// ```
+public fun percentDecode(s: String, plus: Bool = false, lenient: Bool = false) -> String? {
+    let a = unsafe { strAt(s) } else {
+        let b = s.bytes()
+        return decodeRange(b, 0, b.count, plus, lenient)
+    }
+    unsafe {
+        let n = strLen(a)
+        // nothing to decode: the same string, without a copy
+        var i = 0
+        while i < n {
+            let c = r8(add(a, i))
+            if c == 37 || (plus && c == 43) {
+                break
+            }
+            i = add(i, 1)
+        }
+        if i == n {
+            return some(s)
+        }
+        decodeFrom(a, 0, i, n, plus, lenient)
+    }
+}
+
+// ---------- query strings ----------
+
+/// The pairs of the raw query `b[lo..<hi]`; `nil` when a pair is broken, or (`lenient`) the
+/// pairs that are broken are left out.
+fun pairsOf(b: [UInt8], lo: Int, hi: Int, lenient: Bool) -> [(String, String)]? {
+    var out: [(String, String)] = []
+    var start = lo
+    while start < hi {
+        var end = start
+        var eq = -1
+        while end < hi && b[end] != 38 {
+            if eq < 0 && b[end] == 61 {
+                eq = end
+            }
+            end += 1
+        }
+        if end > start {
+            let kEnd = if eq < 0 { end } else { eq }
+            let k = decodeRange(b, start, kEnd, true, lenient)
+            let v = if eq < 0 { some("") } else { decodeRange(b, eq + 1, end, true, lenient) }
+            if k != nil && v != nil {
+                out.append((k ?? "", v ?? ""))
+            } else if !lenient {
+                return nil
+            }
+        }
+        start = end + 1
+    }
+    some(out)
+}
+
+/// `pairsOf` on the bytes `sp[lo..<hi]` of a str.
+unsafe fun pairsAt(sp: Int, lo: Int, hi: Int, lenient: Bool) -> [(String, String)]? {
+    var out: [(String, String)] = []
+    var start = lo
+    while start < hi {
+        var end = start
+        var eq = -1
+        while end < hi {
+            let c = r8(add(sp, end))
+            if c == 38 {
+                break
+            }
+            if c == 61 && eq < 0 {
+                eq = end
+            }
+            end = add(end, 1)
+        }
+        if end > start {
+            let kEnd = if eq < 0 { end } else { eq }
+            var bad = false
+            let pair = (decodeOr(sp, start, kEnd, true, lenient, &bad), if eq < 0 { "" } else { decodeOr(sp, add(eq, 1), end, true, lenient, &bad) })
+            if !bad {
+                out.append(pair)
+            } else if !lenient {
+                return nil
+            }
+        }
+        start = add(end, 1)
+    }
+    some(out)
+}
+
+/// The pairs of a query string or of a form body (`a=1&b=x+y%21`), in their order; a name
+/// without `=` has the value `""`, empty pairs are skipped, and `+` is a space.
+///
+/// `nil` when a pair has a broken escape or is not UTF-8. With `lenient=true` the result
+/// is never `nil`: a `%` that starts no escape stays as it is, and a pair that is not UTF-8
+/// once decoded is left out (as web servers read a request).
+///
+/// ```
+/// print(url.parseQuery("a=1&b=x+y%21&c"))   // some([("a", "1"), ("b", "x y!"), ("c", "")])
+/// print(url.parseQuery("a=%zz"))            // nil
+/// ```
+public fun parseQuery(s: String, lenient: Bool = false) -> [(String, String)]? {
+    let a = unsafe { strAt(s) } else {
+        let b = s.bytes()
+        return pairsOf(b, 0, b.count, lenient)
+    }
+    unsafe { pairsAt(a, 0, strLen(a), lenient) }
+}
+
+/// The form of `pairs`: `name=value` joined with `&`, every part escaped (`%XX`, and a
+/// space as `+`).
+///
+/// ```
+/// print(url.encodeQuery([("q", "a b"), ("n", "1&2")]))   // q=a+b&n=1%262
+/// ```
+public fun encodeQuery(pairs: [(String, String)]) -> String {
+    let tb = keepTable("-._~")
+    var out: [UInt8] = []
+    var first = true
+    for (k, v) in pairs {
+        if !first {
+            out.append(38)
+        }
+        first = false
+        let kd = k.bytes()
+        let vd = v.bytes()
+        out.addAll(escapeRange(kd, 0, kd.count, tb, true) ?? kd)
+        out.append(61)
+        out.addAll(escapeRange(vd, 0, vd.count, tb, true) ?? vd)
+    }
+    net.text(out) ?? ""
+}
+
+// ---------- URLs ----------
+
+/// A URL taken apart. It keeps its text as it was given (no copy) and where each part
+/// is in it, as ada-url and Rust's `url` do: [parse] makes no string, and each method
+/// that gives a part makes one. The user, the password, the hosts, the path, and the
+/// fragment come decoded (as Go's `net/url` gives them), the query as written.
+///
+/// A URL does not change; to change a part, change its [Parts] and [build] a new one:
+///
+/// ```
+/// var p = (url.parse("http://h/a")?).parts()
+/// p.path = "/b c"
+/// print((url.build(p)?).toString())   // http://h/b%20c
+/// ```
+public struct Url {
+    src: String
+    /// where the scheme ends (at its `:`), and whether it has capitals
+    schemeEnd: Int
+    upper: Bool
+    /// the bounds of the parts in `src`; a `Lo` of -1 when there is none
+    userLo: Int
+    userHi: Int
+    passLo: Int
+    passHi: Int
+    hostLo: Int
+    hostHi: Int
+    portNum: Int
+    /// `,h2:27017,h3` after the first host (from its first comma), or -1
+    moreLo: Int
+    moreHi: Int
+    pathLo: Int
+    pathHi: Int
+    queryLo: Int
+    queryHi: Int
+    fragLo: Int
+    fragHi: Int
+    /// whether the authority, the path, and the fragment have `%` escapes
+    authPct: Bool
+    pathPct: Bool
+    fragPct: Bool
+
+    /// The URL as it was given to [parse].
+    public fun original() -> String = self.src
+
+    /// The text of `src[lo..<hi]`, decoded when `pct` (its escapes were checked by `parse`).
+    fun part(lo: Int, hi: Int, pct: Bool) -> String {
+        unsafe {
+            let a = strAt(self.src) ?? 0
+            if pct {
+                return decodeAt(a, lo, hi, false, false) ?? ""
+            }
+            cut(a, lo, hi)
+        }
+    }
+
+    /// In lower case, without the `:`: `https`.
+    public fun scheme() -> String {
+        let s = self.part(0, self.schemeEnd, false)
+        if self.upper { s.lowercased() } else { s }
+    }
+
+    /// `nil` when there is no `user@`.
+    public fun user() -> String? = if self.userLo < 0 { nil } else { some(self.part(self.userLo, self.userHi, self.authPct)) }
+
+    /// `nil` when there is no `:password` after the user.
+    public fun password() -> String? = if self.passLo < 0 { nil } else { some(self.part(self.passLo, self.passHi, self.authPct)) }
+
+    /// The (first) host: a name or address, `::1` for `[::1]`; `""` when there is none.
+    public fun host() -> String = self.part(self.hostLo, self.hostHi, self.authPct)
+
+    /// `nil` when there is none (`host`, or `host:`).
+    public fun port() -> Int? = if self.portNum < 0 { nil } else { some(self.portNum) }
+
+    /// The hosts after the first of a list (`h1:27017,h2:27017`), with their ports.
+    public fun more() -> [(String, Int?)] {
+        var out: [(String, Int?)] = []
+        if self.moreLo < 0 {
+            return out
+        }
+        unsafe {
+            let a = strAt(self.src) ?? 0
+            var comma = self.moreLo
+            while comma < self.moreHi {
+                let from = comma + 1
+                comma = from
+                while comma < self.moreHi && r8(add(a, comma)) != 44 {
+                    comma = add(comma, 1)
+                }
+                var lo = 0
+                var hi = 0
+                var p = -1
+                let _ = hostPort(a, from, comma, &lo, &hi, &p)
+                out.append((self.part(lo, hi, self.authPct), if p < 0 { nil } else { some(p) }))
+            }
+        }
+        out
+    }
+
+    /// All the hosts, with their ports: one, unless the authority was a list (`mongodb://h1:27017,h2/db`).
+    public fun hosts() -> [(String, Int?)] {
+        var out: [(String, Int?)] = [(self.host(), self.port())]
+        out.addAll(self.more())
+        out
+    }
+
+    /// The path, decoded: `/a b` for `/a%20b`; `""` when there is none.
+    public fun path() -> String = self.part(self.pathLo, self.pathHi, self.pathPct)
+
+    /// The path as it was written when it has `%` escapes (`/a%2Fb`, where [Url.path] is
+    /// `/a/b`); `""` when it has none.
+    public fun rawPath() -> String = if self.pathPct { self.part(self.pathLo, self.pathHi, false) } else { "" }
+
+    /// What follows the `?`, as written (not decoded; see [Url.queryValue]); `""` when
+    /// there is none.
+    public fun query() -> String = if self.queryLo < 0 { "" } else { self.part(self.queryLo, self.queryHi, false) }
+
+    /// What follows the `#`, decoded; `""` when there is none.
+    public fun fragment() -> String = if self.fragLo < 0 { "" } else { self.part(self.fragLo, self.fragHi, self.fragPct) }
+
+    /// The path as written in a URL: as it was written when it has escapes, else escaped
+    /// where it needs it.
+    public fun escapedPath() -> String {
+        if self.pathPct {
+            return self.rawPath()
+        }
+        percentEncode(self.path(), keep=PATH_KEEP)
+    }
+
+    /// The decoded segments of the path after its first `/`: `/a/b%2Fc` is `["a", "b/c"]`,
+    /// `/` is `[""]`, and a path without a slash at the start (or none) is `[]`.
+    public fun segments() -> [String] {
+        let raw = self.escapedPath()
+        var out: [String] = []
+        if !raw.startsWith("/") {
+            return out
+        }
+        for part in raw[1:].split("/") {
+            out.append(percentDecode(part) ?? part)
+        }
+        out
+    }
+
+    /// The decoded value of the first parameter `name` of the query, or `nil` (a name
+    /// without `=` has the value `""`).
+    public fun queryValue(name: String) -> String? {
+        for (k, v) in self.queryPairs() {
+            if k == name {
+                return some(v)
+            }
+        }
+        nil
+    }
+
+    /// The decoded pairs of the query, in order (as [parseQuery] with `lenient=true`).
+    public fun queryPairs() -> [(String, String)] {
+        if self.queryLo < 0 {
+            return []
+        }
+        unsafe { pairsAt(strAt(self.src) ?? 0, self.queryLo, self.queryHi, true) ?? [] }
+    }
+
+    /// The parts, decoded, to change and [build] a new URL from.
+    public fun parts() -> Parts {
+        Parts(scheme=self.scheme(), user=self.user(), password=self.password(), host=self.host(), port=self.port(), more=self.more(), path=self.path(), query=self.query(), fragment=self.fragment())
+    }
+
+    /// The URL as text, escaped where it needs it. `unix:/a` is written `unix:///a`,
+    /// and an empty query (`?` with nothing after it) is left out.
+    public fun toString() -> String {
+        let path = self.path()
+        let authority = self.hostLo < self.hostHi || self.userLo >= 0 || self.portNum >= 0 || self.moreLo >= 0 || path.startsWith("/")
+        write(self.scheme(), authority, self.user(), self.password(), self.host(), self.port(), self.more(), self.escapedPath(), self.query(), self.fragment())
+    }
+}
+
+/// The parts of a URL, decoded (but the query), to [build] one from.
+public struct Parts {
+    /// `https`
+    public scheme: String = ""
+    public user: String? = nil
+    public password: String? = nil
+    /// a name or address (`::1` for IPv6)
+    public host: String = ""
+    public port: Int? = nil
+    /// the hosts after the first, for a list (`mongodb://h1,h2/db`)
+    public more: [(String, Int?)] = []
+    /// decoded, with a `/` at the start when there is a host
+    public path: String = ""
+    /// as it is written, escaped (see [encodeQuery])
+    public query: String = ""
+    public fragment: String = ""
+
+    /// The URL of these parts as text (see [Url.toString]).
+    public fun toString() -> String {
+        let authority = self.host != "" || self.user != nil || self.port != nil || self.more.count > 0 || self.path.startsWith("/")
+        write(self.scheme, authority, self.user, self.password, self.host, self.port, self.more, percentEncode(self.path, keep=PATH_KEEP), self.query, self.fragment)
+    }
+}
+
+/// The text of a URL from its parts (`path` escaped already).
+fun write(scheme: String, authority: Bool, user: String?, password: String?, host: String, port: Int?, more: [(String, Int?)], path: String, query: String, fragment: String) -> String {
+    var out = ""
+    if scheme != "" {
+        out += scheme + ":"
+    }
+    if authority {
+        out += "//"
+        if let some(u) = user {
+            out += percentEncode(u, keep=USER_KEEP)
+            if let some(p) = password {
+                out += ":" + percentEncode(p, keep=USER_KEEP + ":")
+            }
+            out += "@"
+        }
+        out += hostText(host, port)
+        for (h, p) in more {
+            out += "," + hostText(h, p)
+        }
+    }
+    out += path
+    if query != "" {
+        out += "?" + query
+    }
+    if fragment != "" {
+        out += "#" + percentEncode(fragment, keep=FRAGMENT_KEEP)
+    }
+    out
+}
+
+/// The URL of `p`, or why its parts make none: a scheme that is not one, a path without a
+/// `/` at its start after a host, a bad host or port, a query with a `#`.
+///
+/// ```
+/// let u = url.build(url.Parts(scheme="postgres", user=some("ana"), password=some("p@ss"), host="db", port=some(5432), path="/shop"))?
+/// print(u.toString())   // postgres://ana:p%40ss@db:5432/shop
+/// ```
+public fun build(p: Parts) -> Result[Url, String] {
+    let text = p.toString()
+    let u = parse(text)?
+    let back = u.parts()
+    if back.scheme != p.scheme.lowercased() || back.user != p.user || back.password != (if p.user == nil { nil } else { p.password }) || back.host != p.host || back.port != p.port || back.more != p.more || back.path != p.path || back.query != p.query || back.fragment != p.fragment {
+        return err("{text}: these parts do not make a URL that gives them back")
+    }
+    ok(u)
+}
+
+/// `host` or `host:port`, with `[]` around an IPv6 address, escaped.
+fun hostText(host: String, port: Int?) -> String {
+    var out = if host.contains(":") { "[" + host + "]" } else { percentEncode(host, keep=USER_KEEP) }
+    if let some(p) = port {
+        out += ":{p}"
+    }
+    out
+}
+
+/// Whether a byte may not be in a host (or a user): space, controls, and `"<>\^`{|}`.
+fun badHostByte(c: Int) -> Bool {
+    c <= 32 || c == 127 || c == 34 || c == 60 || c == 62 || c == 92 || c == 94 || c == 96 || c == 123 || c == 124 || c == 125
+}
+
+/// Whether the escapes of `sp[lo..<hi]` are whole, and decode to UTF-8.
+unsafe fun escapesOk(sp: Int, lo: Int, hi: Int) -> Bool {
+    var i = lo
+    var high = 0
+    while i < hi {
+        if r8(add(sp, i)) == 37 {
+            if add(i, 2) >= hi {
+                return false
+            }
+            let h = hexVal(r8(add(sp, i + 1)))
+            let l = hexVal(r8(add(sp, i + 2)))
+            if h < 0 || l < 0 {
+                return false
+            }
+            high = high | (h << 4) | l
+            i = add(i, 3)
+            continue
+        }
+        i = add(i, 1)
+    }
+    // (escapes of ASCII bytes leave the text UTF-8)
+    high < 128 || decodeAt(sp, lo, hi, false, false) != nil
+}
+
+/// What is wrong with a host, by the number `hostPort` gives.
+fun hostError(whole: String, code: Int) -> String {
+    let what = if code == 1 {
+        "an IPv6 address without its `]`"
+    } else if code == 2 {
+        "text after the IPv6 address"
+    } else if code == 3 {
+        "a bad character in the IPv6 address"
+    } else if code == 4 {
+        "a bad character in the host"
+    } else if code == 5 {
+        "the port is not a number from 0 to 65535"
+    } else {
+        "a broken escape in the host"
+    }
+    "{whole}: {what}"
+}
+
+/// The bounds of the host of one `host`, `host:port`, or `[v6]:port` in `sp[lo..<hi]`,
+/// and its port (-1 for none): 0, or what is wrong (see `hostError`).
+unsafe fun hostPort(sp: Int, lo: Int, hi: Int, inout hostLo: Int, inout hostHi: Int, inout port: Int) -> Int {
+    hostLo = lo
+    hostHi = hi
+    var portLo = hi
+    if lo < hi && r8(add(sp, lo)) == 91 {
+        // [v6]
+        var close = lo + 1
+        while close < hi && r8(add(sp, close)) != 93 {
+            close = add(close, 1)
+        }
+        if close >= hi {
+            return 1
+        }
+        hostLo = lo + 1
+        hostHi = close
+        if close + 1 < hi {
+            if r8(add(sp, close + 1)) != 58 {
+                return 2
+            }
+            portLo = close + 2
+        }
+        var i = hostLo
+        while i < hostHi {
+            let c = r8(add(sp, i))
+            let fine = (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 58 || c == 46 || c == 37 || c == 45 || c == 95 || c == 126
+            if !fine {
+                return 3
+            }
+            i = add(i, 1)
+        }
+    } else {
+        var colon = hi - 1
+        while colon >= lo && r8(add(sp, colon)) != 58 {
+            colon = sub(colon, 1)
+        }
+        if colon >= lo {
+            hostHi = colon
+            portLo = colon + 1
+        }
+        var i = hostLo
+        while i < hostHi {
+            let c = r8(add(sp, i))
+            // (lower case letters are most of a host)
+            if c < 97 || c > 122 {
+                if badHostByte(c) || c == 58 || c == 91 || c == 93 {
+                    return 4
+                }
+            }
+            i = add(i, 1)
+        }
+    }
+    port = -1
+    if portLo < hi {
+        var v = 0
+        var i = portLo
+        while i < hi {
+            let c = r8(add(sp, i))
+            if c < 48 || c > 57 || v > 65535 {
+                return 5
+            }
+            v = v * 10 + (c - 48)
+            i = add(i, 1)
+        }
+        if v > 65535 {
+            return 5
+        }
+        port = v
+    }
+    0
+}
+
+/// Three tables, in one str so that a function finds them with one `strAt`:
+///
+/// - at 0, the class of each byte, `@` (64) plus bits: 1 where the scan of the authority
+///   stops (controls and ` "#%,/:<>?@[\]^`{|}`), 2 the path (controls, `#%?`), 4 the query
+///   (controls, `#`), 8 the fragment (controls, `%`), 16 for letters and digits, 32 for `-._~`;
+/// - at `HEX_AT` (256), `0` (48) plus the value of each hexadecimal digit, `@` (64) for the
+///   other bytes;
+/// - at `ESC_AT` (512), `%XX` for each byte, at 3 times the byte.
+///
+/// (a shift by a byte would check its count: a table is read with no check)
+const TABLES = "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOA@AG@K@@@@@@A``APPPPPPPPPPA@A@ACAPPPPPPPPPPPPPPPPPPPPPPPPPPAAAA`APPPPPPPPPPPPPPPPPPPPPPPPPPAAA`O@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@0123456789@@@@@@@:;<=>?@@@@@@@@@@@@@@@@@@@@@@@@@@:;<=>?@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@%00%01%02%03%04%05%06%07%08%09%0A%0B%0C%0D%0E%0F%10%11%12%13%14%15%16%17%18%19%1A%1B%1C%1D%1E%1F%20%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F%30%31%32%33%34%35%36%37%38%39%3A%3B%3C%3D%3E%3F%40%41%42%43%44%45%46%47%48%49%4A%4B%4C%4D%4E%4F%50%51%52%53%54%55%56%57%58%59%5A%5B%5C%5D%5E%5F%60%61%62%63%64%65%66%67%68%69%6A%6B%6C%6D%6E%6F%70%71%72%73%74%75%76%77%78%79%7A%7B%7C%7D%7E%7F%80%81%82%83%84%85%86%87%88%89%8A%8B%8C%8D%8E%8F%90%91%92%93%94%95%96%97%98%99%9A%9B%9C%9D%9E%9F%A0%A1%A2%A3%A4%A5%A6%A7%A8%A9%AA%AB%AC%AD%AE%AF%B0%B1%B2%B3%B4%B5%B6%B7%B8%B9%BA%BB%BC%BD%BE%BF%C0%C1%C2%C3%C4%C5%C6%C7%C8%C9%CA%CB%CC%CD%CE%CF%D0%D1%D2%D3%D4%D5%D6%D7%D8%D9%DA%DB%DC%DD%DE%DF%E0%E1%E2%E3%E4%E5%E6%E7%E8%E9%EA%EB%EC%ED%EE%EF%F0%F1%F2%F3%F4%F5%F6%F7%F8%F9%FA%FB%FC%FD%FE%FF"
+const HEX_AT = 256
+const ESC_AT = 512
+
+unsafe fun parseAt(s: String, bp: Int, n: Int) -> Result[Url, String] {
+    let cls = strAt(TABLES) ?? 0
+    // the scheme: a letter, then letters, digits, `+`, `-`, `.`, then `:`
+    var i = 0
+    var lower = true
+    while i < n {
+        let c = r8(add(bp, i))
+        let letter = (c >= 97 && c <= 122) || (c >= 65 && c <= 90)
+        if letter || (i > 0 && ((c >= 48 && c <= 57) || c == 43 || c == 45 || c == 46)) {
+            if c < 97 && letter {
+                lower = false
+            }
+            i = add(i, 1)
+        } else {
+            break
+        }
+    }
+    if i == 0 || i >= n || r8(add(bp, i)) != 58 {
+        return err("{s}: no scheme (the URL starts with letters and `:`)")
+    }
+    var userLo = -1
+    var userHi = -1
+    var passLo = -1
+    var passHi = -1
+    var hostLo = 0
+    var hostHi = 0
+    var port = -1
+    var moreLo = -1
+    var moreHi = -1
+    var authPct = false
+    var p = i + 1
+    // the authority, in one pass: the last `@`, whether there are `%` and `,`
+    if p + 1 < n && r8(add(bp, p)) == 47 && r8(add(bp, p + 1)) == 47 {
+        let start = p + 2
+        var end = start
+        var at = -1
+        var commas = false
+        // the last `:` after the last `@`, how many, and whether the host needs a closer look
+        var colon = -1
+        var colons = 0
+        var odd = false
+        while end < n {
+            let c = r8(add(bp, end))
+            if (r8(add(cls, c)) & 1) != 0 {
+                if c == 47 || c == 63 || c == 35 {
+                    break
+                }
+                if c < 32 || c == 127 {
+                    return err("{s}: a control character in the URL")
+                }
+                if c == 58 {
+                    colon = end
+                    colons = add(colons, 1)
+                } else if c == 37 {
+                    authPct = true
+                } else if c == 44 {
+                    commas = true
+                } else if c == 64 {
+                    at = end
+                    colon = -1
+                    colons = 0
+                    odd = false
+                } else {
+                    odd = true
+                }
+            }
+            end = add(end, 1)
+        }
+        var from = start
+        if at >= 0 {
+            from = at + 1
+            var ucolon = start
+            while ucolon < at && r8(add(bp, ucolon)) != 58 {
+                ucolon = add(ucolon, 1)
+            }
+            if authPct && !escapesOk(bp, start, ucolon) {
+                return err("{s}: a broken escape in the user")
+            }
+            userLo = start
+            userHi = ucolon
+            if ucolon < at {
+                if authPct && !escapesOk(bp, ucolon + 1, at) {
+                    return err("{s}: a broken escape in the password")
+                }
+                passLo = ucolon + 1
+                passHi = at
+            }
+        }
+        if !commas && !odd && colons <= 1 {
+            // `host` or `host:port`, the bytes of the host checked already
+            hostLo = from
+            hostHi = end
+            if colon >= 0 {
+                hostHi = colon
+                if colon + 1 < end {
+                    var v = 0
+                    var k = colon + 1
+                    while k < end {
+                        let c = r8(add(bp, k))
+                        if c < 48 || c > 57 || v > 65535 {
+                            return err(hostError(s, 5))
+                        }
+                        v = v * 10 + (c - 48)
+                        k = add(k, 1)
+                    }
+                    if v > 65535 {
+                        return err(hostError(s, 5))
+                    }
+                    port = v
+                }
+            }
+            if authPct && !escapesOk(bp, hostLo, hostHi) {
+                return err(hostError(s, 6))
+            }
+        } else {
+            // one host, or a list
+            var comma = from
+            if commas {
+                while comma < end && r8(add(bp, comma)) != 44 {
+                    comma = add(comma, 1)
+                }
+            } else {
+                comma = end
+            }
+            let bad = hostPort(bp, from, comma, &hostLo, &hostHi, &port)
+            if bad != 0 {
+                return err(hostError(s, bad))
+            }
+            if authPct && !escapesOk(bp, hostLo, hostHi) {
+                return err(hostError(s, 6))
+            }
+            if comma < end {
+                moreLo = comma
+                moreHi = end
+                while comma < end {
+                    let from2 = comma + 1
+                    comma = from2
+                    while comma < end && r8(add(bp, comma)) != 44 {
+                        comma = add(comma, 1)
+                    }
+                    var lo2 = 0
+                    var hi2 = 0
+                    var p2 = -1
+                    let bad2 = hostPort(bp, from2, comma, &lo2, &hi2, &p2)
+                    if bad2 != 0 {
+                        return err(hostError(s, bad2))
+                    }
+                    if authPct && !escapesOk(bp, lo2, hi2) {
+                        return err(hostError(s, 6))
+                    }
+                }
+            }
+        }
+        p = end
+    }
+    // the path
+    var q = p
+    var pathPct = false
+    while q < n {
+        let c = r8(add(bp, q))
+        if (r8(add(cls, c)) & 2) != 0 {
+            if c == 63 || c == 35 {
+                break
+            }
+            if c == 37 {
+                pathPct = true
+            } else {
+                return err("{s}: a control character in the URL")
+            }
+        }
+        q = add(q, 1)
+    }
+    if pathPct && !escapesOk(bp, p, q) {
+        return err("{s}: a broken escape in the path")
+    }
+    let pathLo = p
+    let pathHi = q
+    // the query
+    var queryLo = -1
+    var queryHi = -1
+    if q < n && r8(add(bp, q)) == 63 {
+        var r = q + 1
+        while r < n {
+            let c = r8(add(bp, r))
+            if (r8(add(cls, c)) & 4) != 0 {
+                if c == 35 {
+                    break
+                }
+                return err("{s}: a control character in the URL")
+            }
+            r = add(r, 1)
+        }
+        queryLo = q + 1
+        queryHi = r
+        q = r
+    }
+    // the fragment
+    var fragLo = -1
+    var fragPct = false
+    if q < n {
+        var k = q + 1
+        while k < n {
+            let c = r8(add(bp, k))
+            if (r8(add(cls, c)) & 8) != 0 {
+                if c == 37 {
+                    fragPct = true
+                } else {
+                    return err("{s}: a control character in the URL")
+                }
+            }
+            k = add(k, 1)
+        }
+        if fragPct && !escapesOk(bp, q + 1, n) {
+            return err("{s}: a broken escape in the fragment")
+        }
+        fragLo = q + 1
+    }
+    ok(Url(src=s, schemeEnd=i, upper=!lower, userLo=userLo, userHi=userHi, passLo=passLo, passHi=passHi, hostLo=hostLo, hostHi=hostHi, portNum=port, moreLo=moreLo, moreHi=moreHi, pathLo=pathLo, pathHi=pathHi, queryLo=queryLo, queryHi=queryHi, fragLo=fragLo, fragHi=n, authPct=authPct, pathPct=pathPct, fragPct=fragPct))
+}
+
+/// Takes the URL `s` apart.
+///
+/// The scheme is required (`://` is not): `mailto:ana@example.com` and `unix:///run/db.sock`
+/// are URLs, `localhost:5432` is read as the scheme `localhost` with the path `5432`, and
+/// `//host/x` and `/x` have no scheme and are errors. An error says what is wrong: a
+/// missing scheme, a control character, a broken `%` escape (`%zz`, or a lone `%`), a bad
+/// port (not a number, above 65535), a bad character in the host, an unclosed `[`.
+///
+/// ```
+/// let u = url.parse("mongodb://u:p@h1:27017,h2/db?w=majority")?
+/// print(u.hosts())             // [("h1", some(27017)), ("h2", nil)]
+/// print(url.parse("/just/a/path"))   // err("/just/a/path: no scheme (the URL starts with letters and `:`)")
+/// ```
+///
+/// @return the parts, or why `s` is not a URL.
+public fun parse(s: String) -> Result[Url, String] {
+    unsafe {
+        let a = strAt(s) else {
+            return err("{s}: std.url.parse cannot read this program's memory (wasm32)")
+        }
+        parseAt(s, a, strLen(a))
+    }
+}

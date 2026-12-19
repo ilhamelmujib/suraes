@@ -13,7 +13,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.iter` | Methods on every `Iterable`: `map filter reduce sum min max sorted sortedBy enumerate zip take skip chunked windowed any all count first last join`, on lists also `distinct flatMap` and, for a list of lists, `flatten`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]` |
 | `std.math` | `sqrt exp log sin cos`; constants `PI E INF NAN`. `abs min max clamp` are methods of the numbers: `x.abs()`, `a.min(b)`, `x.clamp(lo, hi)` |
 | `std.random` | `Rng(seed=…)` (xorshift64*; without a seed, from the clock) with `next nextInt uniform normal choice shuffle` (see [below](#stdrandom)) |
-| `std.crypto` | `sha1 sha256 sha384 sha512 hmacSha256 hmac hkdfExtract hkdfExpand pbkdf2 hashPassword checkPassword randomBytes equal hex fromHex`: hashes, signatures, key derivation, password storage, and secure random bytes; `std.crypto.aes` (AES-GCM), `.chacha` (ChaCha20-Poly1305), `.x25519`, `.ec` (P-256, P-384), `.rsa` (see [below](#stdcrypto)) |
+| `std.crypto` | `sha1 sha256 sha384 sha512 hmacSha256 hmac hkdfExtract hkdfExpand pbkdf2 hashPassword checkPassword randomBytes equal hex fromHex`: hashes, signatures, key derivation, password storage, and secure random bytes; `std.crypto.aes` (AES-GCM), `.chacha` (ChaCha20-Poly1305), `.x25519`, `.ed25519` (EdDSA signatures), `.ec` (P-256, P-384), `.rsa` (see [below](#stdcrypto)) |
 | `std.stats` | `compare(a, b)`: paired scores → mean difference, 95% interval, `verdict` (better, worse, same); `mean(xs)` (see [below](#stdstats)) |
 | `std.fs` | `readText readBytes writeText writeBytes appendText appendBytes rename sync exists remove listDir mkdir`; for files that must survive a crash, write a new file, `sync` it, then `rename` it over the old one |
 | `std.progress` | `start(total=, label=)` → `Bar` with `advance setDone say tick log finish`: a live line on a terminal, plain lines in a log (see [below](#stdprogress)) |
@@ -31,6 +31,8 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.date` | `local(t)`, `utc(t)`, `at(t, offset)` → `DateTime` (`year month dayOfMonth hour minute second weekday offset`, `day() clock() iso() toString()`); `startOfDay("yyyy-mm-dd")`, `addDays`, `parseDay`, `offsetAt(t)`, `daysFromCivil`, `civilFromDays`: calendar dates and the local time zone for `time.now()` timestamps |
 | `std.file` | `File.open(path, create=true, readOnly=false)` → `File` (`size() readAt(offset, count) readInto(&buf, offset, count) writeAt(offset, bytes) sync() truncate(size) close()`, closed by `Drop` too): reading and writing at any offset in a file that stays open, for databases, logs, and files sent in pieces; `readInto` adds to a buffer without making a list |
 | `std.compress` | `gzip gunzip deflate inflate zlibCompress zlibDecompress crc32 adler32`: DEFLATE (RFC 1951), gzip (RFC 1952) and zlib (RFC 1950) data, read and written in suraes (see [below](#stdcompress)) |
+| `std.base64` | `encode decode encodeInto decodeBytes`: base64 (RFC 4648), standard and URL-safe, with or without padding, in lines (MIME, PEM), strict readers (see [below](#stdbase64)) |
+| `std.url` | `parse` → `Url`, `build(Parts)`, `percentEncode percentDecode parseQuery encodeQuery`: URLs (RFC 3986), percent-escapes and query strings (see [below](#stdurl)) |
 | `std.env` | `args()`, `var(name) -> String?` |
 | `std.process` | `run(cmd, args) -> Result[Int, Error]`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code; `exit(code)` |
 | `std.task` | `Task`, `Channel`, `Mutex`, `RwLock`, `Atomic`, `spawnDetached`, `checkCancel` |
@@ -222,6 +224,7 @@ let signature = crypto.hmacSha256(key, message.bytes())
 - `sha512(data)`, `sha384(data)` (FIPS 180-4); `hmac(h, key, data)` with `h` a `Digest` (`.sha256`, `.sha384`, `.sha512`); `hkdfExtract(h, salt, ikm)` and `hkdfExpand(h, prk, info, length)` (RFC 5869); `hashOf(h, data)`, `hashLen(h)`.
 - `std.crypto.aes`: `aesGcm(key)` (16 or 32 bytes) → `AesGcm`; `seal(k, nonce, aad, plaintext)` → ciphertext and 16-byte tag; `open(k, nonce, aad, sealed) -> [UInt8]?` (`nil`: the tag does not match). On arm64 and x86-64 it runs on the AES and carry-less multiply instructions (about 2.5 GB/s on an M-series Mac); `hardware()` says whether they are there (elsewhere a slow portable version runs).
 - `std.crypto.chacha`: `seal(key, nonce, aad, plaintext)` and `open(…)` for ChaCha20-Poly1305 (RFC 8439), `chacha20`, `poly1305`.
+- `std.crypto.ed25519` (RFC 8032, section 5.1): `publicKey(seed)` (32 bytes from a 32-byte seed), `privateKey(seed)` (the 64 bytes `seed ++ publicKey`), `generateKey()` (a new 64-byte private key from the system's random source), `sign(key, message) -> [UInt8]` (64 bytes: `key` is the 32-byte seed or the 64-byte form, which skips deriving the public key; the signature is deterministic) and `verify(publicKey, message, signature) -> Bool`. `verify` is strict RFC 8032 and cofactorless, as Go's `crypto/ed25519`: `S` must be below the group order (`S + L` is refused), the key must be the canonical encoding of a point, the encoding of `S·B − k·A` must equal the signature's `R` bytes, and a wrong length gives `false`; keys of small order are not refused. A key that checks many signatures: `verifier(publicKey) -> Verifier` (`valid` says whether the key is a point) and `verifyWith(v, message, signature)`, the same verdicts in 10 to 11 µs instead of 16. Secrets take the same steps whatever their value (a table read by scanning every entry under masks, no branches or indexes on secret data). On arm64 it runs as one machine-code kernel (5×51-bit limbs, a comb of 256 base-point multiples, `tools/kernels/ed25519.c`); elsewhere a portable path of 16-bit limbs gives the same bytes about a thousand times slower (`publicKeyPortable`, `signPortable`, `verifyPortable`). On an Apple M5: public key 5.0 µs, sign 5.6 µs, verify 16 to 19 µs, as the layout of the program falls (Go 1.27 `crypto/ed25519`: 9.2, 11.3, 24.4; Rust `ed25519-dalek` 2.2: 7.2, 7.6, 16.7): ahead at keys and signing, level with dalek at a single verify.
 - `std.crypto.x25519`: `x25519(scalar, point)`, `x25519Base(scalar)` (RFC 7748). `std.crypto.ec`: `p256()`, `p384()`, `newPrivate(c)`, `publicKey(c, k)`, `ecdh(c, k, peer) -> [UInt8]?`, `verify(c, key, digest, r, s)` and `sign(c, k, digest, h) -> [UInt8]` (ECDSA, r then s, with the deterministic nonces of RFC 6979 over hash `h`; `nonce(c, k, digest, h)` shows the nonce). `std.crypto.rsa`: `RsaKey(n=, e=)`, `verifyPkcs1(k, h, digest, sig)`, `verifyPss(k, h, digest, sig)`; `verifier(k)` keeps the Montgomery context of a key that checks many signatures, for `verifyPkcs1With(v, …)` and `verifyPssWith(v, …)` (2048 bits: 16 µs instead of 26); and for signing `RsaPrivateKey(n=, e=, p=, q=, dp=, dq=, qinv=)` with `signPkcs1(k, h, digest) -> [UInt8]?`, `signPss(k, h, digest)` (random salt) and `signPssWithSalt`; the Chinese remainder theorem, blinded exponents and a check of the result before it is returned. `std.crypto.bn`: Montgomery arithmetic on 64-bit limbs; `mulAt`, `sqrAt`, `addAt`, `subAt` work in one list without allocating, `powMont` (public exponent) and `powSecret` (constant-time) exponentiate. `crypto.hmacKey(h, key)` prepares an HMAC key once (SHA-256, SHA-384, SHA-512) and `crypto.hmacWith(k, data)` signs with it: two compressions for a short message. The arithmetic runs as machine code on arm64 and x86-64 (not Windows).
 
 ## `std.tls`
@@ -338,6 +341,52 @@ fun main() -> Result[(), Error] {
 - A `Regex` keeps the lazy DFA states it builds (up to a limit, then it starts again), so it is faster the second time. It is not shared between tasks: give each task its own.
 - How it searches: a lazy DFA over the UTF-8 bytes, forwards to the end of the leftmost-first match and backwards to its start; a literal prefilter first when every match starts with one of a few short sequences (memchr on the rarest byte, or a Teddy search of up to 8 sequences at once); groups at fixed places read off the match, others found by a bounded backtracker. The hot loops are arm64 kernels (NEON), with portable code on other targets.
 - Against Rust's `regex` 1.13 on an Apple M5 (16 MB of English text, best of 5 runs taken in turn), suraes is faster on 11 of 12 workloads and level on the twelfth: literals 1.6×, four names 1.4×, `(?i)sherlock` 1.4×, `[0-9A-Za-z_]+` count 1.3× and `findAll` 1.3×, `[a-zA-Z]+ing` 1.07×, dates 1.5×, captures of dates 0.49 ms against 0.48 ms (even, within the runs' spread), non-ASCII runs 4.5×, `isMatch` on 136,000 lines 1.03×, and compiling 5.7×. It is checked against Go's `regexp` by a differential fuzzer (200,000 patterns and texts, positions and groups).
+
+## `std.base64`
+
+```suraes
+import std.base64
+
+fun main() {
+    let text = base64.encode("hello".bytes())            // "aGVsbG8="
+    let back = base64.decode(text)                       // some([104, 101, 108, 108, 111])
+    let jwt = base64.encode(back ?? [], url=true, pad=false)   // "aGVsbG8"
+    print(text, back, jwt, base64.decode("aGVsbG8*"))    // ... nil
+}
+```
+
+- `encode(data, url=false, pad=true) -> String`; `url=true` writes `-` and `_` (RFC 4648 §5), `pad=false` leaves out the `=`.
+- `decode(text, url=false) -> [UInt8]?` is strict: the padding may be missing, but if it is there it must be right; a character outside the alphabet (a line break or a space too) or unused bits at the end that are not zero (`"aGVsbG9="`) give `nil`. One text has one meaning, as in Go's `Strict` mode and Rust's `base64` by default.
+- `encodeInto(&out, data, from=0, to=-1, url=false, pad=true, lineLen=0)` adds to a buffer; `lineLen` > 0 breaks lines with CRLF after each `lineLen` characters (rounded down to a multiple of 4) and at the end: 76 for MIME, 64 for PEM.
+- `decodeBytes(text, from=0, to=-1, url=false, skipSpace=false) -> [UInt8]?` reads text that is in a byte list, or a part of one; `skipSpace=true` skips CR, LF, space and tab (PEM, MIME).
+- On arm64 the loops are NEON machine code (`tools/kernels/b64.c`): 48 bytes become 64 characters per step with four table lookups, and 64 characters become 48 bytes with one test for a bad character in the block; elsewhere, and for the last bytes, suraes code does 6 bytes per step with a table of the 4,096 pairs of characters. `encode` writes the result in place in a new string: no list, no copy. On an M-series Mac, for 1 KB of data a million times, encoding takes 78 ms and decoding 142 ms (Rust's `base64` crate: 250 and 247 ms, Go's `encoding/base64`: 441 and 355 ms); for 1 MB a thousand times, 40 and 113 ms (Rust: 243 and 242, Go: 411 and 329).
+
+## `std.url`
+
+```suraes
+import std.url
+
+fun main() -> Result[(), String] {
+    let u = url.parse("postgres://ana:p%40ss@db.example.com:5432/shop?sslmode=require")?
+    print(u.user(), u.password(), u.host(), u.port())   // some("ana") some("p@ss") db.example.com some(5432)
+    print(u.queryValue("sslmode"))                      // some("require")
+    print((url.parse("mongodb://h1:27017,h2/db")?).hosts())   // [("h1", some(27017)), ("h2", nil)]
+    var p = u.parts()
+    p.path = "/new shop"
+    print((url.build(p)?).toString())   // postgres://ana:p%40ss@db.example.com:5432/new%20shop?sslmode=require
+    print(url.encodeQuery([("q", "a b"), ("n", "1&2")]))      // q=a+b&n=1%262
+    ok(())
+}
+```
+
+- `parse(s) -> Result[Url, String]`. A `Url` keeps the text it was given and where each part is in it (as ada-url and Rust's `url` do), so `parse` makes no string; each method that gives a part makes one: `scheme()` (lower case), `user() -> String?`, `password() -> String?`, `host()` (an IPv6 address without the brackets), `port() -> Int?`, `path()`, `rawPath()` (the path as written, only when it has `%` escapes), `query()` (as written, without the `?`), `fragment()`, `more()` (the hosts after the first), and `original()`. The user, password, host, path and fragment come decoded; the query does not, because `&`, `=` and `+` in it have a meaning that decoding would lose.
+- More methods: `hosts() -> [(String, Int?)]` (all hosts of a list such as `mongodb://h1:27017,h2/db`), `queryValue(name) -> String?`, `queryPairs() -> [(String, String)]`, `segments() -> [String]` (the decoded segments of the path: `/%2f` is `["/"]`), `escapedPath()`, and `toString()`, which writes the URL again, escaped where it needs it.
+- A `Url` does not change. `parts() -> Parts` gives its parts decoded, in a struct with public fields (`scheme user password host port more path query fragment`); change them and `build(parts) -> Result[Url, String]` writes and checks the new URL (a path after a host must start with `/`, and the URL must give the parts back).
+- The scheme is required, `://` is not (`mailto:a@b`, `unix:///run/x.sock`). A missing scheme, a control character, a broken escape (`%zz`, a lone `%`), a port that is not 0 to 65535, a bad character in the host and an unclosed `[` are errors with a message.
+- `percentEncode(s, keep="-._~") -> String` writes every byte but letters, digits and `keep` as `%XX` (of the UTF-8 bytes). `percentDecode(s, plus=false, lenient=false) -> String?` is `nil` for a broken escape (kept as it is with `lenient=true`) or bytes that are not UTF-8, and gives `s` itself when there is nothing to decode.
+- `parseQuery(s, lenient=false) -> [(String, String)]?` reads `a=1&b=x+y` (`+` is a space, a name without `=` has the value `""`); with `lenient=true` it never fails and leaves out the pairs that are not UTF-8. `encodeQuery(pairs)` is the reverse (a space is `+`).
+- The scans read the string's memory with a table of byte classes, and each part is cut out of it once. On an M-series Mac a million `parse` calls (reading the host) take 46 to 103 ms for an `https`, `postgres` or `amqp` URL and 90 ms for a `mongodb` list of hosts (Go's `net/url`: 92 to 162 ms, and 120; Rust's `url` crate: 117 to 181 ms, and it does not take a list of hosts). `percentEncode` takes 31 ms for a million short strings (Go 33, Rust 112), `percentDecode` 58 ms (Go 55, Rust 101), and `parseQuery` 180 ms for four pairs (Go 169, Rust 256): about 6% slower than Go there, where both make a string for each name and value.
+- `std.http` has its own internal `Url` type; it does not clash: a program may import `std.url.{Url}` and `std.http` together, or define its own `struct Url` (as long as it does not import std.url's by name).
 
 ## `std.http`
 

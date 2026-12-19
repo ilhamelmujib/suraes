@@ -11,6 +11,39 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`std.base64` and `std.url`.** Base64 (RFC 4648, standard and URL-safe, padded or not,
+  in MIME/PEM lines, strict readers) and URLs (RFC 3986: `parse` into a `Url` with several
+  hosts and decoded credentials, `Parts` and `build` to change one,
+  `percentEncode`/`percentDecode`, `parseQuery`/`encodeQuery`), so that packages stop
+  writing both again (base64 was in six of them, URL parsing in ten). Base64 runs NEON
+  machine code on arm64 and writes its result in place: 1 KB a million times encodes in
+  78 ms and decodes in 142 ms (Rust's `base64` crate: 250 and 247 ms; Go: 441 and 355 ms).
+  A `Url` keeps its text and where its parts are, as ada-url and Rust's `url` do:
+  `url.parse` takes 46 to 103 ns for a typical URL (Go's `net/url`: 92 to 162 ns, Rust's
+  `url`: 117 to 181 ns); `percentEncode` and `percentDecode` are level with Go and three
+  times as fast as Rust; `parseQuery` is 6% slower than Go and a third faster than Rust.
+- **Strings written in place by std modules.** The runtime gives std modules
+  `sr_str_new` (a new string to fill in), `sr_str_new_ascii` (one that is known to be
+  ASCII, so `count` and slices of it take constant time), and `sr_utf8_valid`.
+- **`std.crypto.ed25519`: Ed25519 signatures (RFC 8032).** `publicKey`, `privateKey`,
+  `generateKey`, `sign` (deterministic, from a 32-byte seed or the 64-byte seed and key),
+  `verify` (strict and cofactorless as Go's `crypto/ed25519`: `S` below the group order,
+  a canonical key, the encoding of `S B - k A` equal to `R`), and `verifier`/`verifyWith`
+  for a key that checks many signatures. The work is one arm64 machine-code kernel
+  (`tools/kernels/ed25519.c`: five 51-bit limbs, a signed radix-16 comb of 256
+  base-point multiples for signing, an interleaved width-5/width-8 NAF for verification,
+  SHA-512 and the scalar arithmetic inside); secrets use no branches or table indexes
+  that depend on them. Other targets run a portable path in suraes with the same results,
+  about a thousand times slower. `tests/misc/ed25519` runs all of RFC 8032 section 7.1
+  (the 1023-byte message included), 21 signatures made with Go, and the bad, malleable
+  and non-canonical input that must be refused; 5,000 random signatures and verdicts
+  were also checked against Go's offline. On an Apple M5
+  (best of five runs, alternated; 32-byte messages): public key 5.0 µs, sign 5.6 µs,
+  verify 16 to 19 µs (it moves with the layout of the program), `verifyWith` 9.7 to 11.1 µs,
+  against Go 1.27 `crypto/ed25519` at 9.2, 11.3 and 24.4 µs and Rust `ed25519-dalek` 2.2
+  at 7.2, 7.6 and 16.7 µs: faster at keys and signing, single-shot `verify` level with
+  dalek (the doublings are the same work; a prepared key halves them). The kernel adds 12,900 lines of machine
+  code words to `compiler/kernels.sur`.
 - **`std.regex`: regular expressions with a linear-time search.** RE2 syntax (as Go's
   `regexp` and Rust's `regex`), leftmost-first matches, positions in characters, and
   `isMatch find findAll count captures capturesAll replace replaceAll replaceAllWith
