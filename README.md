@@ -91,6 +91,8 @@ With [Homebrew](https://brew.sh), on macOS or Linux:
 brew install ilhamelmujib/tap/suraes
 ```
 
+After that, `brew upgrade suraes` moves to each new release.
+
 Or download the archive for your platform from the
 [releases](https://github.com/ilhamelmujib/suraes/releases), unpack it, and put its `bin/`
 folder on your `PATH`:

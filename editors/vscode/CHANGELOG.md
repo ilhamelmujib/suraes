@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.7
+
+- Trailing whitespace in voice input and the workspace prompt is trimmed in linear time;
+  a long run of whitespace that was not at the end took quadratic time before.
+- Newer build tools (esbuild 0.28, vsce 4.1), with no known vulnerabilities in the
+  extension's dependencies.
+
 ## 0.6.6
 
 - The panel works as before. Its components now take what the host offers (an editor,

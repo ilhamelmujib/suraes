@@ -9,6 +9,8 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-20
+
 ### Added
 
 - **`@json("key")` on the fields of an enum variant:** `.paid(@json("paid_at") paidAt: Int)`.
