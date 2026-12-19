@@ -15,7 +15,9 @@
 //! from a [RecordReader]: field `k` (0 for the first) with its name, so that a reader
 //! can match fields to its columns by position or by name. A field may be an
 //! integer, `Double`, `Bool`, or `String`, or an optional of one of them (a missing
-//! value is `nil`). A library that reads records (the `postgres` package's rows)
+//! value is `nil`). A field with a default keeps it when the record does not have
+//! the field ([RecordReader.hasField]): `SELECT id, title` fills a `Todo` whose
+//! `done: Bool = false`. A library that reads records (the `postgres` package's rows)
 //! implements [RecordReader] and calls `T.fromRecord(reader)` for a `T: Record`, so
 //! its results come as values of the program's own types.
 
@@ -37,6 +39,11 @@ public protocol RecordReader {
 
     /// Whether the value is missing (SQL `NULL`, an empty cell), for an optional field.
     fun fieldIsNull(at: Int, name: String) -> Result[Bool, Error]
+
+    /// Whether the record has the field at all (a query may leave out a column). A field
+    /// the struct gives a default is read only when it is there, and keeps its default
+    /// otherwise. A reader that cannot tell says yes, and the field is read.
+    fun hasField(at: Int, name: String) -> Bool = true
 }
 
 /// A type read from records: `@derive(Record)` writes [Record.fromRecord].

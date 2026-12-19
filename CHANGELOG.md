@@ -9,6 +9,14 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ## [Unreleased]
 
+### Added
+
+- **A field with a default may be missing from a record.** `@derive(Record)` reads a field
+  that has a default only when the record has it, and keeps the default otherwise:
+  `select id, title` fills a struct whose `done: Bool = false`. `RecordReader` has a new
+  method for it, `hasField(at, name)`, with a default (yes) that readers by name override;
+  readers that do not keep working as before.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added

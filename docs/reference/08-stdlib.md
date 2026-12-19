@@ -266,6 +266,8 @@ let todos: [Todo] = db.queryAs("select id, title, note from todo")?
 
 A field may be an integer of any width, `Double`, `Bool`, or `String`, or an optional of one of them; other fields are a compile error.
 
+A field with a default is read only when the record has it (`r.hasField(k, name)`), and keeps its default otherwise, so a query may leave its column out: with `done: Bool = false`, `select id, title from todo` fills a `Todo`. A field without a default must be there. `hasField` is a method of `RecordReader` with a default (yes, the field is there) that a reader of columns by name overrides.
+
 ## `std.csv`
 
 ```suraes
