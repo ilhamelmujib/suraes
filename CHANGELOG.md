@@ -129,6 +129,21 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **Memory of green tasks goes back to their worker.** A task's small objects came from
+  free lists of its own: a block that one task made and another freed stayed on the second
+  task's list, out of reach of the first, and what a task kept there was lost when it
+  ended. A server whose reader tasks make requests that other tasks answer grew without
+  bound (a gRPC server: 300 MB after a million calls). The lists now belong to the worker
+  thread, as Go's caches belong to its P; the tasks of a worker run one at a time and never
+  switch inside an allocation. A producer and a consumer task with short tasks alongside:
+  452 → 37 MB at the peak (`tests/native/crossTaskFree`).
+- **An assignment inside `Mutex.with` / `RwLock.write` frees the old value.** `s.buf = b`,
+  `s = St()` or `m = [:]` on the lambda's `inout` parameter left the old value allocated
+  until the program ended (`tests/misc/lockedAssignFrees`).
+- **`o == x` with `o: T?` and `x: T`** (`r.ok()?.name == "a"`) crashed the compiler with an
+  index out of bounds; `x` is now compared as `some(x)`, on either side
+  (`tests/misc/optionEqualsValue`).
+
 - **Closing a socket wakes a task that waits on it.** A task blocked in `read`, `readInto`
   or `accept` while another task closed that connection or listener could sleep for ever:
   on Linux every time (a closed socket leaves epoll without an event), on macOS when the
