@@ -1,0 +1,28 @@
+// std.crypto: SHA-1 (FIPS 180-1 examples, the WebSocket handshake of RFC 6455, a Redis
+// script digest), across block edges.
+import std.crypto
+
+fun check(name: String, got: [UInt8], want: String) {
+    print("{if crypto.hex(got) == want { "ok  " } else { "FAIL" }} {name}")
+    if crypto.hex(got) != want {
+        print("  got  {crypto.hex(got)}\n  want {want}")
+    }
+}
+
+fun main() {
+    check("abc", crypto.sha1("abc".bytes()), "a9993e364706816aba3e25717850c26c9cd0d89d")
+    check("empty", crypto.sha1([]), "da39a3ee5e6b4b0d3255bfef95601890afd80709")
+    check("2-block", crypto.sha1("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".bytes()),
+        "84983e441c3bd26ebaae4aa1f95129e5e54670f1")
+    check("websocket", crypto.sha1("dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11".bytes()),
+        "b37a4f2cc0624f1690f64606cf385945b2bec4ea")
+    check("redis script", crypto.sha1("return 1".bytes()), "e0e1f9fabfc9d4800c877a703b823ac0578ff8db")
+    check("million a", crypto.sha1(List.filled(1000000, UInt8(97))), "34aa973cd4c4daa4f61eeb2bdbad27316534016f")
+    // where the length spills into another block
+    let edges = [(55, "cef734ba81a024479e09eb5a75b6ddae62e6abf1"), (56, "901305367c259952f4e7af8323f480d59f81335b"),
+        (63, "0ddc4e0cccd9a12850deb5abb0853a4425559fec"), (64, "bb2fa3ee7afb9f54c6dfb5d021f14b1ffe40c163"),
+        (65, "78c741ddc482e4cdf8c474a0876347a0905b6233")]
+    for (n, want) in edges {
+        check("{n} bytes", crypto.sha1(List.filled(n, UInt8(120))), want)
+    }
+}

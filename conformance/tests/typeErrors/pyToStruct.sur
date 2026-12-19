@@ -1,0 +1,9 @@
+// expect: a Python object cannot be converted to `Point`
+import py "json"
+struct Point {
+    x: Int
+}
+fun main() -> Result[(), Error] {
+    let p = json.loads("1").to[Point]()?
+    ok(())
+}

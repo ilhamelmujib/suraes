@@ -1,0 +1,53 @@
+// std.compress: DEFLATE, gzip and zlib, read from other implementations and round trips.
+import std.compress
+import std.net
+
+fun main() -> Result[(), Error] {
+    let hello = "hello hello hello, suraes!".bytes()
+    print(compress.crc32(hello), compress.adler32(hello))
+    // made by Python's gzip and zlib
+    let pyGzip: [UInt8] = [31, 139, 8, 0, 0, 0, 0, 0, 0, 255, 203, 72, 205, 201, 201, 87, 200, 64, 144, 58, 10, 197, 165, 69,
+        137, 169, 197, 138, 0, 249, 42, 222, 170, 26, 0, 0, 0]
+    let pyZlib: [UInt8] = [120, 156, 203, 72, 205, 201, 201, 87, 200, 64, 144, 58, 10, 197, 165, 69, 137, 169, 197, 138, 0,
+        130, 246, 9, 125]
+    print(net.text(compress.gunzip(pyGzip)?) ?? "?", net.text(compress.zlibDecompress(pyZlib)?) ?? "?")
+    // round trips at every level, of text, runs and bytes that do not compress
+    var mixed: [UInt8] = []
+    var x = 12345
+    for i in 0..<70000 {
+        x = (x * 1103515245 + 12345) % 2147483648
+        mixed.append(if i % 3 == 0 { UInt8(x % 256) } else { UInt8(97 + i % 7) })
+    }
+    var runs: [UInt8] = []
+    for i in 0..<100000 {
+        runs.append(UInt8(i / 1000 % 3))
+    }
+    let empty: [UInt8] = []
+    for data in [hello, mixed, runs, empty] {
+        var line: [String] = []
+        for level in [0, 1, 6, 9] {
+            let g = compress.gzip(data, level=level)
+            let z = compress.zlibCompress(data, level=level)
+            let ok1 = compress.gunzip(g)? == data
+            let ok2 = compress.zlibDecompress(z)? == data
+            let ok3 = compress.inflate(compress.deflate(data, level=level))? == data
+            line.append("{level}:{ok1 && ok2 && ok3}")
+        }
+        print(data.count, line.join(" "))
+    }
+    print(compress.gzip(runs).count < 1000, compress.gzip(hello, level=0).count == hello.count + 23)
+    // two members, one after the other
+    var two = compress.gzip("ab".bytes())
+    two.addAll(compress.gzip("cd".bytes()))
+    print(net.text(compress.gunzip(two)?) ?? "?")
+    // damaged, cut short, too large, not gzip
+    var bad = pyGzip
+    bad[bad.count - 8] = bad[bad.count - 8] ^ 1
+    if let err(e) = compress.gunzip(bad) { print(e.message()) }
+    if let err(e) = compress.gunzip(pyGzip[0:20]) { print(e.message()) }
+    if let err(e) = compress.gunzip(compress.gzip(runs), maxSize=50000) { print(e.message()) }
+    if let err(e) = compress.gunzip(hello) { print(e.message()) }
+    if let err(e) = compress.zlibDecompress(pyGzip) { print(e.message()) }
+    if let err(e) = compress.inflate([UInt8(7)]) { print(e.message()) }
+    ok(())
+}

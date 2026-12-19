@@ -1,0 +1,47 @@
+// `make()[0]` on a list that is also kept elsewhere: the temporary is released once
+// (it was released twice, freeing the list still held in `Cx.insts`)
+enum Inst {
+    call(rets: [Int])
+}
+
+class Cx {
+    insts: [Inst] = []
+
+    fun emit(i: Inst) {
+        insts.append(i)
+    }
+}
+
+fun results(cx: Cx) -> [Int] {
+    var rets: [Int] = []
+    for k in 0..<3 {
+        rets.append(k + 10)
+    }
+    cx.emit(Inst.call(rets))
+    rets
+}
+
+fun first(cx: Cx) -> Int = results(cx)[0]
+
+protocol Describe {
+    fun describe() -> String
+}
+
+struct Dog: Describe {
+    name: String
+    fun describe() -> String = "{name} the dog"
+}
+
+fun main() {
+    let cx = Cx()
+    print(first(cx))
+    // new lists that would take the memory of a freed one
+    var other: [[Int]] = []
+    for k in 0..<50 {
+        other.append([k, k])
+    }
+    print(cx.insts, other.count)
+    // a list of `any` values is shown by a generated function that does the same
+    let d: any Describe = Dog("Ace")
+    print(d, [d])
+}

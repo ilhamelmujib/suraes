@@ -1,0 +1,16 @@
+// `it` belongs to the innermost lambda that uses it outside its own lambdas.
+
+fun run(f: () -> [Int]) -> [Int] = f()
+
+fun main() {
+    // the outer lambda takes no parameter: only the inner one uses `it`
+    print(run { [1, 2].map { it * 2 } })
+    // a named outer parameter, `it` inside
+    let rows = [[1, 2], [3]]
+    print(rows.map { row -> row.map { it * 10 } })
+    // `it` of the outer lambda used inside a lambda with a named parameter
+    print([5, 6].map { [1, 2].map { y -> y + it } })
+    // in a string
+    print([1, 2].map { "<{it}>" })
+    print(run { [3].map { "{it}".count } })
+}

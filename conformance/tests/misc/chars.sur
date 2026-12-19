@@ -1,0 +1,7 @@
+// `char` methods and `{n:x}`.
+fun main() {
+    for c in ['a', 'Z', '7', ' ', 'é', '٣', 'f', '\n'] {
+        print(c.isLetter(), c.isAlphanumeric(), c.isNumeric(), c.isWhitespace(), c.isUpper(), c.isLower(), c.isAscii(), c.isAsciiDigit(), c.isAsciiAlphanumeric(), c.isAsciiHexdigit(), c.digitToInt(16), c.toString().count)
+    }
+    print("{255:x} {5:b} {-1:x} {"  a ".trimStart()}|{" a  ".trimEnd()}|")
+}

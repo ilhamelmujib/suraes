@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: cannot mutate this value: `a` is declared with `let`; use `var` to make it mutable
+  --> tests/typeck/muts.sur:19:5
+   |
+19 |     a = 2
+   |     ^
+   = 15 more type errors; fix this one first

@@ -1,0 +1,39 @@
+// Saving over a file that loaded tensors still use (Phase 6a): the file is replaced,
+// and the tensors keep the values they were loaded with. Windows does not replace a
+// mapped file (saving returns an error), so this runs on Linux and macOS.
+import std.ai.*
+import std.ai.io
+
+struct Net {
+    w: Float[64, 32] = zeros(64, 32)
+}
+
+/// A view of a loaded tensor that outlives it.
+fun rows() -> Result[Float[?, ?], Error] {
+    let x = io.load_npy[Float[?, ?]]("mapr1.npy")?
+    ok(x.reshape(16, 128).detach())
+}
+
+fun main() -> Result[(), Error] {
+    seed(5)
+    let a = randn(64, 32)
+    io.saveNpy("mapr1.npy", a)?
+    let x = io.load_npy[Float[?, ?]]("mapr1.npy")?
+    let v = rows()?
+    io.saveNpy("mapr1.npy", a * 2)?
+    print("kept", (x - a).abs().max(), (v.reshape(64, 32) - a).abs().max())
+    print("new", (io.load_npy[Float[?, ?]]("mapr1.npy")? - a * 2).abs().max())
+    // a smaller file in place of the mapped one
+    io.saveNpy("mapr1.npy", randn(2, 2))?
+    print("kept", (x - a).abs().max())
+
+    var net = Net()
+    net.w = randn(64, 32)
+    net.save("mapr2.safetensors")?
+    let back = Net.load("mapr2.safetensors")?
+    let old = net.w
+    net.w = net.w * 2
+    net.save("mapr2.safetensors")?
+    print("kept", (back.w - old).abs().max(), ((Net.load("mapr2.safetensors")?).w - old * 2).abs().max())
+    ok(())
+}

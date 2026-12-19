@@ -1,0 +1,33 @@
+// Many tasks copy and drop the same str, list, and map at once: their reference
+// counts change from several threads (atomic adds), and every value is freed once.
+fun churn(s: String, xs: [Int], m: [String: Int], rounds: Int) -> Int {
+    var total = 0
+    for i in 0..<rounds {
+        let a = s
+        var b = xs
+        let c = m
+        if i % 7 == 0 {
+            b.append(i)        // a copy of its own (copy-on-write)
+        }
+        total += a.count + b.count + c.count
+    }
+    total
+}
+
+fun main() {
+    let s = "a string long enough to live on the heap, shared by every task"
+    let xs = [1, 2, 3, 4, 5]
+    let m = ["one": 1, "two": 2]
+    var results: [Int] = []
+    scope {
+        var tasks: [Task[Int]] = []
+        for _ in 0..<8 {
+            tasks.append(spawn churn(s, xs, m, 20000))
+        }
+        for t in tasks {
+            results.append(t.join())
+        }
+    }
+    print(results.count, results[0], results.all { it == results[0] })
+    print(s.count, xs.count, m.count)
+}

@@ -1,0 +1,38 @@
+// Slicing and counting strs: ASCII strs (a character per byte, remembered in the
+// header), strs with other characters, a str that grows after it was checked, and
+// one-character strs from `toString()` (shared, never freed).
+fun main() {
+    var s = ""
+    for i in 0..<50 {
+        s += "ab{i % 10}"
+    }
+    print(s.count, s[3:9], s[-4:], s[::25])
+    s += "é😀z"
+    print(s.count, s[148:], s[-3:-1])
+    var t = "x".repeat(100)
+    print(t.count, t[10:13])
+    t += "ü"
+    print(t.count, t[99:])
+    let u = "héllo wörld " + "ab".repeat(40)
+    print(u.count, u[0:12], u[1:2])
+    let c = "a".chars()[0]
+    var pick = ""
+    for k in 0..<5 {
+        pick += c.toString()
+        pick += Char(98 + k).toString()
+    }
+    print(pick, 'é'.toString(), pick.count)
+    var big = ""
+    for _ in 0..<20000 {
+        big += "ACGT"
+    }
+    var n = 0
+    var i = 0
+    while i + 3 <= big.count {
+        if big[i:i + 3] == "GTA" {
+            n += 1
+        }
+        i += 1
+    }
+    print(n)
+}

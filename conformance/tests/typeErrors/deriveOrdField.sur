@@ -1,0 +1,6 @@
+// expect: `Bag` uses @derive(Comparable), but field `m` of type `[String: Int]` cannot be ordered
+@derive(Comparable)
+struct Bag {
+    m: [String: Int]
+}
+fun main() {}

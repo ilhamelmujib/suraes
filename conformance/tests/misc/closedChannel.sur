@@ -1,0 +1,9 @@
+// Sending on a closed channel panics.
+
+fun main() {
+    let ch = Channel[Int]()
+    ch.send(1)
+    ch.close()
+    print(ch.receive())
+    ch.send(2)
+}

@@ -1,0 +1,65 @@
+// `a * b + c`, `c - a * b`, and `a * b - c` (fused multiply-add on arm64): with
+// whole numbers every result is exact, so it is the same with or without fusing.
+
+fun kinds(a: Float64, b: Float64, c: Float64) -> (Float64, Float64, Float64) = (a * b + c, c - a * b, a * b - c)
+
+// the product is also read on its own, and across a branch
+fun shared(a: Float64, b: Float64, c: Float64) -> Float64 {
+    let p = a * b
+    if p + c > 100.0 {
+        return p - c
+    }
+    c - p + p
+}
+
+// many floats live across a call, so some factors are on the stack
+fun crowded(x: Float64) -> Float64 {
+    let a = x + 1.0
+    let b = x + 2.0
+    let c = x + 3.0
+    let d = x + 4.0
+    let e = x + 5.0
+    let f = x + 6.0
+    let g = x + 7.0
+    let h = x + 8.0
+    let i = x + 9.0
+    let j = x + 10.0
+    let k = x + 11.0
+    let l = x + 12.0
+    let m = x + 13.0
+    let n = x + 14.0
+    let o = x + 15.0
+    let p = x + 16.0
+    let q = x + 17.0
+    let r = x + 18.0
+    // a call in between: only 8 float registers survive it
+    let t = "{x}".count * 0
+    let s = Double(t) + a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + q + r
+    a * b + c - d * e + f * g - h + i * j + k - l * m + n * o - p + q * r + s
+}
+
+// a factor changes between the product and the sum: no fusing with the old value
+fun reassigned(x: Float64) -> Float64 {
+    var a = x
+    let p = a * 3.0
+    a = 100.0
+    p + a * 2.0
+}
+
+fun main() {
+    print(kinds(3.0, 4.0, 5.0))
+    print(kinds(-2.5, 4.0, 0.5))
+    print(shared(10.0, 20.0, 1.0), shared(2.0, 3.0, 4.0))
+    print(crowded(1.0), crowded(-3.0))
+    print(reassigned(7.0))
+    var zr = 0.0
+    var zi = 0.0
+    var n = 0
+    while n < 50 && zr * zr + zi * zi <= 4.0 {
+        let t = zr * zr - zi * zi + -0.75
+        zi = 2.0 * zr * zi + 0.0
+        zr = t
+        n += 1
+    }
+    print(n)
+}

@@ -1,0 +1,127 @@
+// The transformer kernels of std.ai.nn (Phase 6c), checked against the same formulas
+// written with ordinary tensor operations, and writing a row of a tensor in place.
+import std.ai.*
+import std.ai.nn
+
+@extern
+unsafe fun sr_t_live() -> Int
+
+fun live() -> Int = unsafe { sr_t_live() }
+
+/// The largest difference between two tensors of the same shape.
+fun diff(a: Float[?, ?], b: Float[?, ?]) -> Double = Double((a - b).abs().max())
+
+fun main() {
+    seed(3)
+    let x = randn(5, 24)
+    let w = randn(40, 24)
+    print("linear", nn.linear(x, w).shape, diff(nn.linear(x, w), x @ w.T) < 1e-5)
+    // big enough for several threads
+    let xb = randn(3, 300)
+    let wb = randn(2000, 300)
+    print("linear threads", diff(nn.linear(xb, wb), xb @ wb.T) < 1e-4)
+
+    let g = randn(24)
+    let ms = (x * x).mean(axis=1, keepdim=true)
+    print("rmsNorm", diff(nn.rmsNorm(x, g, eps=1e-5), x / sqrt(ms + 1e-5) * g) < 1e-5)
+    let b = randn(24)
+    let mu = x.mean(axis=1, keepdim=true)
+    let vr = ((x - mu) * (x - mu)).mean(axis=1, keepdim=true)
+    print("layerNorm", diff(nn.layerNorm(x, g, b), (x - mu) / sqrt(vr + 1e-5) * g + b) < 1e-5)
+    print("silu", diff(nn.silu(x), x * sigmoid(x)) < 1e-6)
+    let up = randn(5, 24)
+    print("swiglu", diff(nn.swiglu(x, up), x * sigmoid(x) * up) < 1e-5)
+    // slices with step 1 are copied row by row: the same as the positions spelled out
+    let s3 = arange(60).reshape(3, 4, 5)
+    let fast = s3[1:3, :, 2:4]
+    let slow = s3[[1, 2]][:, [0, 1, 2, 3]][:, :, [2, 3]]
+    print("slices", fast.shape, Double((fast - slow).abs().max()) == 0.0, s3[-1, -2:, :2], s3[2:1].shape)
+    // several weights at once
+    let wa: Float[?, 8] = randn(3, 8)
+    let wb: Float[?, 8] = randn(5, 8)
+    let xs = randn(2, 8)
+    let outs = nn.linears(xs, [wa, wb])
+    print("linears", outs.count, diff(outs[0], nn.linear(xs, wa)) == 0.0 && diff(outs[1], nn.linear(xs, wb)) == 0.0)
+    // swiglu of two linears of one x, and a linear of a swiglu: each in one pass
+    let wg = randn(12, 8)
+    let wu = randn(12, 8)
+    let wd = randn(8, 12)
+    let gx = nn.linear(xs, wg)
+    let ux = nn.linear(xs, wu)
+    let h = nn.swiglu(gx, ux)
+    print("swiglu linears", diff(nn.swiglu(nn.linear(xs, wg), nn.linear(xs, wu)), h) == 0.0)
+    print("linear swiglu", diff(nn.linear(nn.swiglu(gx, ux), wd), nn.linear(h, wd)) == 0.0)
+    print("feedForward", diff(nn.linear(nn.swiglu(nn.linear(xs, wg), nn.linear(xs, wu)), wd), nn.linear(h, wd)) == 0.0)
+
+    // rope: one pair at position 3 with theta 1 turns by 3 radians
+    let one = tensor([[[1.0, 0.0]]])
+    print("rope", nn.rope(one, start=3, theta=1.0))
+    // adjacent pairs and halves give the same result after reordering the values
+    let r = randn(2, 1, 4)
+    let adj = nn.rope(r, start=5)
+    let perm = tensor([0, 2, 1, 3])
+    let hal = nn.rope(r.reshape(2, 4)[:, perm].reshape(2, 1, 4), start=5, halves=true)
+    print("rope halves", diff(adj.reshape(2, 4)[:, perm], hal.reshape(2, 4)) < 1e-6)
+    // the length of each pair stays the same
+    let dn = Double(adj.norm()) - Double(r.norm())
+    print("rope norm", dn < 1e-5 && dn > -1e-5)
+
+    // attention: 4 query heads over 2 key heads, queries at positions 2..<5 of 6 keys
+    let q = randn(3, 4, 8)
+    let k = randn(6, 2, 8)
+    let v = randn(6, 2, 8)
+    let got = nn.attention(q, k, v, start=2)
+    var worst = 0.0
+    for t in 0..<3 {
+        for h in 0..<4 {
+            let kh = k[0:3 + t][:, h / 2]
+            let vh = v[0:3 + t][:, h / 2]
+            let p = softmax(kh @ q[t][h] / sqrt(8.0))
+            let want = p @ vh
+            let d = Double((got[t][h] - want).abs().max())
+            if d > worst {
+                worst = d
+            }
+        }
+    }
+    print("attention", got.shape, worst < 1e-5)
+
+    // a row written in place, while copies made before keep their values
+    var cache = zeros(4, 2)
+    let before = cache
+    cache[1] = ones(2)
+    let row = cache[1]
+    cache[2] = full(1, 2, value=3.0)[0]
+    print("set", cache, before, row)
+
+    // Qwen 3.5's DeltaNet blocks: a causal convolution that continues from a state, and
+    // the delta rule
+    let cx = tensor([[1.0], [2.0], [3.0]])
+    let conv = nn.causalConv(cx, tensor([[1.0, 10.0]]), zeros(1, 1))
+    print("causal conv", conv[0], conv[1])
+    let cx2 = randn(5, 6)
+    let cw2 = randn(6, 4)
+    let whole = nn.causalConv(cx2, cw2, zeros(3, 6))
+    let part = nn.causalConv(cx2[0:2], cw2, zeros(3, 6))
+    let rest = nn.causalConv(cx2[2:5], cw2, part[1])
+    print("conv in parts", diff(rest[0], whole[0][2:5]) < 1e-5, diff(rest[1], whole[1]) < 1e-5)
+    let dq = ones(1, 1, 4) * 0.5
+    let dr = nn.deltaRule(dq, dq, tensor([[[2.0]]]), zeros(1, 1), ones(1, 1), zeros(1, 1, 4))
+    print("delta rule", dr[0], dr[1])
+    // rope on the first 4 of 8 values
+    let rx = randn(2, 3, 8)
+    let pr = nn.rope(rx, start=5, theta=100.0, halves=true, dims=4)
+    let fr = nn.rope(rx[:, :, 0:4], start=5, theta=100.0, halves=true)
+    print("rope dims", diff(pr[:, :, 0:4].reshape(2, 12), fr.reshape(2, 12)) < 1e-6, diff(pr[:, :, 4:8].reshape(2, 12), rx[:, :, 4:8].reshape(2, 12)) == 0.0)
+
+    // nothing is left alive by a loop of kernels
+    let n0 = live()
+    for _ in 0..<50 {
+        let _ = nn.attention(nn.rope(q, start=2), k, v, start=2)
+        let _ = nn.linear(nn.silu(x), w)
+        cache[0] = nn.rmsNorm(x, g)[0][0:2]
+        let _ = nn.linear(nn.swiglu(nn.linear(xs, wg), nn.linear(xs, wu)), wd)
+        let _ = nn.linears(xs, [wa, wb])[1]
+    }
+    print("live", live() - n0)
+}

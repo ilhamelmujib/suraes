@@ -1,0 +1,24 @@
+// Strings, lists, and maps taken out of a json.Value are the caller's own
+// references: freeing them leaves the value intact.
+import std.json
+
+fun cpu(root: json.Value) -> String {
+    let m = root.get("machine") ?? json.Value.null
+    m.get("cpu")?.asStr() ?? "?"
+}
+
+fun main() {
+    let root = json.decode[json.Value]("{{\"machine\": {{\"cpu\": \"M5\"}}, \"xs\": [1, 2], \"m\": {{\"a\": 1}}}}").unwrap()
+    for i in 0..<3 {
+        let c = cpu(root)
+        let xs = root.get("xs")?.asList() ?? []
+        let m = root.get("m")?.asMap() ?? [:]
+        // reuse the freed memory
+        var junk: [[String: Int]] = []
+        for k in 0..<200 {
+            junk.append(["junk {k}": k + i])
+        }
+        print(c, xs.count, m.count, junk.count)
+    }
+    print(root)
+}

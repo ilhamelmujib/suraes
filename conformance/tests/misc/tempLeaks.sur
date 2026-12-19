@@ -1,0 +1,94 @@
+// Values that were not freed (run with SURAES_LEAKS=1 by the test runner): a list
+// argument through `any P`, `List.filled` with a list, `xs += f(g()?)`, `Mutex.with` on
+// a struct of several fields and with a new result, `Option.map` and `unwrap` on a
+// temporary, `r.text()`, and a variable overwritten inside a lambda (its own, one from
+// around it, and the one the method reads).
+import std.http
+import std.task.{Mutex, RwLock}
+
+protocol Counter {
+    fun total(xs: [String]) -> Int
+}
+
+struct Simple: Counter {
+    fun total(xs: [String]) -> Int = xs.count
+}
+
+struct State {
+    n: Int = 0
+    m: Int = 0
+    name: String = "s"
+}
+
+struct Pair {
+    name: String
+    tag: Int
+}
+
+fun mk() -> [String] = ["p {1}", "q"]
+
+fun read(good: Bool) -> Result[[String], Error] = if good { ok(["r {2}"]) } else { err(Error.msg("no")) }
+
+fun addAll(inout xs: [String]) -> Result[(), Error] {
+    xs += read(true)?
+    xs += read(false)?
+    ok(())
+}
+
+fun make() -> Pair? = some(Pair(name="n" + "x".repeat(3), tag=1))
+
+fun main() {
+    let row = ["v {3}"]
+    print(List.filled(2, row), List.filled(2, mk()).count, row)
+    let words = ["a {1}", "b {2}"]
+    let c: any Counter = Simple()
+    print(c.total(words), c.total(mk()), words)
+    var all: [String] = []
+    all += mk()
+    let r = addAll(&all)
+    print(all, r.isErr())
+
+    let m = Mutex(State())
+    m.with { inout s -> s.n += 1 }
+    m.with { inout s -> s.name = "t {s.n}" }
+    print(m.with { s -> s.n }, m.get().name)
+    let names = Mutex([0: "x"])
+    let text = names.with { s -> "{s.count}" }
+    let lock = RwLock([0: "x"])
+    print(text, lock.read { s -> "{s.count}" })
+
+    let e: Int? = some(3)
+    print(e.map { x -> "n{x}" }, make().unwrap().tag)
+    let failure: Error? = some(Error.msg("bad {e.unwrap()}"))
+    print(failure.unwrap().message())
+    let resp = http.Response(status=200, body=[UInt8(65)])
+    print(resp.text())
+
+    let lens = [1, 2].map { t ->
+        var s = "a" + "b"
+        s = "c {t}"
+        s.count
+    }
+    print(lens)
+
+    var outer = "o" + "p"
+    [1, 2].forEach { t ->
+        outer = "q {t}"
+    }
+    var xs = ["a {1}", "b {2}"]
+    [1, 2].forEach { i ->
+        xs.forEach { x ->
+            xs = xs + ["{x}{i}"]
+        }
+    }
+    var table = ["k {1}": 1]
+    table.forEach { (k, v) ->
+        table = ["j {k}": v]
+    }
+    var best: String? = nil
+    let found = e.map { v ->
+        best = some("{v}!")
+        v
+    }
+    print(outer, xs.count, table, found, best)
+}

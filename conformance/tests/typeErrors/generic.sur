@@ -1,0 +1,5 @@
+// expect: mismatched types: expected `String`, found `Int`
+fun first[T](xs: [T]) -> T? = xs.first()
+fun main() {
+    let s: String = first([1, 2]) ?? 0
+}

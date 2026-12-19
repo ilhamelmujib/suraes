@@ -1,0 +1,48 @@
+// A static function that a protocol requires, called through a type parameter
+// (`T.make(i)` with `T: Make`): in a generic function, in a method of a generic
+// struct, and for a built-in type that conforms in an extension.
+
+protocol Make {
+    static fun make(n: Int) -> Self
+    fun show() -> String
+}
+
+struct A {
+    n: Int
+}
+
+extension A: Make {
+    static fun make(n: Int) -> A = A(n=n * 10)
+    fun show() -> String = "A{self.n}"
+}
+
+extension Int: Make {
+    static fun make(n: Int) -> Int = n + 1
+    fun show() -> String = "I{self}"
+}
+
+struct Box[T: Make] {
+    items: [T] = []
+
+    mutating fun fill(k: Int) {
+        for i in 0..<k {
+            self.items.append(T.make(i))
+        }
+    }
+}
+
+fun many[T: Make](k: Int) -> [T] {
+    var out: [T] = []
+    for i in 0..<k {
+        out.append(T.make(i))
+    }
+    out
+}
+
+fun main() {
+    let a: [A] = many(3)
+    let b: [Int] = many(3)
+    var box = Box[A]()
+    box.fill(2)
+    print(a.map { it.show() }, b, box.items.map { it.show() })
+}

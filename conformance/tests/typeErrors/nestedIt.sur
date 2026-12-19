@@ -1,0 +1,5 @@
+// expect: this `it` hides the `it` of the lambda around it
+fun main() {
+    let rows = [[1, 2], [3]]
+    print(rows.map { it.map { it * 10 } })
+}

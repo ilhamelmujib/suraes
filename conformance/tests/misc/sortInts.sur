@@ -1,0 +1,27 @@
+// `sort()` on a list of ints uses a radix sort: negative and positive values, many
+// duplicates, and the same multiset of elements before and after.
+
+fun main() {
+    var v: [Int] = []
+    var s = 7
+    for i in 0..<5000 {
+        s = s.wrappingMul(6364136223846793005).wrappingAdd(1442695040888963407) & 9223372036854775807
+        v.append(if i % 3 == 0 { -s } else { s % 1000 - 500 })
+    }
+    let w = v.sorted()
+    var ok = true
+    for i in 1..<w.count {
+        if w[i - 1] > w[i] {
+            ok = false
+        }
+    }
+    var sum = 0
+    var sum2 = 0
+    for x in v {
+        sum = sum.wrappingAdd(x)
+    }
+    for x in w {
+        sum2 = sum2.wrappingAdd(x)
+    }
+    print(ok, sum == sum2, w.count, w[0] < 0)
+}

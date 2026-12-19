@@ -1,0 +1,9 @@
+@@@ build
+@@@ code 1
+@@@ stderr
+error: unknown name `undefined_name`
+ --> tests/misc/unknown.sur:4:11
+  |
+4 |     print(undefined_name)
+  |           ^
+  = check the spelling, or declare it first with `let`/`var`/`fun`/`import`

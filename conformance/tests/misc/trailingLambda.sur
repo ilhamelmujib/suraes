@@ -1,0 +1,41 @@
+fun twice(f: (Int) -> Int) -> Int = f(f(1))
+
+fun repeat(n: Int, body: (Int) -> ()) {
+    for i in 0..<n {
+        body(i)
+    }
+}
+
+fun main() {
+    let xs = [1, 2, 3, 4]
+    print(xs.map { it * 2 })
+    print(xs.filter { it % 2 == 0 }.map { x -> x * 10 })
+    print(xs.fold(0) { acc, x -> acc + x })
+    print(twice { it + 5 })
+    repeat(2) { i ->
+        print("round {i}")
+    }
+    let pairs = [(1, "a"), (2, "b")]
+    print(pairs.map { (n, s) -> "{s}{n}" })
+    let total = xs.map { x: Int ->
+        let sq = x * x
+        sq + 1
+    }
+    print(total)
+    // a map literal and a map type with square brackets
+    var ages: [String: Int] = ["ana": 30, "budi": 25]
+    ages["citra"] = 41
+    print(ages["budi"], ages.count)
+    let empty: [String: Int] = [:]
+    print(empty.count)
+    let squares = [x: x * x for x in 1..=3]
+    print(squares[3])
+    let names = [
+        "x": 1,
+        "y": 2,
+    ]
+    print(names.count)
+    if (xs.any { it > 3 }) {
+        print("big")
+    }
+}

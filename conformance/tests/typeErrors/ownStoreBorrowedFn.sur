@@ -1,0 +1,4 @@
+// expect: parameter `f` is only borrowed: it may be called or passed on as an argument, but not stored or returned
+struct Holder { f: (Int) -> Int }
+fun keep(f: (Int) -> Int) -> Holder = Holder(f=f)
+fun main() { print(keep { it + 1 }.f(1)) }

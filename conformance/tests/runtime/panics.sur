@@ -1,0 +1,36 @@
+// Runtime panics (Phase 3.6b): the messages and exit codes match the Rust runtime.
+// The first argument selects the panic.
+
+import std.env
+
+fun boom() -> Result[(), Error] = err(Error.msg("total failure"))
+
+fun main() -> Result[(), Error] {
+    let k = env.args()[1].parseInt()?
+    let xs = [1, 2, 3]
+    var m: [String: Int] = ["a": 1]
+    var mi: [Int: Int] = [:]
+    let big = 9223372036854775807
+    print("before")
+    when k {
+        0 -> print(xs[5])
+        1 -> print(xs[-4])
+        2 -> print(m["zz\"q"])
+        3 -> print(mi[-3])
+        4 -> print(big + k - 3)
+        5 -> print(10 / (k - 5))
+        6 -> print(UInt8(300 + k))
+        7 -> print(2 ** (k - 10))
+        8 -> print(3 ** 41)
+        9 -> print(Int(1e30 + Double(k)))
+        10 -> print(Int(0.0 / 0.0))
+        11 -> panic("custom message")
+        12 -> print(Char(1114112 + k))
+        13 -> boom()?
+        14 -> print(xs[1:2:0])
+        15 -> print(xs.chunked(0))
+        16 -> print(Int(-1.0 / 0.0))
+        else -> print('x'.digitToInt(40))
+    }
+    ok(())
+}

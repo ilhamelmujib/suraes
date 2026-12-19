@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: unknown name `xs`
+ --> tests/parse/exprs.sur:5:29
+  |
+5 |     let b = [x * 2 for x in xs if x > 1]
+  |                             ^
+  = check the spelling, or declare it first with `let`/`var`/`fun`/`import`

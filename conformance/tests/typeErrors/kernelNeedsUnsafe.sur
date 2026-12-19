@@ -1,0 +1,7 @@
+// expect: `@kernel` is only allowed on an `unsafe fun`
+@kernel("atomic_add")
+fun k(p: Int, v: Int) -> Int {
+    v
+}
+
+fun main() {}

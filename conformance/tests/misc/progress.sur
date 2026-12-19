@@ -1,0 +1,24 @@
+import std.io
+import std.progress
+
+// std.progress: with stdout in a pipe (as in the test runner) a bar prints plain lines
+fun main() {
+    print(io.isTerminal(), io.terminalWidth())
+    var bar = progress.start(total=3, label="checking", every=1000.0)
+    bar.advance(note="first")
+    bar.advance(by=2)
+    bar.log("a line above")
+    bar.finish("3 checked")
+    bar.finish("again")
+    print(bar.done, bar.total)
+    var open = progress.start(label="reading", every=0.0)
+    for _ in 0..<5 {
+        open.advance()
+    }
+    open.say("halfway")
+    open.tick()
+    open.finish()
+    var quiet = progress.start(total=2)
+    quiet.setDone(2)
+    quiet.finish()
+}

@@ -1,0 +1,21 @@
+@@@ run
+@@@ stdout
+[["a", "b"], ["1", "x, y"]]
+[["a", "he said \"hi\"", "c"], ["d", "multi\nline", ""]]
+ok([["x"]]) ok([]) err(Error("line 1: a quoted field is not closed")) err(Error("line 1: text after a closing quote"))
+ok([["a", "b"]])
+name,note
+ana,"a, b"
+"q""x"," pad"
+
+apple 1.5 3 nil some(true)
+pear, green 2.0 some("ripe") nil
+item,amount,qty,note,paid
+apple,1.5,3,,true
+"pear, green",2.0,1,ripe,
+
+err(Error("missing column `amount` (the header has: item, note)"))
+err(Error("line 3, column `amount`: `abc` is not a number"))
+err(Error("line 2: expected 2 fields, found 1"))
+err(Error("the CSV text has no header row"))
+2 pear, green 1

@@ -1,0 +1,8 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+1 -2 -32768 66051 -98304 2147483647 283691179737088 9223372036854775807
+101062013
+@@@ stderr
+panic: index 16 out of bounds (length 16)
+ --> tests/misc/bytesBigEndian.sur:11:20

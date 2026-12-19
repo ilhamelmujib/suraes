@@ -1,0 +1,34 @@
+// Type parameters name types in constructor calls: `Set[T]()`, `List[T]()`, `Map[K, V]()`.
+
+fun uniq[T: Hashable + Equatable](xs: [T]) -> Int {
+    var s = Set[T]()
+    for x in xs {
+        s.insert(x)
+    }
+    s.count
+}
+
+fun one[T](x: T) -> [T] {
+    var l = List[T]()
+    l.append(x)
+    l
+}
+
+struct Bag[K: Hashable + Equatable] {
+    items: [K]
+
+    fun counts() -> [K: Int] {
+        var m = Map[K, Int]()
+        for k in items {
+            m[k] = m.get(k).unwrapOr(0) + 1
+        }
+        m
+    }
+}
+
+fun main() {
+    print(uniq([1, 2, 2, 3]), uniq(["a", "a"]))
+    print(one(5), one("x"))
+    let b = Bag(items = ["a", "b", "a"])
+    print(b.counts())
+}

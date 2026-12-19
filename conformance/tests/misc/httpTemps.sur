@@ -1,0 +1,11 @@
+// Values made for one use with std.http types are freed: a request built in the
+// argument list, and a response whose text is taken right away.
+import std.http
+
+fun handle(req: http.Request) -> http.Response = http.reply("hi {req.path} {req.query.count}", status=201)
+
+fun main() {
+    print(handle(http.Request(method="GET", path="/x", query=["a": "b"], headers=[:], body=[])).status)
+    print(handle(http.Request(method="GET", path="/y", query=[:], headers=[:], body=[])).text().unwrap())
+    print(handle(http.Request(method="GET", path="/z", query=[:], headers=[:], body=[])).isSuccess())
+}

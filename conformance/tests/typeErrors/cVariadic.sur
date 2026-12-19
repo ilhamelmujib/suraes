@@ -1,0 +1,5 @@
+// expect: C function `log_all` cannot be called yet: variadic functions (`...`) are not supported yet
+import c "varargs.h"
+fun main() {
+    unsafe { c.log_all(2, 1, 2) }
+}

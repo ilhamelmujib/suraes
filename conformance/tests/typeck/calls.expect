@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: too many arguments for `f` (at most 2)
+  --> tests/typeck/calls.sur:11:15
+   |
+11 |     f(1, "a", 3)
+   |               ^
+   = 24 more type errors; fix this one first

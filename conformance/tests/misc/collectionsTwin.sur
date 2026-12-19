@@ -1,0 +1,17 @@
+// A program type with the same name as a type of std.collections: the
+// program's own `Deque` wins over `import std.collections.*`.
+import std.collections
+import std.collections.*
+
+struct Deque {
+    x: Int
+}
+
+fun main() {
+    var q = collections.Deque[String]()
+    q.pushBack("a")
+    let d = Deque(x=1)
+    var c = Counter[Int]()
+    c.add(3)
+    print(q, d.x, c)
+}

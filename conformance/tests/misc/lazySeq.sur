@@ -1,0 +1,82 @@
+// Lazy sequences: steps run one element at a time, terminals end the chain.
+
+struct P {
+    name: String
+    tags: [String]
+}
+
+fun people() -> [P] = [P(name="ana", tags=["a"]), P(name="bo", tags=[]), P(name="cy", tags=["x", "y"])]
+
+fun firstLong(ws: [String]) -> String? {
+    for w in (ws.lazy().map { it + it }) {
+        if w.count > 4 {
+            return some(w)
+        }
+    }
+    nil
+}
+
+fun owned() {
+    let ps = people()
+    print(people().lazy().filter { !it.tags.isEmpty }.map { it.name }.toList())
+    print(ps.lazy().map { P(name=it.name.upper(), tags=it.tags + ["z"]) }.filter { it.tags.count > 1 }.map { it.name }.toList())
+    print(ps.lazy().map { it.name + "!" }.takeWhile { it != "bo!" }.toList())
+    print(ps.lazy().map { it.name + "?" }.skip(1).first())
+    print(ps.lazy().map { it.name }.zip(["1", "2"]).toList())
+    print(ps.lazy().map { it.name + "-" }.max(), ps.lazy().map { it.name + "-" }.min())
+    print(ps.lazy().map { it.tags }.reduce(0) { n, t -> n + t.count })
+    print(ps.lazy().map { it.name + "." }.any { it == "bo." }, ps.lazy().map { it.name + "." }.find { it.count == 3 })
+    for p in (ps.lazy().map { P(name=it.name + "#", tags=it.tags) }) {
+        if p.name == "bo#" {
+            break
+        }
+        print(p.name, p.tags)
+    }
+    print(firstLong(["ab", "abc", "abcd"]))
+    print([[1, 2], [3]].lazy().map { it.lazy().map { x -> x * 10 }.sum() }.toList())
+    var total = 0
+    ps.lazy().map { it.tags.count }.forEach { total += it }
+    print(total)
+}
+
+fun basics() {
+    let xs = [3, 8, 1, 12, 7, 20]
+    print(xs.lazy().filter { it > 5 }.map { it * 10 }.take(2).toList())
+    print((1..<1_000_000).lazy().map { it * it }.find { it > 50 })
+    print(xs.lazy().sum(), xs.lazy().map { it * 2 }.sum())
+    print(xs.lazy().count { it % 2 == 0 }, xs.lazy().count())
+    print(xs.lazy().first(), xs.lazy().skip(2).first(), xs.lazy().skip(10).first())
+    print(xs.lazy().any { it > 15 }, xs.lazy().all { it > 0 }, xs.lazy().all { it > 5 })
+    print(xs.lazy().takeWhile { it < 10 }.toList(), xs.lazy().skipWhile { it < 10 }.toList())
+    let empty: [Int] = []
+    print(xs.lazy().min(), xs.lazy().max(), empty.lazy().min())
+    print(xs.lazy().reduce(0) { a, x -> a + x })
+    print(xs.lazy().enumerate().filter { it.1 > 5 }.map { it.0 }.toList())
+    print(xs.lazy().zip(["a", "b", "c"]).toList())
+    for (i, x) in (xs.lazy().filter { it % 2 == 0 }.enumerate()) {
+        if x == 12 { continue }
+        print(i, x)
+    }
+    // strings: values of their own after map
+    let words = ["kiwi", "fig", "banana", "apple"]
+    print(words.lazy().map { it.upper() }.filter { it.count > 3 }.toList())
+    print(words.lazy().map { "<" + it + ">" }.first())
+    print(words.lazy().filter { it.count > 3 }.max())
+    for w in (words.lazy().map { it + "!" }.take(2)) {
+        print(w)
+    }
+    let m = ["a": 1, "b": 2]
+    print(m.lazy().map { it.1 * 100 }.sum())
+    var seen: [Int] = []
+    let r = (1..<100).lazy().map { x -> seen.append(x)
+        x * 2 }.take(3).toList()
+    print(r, seen)
+    words.lazy().take(1).forEach { print("each", it) }
+}
+
+fun main() {
+    basics()
+    owned()
+    print((1..).lazy().map { it * it }.filter { it % 3 == 1 }.take(4).toList())
+    print((10..).lazy().find { it % 7 == 0 })
+}

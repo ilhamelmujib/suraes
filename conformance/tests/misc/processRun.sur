@@ -1,0 +1,6 @@
+// `process.run`: the exit code of a command (POSIX commands).
+import std.process
+
+fun main() {
+    print(process.run("true", []), process.run("false", []), process.run("sh", ["-c", "exit 7"]))
+}

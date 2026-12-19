@@ -1,0 +1,15 @@
+@@@ run
+@@@ stdout
+some(-1) some(9) 9 some(0) some(8) some(3)
+Deque([0, 1, 2, 3, 4, 5, 6, 7, 8])
+some(1) Heap([1, 2, 3, 5, 8, 9])
+[1, 2, 3, 5, 8, 9]
+SortedMap([("apple", 10), ("fig", 2), ("pear", 3)]) some(10) nil some(("apple", 10)) some(("pear", 3)) 3
+[("fig", 2)] some(2) ["apple", "pear"] [10, 3]
+[("z", 5), ("a", 3)] 3 0 11 4
+Counter(["b": 2, "a": 3, "c": 1, "z": 5])
+true 76
+76 77
+some("apple") some("fig") some("pear") nil true
+9
+Deque(["x"])

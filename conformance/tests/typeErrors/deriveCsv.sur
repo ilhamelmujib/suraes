@@ -1,0 +1,9 @@
+// expect: `@derive(Csv)` works on structs; `Kind` is not one
+@derive(Csv)
+enum Kind {
+    a
+    b
+}
+
+fun main() {
+}

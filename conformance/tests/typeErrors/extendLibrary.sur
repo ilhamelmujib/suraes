@@ -1,0 +1,5 @@
+// expect: `extension` works on the program's own types
+extension Error {
+    fun twice() -> String = self.message + self.message
+}
+fun main() {}

@@ -1,0 +1,7 @@
+// expect: `hits` is mutated inside `spawn`, but other tasks may use it at the same time (data race)
+fun main() {
+    var hits = 0
+    scope {
+        spawn { hits += 1 }
+    }
+}

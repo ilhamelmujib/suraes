@@ -1,0 +1,13 @@
+// par_sum and par_reduce on several threads give the results of sum and reduce.
+fun main() {
+    let xs = (0..<100001).toList()
+    print(xs.parSum(), xs.sum())
+    let fs = xs.map { Double(it) * 0.5 }
+    print(fs.parSum(), fs.sum())
+    print(xs.parReduce(0) { a, b -> a + b }, xs.parReduce(0) { a, b -> a.max(b) })
+    print([1, 2, 3].parReduce("") { acc, x -> acc + "{x}" })
+    let empty: [Int] = []
+    print(empty.parSum(), [5].parSum(), [1.5, 2.5].parSum())
+    let small: [Int8] = [100, 20]
+    print(small.parSum())
+}

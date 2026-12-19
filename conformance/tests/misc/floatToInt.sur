@@ -1,0 +1,10 @@
+// `Int(x)` of a Double keeps the integer part (toward zero) and panics outside Int.
+fun main() {
+    let xs = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 1.9999, -1.9999, 123456789.987, -123456789.987, 4503599627370495.5, 4503599627370496.0, 9007199254740993.0, -9007199254740992.0, 1e18, -1e18, 9.2e18, -9223372036854775808.0, 2.5e-300]
+    var out: [Int] = []
+    for x in xs {
+        out.append(Int(x))
+    }
+    print(out)
+    print(Int(9.3e18))
+}

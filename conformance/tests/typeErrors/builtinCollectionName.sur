@@ -1,0 +1,8 @@
+// expect: `List` is already defined: it is the built-in list type
+class List {
+    next: List? = nil
+}
+
+fun main() {
+    print(List().next == nil)
+}

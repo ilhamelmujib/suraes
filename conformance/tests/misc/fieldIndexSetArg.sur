@@ -1,0 +1,46 @@
+// `b.items[i] = f(b)` and `b.items[i] += f(b)` where `f` changes `b.items` (audit
+// c09): the right side runs first, then the place is looked up and checked, so the
+// value goes into the list that `b.items` is after the call (and `+=` adds to its
+// element there); an index that list does not have panics, and nothing writes to the
+// old list.
+class Box {
+    items: [String] = []
+}
+
+fun refill(b: Box) -> String {
+    b.items = ["x", "y", "z"]
+    "new"
+}
+
+class Counts {
+    items: [Int] = []
+}
+
+fun grow(c: Counts) -> Int {
+    c.items = [10, 20, 30]
+    5
+}
+
+fun reset(b: Box) -> String {
+    b.items = []
+    var junk: [[String]] = []
+    for i in 0..<20 {
+        junk.append(["J{i}-zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"])
+    }
+    "arg {junk.count}"
+}
+
+fun main() {
+    let b = Box()
+    for i in 0..<4 {
+        b.items.append("item {i} long long long long long long long long")
+    }
+    b.items[1] = refill(b)
+    print(b.items)
+    let c = Counts()
+    c.items = [1, 2, 3, 4]
+    c.items[1] += grow(c)
+    print(c.items)
+    b.items[1] = reset(b)
+    print(b.items)
+}

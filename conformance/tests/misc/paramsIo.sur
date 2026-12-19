@@ -1,0 +1,20 @@
+// Params save/load (safetensors) and .npy round trips, in the working directory.
+import std.ai.*
+import std.ai.io
+
+struct M {
+    w: Float = 1.5
+    t: Float[2] = tensor([0.25, -4.0])
+    tag: String = "x"
+}
+
+fun main() -> Result[(), Error] {
+    M(w=2.5).save("m.safetensors")?
+    let back = M.load("m.safetensors")?
+    print(back.w, back.t, back.tag)
+    io.saveNpy("a.npy", arange(6).reshape(2, 3))?
+    let a = io.load_npy[Int64[2, 3]]("a.npy")?
+    print(a, a.dtype)
+    print(io.load_npy[Float[?]]("nope.npy").isErr())
+    ok(())
+}

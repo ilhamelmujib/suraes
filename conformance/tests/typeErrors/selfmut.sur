@@ -1,0 +1,6 @@
+// expect: cannot mutate this value: `self` can only be mutated inside a `mutating fun`
+struct C {
+    n: Int
+    fun inc() { self.n += 1 }
+}
+fun main() {}

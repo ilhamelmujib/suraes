@@ -1,0 +1,24 @@
+// `o == x` with `o: T?` and `x: T` (either side): `x` is compared as `some(x)`. The
+// compiler used to crash on it (an index out of bounds while lowering `==`).
+struct Res {
+    text: String = ""
+    index: Int = 0
+}
+
+fun opt(b: Bool) -> Res? = if b { some(Res(text="hi")) } else { nil }
+fun name() -> String = "h" + "i".uppercased().lowercased()
+fun get(b: Bool) -> Result[Res, Error] = if b { ok(Res(text="hi", index=7)) } else { err(Error.msg("no")) }
+
+fun main() {
+    let o = opt(true)
+    let n = opt(false)
+    print(o?.text == "hi", o?.text != "hi", n?.text == "hi", n?.text != "hi")
+    print(o?.index == 0, n?.index == 0, 0 == o?.index, "hi" == o?.text)
+    print(o?.text == name(), name() == n?.text)
+    let x: Int? = 3
+    print(x == 3, x != 3, x == nil, 3 == x)
+    let r = get(true)
+    print(r.ok()?.text == "hi" && r.ok()?.index == 7)
+    let s: String? = name()
+    print(s == "hi", s == name())
+}

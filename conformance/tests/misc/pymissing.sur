@@ -1,0 +1,6 @@
+// A missing Python module is reported before `main`.
+import py "nonexistent_module" as m
+
+fun main() {
+    print("must not be printed")
+}

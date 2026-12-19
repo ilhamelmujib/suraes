@@ -1,0 +1,5 @@
+// expect: a lazy sequence is used where it is made
+fun main() {
+    let s = [1, 2].lazy().map { it * 2 }
+    print(s.toList())
+}

@@ -1,0 +1,41 @@
+// A value given for an `any P` parameter is wrapped in an object that owns it, since the
+// callee may keep it: a temporary class (`make(Mem())`) stays alive in the service, a
+// class from a variable is shared (not copied), and a struct is copied.
+protocol Repo {
+    fun add(s: String) -> Int
+}
+
+class Mem: Repo {
+    items: [String] = []
+    fun add(s: String) -> Int {
+        items.append(s)
+        items.count
+    }
+}
+
+struct Counter: Repo {
+    n: Int = 0
+    fun add(s: String) -> Int = n + 1
+}
+
+class Service {
+    repo: any Repo
+}
+
+fun make(r: any Repo) -> Service = Service(repo=r)
+
+fun keepAll(xs: [any Repo], x: any Repo) -> [any Repo] {
+    var ys = xs
+    ys.append(x)
+    ys
+}
+
+fun main() {
+    let fresh = make(Mem())
+    print(fresh.repo.add("x"), fresh.repo.add("y"))
+    let m = Mem()
+    let shared = make(m)
+    print(shared.repo.add("x"), m.items.count)
+    let all = keepAll(keepAll([], m), Counter())
+    print(all.map { it.add("z") }, m.items)
+}

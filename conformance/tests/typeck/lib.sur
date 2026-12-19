@@ -1,0 +1,60 @@
+import std.json
+import std.json.{Value}
+import std.http
+import std.math
+import std.fs
+import std.fs.{readText}
+import std.math.{pi, sqrt}
+import std.json.{nope}
+@derive(Json)
+struct Cfg {
+    name: String
+    n: Int = 3
+}
+struct NoJ {
+    a: Int
+}
+extension Int {
+    fun double() -> Int = self * 2
+}
+extension Double {
+    fun half() -> Self = self / 2.0
+}
+extension List[T] {
+    fun second() -> T? = self.get(1)
+}
+extension Cfg {
+    fun label() -> String = self.name
+}
+fun main() -> Result[(), Error] {
+    let c = json.decode[Cfg]("{{}}")?
+    let d = json.decode[NoJ]("{{}}")?
+    let e = json.encode(NoJ(a=1))
+    let f = json.encode(c, indent=2)
+    let v: Value = json.decode[Value]("1")?
+    let w: json.Value = v
+    let s = v.get("a")?.as_str()
+    let r = http.get("http://x")?
+    let t: Int = r.status
+    let u = r.text()?
+    let req: http.Request = http.Request(method="GET", path="/", query=[:], headers=[:], body=[])
+    let x = math.sqrt(2.0) + math.PI
+    let y = sqrt(4.0) * pi
+    let z = math.nope(1)
+    let q = fs.read_text("x")?
+    let q2 = read_text(1)
+    let n = 5.double()
+    let i8v: Int8 = 3
+    let n2: Int8 = i8v.double()
+    let h = 2.0.half()
+    let sec = [1, 2].second()
+    let sec2: String = [1, 2].second() ?? 0
+    let l = c.label()
+    let k = http.serve("x") { rq -> http.reply("ok") }
+    let k2 = http.serve("x") { rq -> 5 }
+    when v {
+        .null -> {}
+        .num(n) -> {}
+    }
+    ok(())
+}

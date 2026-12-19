@@ -1,0 +1,79 @@
+@@@ run
+@@@ stdout
+basic true [["a", "b"], ["1", "x, y"]]
+crlf true [["a", "he said \"hi\"", "c"], ["d", "multi\nline", ""]]
+cr true [["a", "b"], ["c", "d"]]
+mixed breaks true [["a"], ["b"], ["c"], ["d"]]
+empty lines true [["a"], [""], [""], ["b"], [""]]
+empty fields true [["a", "b", ""], ["", ""], ["", "", ""]]
+quote inside true [["a\"b", "c"]]
+quoted empty true [["", ""], ["\""]]
+utf8 true [["héllo", "日本語", "😀"], ["ü,ö", "x"]]
+bom true [["a", "b"], ["1", "2"]]
+comment true [["a", "b"], ["c", "d"]]
+comment only true []
+trim true [["a", "b", " q ", ""], ["x", "y"], ["", ""]]
+no trim true line 1: text after a closing quote
+unclosed true line 2: a quoted field is not closed
+unclosed after lines true line 5: a quoted field is not closed
+after quote true line 2: text after a closing quote
+after quote trim true line 1: text after a closing quote
+one true [["x"]]
+none true []
+only break true [[""]]
+1:["a", "b"] 2:["x\ny", "2"] 4:[""] 5:["p\r\nq"] 7:["last"]
+err(Error("line 4: a quoted field is not closed"))
+err(Error("line 3: text after a closing quote"))
+err(Error("line 5: text after a closing quote"))
+ok([["a", "b"], ["1", "x;y"]])
+ok([["a", "b"], ["1", "x\ty"]])
+ok([["a", "b"]])
+ok([["a", "b"], ["1", "x§y"]])
+ok([["// y"], ["a", "b"]])
+ok([["a", "b"]])
+ok([["a", "b"]])
+ok([["a", "b"], [""]])
+ok([["a", "", "b", ""]])
+ok([["\u{feff}a"]])
+big file true true 40000 1 3 79999
+piece boundaries 119 differ: 0
+huge record ["id", "text"] 720000 30003 ["2", "end"] true
+some(["a", "b"]) 2 some(["1", "2;3"]) 3 nil
+err(Error("csvReader.tmp.csv: the file is not valid UTF-8")) ok(nil)
+junk: csvReader.tmp.csv: the file is not valid UTF-8
+empty file nil
+no such file: error
+1 4 id nil nil false nil ["id", "price", "name", "n"]
+2 4 7 some(7) some(12.5) false nil ["7", "12.50", "Ann \"A\"", ""]
+3 4 -3 some(-3) some(1000.0) false some(5) ["-3", "1e3", "x", " 5"]
+4 4 9223372036854775807 some(9223372036854775807) some(0.1) true some(0) ["9223372036854775807", "0.1", "", "-0"]
+5 4 123456789012345678901 nil some(1.7976931348623157e308) true nil ["123456789012345678901", "1.7976931348623157e308", "", "-"]
+6 4 +4 some(4) some(0.5) true nil ["+4", ".5", "", "5."]
+6 0
+x"y true true ["a", "x\"y", ""]
+numbers 24389 differ: 0
+" a" "a " "	a" "a	" a b "a,b"  é
+"a;b" a;b "a§b" " é"
+a,b c," d","e,","f""g","h
+i"
+
+x
+
+"a;b";c
+
+"a§b"§c§" d"
+
+ana,12,-7,0,-9223372036854775808,9223372036854775807,1.5,"a,b"
+x,y
+
+true
+5§"a§b"
+
+file round trip 20000 20000 true
+streaming round trip 20000 20000
+"x;y";1
+
+only
+
+["a", "b"] [["1", "2"], ["3", "x\ny"], ["4", "5"]] [2, 4, 6]
+err(Error("line 2: expected 2 fields, found 1")) err(Error("line 3: expected 2 fields, found 3"))

@@ -1,0 +1,13 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+311
+31
+[3, 1, 1, 5, 9]
+0.030390321 1.019524108 2.0
+1.014520370 0.476027820 1.0
+2.969397975 -1.030152072 0.5
+1.252500
+@@@ stderr
+panic: index 8 out of bounds (length 8)
+ --> tests/misc/knownBounds.sur:86:13

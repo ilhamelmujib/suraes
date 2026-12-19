@@ -1,0 +1,6 @@
+// expect: `i` is declared but never used
+fun main() {
+    for (i, x) in ["a", "b"].enumerate() {
+        print(x)
+    }
+}

@@ -1,0 +1,21 @@
+// Format specs in interpolation: `[[fill]align][0][width][.precision][type]` (spec 01 §1.6).
+fun main() {
+    let n = 42
+    let x = 1234.5678
+    print("[{n:>8}]")
+    print("[{n:<8}]")
+    print("[{n:^8}]")
+    print("[{n:*>8}]")
+    print("[{-7:05}]")
+    print("[{n:08b}]")
+    print("[{x:e}]")
+    print("[{x:.2e}]")
+    print("[{0.00012:e}]")
+    print("[{0.25:%}]")
+    print("[{0.256:.1%}]")
+    print("[{x:>12.2}]")
+    print("[{"hi":·^6}]")
+    print("[{true:>6}]")
+    print("[{x:10}]")
+    print("[{"ab":5}]")
+}

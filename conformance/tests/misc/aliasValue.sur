@@ -1,0 +1,24 @@
+// In one file too, an alias of a struct or enum makes values and names cases.
+
+struct Point {
+    x: Int = 0
+    y: Int = 0
+}
+
+enum Shape {
+    dot
+    box(Int)
+}
+
+typealias P = Point
+typealias S = Shape
+
+fun area(s: S) -> Int = when s {
+    S.dot -> 0
+    S.box(n) -> n * n
+}
+
+fun main() {
+    let p = P(x=3)
+    print(p.x, p.y, area(S.box(4)), area(Shape.dot))
+}

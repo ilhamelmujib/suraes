@@ -1,0 +1,34 @@
+import std.log
+
+fun main() {
+    log.useStdout(true)
+    log.setTime(false)
+    print("level {log.level() == log.Level.info}")
+
+    log.info().str("user", "ana").int("items", 3).msg("order placed")
+    log.warn().float("seconds", 1.5).bool("retry", true).send()
+    log.error().str("quote", "say \"hi\"\n\ttab").float("nan", 0.0 / 0.0).msg("")
+    log.debug().str("hidden", "x").msg("not written")
+    log.at(log.Level.error).int("min", -9223372036854775807 - 1).msg("at")
+    print("debug on {log.enabled(log.Level.debug)} warn on {log.enabled(log.Level.warn)}")
+
+    let db = log.logger().str("component", "db").int("shard", 2)
+    db.info().str("sql", "select 1").msg("query")
+    db.trace().msg("not written")
+
+    log.setLevel(log.Level.trace)
+    db.trace().msg("now written")
+    log.debug().str("unicode", "héllo ✓").msg("ü")
+    print("between")
+
+    log.setText(true)
+    log.info().str("user", "ana").str("note", "two words").str("empty", "").msg("order placed")
+    log.warn().str("bad key=", "a=b").float("inf", 1.0 / 0.0).bool("ok", false).send()
+    let text = log.logger().str("component", "http")
+    text.error().int("status", 500).msg("failed")
+    db.info().msg("context made with JSON on")
+
+    log.setLevel(log.Level.off)
+    log.error().msg("nothing")
+    print("level off {log.level() == log.Level.off}")
+}

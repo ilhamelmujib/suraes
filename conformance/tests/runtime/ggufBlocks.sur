@@ -1,0 +1,224 @@
+// Weights kept in their GGUF block formats (Phase 6d): `nn.linear` reads Q4_0, Q5_0,
+// Q8_0, Q4_K, Q6_K, and F16 blocks directly (with each input row quantized, as
+// llama.cpp does), taking rows unpacks only those rows, and the results do not depend
+// on the number of threads. The test writes its own file.
+import std.ai.*
+import std.ai.io
+import std.ai.nn
+import std.fs
+
+@extern
+unsafe fun sr_t_live() -> Int
+
+@extern
+unsafe fun sr_t_threads(n: Int) -> Int
+
+fun live() -> Int = unsafe { sr_t_live() }
+
+fun setThreads(n: Int) -> Int = unsafe { sr_t_threads(n) }
+
+/// Bytes of a GGUF file, little-endian.
+struct Writer {
+    b: [UInt8] = []
+    // the state of the random bytes
+    r: Int = 12345
+
+    mutating fun num(x: Int, k: Int) {
+        for i in 0..<k {
+            b.append(UInt8((x >> (8 * i)) & 255))
+        }
+    }
+
+    mutating fun string(s: String) {
+        let bs = s.bytes()
+        num(bs.count, 8)
+        for c in bs {
+            b.append(c)
+        }
+    }
+
+    mutating fun tensor(name: String, sizes: [Int], t: Int, off: Int) {
+        string(name)
+        num(sizes.count, 4)
+        for s in sizes {
+            num(s, 8)
+        }
+        num(t, 4)
+        num(off, 8)
+    }
+
+    mutating fun pad(to: Int) {
+        while b.count % to != 0 {
+            b.append(0)
+        }
+    }
+
+    /// `k` pseudo-random bytes.
+    mutating fun noise(k: Int) {
+        for _ in 0..<k {
+            r = (r * 1103515245 + 12345) % 2147483648
+            b.append(UInt8((r >> 16) & 255))
+        }
+    }
+
+    /// A float16 scale between about 0.01 and 0.02.
+    mutating fun scale() {
+        r = (r * 1103515245 + 12345) % 2147483648
+        num(0x2000 + ((r >> 16) & 0x3ff), 2)
+    }
+}
+
+/// One tensor: name, columns, rows, GGML type, bytes per block, elements per block.
+struct Spec {
+    name: String
+    cols: Int
+    rows: Int
+    kind: Int
+    bytes: Int
+    per: Int
+}
+
+fun specs() -> [Spec] = [
+    Spec(name="q4_0", cols=64, rows=6, kind=2, bytes=18, per=32),
+    Spec(name="q5_0", cols=64, rows=7, kind=6, bytes=22, per=32),
+    Spec(name="q8_0", cols=64, rows=7, kind=8, bytes=34, per=32),
+    Spec(name="q4_k", cols=256, rows=5, kind=12, bytes=144, per=256),
+    Spec(name="q6_k", cols=256, rows=5, kind=14, bytes=210, per=256),
+    Spec(name="f16", cols=64, rows=6, kind=1, bytes=2, per=1),
+    // big enough for several threads, with an odd number of rows
+    Spec(name="big5", cols=256, rows=1101, kind=6, bytes=22, per=32),
+    Spec(name="big8", cols=256, rows=1101, kind=8, bytes=34, per=32),
+    // gate and up weights of a feed-forward block (a multiple of 4 rows)
+    Spec(name="gate8", cols=256, rows=1104, kind=8, bytes=34, per=32),
+    Spec(name="up8", cols=256, rows=1104, kind=8, bytes=34, per=32),
+]
+
+fun write(path: String) -> Result[(), Error] {
+    var w = Writer()
+    w.num(0x46554747, 4)
+    w.num(3, 4)
+    let ss = specs()
+    w.num(ss.count + 1, 8)
+    w.num(1, 8)
+    w.string("general.architecture")
+    w.num(8, 4)
+    w.string("test")
+    var off = 0
+    for s in ss {
+        w.tensor(s.name, [s.cols, s.rows], s.kind, off)
+        off += (s.cols * s.rows / s.per * s.bytes + 31) / 32 * 32
+    }
+    // a Q5_0 block with known values: scale 1, the high bits of the first 16 set,
+    // byte j holding j (low) and 15 - j (high): 0..<16, then -1 down to -16
+    w.tensor("known", [32], 6, off)
+    w.pad(32)
+    for s in ss {
+        for _ in 0..<(s.cols * s.rows / s.per) {
+            if s.kind == 1 {
+                w.num(0x3000 + (w.b.count * 7) % 0x0c00, 2)
+            } else if s.kind == 12 {
+                w.scale()
+                w.scale()
+                w.noise(140)
+            } else if s.kind == 14 {
+                w.noise(208)
+                w.scale()
+            } else {
+                w.scale()
+                w.noise(s.bytes - 2)
+            }
+        }
+        w.pad(32)
+    }
+    w.num(0x3C00, 2)
+    w.num(0xFFFF, 4)
+    for j in 0..<16 {
+        w.num(j | ((15 - j) << 4), 1)
+    }
+    fs.writeBytes(path, w.b)
+}
+
+/// The largest difference between two tensors, relative to the largest value of `b`.
+fun rel(a: Float[?, ?], b: Float[?, ?]) -> Double = Double((a - b).abs().max()) / Double(b.abs().max())
+
+fun run() -> Result[(), Error] {
+    let g = io.gguf("blocks.gguf")?
+    let known = g.tensor[Float[?]]("known")?
+    print("known", known[0], known[15], known[16], known[31])
+    seed(5)
+    for s in specs() {
+        let w = g.tensor[Float[?, ?]](s.name)?
+        let x = randn(3, s.cols)
+        // `w * 1.0` unpacks the blocks to float32
+        let full = w * 1.0
+        let y = nn.linear(x, w)
+        // the input rows are quantized to 8 bits (except for F16)
+        let limit = if s.kind == 1 { 1e-5 } else { 0.02 }
+        print(s.name, y.shape, rel(y, x @ full.T) < limit)
+    }
+    // the same results on one thread and on several
+    for name in ["big5", "big8"] {
+        let w = g.tensor[Float[?, ?]](name)?
+        let x = randn(1, 256)
+        let old = setThreads(1)
+        let one = nn.linear(x, w)
+        setThreads(4)
+        let four = nn.linear(x, w)
+        setThreads(old)
+        print(name, "threads", Double((one - four).abs().max()) == 0.0)
+    }
+    // a batch of rows (on chips with a matrix unit: 32 outputs at a time, and the
+    // last 13 as above) gives the same results on one thread and on several
+    for name in ["big5", "big8"] {
+        let w = g.tensor[Float[?, ?]](name)?
+        let full = w * 1.0
+        let x = randn(40, 256)
+        let old = setThreads(1)
+        let one = nn.linear(x, w)
+        setThreads(4)
+        let four = nn.linear(x, w)
+        setThreads(old)
+        print(name, "batch", four.shape, rel(four, x @ full.T) < 0.02, Double((one - four).abs().max()) == 0.0)
+        print(name, "float32 batch", rel(nn.linear(x, full), x @ full.T) < 1e-5)
+    }
+    // several weights at once (here of two block formats): the same values as one by one
+    let w5 = g.tensor[Float[?, ?]]("big5")?
+    let w8 = g.tensor[Float[?, ?]]("big8")?
+    for n in [1, 40] {
+        let x = randn(n, 256)
+        let outs = nn.linears(x, [w5, w8])
+        let same = Double((outs[0] - nn.linear(x, w5)).abs().max()) == 0.0 && Double((outs[1] - nn.linear(x, w8)).abs().max()) == 0.0
+        print("linears", outs[0].shape, outs[1].shape, same)
+    }
+    // a feed-forward block: `swiglu` of two linears of one `x` is made in one pass,
+    // with the same values as one step at a time
+    let wg = g.tensor[Float[?, ?]]("gate8")?
+    let wu = g.tensor[Float[?, ?]]("up8")?
+    let wd = randn(64, 1104)
+    for n in [1, 3, 40] {
+        let x = randn(n, 256)
+        let fused = nn.linear(nn.swiglu(nn.linear(x, wg), nn.linear(x, wu)), wd)
+        let gx = nn.linear(x, wg)
+        let ux = nn.linear(x, wu)
+        let h = nn.swiglu(gx, ux)
+        let apart = nn.linear(h, wd)
+        let gu = nn.swiglu(nn.linear(x, wg), nn.linear(x, wu))
+        print("feedForward", fused.shape, Double((fused - apart).abs().max()) == 0.0, Double((gu - h).abs().max()) == 0.0)
+    }
+    // rows of a packed table (an embedding), and the same rows after unpacking
+    let e = g.tensor[Float[?, ?]]("q5_0")?
+    let rows = e[tensor([4, 0, 4])]
+    let all = e * 1.0
+    print("rows", rows.shape, Double((rows - all[tensor([4, 0, 4])]).abs().max()) == 0.0)
+    ok(())
+}
+
+fun main() -> Result[(), Error] {
+    write("blocks.gguf")?
+    let n0 = live()
+    run()?
+    // the file and every tensor taken from it were freed
+    print("live", live() - n0)
+    fs.remove("blocks.gguf")?
+    ok(())
+}

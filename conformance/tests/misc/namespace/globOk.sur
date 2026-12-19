@@ -1,0 +1,12 @@
+// two `import *` whose names collide are still allowed as long as that name is
+// not used; local declarations and explicit imports win over `*`
+import geo.*
+import shape.*
+import shape.{make}
+
+fun describe() -> String = "main's own"
+
+fun main() {
+    print(make("ok"))
+    print(describe())
+}

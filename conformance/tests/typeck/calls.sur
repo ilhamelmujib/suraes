@@ -1,0 +1,42 @@
+fun f(a: Int, b: String = "x") -> Int = a
+fun g(inout xs: [Int]) {
+    xs.push(1)
+}
+fun h[T: Comparable](a: T, b: T) -> Bool = a < b
+struct P {
+    x: Int
+    y: Int = 0
+}
+fun main() {
+    f(1, "a", 3)
+    f(1, c=2)
+    f(1, a=2)
+    f()
+    f("s")
+    var v = [1]
+    g(v)
+    f(&v)
+    let k = 5
+    k(1)
+    let fv = { x: Int -> x + 1 }
+    fv(1, 2)
+    fv(x=1)
+    let p = P(1)
+    let q = P(x=1, y=2, z=3)
+    let r = P()
+    h(P(x=1), P(x=2))
+    h(1, 2)
+    h(1, "a")
+    let s: String = f(1)
+    let t = Int("5")
+    let u = Bool(1)
+    let w = Char(1.5)
+    let x = String(1, 2)
+    let y = List([1, 2])
+    let z: List[String] = List([1])
+    let m = Map(1)
+    let mm = Mutex()
+    let c = Channel[Int](capacity="x")
+    let e = Option(1)
+    print(undefined_ok = 1)
+}

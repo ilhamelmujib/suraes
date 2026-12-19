@@ -1,0 +1,106 @@
+// std.regex: the API, positions in characters, case folding, errors, and long texts
+// (the kernels: Teddy, memchr, the DFA loops). The search is checked against Go's
+// regexp by a differential fuzzer outside the tests; these are fixed cases.
+import std.regex
+
+fun spans(re: regex.Regex, s: String) -> String {
+    var parts: [String] = []
+    for m in re.findAll(s) {
+        parts.append("{m.start()}-{m.end()}:{m.text()}")
+    }
+    parts.join(" ")
+}
+
+fun show(pat: String, s: String) {
+    if let ok(re) = regex.compile(pat) {
+        print("{pat} | {spans(re, s)} | count {re.count(s)} | isMatch {re.isMatch(s)}")
+    } else if let err(e) = regex.compile(pat) {
+        print("{pat} | error: {e}")
+    }
+}
+
+fun main() -> Result[(), Error] {
+    // literals, classes, repetition, alternation (leftmost-first)
+    show("a+", "baaac aa")
+    show("[0-9]{{4}}-[0-9]{{2}}", "on 2024-12 and 1999-01.")
+    show("Sherlock|Watson|Holmes", "Holmes and Watson met Sherlock")
+    show("a|ab", "ab")
+    show("ab|a", "ab")
+    show("x*", "axxb")
+    show("(?i)sherlock", "SHERLOCK sherlock ShErLoCk")
+    show("\\bcat\\b", "cat concat cat.")
+    show("^\\w+", "hello world")
+    show("(?m)^\\w+", "one\ntwo\nthree")
+    show("\\d+$", "a1 b22")
+    // non-ASCII: positions count characters
+    show("é+", "aéébé")
+    show("[^\\x00-\\x7F]+", "naïve café 中文")
+    show("\\pL+", "héllo wörld")
+    show("(?i)ſ|k", "s S ſ K k K")
+    show(".", "a中")
+    // empty matches never split a character
+    show("", "é")
+    // errors
+    show("a**", "")
+    show("(a", "")
+    show("[z-a]", "")
+    show("\\p{{Nope}}", "")
+
+    // captures, named groups
+    let re = regex.compile("(?P<y>[0-9]{{4}})-(?P<m>[0-9]{{2}})(-([0-9]{{2}}))?")?
+    print("groups {re.groupCount()} names {re.groupNames()}")
+    for c in re.capturesAll("2024-12-19, 1999-01 and é2000-02-30") {
+        var g: [String] = []
+        for i in 0..<5 {
+            if let some(m) = c.group(i) {
+                g.append("{m.start()}-{m.end()}:{m.text()}")
+            } else {
+                g.append("-")
+            }
+        }
+        let y = c.named("y")?.text() ?? "?"
+        print("{g.join(" ")} | y {y} | count {c.whole().count()}")
+    }
+    print(re.captures("none") == nil)
+
+    // replace and split
+    let email = regex.compile("(?P<user>[a-z.]+)@(?P<host>[a-z]+)\\.com")?
+    print(email.replaceAll("x@a.com, y.z@b.com", "<$user at ${{host}}>"))
+    print(email.replace("x@a.com, y@b.com", "$2/$1 $$"))
+    print(email.replaceAllWith("x@a.com y@b.com", { c -> (c.named("host")?.text() ?? "").uppercased() }))
+    let sep = regex.compile("\\s*[,;]\\s*")?
+    print(sep.split("a , b;c ,d"))
+    print(sep.split("a , b;c ,d", limit=2))
+    print(regex.escape("a.b*c(d)"))
+    print((regex.compile(regex.escape("1+1=2?"))?).isMatch("is 1+1=2?"))
+
+    // find from a position
+    let w = regex.compile("[a-z]+")?
+    if let some(m) = w.find("ab cd ef", from=3) {
+        print("find from 3: {m.start()} {m.text()}")
+    }
+
+    // long texts: the kernels' 64-byte paths and the whole-search loop
+    var long = ""
+    for i in 0..<2000 {
+        long += if i % 97 == 0 { "Holmes née Sherlock 2024-0{i % 9 + 1}-1{i % 10} " } else { "the quick brown fox jumps " }
+    }
+    let names = regex.compile("Sherlock|Watson|Holmes|Adler")?
+    let icase = regex.compile("(?i)sherlock")?
+    let words = regex.compile("[0-9A-Za-z_]+")?
+    let suffix = regex.compile("[a-z]+ing|[a-z]+ps")?
+    let date = regex.compile("([0-9]{{4}})-([0-9]{{2}})-([0-9]{{2}})")?
+    let high = regex.compile("[^\\x00-\\x7F]+")?
+    print("long {long.count}: names {names.count(long)} icase {icase.count(long)} words {words.count(long)} {words.findAll(long).count} suffix {suffix.count(long)} high {high.count(long)}")
+    let all = words.findAll(long)
+    let last = all[all.count - 1]
+    print("last word {last.start()} {last.end()} {last.text()} {long[last.start():last.end()] == last.text()}")
+    var days = 0
+    for c in date.capturesAll(long) {
+        if let ok(d) = (c.group(3)?.text() ?? "").parseInt() {
+            days += d
+        }
+    }
+    print("dates {date.count(long)} day sum {days}")
+    ok(())
+}

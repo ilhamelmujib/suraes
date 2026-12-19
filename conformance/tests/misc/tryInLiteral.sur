@@ -1,0 +1,27 @@
+// A `?` inside a list or map literal frees what was built so far
+fun inner() -> Result[String, Error] = err(Error.msg("bad"))
+fun good() -> Result[String, Error] = ok("g{1}")
+
+fun listLiteral() -> Result[[String], Error] {
+    let items = [inner()?]
+    ok(items)
+}
+
+fun two() -> Result[[String], Error] {
+    let items = [good()?, inner()?]
+    ok(items)
+}
+
+fun okList() -> Result[[String], Error] {
+    let items = [good()?, good()?]
+    ok(items)
+}
+
+fun aMap() -> Result[[String: String], Error] {
+    let m = ["a": good()?, "b": inner()?]
+    ok(m)
+}
+
+fun main() {
+    print(listLiteral().ok() == nil, two().ok() == nil, okList(), aMap().ok() == nil)
+}

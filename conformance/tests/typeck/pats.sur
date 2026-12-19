@@ -1,0 +1,85 @@
+enum Shape {
+    circle(Double)
+    rect(w: Double, h: Double)
+    empty
+}
+enum Other {
+    empty
+    full(Int)
+}
+struct Pt {
+    x: Int
+    y: Int
+}
+fun area(s: Shape) -> Double {
+    when s {
+        .circle(r) -> r * r
+        .rect(w, h) -> w * h
+    }
+}
+fun main() {
+    let s = Shape.circle(1.0)
+    when s {
+        .circle(r, q) -> {}
+        .rect(w: a, z: b) -> {}
+        .empty -> {}
+        .Bogus -> {}
+    }
+    when s {
+        Shape.rect(..) -> {}
+        Other.full(x) -> {}
+        else -> {}
+    }
+    let (a, b) = 5
+    let [x, y] = "s"
+    let (c, d, e) = (1, 2)
+    let t = (true, false)
+    when t {
+        (true, true) -> {}
+        (false, _) -> {}
+    }
+    let o: Int? = some(3)
+    when o {
+        some(1) -> {}
+        nil -> {}
+    }
+    when o {
+        some(n) if n > 1 -> {}
+        nil -> {}
+    }
+    let p = Pt(x=1, y=2)
+    when p {
+        Pt(x, y) -> {}
+    }
+    when p {
+        Pt(1, _) -> {}
+    }
+    when 5 {
+        1 -> {}
+        "a" -> {}
+        else -> {}
+    }
+    let q = .empty
+    let r: Other = .empty
+    when r {
+        .full(n) -> {}
+    }
+    let xs = [1, 2, 3]
+    when xs {
+        [] -> {}
+        [h, ..rest] -> {}
+    }
+    let res: Result[Int, String] = ok(1)
+    when res {
+        ok(v) -> {}
+    }
+    if let some(v) = o {
+        let w: String = v
+    }
+    if let .circle(r) = s {
+        let z: String = r
+    }
+    when true {
+        true -> {}
+    }
+}

@@ -1,0 +1,80 @@
+// `receive(timeout=…)` waits at most that long, in the main thread (a timed wait on its
+// condition variable) and in green tasks (a timer in the worker's heap), and a value or a
+// close ends the wait early. `isClosed` tells a time-out from a closed channel.
+
+import std.time
+
+fun took(t0: Double, lo: Double, hi: Double) -> Bool {
+    let d = time.now() - t0
+    d >= lo && d < hi
+}
+
+fun main() {
+    // nothing comes: none after about the time
+    let ch = Channel[String]()
+    var t0 = time.now()
+    print("empty", ch.receive(timeout=0.05), took(t0, 0.04, 2.0), ch.isClosed())
+    // a value is there already
+    ch.send("ready")
+    print("ready", ch.receive(timeout=5.0))
+    // a value comes while it waits: it does not wait for the whole time
+    t0 = time.now()
+    scope {
+        spawn {
+            time.sleep(0.02)
+            ch.send("late")
+        }
+        print("late", ch.receive(timeout=5.0), took(t0, 0.0, 2.0))
+    }
+    // a close while it waits
+    let done = Channel[Int]()
+    t0 = time.now()
+    scope {
+        spawn {
+            time.sleep(0.02)
+            done.close()
+        }
+        print("closed", done.receive(timeout=5.0), done.isClosed(), took(t0, 0.0, 2.0))
+    }
+    // zero: only what is there now
+    print("zero", Channel[Int]().receive(timeout=0.0))
+    // many green tasks, each with its own channel: the even ones get a value
+    let n = 200
+    let results = Channel[Int]()
+    var chans: [Channel[String]] = []
+    for _ in 0..<n {
+        chans.append(Channel[String]())
+    }
+    t0 = time.now()
+    scope {
+        for i in 0..<n {
+            let c = chans[i]
+            spawn {
+                let got = c.receive(timeout=0.2)
+                results.send(if got == some("v{i}") { 1 } else if got == nil { 0 } else { 100 })
+            }
+        }
+        for i in 0..<n {
+            if i % 2 == 0 {
+                chans[i].send("v{i}")
+            }
+        }
+    }
+    results.close()
+    var sum = 0
+    var count = 0
+    for r in results {
+        sum += r
+        count += 1
+    }
+    print("tasks", count, sum, took(t0, 0.15, 5.0))
+    // the default still waits for ever
+    let last = Channel[Int]()
+    scope {
+        spawn {
+            time.sleep(0.02)
+            last.send(7)
+        }
+        print("forever", last.receive())
+    }
+}

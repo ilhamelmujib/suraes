@@ -1,0 +1,5 @@
+// expect: a function declared inside a block cannot be generic; declare `id` at the top level
+fun main() {
+    fun id[T](x: T) -> T = x
+    print(id(3))
+}

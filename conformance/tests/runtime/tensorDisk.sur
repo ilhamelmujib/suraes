@@ -1,0 +1,45 @@
+// Tensors on the disk tier (`x.to(disk)`): the data is in a mapped file that is removed
+// from its folder at once, operations read it like CPU memory and give CPU tensors, and
+// the mapping goes with the last tensor that uses it.
+import std.ai.*
+import std.fs
+
+@extern
+unsafe fun sr_t_live() -> Int
+
+@extern
+unsafe fun sr_t_mapped(t: Float[?, ?]) -> Bool
+
+fun live() -> Int = unsafe { sr_t_live() }
+
+/// A view of a disk tensor that outlives it.
+fun rows() -> Float[?, ?] {
+    let x = arange(0.0, 12.0, 1.0).reshape(3, 4).to(disk)
+    x.reshape(2, 6)
+}
+
+fun main() -> Result[(), Error] {
+    useDisk(".")
+    let n0 = live()
+    let x = tensor([[1.0, 2.0], [3.0, 4.0]])
+    let d = x.to(disk)
+    print(d.device, d, unsafe { sr_t_mapped(d) })
+    print(d.to(disk).device, (d * 2.0).device, d.sum(), (d @ d).device)
+    let c = d.to(cpu)
+    print(c.device, c == x, unsafe { sr_t_mapped(c) })
+    let v = rows()
+    print(v.device, v)
+    let i = tensor([1, 2, 3]).to(disk)
+    print(i.device, i.sum())
+    let e = zeros(0, 3).to(disk)
+    print(e.device, e.shape)
+    print("files left", (fs.listDir(".")?).filter { n -> n.startsWith(".suraes-") }.count)
+    for k in 0..<200 {
+        let y = randn(64, 64).to(disk)
+        if k == 199 {
+            print("loop", y.device)
+        }
+    }
+    print("live", live() - n0)
+    ok(())
+}

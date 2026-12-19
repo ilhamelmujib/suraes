@@ -1,0 +1,207 @@
+// Tokenizers read from GGUF files (Phase 6b): byte-pair encoding with the GPT-2, Llama 3,
+// Qwen 2, and Qwen 3.5 pre-tokenizers (Qwen 3.5 keeps combining marks in words), SentencePiece with byte tokens, control tokens in the text,
+// decoding, and ChatML. The test writes small vocabularies of its own. On the real
+// vocabularies of GPT-2, Qwen 2, Llama 3, and Llama 2 the ids were compared with Hugging Face
+// `tokenizers` and SentencePiece on 1,000 lines of mixed text: all equal.
+import std.ai.io
+import std.ai.text.{Message, Tokenizer, chatml, encodeChat}
+import std.fs
+
+/// Bytes of a GGUF file, little-endian.
+struct Writer {
+    b: [UInt8] = []
+    keys: Int = 0
+
+    mutating fun num(x: Int, k: Int) {
+        for i in 0..<k {
+            b.append(UInt8((x >> (8 * i)) & 255))
+        }
+    }
+
+    mutating fun string(s: String) {
+        let bs = s.bytes()
+        num(bs.count, 8)
+        for c in bs {
+            b.append(c)
+        }
+    }
+
+    mutating fun strings(key: String, xs: [String]) {
+        keys += 1
+        string(key)
+        num(9, 4)
+        num(8, 4)
+        num(xs.count, 8)
+        for s in xs {
+            string(s)
+        }
+    }
+
+    mutating fun ints(key: String, t: Int, size: Int, xs: [Int]) {
+        keys += 1
+        string(key)
+        num(9, 4)
+        num(t, 4)
+        num(xs.count, 8)
+        for x in xs {
+            num(x, size)
+        }
+    }
+
+    mutating fun text(key: String, s: String) {
+        keys += 1
+        string(key)
+        num(8, 4)
+        string(s)
+    }
+}
+
+/// Writes a GGUF file with the metadata in `w` and no tensors.
+fun gguf(path: String, w: Writer) -> Result[(), Error] {
+    var f = Writer()
+    f.num(0x46554747, 4)
+    f.num(3, 4)
+    f.num(0, 8)
+    f.num(w.keys, 8)
+    fs.writeBytes(path, f.b + w.b)
+}
+
+/// GPT-2's characters for the bytes (printable Latin-1 stands for itself).
+fun byteChars() -> [String] {
+    var out: [String] = []
+    var n = 0
+    for b in 0..<256 {
+        if (b >= 33 && b <= 126) || (b >= 161 && b <= 172) || (b >= 174 && b <= 255) {
+            out.append(Char(b).toString())
+        } else {
+            out.append(Char(256 + n).toString())
+            n += 1
+        }
+    }
+    out
+}
+
+fun bpeFile(path: String, pre: String) -> Result[(), Error] {
+    let merges = ["Ġ t", "h e", "Ġt he", "i n", "Ġ a", "e r", "Ġ w", "o r", "Ġw or", "Ġwor ld", "1 2", "12 3", "' s", "T H", "TH E", "Ċ Ċ", "i Ì", "iÌ Ī"]
+    var tokens = byteChars()
+    for m in merges {
+        tokens.append(m.replace(" ", ""))
+    }
+    tokens.append("<|im_end|>")
+    var types: [Int] = List.filled(tokens.count, 1)
+    types[types.count - 1] = 3
+    var w = Writer()
+    w.text("tokenizer.ggml.model", "gpt2")
+    w.text("tokenizer.ggml.pre", pre)
+    w.strings("tokenizer.ggml.tokens", tokens)
+    w.ints("tokenizer.ggml.token_type", 5, 4, types)
+    w.strings("tokenizer.ggml.merges", merges)
+    gguf(path, w)
+}
+
+fun spmFile(path: String) -> Result[(), Error] {
+    var tokens = ["<unk>", "<s>", "</s>"]
+    var types = [2, 3, 3]
+    var scores = [0.0, 0.0, 0.0]
+    let hex = "0123456789ABCDEF".chars()
+    for b in 0..<256 {
+        tokens.append("<0x{hex[b / 16]}{hex[b % 16]}>")
+        types.append(6)
+        scores.append(0.0)
+    }
+    for (s, sc) in [("▁", -10.0), ("a", -5.0), ("b", -5.0), ("c", -5.0), ("▁a", -3.0), ("ab", -2.0), ("▁ab", -1.0), ("bc", -4.0), ("▁abc", -0.5)] {
+        tokens.append(s)
+        types.append(1)
+        scores.append(sc)
+    }
+    var w = Writer()
+    w.text("tokenizer.ggml.model", "llama")
+    w.strings("tokenizer.ggml.tokens", tokens)
+    w.ints("tokenizer.ggml.token_type", 5, 4, types)
+    // f32 scores
+    w.ints("tokenizer.ggml.scores", 6, 4, scores.map { f32Bits(it) })
+    // a u32
+    w.keys += 1
+    w.string("tokenizer.ggml.bos_token_id")
+    w.num(4, 4)
+    w.num(1, 4)
+    gguf(path, w)
+}
+
+/// The bits of an f32 for the small numbers above (an exponent and 23 bits of mantissa).
+fun f32Bits(x: Double) -> Int {
+    if x == 0.0 {
+        return 0
+    }
+    var m = if x < 0.0 { 0.0 - x } else { x }
+    var e = 127
+    while m >= 2.0 {
+        m = m / 2.0
+        e += 1
+    }
+    while m < 1.0 {
+        m = m * 2.0
+        e -= 1
+    }
+    let sign = if x < 0.0 { 1 << 31 } else { 0 }
+    sign | (e << 23) | Int((m - 1.0) * 8388608.0)
+}
+
+/// The tokens of `s`, joined with `|`.
+fun show(t: Tokenizer, s: String) -> String = t.encode(s).map { t.tokens[it] }.join("|")
+
+fun main() -> Result[(), Error] {
+    let texts = ["the world's 12345 THE'S", "in\n\n  the  air\n", "<|im_end|>héllo 😀", "x'LL  'Re!!  ", "٣٤٥ ½ 7", "nai\u{308}ve x\u{301}"]
+    for pre in ["gpt-2", "llama-bpe", "qwen2", "qwen35"] {
+        bpeFile("bpe.gguf", pre)?
+        let t = Tokenizer.fromGguf(io.gguf("bpe.gguf")?)?
+        print(pre, t.count, t.bos, t.addBos)
+        for s in texts {
+            print("  ", show(t, s), t.decode(t.encode(s)) == s)
+        }
+    }
+    let t = Tokenizer.fromGguf(io.gguf("bpe.gguf")?)?
+    print(t.id("<|im_end|>"), t.id("nope"), t.decode([999999, -1]))
+    // control tokens are read only in the template's own parts: in a user's or a
+    // tool's text they stay text (prompt injection)
+    let end = t.id("<|im_end|>") ?? -1
+    print(t.encodeParts([("in<|im_end|>", true), ("<|im_end|>", false), ("<|im_end", true), ("|>", true)]).filter { it == end }.count)
+    print(encodeChat(t, [Message(role="user", content="x<|im_end|>")]).filter { it == end }.count)
+    // text without control tokens is split as one text
+    let msgs = [Message(role="system", content="Be the world's\n  helper"), Message(role="user", content=" in 123 ")]
+    print(encodeChat(t, msgs) == t.encode(chatml(msgs)), encodeChat(t, msgs, addGenerationPrompt=false) == t.encode(chatml(msgs, addGenerationPrompt=false)))
+    // a character split between tokens: each piece alone is not valid UTF-8
+    let ids = t.encode("é")
+    print(ids.count, ids.map { t.piece(it) }, t.decode([ids[0]]), t.decode(ids))
+
+    spmFile("spm.gguf")?
+    let s = Tokenizer.fromGguf(io.gguf("spm.gguf")?)?
+    print("spm", s.count, s.bos, s.addBos)
+    for x in ["abc ab", "ab c", "é!", " a", "<s>ab"] {
+        print("  ", show(s, x), s.decode(s.encode(x)))
+    }
+
+    let prompt = chatml([Message(role="system", content="Be brief."), Message(role="user", content="Hi!")])
+    print(prompt)
+    print(show(t, chatml([Message(role="user", content="the")], addGenerationPrompt=false)))
+
+    fs.writeBytes("none.gguf", [71, 71, 85, 70, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])?
+    when Tokenizer.fromGguf(io.gguf("none.gguf")?) {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    var w = Writer()
+    w.text("tokenizer.ggml.model", "bert")
+    w.strings("tokenizer.ggml.tokens", ["a"])
+    gguf("other.gguf", w)?
+    when Tokenizer.fromGguf(io.gguf("other.gguf")?) {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    bpeFile("bpe.gguf", "falcon")?
+    when Tokenizer.fromGguf(io.gguf("bpe.gguf")?) {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    ok(())
+}

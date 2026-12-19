@@ -1,0 +1,34 @@
+// std.net: Conn.setTimeout. A server that accepts and never answers; the client's read
+// ends with "timed out" instead of waiting forever, and 0 removes the limit again.
+import std.net
+import std.time
+
+fun main() -> Result[(), Error] {
+    let server = net.listen("127.0.0.1:0")?
+    scope {
+        spawn {
+            let c = net.connect(server.address).unwrap()
+            c.setTimeout(0.3)
+            let start = time.now()
+            when c.read() {
+                ok(b) -> print("unexpected", b.count)
+                err(e) -> print("read:", e.message)
+            }
+            let waited = time.now() - start
+            print("waited about the timeout", waited >= 0.25 && waited < 5.0)
+            c.setTimeout(0.0)
+            c.writeText("done").unwrap()
+        }
+        let conn = server.accept()?
+        var got: [UInt8] = []
+        while got.count < 4 {
+            let b = conn.read()?
+            if b.isEmpty {
+                break
+            }
+            got.addAll(b)
+        }
+        print("server got", net.text(got) ?? "?")
+    }
+    ok(())
+}

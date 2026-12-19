@@ -1,0 +1,6 @@
+// Unbounded recursion: a clean panic.
+fun f(n: Int) -> Int = f(n + 1)
+
+fun main() {
+    print(f(0))
+}

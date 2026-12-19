@@ -1,0 +1,8 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: fields `paidAt` and `at` of `Event.paid` have the same key `at` in JSON
+ --> tests/misc/jsonRenameEnumDuplicate.sur:4:1
+  |
+4 | enum Event {
+  | ^

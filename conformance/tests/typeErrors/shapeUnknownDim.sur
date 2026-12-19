@@ -1,0 +1,4 @@
+// expect: unknown dimension `N`
+import std.ai.*
+fun f(x: Float[N]) -> Float = x.sum()
+fun main() {}

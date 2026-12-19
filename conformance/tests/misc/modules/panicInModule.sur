@@ -1,0 +1,8 @@
+// A panic in a module points to that module's own file.
+import util.*
+import bad
+
+fun main() {
+    print(shown(), P(x=1).x)
+    print(bad.boom([1]))
+}

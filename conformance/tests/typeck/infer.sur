@@ -1,0 +1,74 @@
+fun id[T](x: T) -> T = x
+fun first[T](xs: [T]) -> T? = xs.first()
+fun pair[A, B](a: A, b: B) -> (A, B) = (a, b)
+fun apply(f: (Int) -> Int, x: Int) -> Int = f(x)
+fun sq(x: Int) = x * x
+fun half(x: Double) = x / 2.0
+fun rec(n: Int) = if n == 0 { 0 } else { rec(n - 1) }
+struct Box[T] {
+    v: T
+    fun get() -> T = self.v
+    fun map[U](f: (T) -> U) -> Box[U] = Box(v=f(self.v))
+}
+enum Tree[T] {
+    leaf
+    node(Tree[T], T, Tree[T])
+}
+fun main() {
+    let a = id(5)
+    let b = id("s")
+    let c: Double = id(1)
+    let d = first([1.5])
+    let e = pair(1, "x")
+    let f = apply({ x -> x * 2 }, 3)
+    let g = apply({ x -> "s" }, 3)
+    let h = sq(3)
+    let i = half(2)
+    let j = Box(v=1).map { it * 1.5 }
+    let k = Box(v=[1]).get()
+    let t: Tree[Int] = .node(.leaf, 1, .leaf)
+    let u = Tree.node(Tree.leaf, "x", Tree.leaf)
+    let xs = []
+    let ys: [Int] = []
+    var zs = []
+    zs.push(1)
+    zs.push("a")
+    let m = [:]
+    let n = [1, 2].map { it * 2 }.filter { it > 2 }.sum()
+    let o = [1, 2].reduce(0) { acc, x -> acc + x }
+    let p = [1, 2].sort_by_key { it }
+    let q = [(1, "a")].map { (n, s) -> s }
+    let r = ["b", "a"].sorted()
+    let s = [[1]].map { it.len() }
+    let w = rec(3)
+    let fl = 1.5
+    let sum = fl + 1
+    let sum2 = 1 + fl
+    let cmp = 1 == 1.5
+    let opt: Int? = 3
+    let eq = opt == 3
+    let eq2 = 3 == opt
+    let eq3 = opt == "x"
+    let lst = [1, nil]
+    let mixed = [1, 2.5]
+    let tup = (1, 2.5)
+    let neg = -fl
+    let nn = -(1 + 2)
+    let ch = 'a'
+    let cs = [ch, 'b']
+    let task = spawn id(1)
+    let mx = Mutex(5)
+    let mv = mx.with { it + 1 }
+    let ch2 = Channel[String]()
+    ch2.send(1)
+    for (i, x) in [1, 2].enumerate() {
+        let y: String = i
+    }
+    let mp = ["a": 1]
+    for (k2, v2) in mp {
+        let z: Int = k2
+    }
+    for c2 in "abc" {
+        let z: String = c2
+    }
+}

@@ -1,0 +1,12 @@
+// `int16BE`, `int32BE`, and `int64BE` of a `[UInt8]`: signed big-endian numbers read
+// with one bounds check and one load; out of bounds panics with the last byte's index.
+fun main() {
+    let b: [UInt8] = [0, 1, 2, 3, 255, 254, 128, 0, 127, 255, 255, 255, 255, 255, 255, 255]
+    print(b.int16BE(0), b.int16BE(4), b.int16BE(6), b.int32BE(0), b.int32BE(4), b.int32BE(8), b.int64BE(0), b.int64BE(8))
+    var sum = 0
+    for i in 0..<9 {
+        sum += b.int64BE(i) % 1000 + b.int32BE(i) + b.int16BE(i)
+    }
+    print(sum)
+    print(b.int32BE(13))
+}

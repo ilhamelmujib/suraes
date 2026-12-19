@@ -1,0 +1,11 @@
+// expect: `with` would give out an object of class `Counter`, which is not `Sync`
+// The object would leave the lock and be changed by other tasks without it.
+class Counter {
+    items: [String] = []
+}
+
+fun main() {
+    let m = Mutex(Counter())
+    let leaked = m.with { inout c -> c }
+    leaked.items.append("x")
+}

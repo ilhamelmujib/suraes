@@ -1,0 +1,257 @@
+// Overwriting a field or element releases the old value (Phase 5e). A value still
+// borrowed (an argument, a receiver, an operand) is released when the borrow ends.
+class Res: Drop {
+    name: String
+    fun drop() { print("  drop {name}") }
+}
+
+class a_Holder {
+    r: Res
+    items: [Res]
+    tags: [String: Res]
+}
+
+struct a_Pair {
+    a: Res
+    n: Int
+}
+
+fun aReplace(h: a_Holder, name: String) {
+    h.r = Res(name)
+}
+
+fun aUseThenReplace(r: Res, h: a_Holder) {
+    print("using {r.name}")
+    h.r = Res("inner")
+    print("still using {r.name}")
+}
+
+fun aMain() {
+    let h = a_Holder(r=Res("first"), items=[Res("i0"), Res("i1")], tags=["t": Res("tag0")])
+    print("-- field overwrite")
+    h.r = Res("second")
+    print("-- overwrite in a callee")
+    aReplace(h, "third")
+    print("-- overwrite while borrowed")
+    aUseThenReplace(h.r, h)
+    print("after borrow")
+    print("-- element overwrite")
+    h.items[0] = Res("i0b")
+    print("-- map overwrite")
+    h.tags["t"] = Res("tag1")
+    h.tags["u"] = Res("tag2")
+    print("-- struct field in an element")
+    var ps = [a_Pair(a=Res("p0"), n=1)]
+    ps[0].a = Res("p1")
+    print("-- match with a guard")
+    when h.r {
+        x if x.name == "zzz" -> print("no")
+        x -> print("matched {x.name}")
+    }
+    print("-- end")
+}
+
+class v_Box {
+    items: [Res]
+    opts: [Res?]
+    child: v_Node?
+    log: [String]
+}
+
+class v_Node {
+    name: String
+    parent: weak v_Box?
+    fun rename(b: v_Box) -> String {
+        b.child = v_Node(name="other", parent=nil)
+        "{name} (still here)"
+    }
+}
+
+fun vReset(b: v_Box) -> Int {
+    b.items = [Res("new")]
+    b.opts = [nil]
+    0
+}
+
+fun vNames(xs: [Res]) -> String = xs.map { it.name }.join(",")
+
+fun vNamesAfterReset(xs: [Res], b: v_Box) -> [String] {
+    vReset(b)
+    xs.map { it.name }
+}
+
+fun vRenameChild(b: v_Box) -> String? = some((b.child?).rename(b))
+
+fun vMain() {
+    let b = v_Box(items=[Res("a")], opts=[some(Res("o"))], child=some(v_Node(name="n", parent=nil)), log=[])
+    print("1 operator: {vNames(b.items) + vNames([]) == vNames(b.items)}")
+    b.items = [Res("b")]
+    print("2 index: {b.items[vReset(b)].name}")
+    b.items = [Res("c")]
+    print("3 interpolation: {vNames(b.items)} {vReset(b)}")
+    b.opts = [some(Res("p"))]
+    if let some(r) = b.opts[vReset(b)] {
+        print("4 if let: {r.name}")
+    }
+    b.items = [Res("d")]
+    when b.items {
+        xs if vReset(b) == 1 -> print("never {xs.count}")
+        xs -> print("5 match: {xs[0].name}")
+    }
+    b.items = [Res("e")]
+    for s in vNamesAfterReset(b.items, b) {
+        print("6 for: {s}")
+    }
+    if let some(c) = b.child {
+        print("7 receiver: {c.rename(b)}")
+    }
+    print("7b receiver: {vRenameChild(b)}")
+    b.items = [Res("f"), Res("g")]
+    let ns = b.items.map { r -> "{r.name}{vReset(b)}" }
+    print("8 lambda: {ns}")
+    print("end")
+}
+
+class b_Box {
+    items: [Res]
+    r: Res
+}
+
+fun bCount(xs: [Res]) -> Int = xs.count
+fun bMaybe(xs: [Res], ok: Bool) -> Int? = if ok { some(xs.count) } else { nil }
+fun bFails(xs: [Res]) -> Result[Int, String] = err("no")
+
+fun bProbe(b: b_Box, label: String) {
+    print(label)
+    b.r = Res(label)
+}
+
+fun bEarlyReturn(b: b_Box) -> Int {
+    return bCount(b.items)
+}
+
+fun bEarlyTry(b: b_Box) -> Int? {
+    let n = bMaybe(b.items, false)?
+    some(n)
+}
+
+fun bEarlyResult(b: b_Box) -> Result[Int, String] {
+    let n = bFails(b.items)?
+    ok(n)
+}
+
+fun bInLoop(b: b_Box) -> Int {
+    var n = 0
+    for i in 0..<3 {
+        if bCount(b.items) > 0 && i == 1 {
+            break
+        }
+        let k = bCount(b.items) + i
+        if k == 1 {
+            continue
+        }
+        n += k
+    }
+    n
+}
+
+fun bInLambda(b: b_Box) -> [Int] = [1, 2].map { x ->
+    if x == 1 {
+        return bCount(b.items)
+    }
+    x
+}
+
+fun bGuardExit(b: b_Box) -> Int {
+    for _ in 0..<1 {
+        when b.items {
+            xs if bCount(xs) > 0 -> return 5
+            else -> {}
+        }
+    }
+    0
+}
+
+fun bMain() {
+    let b = b_Box(items=[Res("i")], r=Res("r0"))
+    bProbe(b, "start")
+    bEarlyReturn(b)
+    bProbe(b, "after return")
+    bEarlyTry(b)
+    bProbe(b, "after try")
+    let _ = bEarlyResult(b)
+    bProbe(b, "after result")
+    bInLoop(b)
+    bProbe(b, "after loop")
+    bInLambda(b)
+    bProbe(b, "after lambda")
+    bGuardExit(b)
+    bProbe(b, "after guard")
+}
+
+fun rTouch(xs: [[Int]], b: [Res]) -> Int = xs.count + b.count
+
+fun rWork(n: Int) -> Int {
+    var segs: [[Int]] = [[] for _ in 0..<n]
+    var objs = [Res("a{n}")]
+    for i in 0..<n {
+        segs[i] = [rTouch(segs, objs), i]
+        objs[0] = Res("b{i}")
+    }
+    segs.count
+}
+
+class r_C {
+    k: [Int]
+    out: Int = 0
+}
+
+fun rWork2(n: Int, k: [Int]) -> Int = rWork(n + k.count)
+
+fun rMain() {
+    let c = r_C(k=[1])
+    var total = 0
+    for r in 0..<30 {
+        c.out = arena { rWork2(r + 3, c.k) }
+        total += c.out
+        var junk: [[Int]] = []
+        for i in 0..<50 {
+            junk.append([i, i, i, i, i])
+        }
+    }
+    print(total)
+}
+
+enum o_Shape {
+    line([Int])
+    poly([Int])
+    dot
+}
+
+fun oTotal(s: o_Shape) -> Int {
+    when s {
+        .line(xs) | .poly(xs) -> xs.sum()
+        .dot -> 0
+    }
+}
+
+fun oMain() {
+    var n = 0
+    for i in 0..<20000 {
+        n += oTotal(o_Shape.line([i, 1, 2])) + oTotal(o_Shape.poly([1])) + oTotal(o_Shape.dot)
+    }
+    print(n)
+}
+
+fun main() {
+    print("== fields and elements")
+    aMain()
+    print("== borrowed values")
+    vMain()
+    print("== exits")
+    bMain()
+    print("== arenas")
+    rMain()
+    print("== alternatives")
+    oMain()
+}

@@ -1,0 +1,61 @@
+// Lists and maps of structs and tuples own the boxes of their elements: a field
+// written in place changes only that list, and boxes taken out or dropped are freed.
+
+struct P {
+    x: Double
+    n: Int
+}
+
+struct Q {
+    p: P
+    tag: String
+}
+
+fun main() {
+    var a = [P(x=1.0, n=1), P(x=2.0, n=2)]
+    let copy = a
+    a[0].x = 10.0
+    a[1].n += 5
+    print(a[0].x, a[1].n, copy[0].x, copy[1].n)
+
+    var more = a + copy
+    more[2].x = -1.0
+    var part = a[0:1]
+    part[0].n = 99
+    print(a[0].n, copy[0].x, more[2].x, part[0].n, more.count)
+
+    var b = a
+    b.addAll(copy)
+    b[3].n = 42
+    print(copy[1].n, b[3].n, b.count)
+
+    let last = b.removeAt(1)
+    let first = b.removeLast()
+    print(last.n, first?.n ?? -1, b.count)
+    b.clear()
+    print(b.count, a.count)
+
+    var nested = [Q(p=P(x=0.5, n=7), tag="a")]
+    let keep = nested
+    nested[0].p.n = 8
+    nested[0].tag = "b"
+    print(nested[0].p.n, nested[0].tag, keep[0].p.n, keep[0].tag)
+
+    var m: [String: P] = [:]
+    m["k"] = P(x=3.0, n=3)
+    m["k"] = P(x=4.0, n=4)
+    let ks = m.keys()
+    let v = m.remove("k")
+    print(v?.n ?? 0, m.count, ks.count)
+
+    var pairs: [(Int, Int)] = []
+    for i in 0..<1000 {
+        pairs.append((i, i * i))
+    }
+    pairs.truncate(10)
+    var total = 0
+    for (i, sq) in pairs {
+        total += i + sq
+    }
+    print(total)
+}

@@ -1,0 +1,21 @@
+// `main` returning `err`: the error is printed, its values are freed, and the leak
+// check still runs (it was skipped).
+struct Config {
+    name: String
+    tags: [String]
+}
+
+fun load(n: Int) -> Result[Config, Error] {
+    if n > 2 {
+        return err(Error.msg("config {n} is missing"))
+    }
+    ok(Config(name="c{n}", tags=["t{n}"]))
+}
+
+fun main() -> Result[(), Error] {
+    let c = load(1)?
+    print(c.name, c.tags)
+    let d = load(3)?
+    print(d.name)
+    ok(())
+}

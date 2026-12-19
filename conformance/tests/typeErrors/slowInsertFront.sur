@@ -1,0 +1,8 @@
+// expect: `xs.insert(0, …)` inside a loop moves every element of the list each time
+fun main() {
+    var xs: [Int] = []
+    for i in 0..<10 {
+        xs.insert(0, i)
+    }
+    print(xs)
+}

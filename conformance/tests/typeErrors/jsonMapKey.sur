@@ -1,0 +1,3 @@
+// expect: type `[Double: Int]` does not implement protocol `Json`, required by `decode`
+import std.json
+fun main() { print(json.decode[[Double: Int]]("{{}}")) }

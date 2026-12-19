@@ -1,0 +1,34 @@
+// The older `none` is `nil`, unless a name `none` is in scope: then it is that name
+// (a field, a parameter, a variable, as in a JSON `{"none": …}` or a vote option).
+struct Votes {
+    yes: Int
+    no: Int
+    none: Int
+}
+
+fun half(n: Int) -> Int? = if n % 2 == 0 { some(n / 2) } else { none }
+
+fun describe(x: Int?) -> String = when x {
+    none -> "nothing"
+    some(v) -> "{v}"
+}
+
+fun blank(none: Int) -> Int = none * 10
+
+fun main() {
+    // `none` as `nil`
+    print(describe(half(4)), describe(half(3)))
+    let maybe: String? = none
+    print(maybe ?? "empty", maybe == none)
+    // `none` as a name
+    let v = Votes(yes=3, no=1, none=2)
+    print(v.none, blank(4))
+    let none = v.none + 1
+    print(none, "{none}")
+    let add = { k: Int -> none + k }
+    print(add(10))
+    for none in [7, 8] {
+        print(none)
+    }
+    print(describe(half(none)))
+}

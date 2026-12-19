@@ -1,0 +1,8 @@
+@@@ build
+@@@ code 1
+@@@ stderr
+error: mismatched types: expected `Int`, found `String`
+ --> tests/misc/typed.sur:4:18
+  |
+4 |     let n: Int = "one"
+  |                  ^

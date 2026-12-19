@@ -1,0 +1,6 @@
+// expect: matmul expects [N, K] @ [K, M], but found Float[2, 2] @ Float[3, 3] (K: 2 ≠ 3)
+import std.ai.*
+fun main() {
+    let a = tensor([[1.0, 2.0], [3.0, 4.0]])
+    let bad = a @ ones(3, 3)
+}

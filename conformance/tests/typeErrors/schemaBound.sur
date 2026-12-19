@@ -1,0 +1,4 @@
+// expect: type `Plain` does not implement protocol `Json`, required by `schema`
+import std.json
+struct Plain { v: Int }
+fun main() { print(json.schema[Plain]()) }

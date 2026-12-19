@@ -1,0 +1,10 @@
+// expect: struct `A` contains itself through its field `b` (through `B.a`): a value of it would have no end
+struct A {
+    b: B
+}
+
+struct B {
+    a: (Int, A)
+}
+
+fun main() {}

@@ -1,0 +1,4 @@
+// expect: type `P` does not implement protocol `Json`, required by `std.json.encode`
+import std.json
+struct P { x: Int }
+fun main() { print(json.encode(P(x=1))) }

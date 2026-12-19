@@ -1,0 +1,17 @@
+// `xs.addAll(m.get(k).unwrapOr([]))`: the list from the map shares its texts with it
+// (copy-on-write), so they are copied, not taken (taking them freed the map's texts)
+fun main() {
+    var memory: [String: [String]] = [:]
+    memory["hello"] = ["x" + "1", "y" + "2"]
+    let keys = ["hello", "other"]
+    var total = 0
+    for _ in 0..<3 {
+        for k in keys {
+            var t: [String] = ["d" + "0"]
+            t.addAll(memory.get(k).unwrapOr([]))
+            total += t.count
+        }
+    }
+    let one = memory.get("hello").unwrapOr(["z" + "9"])
+    print(total, memory, one)
+}

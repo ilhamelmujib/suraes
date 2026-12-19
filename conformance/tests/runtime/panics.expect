@@ -1,0 +1,125 @@
+@@@ run 0
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: index 5 out of bounds (length 3)
+ --> tests/runtime/panics.sur:16:22
+@@@ run 1
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: index -4 out of bounds (length 3)
+ --> tests/runtime/panics.sur:17:22
+@@@ run 2
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: key "zz\"q" not found in map (use .get(k) for a safe version)
+ --> tests/runtime/panics.sur:18:21
+@@@ run 3
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: key -3 not found in map (use .get(k) for a safe version)
+ --> tests/runtime/panics.sur:19:22
+@@@ run 4
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: integer overflow
+ --> tests/runtime/panics.sur:20:24
+@@@ run 5
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: division by zero
+ --> tests/runtime/panics.sur:21:23
+@@@ run 6
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: 306 does not fit in UInt8 (range 0..=255)
+ --> tests/runtime/panics.sur:22:25
+@@@ run 7
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: negative exponent for int; use float
+ --> tests/runtime/panics.sur:23:22
+@@@ run 8
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: integer overflow
+ --> tests/runtime/panics.sur:24:22
+@@@ run 9
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: 1000000000000000019884624838656 does not fit in Int (range -9223372036854775808..=9223372036854775807)
+ --> tests/runtime/panics.sur:25:23
+@@@ run 10
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: NaN does not fit in Int (range -9223372036854775808..=9223372036854775807)
+ --> tests/runtime/panics.sur:26:24
+@@@ run 11
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: custom message
+ --> tests/runtime/panics.sur:27:20
+@@@ run 12
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: 1114124 is not a valid Unicode code point
+ --> tests/runtime/panics.sur:28:25
+@@@ run 13
+@@@ code 1
+@@@ stdout
+before
+@@@ stderr
+error: total failure
+@@@ run 14
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: slice step cannot be 0
+ --> tests/runtime/panics.sur:30:23
+@@@ run 15
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: `chunked` size must be > 0
+ --> tests/runtime/panics.sur:31:31
+@@@ run 16
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: -inf does not fit in Int (range -9223372036854775808..=9223372036854775807)
+ --> tests/runtime/panics.sur:32:24
+@@@ run 17
+@@@ code 101
+@@@ stdout
+before
+@@@ stderr
+panic: radix 40 is outside 2..=36
+ --> tests/runtime/panics.sur:33:37

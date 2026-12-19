@@ -1,0 +1,11 @@
+import std.ai.*
+
+fun main() {
+    assertClose(0.1 + 0.2, 0.3)
+    assertClose(1.0 / 3.0, 0.333, tol=0.001)
+    let x: Float = 0.5
+    assertClose(x, 0.5)
+    assertClose(tensor([1.0, 2.0]), tensor([1.0, 2.000001]))
+    print("ok")
+    assertClose(tensor([1.0, 2.0]), tensor([1.0, 2.5]))
+}

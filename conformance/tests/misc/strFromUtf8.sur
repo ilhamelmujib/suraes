@@ -1,0 +1,65 @@
+// The runtime makes a String from bytes in memory: checked (`sr_str_from_utf8`, 0 when
+// the bytes are not UTF-8) or not (`sr_str_from_utf8_unchecked`, for parts of a String
+// cut at character boundaries). Neither leaks.
+import std.unsafe as mem
+
+@extern("sr_str_from_utf8")
+unsafe fun fromUtf8(p: Int, n: Int) -> Int
+
+@extern("sr_str_from_utf8_unchecked")
+unsafe fun fromUtf8Unchecked(p: Int, n: Int) -> Int
+
+@extern("sr_str_release")
+unsafe fun strRelease(s: Int)
+
+@extern("sr_list_release")
+unsafe fun listRelease(l: Int)
+
+/// The address of the bytes of `s` (its owner keeps them alive).
+fun dataOf(s: String) -> Int = unsafe {
+    let a = mem.transmute[Int](s)
+    strRelease(a)
+    a + 8
+}
+
+/// The address of the elements of a byte list.
+fun bytesOf(l: [UInt8]) -> Int = unsafe {
+    let a = mem.transmute[Int](l)
+    let d = mem.ptr[Int](a + 16).read()
+    listRelease(a)
+    d
+}
+
+fun part(s: String, from: Int, to: Int) -> String = unsafe {
+    mem.transmute[String](fromUtf8Unchecked(dataOf(s) + from, to - from))
+}
+
+fun checked(p: Int, n: Int) -> String? = unsafe {
+    let w = fromUtf8(p, n)
+    if w == 0 {
+        return nil
+    }
+    some(mem.transmute[String](w))
+}
+
+fun main() {
+    // a computed String, so its count is real
+    let s = "héllo, wörld " + "✓".repeat(2)
+    let a = part(s, 0, 6)
+    print("{a} {a.count} {a.byte_count()}")
+    let b = part(s, 8, 14)
+    print("{b} {b == "wörld"} {b.uppercased()}")
+    print("[{part(s, 3, 3)}]")
+    let ok: [UInt8] = [104, 195, 169, 33]
+    print(checked(bytesOf(ok), 4) ?? "nil")
+    let bad: [UInt8] = [104, 195, 40, 33]
+    print(checked(bytesOf(bad), 4) ?? "nil")
+    // a cut inside a character is not UTF-8
+    print(checked(dataOf(s) + 2, 3) ?? "nil")
+    print("[{checked(bytesOf(ok), 0) ?? "nil"}]")
+    var parts: [String] = []
+    for i in 0..<1000 {
+        parts.append(part(s, 0, 1 + i % 5))
+    }
+    print("{parts.count} {parts[999]}")
+}

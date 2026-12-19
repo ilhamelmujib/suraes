@@ -1,0 +1,114 @@
+// Ownership: exclusivity, function borrows, escaping closures, data races, arenas.
+import std.task
+
+struct P {
+    x: Int
+    ys: [Int]
+    mutating fun bump(inout other: P) {
+        self.x += other.x
+    }
+    mutating fun grow(inout xs: [Int]) {
+        self.ys.push(xs.len())
+    }
+}
+
+class Node {
+    v: Int
+}
+
+fun swap2(inout a: Int, inout b: Int) {
+    let t = a
+    a = b
+    b = t
+}
+
+fun twice(f: (Int) -> Int, x: Int) -> Int = f(f(x))
+
+fun keep(f: () -> Int) -> () -> Int = f
+
+fun keepOk(take f: () -> Int) -> () -> Int = f
+
+fun stash(f: () -> Int) -> [() -> Int] {
+    let g = f
+    [g]
+}
+
+fun passOn(f: (Int) -> Int) -> Int = twice(f, 3)
+
+fun later(f: () -> Int) -> () -> Int = { f() }
+
+fun mkAdder() -> () -> Int {
+    var n = 0
+    let f = {
+        n += 1
+        n
+    }
+    f
+}
+
+fun main() {
+    var a = 1
+    var b = 2
+    var xs = [1, 2, 3]
+    var p = P(x=1, ys=[])
+    var ps = [P(x=1, ys=[]), P(x=2, ys=[])]
+    var m = ["k": 1]
+    swap2(&a, &b)
+    swap2(&a, &a)
+    swap2(&xs[0], &xs[0])
+    swap2(&xs[0], &xs[1])
+    let i = 0
+    let j = 1
+    swap2(&xs[i], &xs[i])
+    swap2(&xs[i], &xs[j])
+    swap2(&m["k"], &m["k"])
+    swap2(&p.x, &p.x)
+    swap2(&ps[0].x, &ps[0].x)
+    p.bump(&p)
+    p.grow(&p.ys)
+    ps[0].bump(&ps[1])
+    print(twice({ x -> x + 1 }, 2))
+    var count = 0
+    let inc = {
+        count += 1
+    }
+    inc()
+    var hs: [() -> Int] = []
+    hs.push {
+        a += 1
+        a
+    }
+    scope {
+        spawn {
+            a = 5
+            print(a)
+        }
+        spawn {
+            var local = 0
+            local += 1
+            print(b + local)
+        }
+    }
+    spawn {
+        print(1)
+    }
+    var out = [0, 0, 0]
+    par for k in 0..<3 {
+        out[k] = k * 2
+        count += 1
+        k = 4
+        out[0] = 1
+    }
+    let n = arena {
+        let nd = Node(v=1)
+        nd
+    }
+    let nv = arena {
+        let nd = Node(v=1)
+        nd.v
+    }
+    let pair = arena {
+        (1, [Node(v=2)])
+    }
+    print(a, b, xs, p.x, count, out, n.v, nv, pair.0, mkAdder()(), keepOk { 1 }())
+}

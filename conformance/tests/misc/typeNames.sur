@@ -1,0 +1,31 @@
+struct Stack[T] {
+    items: [T]
+}
+
+fun mean(xs: [Double]) -> Double = xs.sum() / Double(xs.count)
+
+fun label(n: Int, name: String, ok: Bool, c: Char) -> String = "{name}:{n}:{ok}:{c}"
+
+fun main() {
+    let xs: [Double] = [1.0, 2.0, 4.5]
+    print(mean(xs))
+    print(label(3, "a", true, 'z'))
+    let small: Int8 = 100
+    let big: UInt64 = 7
+    let f: Float = 1.5
+    print(small, big, f)
+    let n = Int(3.9)
+    let s = String(42)
+    print(n, s + "!", Double(n) / 2.0)
+    var ages: [String: Int] = [:]
+    ages["x"] = 1
+    print(ages)
+    let st = Stack[Int](items=[1, 2])
+    print(st.items.count)
+    let maybe: Int? = nil
+    print(maybe ?? -1)
+    let pair: (Int, String) = (1, "one")
+    print(pair.1)
+    let g: (Int) -> Int = { x -> x + 1 }
+    print(g(1))
+}

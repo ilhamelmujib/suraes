@@ -1,0 +1,8 @@
+@@@ build
+@@@ code 1
+@@@ stderr
+error: cannot mutate this value: `static var` `N` can only be mutated inside `unsafe`
+ --> tests/misc/staticVar.sur:5:5
+  |
+5 |     N = 1
+  |     ^

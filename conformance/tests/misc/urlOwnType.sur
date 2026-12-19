@@ -1,0 +1,12 @@
+// A program may have its own `Url` as long as it does not import std.url's by name.
+import std.url
+
+struct Url {
+    text: String
+}
+
+fun main() -> Result[(), String] {
+    let mine = Url(text="x")
+    print(mine.text, url.percentEncode("a b"), (url.parse("http://h/")?).host())
+    ok(())
+}

@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: circular import: cycA → cycB → cycA
+ --> tests/misc/modules/cycB.sur:1:1
+  |
+1 | import cycA
+  | ^
+  = modules cannot import each other; move the shared parts into a third module

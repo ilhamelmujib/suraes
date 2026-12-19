@@ -1,0 +1,33 @@
+// `type` is a name (a field, a parameter, a variable, a JSON key); only `type Name =` and
+// `type Name[…] =` are the old spelling of `typealias`.
+import std.json
+
+type Cents = Int
+type Pair[T] = (T, T)
+
+@derive(Json)
+struct Event {
+    type: String
+    data: Int = 0
+}
+
+fun kindOf(type: String) -> String = when type {
+    "payment.succeeded" -> "paid"
+    else -> "other"
+}
+
+fun main() -> Result[(), Error] {
+    let e = json.decode[Event]("{{\"type\": \"payment.succeeded\", \"data\": 7}}")?
+    print(e.type)
+    print(kindOf(e.type))
+    var type = "a"
+    type = type + "b"
+    if type == "ab" {
+        print("type {type}")
+    }
+    print(json.encode(Event(type="refund", data=1)))
+    let c: Cents = 150
+    let p: Pair[Int] = (1, 2)
+    print(c + p.0)
+    ok(())
+}

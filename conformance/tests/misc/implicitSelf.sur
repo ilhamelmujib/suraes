@@ -1,0 +1,69 @@
+struct Vec2 {
+    x: Double
+    y: Double
+
+    var length: Double {
+        (x * x + y * y).sqrt()
+    }
+
+    fun scaled(k: Double) -> Vec2 = Vec2(x * k, y * k)
+
+    fun dot(other: Vec2) -> Double = x * other.x + y * other.y
+
+    // a parameter shadows the field: the field is `self.x`
+    fun withX(x: Double) -> Vec2 = Vec2(x, y)
+
+    mutating fun grow(by: Double) {
+        x += by
+        y = y + by
+    }
+
+    fun describe() -> String {
+        let n = length
+        "({x}, {y}) len={n} dbl={scaled(2.0).x}"
+    }
+}
+
+enum Light {
+    red
+    green
+
+    fun next() -> Light = when self {
+        .red -> .green
+        .green -> .red
+    }
+
+    fun twice() -> Light = next().next()
+}
+
+class Counter {
+    n: Int = 0
+
+    fun bump() {
+        n += 1
+    }
+
+    fun add(k: Int) {
+        for _ in 0..<k {
+            bump()
+        }
+    }
+
+    fun values() -> [Int] = [0, 1, 2].map { it + n }
+}
+
+extension Vec2 {
+    fun flipped() -> Vec2 = Vec2(y, x)
+}
+
+fun main() {
+    var v = Vec2(3.0, 4.0)
+    print(v.length, v.dot(Vec2(1.0, 0.0)), v.withX(9.0).x)
+    v.grow(1.0)
+    print(v.describe())
+    print(v.flipped().x)
+    print(Light.red.twice() == Light.red)
+    let c = Counter()
+    c.add(3)
+    print(c.n, c.values())
+}

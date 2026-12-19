@@ -1,0 +1,107 @@
+// Closures that change variables of their function (reference 04 §4.6): stored,
+// returned, or passed to a function. The variable is shared by the function and
+// its closures.
+
+fun apply(n: Int, f: (Int) -> ()) {
+    for i in 0..<n {
+        f(i)
+    }
+}
+
+fun counter() -> () -> Int {
+    var n = 0
+    {
+        n += 1
+        n
+    }
+}
+
+fun makeLog() -> ((String) -> (), () -> [String]) {
+    var log: [String] = []
+    let add = { s: String -> log.append(s) }
+    let get = { log }
+    (add, get)
+}
+
+class Button {
+    handlers: [() -> ()] = []
+
+    fun onClick(take f: () -> ()) {
+        handlers.append(f)
+    }
+
+    fun click() {
+        for h in handlers {
+            h()
+        }
+    }
+}
+
+fun bump(inout a: Int) {
+    a += 100
+}
+
+fun generic[T](x: T) -> [T] {
+    var acc: [T] = []
+    apply(2) { _ -> acc.append(x) }
+    acc
+}
+
+fun main() {
+    // passed to a function
+    var total = 0
+    [1, 2, 3].forEach { total += it }
+    apply(3) { i ->
+        apply(2) { j -> total += i * j }
+    }
+    print(total)
+
+    // returned: each counter has its own variable
+    let c1 = counter()
+    let c2 = counter()
+    print(c1(), c1(), c2())
+
+    // two closures share one variable
+    let (add, get) = makeLog()
+    add("a")
+    add("b")
+    print(get())
+
+    // stored in an object
+    var clicks = 0
+    let b = Button()
+    b.onClick { clicks += 1 }
+    b.click()
+    b.click()
+    print(clicks)
+
+    // `&` argument, string reassignment, a local function
+    var z = 1
+    let f = { bump(&z) }
+    f()
+    var s = "x"
+    let more = { t: String -> s = s + t }
+    more("y")
+    more("z")
+    var k = 10
+    fun up(by: Int) {
+        k += by
+    }
+    up(5)
+    apply(2) { up(it) }
+    print(z, s, k)
+    print(generic("q"))
+
+    // a closure that only reads still copies the variable
+    var a = 1
+    let r = { a * 10 }
+    a = 5
+    print(r(), a)
+
+    // a variable changed by a closure is shared with the closures that read it
+    var seen = 1
+    let read = { seen }
+    let set = { v: Int -> seen = v }
+    set(7)
+    print(read(), seen)
+}

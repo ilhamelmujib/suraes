@@ -1,0 +1,5 @@
+// expect: cannot mutate this value: `name` is declared with `let`; use `var` to make it mutable
+fun main() {
+    let name = "a"
+    name = "other"
+}

@@ -1,0 +1,31 @@
+// Helper module for the namespace tests: its names deliberately match module geo.
+
+public const LIMIT = 99
+
+public struct Point {
+    name: String
+}
+
+public enum Kind {
+    square(Int)
+    flat
+}
+
+public protocol Named {
+    fun label() -> String
+}
+
+extension Point: Named {
+    fun label() -> String = "shape {name}"
+}
+
+public fun make(name: String) -> Point = Point(name=name)
+
+public fun describe(k: Kind) -> String = when k {
+    .square(s) -> "shape square {s} {helper()}"
+    .flat -> "shape flat"
+}
+
+fun helper() -> String = "(shape)"
+
+public fun show(n: any Named) -> String = n.label()

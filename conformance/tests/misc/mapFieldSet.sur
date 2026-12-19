@@ -1,0 +1,19 @@
+// A field of a struct in a map is set: the old box of the value is freed (it leaked).
+struct Page {
+    doc: String
+    entries: [String]
+}
+
+fun main() {
+    var pages: [String: Page] = [:]
+    for k in ["a", "b"] {
+        pages[k] = Page(doc="", entries=[])
+    }
+    let k = "a" + ""
+    for i in 0..<3 {
+        pages[k].doc = "doc {i}"
+        pages[k].entries.append("e{i}")
+    }
+    pages["b"].doc = pages["a"].doc + "!"
+    print(pages["a"].doc, pages["a"].entries, pages["b"].doc, pages["b"].entries.count)
+}

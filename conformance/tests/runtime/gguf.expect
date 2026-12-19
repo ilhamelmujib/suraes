@@ -1,0 +1,22 @@
+@@@ run
+@@@ stdout
+["general.architecture", "test.count", "test.neg", "test.big", "test.f", "test.ok", "test.names", "test.ints", "test.fs", "general.alignment"] 5
+["w", "h", "q8", "q4", "k"]
+some("test") nil nil
+some(7) some(-5) some(1099511627776) nil
+some(1.5) some(7.0) some(true) nil
+some(["a", "bé", "😀"]) some([1, -2, 3]) some([0.5, 2.0]) some([1.0, -2.0, 3.0])
+some([2, 3]) some([2, 32]) nil
+[[1, 2, 3], [4, 5, 6]]
+[1, 0.5, 2, -1.5]
+[1, 0.5, 2, -1.5]
+-8.0 7.5 0.0 62.0 984.0
+-8.0 7.0 7.0 -8.0
+tensor `k` has type Q4_1, which is not supported yet
+tensor `w`: shape Float[2, 3] does not match the requested type Float[3, 2]
+no tensor named `nope`
+nope.gguf: No such file or directory (os error 2)
+bad.gguf: not a GGUF file
+general.name 1 [65533] �
+k2 4 [97, 98, 65533, 65533] AB��
+live 0

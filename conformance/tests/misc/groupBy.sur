@@ -1,0 +1,19 @@
+struct P {
+    name: String
+    tags: [String]
+}
+
+fun main() {
+    let words = ["apple", "fig", "avocado", "kiwi", "banana", "cherry"]
+    print(words.groupBy { it.count })
+    print([1, 2, 3, 4].groupBy { it % 2 == 0 })
+    let ps = [P(name="a", tags=["x"]), P(name="b", tags=[]), P(name="c", tags=["y", "z"])]
+    let g = ps.groupBy { it.tags.isEmpty }
+    print(g[false].count, g[true][0].name)
+    let byc = words.groupBy { it[0:1] }
+    for (k, v) in byc.items() {
+        print(k, v)
+    }
+    let e: [Int] = []
+    print(e.groupBy { it })
+}

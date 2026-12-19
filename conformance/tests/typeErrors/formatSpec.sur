@@ -1,0 +1,5 @@
+// expect: invalid format spec `{:q}`
+fun main() {
+    let x = 1.5
+    print("{x:q}")
+}

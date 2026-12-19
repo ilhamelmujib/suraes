@@ -1,0 +1,41 @@
+// Bugs found by the sample projects: a generic method called on a field, `?.` passed to a
+// generic parameter, the keys, values, and `get` of a temporary map, `toList` of a
+// temporary set, and `http.reply` with a body made at run time (no leaks).
+import std.http
+
+struct Inner {
+    n: Int
+
+    fun pick[T](x: T) -> T = x
+}
+
+struct Outer {
+    inner: Inner
+
+    fun twice() -> Int = self.inner.pick[Int](2) * 2
+}
+
+struct Line {
+    kind: String
+}
+
+fun same[T: Equatable](a: T, b: T) -> Bool = a == b
+
+fun table() -> [String: Int] = ["m {1}": 1, "km": 2]
+
+fun lists() -> [String: [Int]] = ["m {1}": [1, 2], "km": [3]]
+
+fun texts() -> [String: String] = ["a": "x {1}", "b": "y"]
+
+fun main() {
+    let o = Outer(inner=Inner(n=1))
+    print(o.inner.pick[Int](3), o.inner.pick[String]("s"), o.twice())
+    let xs = [Line(kind="a")]
+    let empty: [Line] = []
+    print(same(xs.last()?.kind, some("a")), same(empty.last()?.kind, nil))
+    print(table().keys().sorted())
+    print(lists().values().map { x -> x.count }.sorted(), texts().values().sorted(), lists().get("km"))
+    print(Set(["x {2}", "y"]).toList().sorted())
+    let b = "x" + "y"
+    print(http.reply(b, status=404).status, http.reply("body {1 + 1}").body.count)
+}

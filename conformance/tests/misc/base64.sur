@@ -1,0 +1,101 @@
+// std.base64: RFC 4648 vectors, URL alphabet, padding, strictness, lines, and round trips.
+import std.base64
+import std.net
+
+fun show(b: [UInt8]?) -> String {
+    match b {
+        some(v) -> "{net.text(v) ?? "{v}"}"
+        nil -> "nil"
+    }
+}
+
+/// `n` bytes that cover all the values, in an order that is not regular.
+fun sample(n: Int, seed: Int) -> [UInt8] {
+    var out: [UInt8] = []
+    var x = seed
+    for _ in 0..<n {
+        x = (x * 1103515245 + 12345) % 2147483648
+        out.append(UInt8((x >> 8) % 256))
+    }
+    out
+}
+
+fun checksum(b: [UInt8]) -> Int {
+    var h = 7
+    for c in b {
+        h = (h * 31 + Int(c)) % 1000000007
+    }
+    h
+}
+
+fun main() {
+    // RFC 4648 section 10
+    for s in ["", "f", "fo", "foo", "foob", "fooba", "foobar"] {
+        let e = base64.encode(s.bytes())
+        print("\"{s}\"", e, base64.encode(s.bytes(), pad=false), show(base64.decode(e)), show(base64.decode(base64.encode(s.bytes(), pad=false))))
+    }
+    // the two alphabets
+    let odd: [UInt8] = [251, 255, 190, 63, 62, 255, 254]
+    print(base64.encode(odd), base64.encode(odd, url=true), base64.encode(odd, url=true, pad=false))
+    print(base64.decode(base64.encode(odd)) == odd, base64.decode(base64.encode(odd, url=true), url=true) == odd)
+    print(base64.decode("-_8=", url=true), base64.decode("-_8="), base64.decode("+/8="), base64.decode("+/8=", url=true))
+    // bad text: characters, padding, length, stray bits
+    for t in ["a", "ab=", "ab=c", "aGk==", "aGk=a", "====", "=", "aGk\n", " aGk", "aG k", "aGVsbG9=", "aGk=", "aGl=", "aQ=", "aQ", "aR", "é", "aGk\u{1}"] {
+        print("\"{t.replace("\n", "\\n")}\"", base64.decode(t))
+    }
+    // skipping white space
+    let pem = "MIIB\r\nIjAN\n  Bgkq\thg==\n".bytes()
+    print(base64.decodeBytes(pem), base64.decodeBytes(pem, skipSpace=true))
+    print(base64.decodeBytes("MIIBIjANBgkqhg==".bytes(), skipSpace=true)?.count)
+    print(base64.decodeBytes("xxQUJDxx".bytes(), from=2, to=6), base64.decodeBytes("QUJD".bytes(), from=0, to=2))
+    print(base64.decodeBytes("QUJD".bytes(), from=0, to=99), base64.decodeBytes([], skipSpace=true), base64.decodeBytes("   ".bytes(), skipSpace=true))
+    // lines: MIME 76 and PEM 64 (CRLF), the last line is ended too
+    let data = sample(100, 5)
+    var mime: [UInt8] = []
+    base64.encodeInto(&mime, data, lineLen=76)
+    let mt = net.text(mime) ?? ""
+    print(mt.count, mt.split("\r\n").map { it.count })
+    print(base64.decodeBytes(mime, skipSpace=true) == data)
+    var pemOut: [UInt8] = "head:".bytes()
+    base64.encodeInto(&pemOut, data, from=10, to=60, lineLen=64)
+    print(net.text(pemOut) ?? "?")
+    var small: [UInt8] = []
+    base64.encodeInto(&small, data, from=0, to=48, lineLen=64)
+    base64.encodeInto(&small, data, from=0, to=0, lineLen=64)
+    base64.encodeInto(&small, data, from=0, to=2, lineLen=3, pad=false)
+    print((net.text(small) ?? "").replace("\r\n", "|"))
+    // round trips of every length up to 70, both alphabets, with and without padding
+    var bad = 0
+    var total = 0
+    for n in 0..<71 {
+        let d = sample(n, n + 1)
+        for url in [false, true] {
+            for pad in [false, true] {
+                let e = base64.encode(d, url=url, pad=pad)
+                if base64.decode(e, url=url) != d {
+                    bad += 1
+                }
+                if pad && e.count != (n + 2) / 3 * 4 {
+                    bad += 1
+                }
+                total += e.count
+            }
+        }
+    }
+    print("round trips", bad, total)
+    // big: the fast loops and the tail
+    let big = sample(1000003, 9)
+    let e = base64.encode(big)
+    print(e.count, checksum(e.bytes()), base64.decode(e) == big, base64.decode(e, url=true))
+    // a bad character at every place of a text of 40 characters
+    var misses = 0
+    let good = base64.encode(sample(30, 3)).bytes()
+    for i in 0..<good.count {
+        var t = good
+        t[i] = 33
+        if base64.decodeBytes(t) != nil {
+            misses += 1
+        }
+    }
+    print("misses", misses)
+}

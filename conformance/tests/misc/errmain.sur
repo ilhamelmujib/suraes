@@ -1,0 +1,5 @@
+// A `main` that returns err: `error: …`, exit code 1.
+fun main() -> Result[(), Error] {
+    err(Error.msg("failed"))?
+    ok(())
+}

@@ -1,0 +1,223 @@
+// std.crypto.ed25519 (RFC 8032, section 5.1): the test vectors of section 7.1, vectors made
+// with Go's crypto/ed25519 (messages around the SHA-512 block sizes), and the signatures and
+// keys that must be refused. The kernel path (arm64) and the portable path give the same bytes.
+import std.crypto
+import std.crypto.ed25519
+
+fun h(s: String) -> [UInt8] = crypto.fromHex(s) ?? []
+
+fun yes(name: String, cond: Bool) {
+    if cond {
+        print("ok   {name}")
+    } else {
+        print("FAIL {name}")
+    }
+}
+
+/// `b` with bit 0 of byte `i` flipped
+fun flip(b: [UInt8], i: Int) -> [UInt8] {
+    var c = b
+    c[i] = c[i] ^ 1
+    c
+}
+
+/// One vector: the keys, the signature, and the changes of it that must fail.
+fun vector(name: String, seed: String, pk: String, msg: String, sig: String) {
+    let s = h(seed)
+    let p = h(pk)
+    let m = h(msg)
+    let g = h(sig)
+    var good = ed25519.publicKey(s) == p
+    good = good && ed25519.privateKey(s) == s + p
+    good = good && ed25519.sign(s, m) == g
+    good = good && ed25519.sign(s + p, m) == g
+    good = good && ed25519.verify(p, m, g)
+    let v = ed25519.verifier(p)
+    good = good && v.valid && ed25519.verifyWith(v, m, g)
+    var bad = true
+    if m.count > 0 {
+        bad = bad && !ed25519.verify(p, flip(m, m.count - 1), g)
+        bad = bad && !ed25519.verify(p, m + [0], g)
+    } else {
+        bad = bad && !ed25519.verify(p, [0], g)
+    }
+    bad = bad && !ed25519.verify(p, m, flip(g, 0))
+    bad = bad && !ed25519.verifyWith(v, m, flip(g, 0))
+    bad = bad && !ed25519.verifyWith(v, m, flip(g, 33))
+    bad = bad && !ed25519.verifyWith(v, m + [0], g)
+    bad = bad && !ed25519.verifyWith(ed25519.verifier(flip(p, 3)), m, g)
+    bad = bad && !ed25519.verify(p, m, flip(g, 31))
+    bad = bad && !ed25519.verify(p, m, flip(g, 32))
+    bad = bad && !ed25519.verify(p, m, flip(g, 40))
+    bad = bad && !ed25519.verify(flip(p, 0), m, g)
+    bad = bad && !ed25519.verify(flip(p, 17), m, g)
+    yes("{name}: keys, signature, verify", good)
+    yes("{name}: changed message, signature and key are refused", bad)
+}
+
+fun rfc() {
+    vector("RFC 8032 test 1 (0 bytes)", "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60", "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "", "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
+    vector("RFC 8032 test 2 (1 bytes)", "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb", "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72", "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00")
+    vector("RFC 8032 test 3 (2 bytes)", "c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7", "fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025", "af82", "6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc6594a7c15e9716ed28dc027beceea1ec40a")
+    vector("RFC 8032 test 1024 (1023 bytes)", "f5e5767cf153319517630f226876b86c8160cc583bc013744c6bf255f5cc0ee5", "278117fc144c72340f67d0f2316e8386ceffbf2b2428c9c51fef7c597f1d426e", "08b8b2b733424243760fe426a4b54908632110a66c2f6591eabd3345e3e4eb98fa6e264bf09efe12ee50f8f54e9f77b1e355f6c50544e23fb1433ddf73be84d879de7c0046dc4996d9e773f4bc9efe5738829adb26c81b37c93a1b270b20329d658675fc6ea534e0810a4432826bf58c941efb65d57a338bbd2e26640f89ffbc1a858efcb8550ee3a5e1998bd177e93a7363c344fe6b199ee5d02e82d522c4feba15452f80288a821a579116ec6dad2b3b310da903401aa62100ab5d1a36553e06203b33890cc9b832f79ef80560ccb9a39ce767967ed628c6ad573cb116dbefefd75499da96bd68a8a97b928a8bbc103b6621fcde2beca1231d206be6cd9ec7aff6f6c94fcd7204ed3455c68c83f4a41da4af2b74ef5c53f1d8ac70bdcb7ed185ce81bd84359d44254d95629e9855a94a7c1958d1f8ada5d0532ed8a5aa3fb2d17ba70eb6248e594e1a2297acbbb39d502f1a8c6eb6f1ce22b3de1a1f40cc24554119a831a9aad6079cad88425de6bde1a9187ebb6092cf67bf2b13fd65f27088d78b7e883c8759d2c4f5c65adb7553878ad575f9fad878e80a0c9ba63bcbcc2732e69485bbc9c90bfbd62481d9089beccf80cfe2df16a2cf65bd92dd597b0707e0917af48bbb75fed413d238f5555a7a569d80c3414a8d0859dc65a46128bab27af87a71314f318c782b23ebfe808b82b0ce26401d2e22f04d83d1255dc51addd3b75a2b1ae0784504df543af8969be3ea7082ff7fc9888c144da2af58429ec96031dbcad3dad9af0dcbaaaf268cb8fcffead94f3c7ca495e056a9b47acdb751fb73e666c6c655ade8297297d07ad1ba5e43f1bca32301651339e22904cc8c42f58c30c04aafdb038dda0847dd988dcda6f3bfd15c4b4c4525004aa06eeff8ca61783aacec57fb3d1f92b0fe2fd1a85f6724517b65e614ad6808d6f6ee34dff7310fdc82aebfd904b01e1dc54b2927094b2db68d6f903b68401adebf5a7e08d78ff4ef5d63653a65040cf9bfd4aca7984a74d37145986780fc0b16ac451649de6188a7dbdf191f64b5fc5e2ab47b57f7f7276cd419c17a3ca8e1b939ae49e488acba6b965610b5480109c8b17b80e1b7b750dfc7598d5d5011fd2dcc5600a32ef5b52a1ecc820e308aa342721aac0943bf6686b64b2579376504ccc493d97e6aed3fb0f9cd71a43dd497f01f17c0e2cb3797aa2a2f256656168e6c496afc5fb93246f6b1116398a346f1a641f3b041e989f7914f90cc2c7fff357876e506b50d334ba77c225bc307ba537152f3f1610e4eafe595f6d9d90d11faa933a15ef1369546868a7f3a45a96768d40fd9d03412c091c6315cf4fde7cb68606937380db2eaaa707b4c4185c32eddcdd306705e4dc1ffc872eeee475a64dfac86aba41c0618983f8741c5ef68d3a101e8a3b8cac60c905c15fc910840b94c00a0b9d0", "0aab4c900501b3e24d7cdf4663326a3a87df5e4843b2cbdb67cbf6e460fec350aa5371b1508f9f4528ecea23c436d94b5e8fcd4f681e30a6ac00a9704a188a03")
+    vector("RFC 8032 test SHA(abc) (64 bytes)", "833fe62409237b9d62ec77587520911e9a759cec1d19755b7da901b96dca3d42", "ec172b93ad5e563bf4932c70e1245034c35467ef2efd4d64ebf819683467e2bf", "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f", "dc2a4459e7369633a52b1bf277839a00201009a3efbf3ecb69bea2186c26b58909351fc9ac90b3ecfdfbc7c66431e0303dca179c138ac17ad9bef1177331a704")
+}
+
+fun goVectors() {
+    vector("Go vector 0 (0 bytes)", "033e65cb49b882b8d80a3e3645dba1c826f4a7ef0c195935327891a08f59d5a7", "deac183bf525bd32d51905b039c07799560eca1a66d748d841c2fd45e325a25a", "", "c45f5c5bccfc570e2160cc9d78f3ef11d066bcb44d413ac48a0be95751e0bc76c4523d1f80ba3087146f50d60013f7149aef40905de839f584124e3baa2a640a")
+    vector("Go vector 1 (1 bytes)", "a89ca4704f92cf17f8a2267ae5fd1b9540be014393048df252c600604d679a38", "4ac67fc2df5e5eb0cf3cb1478db1d82ac6623dff4c3fe95dcf5e0c891b13413c", "35", "7820caa9b38a00e0d0bb311f49e30c8b833ad812fbabe038ae1ac674e6c96908a8765cefeab03c5ee7f60e42e468b86582ce7f6eb77ae40014f91df95ba80003")
+    vector("Go vector 2 (3 bytes)", "0490fc8d3151a29550df93d5b72bfec04e3d3cfe7fdb9723767cf9f2b72a0313", "f6d05c8bd4e28b7b6acad74445ba59cf588bfc4456f4bce5c57deb24b8523b4f", "767239", "91b4c00677008f41caffdee351c7f51dba96ad5f256301780c0687cbf07207ac57700089e487e0ebc2f6de75932a3c5fd6d95b2977bc18221e2d820d142a3c08")
+    vector("Go vector 3 (31 bytes)", "cc9e170ca3ac763d99df1f8846439196c99942b008b39dee871cd5c663e5ea14", "44fc02f41eee2faaf686684f8e6f92a1f22e207d25b118b1daed24ab36d1a9ba", "582641dd00775c4424ad438a644f1bb6a881b0b82b3c0fbd3750dd5a164419", "656071d2417b0cf8306be90c33640f7ed7c3817f1136f8c8ad5dda801817b0a6e9e26918c241c8d374a057fd13f18c2ac0b9033aea1829de7c672c422895ae08")
+    vector("Go vector 4 (32 bytes)", "bd1538b9650f726013a02ca06102bf7fbcd90def52f09e08e46751af50a18701", "93db920e842329c667a0c73057b02c0bb8667f12f0e6c80af4003a7fda2e40ba", "aece560395aa275b197b47eb7331a3dd0ebc8dba73366626ecab0e40d7452a2a", "8cc89b5502472cd49d2f4e4165aab9bf5eb3afa9967543efcbbcd35df058ea2a22318c585c657a523f81077799b4d8dd966131cea28a2b150c0d9fc866706e08")
+    vector("Go vector 5 (63 bytes)", "eac5c9e452ca61d7f80d3ba2a458be536e29bc6fb463bbcda632ca946015dff8", "1bb6f7f1cfb0717b9be901db591ca57dead83928efc4d64ffad8af9992d21f40", "95758f5a2b383b05b8a4e6278937f994c17808044998a6941f4c5d268878bd559f63c825192f585651768659fff4b46df28a11e2d63d1f30718f2af8d90a4b", "7da14497193d4165118877cb77afc59fb3903d448cfa053cdb1e7b09a9b50b64d25db4fc829ea3118aa9f14609d1cefa75df45656be6bddc443cb25bf2f1a604")
+    vector("Go vector 6 (64 bytes)", "cdd290ad5c87592acfbe09446029e3b9369598e57f60e149c213ee225929c1ed", "0349c2b24dbc9012aed583e7890c2afc9864bec7a1641b4efb62007c3be71fc4", "29c6711d60195f9f3b3d6b6cb6d8aaf0cd292f3bad110f7450a44354f4357f323a004045145019cb5bbc836b680b46cd80630523a34aa2034944b58fc2ccac97", "1ecd927375b5cac47bc2097dadcf8f4d50b9df72f95e98402cd19e8eb269bf763237927f294e8b79d2b26b54fd783a69d12c6124a100d165408fcd201d7e9f00")
+    vector("Go vector 7 (100 bytes)", "7a5c0a59552bcf5bce8b6545087fd675ff944ddba9ad42c3ebb5ffe6a3ef9a82", "afd699a4badec395f92c1a5d6681f7916bf35aa177859a0d6fd23d9401a27ab1", "b215b4901bf57edb624c4fa5da782803b413378fcf9620cb6b6eca3b9db3425f864c7fe7a065f56d5fe934bba51c3d494bd698feeefa0ef0f53bba4e6b36f98386d285a07cf36435e7a3b311a3ba77a1c81a0c53b8efed4c1a3075139e617cb1f650d499", "86f0f8a6cc13027214f91f5cb087644825ab2fc9877ddc6e25f72299ce85d1122d16511880a8edaf4a940565f7d408486d896a48c67ba3897cc242a219bf890a")
+    vector("Go vector 8 (111 bytes)", "3042566ce0f29b9b0c6e8b593a2b9a8e6f6b2a8a48cad598df5430060850a351", "7b627cc53f6433b43a9857d10f97ef3debdbb5f8bcc26c4f8f0d2a429ef2dadf", "08861b7e936b0df0cfe33990942699321d376a01708d199efd4db508e8ca17e6ca7e7d1ee93285ffffeb3dc56bef289e1ad1398cf154f63eb0a45907692388a89245684e30898896c2486ff0af14bdb05ec7589bfd67b72421b4b8462d1c5fd49c2053dc180623219d1e2521a8b7a0", "1c410402a8d08af2b1f78e1701b41e8f72e4fb4561cf3edbf2e2327b4f7a14cf550be22adb470dd79bbefa7ab1f01e51c36127a428cd26836c52e529bf7c2e02")
+    vector("Go vector 9 (112 bytes)", "db9cc0bc76589097444e7695bd059c739434057a03228d90fe5fcbc429e5504e", "4d382c0d2ecd5169d096666b578878331c7899c0aff9d86c750998b540562d0a", "7f05d41f7f6e3215eb47de44c3574d137908af986c18687b3711abb7b6262a987ada356d3c5598c77ebfb5b4918013bc451310802a89df1b7cc3d1202dea4da3773f6d74511ae415a0d1e12126f8f0f3b3d4d85fe808ecb0e2d097e53f4fa25a279574a6269f613fb4aea83fe86f0d88", "7112f36fb2b401ad6423556493fd6b41d1fb08f1daf505b2bcde7f3b27541c0d8c002c987ee8ed8c5dac727ddd4fd41b552faa7b27d05f0a66111bf702148102")
+    vector("Go vector 10 (113 bytes)", "7d115fc294d1cf3645b216f18f011bf7a04a6ff00a33eab7f576047a03859847", "91a886ef328771d120e721caab3caf655e239265963cd81fa4f3ceeea97d3bcf", "6371f1a231aeef8701cebe3fb997f529d674b05d42c69bc153bcb7fb55a2cf6e4e31a9d826474817c1c71bfcf17b90392cad41cd51e95892757752474480d23a0585ff699476c9ce9a3c2726bf4d4d48ffe886e724f436dea7ed7439b0583aece51e0ad14d97c623cdb87a3f296dacd72d", "990a38ae12d61a5fcf330e6d21b405242dc14a8e0ddb252ade99a9deda7aef06cf04bdaae342130ae727efa94f1464f889c59c48f3c8690da7944c85db5e9203")
+    vector("Go vector 11 (127 bytes)", "fbe389dafdc42a14ff3c21156fea0026b54572c213d8ef53c91b8e5ec6feaff3", "9e1fde406469e55c84eb2461aea4ca23ce7e9f6fa62f9fbcf13104f8658ce20e", "c9be0e3530e19cf23fcc278bebe4080971e75cc4d06f64a35bf30a2f003ef028efb4d28394ec9239b9c78aa7b5c13fdc9a6e648147f6deb3afe01af3b4f326001b6b0929e2dd60337097e2bbcb0f18cc5e624037315161bb386edb01b5b715f644183bc8bca4f3ccf2238627074fa3ef365ff62e207d83dc89ba4bf7b07aaf", "eabcb2cbc1787fc72a7db9848cbb3d1c9a83615b274703959cce6820486176001052d6656c6a8875bc1af72959ea6a2445101b1432a1f8bc897193915afc8801")
+    vector("Go vector 12 (128 bytes)", "7f21aada49e2128f8ded460be16e565997ad6fb15b306ffff348e30954a0159e", "45546cd3e271784147f44159144a301b939f3d43feeff74d85846cd6096042e7", "16eaf181d7f4e319e55647f53de65a89f437598326edffca130899e97eaf562649e501fd4fcdb98f4f14d428f4a7f5f375d1b3f9990ab50d29da64f5ac32f4e5d3a3b54f9c35b9652f39919ccf8e48dc2899269a361dbdbfab1dd5f8cc3ab41bf23c26346def69b6521f36926ec78370fd86f9ac4bfdb8b1f9f98f0ae05693ce", "2a89974d678a04b2e314610040d42b9c2763ac6c15eede85d57a6bdb92d68150635938c74dcbeeedeb6b603878e662801946eb5eb0617f2c12d692c106c46403")
+    vector("Go vector 13 (129 bytes)", "4b05747a98fee0eddecbcf19ed46b0b2e3705f207ba189fc8ac4b86f8419652d", "9d57b0170976cd3909b157fed96cfd8d4cc4c0a829ec0a5d7929af75d528620f", "a545611907474d4d166cb1100c26fcd69125fc58cdd7abc70923f61b665429fe8b413762c1dd62bf82961dd0ca344946b476529c127087dcbe0a7986a8759eaf527d87d48680dadcff68e70a97072ad276fc5488523f8ce83e715f5ba99a814bfb3b87b02b5e0815336a90ade0987285d6ae92ce2e5a5e35b0f9bd46787314575d", "700abcded5a1dedb628c973780921a3639de31410e46e85bef7d470ee047bd46f1847f620d1386b5cba288d42ba2843d23722aba8c447cad495a751b77650201")
+    vector("Go vector 14 (200 bytes)", "8fc3772d3a5caa711441c78c9faec8e7532130537137829ba9974d1b14f1f9cd", "9279525cbbef47bfb0621b7fc95a4b641cb70f3b2c0b658d3c229d597b119081", "99db911f008fe6799ddcc00e7266fc63267843240d05c2e81561fdf6fb95c64898c6515d9026760013b11c232d4341cff76b8b956343941c17767cdafc2cd07a279f9e4f7ede5dcb85a2ce02984bba1b2f23a64fbfe5546a0c4db5ea3f97b16f217f80cce27837815917302538262dee86dfdc329acfbcd96c0b5ae9301e581c2a6426fd26e12144a7c70ea77357886403ae5dffeb1e57fe38f45c8b071ae6b34aa98b29a35e5773fa418dfb65e5d8d7413151364a69da6e6966c49582ce98dc7e914163296ae6ea", "9c79bf21c3bd6998bda2b865c9e220ad945cabc41f8e297304a79fadc15aece9016e062580cad881600fe2228b2f4dfdccfe9fbf75292070d4243990863b1104")
+    vector("Go vector 15 (239 bytes)", "41647d209806f32354b41323de754d7848d86885da346285b3ac2dc93f4fc930", "3f92bc57f50a70524435b7c7e62eb7dcf181d6d1cf37142e632dd9dd43bde29b", "ac4b84cf9c8513b5db9677a4ea056f8798c8d6abc7921225201a59f9c83530c8312a6798b2084100dc1a3d60a6249601ede575dcec75594709172911b2d4e4385b9d55c1d15c2aa73c33190a2711290afbfa9c040a2d006851bef6e9ac17e558cbaed57acd02546dbe25b9019d9a06a5b2e14a4ec9060787f8f746697bb18cd2b6b77e2610f7ab0524e5943743fa991ff7b028360a6f347212201344fe0ac10fe5833b0a7746d06a4f1df279ccb9b88937a0e705a19ff4ea5f553ce84145737ea3c11989a8df02f9944dec8b6cf462dc14c81657f605956f7fb78b46942bb6162aac6fc41710aa597d0fa463b077cd", "a4b6a9c6cd2ca159f78d6338813be66cca2b4cf4d2bb837b5a4369ac780b396d4901f134a278513bd49f7b6aac77b079f63fe5d430fa800899ad9ea053654c0f")
+    vector("Go vector 16 (240 bytes)", "77f05fed6e34778d014a4560419ba7b04d09aa5cdd9fb5771ac4c7f2dbff2a0f", "30d012f663ffa3aecda46a89395272c1874bfb68e1cf0909ed105362e2e232c6", "2deb4f4f3fbfaafc61053b6e147a9ef17a2b7b7e0f5d4fb380318ec1ef5b4cb4df5079190c25a77c0fbeefda06a213951fabc4354db70feadb06013f9327ce39699d0de1e25d6a2b06f38d832eb29ee3f6b5d8a6d1a89c2a3d00c754d2d707a5df3ed980f7f1788d83c1cf33232acdc25fcfeb17760b8413dd4df61bf6dabd01b7388ca6a4b648a878558e00622399d29a995cc88c01070eeb2c2743c0276390805efa1aef1b9fa0cefd03bda33526c2145e1d5d642806322d5c872d99469f6ca5fe06689d63363f3124e19dbc5a1384088244b775131aee92384723731da15600a64993a020a248dfe43c96b6debc4f", "ffc84c1218890a0673652fd30706aa897b167113a124415ab6b996761055f92698d3526050e0b3ac06210c29d45988f87a76a6189ad56ade54a2866bb7604f03")
+    vector("Go vector 17 (255 bytes)", "7c498a93e116e81ac3da732d90b04ec6f5e852217740c30146e1b37f8ed4503d", "6be5fe7dce13445b1d7d541a6a0021f0d52dbe77ef3745d971c51663e9f405a4", "4e0a5448fa3c8e8467308b1a687f9b28f18b4fb7cd65c6cdc4ace569b576e5cfca105566a29037d495bfe796ad99e027e7ebac588c436084d55e6b2c610733cb62ec91b7f3ea64c1160fd842e26cd4d1dcc5d5a2c6c4d5f5092d3cf44ece18efea30d2b2bb9aded6ee4351762879825d0b9702a9db97d4befc386a0760b9fad86f18ef3a9516599819916dafccee1e97c68834d1f6fab9d4fbb65ad54df885a757c49d5ac4196a2ab7c1f64bb4236081ffcdd2f2a463aa516260ebd7b0704c7d65ba360a6ce008bf9e769ba38d804b21245efee3b45028e92776f0b16657d74159fb26df61a1d7c27fe6e40badc7744aaeec124241c08d189e6cdbf255354e", "dad3fbbe9cb8efd331d1007291b6404e90890d2ae4263ca04a7547fcde28c8b19ad62fc60729f141da9005ec9793246073b8bcfba4dab2cec106ae9799f8230f")
+    vector("Go vector 18 (256 bytes)", "b94b45177dcacb49e8578b5b739fde864da903e1e3bf4fef1e9e15bd8449bf1a", "84f2fe868d551192c41411a6d66f9f12f9ff38061a8bca34f7fe0b8d3719f681", "78024d3c66631ba2caf98c904305b257193136a2d31bcaef19e00f3ff3796a5cdddf7fd6512b4aa917185b987ab4ad2a459ab3bb1ad290ab8a463a7a2954d2c79244f627b4197e3250a99126d6c714b86661189802ae801e07d5c2b84dfff6ca1348c467bfeedb94d11a5c8fd3ce746b70638bb99daa8b3f87407b966e32acaa553bd539b711a1a9761e3f8ee64b15cad12465d5fa94482dae8f7f54c747676c59117215bb0a1946142ac3f2c1d0af92f215adbe4affc4578edcffdb96a937fffd40cb69f75897d171be3838ecc729d4dd87294da198d7399e6a4b91f282154d18f463cfb01bc1fbf1306f59c597f43f1adb1123987045b6644a2f0497371b84", "b13a78e83145c1b021e7639a735fd4b3da3a80e907d5e1a97710b7b90d635b83885572c41d318c41b9849ad765cf46d8d1313c039c97304beeacf6bb64420302")
+    vector("Go vector 19 (300 bytes)", "6248588a7e7913c0d128f7f9e8796c46fe68bae96c3aeef360f5dc5664ea1968", "55984a43e72ec0ff0ecea779a2b909ef73ec7ca44a9d48566646b34ff0b4cadf", "e20c1f7296d2950da990d8a567abb1a5b00184a71b02b3f095fc04c1239cf793cbea685284f0f925fb1d07ebdb56ded43c709fb25f1ccf0c186b2b20db5109f4fe441e0a0243b340bf63d33b86dfabcbdb8de948d0a055571c66d01d23481f0bc6ebdc136a2d05dc71fabaca89e27166b699edd411a02f069b1fa042455f03dc0e6a5d33b51e8ce9a3a65f764dc19fdc7b058041f56f99f3ee47273b285ae112c4f1b37816f5ac567ae3716b2dd34409a7798f4b7171de236c835ecf2ae069f0de20911b268e1cae94bbdaeb77f480f4dc13b44e23dc0a9a5d93f892186e2f697e4cab013aaa669cf28ffc675f405fb895e64d0eaafedaf4ab738b74354b2d484c514f21b46afb49a6d2e9eb2322acb65fce90c639dd596fd542840b5d157038fa33b849cb30f904b398e866", "c8f68c4c6dc2a898b52bed7265f008240e2fc0afa27c2264b4e83741ef56b9f1d47c63e815ca4551f376ff53e8395f94a0fc10758d8df1120003ed0dd49b980a")
+    vector("Go vector 20 (500 bytes)", "643fdce49741e21d910db8a3bc7458aa200d0d6450c000f118285fbcd1e286dc", "cda3ecf52a6ca4a6ceab0eea01b9bae538930659ad1ec428ae676a6d3f2a4939", "00bc225b3b0fd9beeba6cd4ae32a72496465571e1d7eed853188e4c9d43f3188b238d0f2dfeb70327d37767f733e2450d9b2afa3c8e02d6f07cb2f144a72b17e21f1998dc4ccbfbe5a6c4b2f798fa91168bacd319135e03a2a9e78420ce27d619c99e06af16dc32ef73bb28a9e15ee7d6e6ace609a0d9a50103da9c9eeecd6b5ae92db47cc489ce454d76c73a305d784941382ad5cc0e694e2f748fae4a254b3aa2d2a7daecd24e831f629d9cc61654508cc5ba4e0148792fb475ef9d113a530fb9e733282e79c43b4ae99e929d11505204e3ff5c331fd7026635da70f669826697e0a1857ca2b2710ed6a64cfb6850b6f21d736712dbb361585b0aa19445a6e5154ebfdac601371bb2af650f7a104eef29020ba22e9343b6b5834ed8e7487f510ca45deac73b5711298635bc4b84dd3e657f08ead76fdcb0e5289d7c73ee149033dfce6372267ef4f15551bcc99f1ef39891f47a7be485e72314bbb859ac6db3ab5d654d5da35ae9e25b9413950e6eaf40aced8fc6a28297222b507890f391293e9937ba1573184b1d8a4fec6d0ecd2d11aadd4d99336718a560e4bfb9e105e8b6cde01d53b909e1befbe697f63c47034a4b7a0cb1833934b9f7a614aaed5618b2ca8c760115491d38b8d887ec94944ee50d7ab348f9b5678f2fb31f38502beb10d7fef757d396b76750042bfb8533dfb7caade", "193d4d343141682e28d04ae573291db6dad98e16b2ea30f74b3ba9887eeecd81895024778a665006811a65b12bf17a6a9bda2a15f948c739051a5fbbee461d05")
+}
+
+fun refused() {
+    let seed = h("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+    let pk = h("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
+    let sig = h("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
+    yes("the valid signature of test 1", ed25519.verify(pk, [], sig))
+    // S + L: the same point equation, but S is not below L
+    yes("S + L is refused", !ed25519.verify(pk, [], h("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901554c8c7872aa064e049dbb3013fbf29380d25bf5f0595bbe24655141438e7a101b")))
+    yes("S = L is refused", !ed25519.verify(pk, [], h("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010")))
+    var top = sig
+    top[63] = top[63] | 0x80
+    yes("S with the top bit set is refused", !ed25519.verify(pk, [], top))
+    // lengths
+    yes("short key", !ed25519.verify(pk[0:31], [], sig))
+    yes("long key", !ed25519.verify(pk + [0], [], sig))
+    yes("empty key", !ed25519.verify([], [], sig))
+    yes("short signature", !ed25519.verify(pk, [], sig[0:63]))
+    yes("long signature", !ed25519.verify(pk, [], sig + [0]))
+    yes("empty signature", !ed25519.verify(pk, [], []))
+    yes("a key where the signature goes", !ed25519.verify(pk, [], pk + pk))
+    let ver = ed25519.verifier(pk)
+    yes("a verifier: the valid signature", ver.valid && ed25519.verifyWith(ver, [], sig))
+    yes("a verifier: S + L is refused", !ed25519.verifyWith(ver, [], h("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901554c8c7872aa064e049dbb3013fbf29380d25bf5f0595bbe24655141438e7a101b")))
+    yes("a verifier: S = L is refused", !ed25519.verifyWith(ver, [], h("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010")))
+    yes("a verifier: wrong lengths are refused", !ed25519.verifyWith(ver, [], sig[0:63]) && !ed25519.verifyWith(ver, [], sig + [0]) && !ed25519.verifyWith(ver, [], []))
+    yes("a verifier of a short key verifies nothing", !ed25519.verifier(pk[0:31]).valid && !ed25519.verifyWith(ed25519.verifier(pk[0:31]), [], sig))
+    // keys that are not points
+    var big = List.filled(32, UInt8(255))
+    big[0] = 0xed
+    big[31] = 0x7f
+    yes("y = p (not canonical)", !ed25519.verify(big, [], sig))
+    var big2 = List.filled(32, UInt8(255))
+    big2[31] = 0x7f
+    yes("y = 2^255 - 1 (not canonical)", !ed25519.verify(big2, [], sig))
+    var zeroSign = List.filled(32, UInt8(0))
+    zeroSign[0] = 1
+    zeroSign[31] = 0x80
+    yes("x = 0 with the sign bit set", !ed25519.verify(zeroSign, [], sig))
+    var offCurve = List.filled(32, UInt8(0))
+    offCurve[0] = 2
+    yes("y = 2 is not on the curve", !ed25519.verify(offCurve, [], sig))
+    yes("a verifier of keys that are not points verifies nothing", !ed25519.verifier(big).valid && !ed25519.verifier(big2).valid && !ed25519.verifier(zeroSign).valid && !ed25519.verifier(offCurve).valid && !ed25519.verifyWith(ed25519.verifier(big), [], sig))
+    // the key and the seed, signature of the key's own
+    let other = h("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb")
+    yes("another seed's key does not verify", !ed25519.verify(ed25519.publicKey(other), [], sig))
+    yes("another seed signs another signature", ed25519.sign(other, []) != sig)
+    yes("signing is deterministic", ed25519.sign(seed, [1, 2, 3]) == ed25519.sign(seed, [1, 2, 3]))
+}
+
+fun roundTrips() {
+    var ok = true
+    var seed = crypto.sha512([1, 2, 3])[0:32]
+    for n in 0..<40 {
+        let key = ed25519.privateKey(seed)
+        let msg = crypto.sha512(seed)[0:n]
+        let sig = ed25519.sign(key, msg)
+        ok = ok && sig.count == 64 && ed25519.verify(key[32:64], msg, sig)
+        ok = ok && !ed25519.verify(key[32:64], msg + [7], sig)
+        seed = crypto.sha512(sig)[0:32]
+    }
+    yes("40 keys sign and verify messages of 0 to 39 bytes", ok)
+    let k = ed25519.generateKey()
+    yes("generateKey: 64 bytes, public half is the seed's", k.count == 64 && k[32:64] == ed25519.publicKey(k[0:32]))
+    yes("generateKey: two keys differ", k != ed25519.generateKey())
+    var big: [UInt8] = []
+    for i in 0..<100000 {
+        big.append(UInt8(i % 251))
+    }
+    let sig = ed25519.sign(k, big)
+    yes("a 100000-byte message", ed25519.verify(k[32:64], big, sig) && !ed25519.verify(k[32:64], big[0:99999], sig))
+}
+
+/// The portable path (what runs where there is no kernel) agrees on keys, signatures
+/// and verdicts.
+fun portable() {
+    let v = [
+        ("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60", "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "", "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"),
+        ("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb", "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72", "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"),
+        ("db9cc0bc76589097444e7695bd059c739434057a03228d90fe5fcbc429e5504e", "4d382c0d2ecd5169d096666b578878331c7899c0aff9d86c750998b540562d0a", "7f05d41f7f6e3215eb47de44c3574d137908af986c18687b3711abb7b6262a987ada356d3c5598c77ebfb5b4918013bc451310802a89df1b7cc3d1202dea4da3773f6d74511ae415a0d1e12126f8f0f3b3d4d85fe808ecb0e2d097e53f4fa25a279574a6269f613fb4aea83fe86f0d88", "7112f36fb2b401ad6423556493fd6b41d1fb08f1daf505b2bcde7f3b27541c0d8c002c987ee8ed8c5dac727ddd4fd41b552faa7b27d05f0a66111bf702148102"),
+    ]
+    var ok = true
+    for (seed, pk, msg, sig) in v {
+        let s = h(seed)
+        let m = h(msg)
+        ok = ok && ed25519.publicKeyPortable(s) == h(pk)
+        ok = ok && ed25519.signPortable(s, m) == h(sig)
+        ok = ok && ed25519.verifyPortable(h(pk), m, h(sig))
+        ok = ok && !ed25519.verifyPortable(h(pk), m + [1], h(sig))
+        ok = ok && !ed25519.verifyPortable(h(pk), m, flip(h(sig), 40))
+    }
+    yes("portable path: keys, signatures, verdicts", ok)
+    let sig = h("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
+    yes("portable path: S + L refused", !ed25519.verifyPortable(h("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"), [], h("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901554c8c7872aa064e049dbb3013fbf29380d25bf5f0595bbe24655141438e7a101b")))
+    var zeroSign = List.filled(32, UInt8(0))
+    zeroSign[0] = 1
+    zeroSign[31] = 0x80
+    yes("portable path: x = 0 with the sign bit refused", !ed25519.verifyPortable(zeroSign, [], sig))
+    var big = List.filled(32, UInt8(255))
+    big[0] = 0xed
+    big[31] = 0x7f
+    yes("portable path: y = p refused", !ed25519.verifyPortable(big, [], sig))
+    yes("portable path: short signature refused", !ed25519.verifyPortable(h("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"), [], sig[0:63]))
+}
+
+fun worker(good: Atomic[Int], b: Int) {
+    let key = ed25519.privateKey(List.filled(32, UInt8(b)))
+    for i in 0..<20 {
+        let msg = [UInt8(i), UInt8(b)]
+        let sig = ed25519.sign(key, msg)
+        if ed25519.verify(key[32:64], msg, sig) && !ed25519.verify(key[32:64], msg + [1], sig) {
+            good.add(1)
+        }
+    }
+}
+
+/// Four tasks at once; this runs first, so the tables are built by whichever gets there.
+fun parallel() {
+    let good = Atomic(0)
+    scope {
+        for t in 0..<4 {
+            spawn worker(good, t + 1)
+        }
+    }
+    yes("4 tasks sign and verify at once, the first use of the tables among them", good.load() == 80)
+}
+
+fun main() {
+    parallel()
+    rfc()
+    goVectors()
+    refused()
+    roundTrips()
+    portable()
+    print("done")
+}

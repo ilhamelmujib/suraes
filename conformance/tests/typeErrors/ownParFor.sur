@@ -1,0 +1,8 @@
+// expect: `total` is mutated by many parallel iterations (data race)
+fun main() {
+    var total = 0
+    par for i in 0..<10 {
+        total += i
+    }
+    print(total)
+}

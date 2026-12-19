@@ -1,0 +1,18 @@
+// expect: `Dog` redefines `describe`, which `extension Describable` gives every type
+protocol Describable {
+    fun name() -> String
+}
+
+extension Describable {
+    fun describe() -> String = "I am {name()}"
+}
+
+struct Dog: Describable {
+    fun name() -> String = "dog"
+
+    fun describe() -> String = "woof"
+}
+
+fun main() {
+    print(Dog().describe())
+}

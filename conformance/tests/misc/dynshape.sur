@@ -1,0 +1,9 @@
+// `?` dimensions pass the static check; a mismatch panics at runtime.
+import std.ai.*
+
+fun proj(x: Float[?, ?]) -> Float[?, 2] = x @ ones(3, 2)
+
+fun main() {
+    print(proj(zeros(5, 3)).shape)
+    print(proj(zeros(5, 4)).shape)
+}

@@ -1,0 +1,140 @@
+// Loops over [Double] lists that arm64 runs two elements at a time
+// (compiler/lvector.sur) give the same bits as the same work done one element at a
+// time with `while` (never vectorized): every length (tails), offsets, operators,
+// fused multiply-adds, literals, invariant values, shared lists, and loops whose
+// check fails (the loop as written runs then).
+
+fun fill(n: Int, seed: Int) -> [Double] {
+    var xs: [Double] = []
+    var s = seed
+    for _ in 0..<n {
+        s = (s * 1103515245 + 12345) % 2147483648
+        xs.append(Double(s % 2001 - 1000) / 7.0)
+    }
+    xs
+}
+
+fun same(a: [Double], b: [Double]) -> Bool {
+    if a.count != b.count {
+        return false
+    }
+    var i = 0
+    while i < a.count {
+        if a[i] != b[i] {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fun main() {
+    var bad = 0
+    var checks = 0
+    for n in 0..<22 {
+        let b = fill(n + 3, 7 + n)
+        let c = fill(n + 3, 99 + n)
+        let k = 1.0 / 3.0
+        let off = 3
+
+        // c[j] += k * b[j + off - 3]  (fused multiply-add)
+        var v1 = fill(n, 5)
+        var s1 = v1
+        for j in 0..<n {
+            v1[j] += k * b[j]
+        }
+        var j = 0
+        while j < n {
+            s1[j] += k * b[j]
+            j += 1
+        }
+        checks += 1
+        if !same(v1, s1) {
+            bad += 1
+        }
+
+        // x[j] = b[j + 2] * c[j] - 1.5, and x[j] -= b[off + j] * k
+        var v2 = List.filled(n, 0.0)
+        var s2 = List.filled(n, 0.0)
+        for i in 0..<n {
+            v2[i] = b[i + 2] * c[i] - 1.5
+        }
+        for i in 0..<n {
+            v2[i] -= b[off + i] * k
+        }
+        j = 0
+        while j < n {
+            s2[j] = b[j + 2] * c[j] - 1.5
+            j += 1
+        }
+        j = 0
+        while j < n {
+            s2[j] -= b[off + j] * k
+            j += 1
+        }
+        checks += 1
+        if !same(v2, s2) {
+            bad += 1
+        }
+
+        // division, negation, a sum then a product, several statements
+        var v3 = fill(n, 11)
+        var w3 = fill(n, 13)
+        var s3 = v3
+        var t3 = w3
+        for i in 0..<n {
+            v3[i] = -(b[i] + c[i]) / 2.5
+            w3[i] *= c[i + 1] + k
+        }
+        j = 0
+        while j < n {
+            s3[j] = -(b[j] + c[j]) / 2.5
+            t3[j] *= c[j + 1] + k
+            j += 1
+        }
+        checks += 2
+        if !same(v3, s3) {
+            bad += 1
+        }
+        if !same(w3, t3) {
+            bad += 1
+        }
+
+        // a shared list changed in the loop: the copy keeps its values
+        var v4 = fill(n, 17)
+        let keep = v4
+        for i in 0..<n {
+            v4[i] += keep[i] * 2.0
+        }
+        var s4 = keep
+        j = 0
+        while j < n {
+            s4[j] += keep[j] * 2.0
+            j += 1
+        }
+        checks += 2
+        if !same(v4, s4) {
+            bad += 1
+        }
+        if !same(keep, fill(n, 17)) {
+            bad += 1
+        }
+    }
+    // a range starting inside the list: checked against the list's length
+    var tail = fill(10, 3)
+    let src = fill(10, 4)
+    for i in 4..<10 {
+        tail[i] += src[i - 4 + 2]
+    }
+    var stail = fill(10, 3)
+    var j = 4
+    while j < 10 {
+        stail[j] += src[j - 4 + 2]
+        j += 1
+    }
+    checks += 1
+    if !same(tail, stail) {
+        bad += 1
+    }
+    print("{checks} checks, {bad} different")
+}

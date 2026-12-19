@@ -1,0 +1,9 @@
+// A private `zeros` of another module does not hide the `zeros` of `import std.ai.*`.
+
+import std.ai.*
+import shadowHelper
+
+fun main() {
+    let m: Float[2, 3] = zeros(2, 3)
+    print(m, shadowHelper.nine())
+}

@@ -1,0 +1,79 @@
+// A list literal held in a `let` or `var` and then stored in a struct, class or enum
+// payload is owned by that value: nothing leaks (the program fails if a block does).
+struct Plain {
+    b: [Int]
+}
+
+struct Bytes {
+    data: [UInt8]
+}
+
+struct Names {
+    names: [String]
+}
+
+class Holder {
+    b: [Int]
+}
+
+enum Shape {
+    Poly([Int])
+    Dot
+}
+
+struct Outer {
+    inner: Plain
+    rows: [[Int]]
+}
+
+fun mk(b: [Int]) -> Plain = Plain(b=b)
+
+fun main() {
+    let typed: [Int] = [5, 1]
+    let a = Plain(b=typed)
+    print(a.b.count)
+
+    let untyped = [5, 1, 9]
+    let u = Plain(b=untyped)
+    print(u.b)
+
+    var mutable: [Int] = [7, 8]
+    let m = Plain(b=mutable)
+    print(m.b)
+
+    let used = [3, 4]
+    let k = Plain(b=used)
+    print(k.b.count + used.count)
+
+    let raw: [UInt8] = [1, 2, 3]
+    let by = Bytes(data=raw)
+    print(by.data.count)
+
+    let c = Holder(b=[2, 2])
+    let cl = [6, 7]
+    let h = Holder(b=cl)
+    print(c.b.count + h.b[1])
+
+    let p = [1, 2, 3]
+    let s = Shape.Poly(p)
+    when s {
+        .Poly(xs) -> print(xs.count)
+        .Dot -> print("dot")
+    }
+
+    let words = ["x", "yy"]
+    let n = Names(names=words)
+    print(n.names)
+
+    let inner = [4, 5]
+    let o = Outer(inner=Plain(b=inner), rows=[[1], [2, 3]])
+    print(o.inner.b.count + o.rows.count)
+
+    let viaFun = [9, 9, 9]
+    let f = mk(viaFun)
+    print(f.b.count)
+
+    let t = [1, 2]
+    let pair = (Plain(b=t), 1)
+    print(pair.0.b.count + pair.1)
+}

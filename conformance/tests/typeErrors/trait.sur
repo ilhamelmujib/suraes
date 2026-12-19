@@ -1,0 +1,4 @@
+// expect: `Dog` implements protocol `Describe` but does not have method `describe` yet
+protocol Describe { fun describe() -> String }
+struct Dog: Describe { name: String }
+fun main() {}

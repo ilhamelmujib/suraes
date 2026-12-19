@@ -1,0 +1,6 @@
+// expect: parameter 0 of type `Int` cannot be differentiated
+import std.ai.*
+fun f(n: Int, x: Float[?]) -> Float = x.sum()
+fun main() {
+    let g = grad(f)(1, zeros(3))
+}

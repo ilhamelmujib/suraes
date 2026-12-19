@@ -1,0 +1,28 @@
+import std.fs
+
+struct Bag {
+    items: [Int]
+
+    // a program's own lowerCamelCase method wins over the library's name
+    fun isEmpty() -> Bool = false
+}
+
+fun main() {
+    let xs = [3, 1, 2]
+    let none_: [Int] = []
+    print(xs.count, xs.isEmpty, none_.isEmpty)
+    print(xs.count { it > 1 })
+    let s = "Hello, World"
+    print(s.startsWith("Hello"), s.endsWith("x"), s.uppercased(), s.count)
+    print(s.splitOnce(", "))
+    print(42.toString() + "!", 2.5.toString())
+    var m: [String: Int] = ["a": 1]
+    print(m.containsKey("a"), m.count, m.isEmpty)
+    print(xs.sortedBy { -it })
+    let maybe: Int? = some(4)
+    print(maybe.isSome(), maybe.unwrapOr(0))
+    assertEq(xs.count, 3)
+    print("12".parseInt(), "x".parseInt())
+    print(Bag(items=[]).isEmpty())
+    print(fs.exists("/definitely/not/here"))
+}

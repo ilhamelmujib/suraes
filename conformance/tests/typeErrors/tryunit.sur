@@ -1,0 +1,5 @@
+// expect: `?` is only allowed in a function that returns `Result`; this function returns `()`
+import std.fs
+fun main() {
+    let t = fs.read_text("x")?
+}

@@ -1,0 +1,114 @@
+// Tensors of a model file streamed from the disk: `g.tensor[…](name).to(disk)` keeps
+// the blocks in the file and reads them when an operation needs them. The test writes a
+// GGUF file with float16 matrices, then checks that streamed weights give the same
+// results as the mapped ones: once read, again from the cache, after `prefetch`, with a
+// cache too small for all of them (each read takes the place of the one used least
+// recently), and copied back into memory with `.to(cpu)`.
+import std.ai.*
+import std.ai.nn
+import std.ai.io
+import std.fs
+
+/// The bits of `x` as a float16 (x is k / 8 for a small integer k).
+fun f16Bits(x: Double) -> Int {
+    if x == 0.0 {
+        return 0
+    }
+    var m = if x < 0.0 { -x } else { x }
+    var e = 15
+    while m >= 2.0 {
+        m = m / 2.0
+        e += 1
+    }
+    while m < 1.0 {
+        m = m * 2.0
+        e -= 1
+    }
+    let sign = if x < 0.0 { 1 << 15 } else { 0 }
+    sign | (e << 10) | Int((m - 1.0) * 1024.0)
+}
+
+/// Little-endian bytes.
+fun le(inout b: [UInt8], x: Int, k: Int) {
+    for i in 0..<k {
+        b.append(UInt8((x >> (8 * i)) & 255))
+    }
+}
+
+fun text(inout b: [UInt8], s: String) {
+    let bs = s.bytes()
+    le(&b, bs.count, 8)
+    b.addAll(bs)
+}
+
+/// A GGUF file with `n` float16 matrices `w{i}` of `rows × cols` values k / 8.
+fun write(path: String, n: Int, rows: Int, cols: Int) -> Result[(), Error] {
+    var head: [UInt8] = []
+    le(&head, 0x46554747, 4)
+    le(&head, 3, 4)
+    le(&head, n, 8)
+    le(&head, 0, 8)
+    var data: [UInt8] = []
+    for i in 0..<n {
+        text(&head, "w{i}")
+        le(&head, 2, 4)
+        le(&head, cols, 8)
+        le(&head, rows, 8)
+        le(&head, 1, 4)
+        le(&head, data.count, 8)
+        for j in 0..<rows * cols {
+            le(&data, f16Bits(Double((j * 7 + i * 3) % 33 - 16) / 8.0), 2)
+        }
+        while data.count % 32 != 0 {
+            data.append(0)
+        }
+    }
+    while head.count % 32 != 0 {
+        head.append(0)
+    }
+    fs.writeBytes(path, head + data)
+}
+
+/// Whether two tensors hold the same values.
+fun equal(a: Float[?, ?], b: Float[?, ?]) -> Bool = Double((a - b).abs().max()) == 0.0
+
+fun main() -> Result[(), Error] {
+    let path = "stream.gguf"
+    write(path, 4, 48, 64)?
+    let g = io.gguf(path)?
+    var ws: [Float[?, ?]] = []
+    var ds: [Float[?, ?]] = []
+    for i in 0..<4 {
+        let w = g.tensor[Float[?, ?]]("w{i}")?
+        ws.append(w)
+        ds.append(w.to(disk))
+    }
+    print(ws[0].device, ds[0].device, ds[0].shape)
+    let x = (arange(128) % 9.0 - 4.0).reshape(2, 64) / 4.0
+    // the first read, then from the cache
+    print("read", equal(nn.linear(x, ds[0]), nn.linear(x, ws[0])))
+    print("cached", equal(nn.linear(x, ds[0]), nn.linear(x, ws[0])))
+    // read ahead
+    prefetch(ds[1])
+    print("prefetched", equal(nn.linear(x, ds[1]), nn.linear(x, ws[1])))
+    // a cache of two matrices: each read takes the place of the one used least recently
+    diskCache(2 * 48 * 64 * 2)
+    for round in 0..<3 {
+        var same = true
+        for i in 0..<4 {
+            if round == 1 {
+                prefetch(ds[(i + 1) % 4])
+            }
+            same = same && equal(nn.linear(x, ds[i]), nn.linear(x, ws[i]))
+        }
+        print("round", round, same)
+    }
+    // other operations, views, and a copy in memory
+    print("sum", Double(ds[2].sum()) == Double(ws[2].sum()))
+    print("rows", Double((ds[3][1] - ws[3][1]).abs().max()) == 0.0)
+    let c = ds[3].to(cpu)
+    print("cpu", c.device, equal(nn.linear(x, c), nn.linear(x, ws[3])))
+    print(diskStats().contains("bytes in"))
+    fs.remove(path)?
+    ok(())
+}

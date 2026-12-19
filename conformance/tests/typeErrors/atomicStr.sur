@@ -1,0 +1,5 @@
+// expect: an `Atomic` holds an `Int` or a `Bool`, not `String`
+fun main() {
+    let a = Atomic("x")
+    print(a)
+}

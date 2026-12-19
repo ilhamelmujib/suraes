@@ -1,0 +1,5 @@
+// `int32BE` and its kind read bytes: a list of other elements does not have them.
+fun main() {
+    let xs = [1, 2, 3, 4]
+    print(xs.int32BE(0))
+}

@@ -1,0 +1,50 @@
+// A class whose fields are `let` (or atomics and locks) is `Sync`: tasks may share
+// it. A `Mutex` may hold any class, since only one task at a time reaches it
+// (reference 05 §B.3).
+class Config {
+    let name: String
+    let size: Int
+    hits: Atomic[Int] = Atomic(0)
+    log: Mutex[[String]] = Mutex([])
+}
+
+class Counter {
+    items: [String] = []
+}
+
+struct Point {
+    let x: Int
+    y: Int
+}
+
+fun main() {
+    let c = Config(name="cfg", size=3)
+    let total = Atomic(0)
+    scope {
+        for i in 0..<4 {
+            spawn {
+                let _ = c.hits.add(1)
+                let _ = total.add(c.size)
+                c.log.with { inout l -> l.append("task {i}") }
+            }
+        }
+    }
+    print(c.name, total.load(), c.hits.load(), c.log.with { l -> l.count })
+    let sum = Atomic(0)
+    par for i in 0..<100 {
+        let _ = sum.add(c.size + i - i)
+    }
+    print(sum.load())
+    let m = Mutex(Counter())
+    scope {
+        for i in 0..<4 {
+            spawn m.with { inout k -> k.items.append("t {i}") }
+        }
+    }
+    print(m.with { k -> k.items.count })
+    // a `let` field of a struct: the struct can still be replaced as a whole
+    var p = Point(x=1, y=2)
+    p.y = 5
+    p = Point(x=7, y=p.y)
+    print(p.x, p.y)
+}

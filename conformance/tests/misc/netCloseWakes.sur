@@ -1,0 +1,46 @@
+// std.net: closing a socket wakes the task that waits on it in another task: a read
+// ends, and so does an accept, also when the close comes just before the wait starts
+// (once a hang on macOS now and then, and on Linux every time).
+import std.net
+import std.time
+
+fun main() -> Result[(), Error] {
+    let server = net.listen("127.0.0.1:0")?
+    var reads = 0
+    for i in 0..<150 {
+        let c = net.connect(server.address)?
+        let s = server.accept()?
+        scope {
+            spawn {
+                var buf: [UInt8] = []
+                let _ = c.readInto(&buf)
+            }
+            if i % 3 == 1 {
+                time.sleep(0.0002)
+            }
+            c.close()
+        }
+        s.close()
+        reads += 1
+    }
+    print("reads ended:", reads)
+    var accepts = 0
+    for i in 0..<150 {
+        let l = net.listen("127.0.0.1:0")?
+        scope {
+            spawn {
+                when l.accept() {
+                    ok(_) -> print("unexpected connection")
+                    err(_) -> {}
+                }
+            }
+            if i % 3 == 1 {
+                time.sleep(0.0002)
+            }
+            l.close()
+        }
+        accepts += 1
+    }
+    print("accepts ended:", accepts)
+    ok(())
+}

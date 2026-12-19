@@ -1,0 +1,37 @@
+// std.net: a server and a client in one program (port 0), errors, and UTF-8 text.
+import std.net
+
+fun main() -> Result[(), Error] {
+    let server = net.listen("127.0.0.1:0")?
+    print("listening", server.address.startsWith("127.0.0.1:"))
+    scope {
+        spawn {
+            let c = net.connect(server.address).unwrap()
+            c.writeText("ping\n").unwrap()
+            c.write([104, 105]).unwrap()
+            let back = c.read().unwrap()
+            print("client got", net.text(back) ?? "?")
+        }
+        let conn = server.accept()?
+        var got: [UInt8] = []
+        while got.count < 7 {
+            let b = conn.read()?
+            if b.isEmpty {
+                break
+            }
+            got.addAll(b)
+        }
+        print("server got", net.text(got, to=4) ?? "?", got.count)
+        conn.writeText("pong")?
+    }
+    when net.connect("127.0.0.1:1", timeout=1.0) {
+        ok(_) -> print("unexpected")
+        err(e) -> print("refused", e.message.contains("Connection refused"))
+    }
+    when net.listen("nonsense") {
+        ok(_) -> print("unexpected")
+        err(e) -> print(e.message)
+    }
+    print("bad utf8", net.text([255, 0]) == nil)
+    ok(())
+}

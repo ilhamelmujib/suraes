@@ -1,0 +1,30 @@
+@@@ run
+@@@ stdout
+ok   p256 mul
+ok   p256 add
+ok   p256 sub
+ok   p256 pow
+ok   rsa mul
+ok   rsa add
+ok   rsa sub
+ok   rsa pow
+ok   p256 inverse
+ok   reduce
+ok   p256 public a
+ok   p256 public b
+ok   p256 ecdh
+ok   p256 ecdh other side
+ok   p256 ecdsa verifies
+ok   p256 ecdsa wrong key
+ok   p256 ecdsa wrong hash
+ok   p256 rejects a point off the curve
+ok   p256 random keys agree
+ok   p384 public a
+ok   p384 public b
+ok   p384 ecdh
+ok   p384 ecdh other side
+ok   p384 ecdsa verifies
+ok   p384 ecdsa wrong key
+ok   p384 ecdsa wrong hash
+ok   p384 rejects a point off the curve
+ok   p384 random keys agree

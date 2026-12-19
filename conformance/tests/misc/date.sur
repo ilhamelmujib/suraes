@@ -1,0 +1,24 @@
+// std.date: civil dates around the epoch, leap years, and time zone offsets.
+import std.date
+import std.time
+
+fun main() {
+    print(date.utc(0.0).toString(), date.utc(0.0).weekday)
+    print(date.utc(-1.0).toString(), date.utc(-1.0).weekday)
+    print(date.utc(951782400.0).day(), date.utc(951782400.0).weekday)
+    print(date.utc(1798761599.5).toString(), date.utc(1798761599.0).weekday)
+    print(date.utc(-11644473600.0).day())
+    let t = date.at(1797267600.0, 25200)
+    print(t.toString(), t.iso(), t.clock())
+    print(date.at(1797267600.0, -18000).iso())
+    print(date.parseDay("2026-02-29"), date.parseDay("2028-02-29"), date.parseDay("2026-1-05"), date.parseDay("x"))
+    print(date.addDays("2026-12-31", 1), date.addDays("2024-03-01", -1), date.addDays("2026-13-01", 1))
+    print(date.daysFromCivil(2026, 12, 15), date.civilFromDays(20437))
+    // local time agrees with its own offset, and a day starts at local midnight
+    let now = time.now()
+    let here = date.local(now)
+    print(here.offset == date.offsetAt(now), date.at(now, here.offset).toString() == here.toString())
+    let start = date.startOfDay(here.day()) ?? 0.0
+    let midnight = date.local(start)
+    print(midnight.day() == here.day(), midnight.hour, midnight.minute, start <= now)
+}

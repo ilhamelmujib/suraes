@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: no bound of `T` has a static function `nothing`
+  --> tests/misc/staticTypeParamErrors.sur:10:22
+   |
+10 |     let x = T.nothing(k)
+   |                      ^
+   = 1 more type errors; fix this one first

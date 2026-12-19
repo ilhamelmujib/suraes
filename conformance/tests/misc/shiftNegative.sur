@@ -1,0 +1,10 @@
+// A negative shift count panics, also on a small type (its width is 8 here).
+import std.env
+
+fun main() {
+    // `env.args()` holds the program's name: n is 1
+    let n = env.args().count
+    let a: Int8 = 1
+    print(a << Int8(n + 6))
+    print(a << Int8(n - 2))
+}

@@ -1,0 +1,45 @@
+// `drop()` runs for objects created inside an `arena` when the arena ends, newest
+// first, and releases the objects from outside that they hold.
+class Res: Drop {
+    name: String
+    fun drop() { print("  drop {name}") }
+}
+
+class Pair: Drop {
+    name: String
+    other: Res?
+    fun drop() { print("  drop pair {name}") }
+}
+
+fun makeSome(n: Int) -> Int {
+    var total = 0
+    for i in 0..<n {
+        let r = Res("r{i}")
+        total += r.name.count
+    }
+    total
+}
+
+fun main() {
+    let outside = Res("outside")
+    print("-- arena")
+    let n = arena {
+        let a = Res("a")
+        let b = Res("b")
+        let p = Pair(name="p", other=some(outside))
+        print(a.name, b.name, p.name)
+        makeSome(2)
+    }
+    print("after: {n}")
+    print("-- nested")
+    arena {
+        let x = Res("outer arena")
+        arena {
+            let y = Res("inner arena")
+            print(y.name)
+        }
+        print("inner done")
+        print(x.name)
+    }
+    print("-- end")
+}

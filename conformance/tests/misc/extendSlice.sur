@@ -1,0 +1,11 @@
+// A slice given to `extend` is a new list, freed after (it leaked)
+fun main() {
+    let names = ["a{1}", "b{2}", "c{3}"]
+    var all = ["z"]
+    all.extend(names[:2])
+    var nest = [[0]]
+    let src = [[1, 2], [3]]
+    nest.extend(src[1:])
+    all.extend(names[1:])
+    print(all, nest, names, src)
+}

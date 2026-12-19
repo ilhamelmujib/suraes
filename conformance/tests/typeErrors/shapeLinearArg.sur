@@ -1,0 +1,7 @@
+// expect: mismatched shapes in argument `w`: expected `Float[784, O]`, found `Float[100, 10]`
+import std.ai.*
+fun linear[B: dim, I: dim, O: dim](x: Float[B, I], w: Float[I, O], b: Float[O]) -> Float[B, O] = x @ w + b
+fun main() {
+    let x = randn(32, 784)
+    let y = linear(x, randn(100, 10), zeros(10))
+}

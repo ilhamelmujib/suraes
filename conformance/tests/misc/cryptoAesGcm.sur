@@ -1,0 +1,48 @@
+// std.crypto.aes: AES-128-GCM and AES-256-GCM against Go's crypto/cipher (lengths
+// around the block and the four-block steps of the kernels), a changed byte refused.
+import std.crypto
+import std.crypto.aes.*
+
+const VECTORS = [
+    (16, 0, "1e6b82b844c195825c92b40d00bbc265"),
+    (16, 1, "918c8ca695163283df8f2eca8e7aecb2d0"),
+    (16, 15, "9f2615141536f1d84986a194147ee36beac2320e116872e290e654ec13fb9b"),
+    (16, 16, "802716151237f2d94687a295137fe0ef5c78ec500d7c654761e8bbc8e2b54c82"),
+    (16, 17, "8124171a1334f3de4784a3aa127ce1e8b76adc3d5ea74afe952ebd63f330a34ecd"),
+    (16, 64, "d077664522e7222996b7f2c5632fd03f46c97e8ca958a47102c759ccc35c0db1dc5132202628ee6bd0f461273c70607a713bc8bf0d36f35cc99bae2d0cc6a0df683b168646c89014ab966dd655ed6311"),
+    (16, 65, "d174674a23e4232e97b4f3da622cd13847ca7f83a85ba57603c458f3c25f0cb6dd52332f272bef6cd1f760383d73617d7038c9b00c35f25bc898af520dc5a1d8ae9aa9b594fbc7d7c5a9a61890f85efd32"),
+    (16, 200, "58efdecdaa6fba910e3f7a5ddbb758b7ce71e60421d01ce97a4fd1745ba4853954c94aa8aea07693487ce9bf44e8e8f2f9c3503785be8bc4711326d5947e285727448bec948885d1a0e62b9464cbc6f4ab34bad719402f26f99dbedf46b9d2ef8e9067194edea3da06802f027eaa31a38be1152a6b8b5e7d01fdf0e12e96d64979b249f153e9d8768198016d461fca3e3a6bf42afbac887ea48d041a84eadf0cabcb16bfd38d638f228ebc42e9574b061ce9a411c5d35d3376ca50ed54c8d02dc4262a843fcd8e2dd322591b8bb2311eb50431fa9713eae4"),
+    (32, 0, "d07bfb4f3cf7321c1bb2bfccac35d6f2"),
+    (32, 1, "28fbba6feb8b2be158c10c3b122a16ff75"),
+    (32, 15, "26192ac723159cce6975e2c5cc7f2e7d2abb692c04a835b3b28cf1ca2c64f2"),
+    (32, 16, "391829c624149fcf6674e1c4cb7e2d3464726169f7fe7a977ac1470d820c4a11"),
+    (32, 17, "381b28c925179ec86777e0fbca7d2c334697ca034fbd5bd24441c4339fa8eba90f"),
+    (32, 64, "6948599614c44f3fb644b194bb2e1de4b7f5ac61b5ffa2beba3248f969f7a4b86bad8eedb853132f44dbbd1a4d60121d630c3fed94d51381084e159e349e05c8ab758ec2433776177419bd74707565a1"),
+    (32, 65, "684b589915c74e38b747b08bba2d1ce3b6f6ad6eb4fca3b9bb3149c668f4a5bf6aae8fe2b950122845d8bc054c63131a620f3ee295d61286094d14e1359d04cf27923fdb76c44184086497cd7165eb7635"),
+    (32, 200, "e1d0e11e9c4cd7872ecc390c03b6956c3f4d34e93d771a26c2bac041f10f2c30e335f66530db8bd7dc53358235f89a95ebf4a7651c5d6b19b0c69d66ac268d40ae027e4b43b20ec77a7d3adcd7eae3968553b4c43c0cf410a94181cc7818d7fad5fa5dfeefeb10d45240360d6beb67935fabb5d0226439d1c06d78397c0ee6ce70236d4a5e52fc823a3224d6b12275ca5fb69802156a30f63e3c5319a42f181e9c9b3f1ff1a01cdf9d42a7049fa41f34ae92ce29bb1746f948957d7decaabd2fa7c70db237de40cc409a4f2b2228686e8316059ef5505437"),
+]
+
+fun main() {
+    for (kl, n, want) in VECTORS {
+        var key: [UInt8] = []
+        for i in 0..<kl {
+            key.append(UInt8((i * 7 + kl) & 255))
+        }
+        var nonce: [UInt8] = []
+        for i in 0..<12 {
+            nonce.append(UInt8(i * 3 + 1))
+        }
+        var pt: [UInt8] = []
+        for i in 0..<n {
+            pt.append(UInt8((i * 13 + n) & 255))
+        }
+        let aad: [UInt8] = [23, 3, 3, UInt8(n >> 8), UInt8(n & 255)]
+        let k = aesGcm(key)
+        let ct = seal(k, nonce, aad, pt)
+        var tampered = ct
+        tampered[ct.count - 1] = tampered[ct.count - 1] ^ 1
+        let good = crypto.hex(ct) == want && open(k, nonce, aad, ct) == some(pt) && open(k, nonce, aad, tampered) == nil
+        print("{if good { "ok  " } else { "FAIL" }} aes-{kl * 8}-gcm {n} bytes")
+    }
+    print(open(aesGcm(List.filled(16, UInt8(0))), List.filled(12, UInt8(0)), [], [1, 2, 3]) == nil)
+}

@@ -1,0 +1,5 @@
+// expect: `ages.keys().contains(…)` builds a list of every key and then searches it
+fun main() {
+    let ages = ["ann": 31, "bob": 27]
+    print(ages.keys().contains("ann"))
+}

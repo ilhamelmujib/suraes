@@ -1,0 +1,17 @@
+@@@ run
+@@@ stdout
+ok   rsa ca parsed as a CA
+ok   leaf names
+ok   rsa chain (sha384 signature)
+ok   rsa chain with the CA sent too
+ok   ec chain (P-384 leaf, P-256 CA)
+ok   wrong root refused
+ok   an untrusted CA sent along refused
+ok   expired refused
+ok   not yet valid refused
+ok   host exact
+ok   host wildcard one label
+ok   host ip
+ok   host other
+ok   signature digests
+ok   not a certificate

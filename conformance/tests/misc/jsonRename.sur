@@ -1,0 +1,35 @@
+// `@json("key")`: a field whose key in JSON is not its name. Encoding, decoding, the
+// error of a missing field, and the schema all use the key.
+import std.json
+
+/// A payment webhook.
+@derive(Json)
+struct Event {
+    /// What happened.
+    @json("type")
+    kind: String
+    @json("created_at") createdAt: Int
+    @json("order-id")
+    orderId: String? = nil
+    amount: Int = 0
+}
+
+@derive(Json)
+class Box {
+    @json("item_count")
+    count: Int = 0
+}
+
+fun main() -> Result[(), Error] {
+    let e = json.decode[Event]("{{\"type\": \"payment.succeeded\", \"created_at\": 1700000000, \"order-id\": \"INV-1\"}}")?
+    print("{e.kind} {e.createdAt} {e.orderId ?? "-"} {e.amount}")
+    print(json.encode(Event(kind="refund", createdAt=5, amount=10)))
+    print(json.encode(Box(count=3)))
+    print((json.decode[Box]("{{\"item_count\": 4}}")?).count)
+    // the name of the field is not its key
+    if let err(x) = json.decode[Event]("{{\"kind\": \"x\", \"createdAt\": 1}}") {
+        print(x.message())
+    }
+    print(json.schema[Event]())
+    ok(())
+}

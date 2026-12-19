@@ -1,0 +1,200 @@
+// Gradients of the transformer kernels of std.ai.nn (Phase 6i): a two-layer model
+// built with the kernels has the gradients of the same model built from the tape's own
+// operations (to 1e-4), and so do the other kernels one by one.
+import std.ai.*
+import std.ai.nn
+
+/// Whether `a` and `b` differ by at most 1e-4 relative to the largest value of `b`.
+fun close(a: Float[?, ?], b: Float[?, ?]) -> Bool {
+    let d = Double((a - b).abs().max())
+    let m = Double(b.abs().max())
+    d <= 1e-4 * (if m > 0.0 { m } else { 1.0 })
+}
+
+struct Layer {
+    n1: Float[?]
+    wq: Float[?, ?]
+    wk: Float[?, ?]
+    wv: Float[?, ?]
+    wo: Float[?, ?]
+    n2: Float[?]
+    gate: Float[?, ?]
+    up: Float[?, ?]
+    down: Float[?, ?]
+}
+
+struct Model {
+    layers: [Layer]
+}
+
+const T = 5
+const D = 16
+const H = 4
+const G = 2
+const HD = 4
+const F = 24
+const START = 2
+
+fun newLayer() -> Layer = Layer(n1=randn(D) * 0.1 + 1.0, wq=randn(H * HD, D) * 0.3, wk=randn(G * HD, D) * 0.3, wv=randn(G * HD, D) * 0.3,
+    wo=randn(D, H * HD) * 0.3, n2=randn(D) * 0.1 + 1.0, gate=randn(F, D) * 0.3, up=randn(F, D) * 0.3, down=randn(D, F) * 0.3)
+
+// ---- with the kernels ----
+fun blockK(l: Layer, x: Float[?, ?], past: Float[?, ?, ?]) -> Float[?, ?] {
+    let h = nn.rmsNorm(x, l.n1, eps=1e-5)
+    let q = nn.rope(nn.linear(h, l.wq).reshape(T, H, HD), start=START, theta=10000.0, halves=true)
+    let k = nn.rope(nn.linear(h, l.wk).reshape(T, G, HD), start=START, theta=10000.0, halves=true)
+    let v = nn.linear(h, l.wv).reshape(T, G, HD)
+    let keys = concat([past, k], axis=0)
+    let values = concat([past * 0.5, v], axis=0)
+    let a = nn.attention(q, keys, values, start=START).reshape(T, H * HD)
+    let x2 = x + nn.linear(a, l.wo)
+    let h2 = nn.rmsNorm(x2, l.n2, eps=1e-5)
+    x2 + nn.linear(nn.swiglu(nn.linear(h2, l.gate), nn.linear(h2, l.up)), l.down)
+}
+
+fun lossK(m: Model, x: Float[?, ?], past: Float[?, ?, ?], c: Float[?, ?]) -> Float {
+    var y = x
+    for l in m.layers {
+        y = blockK(l, y, past)
+    }
+    (y * c).sum()
+}
+
+// ---- with the tape's own operations ----
+fun rms(x: Float[?, ?], w: Float[?]) -> Float[?, ?] = x / ((x * x).mean(axis=1, keepdim=true) + 1e-5).sqrt() * w
+
+fun ropeR(x: Float[?, ?, ?], cs: Float[?, ?, ?], sn: Float[?, ?, ?]) -> Float[?, ?, ?] {
+    let a = x[:, :, 0:HD / 2]
+    let b = x[:, :, HD / 2:HD]
+    concat([a * cs - b * sn, a * sn + b * cs], axis=2)
+}
+
+fun attnR(q: Float[?, ?, ?], k: Float[?, ?, ?], v: Float[?, ?, ?], mask: Float[?, ?]) -> Float[?, ?] {
+    var outs: [Float[?, ?, ?]] = []
+    for h in 0..<H {
+        let g = h / (H / G)
+        let qh = q[:, h:h + 1, :].reshape(T, HD)
+        let kh = k[:, g:g + 1, :].reshape(START + T, HD)
+        let vh = v[:, g:g + 1, :].reshape(START + T, HD)
+        let p = (qh @ kh.T * (1.0 / Double(HD).sqrt()) + mask).softmax()
+        outs.append((p @ vh).reshape(T, 1, HD))
+    }
+    concat(outs, axis=1).reshape(T, H * HD)
+}
+
+fun blockR(l: Layer, x: Float[?, ?], past: Float[?, ?, ?], cs: Float[?, ?, ?], sn: Float[?, ?, ?], mask: Float[?, ?]) -> Float[?, ?] {
+    let h = rms(x, l.n1)
+    let q = ropeR((h @ l.wq.T).reshape(T, H, HD), cs, sn)
+    let k = ropeR((h @ l.wk.T).reshape(T, G, HD), cs, sn)
+    let v = (h @ l.wv.T).reshape(T, G, HD)
+    let keys = concat([past, k], axis=0)
+    let values = concat([past * 0.5, v], axis=0)
+    let x2 = x + attnR(q, keys, values, mask) @ l.wo.T
+    let h2 = rms(x2, l.n2)
+    let gt = h2 @ l.gate.T
+    x2 + (gt * gt.sigmoid() * (h2 @ l.up.T)) @ l.down.T
+}
+
+fun lossR(m: Model, x: Float[?, ?], past: Float[?, ?, ?], c: Float[?, ?], cs: Float[?, ?, ?], sn: Float[?, ?, ?], mask: Float[?, ?]) -> Float {
+    var y = x
+    for l in m.layers {
+        y = blockR(l, y, past, cs, sn, mask)
+    }
+    (y * c).sum()
+}
+
+// ---- the other kernels ----
+fun lnK(x: Float[?, ?], w: Float[?], b: Float[?]) -> Float = (nn.layerNorm(x, w, b, eps=1e-5) * x.tanh()).sum()
+
+fun lnR(x: Float[?, ?], w: Float[?], b: Float[?]) -> Float {
+    let c = x - x.mean(axis=1, keepdim=true)
+    ((c / ((c * c).mean(axis=1, keepdim=true) + 1e-5).sqrt() * w + b) * x.tanh()).sum()
+}
+
+fun siluK(x: Float[?, ?]) -> Float = (nn.silu(x) * x).sum()
+fun siluR(x: Float[?, ?]) -> Float = (x * x.sigmoid() * x).sum()
+
+// neighbouring pairs (`halves = false`)
+fun ropeK(x: Float[?, ?, ?], c: Float[?, ?, ?]) -> Float = (nn.rope(x, start=1, theta=100.0, halves=false) * c).sum()
+
+fun ropeN(x: Float[?, ?, ?], c: Float[?, ?, ?], cs: Float[?, ?, ?, ?], sn: Float[?, ?, ?, ?]) -> Float {
+    let p = x.reshape(T, H, HD / 2, 2)
+    let a = p[:, :, :, 0:1]
+    let b = p[:, :, :, 1:2]
+    (concat([a * cs - b * sn, a * sn + b * cs], axis=3).reshape(T, H, HD) * c).sum()
+}
+
+fun linearsK(x: Float[?, ?], a: Float[?, ?], b: Float[?, ?]) -> Float {
+    let ys = nn.linears(x, [a, b])
+    (ys[0] * ys[0]).sum() + ys[1].sum()
+}
+
+fun linearsR(x: Float[?, ?], a: Float[?, ?], b: Float[?, ?]) -> Float {
+    let y = x @ a.T
+    (y * y).sum() + (x @ b.T).sum()
+}
+
+fun main() {
+    seed(3)
+    let m = Model(layers=[newLayer(), newLayer()])
+    let x = randn(T, D)
+    let past = randn(START, G, HD)
+    let c = randn(T, D)
+    // the rotary angles of positions START..<START + T, and the causal mask
+    var cl: [Double] = []
+    var sl: [Double] = []
+    for t in 0..<T {
+        for i in 0..<HD / 2 {
+            let a = Double(START + t) * 10000.0.pow(-2.0 * Double(i) / Double(HD))
+            cl.append(a.cos())
+            sl.append(a.sin())
+        }
+    }
+    let cs = tensor(cl).reshape(T, 1, HD / 2)
+    let sn = tensor(sl).reshape(T, 1, HD / 2)
+    var ml: [Double] = []
+    for t in 0..<T {
+        for j in 0..<START + T {
+            ml.append(if j <= START + t { 0.0 } else { -1e30 })
+        }
+    }
+    let mask = tensor(ml).reshape(T, START + T)
+    let lk = lossK(m, x, past, c)
+    let lr = lossR(m, x, past, c, cs, sn, mask)
+    print("loss", (lk - lr).abs() <= 1e-4 * lr.abs())
+    let gk = grad(lossK, wrt=(0, 1, 2))(m, x, past, c)
+    let gr = grad(lossR, wrt=(0, 1, 2))(m, x, past, c, cs, sn, mask)
+    for i in 0..<2 {
+        let a = gk.0.layers[i]
+        let b = gr.0.layers[i]
+        print("layer", i, close(a.n1.reshape(1, D), b.n1.reshape(1, D)), close(a.wq, b.wq), close(a.wk, b.wk), close(a.wv, b.wv), close(a.wo, b.wo),
+            close(a.n2.reshape(1, D), b.n2.reshape(1, D)), close(a.gate, b.gate), close(a.up, b.up), close(a.down, b.down))
+    }
+    print("x", close(gk.1, gr.1), "past", close(gk.2.reshape(START, G * HD), gr.2.reshape(START, G * HD)))
+    let xs = randn(T, D)
+    let w = randn(D)
+    let b = randn(D)
+    let ln1 = grad(lnK, wrt=(0, 1, 2))(xs, w, b)
+    let ln2 = grad(lnR, wrt=(0, 1, 2))(xs, w, b)
+    print("layerNorm", close(ln1.0, ln2.0), close(ln1.1.reshape(1, D), ln2.1.reshape(1, D)), close(ln1.2.reshape(1, D), ln2.2.reshape(1, D)))
+    print("silu", close(grad(siluK)(xs), grad(siluR)(xs)))
+    var cn: [Double] = []
+    var sm: [Double] = []
+    for t in 0..<T {
+        for i in 0..<HD / 2 {
+            let ang = Double(1 + t) * 100.0.pow(-2.0 * Double(i) / Double(HD))
+            cn.append(ang.cos())
+            sm.append(ang.sin())
+        }
+    }
+    let x3 = randn(T, H, HD)
+    let c3 = randn(T, H, HD)
+    let r1 = grad(ropeK)(x3, c3).reshape(T, H * HD)
+    let r2 = grad(ropeN)(x3, c3, tensor(cn).reshape(T, 1, HD / 2, 1), tensor(sm).reshape(T, 1, HD / 2, 1)).reshape(T, H * HD)
+    print("rope neighbours", close(r1, r2))
+    let wa = randn(6, D)
+    let wb = randn(3, D)
+    let l1 = grad(linearsK, wrt=(0, 1, 2))(xs, wa, wb)
+    let l2 = grad(linearsR, wrt=(0, 1, 2))(xs, wa, wb)
+    print("linears", close(l1.0, l2.0), close(l1.1, l2.1), close(l1.2, l2.2))
+}

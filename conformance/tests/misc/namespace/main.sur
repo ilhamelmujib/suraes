@@ -1,0 +1,38 @@
+// Phase 4.1: each module has its own namespace, so the same top-level
+// name may exist in several modules.
+import geo
+import shape
+import shape.{Point, make as make_shape, Kind as ShapeKind}
+import geo.{Kind}
+
+struct Box {
+    p: Point
+    g: geo.Point
+}
+
+fun helper() -> String = "(main)"
+
+fun main() {
+    let a = geo.make(1, 2)
+    let b = make_shape("box")
+    print(a)
+    print(b)
+    print(a.label())
+    print(b.label())
+    print(shape.show(b))
+    print(geo.describe(Kind.round(3)))
+    print(shape.describe(ShapeKind.square(4)))
+    print(geo.describe(.flat))
+    print(shape.describe(.flat))
+    print("{geo.LIMIT} {shape.LIMIT} {helper()}")
+    let box = Box(p=Point(name="content"), g=geo.Point(x=5, y=6))
+    print(box)
+    print(geo.total([a, box.g]))
+    let k: Kind = .round(9)
+    when k {
+        .round(r) -> print("round {r}")
+        Kind.flat -> print("flat")
+    }
+    let ps: [geo.Point] = [a]
+    print(ps)
+}

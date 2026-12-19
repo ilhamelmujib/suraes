@@ -1,0 +1,51 @@
+// `pub` and `match` are names (a publisher, a regex match); the old spellings of
+// `public` and `when` only where those can start: `pub fun`, `pub x: T`, `match x {`.
+struct Hit {
+    pub start: Int
+    match: String
+}
+
+class Publisher {
+    sent: Int = 0
+
+    pub fun publish(subject: String) -> String {
+        sent += 1
+        "{subject} #{sent}"
+    }
+}
+
+fun match(text: String, word: String) -> Hit? = if let some(i) = text.find(word) { some(Hit(start=i, match=word)) } else { nil }
+
+fun sign(n: Int) -> String = match n {
+    0 -> "zero"
+    _ -> if n > 0 { "plus" } else { "minus" }
+}
+
+fun main() {
+    let pub = Publisher()
+    print(pub.publish("payments.paid"))
+    let pubs = [pub]
+    for pub in pubs {
+        print(pub.sent)
+    }
+    if let some(match) = match("hello world", "world") {
+        print("{match.match} at {match.start}")
+    }
+    let found = [match("ab", "b"), match("ab", "c")]
+    for match in found {
+        print(match?.start ?? -1)
+    }
+    print(sign(0), sign(-3))
+    let x = 5
+    let size = match x {
+        5 -> "five"
+        _ -> "other"
+    }
+    print(size)
+    print(pair(0, 0), pair(1, 0))
+}
+
+fun pair(a: Int, b: Int) -> String = match (a, b) {
+    (0, 0) -> "origin"
+    _ -> "elsewhere"
+}

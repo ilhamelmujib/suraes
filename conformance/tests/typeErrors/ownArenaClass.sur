@@ -1,0 +1,8 @@
+// expect: class object `Node` cannot escape the `arena`
+class Node { v: Int = 0 }
+fun main() {
+    let n = arena {
+        Node(v=1)
+    }
+    print(n.v)
+}

@@ -1,0 +1,53 @@
+const G = 1
+struct S {
+    n: Int
+    xs: [Int]
+    fun get() -> Int {
+        self.n = 2
+        self.n
+    }
+    mutating fun set() {
+        self.n = 3
+    }
+}
+class K {
+    s: S
+}
+fun takeInout(inout x: Int) {}
+fun main() {
+    let a = 1
+    a = 2
+    G = 3
+    let s = S(n=1, xs=[])
+    s.n = 3
+    s.xs[0] = 1
+    s.xs.push(1)
+    var t = S(n=1, xs=[])
+    t.n = 3
+    t.xs[0] = 1
+    let k = K(s=t)
+    k.s.n = 4
+    k.s.xs.push(2)
+    takeInout(&a)
+    takeInout(&5)
+    var v = 0
+    takeInout(&v)
+    v += "x"
+    v -= 1
+    let f = {
+        v = 1
+    }
+    1 = 2
+    let m = ["a": 1]
+    m["b"] = 2
+    var mm = ["a": 1]
+    mm["b"] = "x"
+    mm[1] = 2
+    let tup = (1, 2)
+    let x = tup[0]
+    let y = tup[v]
+    let z = [1][1, 2]
+    let w = 5[0]
+    let strS = "abc"[1:2]
+    let strC: String = "abc"[1]
+}

@@ -1,0 +1,6 @@
+// expect: `biggest` needs a type argument that implements `Comparable`, and `P` does not
+struct P { a: Int }
+extension List[T] where T: Comparable {
+    fun biggest() -> T = self[0]
+}
+fun main() { print([P(a=1)].biggest().a) }

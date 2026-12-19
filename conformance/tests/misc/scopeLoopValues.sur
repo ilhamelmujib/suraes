@@ -1,0 +1,40 @@
+// Values made in a loop inside a `scope` are freed: by the loop when it starts no task,
+// and by the scope, after its tasks, when they may use them.
+class Box {
+    let v: Int
+}
+
+fun make(i: Int) -> Result[Box, Error] = ok(Box(v=i))
+
+fun work(b: Box, total: Atomic[Int]) {
+    total.add(b.v)
+}
+
+fun main() {
+    var n = 0
+    scope {
+        loop {
+            let ok(b) = make(n) else { continue }
+            n += b.v + 1
+            if n > 3 {
+                break
+            }
+        }
+    }
+    print(n)
+    let total = Atomic(0)
+    var i = 0
+    scope {
+        loop {
+            let ok(b) = make(i) else { continue }
+            i += 1
+            if i > 4 {
+                break
+            }
+            spawn work(b, total)
+            let c = make(i * 10).unwrap()
+            spawn { total.add(c.v) }
+        }
+    }
+    print(total.load())
+}

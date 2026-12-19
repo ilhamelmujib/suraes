@@ -1,0 +1,8 @@
+// expect: a value of type `Point` cannot be sent to Python
+import py "json"
+struct Point {
+    x: Int
+}
+fun main() {
+    print(json.dumps(Point(x=1)))
+}

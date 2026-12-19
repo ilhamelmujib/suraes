@@ -1,0 +1,9 @@
+// expect: `a` is being mutated by method `addTo`, so it cannot also be passed as `&a`
+struct Acc {
+    total: Int = 0
+    mutating fun addTo(inout other: Acc) { other.total += self.total }
+}
+fun main() {
+    var a = Acc()
+    a.addTo(&a)
+}

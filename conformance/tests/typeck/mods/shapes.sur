@@ -1,0 +1,11 @@
+public struct Sq {
+    s: Double
+}
+struct Hidden {
+    x: Int
+}
+public enum Kind {
+    big
+    small
+}
+public fun make() -> Sq = Sq(s=1.0)

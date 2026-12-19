@@ -1,0 +1,103 @@
+// std.x509: certificates made with OpenSSL (an RSA CA and an RSA leaf signed with
+// SHA-384; a P-256 CA and a P-384 leaf), their chains, expiry and host names. The
+// time is fixed (a day after the leaf's start), so the test does not expire.
+import std.x509.*
+
+const CA_PEM = """
+-----BEGIN CERTIFICATE-----
+MIIC7DCCAdSgAwIBAgIUXRsgEHcqCMzyAJhwHh5uNt7e+UIwDQYJKoZIhvcNAQEL
+BQAwFjEUMBIGA1UEAwwLVGVzdCBSU0EgQ0EwHhcNMjYxMjE3MTQwNjMwWhcNMjcw
+MTE2MTQwNjMwWjAWMRQwEgYDVQQDDAtUZXN0IFJTQSBDQTCCASIwDQYJKoZIhvcN
+AQEBBQADggEPADCCAQoCggEBAOCK1hvFcJDs8JL7oGTsFs6r9gZWpMgMvuNmMkuE
+livSHRof5cnYlrN9vNaKjYkELYVQFMvywxS1a4FX0OwQV9sHqjogiZMmQE+duuA5
+yTYRrOLU8vQHDzrZlZcpvR3FpP0XBKMgPos/vtUp9y1+xlzyYJRUoL1kToFLvcq8
+1U02IJMu2kiE8NbRBf30g1j0xoYN+RQ2O5zvHwYjGWiVYC/5g04N9zscm2NFQmqk
+bqaeE+WV1IvQHYAz/Qvl64N4l7CLg0G+Ix7pRpGXiDotMMasb39cgYaz36it4/A6
+ukX7oeH4KwQqCK6auSO0Qxu8fjnH1dQUfHbE+0IXpGZjP9cCAwEAAaMyMDAwHQYD
+VR0OBBYEFP4ZfY4w4wVHURtwKZ+fOToosLChMA8GA1UdEwEB/wQFMAMBAf8wDQYJ
+KoZIhvcNAQELBQADggEBAA3VVoPH3gpP+fKHYly7ZhzGpsCC0RMMsjT7VWI6hPaU
+Ag4Rc6uIjODh1oZP0A4aTJR/ZJ/RjmVTK8qH/qly3A1fBs5MNo/OyaZtT9CgfN8g
+UU90T/bY0xe0ngqQCuuNvi2ZZWceHKJ4MHNWmO58nQGIFPFN4f1HNyPlFha5DDku
+DtynfD8oMUiF6wzP+C5nHskRQ3CVANv2t3mWHx5AgPXjBT6oqf8tTtX49oBura90
+/sxFQU3jR8jeLCCctXrTKn21wH/K66fAEGzKeOK5wVRNlOhFf3lpIUbzV9c5Ktuv
+ua1qOLPTc0+V8CIpgdnjvk7+vfyq5fhjtweAWJNoHA0=
+-----END CERTIFICATE-----
+"""
+
+const LEAF_PEM = """
+-----BEGIN CERTIFICATE-----
+MIIC/TCCAeWgAwIBAgIUPRokmJdtoALzp5DuvL8nEl/HXXkwDQYJKoZIhvcNAQEM
+BQAwFjEUMBIGA1UEAwwLVGVzdCBSU0EgQ0EwHhcNMjYxMjE3MTQwNjMwWhcNMjcw
+MTA2MTQwNjMwWjAZMRcwFQYDVQQDDA5kYi5leGFtcGxlLmNvbTCCASIwDQYJKoZI
+hvcNAQEBBQADggEPADCCAQoCggEBAMFBNTSJ8CCcMoFcY8d3WNc9vVx5k9VY5lyJ
+vmN6Sg0haPFbQx9cOY0oSB6RfLKzS4t7MRpWy/nRv/6J4oKTVQsGhAvhCFN8iMIC
+u1BF80Z6ONv/ynmSn/crtrGVyvq+0YFMdmPkVTXazUhlDq8mRwEC8UK/5jMK3z22
+T68WGGu/SXe92UKUXws5R7q3tgUm86b3r+ogV6bn5/LHFbP5Zeqm/LEqjcCOqueq
+ZvmURx/uuTDBy4kUuZPKyADPLSRQ0JgXHN+Dwx0vVSuw+QBSn+gx+EZmisRD5zYR
+UPZFgcLU0F+kir8WGAVE0KAatoccVXca3g3yqv2PseMjicDPBn0CAwEAAaNAMD4w
+MQYDVR0RBCowKIIOZGIuZXhhbXBsZS5jb22CECoucGcuZXhhbXBsZS5jb22HBH8A
+AAEwCQYDVR0TBAIwADANBgkqhkiG9w0BAQwFAAOCAQEA0KxewVjeaJF2dHxCWzT4
+ybrj5R9ycMupu20QQlfNX30MurHvnby8YNUVAg0GJTNzFVHpc9lG7Owv1JA528ON
+o7afT9WnZFuS2JrWzS37sfuec65mchX21fg01lo9k4qHyIbGsobXzkJ9o7l795i2
+Ie1QSpAHLeunhbti+fr6dWM2qlmade+fNAtW8hz7rHV3icnFsAaYXFsrP0AxIyvt
+bOEEO08OqOQNbL5itFzm5VqHeSpbzDJ+d+v8s4eaSfnSUXfVC+TYNSeYblJnoeJW
+vqWiny5i1o35TT4GYK0O4ZEf+rpInoDTZ97t4Cenf/aK8tsyw/rfOmgdAFZiPKIz
+1g==
+-----END CERTIFICATE-----
+"""
+
+const ECA_PEM = """
+-----BEGIN CERTIFICATE-----
+MIIBXjCCAQSgAwIBAgIUK+i7MWNBvBzpGT6dGECzvG3p1bgwCgYIKoZIzj0EAwIw
+FTETMBEGA1UEAwwKVGVzdCBFQyBDQTAeFw0yNjEyMTcxNDA2MzBaFw0yNzAxMTYx
+NDA2MzBaMBUxEzARBgNVBAMMClRlc3QgRUMgQ0EwWTATBgcqhkjOPQIBBggqhkjO
+PQMBBwNCAARSxTfeQtQAnfIP9ls/nS01IyZ24slX7rWPSciCwY5gwHZaahtHNPd1
+C8jvxVV8MUrr58IeEhmGk5zA1exF6Hg5ozIwMDAdBgNVHQ4EFgQUhWLH4O0/Cu/y
+4gI9OcnBD0x1vK8wDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiAO
+SBPqEZBzlqkWBKS+eZuEIgISUOAmUnvWBlLvlWBEQwIhAOPTYOx01OiT+u1lqHM9
+RKR54meYjhAZ1feOilb+2DCE
+-----END CERTIFICATE-----
+"""
+
+const ELEAF_PEM = """
+-----BEGIN CERTIFICATE-----
+MIIBYTCCAQagAwIBAgIUEWOFwj/2MW3gTBfc9Qtuxz2nna8wCgYIKoZIzj0EAwIw
+FTETMBEGA1UEAwwKVGVzdCBFQyBDQTAeFw0yNjEyMTcxNDA2MzBaFw0yNzAxMDYx
+NDA2MzBaMBQxEjAQBgNVBAMMCWxvY2FsaG9zdDB2MBAGByqGSM49AgEGBSuBBAAi
+A2IABIPmWcv0Og3hNVcCD2qTYlMCqCBOwpqz3/91Wu1Jg3OJ8YlVBnTEC2PEwVDo
+G4x3SZ5GyH70YgaIAAhhI3uzaBZ1hzuhmj+XE8ppngJAr+j5LYn+g/2+azUkWriO
+W/CTjaMYMBYwFAYDVR0RBA0wC4IJbG9jYWxob3N0MAoGCCqGSM49BAMCA0kAMEYC
+IQDxa2iHgUgh3+DzQs5E7/5kOEb6t/B5aCVRNBfVq+yqtgIhAJnbm5HbMEQQ7Tdt
+XhKFaUOPm1fzM9TxIz94OQgy3KZc
+-----END CERTIFICATE-----
+"""
+
+fun yes(name: String, cond: Bool) {
+    print("{if cond { "ok  " } else { "FAIL" }} {name}")
+}
+
+fun one(pem: String) -> Cert = parsePem(pem)[0]
+
+fun main() {
+    let ca = one(CA_PEM)
+    let leaf = one(LEAF_PEM)
+    let eca = one(ECA_PEM)
+    let eleaf = one(ELEAF_PEM)
+    yes("rsa ca parsed as a CA", ca.isCa && ca.keyType == "rsa")
+    yes("leaf names", leaf.dnsNames.count == 2 && leaf.ips.count == 1 && !leaf.isCa)
+    let now = leaf.notBefore + 86400
+    yes("rsa chain (sha384 signature)", verifyChain([leaf], [ca], now) == "")
+    yes("rsa chain with the CA sent too", verifyChain([leaf, ca], [ca], now) == "")
+    yes("ec chain (P-384 leaf, P-256 CA)", verifyChain([eleaf], [eca], now) == "")
+    yes("wrong root refused", verifyChain([leaf], [eca], now) != "")
+    // the server sends its own CA, which no one here trusts: refused as untrusted
+    yes("an untrusted CA sent along refused", verifyChain([leaf, ca], [eca], now) == "the certificate is not signed by a trusted authority")
+    yes("expired refused", verifyChain([leaf], [ca], now + 40 * 86400) != "")
+    yes("not yet valid refused", verifyChain([leaf], [ca], leaf.notBefore - 86400) != "")
+    yes("host exact", matchesHost(leaf, "db.example.com") && matchesHost(leaf, "DB.Example.COM."))
+    yes("host wildcard one label", matchesHost(leaf, "a.pg.example.com") && !matchesHost(leaf, "a.b.pg.example.com") && !matchesHost(leaf, "pg.example.com"))
+    yes("host ip", matchesHost(leaf, "127.0.0.1") && !matchesHost(leaf, "127.0.0.2"))
+    yes("host other", !matchesHost(leaf, "evil.com") && matchesHost(eleaf, "localhost"))
+    yes("signature digests", signatureDigest(leaf.sigAlg) == .sha384 && signatureDigest(ca.sigAlg) == .sha256)
+    yes("not a certificate", parseCert([48, 3, 1, 1, 0]) == nil && parsePem("junk").isEmpty)
+}

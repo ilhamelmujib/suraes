@@ -1,0 +1,8 @@
+import aliasInner
+
+public typealias Rec = aliasInner.Rec
+public typealias Kind = aliasInner.Kind
+// an alias of an alias
+public typealias Record = Rec
+
+public fun kindOf(n: Int) -> Kind = aliasInner.kindOf(n)

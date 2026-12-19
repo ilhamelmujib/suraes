@@ -1,0 +1,42 @@
+// `@derive(Record)`: a struct read from any `RecordReader` (std.record), by a generic
+// function that calls `T.fromRecord(reader)`; optional fields read `nil`.
+
+import std.record
+
+@derive(Record)
+struct Todo {
+    id: Int
+    title: String
+    done: Bool
+    score: Double
+    rank: Int32
+    note: String?
+}
+
+struct Cells {
+    vals: [String]
+}
+
+extension Cells: record.RecordReader {
+    fun fieldInt(at: Int, name: String) -> Result[Int, Error] = ok(self.vals[at].parseInt()?)
+    fun fieldDouble(at: Int, name: String) -> Result[Double, Error] = ok(self.vals[at].parseDouble()?)
+    fun fieldBool(at: Int, name: String) -> Result[Bool, Error] = ok(self.vals[at] == "t")
+    fun fieldText(at: Int, name: String) -> Result[String, Error] = ok(self.vals[at])
+    fun fieldIsNull(at: Int, name: String) -> Result[Bool, Error] = ok(self.vals[at] == "")
+}
+
+fun readAll[T: record.Record](rows: [[String]]) -> Result[[T], Error] {
+    var out: [T] = []
+    for r in rows {
+        out.append(T.fromRecord(Cells(vals=r))?)
+    }
+    ok(out)
+}
+
+fun main() -> Result[(), Error] {
+    let ts: [Todo] = readAll([["1", "a", "t", "1.5", "3", ""], ["2", "b", "f", "2", "4", "hi"]])?
+    print(ts)
+    let direct = Todo.fromRecord(Cells(vals=["9", "z", "t", "0", "1", "n"]))?
+    print(direct.note ?? "-")
+    ok(())
+}

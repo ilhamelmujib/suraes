@@ -1,0 +1,4 @@
+// expect: `assertClose` compares floats or tensors, not `String`
+fun main() {
+    assertClose("a", "b")
+}

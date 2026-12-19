@@ -1,0 +1,52 @@
+// A list changed in a loop is made its own once before the loop (copy-on-write):
+// copies made before the loop keep their values, and `xs[i] op= v` and
+// `xs[i].f op= v` update elements in place.
+
+struct P {
+    x: Double
+    n: Int
+}
+
+fun main() {
+    var a = [1, 2, 3, 4]
+    let before = a
+    for i in 0..<a.count {
+        a[i] *= 10
+        a[i] += i
+    }
+    print(a, before)
+
+    var grid = List.filled(9, 0.0)
+    let snapshot = grid
+    var r = 0
+    while r < 3 {
+        for c in 0..<3 {
+            grid[r * 3 + c] += Double(r + c)
+        }
+        r += 1
+    }
+    print(grid, snapshot.count, snapshot[8])
+
+    var ps = [P(x=1.0, n=1), P(x=2.0, n=2)]
+    let keep = ps
+    for i in 0..<ps.count {
+        ps[i].x *= 3.0
+        ps[i].n -= 1
+    }
+    print(ps[0].x, ps[1].n, keep[0].x, keep[1].n)
+
+    // shared inside the loop: each change is copied on write
+    var xs = [5, 6]
+    var seen: [[Int]] = []
+    for k in 0..<2 {
+        seen.append(xs)
+        xs[k] = 0
+    }
+    print(xs, seen)
+
+    var total = 0
+    for i in 0..<1000 {
+        total += i
+    }
+    print(total)
+}

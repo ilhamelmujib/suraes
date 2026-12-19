@@ -1,0 +1,97 @@
+// std.url: parse, hosts, query, percent-escapes, toString, and build.
+import std.url.{Url}
+import std.url
+
+fun show(u: Result[Url, String]) {
+    match u {
+        ok(v) -> {
+            print("scheme={v.scheme()} user={v.user()} password={v.password()} host={v.host()} port={v.port()} path={v.path()} raw={v.rawPath()} query={v.query()} fragment={v.fragment()} more={v.more()}")
+            print("  text={v.toString()}")
+        }
+        err(e) -> print("error: {e}")
+    }
+}
+
+fun built(r: Result[Url, String]) -> String {
+    match r {
+        ok(u) -> "ok {u.toString()}"
+        err(e) -> "error: {e}"
+    }
+}
+
+fun main() -> Result[(), String] {
+    // the shapes of the connection strings of the packages
+    show(url.parse("https://example.com/a/b/c?x=1&y=2#frag"))
+    show(url.parse("HTTP://Example.com"))
+    show(url.parse("postgres://user:p%40ss@db.example.com:5432/mydb?sslmode=require&application_name=x"))
+    show(url.parse("postgres://u@/db?host=/var/run/postgresql"))
+    show(url.parse("postgres:///db"))
+    show(url.parse("mongodb://u:p@h1:27017,h2:27017,h3/db?replicaSet=rs0"))
+    show(url.parse("mongodb://%2Ftmp%2Fmongodb-27017.sock/db"))
+    show(url.parse("amqp://guest:guest@localhost:5672/%2f"))
+    show(url.parse("amqp://host"))
+    show(url.parse("amqps://[::1]:5671/vh"))
+    show(url.parse("redis://:secret@127.0.0.1:6379/2"))
+    show(url.parse("unix:///run/redis.sock?db=3"))
+    show(url.parse("unix:/run/redis.sock"))
+    show(url.parse("mailto:ana@example.com?subject=hi%20there"))
+    show(url.parse("nats://a:4222,b:4223"))
+    show(url.parse("smtp://127.0.0.1:1025"))
+    show(url.parse("grpc://h:50051/pkg.Service/Method"))
+    show(url.parse("http://h/a%20b/%E4%BD%A0?q=%zz"))
+    show(url.parse("http://h:/x"))
+    show(url.parse("http://u:@h"))
+    show(url.parse("http://h?a#b?c"))
+    show(url.parse("http://h/p?"))
+    // errors say what is wrong
+    for s in ["", "/just/a/path", "//host/x", "host:80/x" , "1http://x", "http://h:99999/", "http://h:8a/", "http://h:-1/", "http://[::1/x", "http://[::1]x/", "http://h/%zz", "http://h/%4", "http://h/%", "http://u%zz@h/", "http://h%/", "http://a b/", "http://h/a\nb", "http://h/#%gg", "http://h<x>/", "http://a:b:c/"] {
+        match url.parse(s) {
+            ok(v) -> print("ok? {s.replace("\n", "\\n")} host={v.host()} port={v.port()} path={v.path()}")
+            err(e) -> print(e.replace("\n", "\\n"))
+        }
+    }
+    // hosts, segments, and the query
+    let m = url.parse("mongodb://h1:27017,[::1]:27018,h3/db?authSource=admin&w=majority&tag=a+b&tag=c%26d&flag&empty=")?
+    print(m.hosts())
+    print(m.queryValue("authSource"), m.queryValue("tag"), m.queryValue("flag"), m.queryValue("empty"), m.queryValue("none"))
+    print(m.queryPairs())
+    print((url.parse("amqp://h/%2f")?).segments(), (url.parse("amqp://h/")?).segments(), (url.parse("amqp://h")?).segments(), (url.parse("http://h/a/b%2Fc/")?).segments())
+    print((url.parse("http://h/a%2Fb/c")?).path(), (url.parse("http://h/a%2Fb/c")?).escapedPath())
+    // a URL that is changed is built from its parts
+    var c = (url.parse("http://h/a%2Fb")?).parts()
+    c.path = "/x y"
+    c.query = url.encodeQuery([("k", "v w"), ("é", "&")])
+    c.fragment = "f g"
+    c.user = some("a b")
+    c.password = some("p:w")
+    c.port = some(8080)
+    let cu = url.build(c)?
+    print(c.toString())
+    print(cu.toString(), cu.user(), cu.password(), cu.path(), cu.fragment(), cu.original())
+    print(built(url.build(url.Parts(scheme="postgres", user=some("ana"), password=some("p@ss"), host="db", port=some(5432), path="/shop"))))
+    print(built(url.build(url.Parts(scheme="http", host="h", path="x"))), built(url.build(url.Parts(scheme="1x"))), built(url.build(url.Parts(scheme="http", host="h", query="a#b"))))
+    print(built(url.build(url.Parts(scheme="mongodb", host="h1", port=some(1), more=[("h2", nil), ("::1", some(2))], path="/db"))))
+    print((url.parse("HTTP://u:p@[::1]:80,h2,/a%20b?q#f%20g")?).parts())
+    // percent-escapes
+    print(url.percentEncode("a b&c=é/~._-"), url.percentEncode("plain"), url.percentEncode(""), url.percentEncode("a/b", keep="/"))
+    print(url.percentEncode("日本"), url.percentEncode("%"), url.percentEncode("\u{0}\u{7f}"))
+    print(url.percentDecode("a%20b%2Fc"), url.percentDecode("a+b"), url.percentDecode("a+b", plus=true), url.percentDecode("%e6%97%a5"), url.percentDecode("plain"), url.percentDecode(""))
+    print(url.percentDecode("100%"), url.percentDecode("%4"), url.percentDecode("%zz"), url.percentDecode("%ff"), url.percentDecode("%C3"))
+    print(url.percentDecode("100%", lenient=true), url.percentDecode("%zz+%41", lenient=true, plus=true), url.percentDecode("%ff", lenient=true))
+    print(url.percentDecode(url.percentEncode("日本 語/&=%+")), url.percentDecode(url.percentEncode("x y", keep="-._~"), plus=true))
+    // query strings
+    print(url.parseQuery("a=1&b=x+y%21&c&&d=e=f&=v&%41=%42"))
+    print(url.parseQuery(""), url.parseQuery("&"), url.parseQuery("a=%zz"), url.parseQuery("a=%ff"))
+    print(url.parseQuery("a=%zz&b=2&c=%ff&d=%25", lenient=true))
+    print(url.encodeQuery([("a", "1"), ("b c", "x&y=z"), ("é", "~-._*"), ("e", "")]), url.encodeQuery([]))
+    let pairs = [("k 1", "v+2"), ("k&2", "é=")]
+    print(url.parseQuery(url.encodeQuery(pairs)) == some(pairs))
+    // every byte survives percentEncode and percentDecode
+    var all = ""
+    for i in 1..<128 {
+        all += Char(i).toString()
+    }
+    all += "é日本😀"
+    print(url.percentDecode(url.percentEncode(all)) == some(all), url.percentDecode(url.percentEncode(all, keep="/:@"), lenient=true) == some(all))
+    ok(())
+}

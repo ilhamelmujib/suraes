@@ -1,0 +1,5 @@
+// A type error stops the program before it runs.
+fun main() {
+    print("must not be printed")
+    let n: Int = "one"
+}

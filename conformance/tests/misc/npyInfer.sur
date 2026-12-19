@@ -1,0 +1,15 @@
+// `io.load_npy` checks the dtype and shape of an inferred type argument too.
+import std.ai.*
+import std.ai.io
+
+fun total(x: Int64[2, 3]) -> Int64 = x.sum()
+
+fun main() -> Result[(), Error] {
+    io.saveNpy("b.npy", arange(6).reshape(2, 3))?
+    let a: Int64[?, 3] = io.loadNpy("b.npy")?
+    print(a)
+    print(total(io.loadNpy("b.npy")?))
+    let bad: Result[Int64[3], Error] = io.loadNpy("b.npy")
+    print(bad.isErr())
+    ok(())
+}

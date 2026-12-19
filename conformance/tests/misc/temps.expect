@@ -1,0 +1,23 @@
+@@@ run
+@@@ stdout
+64000
+6
+[1, 2, 3]
+-- receiver
+  drop r1
+1
+-- argument kept by the callee
+-- discarded
+  drop d1
+  drop d2
+-- returned element of a temporary
+got e1
+-- printed and compared
+  drop p1
+  drop p2
+1 1
+true
+-- end
+  drop e1
+  drop kept
+  drop kept2

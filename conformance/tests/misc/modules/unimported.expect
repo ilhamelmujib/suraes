@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `shown` is in module `util` but is not imported here
+ --> tests/misc/modules/unimported.sur:4:11
+  |
+4 |     print(shown())
+  |           ^
+  = write `import util.{shown}`, or `import util` and then `util.shown`

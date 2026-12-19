@@ -1,0 +1,24 @@
+// `.ident(…)` when two enums have an `Ident` variant: the expected type decides.
+enum A {
+    ident(String)
+    x
+}
+
+enum B {
+    ident(String)
+    y
+}
+
+fun f() -> B = .ident("b")
+
+fun main() {
+    let a: A = .ident("a")
+    when a {
+        .ident(s) -> print(s)
+        else -> {}
+    }
+    when f() {
+        .ident(s) -> print(s)
+        else -> {}
+    }
+}

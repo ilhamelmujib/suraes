@@ -1,0 +1,19 @@
+// std.url next to std.http (which has its own internal `Url`), and a program's own `Url`.
+import std.http
+import std.url.{Url}
+import std.url
+
+struct Link {
+    target: Url
+}
+
+fun main() -> Result[(), String] {
+    let l = Link(target=url.parse("http://127.0.0.1:1/x?a=1")?)
+    print(l.target.host(), l.target.queryValue("a"))
+    // nothing listens on port 1
+    match http.get("http://127.0.0.1:1/x") {
+        ok(_) -> print("reached")
+        err(_) -> print("no server")
+    }
+    ok(())
+}

@@ -1,0 +1,12 @@
+import geo
+import shape
+
+fun main() {
+    let k = geo.Kind.round(2)
+    when k {
+        geo.Kind.round(r) -> print("round {r}")
+        geo.Kind.flat -> print("flat")
+    }
+    let s: shape.Kind = shape.Kind.square(3)
+    print(s)
+}

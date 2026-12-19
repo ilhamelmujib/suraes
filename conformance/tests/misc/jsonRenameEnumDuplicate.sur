@@ -1,0 +1,10 @@
+import std.json
+
+@derive(Json)
+enum Event {
+    paid(@json("at") paidAt: Int, at: Int)
+}
+
+fun main() {
+    print(json.encode(Event.paid(paidAt=1, at=2)))
+}

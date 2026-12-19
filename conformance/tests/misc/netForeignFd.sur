@@ -1,0 +1,89 @@
+// A descriptor made outside the runtime (a socketpair of a package's own) that gets the
+// number of a socket closed just before: its waits and reads must behave as on a new
+// socket, not end at once as for the closed one.
+import std.net
+import std.task
+import std.time
+import std.unsafe as mem
+
+@extern("socketpair")
+unsafe fun cSocketpair(domain: Int32, kind: Int32, proto: Int32, fds: *Int32) -> Int32
+@extern("close")
+unsafe fun cClose(fd: Int32) -> Int32
+@extern("write")
+unsafe fun cWrite(fd: Int32, p: *UInt8, n: Int) -> Int
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> *UInt8
+@extern("free")
+unsafe fun cFree(p: *UInt8)
+@extern("sr_net_wait")
+unsafe fun srWait(fd: Int, events: Int, ms: Int) -> Int
+@extern("sr_net_read_into")
+unsafe fun srReadInto(fd: Int, into: [UInt8], max: Int) -> Int
+
+fun round() -> (Bool, Bool, Bool) {
+    // a socket closed while it is in use, then a socket pair on its number
+    let l = net.listen("127.0.0.1:0").ok() ?? panic("listen")
+    let c = net.connect(l.address, timeout=1.0).ok() ?? panic("connect")
+    let s = l.accept().ok() ?? panic("accept")
+    let _ = c.write("x".bytes())
+    let _ = s.read()
+    let _ = s.wait(read=true, seconds=0.01)
+    s.close()
+    var a = 0
+    var b = 0
+    unsafe {
+        let fds = cMalloc(8).cast[Int32]()
+        if cSocketpair(1, 1, 0, fds) != 0 {
+            panic("socketpair")
+        }
+        a = Int(fds.read())
+        b = Int(fds.offset(1).read())
+        cFree(fds.cast[UInt8]())
+    }
+    // nothing to read: the wait runs to its end
+    let t0 = time.now()
+    let got = unsafe { srWait(a, 1, 100) }
+    let waited = time.now() - t0 >= 0.08 && got == 0
+    // a read waits for what comes
+    let w = task.spawnDetached {
+        time.sleep(0.05)
+        unsafe {
+            let p = cMalloc(2)
+            p.write(104)
+            p.offset(1).write(105)
+            let _ = cWrite(Int32(b), p, 2)
+            cFree(p)
+        }
+    }
+    var buf: [UInt8] = []
+    let n = unsafe { srReadInto(a, buf, 16) }
+    let _ = w.joinResult()
+    let read = n == 2
+    unsafe {
+        cClose(Int32(a))
+        cClose(Int32(b))
+    }
+    c.close()
+    l.close()
+    (waited, read, true)
+}
+
+fun main() {
+    let t = task.spawnDetached {
+        var waited = 0
+        var read = 0
+        for _ in 0..<20 {
+            let (w, r, _) = round()
+            if w {
+                waited += 1
+            }
+            if r {
+                read += 1
+            }
+        }
+        print("waits that ran their time: {waited} of 20")
+        print("reads that got the bytes: {read} of 20")
+    }
+    let _ = t.joinResult()
+}

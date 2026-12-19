@@ -1,0 +1,28 @@
+// Cases named by keywords: declared bare, used after `.`.
+import std.json
+enum Node {
+    if(Int, Int)
+    fn
+    var(name: String)
+    plain
+
+    fun describe() -> String = when self {
+        .if(a, b) -> "if {a} {b}"
+        .fn -> "fn"
+        Node.var(n) -> "var {n}"
+        .plain -> "plain"
+    }
+}
+
+@derive(Json)
+enum Color { red, green, darkBlue }
+
+fun main() {
+    for n in [Node.if(1, 2), .fn, Node.var(name="x"), .plain] {
+        print(n.describe())
+    }
+    print(Color.darkBlue)
+    let c: Color = .green
+    print(c)
+    print(json.encode(Color.red))
+}

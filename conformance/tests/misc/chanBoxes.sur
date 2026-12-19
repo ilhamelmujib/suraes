@@ -1,0 +1,35 @@
+// A value of several words received from a channel: its box is freed
+struct S {
+    id: Int
+    name: String
+}
+
+fun main() {
+    let ch = Channel[S]()
+    ch.send(S(id=1, name="n{1}"))
+    if let s = ch.receive() {
+        print(s.id, s.name)
+    }
+    let c = Channel[S]()
+    c.send(S(id=5, name="f{5}"))
+    c.close()
+    for x in c {
+        print(x.name)
+    }
+    selected()
+}
+
+fun selected() {
+    let a = Channel[S]()
+    let b = Channel[String]()
+    a.send(S(id=2, name="x{2}"))
+    b.send("y{3}")
+    var n = 0
+    while n < 2 {
+        select {
+            s = a.receive() => if let some(v) = s { print(v.name) }
+            t = b.receive() => if let some(v) = t { print(v) }
+        }
+        n += 1
+    }
+}

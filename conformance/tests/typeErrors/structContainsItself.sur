@@ -1,0 +1,7 @@
+// expect: struct `Node` contains itself through its field `next`: a value of it would have no end
+struct Node {
+    v: Int
+    next: Node?
+}
+
+fun main() {}

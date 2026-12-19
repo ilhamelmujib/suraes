@@ -1,0 +1,56 @@
+// A value made by a call and only lent to another operation is freed once that
+// operation is done (Phase 5e).
+class Res: Drop {
+    name: String
+    fun drop() { print("  drop {name}") }
+}
+
+struct Bag {
+    items: [Res]
+    fun count() -> Int = items.count
+    fun first() -> Res = items[0]
+}
+
+class Box {
+    keep: [Res]
+    fun make(n: String) -> Res = Res(n)
+}
+
+fun make(i: Int) -> [Int] = [i, i, i, i, i, i, i, i]
+fun use(xs: [Int]) -> Int = xs.count
+fun id(xs: [Int]) -> [Int] {
+    return xs
+}
+fun id2(xs: [Int]) -> [Int] = xs
+fun bag(n: String) -> Bag = Bag(items=[Res(n)])
+fun store(b: Box, r: Res) {
+    b.keep.append(r)
+}
+fun takeIt(take xs: [Int]) -> Int = xs.count
+
+fun main() {
+    var n = 0
+    for i in 0..<2000 {
+        n += use(make(i)) + use(id(make(i))) + use(id2(make(i))) + takeIt(make(i))
+    }
+    print(n)
+    let a = [1, 2, 3]
+    print(use(id(a)) + use(id2(a)))
+    print(a)
+    print("-- receiver")
+    print(bag("r1").count())
+    print("-- argument kept by the callee")
+    let b = Box(keep=[])
+    store(b, Res("kept"))
+    store(b, b.make("kept2"))
+    print("-- discarded")
+    bag("d1")
+    b.make("d2")
+    print("-- returned element of a temporary")
+    let f = bag("e1").first()
+    print("got {f.name}")
+    print("-- printed and compared")
+    print(bag("p1").count(), "{bag("p2").count()}")
+    print(make(1) == make(1))
+    print("-- end")
+}

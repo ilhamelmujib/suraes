@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `Bad` uses @derive(Record), but field `xs` is not a number, `Bool`, `String`, or an optional of one
+ --> tests/misc/deriveRecordBadField.sur:2:1
+  |
+2 | struct Bad {
+  | ^
+  = a record's value is one of these; read other data from a `String` field

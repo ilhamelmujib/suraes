@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: mismatched types in constant: expected `Int`, found `String`
+ --> tests/typeck/lits.sur:4:18
+  |
+4 | const BAD: Int = "s"
+  |                  ^
+  = 12 more type errors; fix this one first

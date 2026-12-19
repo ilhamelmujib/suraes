@@ -1,0 +1,9 @@
+// expect: reference cycle: `Node.children` holds `Node` objects, and `Node.parent` refers back to one of them
+class Node {
+    children: [Node] = []
+    parent: Node? = nil
+}
+
+fun main() {
+    print(Node().children.count)
+}

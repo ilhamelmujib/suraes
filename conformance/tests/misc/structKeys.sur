@@ -1,0 +1,62 @@
+// Structs, tuples, `char`, and `bool` as map keys and set elements.
+
+struct P {
+    x: Int
+    y: Int
+}
+
+struct Name {
+    s: String
+}
+
+struct Cell {
+    row: Int
+    col: String
+    on: Bool
+}
+
+fun main() {
+    var m: [P: String] = [:]
+    for i in 0..<100 {
+        m[P(x = i, y = i * 2)] = "p{i}"
+    }
+    print(m.count, m[P(x = 7, y = 14)], m.get(P(x = 7, y = 15)))
+    m.remove(P(x = 7, y = 14))
+    print(m.count, m.containsKey(P(x = 7, y = 14)), m.containsKey(P(x = 8, y = 16)))
+
+    var small: [P: Int] = [:]
+    small[P(x = 1, y = 2)] = 1
+    small[P(x = 1, y = 2)] += 10
+    small[P(x = 2, y = 1)] = 5
+    print(small)
+    for (k, v) in small {
+        print(k.x, k.y, v)
+    }
+    print(small.keys())
+
+    var pairs = Set[(Int, String)]()
+    pairs.insert((1, "a"))
+    pairs.insert((1, "a"))
+    pairs.insert((1, "b"))
+    print(pairs.count, pairs.contains((1, "b")), pairs.contains((2, "a")))
+
+    let names: [Name: Int] = [Name(s = "ann"): 1, Name(s = "bob"): 2]
+    print(names[Name(s = "bob")])
+
+    let cells = [Cell(row = 1, col = "a", on = true): "x"]
+    print(cells.get(Cell(row = 1, col = "a", on = true)), cells.get(Cell(row = 1, col = "a", on = false)))
+
+    let chars: [Char: Int] = ['a': 1, 'b': 2]
+    let flags: [Bool: String] = [true: "yes", false: "no"]
+    print(chars['b'], flags[false])
+
+    let copy = small.clone()
+    print(copy == small)
+
+    let kept = arena {
+        var tmp: [P: Int] = [:]
+        tmp[P(x = 3, y = 4)] = 34
+        tmp
+    }
+    print(kept[P(x = 3, y = 4)])
+}

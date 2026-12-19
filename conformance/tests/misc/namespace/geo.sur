@@ -1,0 +1,32 @@
+// Helper module for the namespace tests: its names deliberately match module shape.
+
+public const LIMIT = 10
+
+public struct Point {
+    x: Int
+    y: Int
+}
+
+public enum Kind {
+    flat
+    round(Int)
+}
+
+public protocol Named {
+    fun label() -> String
+}
+
+extension Point: Named {
+    fun label() -> String = "geo({x}, {y})"
+}
+
+public fun make(x: Int, y: Int) -> Point = Point(x=x, y=y)
+
+public fun describe(k: Kind) -> String = when k {
+    .flat -> "geo flat"
+    .round(r) -> "geo round {r} {helper()}"
+}
+
+fun helper() -> String = "(geo)"
+
+public fun total(ps: [Point]) -> Int = ps.map { it.x + it.y }.sum()

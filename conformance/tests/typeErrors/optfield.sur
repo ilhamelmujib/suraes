@@ -1,0 +1,4 @@
+// expect: a value of type `User?` may be nil, so field `name` cannot be accessed directly
+struct User { name: String }
+fun find(id: Int) -> User? = nil
+fun main() { print(find(1).name) }

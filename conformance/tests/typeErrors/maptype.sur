@@ -1,0 +1,5 @@
+// expect: mismatched types in assignment: expected `Int`, found `String`
+fun main() {
+    var m: [String: Int] = [:]
+    m["a"] = "b"
+}

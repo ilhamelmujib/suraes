@@ -1,0 +1,10 @@
+// expect: `inc` is a closure that changes a variable of its function: tasks inside `spawn` could change it at the same time (data race)
+fun main() {
+    var count = 0
+    let inc = { count += 1 }
+    scope {
+        spawn { inc() }
+        spawn { inc() }
+    }
+    print(count)
+}

@@ -1,0 +1,169 @@
+// Division and remainder by constants (a multiplication by a magic number on arm64)
+// agree with division by the same values in variables, for many dividends.
+
+import std.env
+
+fun main() {
+    let k = env.args().count
+    var vals = [0, 1, -1, 7, -7, 1000000007, -1000000007, 9223372036854775807, -9223372036854775807 - 1, 123456789012345, -123456789012345, 4611686018427387904, -4611686018427387905]
+    var s = 12345 + k
+    for _ in 0..<200 {
+        s = s.wrappingMul(6364136223846793005).wrappingAdd(1442695040888963407)
+        vals.append(s)
+        vals.append(s >> 20)
+    }
+    var bad = 0
+    let v2 = 2 - 1 + k
+    for x in vals {
+        if x / 2 != x / v2 || x % 2 != x % v2 {
+            print("bad 2", x, x / 2, x / v2, x % 2, x % v2)
+            bad += 1
+        }
+    }
+    let v3 = 3 - 1 + k
+    for x in vals {
+        if x / 3 != x / v3 || x % 3 != x % v3 {
+            print("bad 3", x, x / 3, x / v3, x % 3, x % v3)
+            bad += 1
+        }
+    }
+    let v5 = 5 - 1 + k
+    for x in vals {
+        if x / 5 != x / v5 || x % 5 != x % v5 {
+            print("bad 5", x, x / 5, x / v5, x % 5, x % v5)
+            bad += 1
+        }
+    }
+    let v7 = 7 - 1 + k
+    for x in vals {
+        if x / 7 != x / v7 || x % 7 != x % v7 {
+            print("bad 7", x, x / 7, x / v7, x % 7, x % v7)
+            bad += 1
+        }
+    }
+    let v10 = 10 - 1 + k
+    for x in vals {
+        if x / 10 != x / v10 || x % 10 != x % v10 {
+            print("bad 10", x, x / 10, x / v10, x % 10, x % v10)
+            bad += 1
+        }
+    }
+    let v11 = 11 - 1 + k
+    for x in vals {
+        if x / 11 != x / v11 || x % 11 != x % v11 {
+            print("bad 11", x, x / 11, x / v11, x % 11, x % v11)
+            bad += 1
+        }
+    }
+    let v13 = 13 - 1 + k
+    for x in vals {
+        if x / 13 != x / v13 || x % 13 != x % v13 {
+            print("bad 13", x, x / 13, x / v13, x % 13, x % v13)
+            bad += 1
+        }
+    }
+    let v16 = 16 - 1 + k
+    for x in vals {
+        if x / 16 != x / v16 || x % 16 != x % v16 {
+            print("bad 16", x, x / 16, x / v16, x % 16, x % v16)
+            bad += 1
+        }
+    }
+    let v100 = 100 - 1 + k
+    for x in vals {
+        if x / 100 != x / v100 || x % 100 != x % v100 {
+            print("bad 100", x, x / 100, x / v100, x % 100, x % v100)
+            bad += 1
+        }
+    }
+    let v1000 = 1000 - 1 + k
+    for x in vals {
+        if x / 1000 != x / v1000 || x % 1000 != x % v1000 {
+            print("bad 1000", x, x / 1000, x / v1000, x % 1000, x % v1000)
+            bad += 1
+        }
+    }
+    let v641 = 641 - 1 + k
+    for x in vals {
+        if x / 641 != x / v641 || x % 641 != x % v641 {
+            print("bad 641", x, x / 641, x / v641, x % 641, x % v641)
+            bad += 1
+        }
+    }
+    let v6700417 = 6700417 - 1 + k
+    for x in vals {
+        if x / 6700417 != x / v6700417 || x % 6700417 != x % v6700417 {
+            print("bad 6700417", x, x / 6700417, x / v6700417, x % 6700417, x % v6700417)
+            bad += 1
+        }
+    }
+    let v1000003 = 1000003 - 1 + k
+    for x in vals {
+        if x / 1000003 != x / v1000003 || x % 1000003 != x % v1000003 {
+            print("bad 1000003", x, x / 1000003, x / v1000003, x % 1000003, x % v1000003)
+            bad += 1
+        }
+    }
+    let v4611686018427387904 = 4611686018427387904 - 1 + k
+    for x in vals {
+        if x / 4611686018427387904 != x / v4611686018427387904 || x % 4611686018427387904 != x % v4611686018427387904 {
+            print("bad 4611686018427387904", x, x / 4611686018427387904, x / v4611686018427387904, x % 4611686018427387904, x % v4611686018427387904)
+            bad += 1
+        }
+    }
+    let v9223372036854775807 = 9223372036854775807 - 1 + k
+    for x in vals {
+        if x / 9223372036854775807 != x / v9223372036854775807 || x % 9223372036854775807 != x % v9223372036854775807 {
+            print("bad 9223372036854775807", x, x / 9223372036854775807, x / v9223372036854775807, x % 9223372036854775807, x % v9223372036854775807)
+            bad += 1
+        }
+    }
+    let v1103515245 = 1103515245 - 1 + k
+    for x in vals {
+        if x / 1103515245 != x / v1103515245 || x % 1103515245 != x % v1103515245 {
+            print("bad 1103515245", x, x / 1103515245, x / v1103515245, x % 1103515245, x % v1103515245)
+            bad += 1
+        }
+    }
+    let v60 = 60 - 1 + k
+    for x in vals {
+        if x / 60 != x / v60 || x % 60 != x % v60 {
+            print("bad 60", x, x / 60, x / v60, x % 60, x % v60)
+            bad += 1
+        }
+    }
+    let v24 = 24 - 1 + k
+    for x in vals {
+        if x / 24 != x / v24 || x % 24 != x % v24 {
+            print("bad 24", x, x / 24, x / v24, x % 24, x % v24)
+            bad += 1
+        }
+    }
+    let v4294967296 = 4294967296 - 1 + k
+    for x in vals {
+        if x / 4294967296 != x / v4294967296 || x % 4294967296 != x % v4294967296 {
+            print("bad 4294967296", x, x / 4294967296, x / v4294967296, x % 4294967296, x % v4294967296)
+            bad += 1
+        }
+    }
+    let v205891132094649 = 205891132094649 - 1 + k
+    for x in vals {
+        if x / 205891132094649 != x / v205891132094649 || x % 205891132094649 != x % v205891132094649 {
+            print("bad 205891132094649", x, x / 205891132094649, x / v205891132094649, x % 205891132094649, x % v205891132094649)
+            bad += 1
+        }
+    }
+    // values that are never negative (the optimizer makes these a mask and a shift)
+    var g = 42 + k
+    let m31 = 2147483648 - 1 + k
+    let m10 = 1024 - 1 + k
+    for _ in 0..<1000 {
+        g = (g * 1103515245 + 12345) % 2147483648
+        let h = (g >> 3) / 1024
+        if g != (g * 1 + 0) % m31 || h != (g >> 3) / m10 || h % 8 != h % (8 - 1 + k) {
+            print("bad nonneg", g, h)
+            bad += 1
+        }
+    }
+    print("bad", bad, vals.count, g)
+}

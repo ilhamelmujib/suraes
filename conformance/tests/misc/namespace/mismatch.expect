@@ -1,0 +1,8 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: mismatched types: expected `geo.Point`, found `shape.Point`
+ --> tests/misc/namespace/mismatch.sur:5:34
+  |
+5 |     let p: geo.Point = shape.make("x")
+  |                                  ^

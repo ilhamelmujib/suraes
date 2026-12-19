@@ -1,0 +1,39 @@
+import std.env
+
+// Strings are reference counted: values shared between variables, fields,
+// list elements, and map keys stay alive as long as one of them uses them.
+
+struct Owner {
+    name: String
+}
+
+fun qualified(name: String, module: String) -> String = if module == "" { name } else { "{name}${module}" }
+
+fun names(i: Int) -> [String] = ["a{i}", "b{i}"]
+
+fun table(i: Int) -> [String: String] = ["k": "v{i}"]
+
+fun main() {
+    var own: [String: String] = [:]
+    var owners: [String: Owner] = [:]
+    var keep: [String] = []
+    for i in 0..<3 {
+        let inner = qualified("n{i}", if i == 1 { "" } else { "m" })
+        own["n{i}"] = inner
+        owners[inner] = Owner(name="n{i}")
+        keep.append(inner)
+        keep.append(names(i)[1])
+        keep.append(table(i)["k"])
+        keep.append(names(i).first ?? "none")
+    }
+    let ks = owners.keys()
+    owners.clear()
+    print(ks)
+    print(own.items())
+    print(keep)
+    var total = 0
+    for i in 0..<100000 {
+        total += "item {i}".count + names(i)[0].count
+    }
+    print(total, env.args().count > 0, env.args()[0].count > 0)
+}

@@ -1,0 +1,107 @@
+// Tensors and std.ai in the suraes runtime (Phase 3.6d): exact values, not
+// approximations, so the output can be compared with the Rust runtime.
+import std.ai.*
+import std.ai.io
+import std.ai.nn.{Linear, crossEntropy, mse}
+import std.ai.optim.{Adam, Sgd}
+import std.ai.data.{Dataset, batches}
+
+struct P {
+    w: Float[3] = zeros(3)
+    b: Float = 0.0
+}
+
+struct Big {
+    l1: Linear[4, 8] = Linear.init()
+    l2: Linear[8, 3] = Linear.init()
+}
+
+fun f(p: P, x: Float[5, 3]) -> Float = ((x @ p.w + p.b).tanh() ** 2).mean() + p.w.norm()
+
+fun h(x: Float64[?]) -> Float64 {
+    let y = x.exp() / (x * x + 1.0)
+    y.logSoftmax().sum() - y.max() + (x - 0.5).relu().mean() + x.sqrt().abs().min()
+}
+
+fun netloss(n: Big, x: Float[?, 4], y: Int64[?]) -> Float = crossEntropy(n.l2(n.l1(x).relu()), y)
+
+fun main() -> Result[(), Error] {
+    seed(42)
+    let r = randn(3, 4)
+    print(r)
+    print(rand(5), randint(0, 10, 2, 6))
+    print(r.sum(axis=0), r.mean(axis=1), r.max(axis=1), r.argmin(axis=0), r.min())
+    print(r.softmax(), r.logSoftmax())
+    print(r.exp(), r.sigmoid(), r.tanh(), r.abs().sqrt(), r.abs().log())
+    let d = r.cast[Float64]()
+    print(d, d * 3.7, d / 7.0, d ** 2.5, d ** 3)
+    print(tensor([1e20, 1.5e-7, 123456.789, -0.0, 0.1 + 0.2]).cast[Float64]())
+    print(tensor([1e20, 1.5e-7, 123456.789, -0.0, 0.1 + 0.2]))
+    print(tensor([1.0, -1.0, 0.0]) / 0.0, tensor([1.0, 2.0]).log() - 5.0)
+    print(r.cast[Int8](), (r * 100).cast[UInt8](), (r * 1000).cast[Int16](), (r * 1e10).cast[Int32](), r.cast[Bool]())
+    print(arange(12).reshape(3, 4) % 5, (arange(6) - 3).abs(), -arange(3))
+    print(arange(2000), arange(2000).reshape(40, 50).cast[Float]() / 3.0)
+    print("{r:.3} {d.sum():.5} {r[0]:.0}")
+    let idx = r.flatten().argsort()
+    print(idx, r.flatten().argsort(descending=true), r.flatten()[idx])
+    print(stack([r[0], r[1]]), concat([r, r], axis=1).shape, concat([r, r]).shape)
+    print(linspace(-1, 1, 7), arange(0.5, 3.0, 0.75), full(2, 3, value=2.5).cast[Float64]())
+
+    // autodiff: exact gradients
+    let p = P(w=tensor([0.5, -0.25, 1.5]), b=0.1)
+    let x = randn(5, 3)
+    let (l, g) = valueAndGrad(f)(p, x)
+    print(l, g.w, g.b)
+    let q = tensor([0.3, 1.2, 0.8, 2.5]).cast[Float64]()
+    print(grad(h)(q))
+
+    // optimizers and layers
+    var net = Big()
+    let xs = randn(16, 4)
+    let ys = randint(0, 3, 16)
+    var opt = Adam(lr=0.05)
+    var sgd = Sgd(lr=0.1, momentum=0.9)
+    var net2 = Big()
+    for step in 0..<30 {
+        let (lv, gv) = valueAndGrad(netloss)(net, xs, ys)
+        opt.step(&net, gv)
+        sgd.step(&net2, grad(netloss)(net2, xs, ys))
+        if step % 10 == 0 {
+            print(step, lv)
+        }
+    }
+    print(net.l1.w, net2.l2.b)
+    let ds = Dataset(x=xs, y=ys)
+    for (bx, by) in batches(ds, size=5, shuffle=true) {
+        print(bx.shape, by)
+    }
+    print([by for (_, by) in batches(ds, size=5, drop_last=true)])
+
+    // files
+    io.saveNpy("t1.npy", r)?
+    io.saveNpy("t2.npy", d)?
+    io.saveNpy("t3.npy", (r * 50).cast[Int16]())?
+    io.saveNpy("t4.npy", r > 0)?
+    print(io.load_npy[Float[3, 4]]("t1.npy")?, io.load_npy[Float64[?, ?]]("t2.npy")?)
+    print(io.load_npy[Int16[?, 4]]("t3.npy")?, io.load_npy[Bool[3, 4]]("t4.npy")?)
+    print(io.load_npy[Float[?]]("t1.npy").isErr(), io.load_npy[Float[?]]("nope.npy").isErr())
+    when io.load_npy[Float[?, 5]]("t1.npy") {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    when io.load_npy[Float[?]]("nope.npy") {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    net.save("net.safetensors")?
+    let back = Big.load("net.safetensors")?
+    print(back.l1.w.eq(net.l1.w), back.l2.b)
+    p.save("p.safetensors")?
+    let pb = P.load("p.safetensors")?
+    print(pb.w, pb.b)
+    when Big.load("p.safetensors") {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    ok(())
+}

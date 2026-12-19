@@ -1,0 +1,7 @@
+// expect: `&p.x` and `&p.x[0]` are accessed inout at the same time, but refer to the same place
+struct P { x: [Int] }
+fun grow(inout xs: [Int], inout n: Int) { xs.push(n) }
+fun main() {
+    var p = P(x=[1, 2])
+    grow(&p.x, &p.x[0])
+}

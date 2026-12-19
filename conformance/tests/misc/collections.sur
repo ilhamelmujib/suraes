@@ -1,0 +1,75 @@
+import std.collections.{Deque, Heap, SortedMap, Counter}
+import std.collections
+
+// the plain list is the slow reference model the deque is checked against
+@allow(slow)
+fun main() {
+    var q = Deque[Int]()
+    for i in 0..<10 {
+        q.pushBack(i)
+    }
+    q.pushFront(-1)
+    print(q.popFront(), q.popBack(), q.count, q.front(), q.back(), q.get(3))
+    print(q)
+    var h = Heap[Int]()
+    for x in [5, 3, 8, 1, 9, 2] {
+        h.push(x)
+    }
+    print(h.peek(), h)
+    var out: [Int] = []
+    while let some(x) = h.pop() {
+        out.append(x)
+    }
+    print(out)
+    var m = SortedMap[String, Int]()
+    for (k, v) in [("pear", 3), ("apple", 1), ("fig", 2), ("apple", 10)] {
+        m.insert(k, v)
+    }
+    print(m, m.get("apple"), m.get("kiwi"), m.first, m.last, m.count)
+    print(m.range("b", "g"), m.remove("fig"), m.keys(), m.values())
+    var c = Counter[String]()
+    c.addAll("b a c a b a".split(" "))
+    c.add("z", 5)
+    print(c.mostCommon(2), c.get("a"), c.get("q"), c.total(), c.count)
+    print(c)
+    // wrap-around and growth, checked against a list
+    var d = Deque[Int]()
+    var model: [Int] = []
+    for i in 0..<100 {
+        if i % 3 == 0 {
+            d.pushFront(i)
+            model.insert(0, i)
+        } else {
+            d.pushBack(i)
+            model.append(i)
+        }
+        if i % 7 == 0 {
+            d.popFront()
+            model.removeAt(0)
+        }
+        if i % 11 == 0 {
+            d.popBack()
+            model.removeLast()
+        }
+    }
+    print(d.toList() == model, d.count)
+    // a copy is independent
+    var d2 = d
+    d2.pushBack(1000)
+    print(d.count, d2.count)
+    // heap sort of strings, a max-heap through negated numbers
+    var hs = Heap[String]()
+    for w in ["pear", "apple", "fig"] {
+        hs.push(w)
+    }
+    print(hs.pop(), hs.pop(), hs.pop(), hs.pop(), hs.isEmpty)
+    var mx = Heap[Int]()
+    for x in [3, 9, 4] {
+        mx.push(-x)
+    }
+    print(-(mx.pop() ?? 0))
+    // the whole-module form
+    var q = collections.Deque[String]()
+    q.pushBack("x")
+    print(q)
+}

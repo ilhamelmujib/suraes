@@ -1,0 +1,21 @@
+// `reserveCapacity(n)` makes room once: appending up to `n` elements moves nothing.
+import std.testing
+
+fun main() {
+    let n = testing.allocsPerRun(10) {
+        var ys: [Int] = []
+        ys.reserveCapacity(10000)
+        for i in 0..<10000 {
+            ys.append(i)
+        }
+    }
+    print("allocations", n)
+    var ps: [(Int, String)] = [(1, "a")]
+    ps.reserveCapacity(100)
+    ps.reserveCapacity(1)
+    ps.append((2, "b"))
+    let copy = ps
+    ps.reserveCapacity(1000)
+    ps.append((3, "c"))
+    print(ps, copy)
+}

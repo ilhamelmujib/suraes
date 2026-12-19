@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: type `Sq` does not implement protocol `Comparable`, required by `largest`
+  --> tests/typeck/misc.sur:57:20
+   |
+57 |     let v = largest([s])
+   |                    ^
+   = 3 more type errors; fix this one first

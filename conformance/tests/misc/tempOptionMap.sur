@@ -1,0 +1,21 @@
+// `make().map { … }` on a temporary option whose result holds no text or list: the
+// temporary is freed once (it was freed twice, which broke the allocator later)
+import std.env
+
+fun make(i: Int) -> String? = if i % 3 == 0 { nil } else { some("n" + "{i}") }
+
+fun main() {
+    var total = 0
+    for i in 0..<2000 {
+        total += make(i).map { it.count }.unwrapOr(0)
+        total += env.var("SURAES_TEST_UNSET_VARIABLE").map { it.count }.unwrapOr(1)
+        // allocations after the temporaries: these crashed
+        var xs: [String] = []
+        for k in 0..<20 {
+            xs.append("item {k}")
+        }
+        total += xs.count
+    }
+    print(total)
+    print(make(4).map { it + "!" } ?? "none")
+}

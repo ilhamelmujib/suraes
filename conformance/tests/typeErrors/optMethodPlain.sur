@@ -1,0 +1,5 @@
+// expect: `?.` only applies to optional values
+fun main() {
+    let s = "hi"
+    print(s?.upper())
+}

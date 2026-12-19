@@ -1,0 +1,2 @@
+// expect: if branches have different types: `Int` and `String`
+fun main() { let v = if true { 1 } else { "one" } }

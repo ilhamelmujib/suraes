@@ -1,0 +1,5 @@
+// expect: `[T]()` does not make an empty list in suraes: write `[]` where the type is known (`let xs: [Int] = []`)
+fun main() {
+    let xs = [Int]()
+    print(xs)
+}

@@ -1,0 +1,6 @@
+// expect: `Outer` uses @derive(Json), but field `inner` of type `Inner` does not implement Json
+import std.json
+struct Inner { v: Int }
+@derive(Json)
+struct Outer { inner: Inner }
+fun main() {}

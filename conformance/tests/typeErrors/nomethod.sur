@@ -1,0 +1,5 @@
+// expect: type `[Int]` has no method `foo`
+fun main() {
+    let xs = [1, 2]
+    print(xs.foo())
+}

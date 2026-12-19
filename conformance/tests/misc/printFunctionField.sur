@@ -1,0 +1,25 @@
+// A struct or class with a function field prints (the function as `<function>`), so a
+// class holding a callback can be an `any Protocol` value, whose text is always made.
+protocol Repo {
+    fun count() -> Int
+}
+
+class Hooks {
+    onQuery: ((String) -> ())? = nil
+    log: (String) -> () = { s -> }
+}
+
+class Impl: Repo {
+    hooks: Hooks
+    fun count() -> Int = 1
+}
+
+struct Repos {
+    r: any Repo
+}
+
+fun main() {
+    let rs = Repos(r=Impl(hooks=Hooks()))
+    print(rs.r.count())
+    print(rs.r)
+}

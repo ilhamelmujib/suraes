@@ -1,0 +1,52 @@
+struct V {
+    x: Double
+    fun len() -> Double = self.x
+    static fun zero() -> V = V(x=0.0)
+    mutating fun bump() {
+        self.x += 1.0
+    }
+    fun add(o: V) -> V = V(x=self.x + o.x)
+    fun neg() -> V = V(x=-self.x)
+}
+class C {
+    n: Int = 0
+    fun inc() {
+        self.n += 1
+    }
+}
+enum E {
+    a
+    b(Int)
+    fun get() -> Int = 0
+}
+fun main() {
+    let v = V(x=1.0)
+    v.zero()
+    V.len()
+    v.nope()
+    v.bump()
+    var w = V(x=2.0)
+    w.bump()
+    let s = v + w
+    let t = -v
+    let u = v - w
+    let o: V? = nil
+    o.len()
+    o.x
+    v.len
+    v.y
+    let c = C()
+    c.inc()
+    c.n = 5
+    E.c
+    E.get(1)
+    let e = E.b("x")
+    let f = E(1)
+    let g = V.nothing
+    let i = (1, 2).5
+    let j = 5.len()
+    let k = "abc".upper().nope()
+    let m = [1: 2].keys().map { it + 1 }
+    let n = "abc".map { it }
+    let r = (1..<3).filter { it > 1 }
+}

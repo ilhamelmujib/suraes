@@ -1,0 +1,5 @@
+// expect: method `append` mutates its receiver: `xs` is declared with `let`; use `var` to make it mutable
+fun main() {
+    let xs = [1]
+    xs.push(2)
+}

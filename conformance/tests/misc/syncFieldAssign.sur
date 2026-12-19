@@ -1,0 +1,31 @@
+// A class field that holds a `Mutex`, `Atomic`, `RwLock`, or `Channel` can be given a new
+// one: the compiler recursed without end on queuing the old value (a `Mutex` is one
+// counted word whose parts are itself), and crashed with a stack overflow.
+import std.task.{Atomic, Mutex, RwLock, Channel}
+
+class Holder {
+    count: Atomic[Int]
+    names: Mutex[[String]]
+    stop: Atomic[Bool]? = nil
+    table: RwLock[[Int]]
+    inbox: Channel[Int]
+}
+
+fun replace(h: Holder) {
+    h.count = Atomic(10)
+    h.names = Mutex(["b", "c"])
+    h.stop = Atomic(true)
+    h.table = RwLock([4, 5, 6])
+    h.inbox = Channel(4)
+}
+
+fun main() {
+    let h = Holder(count=Atomic(1), names=Mutex(["a"]), table=RwLock([1]), inbox=Channel(2))
+    let old = h.count
+    replace(h)
+    print(h.count.load(), old.load())
+    print(h.names.get(), h.table.read { it.count })
+    print(h.stop?.load() ?? false)
+    h.inbox.send(7)
+    print(h.inbox.receive())
+}

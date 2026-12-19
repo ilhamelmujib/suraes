@@ -1,0 +1,23 @@
+fun grade(score: Int) -> String = when score {
+    0..<50 -> "fail"
+    50..<80 -> "pass"
+    else -> "distinction"
+}
+
+fun main() {
+    var s = 0
+    for i in 0..<5 {
+        s += i
+    }
+    print(s)
+    let n = 4
+    print([i * i for i in 1..<n])
+    print([i for i in 1..=n])
+    print(grade(49), grade(50), grade(80))
+    let r = 2..<6
+    print(r.contains(5), r.contains(6))
+    let xs = [10, 20, 30, 40]
+    for i in 0..<xs.count - 1 {
+        print(xs[i + 1] - xs[i])
+    }
+}

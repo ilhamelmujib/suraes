@@ -1,0 +1,78 @@
+// `json.schema[T]()` (Phase 6e): the JSON Schema of a type, written at compile time, with
+// the `///` comments as descriptions. And type arguments written at a call of a program's
+// generic function or method (`parse[T](text)`, `box.read[T]()`), with default and named
+// arguments.
+import std.json
+
+/// A city on a map.
+@derive(Json)
+struct City {
+    /// The name in English.
+    name: String
+    people: Int? = nil
+    size: UInt8 = 3
+    tags: [String]
+}
+
+@derive(Json)
+enum Color {
+    red
+    green
+}
+
+@derive(Json)
+enum Shape {
+    circle(Double)
+    rect(w: Double, h: Double)
+    pair(Int, Int)
+    none
+}
+
+/// A tree of labels.
+@derive(Json)
+struct Tree {
+    label: String
+    kids: [Tree]
+}
+
+fun parse[T: Json](text: String, fallback: T? = nil) -> T? {
+    when json.decode[T](text) {
+        ok(x) -> some(x)
+        err(_) -> fallback
+    }
+}
+
+fun schemaOf[T: Json]() -> String = json.schema[T]()
+
+struct Box {
+    text: String
+    reads: Int = 0
+
+    fun read[T: Json]() -> Result[T, Error] = json.decode[T](text)
+
+    mutating fun count[T: Json](extra: Int = 1) -> String {
+        reads += extra
+        "{json.schema[T]().count} {reads}"
+    }
+}
+
+fun main() -> Result[(), Error] {
+    print(json.schema[City]())
+    print(json.schema[Color]())
+    print(json.schema[Shape]())
+    print(json.schema[Tree]())
+    print(json.schema[[String: (Int, Bool)]]())
+    print(json.schema[[Int8: Double]]())
+    print(json.schema[Set[UInt16]]())
+    print(json.schema[json.Value]())
+    // every schema is JSON
+    let v = json.decode[json.Value](json.schema[Tree]())?
+    print(v.get("$defs") != nil)
+
+    print(parse[[Int]]("[1, 2]"), parse[Int]("x"), parse[Int]("x", fallback=some(7)))
+    print(schemaOf[Color]() == json.schema[Color]())
+    var b = Box(text="[3, 4]")
+    print(b.read[[Int]]()?)
+    print(b.count[Bool](), b.count[Bool](extra=5))
+    ok(())
+}

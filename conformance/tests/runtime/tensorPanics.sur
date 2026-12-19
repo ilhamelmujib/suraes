@@ -1,0 +1,71 @@
+// Tensor panics (Phase 3.6d): `tensor_panics N` runs case N; the messages and
+// their locations must match the Rust runtime.
+import std.ai.*
+import std.ai.nn.{Linear, crossEntropy, mse}
+import std.ai.data.{Dataset, batches}
+import std.env
+
+struct Q {
+    w: Float = 1.0
+}
+
+fun inner(q: Q) -> Float = q.w * 2.0
+
+fun vecOut(q: Q) -> Float = q.w
+
+fun dyn2(x: Float[?, ?]) -> Float[?, ?] = x
+
+fun main() {
+    let args = env.args()
+    let k = if args.count > 1 { args[1].parseInt().unwrapOr(0) } else { 0 }
+    let a = dyn2(arange(6).reshape(2, 3).cast[Float]())
+    let b = dyn2(ones(3, 2))
+    let v = arange(4)
+    if k == 0 { print(a + dyn2(ones(4, 4))) }
+    if k == 1 { print(v / (v * 0)) }
+    if k == 2 { print(a @ a) }
+    if k == 3 { print(a.reshape(4, -1)) }
+    if k == 4 { print(a.reshape(5, 5)) }
+    if k == 5 { print(a.reshape(-2, 3)) }
+    if k == 6 { print(a[5]) }
+    if k == 7 { print(a[0, -5]) }
+    if k == 8 { print(a[::-1]) }
+    if k == 9 { print(a.item()) }
+    if k == 11 { print(zeros(0).max()) }
+    if k == 12 { print(crossEntropy(dyn2(ones(2, 3)), tensor([0, 5]))) }
+    if k == 13 { print(crossEntropy(dyn2(ones(2, 3)), tensor([0, -1]))) }
+    if k == 14 { print(mse(a, b)) }
+    if k == 16 { print(randint(5, 5, 3)) }
+    if k == 17 { print(arange(0, 5, 0)) }
+    if k == 18 { print(zeros(2, 0 - 3)) }
+    if k == 19 { print(concat([a, b])) }
+    if k == 20 { print(stack([a, b])) }
+    if k == 21 { print(concat([a, b], axis=1)) }
+    if k == 23 { print(a[tensor([7])]) }
+    if k == 24 {
+        var c = a
+        c[0] = tensor([1.0, 2.0])
+        print(c)
+    }
+    if k == 26 { print(a.to(gpu(1))) }
+    if k == 27 { print(tensor([[1, 2], [3]])) }
+    if k == 28 { print(a.softmax(axis=0)) }
+    if k == 29 {
+        let ds = Dataset(x=a, y=arange(3))
+        print(batches(ds, size=2).count)
+    }
+    if k == 30 {
+        let ds = Dataset(x=a, y=arange(2))
+        print(batches(ds, size=0).count)
+    }
+    if k == 31 { print(Double(a)) }
+    if k == 32 { print(a.expect_shape[3, 2]().unwrap()) }
+    if k == 33 { print(a[0:2, 1:9]) }
+    if k == 34 { print(arange(3).cast[Int64]() % (arange(3) * 0)) }
+    if k == 35 {
+        var c = a
+        c[9] = ones(3)
+        print(c)
+    }
+    print("done {k}")
+}

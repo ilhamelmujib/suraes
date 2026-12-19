@@ -1,0 +1,48 @@
+// `@allow(slow)` turns the slow-code errors off inside one function; the
+// same patterns written the fast way need no attribute.
+import std.collections.{Deque}
+
+@allow(slow)
+fun drainList(n: Int) -> Int {
+    var q: [Int] = []
+    for i in 0..<n {
+        q.append(i)
+    }
+    var sum = 0
+    while !q.isEmpty {
+        sum += q.removeAt(0)
+    }
+    sum
+}
+
+fun drainDeque(n: Int) -> Int {
+    var q = Deque[Int]()
+    for i in 0..<n {
+        q.pushBack(i)
+    }
+    var sum = 0
+    while !q.isEmpty {
+        sum += q.popFront() ?? 0
+    }
+    sum
+}
+
+fun main() {
+    print(drainList(100), drainDeque(100))
+    // a list declared inside the loop starts empty every time: not slow
+    var hits = 0
+    for i in 0..<5 {
+        var small: [Int] = []
+        small.append(i)
+        if small.contains(i) {
+            hits += 1
+        }
+    }
+    let s = "hello"
+    var firsts = ""
+    for _ in 0..<3 {
+        // a constant index reads one character
+        firsts += "{s.chars()[0]}"
+    }
+    print(hits, firsts)
+}

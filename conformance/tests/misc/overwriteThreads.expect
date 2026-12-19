@@ -1,0 +1,23 @@
+@@@ run
+@@@ stdout
+-- before tasks
+  drop first
+  drop w1a
+  drop w1b
+  drop w1c
+task: 4
+-- after tasks
+  drop second
+-- borrowed after tasks
+5
+  drop third
+-- end
+  drop fourth
+-- inside an arena
+  drop outer
+arena local 2
+  drop arena local 2
+  drop arena local
+made outside
+-- end
+  drop made outside

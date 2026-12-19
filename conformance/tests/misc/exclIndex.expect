@@ -1,0 +1,7 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+[3, 2, 1]
+@@@ stderr
+panic: overlapping inout access: `&xs[i]` and `&xs[j]` refer to the same place (law of exclusivity, spec 04 §4.4)
+ --> tests/misc/exclIndex.sur:14:21

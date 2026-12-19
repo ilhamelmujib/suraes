@@ -1,0 +1,16 @@
+// Unbounded recursion inside a task: its thread has a signal stack of its own, so the
+// overflow is reported as a panic (exit code 101) instead of SIGILL (audit H9).
+fun deep(n: Int) -> Int = if n == 0 { 0 } else { 1 + deep(n - 1) }
+
+fun main() {
+    let fine = scope {
+        let t = spawn deep(1000)
+        t.join()
+    }
+    print(fine)
+    let r = scope {
+        let t = spawn deep(100000000)
+        t.join()
+    }
+    print(r)
+}

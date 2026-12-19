@@ -1,0 +1,38 @@
+// std.net over a unix-domain socket: listen on a path, connect, echo, the listener's
+// address, the socket file removed on close, and errors (no such socket, too long).
+import std.fs
+import std.net
+
+fun main() -> Result[(), Error] {
+    let path = "/tmp/suraes-netunix-test.sock"
+    let _ = fs.remove(path)
+    let server = net.listen(path)?
+    print(server.address == "unix:{path}", fs.exists(path))
+    print(net.listen(path).isErr())
+    scope {
+        spawn {
+            let c = server.accept().unwrap()
+            var got: [UInt8] = []
+            while got.count < 5 {
+                let _ = c.readInto(&got).unwrap()
+            }
+            let _ = c.write(got.reversed())
+            c.close()
+        }
+        let c = net.connect("unix:{path}").unwrap()
+        c.writeText("hello").unwrap()
+        var back: [UInt8] = []
+        while c.readInto(&back).unwrap() > 0 {}
+        print(net.text(back) ?? "")
+        c.close()
+    }
+    server.close()
+    print(fs.exists(path))
+    print(net.connect("/tmp/suraes-no-such.sock", timeout=1.0).isErr())
+    let long = "/tmp/" + "x".repeat(200)
+    when net.listen(long) {
+        ok(_) -> print("listened on a path too long")
+        err(e) -> print(e.message().contains("unix socket path"))
+    }
+    ok(())
+}

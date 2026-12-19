@@ -1,0 +1,10 @@
+// `m.T` needs `import m`: `import m.*` alone does not bind `m`.
+
+import aliasInner.*
+
+typealias R = aliasInner.Rec
+
+fun main() {
+    let r: R = Rec()
+    print(r.x)
+}

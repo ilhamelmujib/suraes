@@ -1,0 +1,41 @@
+// str keys written from inside an `arena` to a map or set outside it: literals, keys
+// made in the arena, and keys from outside all stay valid after the arena ends
+// (audit H5: a literal key was released twice and its copy freed).
+class Cache {
+    m: [String: String] = [:]
+}
+
+fun junk() {
+    var j: [String] = []
+    for i in 0..<200 {
+        j.append("JUNK-{i}-zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")
+    }
+}
+
+fun main() {
+    let outside = "outside-key"
+    var a: [String: Int] = [:]
+    var s = Set[String]()
+    let c = Cache()
+    arena {
+        a["lit"] = 1
+        a[outside] = 2
+        let made = "made {1 + 1}"
+        a[made] = 3
+        a.insert("ins", 4)
+        a["k{5}"] = 5
+        s.insert("set-lit")
+        s.insert("set {6}")
+        c.m["key"] = "value that is long enough to be on the heap {1 + 1}"
+        arena {
+            a["inner"] = 6
+        }
+    }
+    junk()
+    print(a)
+    print(s.contains("set-lit"), s.contains("set 6"), s.count)
+    print(c.m)
+    a["lit"] = 10
+    c.m["other"] = "x"
+    print(a["lit"], a.count, c.m.count)
+}

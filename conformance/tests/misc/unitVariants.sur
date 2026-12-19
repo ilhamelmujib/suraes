@@ -1,0 +1,38 @@
+// Variants without fields are one shared object; they still compare, print,
+// match, and leave an arena like any other value.
+
+enum Tree {
+    leaf
+    node(left: Tree, right: Tree)
+}
+
+enum Light: Equatable {
+    red
+    green
+    blinking(times: Int)
+}
+
+fun make(d: Int) -> Tree = if d == 0 { .leaf } else { .node(make(d - 1), make(d - 1)) }
+
+fun count(t: Tree) -> Int = when t {
+    .leaf -> 1
+    .node(l, r) -> 1 + count(l) + count(r)
+}
+
+fun main() {
+    print(count(make(10)))
+    let kept = arena { make(3) }
+    print(count(kept))
+    let lights: [Light] = [.red, .green, .blinking(times=2), .red]
+    print(lights[0] == lights[3], lights[0] == lights[1], lights[2] == .blinking(times=2))
+    var reds = 0
+    for l in lights {
+        when l {
+            .red -> { reds += 1 }
+            else -> {}
+        }
+    }
+    print(reds)
+    let fromArena = arena { [Light.green, Light.blinking(times=5)] }
+    print(fromArena[0] == .green, fromArena[1] == .blinking(times=5))
+}

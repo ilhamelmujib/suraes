@@ -1,0 +1,6 @@
+// expect: this `let` pattern does not match every value: `nil` is not covered
+fun find(n: Int) -> Int? = if n > 0 { n } else { nil }
+fun main() {
+    let some(x) = find(3)
+    print(x)
+}

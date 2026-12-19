@@ -1,0 +1,89 @@
+@@@ run
+@@@ stdout
+scheme=https user=nil password=nil host=example.com port=nil path=/a/b/c raw= query=x=1&y=2 fragment=frag more=[]
+  text=https://example.com/a/b/c?x=1&y=2#frag
+scheme=http user=nil password=nil host=Example.com port=nil path= raw= query= fragment= more=[]
+  text=http://Example.com
+scheme=postgres user=some("user") password=some("p@ss") host=db.example.com port=some(5432) path=/mydb raw= query=sslmode=require&application_name=x fragment= more=[]
+  text=postgres://user:p%40ss@db.example.com:5432/mydb?sslmode=require&application_name=x
+scheme=postgres user=some("u") password=nil host= port=nil path=/db raw= query=host=/var/run/postgresql fragment= more=[]
+  text=postgres://u@/db?host=/var/run/postgresql
+scheme=postgres user=nil password=nil host= port=nil path=/db raw= query= fragment= more=[]
+  text=postgres:///db
+scheme=mongodb user=some("u") password=some("p") host=h1 port=some(27017) path=/db raw= query=replicaSet=rs0 fragment= more=[("h2", some(27017)), ("h3", nil)]
+  text=mongodb://u:p@h1:27017,h2:27017,h3/db?replicaSet=rs0
+scheme=mongodb user=nil password=nil host=/tmp/mongodb-27017.sock port=nil path=/db raw= query= fragment= more=[]
+  text=mongodb://%2Ftmp%2Fmongodb-27017.sock/db
+scheme=amqp user=some("guest") password=some("guest") host=localhost port=some(5672) path=// raw=/%2f query= fragment= more=[]
+  text=amqp://guest:guest@localhost:5672/%2f
+scheme=amqp user=nil password=nil host=host port=nil path= raw= query= fragment= more=[]
+  text=amqp://host
+scheme=amqps user=nil password=nil host=::1 port=some(5671) path=/vh raw= query= fragment= more=[]
+  text=amqps://[::1]:5671/vh
+scheme=redis user=some("") password=some("secret") host=127.0.0.1 port=some(6379) path=/2 raw= query= fragment= more=[]
+  text=redis://:secret@127.0.0.1:6379/2
+scheme=unix user=nil password=nil host= port=nil path=/run/redis.sock raw= query=db=3 fragment= more=[]
+  text=unix:///run/redis.sock?db=3
+scheme=unix user=nil password=nil host= port=nil path=/run/redis.sock raw= query= fragment= more=[]
+  text=unix:///run/redis.sock
+scheme=mailto user=nil password=nil host= port=nil path=ana@example.com raw= query=subject=hi%20there fragment= more=[]
+  text=mailto:ana@example.com?subject=hi%20there
+scheme=nats user=nil password=nil host=a port=some(4222) path= raw= query= fragment= more=[("b", some(4223))]
+  text=nats://a:4222,b:4223
+scheme=smtp user=nil password=nil host=127.0.0.1 port=some(1025) path= raw= query= fragment= more=[]
+  text=smtp://127.0.0.1:1025
+scheme=grpc user=nil password=nil host=h port=some(50051) path=/pkg.Service/Method raw= query= fragment= more=[]
+  text=grpc://h:50051/pkg.Service/Method
+scheme=http user=nil password=nil host=h port=nil path=/a b/你 raw=/a%20b/%E4%BD%A0 query=q=%zz fragment= more=[]
+  text=http://h/a%20b/%E4%BD%A0?q=%zz
+scheme=http user=nil password=nil host=h port=nil path=/x raw= query= fragment= more=[]
+  text=http://h/x
+scheme=http user=some("u") password=some("") host=h port=nil path= raw= query= fragment= more=[]
+  text=http://u:@h
+scheme=http user=nil password=nil host=h port=nil path= raw= query=a fragment=b?c more=[]
+  text=http://h?a#b?c
+scheme=http user=nil password=nil host=h port=nil path=/p raw= query= fragment= more=[]
+  text=http://h/p
+: no scheme (the URL starts with letters and `:`)
+/just/a/path: no scheme (the URL starts with letters and `:`)
+//host/x: no scheme (the URL starts with letters and `:`)
+ok? host:80/x host= port=nil path=80/x
+1http://x: no scheme (the URL starts with letters and `:`)
+http://h:99999/: the port is not a number from 0 to 65535
+http://h:8a/: the port is not a number from 0 to 65535
+http://h:-1/: the port is not a number from 0 to 65535
+http://[::1/x: an IPv6 address without its `]`
+http://[::1]x/: text after the IPv6 address
+http://h/%zz: a broken escape in the path
+http://h/%4: a broken escape in the path
+http://h/%: a broken escape in the path
+http://u%zz@h/: a broken escape in the user
+http://h%/: a broken escape in the host
+http://a b/: a bad character in the host
+http://h/a\nb: a control character in the URL
+http://h/#%gg: a broken escape in the fragment
+http://h<x>/: a bad character in the host
+http://a:b:c/: a bad character in the host
+[("h1", some(27017)), ("::1", some(27018)), ("h3", nil)]
+some("admin") some("a b") some("") some("") nil
+[("authSource", "admin"), ("w", "majority"), ("tag", "a b"), ("tag", "c&d"), ("flag", ""), ("empty", "")]
+["/"] [""] [] ["a", "b/c", ""]
+/a/b/c /a%2Fb/c
+http://a%20b:p:w@h:8080/x%20y?k=v+w&%C3%A9=%26#f%20g
+http://a%20b:p:w@h:8080/x%20y?k=v+w&%C3%A9=%26#f%20g some("a b") some("p:w") /x y f g http://a%20b:p:w@h:8080/x%20y?k=v+w&%C3%A9=%26#f%20g
+ok postgres://ana:p%40ss@db:5432/shop
+error: http://hx: these parts do not make a URL that gives them back error: 1x:: no scheme (the URL starts with letters and `:`) error: http://h?a#b: these parts do not make a URL that gives them back
+ok mongodb://h1:1,h2,[::1]:2/db
+Parts(scheme: "http", user: some("u"), password: some("p"), host: "::1", port: some(80), more: [("h2", nil), ("", nil)], path: "/a b", query: "q", fragment: "f g")
+a%20b%26c%3D%C3%A9%2F~._- plain  a/b
+%E6%97%A5%E6%9C%AC %25 %00%7F
+some("a b/c") some("a+b") some("a b") some("日") some("plain") some("")
+nil nil nil nil nil
+some("100%") some("%zz A") nil
+some("日本 語/&=%+") some("x y")
+some([("a", "1"), ("b", "x y!"), ("c", ""), ("d", "e=f"), ("", "v"), ("A", "B")])
+some([]) some([]) nil nil
+some([("a", "%zz"), ("b", "2"), ("d", "%")])
+a=1&b+c=x%26y%3Dz&%C3%A9=~-._%2A&e= 
+true
+true true

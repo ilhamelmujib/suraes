@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: mismatched types in `return`: expected `Int`, found `String`
+ --> tests/typeck/flow.sur:2:12
+  |
+2 |     return "x"
+  |            ^
+  = 18 more type errors; fix this one first

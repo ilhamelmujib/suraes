@@ -1,0 +1,7 @@
+// expect: this `let` pattern does not match every value: `some(_)` is not covered
+// (`let none = …` declares a variable `none`; `nil` is the pattern)
+fun find(n: Int) -> Int? = if n > 0 { n } else { nil }
+fun main() {
+    let nil = find(3)
+    print(nil == nil)
+}

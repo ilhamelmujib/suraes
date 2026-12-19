@@ -1,0 +1,5 @@
+@@@ run
+@@@ code 101
+@@@ stderr
+panic: overlapping inout access: `&h1.b.v` and `&h2.b.v` refer to the same place (law of exclusivity, spec 04 §4.4)
+ --> tests/misc/exclClass.sur:20:24

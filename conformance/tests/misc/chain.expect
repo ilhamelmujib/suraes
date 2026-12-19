@@ -1,0 +1,9 @@
+@@@ build
+@@@ code 1
+@@@ stderr
+error: comparison operators cannot be chained
+ --> tests/misc/chain.sur:4:17
+  |
+4 |     print(1 < 2 < 3)
+  |                 ^
+  = write `a < b && b < c`, not `a < b < c`

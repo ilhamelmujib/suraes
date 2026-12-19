@@ -1,0 +1,5 @@
+// expect: `@extern` is only allowed on an `unsafe fun`
+@extern("system")
+fun cSystem(cmd: String) -> Int32
+
+fun main() {}

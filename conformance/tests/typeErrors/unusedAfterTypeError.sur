@@ -1,0 +1,6 @@
+// expect: mismatched types
+fun main() {
+    let unused = 1
+    let n: Int = "text"
+    print(n)
+}

@@ -1,0 +1,51 @@
+@@@ run
+@@@ stdout
+gpt-2 275 nil false
+   t|he|Ġwor|l|d|'s|Ġ|123|4|5|Ġ|THE|'|S true
+   in|ĊĊ|Ġ|Ġthe|Ġ|Ġa|i|r|Ċ true
+   <|im_end|>|h|Ã|©|l|l|o|Ġ|ð|Ł|ĺ|Ģ true
+   x|'|L|L|Ġ|Ġ|'|R|e|!|!|Ġ|Ġ true
+   Ù|£|Ù|¤|Ù|¥|Ġ|Â|½|Ġ|7 true
+   n|a|i|Ì|Ī|v|e|Ġ|x|Ì|ģ true
+llama-bpe 275 nil false
+   t|he|Ġworld|'s|Ġ|123|4|5|Ġ|THE|'|S true
+   in|ĊĊ|Ġ|Ġthe|Ġ|Ġa|i|r|Ċ true
+   <|im_end|>|h|Ã|©|l|l|o|Ġ|ð|Ł|ĺ|Ģ true
+   x|'|L|L|Ġ|Ġ|'|R|e|!|!|Ġ|Ġ true
+   Ù|£|Ù|¤|Ù|¥|Ġ|Â|½|Ġ|7 true
+   n|a|i|Ì|Ī|v|e|Ġ|x|Ì|ģ true
+qwen2 275 nil false
+   t|he|Ġwor|l|d|'s|Ġ|1|2|3|4|5|Ġ|THE|'|S true
+   in|ĊĊ|Ġ|Ġthe|Ġ|Ġa|i|r|Ċ true
+   <|im_end|>|h|Ã|©|l|l|o|Ġ|ð|Ł|ĺ|Ģ true
+   x|'|L|L|Ġ|Ġ|'|R|e|!|!|Ġ|Ġ true
+   Ù|£|Ù|¤|Ù|¥|Ġ|Â|½|Ġ|7 true
+   n|a|i|Ì|Ī|v|e|Ġ|x|Ì|ģ true
+qwen35 275 nil false
+   t|he|Ġwor|l|d|'s|Ġ|1|2|3|4|5|Ġ|THE|'|S true
+   in|ĊĊ|Ġ|Ġthe|Ġ|Ġa|i|r|Ċ true
+   <|im_end|>|h|Ã|©|l|l|o|Ġ|ð|Ł|ĺ|Ģ true
+   x|'|L|L|Ġ|Ġ|'|R|e|!|!|Ġ|Ġ true
+   Ù|£|Ù|¤|Ù|¥|Ġ|Â|½|Ġ|7 true
+   n|a|iÌĪ|v|e|Ġ|x|Ì|ģ true
+some(274) nil 
+1
+1
+true true
+2 [[195], [169]] � é
+spm 268 some(1) true
+   ▁abc|▁ab abc ab
+   ▁ab|▁|c ab c
+   ▁|<0xC3>|<0xA9>|<0x21> é!
+   ▁|▁a  a
+   <s>|▁ab <s> ab
+<|im_start|>system
+Be brief.<|im_end|>
+<|im_start|>user
+Hi!<|im_end|>
+<|im_start|>assistant
+
+<|||i|m|_|s|t|a|r|t|||>|u|s|er|Ċ|t|he|<|im_end|>|Ċ
+the file has no tokenizer (no tokenizer.ggml.tokens)
+the tokenizer model `bert` is not supported yet (gpt2 and llama are)
+the pre-tokenizer `falcon` is not supported yet (gpt-2, llama-bpe, qwen2, qwen35, and smollm are)

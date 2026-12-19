@@ -1,0 +1,21 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+2.689373 0.581824
+1.353171 -0.187779
+4.082455 -0.019045
+3 8.125
+102.6893735 2.6893735
+30 3
+51
+start a
+end a
+start b
+end b
+7
+3 3
+[9, 0, 7]
+3 [0, 0, 0, 4, 5]
+@@@ stderr
+panic: index 3 out of bounds (length 3)
+ --> tests/misc/fixedLists.sur:94:12

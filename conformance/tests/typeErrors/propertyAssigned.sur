@@ -1,0 +1,13 @@
+// expect: `area` is a computed property, which cannot be assigned
+struct R {
+    w: Double
+
+    var area: Double {
+        self.w * 2.0
+    }
+}
+fun main() {
+    var r = R(w=1.0)
+    r.area = 2.0
+    print(r.w)
+}

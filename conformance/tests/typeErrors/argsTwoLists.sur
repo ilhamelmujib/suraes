@@ -1,0 +1,9 @@
+// expect: `T` uses @derive(Args), but has more than one `[String]` field for the positional arguments
+@derive(Args)
+struct T {
+    a: [String]
+    b: [String]
+}
+
+fun main() {
+}

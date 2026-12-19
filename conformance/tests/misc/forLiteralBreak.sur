@@ -1,0 +1,59 @@
+fun first(xs: [Int]) -> Int {
+    let ys = [4, 5, 6]
+    for y in ys {
+        if y == 5 {
+            return y + xs.count
+        }
+    }
+    0
+}
+
+fun main() {
+    var i = 0
+    while i < 2 {
+        i += 1
+        let xs = [1, 2, 3]
+        for b in xs {
+            if b == 2 {
+                break
+            }
+        }
+        print("after for, round {i}")
+    }
+    let zs = [1, 2, 3]
+    for b in zs {
+        if b == 2 {
+            break
+        }
+        print("b {b}")
+    }
+    for b in zs {
+        if b == 2 {
+            continue
+        }
+        print("c {b}")
+    }
+    var n = 0
+    for a in zs {
+        for b in zs {
+            if b > a {
+                break
+            }
+            n += 1
+        }
+    }
+    print("n {n}")
+    for (k, b) in zs.enumerate() {
+        if k == 1 {
+            break
+        }
+        print("e {k} {b}")
+    }
+    print(first([1, 2]))
+    var s = 0
+    let ws = [10, 20, 30]
+    for b in ws {
+        s += b
+    }
+    print("done {s}")
+}

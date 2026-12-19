@@ -1,0 +1,5 @@
+// expect: C function `cbrt` can only be called inside `unsafe { … }`
+import c "math.h"
+fun main() {
+    print(c.cbrt(27.0))
+}

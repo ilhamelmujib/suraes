@@ -1,0 +1,7 @@
+// expect: calling `cAbs` (an `@extern` or `@kernel` function)
+@extern("labs")
+unsafe fun cAbs(x: Int) -> Int
+
+fun main() {
+    print(cAbs(-3))
+}

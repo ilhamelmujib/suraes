@@ -1,0 +1,25 @@
+// A `drop()` that stores `self` somewhere panics when it returns: freeing the
+// object would leave that reference pointing to freed memory (spec 04 §4.9).
+class Registry {
+    keep: [Node] = []
+}
+
+@allow(cycle)
+class Node: Drop {
+    name: String
+    reg: Registry
+    fun drop() {
+        reg.keep.append(self)
+    }
+}
+
+fun make(r: Registry) {
+    let n = Node(name="a node with a long heap name", reg=r)
+    print(n.name.count)
+}
+
+fun main() {
+    let r = Registry()
+    make(r)
+    print("not reached", r.keep.count)
+}

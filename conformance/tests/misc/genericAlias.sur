@@ -1,0 +1,22 @@
+// Generic type aliases: type parameters and `dim` parameters.
+import std.ai.*
+
+const D = 4
+
+typealias Pair[T] = (T, T)
+typealias Table[V] = [String: V]
+typealias Batch[B: dim] = Float[B, D]
+
+fun swap[T](p: Pair[T]) -> Pair[T] = (p.1, p.0)
+
+fun total[B: dim](x: Batch[B]) -> Float = x.sum()
+
+fun main() {
+    let p: Pair[Int] = (1, 2)
+    print(swap(p), swap(("a", "b")))
+    var t: Table[Int] = [:]
+    t["a"] = 1
+    print(t)
+    let x: Batch[3] = ones(3, 4)
+    print(total(x), x.shape)
+}

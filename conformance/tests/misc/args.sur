@@ -1,0 +1,36 @@
+// @derive(Args): from_args and usage (parse_args is tested by the `args` scenario).
+/// Trains a small model.
+@derive(Args)
+struct Opts {
+    /// The training data (CSV).
+    data: String
+    /// Number of passes over the data.
+    epochs: Int = 10
+    /// The learning rate.
+    lr: Float?
+    /// Print the loss after every epoch.
+    verbose: Bool = false
+    dry_run: Bool
+    /// More input files.
+    files: [String] = []
+}
+
+@derive(Args)
+struct Small {
+    n: UInt8 = 1
+}
+
+fun main() {
+    print(Opts.from_args(["--data", "x.csv", "--epochs=3", "a", "b", "--verbose", "--", "--c"]))
+    let o = Opts.from_args(["--data=y", "--lr", "0.5", "--dry-run"]).ok() ?? Opts(data="", lr=nil, dry_run=false)
+    print(o.data, o.epochs, o.lr, o.verbose, o.dry_run, o.files)
+    for bad in [["--epochs", "3"], ["--data"], ["--data", "x", "--nope"], ["--data", "x", "--epochs", "z"], ["--data", "x", "--verbose=1"]] {
+        print(Opts.from_args(bad))
+    }
+    print(Small.from_args([]), Small.from_args(["--n", "7"]), Small.from_args(["extra"]))
+    // the usage line starts with the executable's name, which depends on the target
+    let usage = Opts.usage().split("\n")
+    print(usage[0])
+    print(usage[2].split(" ")[2:].join(" "))
+    print(usage[3:].join("\n"))
+}

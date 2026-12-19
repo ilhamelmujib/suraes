@@ -1,0 +1,5 @@
+// Chained comparisons are rejected before anything runs.
+fun main() {
+    print("must not be printed")
+    print(1 < 2 < 3)
+}

@@ -1,0 +1,204 @@
+// GGUF files (Phase 6b): metadata of every value type, tensors of the types F32, F16,
+// Q8_0, and Q4_0, and the errors (Q4_1 is not supported). The test writes its own file.
+import std.ai.*
+import std.ai.io
+import std.fs
+
+@extern
+unsafe fun sr_t_live() -> Int
+
+fun live() -> Int = unsafe { sr_t_live() }
+
+/// Bytes of a GGUF file, little-endian.
+struct Writer {
+    b: [UInt8] = []
+
+    mutating fun num(x: Int, k: Int) {
+        for i in 0..<k {
+            b.append(UInt8((x >> (8 * i)) & 255))
+        }
+    }
+
+    mutating fun string(s: String) {
+        let bs = s.bytes()
+        num(bs.count, 8)
+        for c in bs {
+            b.append(c)
+        }
+    }
+
+    mutating fun key(k: String, t: Int) {
+        string(k)
+        num(t, 4)
+    }
+
+    mutating fun tensor(name: String, sizes: [Int], t: Int, off: Int) {
+        string(name)
+        num(sizes.count, 4)
+        for s in sizes {
+            num(s, 8)
+        }
+        num(t, 4)
+        num(off, 8)
+    }
+
+    mutating fun pad(to: Int) {
+        while b.count % to != 0 {
+            b.append(0)
+        }
+    }
+}
+
+fun write(path: String) -> Result[(), Error] {
+    var w = Writer()
+    w.num(0x46554747, 4)
+    w.num(3, 4)
+    // tensors, keys
+    w.num(5, 8)
+    w.num(10, 8)
+    w.key("general.architecture", 8)
+    w.string("test")
+    w.key("test.count", 4)
+    w.num(7, 4)
+    w.key("test.neg", 5)
+    w.num(-5, 4)
+    w.key("test.big", 10)
+    w.num(1 << 40, 8)
+    w.key("test.f", 6)
+    w.num(0x3FC00000, 4)
+    w.key("test.ok", 7)
+    w.num(1, 1)
+    w.key("test.names", 9)
+    w.num(8, 4)
+    w.num(3, 8)
+    for s in ["a", "bé", "😀"] {
+        w.string(s)
+    }
+    w.key("test.ints", 9)
+    w.num(5, 4)
+    w.num(3, 8)
+    for x in [1, -2, 3] {
+        w.num(x, 4)
+    }
+    w.key("test.fs", 9)
+    w.num(6, 4)
+    w.num(2, 8)
+    w.num(0x3F000000, 4)
+    w.num(0x40000000, 4)
+    w.key("general.alignment", 4)
+    w.num(32, 4)
+    // sizes innermost first
+    w.tensor("w", [3, 2], 0, 0)
+    w.tensor("h", [4], 1, 32)
+    w.tensor("q8", [32, 2], 8, 64)
+    w.tensor("q4", [32], 2, 160)
+    w.tensor("k", [32], 3, 192)
+    w.pad(32)
+    // w: 1..6 as f32
+    for x in [0x3F800000, 0x40000000, 0x40400000, 0x40800000, 0x40A00000, 0x40C00000] {
+        w.num(x, 4)
+    }
+    w.pad(32)
+    // h: 1, 0.5, 2, -1.5 as f16
+    for x in [0x3C00, 0x3800, 0x4000, 0xBE00] {
+        w.num(x, 2)
+    }
+    w.pad(32)
+    // q8: scale 0.5 with -16..<16, then scale 2 with 0..<32
+    w.num(0x3800, 2)
+    for j in 0..<32 {
+        w.num(j - 16, 1)
+    }
+    w.num(0x4000, 2)
+    for j in 0..<32 {
+        w.num(j, 1)
+    }
+    w.pad(32)
+    // q4: scale 1; byte j holds j (low) and 15 - j (high)
+    w.num(0x3C00, 2)
+    for j in 0..<16 {
+        w.num(j | ((15 - j) << 4), 1)
+    }
+    w.pad(32)
+    for _ in 0..<20 {
+        w.num(0, 1)
+    }
+    fs.writeBytes(path, w.b)
+}
+
+/// A `Gguf` in a signature.
+fun tensorCount(g: io.Gguf) -> Int = g.names.count
+
+fun run() -> Result[(), Error] {
+    let g = io.gguf("t.gguf")?
+    print(g.keys, tensorCount(g))
+    print(g.names)
+    print(g.string("general.architecture"), g.string("test.count"), g.string("nope"))
+    print(g.int("test.count"), g.int("test.neg"), g.int("test.big"), g.int("test.f"))
+    print(g.double("test.f"), g.double("test.count"), g.bool("test.ok"), g.bool("test.count"))
+    print(g.strings("test.names"), g.ints("test.ints"), g.doubles("test.fs"), g.doubles("test.ints"))
+    print(g.shape("w"), g.shape("q8"), g.shape("nope"))
+
+    let w = g.tensor[Float[2, 3]]("w")?
+    print(w)
+    let h = g.tensor[Float16[?]]("h")?
+    print(h)
+    print(g.tensor[Float64[?]]("h")?)
+    let q8 = g.tensor[Float[2, 32]]("q8")?
+    print(q8[0, 0], q8[0, 31], q8[1, 0], q8[1, 31], q8.sum())
+    let q4 = g.tensor[Float16[?]]("q4")?
+    print(q4[0], q4[15], q4[16], q4[31])
+    when g.tensor[Float[?]]("k") {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    when g.tensor[Float[3, 2]]("w") {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    when g.tensor[Float[?]]("nope") {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    when io.gguf("nope.gguf") {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    fs.writeBytes("bad.gguf", [71, 71, 85, 70, 3, 0, 0, 0])?
+    when io.gguf("bad.gguf") {
+        ok(_) -> print("?")
+        err(e) -> print(e)
+    }
+    // metadata strings with broken UTF-8 (a lone lead byte; `ab` and two invalid bytes)
+    // are read with U+FFFD for each broken part, so the str methods stay in bounds
+    var w = Writer()
+    w.num(0x46554747, 4)
+    w.num(3, 4)
+    w.num(0, 8)
+    w.num(2, 8)
+    w.key("general.name", 8)
+    w.num(1, 8)
+    w.b.append(0xF0)
+    w.key("k2", 8)
+    w.num(4, 8)
+    for x in [0x61, 0x62, 0xFF, 0xFE] {
+        w.b.append(UInt8(x))
+    }
+    fs.writeBytes("utf8.gguf", w.b)?
+    let u = io.gguf("utf8.gguf")?
+    for k in ["general.name", "k2"] {
+        if let s = u.string(k) {
+            print(k, s.count, s.chars().map { Int(it) }, s.uppercased())
+        }
+    }
+    ok(())
+}
+
+fun main() -> Result[(), Error] {
+    write("t.gguf")?
+    let n0 = live()
+    run()?
+    // the file and every tensor taken from it were freed
+    print("live", live() - n0)
+    ok(())
+}

@@ -1,0 +1,59 @@
+// std.crypto.chacha (RFC 8439: ChaCha20, Poly1305, the AEAD) and std.crypto.x25519
+// (RFC 7748, with its 1000-iteration chain).
+import std.crypto
+import std.crypto.chacha.*
+import std.crypto.x25519.*
+
+fun h(s: String) -> [UInt8] = crypto.fromHex(s) ?? []
+
+fun check(name: String, got: [UInt8], want: String) {
+    print("{if crypto.hex(got) == want { "ok  " } else { "FAIL" }} {name}")
+    if crypto.hex(got) != want {
+        print("  got  {crypto.hex(got)}\n  want {want}")
+    }
+}
+
+fun yes(name: String, cond: Bool) {
+    print("{if cond { "ok  " } else { "FAIL" }} {name}")
+}
+
+fun main0() {
+    let key = h("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+    let sun = "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.".bytes()
+    check("chacha20", chacha20(key, h("000000000000004a00000000"), 1, sun), "6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0bf91b65c5524733ab8f593dabcd62b3571639d624e65152ab8f530c359f0861d807ca0dbf500d6a6156a38e088a22b65e52bc514d16ccf806818ce91ab77937365af90bbf74a35be6b40b8eedf2785e42874d")
+    check("poly1305", poly1305(h("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b"), "Cryptographic Forum Research Group".bytes()), "a8061dc1305136c6c22b8baf0c0127a9")
+    let k2 = h("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")
+    let nonce = h("070000004041424344454647")
+    let aad = h("50515253c0c1c2c3c4c5c6c7")
+    let sealed = seal(k2, nonce, aad, sun)
+    check("aead seal", sealed, "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b61161ae10b594f09e26a7e902ecbd0600691")
+    check("aead open", open(k2, nonce, aad, sealed) ?? [], crypto.hex(sun))
+    var bad = sealed
+    bad[3] = bad[3] ^ 1
+    yes("aead rejects a changed byte", open(k2, nonce, aad, bad) == nil)
+    check("poly1305 wrap", poly1305(h("0200000000000000000000000000000000000000000000000000000000000000"), h("ffffffffffffffffffffffffffffffff")), "03000000000000000000000000000000")
+    check("poly1305 p", poly1305(h("0100000000000000000000000000000000000000000000000000000000000000"), h("fffffffffffffffffffffffffffffffff0ffffffffffffffffffffffffffffff11000000000000000000000000000000")), "05000000000000000000000000000000")
+}
+
+fun main1() {
+    check("vector 1", x25519(h("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4"), h("e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c")), "c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552")
+    check("vector 2", x25519(h("4b66e9d4d1b4673c5ad22691957d6af5c11b6421e0ea01d42ca4169e7918ba0d"), h("e5210f12786811d3f4b7959d0538ae2c31dbe7106fc03c3efc4cd549c715a493")), "95cbde9476e8907d7aade45cb4b873f88b595a68799fa152e6f8f7647aac7957")
+    let a = h("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a")
+    let b = h("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb")
+    check("alice public", x25519Base(a), "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a")
+    check("bob public", x25519Base(b), "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f")
+    check("shared", x25519(a, x25519Base(b)), "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742")
+    var k = h("0900000000000000000000000000000000000000000000000000000000000000")
+    var u = k
+    for _ in 0..<1000 {
+        let r = x25519(k, u)
+        u = k
+        k = r
+    }
+    check("1000 iterations", k, "684cf59ba83309552800ef566f2f4d3c1c3887c49360e3875f2eb94d99532c51")
+}
+
+fun main() {
+    main0()
+    main1()
+}

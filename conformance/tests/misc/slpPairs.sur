@@ -1,0 +1,108 @@
+// Pairs of the same float operation in a loop run as one two-lane operation
+// (arm64). Results must be exactly those of the scalar code: a 2D particle
+// step, values carried from round to round and read after the loop, a lane
+// read on its own (`dx * dx + dy * dy`), square roots and divisions in pairs,
+// and eight bodies in 3D (more vectors than registers: some live on the stack).
+
+struct V2 {
+    x: Double
+    y: Double
+    vx: Double
+    vy: Double
+}
+
+struct B3 {
+    x: Double
+    y: Double
+    z: Double
+    vx: Double
+    vy: Double
+    vz: Double
+    m: Double
+}
+
+fun step2(n: Int) -> String {
+    var p = [V2(x=1.0, y=2.0, vx=0.5, vy=-0.25), V2(x=-3.0, y=0.5, vx=0.0, vy=0.125),
+        V2(x=0.25, y=-1.5, vx=-0.75, vy=0.0)]
+    for _ in 0..<n {
+        for i in 0..<p.count {
+            for j in i + 1..<p.count {
+                let dx = p[i].x - p[j].x
+                let dy = p[i].y - p[j].y
+                let d2 = dx * dx + dy * dy + 0.01
+                let mag = 0.001 / (d2 * d2.sqrt())
+                p[i].vx -= dx * mag
+                p[i].vy -= dy * mag
+                p[j].vx += dx * mag
+                p[j].vy += dy * mag
+            }
+        }
+        for i in 0..<p.count {
+            p[i].x += 0.1 * p[i].vx
+            p[i].y += 0.1 * p[i].vy
+        }
+    }
+    var parts: [String] = []
+    for q in p {
+        parts.append("{q.x:.12} {q.y:.12} {q.vx:.12} {q.vy:.12}")
+    }
+    parts.join("\n")
+}
+
+fun energy(b: [B3]) -> Double {
+    var e = 0.0
+    for i in 0..<b.count {
+        e += 0.5 * b[i].m * (b[i].vx * b[i].vx + b[i].vy * b[i].vy + b[i].vz * b[i].vz)
+        for j in i + 1..<b.count {
+            let dx = b[i].x - b[j].x
+            let dy = b[i].y - b[j].y
+            let dz = b[i].z - b[j].z
+            e -= b[i].m * b[j].m / (dx * dx + dy * dy + dz * dz).sqrt()
+        }
+    }
+    e
+}
+
+fun step3(n: Int) -> String {
+    var b = [
+        B3(x=0.0, y=0.0, z=0.0, vx=0.0, vy=0.0, vz=0.0, m=39.47),
+        B3(x=4.8, y=-1.2, z=-0.1, vx=0.6, vy=2.8, vz=-0.02, m=0.037),
+        B3(x=8.3, y=4.1, z=-0.4, vx=-1.0, vy=1.8, vz=0.008, m=0.011),
+        B3(x=12.9, y=-15.1, z=-0.2, vx=1.08, vy=0.87, vz=-0.01, m=0.0017),
+        B3(x=15.4, y=-25.9, z=0.18, vx=0.98, vy=0.59, vz=-0.035, m=0.002),
+        B3(x=-6.0, y=3.0, z=1.0, vx=0.3, vy=-0.4, vz=0.05, m=0.004),
+        B3(x=2.0, y=9.0, z=-2.0, vx=-0.7, vy=0.1, vz=0.02, m=0.006),
+        B3(x=-11.0, y=-4.0, z=0.5, vx=0.2, vy=0.9, vz=-0.04, m=0.003),
+    ]
+    let e0 = energy(b)
+    for _ in 0..<n {
+        for i in 0..<b.count {
+            for j in i + 1..<b.count {
+                let dx = b[i].x - b[j].x
+                let dy = b[i].y - b[j].y
+                let dz = b[i].z - b[j].z
+                let d2 = dx * dx + dy * dy + dz * dz
+                let mag = 0.01 / (d2 * d2.sqrt())
+                let mi = b[i].m * mag
+                let mj = b[j].m * mag
+                b[i].vx -= dx * mj
+                b[i].vy -= dy * mj
+                b[i].vz -= dz * mj
+                b[j].vx += dx * mi
+                b[j].vy += dy * mi
+                b[j].vz += dz * mi
+            }
+        }
+        for i in 0..<b.count {
+            b[i].x += 0.01 * b[i].vx
+            b[i].y += 0.01 * b[i].vy
+            b[i].z += 0.01 * b[i].vz
+        }
+    }
+    "{e0:.12} {energy(b):.12} {b[3].x:.12} {b[7].vy:.12}"
+}
+
+fun main() {
+    print(step2(500))
+    print(step3(300))
+}

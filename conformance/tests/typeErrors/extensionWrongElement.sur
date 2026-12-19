@@ -1,0 +1,5 @@
+// expect: `total` is only available on `[Int]`, not on `[String]`
+extension [Int] {
+    fun total() -> Int = self.sum()
+}
+fun main() { print(["a"].total()) }

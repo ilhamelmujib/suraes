@@ -1,0 +1,74 @@
+// Values that earlier phases left alive (Phase 5h): a temporary receiver of a
+// built-in method, literals passed as arguments, temporaries matched by `if let`,
+// `while let`, and `match`, and the closure of a detached task.
+import std.task
+
+class Res: Drop {
+    let name: String
+    fun drop() { print("  drop {name}") }
+}
+
+fun make(name: String) -> [Res] = [Res(name)]
+fun count(xs: [Res]) -> Int = xs.count
+
+fun aMain() {
+    print("-- built-in method on a temporary")
+    print(make("m1").count)
+    print(make("m2").isEmpty)
+    print("-- literal argument")
+    print(count([Res("lit")]))
+    print("-- literal compared")
+    print([1, 2] == [1, 2])
+    print("-- end")
+}
+
+class Node: Drop {
+    name: String
+    next: Node?
+    fun drop() { print("  drop node {name}") }
+}
+
+fun bMain() {
+    print("-- while let")
+    let items = [Res("w1"), Res("w2")]
+    var i = 0
+    while let some(r) = items.get(i) {
+        print("at {r.name}")
+        i += 1
+    }
+    var cur: Node? = some(Node(name="a", next=some(Node(name="b", next=nil))))
+    while let some(n) = cur {
+        print("node {n.name}")
+        cur = n.next
+    }
+    print("-- match on a temporary")
+    when make("t1").get(0) {
+        some(r) -> print("got {r.name}")
+        nil -> print("none")
+    }
+    when make("t2").first {
+        some(r) if r.name == "x" -> print("x")
+        else -> print("other")
+    }
+    print("-- end")
+}
+
+fun cMain() {
+    print("-- detached task")
+    let r = Res("task")
+    let t = task.spawnDetached { r.name.count }
+    print(t.join())
+    print("-- end")
+}
+
+fun main() {
+    aMain()
+    bMain()
+    cMain()
+    var n = 0
+    for i in 0..<100000 {
+        n += make("x{i}").count - 1
+        n += count([])
+    }
+    print(n)
+}

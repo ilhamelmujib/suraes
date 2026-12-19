@@ -1,0 +1,8 @@
+@@@ run
+@@@ stdout
+{"paid":{"paid_at":1700000000,"tx-id":"tx_1"}}
+{"refunded":{"amount":5,"refunded_at":null}}
+7 tx_2
+3 0
+$.paid: missing field `paid_at`
+{"anyOf":[{"const":"pending"},{"type":"object","properties":{"paid":{"type":"object","properties":{"paid_at":{"type":"integer"},"tx-id":{"type":"string"}},"required":["paid_at","tx-id"],"additionalProperties":false}},"required":["paid"],"additionalProperties":false},{"type":"object","properties":{"refunded":{"type":"object","properties":{"amount":{"type":"integer"},"refunded_at":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["amount"],"additionalProperties":false}},"required":["refunded"],"additionalProperties":false}]}

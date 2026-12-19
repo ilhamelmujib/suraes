@@ -1,0 +1,131 @@
+// std.uuid.parse against a plain byte-by-byte reader: every byte value in every place of
+// each form (36, 32, braced and urn), upper, lower and mixed case, the classes of byte that
+// a SWAR or a vector check can confuse with a digit (0x00-0x2f, 0x10-0x19 for 0x30-0x39,
+// ':' to '@', 'G', 'g', '`', 0x80 and up), wrong hyphens and lengths, and random text.
+import std.uuid
+import std.uuid.{Uuid}
+import std.net
+
+/// reference: byte loop
+fun hexv(c: Int) -> Int {
+    if c >= 48 && c <= 57 { return c - 48 }
+    if c >= 97 && c <= 102 { return c - 87 }
+    if c >= 65 && c <= 70 { return c - 55 }
+    -1
+}
+
+fun ref(b: [UInt8]) -> Uuid? {
+    var from = 0
+    var n = b.count
+    if n == 38 && b[0] == 123 && b[37] == 125 {
+        from = 1
+        n = 36
+    } else if n == 45 {
+        let u = "urn:uuid:".bytes()
+        var ok = true
+        for i in 0..<9 {
+            let c = Int(b[i])
+            let w = Int(u[i])
+            if w == 58 { ok = ok && c == 58 } else { ok = ok && (c == w || c == w - 32) }
+        }
+        if !ok { return nil }
+        from = 9
+        n = 36
+    }
+    if n != 36 && n != 32 { return nil }
+    var hi = 0
+    var lo = 0
+    var k = 0
+    for i in 0..<n {
+        let c = Int(b[from + i])
+        if n == 36 && (i == 8 || i == 13 || i == 18 || i == 23) {
+            if c != 45 { return nil }
+            continue
+        }
+        let v = hexv(c)
+        if v < 0 { return nil }
+        if k < 16 { hi = (hi << 4) | v } else { lo = (lo << 4) | v }
+        k += 1
+    }
+    uuid.fromWords(hi, lo)
+}
+
+/// 0 when parse agrees with the reference, 1 when not, 2 when `b` is not text
+fun check(b: [UInt8], what: String) -> Int {
+    let s = net.text(b) ?? ""
+    if s.bytes() != b { return 2 }
+    let got = uuid.parse(s)
+    let want = ref(b)
+    if got != want {
+        print("MISMATCH", what, b, got == nil, want == nil)
+        return 1
+    }
+    0
+}
+
+fun main() {
+    var seed = 99
+    var checks = 0
+    var fails = 0
+    var skipped = 0
+    let bases = ["6ba7b810-9dad-11d1-80b4-00c04fd430c8", "0123456789abcdefABCDEF0123456789", "{{6BA7B810-9DAD-11D1-80B4-00C04FD430C8}}", "urn:uuid:ffffffff-0000-1111-aAbB-cCdDeEfF0123", "URN:UUID:6ba7b810-9dad-11d1-80b4-00c04fd430c8", "00000000-0000-0000-0000-000000000000"]
+    for base in bases {
+        let b0 = base.bytes()
+        fails += check(b0, "base")
+        for i in 0..<b0.count {
+            for v in 0..<256 {
+                var b = b0
+                b[i] = UInt8(v)
+                let r = check(b, "pos {i} byte {v}")
+                checks += 1
+                if r == 1 { fails += 1 } else if r == 2 { skipped += 1 }
+            }
+        }
+    }
+    // random strings of the right lengths from a mixed alphabet
+    let alpha = "0123456789abcdefABCDEFgG:@`-/ \u{15}".bytes()
+    for _ in 0..<20000 {
+        for n in [32, 36] {
+            var b: [UInt8] = []
+            for i in 0..<n {
+                seed = seed.wrappingMul(6364136223846793005).wrappingAdd(1442695040888963407)
+                let r = (seed >> 33) & 1023
+                if n == 36 && (i == 8 || i == 13 || i == 18 || i == 23) && r < 1000 {
+                    b.append(45)
+                } else if r < 1000 {
+                    b.append(alpha[r % 22])
+                } else {
+                    b.append(alpha[r % alpha.count])
+                }
+            }
+            let r = check(b, "random")
+            checks += 1
+            if r == 1 { fails += 1 } else if r == 2 { skipped += 1 }
+        }
+    }
+    // a two or three byte character in place of two or three digits (36 bytes still)
+    for base in ["6ba7b810-9dad-11d1-80b4-00c04fd430c8", "6ba7b8109dad11d180b400c04fd430c8"] {
+        for ch in ["\u{e9}", "\u{20ac}", "\u{1f600}"] {
+            let cb = ch.bytes()
+            let nb = base.bytes()
+            for i in 0..<(nb.count - cb.count + 1) {
+                var b: [UInt8] = []
+                for k in 0..<i { b.append(nb[k]) }
+                for c in cb { b.append(c) }
+                for k in (i + cb.count)..<nb.count { b.append(nb[k]) }
+                let r = check(b, "multibyte {i}")
+                checks += 1
+                if r == 1 { fails += 1 } else if r == 2 { skipped += 1 }
+            }
+        }
+    }
+    // lengths around the forms
+    for n in 0..<60 {
+        var b: [UInt8] = []
+        for _ in 0..<n { b.append(48) }
+        let r = check(b, "zeros {n}")
+        checks += 1
+        if r == 1 { fails += 1 }
+    }
+    print("checks", checks, "fails", fails, "not text", skipped)
+}

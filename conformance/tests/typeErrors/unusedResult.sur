@@ -1,0 +1,5 @@
+// expect: this `Result` is not used
+fun save() -> Result[(), Error] = ok(())
+fun main() {
+    save()
+}

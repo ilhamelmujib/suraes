@@ -1,0 +1,343 @@
+// std.csv: the reader and writer, options, files, and the Record API.
+import std.csv
+import std.fs
+
+/// The records of `text` as one line, or the error.
+fun show(r: Result[[[String]], Error]) -> String {
+    when r {
+        ok(rows) -> "{rows}"
+        err(e) -> "{e}"
+    }
+}
+
+/// The records with `sep` in the fields written as `,`, or the error.
+fun showAs(r: Result[[[String]], Error], sep: Char) -> String {
+    when r {
+        ok(rows) -> {
+            var out: [[String]] = []
+            for row in rows {
+                var f: [String] = []
+                for x in row {
+                    f.append(x.replace(sep.toString(), ","))
+                }
+                out.append(f)
+            }
+            "{out}"
+        }
+        err(e) -> "{e}"
+    }
+}
+
+/// `text` with `,` as separator, read with every separator: the fast path for `;`,
+/// tab, `|`, and `,`, and the character path for `§`. All must give the same records.
+fun sameEverywhere(name: String, text: String, trim: Bool = false, comment: Char? = nil) {
+    let base = show(csv.parse(text, trim=trim, comment=comment))
+    var all = true
+    for sep in [';', '\t', '|', '§'] {
+        let t = text.replace(",", sep.toString())
+        let got = showAs(csv.parse(t, sep=sep, trim=trim, comment=comment), sep)
+        if got != base {
+            all = false
+            print("  {name}: sep {sep} gave {got}")
+        }
+    }
+    print(name, all, base)
+}
+
+fun lines(text: String, trim: Bool = false) -> Result[String, Error] {
+    let r = csv.Reader.of(text, trim=trim)
+    var out: [String] = []
+    while let some(rec) = r.next()? {
+        out.append("{r.line}:{rec}")
+    }
+    ok(out.join(" "))
+}
+
+/// `n` bytes of `a` and then `tail`, as a one-record file.
+fun padded(n: Int, tail: String) -> String {
+    var s = "x,\""
+    var k = s.bytes().count
+    while k < n {
+        s += "a"
+        k += 1
+    }
+    s + tail
+}
+
+fun main() -> Result[(), Error] {
+    // ---- the same records on every path
+    sameEverywhere("basic", "a,b\n1,\"x, y\"\n")
+    sameEverywhere("crlf", "a,\"he said \"\"hi\"\"\",c\r\nd,\"multi\nline\",\n")
+    sameEverywhere("cr", "a,b\rc,d\r")
+    sameEverywhere("mixed breaks", "a\r\nb\rc\nd")
+    sameEverywhere("empty lines", "a\n\n\nb\n\n")
+    sameEverywhere("empty fields", "a,b,\n,\n,,\n")
+    sameEverywhere("quote inside", "a\"b,c\n")
+    sameEverywhere("quoted empty", "\"\",\"\"\n\"\"\"\"\n")
+    sameEverywhere("utf8", "héllo,日本語,😀\n\"ü,ö\",x\n")
+    sameEverywhere("bom", "\u{FEFF}a,b\n1,2\n")
+    sameEverywhere("comment", "# one\na,b\n#two\r\nc,d\n#", comment='#')
+    sameEverywhere("comment only", "#a\n#b\n", comment='#')
+    sameEverywhere("trim", "  a , b  ,\" q \" ,  \n x,  \"y\"  \n  ,  \n", trim=true)
+    sameEverywhere("no trim", "  a , b  ,\" q \" ,  \n", trim=false)
+    sameEverywhere("unclosed", "a\n\"ab")
+    sameEverywhere("unclosed after lines", "a\nb\n\"x\ny\nz")
+    sameEverywhere("after quote", "a,b\n\"a\"b\n")
+    sameEverywhere("after quote trim", "a, \"x\" y\n", trim=true)
+    sameEverywhere("one", "x")
+    sameEverywhere("none", "")
+    sameEverywhere("only break", "\n")
+
+    // ---- the lines records start on, and the lines of errors
+    print(lines("a,b\n\"x\ny\",2\n\n\"p\r\nq\"\nlast\n")?)
+    print(csv.parse("a\n\"x\ny\nz"))
+    print(csv.parse("a\nb\n\"c\"d\n"))
+    print(csv.parse("a\n\"b\n\"\"\n\n\"c\"d\n"))
+
+    // ---- the options and what they do not do
+    print(csv.parse("a;b\n1;\"x;y\"\n", sep=';'))
+    print(csv.parse("a\tb\n1\t\"x\ty\"\n", sep='\t'))
+    print(csv.parse("a|b\n", sep='|'))
+    print(csv.parse("a§b\n1§\"x§y\"\n", sep='§'))
+    print(csv.parse("# x\n// y\na,b\n", comment='#'))
+    print(csv.parse("§ x\na§b\n", sep='§', comment='§'))
+    print(csv.parse(" a , \"b\" \n", trim=true))
+    print(csv.parse(" \ta\t , b\t\n\t\t\n", trim=true))
+    print(csv.parse(" a\t\t b \t\n", sep='\t', trim=true))
+    print(csv.parse("\u{FEFF}\u{FEFF}a\n"))
+
+    // ---- Reader.open over files bigger than a piece (64 KiB)
+    let path = "csvReader.tmp.csv"
+    var line1 = ""
+    var i = 0
+    while i < 40000 {
+        line1 += "{i},é日😀 {i},\"q \"\"{i}\"\"\nz\",\n"
+        i += 1
+    }
+    fs.writeText(path, line1)?
+    let want = csv.parse(line1)?
+    var r = csv.Reader.open(path)?
+    var got: [[String]] = []
+    var firsts: [Int] = []
+    while let some(rec) = r.next()? {
+        got.append(rec)
+        firsts.append(r.line)
+    }
+    print("big file", line1.bytes().count > 1000000, got == want, got.count, firsts[0], firsts[1], firsts[39999])
+
+    // a record and a character (2, 3, and 4 bytes) cut by a piece boundary, at every
+    // offset around it, and a `""` cut in the middle
+    var bad = 0
+    var checked = 0
+    for n in 65524..<65541 {
+        for tail in ["é\",x\n", "日\",x\n", "😀\",x\n", "\"\"y\",x\n", "\"\",x\r\nz,\"w\"\n", "\"\"\"\n", "ü\"\n"] {
+            let text = padded(n, tail)
+            fs.writeText(path, text)?
+            let a = csv.parse(text)
+            let b = csv.Reader.open(path)?
+            var rows: [[String]] = []
+            var err1 = ""
+            while true {
+                when b.next() {
+                    ok(rec) -> {
+                        if let some(x) = rec {
+                            rows.append(x)
+                        } else {
+                            break
+                        }
+                    }
+                    err(e) -> {
+                        err1 = "{e}"
+                        break
+                    }
+                }
+            }
+            checked += 1
+            var same = false
+            when a {
+                ok(w) -> { same = err1 == "" && w == rows }
+                err(e) -> { same = err1 == "{e}" }
+            }
+            if !same {
+                bad += 1
+                print("  piece boundary", n, tail, "differs")
+            }
+        }
+    }
+    print("piece boundaries", checked, "differ:", bad)
+
+    // a record bigger than many pieces
+    var huge = "id,text\n1,\""
+    var k = 0
+    while k < 30000 {
+        huge += "日本語 \"\"quoted\"\" line\n"
+        k += 1
+    }
+    huge += "\"\n2,end\n"
+    fs.writeText(path, huge)?
+    r = csv.Reader.open(path)?
+    let h1 = r.next()?
+    let h2 = r.next()?
+    let h3 = r.next()?
+    let h4 = r.next()?
+    print("huge record", h1 ?? [], (h2 ?? [])[1].bytes().count, r.line, h3 ?? [], h4 == nil)
+
+    // options on a file
+    fs.writeText(path, "\u{FEFF}# list\n a ; b \n 1 ;\"2;3\"\n")?
+    r = csv.Reader.open(path, sep=';', comment='#', trim=true)?
+    print(r.next()?, r.line, r.next()?, r.line, r.next()?)
+
+    // a file that is not UTF-8, and one that is missing
+    fs.writeBytes(path, [97, 44, 98, 10, 255, 254, 10])?
+    r = csv.Reader.open(path)?
+    print(r.next(), r.next())
+    var junk: [UInt8] = []
+    var j = 0
+    while j < 70000 {
+        junk.append(65)
+        j += 1
+    }
+    junk.append(195)
+    junk.append(40)
+    fs.writeBytes(path, junk)?
+    r = csv.Reader.open(path)?
+    when r.next() {
+        ok(_) -> print("junk: ok?")
+        err(e) -> print("junk:", e)
+    }
+    fs.writeText(path, "")?
+    r = csv.Reader.open(path)?
+    print("empty file", r.next()?)
+    when csv.Reader.open("no such folder/x.csv") {
+        ok(_) -> print("opened?")
+        err(_) -> print("no such file: error")
+    }
+
+    // ---- Record: no String for a field until it is asked for
+    let rec = csv.Record()
+    let rr = csv.Reader.of("id,price,name,n\n7,12.50,\"Ann \"\"A\"\"\",\n-3,1e3,x, 5\n9223372036854775807,0.1,,-0\n123456789012345678901,1.7976931348623157e308,,-\n+4,.5,,5.\n")
+    var seen = 0
+    while rr.read(rec)? {
+        seen += 1
+        print(rec.line, rec.count, rec.text(0), rec.int(0), rec.double(1), rec.isEmpty(2), rec.int(3), rec.fields())
+    }
+    print(seen, rec.count)
+    let rq = csv.Reader.of("a,\"x\"\"y\",\"\"\n")
+    let _ = rq.read(rec)?
+    print(rec.text(1), rec.isEmpty(2), rec.text(2) == "", rec.fields())
+
+    // numbers read from the bytes give what the String parsers give
+    var diff = 0
+    var tried = 0
+    let parts = ["", "-", "+", "0", "7", "12", "007", "1234567", "999999999999999", "1234567890123456789", ".", "5", "25", "e", "E", "e5", "e-3", "e+2", "e22", "e23", "e-22", "e-23", "e", "x", " ", "_", "inf", "nan", "0x1"]
+    for a1 in parts {
+        for b1 in parts {
+            for c1 in parts {
+                let f = "{a1}{b1}{c1}"
+                let q = csv.Reader.of("\"{f.replace("\"", "\"\"")}\"\n{f}\n")
+                let _ = q.read(rec)?
+                // (a quoted field is read from the bytes too)
+                let d1 = f.parseDouble().ok()
+                let i1 = f.parseInt().ok()
+                tried += 1
+                if "{rec.double(0)}" != "{d1}" || rec.int(0) != i1 {
+                    diff += 1
+                    if diff < 10 {
+                        print("  number differs: `{f}`", rec.double(0), d1, rec.int(0), i1)
+                    }
+                }
+            }
+        }
+    }
+    print("numbers", tried, "differ:", diff)
+
+    // ---- the writer
+    print(csv.quote(" a"), csv.quote("a "), csv.quote("\ta"), csv.quote("a\t"), csv.quote("a b"), csv.quote("a,b"), csv.quote(""), csv.quote("é"))
+    print(csv.quote("a;b", sep=';'), csv.quote("a;b"), csv.quote("a§b", sep='§'), csv.quote(" é", sep='§'))
+    print(csv.format([["a", "b c", " d", "e,", "f\"g", "h\ni"], [""], ["x"]]))
+    print(csv.format([["a;b", "c"]], sep=';'))
+    print(csv.format([["a§b", "c", " d"]], sep='§'))
+    let w = csv.Writer.text()
+    w.field("ana")
+    w.int(12)
+    w.int(-7)
+    w.int(0)
+    w.int(-9223372036854775807 - 1)
+    w.int(9223372036854775807)
+    w.double(1.5)
+    w.field("a,b")
+    w.end()
+    w.write(["x", "y"])?
+    print(w.out())
+    print(w.out() == "")
+    let ws = csv.Writer.text(sep='§')
+    ws.int(5)
+    ws.field("a§b")
+    ws.end()
+    print(ws.out())
+
+    // a round trip through a file bigger than a piece
+    let wf = csv.Writer.create(path)?
+    var orig: [[String]] = []
+    var m = 0
+    while m < 20000 {
+        let row = ["{m}", "é日😀,{m}", " pad ", "q\"{m}\"", "multi\nline {m}", "", "plain"]
+        orig.append(row)
+        wf.write(row)?
+        m += 1
+    }
+    wf.close()?
+    let back = csv.Reader.open(path)?
+    var same = 0
+    var nback = 0
+    while let some(rec2) = back.next()? {
+        if nback < orig.count && rec2 == orig[nback] {
+            same += 1
+        }
+        nback += 1
+    }
+    print("file round trip", nback, same, (fs.readText(path)?).bytes().count > 1000000)
+    // the same, a field at a time (the file is written as the pieces fill)
+    let wg = csv.Writer.create(path)?
+    var g = 0
+    while g < 20000 {
+        wg.int(g)
+        wg.field("é日😀,{g}")
+        wg.field(" pad ")
+        wg.field("q\"{g}\"")
+        wg.field("multi\nline {g}")
+        wg.field("")
+        wg.double(Double(g) / 4.0)
+        wg.end()
+        g += 1
+    }
+    wg.close()?
+    let back2 = csv.Reader.open(path)?
+    var good = 0
+    var n2 = 0
+    while let some(x) = back2.next()? {
+        if x.count == 7 && x[0] == "{n2}" && x[1] == "é日😀,{n2}" && x[2] == " pad " && x[3] == "q\"{n2}\"" && x[4] == "multi\nline {n2}" && x[5] == "" && x[6] == (Double(n2) / 4.0).toString() {
+            good += 1
+        }
+        n2 += 1
+    }
+    print("streaming round trip", n2, good)
+    let wf2 = csv.Writer.create(path, sep=';')?
+    wf2.field("x;y")
+    wf2.int(1)
+    wf2.end()
+    wf2.close()?
+    print(fs.readText(path)?)
+    // a second Writer.create empties the file
+    let wf3 = csv.Writer.create(path)?
+    wf3.write(["only"])?
+    wf3.close()?
+    print(fs.readText(path)?)
+    fs.remove(path)?
+
+    // ---- tables
+    let t = csv.read_table("a;b\n1;2\n\n3;\"x\ny\"\n4;5\n", sep=';')?
+    print(t.header, t.rows, t.lines)
+    print(csv.read_table("a,b\n1\n"), csv.read_table("a,b\n1,2\n3,4,5\n"))
+    ok(())
+}

@@ -1,0 +1,10 @@
+// Two modules may import the same module or the same names (`import std.fs`, and `Gguf`
+// from `std.ai.io` in both): that is not a second definition.
+import files.{hasFile, model}
+import std.fs
+import std.ai.io.{Gguf}
+
+fun main() {
+    let g: Gguf? = model("no-such-model.gguf")
+    print(hasFile("no-such-file.txt"), fs.exists("no-such-file.txt"), g == nil)
+}

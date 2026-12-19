@@ -1,0 +1,99 @@
+// Closure objects are reference counted (Phase 5f): an escaping closure owns copies
+// of what it captures and releases them with its last reference.
+class Res: Drop {
+    name: String
+    fun drop() { print("  drop {name}") }
+}
+
+fun makeGreeter(name: String) -> () -> String {
+    let r = Res(name)
+    return { "hello {r.name}" }
+}
+
+fun applyTwice(f: (Int) -> Int, x: Int) -> Int = f(f(x))
+
+class Button {
+    onClick: () -> String
+}
+
+struct Handlers {
+    all: [() -> String]
+}
+
+fun aMain() {
+    print("-- returned closure")
+    let g = makeGreeter("g")
+    print(g())
+    let g2 = g
+    print(g2())
+    print("-- end of block")
+}
+
+fun bMain() {
+    print("-- overwritten field")
+    let b = Button(onClick=makeGreeter("b1"))
+    print(b.onClick())
+    b.onClick = makeGreeter("b2")
+    print(b.onClick())
+    print("-- list of closures")
+    var hs = Handlers(all=[makeGreeter("l1"), makeGreeter("l2")])
+    print(hs.all.count)
+    hs.all[0] = makeGreeter("l3")
+    print("-- end of block")
+}
+
+fun cMain() {
+    print("-- local function")
+    let r = Res("local")
+    fun count(n: Int) -> Int {
+        if n == 0 { return r.name.count }
+        return count(n - 1)
+    }
+    print(count(3))
+    print("-- non-escaping lambda")
+    let k = 10
+    print(applyTwice({ x -> x + k }, 1))
+    print("-- function value")
+    let f: (Int) -> Int = cDouble
+    print(applyTwice(f, 3))
+    print("-- optional closure")
+    var o: (() -> String)? = some(makeGreeter("opt"))
+    if let some(h) = o {
+        print(h())
+    }
+    o = nil
+    print("-- end of block")
+}
+
+fun cDouble(x: Int) -> Int = x * 2
+
+fun main() {
+    aMain()
+    bMain()
+    cMain()
+    dMain()
+    // many short-lived closures: freed as they go
+    var n = 0
+    for i in 0..<100000 {
+        let xs = [i, i, i]
+        let f = { xs.count }
+        n += f()
+    }
+    print(n)
+}
+
+fun dCounter(start: Int) -> (Int) -> Int {
+    let r = Res("counter")
+    fun step(n: Int) -> Int {
+        if n <= 0 { return start + r.name.count }
+        return step(n - 1) + 1
+    }
+    return step
+}
+
+fun dMain() {
+    print("-- returned local function")
+    let s = dCounter(100)
+    print(s(3))
+    print("-- end of block")
+}

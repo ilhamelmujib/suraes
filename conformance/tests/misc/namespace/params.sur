@@ -1,0 +1,6 @@
+// a type named like std.json's `Value`, for sameName.sur
+public enum Value {
+    none
+    text(String)
+    bytes([UInt8])
+}

@@ -1,0 +1,22 @@
+// A type alias of a struct or enum in another module is that type also where a value is
+// written: a call that makes one, and the cases of an enum in patterns and expressions.
+
+import aliasLib
+import aliasLib.{Record}
+
+fun show(k: aliasLib.Kind) -> String = when k {
+    aliasLib.Kind.bad -> "bad"
+    aliasLib.Kind.worse(n) -> "worse {n}"
+}
+
+fun main() {
+    let r = aliasLib.Rec(x=5)
+    print(r.x, r.y)
+    let s: aliasLib.Rec = Record(y=7)
+    print(s.x, s.y)
+    print(show(aliasLib.kindOf(-3)), show(aliasLib.kindOf(1)), show(aliasLib.Kind.worse(9)))
+    when aliasLib.kindOf(-4) {
+        .bad -> print("bad")
+        .worse(n) -> print("short", n)
+    }
+}

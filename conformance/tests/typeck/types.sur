@@ -1,0 +1,59 @@
+protocol Show {
+    fun show() -> String
+    fun twice() -> String = self.show() + self.show()
+}
+protocol Loud: Show {
+    fun shout() -> String
+}
+struct Dog: Show + Loud {
+    name: String
+}
+extension Dog: Show {
+    fun show() -> String = self.name
+}
+extension Nothing {
+    fun x() = 1
+}
+typealias Alias = [Int]
+typealias Cyc = Cyc
+struct Gen[T] {
+    v: T
+}
+@derive(Json)
+struct J {
+    a: Int
+    b: Gen[Int]
+    c: [Gen[Int]: Int]
+}
+@derive(Json)
+enum JE {
+    a(() -> ())
+    b(x: Gen[String])
+}
+fun useShow(s: any Show) -> String = s.show()
+fun badDyn(s: any Nope) {}
+fun badBound[T: Nope](x: T) {}
+fun main() {
+    let a: Alias = [1]
+    let b: Alias = ["x"]
+    let c: Cyc = 1
+    let d: Show = 1
+    let e: Gen = Gen(v=1)
+    let f: Gen[Int, Int] = Gen(v=1)
+    let g: Unknown = 1
+    let h: any Show = Dog(name="x")
+    let i: any Show = 5
+    useShow(Dog(name="d"))
+    useShow(3)
+    let k = Gen[Int](v="x")
+    let l = Gen[Int, String](v=1)
+    let m: [Gen[String]] = [Gen(v=1)]
+    let n = Show
+    let o: Result[Int] = ok(1)
+    let p: Result[Int] = err(Error.msg("x"))
+    let q: (Int, String) = (1, 2)
+    let r: (Int) -> Int = { x -> x }
+    let s: (Int) -> Int = { x: String -> 1 }
+    let t: (Int) -> () = { x -> x }
+    let u = Gen.v
+}

@@ -1,0 +1,8 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: C header `missing.h` not found (searched in: tests/typeck); known standard headers: math.h, stdlib.h, string.h, stdio.h, ctype.h, time.h, unistd.h
+ --> tests/typeck/interop.sur:7:1
+  |
+7 | import c "missing.h" as nope
+  | ^

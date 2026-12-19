@@ -1,0 +1,6 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+28
+@@@ stderr
+panic: an object's `drop()` kept a reference to `self` (spec 04 §4.9): it cannot be freed

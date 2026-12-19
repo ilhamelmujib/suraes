@@ -1,0 +1,20 @@
+@@@ run
+@@@ stdout
+empty 0 ok
+one 1 ok
+short 9 ok
+noise 100000 ok
+words 300000 ok
+gradient 500000 ok
+zeros 1000000 ok
+runs 200000 ok
+far 49900 ok
+many blocks 2000000 ok
+incompressible blocks 400000 ok
+sizes shrink with the level true true
+cut short data is an error 8
+bomb true
+compress: the result is larger than 1000000 bytes
+exactly the limit 5000000
+one below the limit true
+damaged streams survived 300

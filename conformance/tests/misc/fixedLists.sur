@@ -1,0 +1,95 @@
+// Small lists of fixed length kept in variables (no list in memory), with the
+// loops over them written out: element reads and writes with known indexes,
+// `count`, `for x in b`, nested loops (`j in i + 1..<b.count`), a `defer` in
+// the loop body, the list passed to a function (a copy), and the cases that
+// keep an ordinary list: a closure, `append`, an unknown index. An index past
+// the end still panics.
+
+struct P {
+    x: Double
+    v: Double
+}
+
+fun total(ps: [P]) -> Double {
+    var s = 0.0
+    for p in ps {
+        s += p.x
+    }
+    s
+}
+
+fun bump(ps: [P]) -> Double {
+    var qs = ps
+    qs[0].x += 100.0
+    qs[0].x
+}
+
+fun pick(n: Int) -> Int = n * 2 - 1
+
+fun main() {
+    var b = [P(x=1.0, v=0.5), P(x=2.0, v=-0.25), P(x=4.0, v=0.125)]
+    for _ in 0..<3 {
+        for i in 0..<b.count {
+            for j in i + 1..<b.count {
+                let d = b[i].x - b[j].x
+                b[i].v -= d * 0.01
+                b[j].v += d * 0.01
+            }
+        }
+        for i in 0..<b.count {
+            b[i].x += b[i].v
+        }
+    }
+    for p in b {
+        print("{p.x:.6} {p.v:.6}")
+    }
+    print(b.count, total(b))
+    // the function changes its own copy
+    print(bump(b), b[0].x)
+
+    // inclusive range, constant index, re-bound with a new literal
+    var w = [1, 2, 3, 4]
+    var s = 0
+    for k in 0..=3 {
+        s += w[k] * (k + 1)
+    }
+    print(s, w[2])
+    w = [10, 20, 30, 40]
+    w[3] += 1
+    print(w[0] + w[3])
+
+    // a defer runs at the end of each round
+    let names = ["a", "b"]
+    for n in names {
+        defer { print("end {n}") }
+        print("start {n}")
+    }
+
+    // closures, append and unknown indexes keep an ordinary list
+    let c = [5, 6, 7]
+    let f = { k: Int -> c[k] }
+    print(f(2))
+    var g = [1, 2]
+    g.append(3)
+    print(g.count, g[2])
+    var h = [9, 8, 7]
+    let at = pick(1)
+    h[at] = 0
+    print(h)
+
+    // break in the loop: not written out
+    var u = [1, 2, 3, 4, 5]
+    var acc = 0
+    for i in 0..<u.count {
+        if u[i] > 3 {
+            break
+        }
+        u[i] = 0
+        acc += i
+    }
+    print(acc, u)
+
+    // past the end
+    let e = [1, 2, 3]
+    print(e[3])
+}

@@ -1,0 +1,58 @@
+// `extend` on built-in types: numbers, strings, the collections, and traits for them.
+
+protocol Describe {
+    fun describe() -> String
+    fun shout() -> String = describe().uppercased()
+}
+
+extension Int: Describe {
+    fun describe() -> String = "the number {self}"
+}
+
+extension String: Describe {
+    fun describe() -> String = "the text \"{self}\""
+}
+
+extension Double {
+    fun half() -> Double = self / 2.0
+}
+
+// a lowerCamelCase method on a number literal is the program's own method, not a
+// library method under the snake_case name (`is_even`)
+extension Int {
+    fun isEven() -> Bool = self % 2 == 0
+}
+
+extension List[T] {
+    fun second() -> T? = self.get(1)
+    fun twice() -> [T] = self + self
+}
+
+extension Map[K, V] {
+    fun key_list() -> String = self.keys().map { k -> "{k}" }.join("/")
+}
+
+extension Set[T] {
+    fun doubled_len() -> Int = self.count * 2
+}
+
+fun show[T: Describe](x: T) -> String = x.describe()
+
+fun main() {
+    print(5.describe(), "hi".shout())
+    let small: Int32 = 3
+    print(small.describe(), 3.0.half())
+    print(show(7), show("x"))
+    let ds: [any Describe] = [1, "a"]
+    for d in ds {
+        print(d.describe())
+    }
+    let e: any Describe = 2
+    print(e.shout())
+    print([1, 2, 3].second(), ["a"].second(), [1].twice())
+    print(["a": 1, "b": 2].keyList())
+    var s = Set[Int]()
+    s.insert(4)
+    print(s.doubledLen())
+    print(4.isEven(), 3.isEven())
+}

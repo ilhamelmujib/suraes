@@ -1,0 +1,11 @@
+// expect: field `parent` is `weak`, but `Node` is a struct
+class P {
+    x: Int
+}
+
+struct Node {
+    parent: weak P?
+}
+
+fun main() {
+}

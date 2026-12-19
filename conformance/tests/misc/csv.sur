@@ -1,0 +1,30 @@
+// std.csv: parse and format, and @derive(Csv).
+import std.csv
+
+@derive(Csv)
+struct Sale {
+    item: String
+    amount: Double
+    qty: Int32 = 1
+    note: String?
+    paid: Bool?
+}
+
+fun main() -> Result[(), Error] {
+    print(csv.parse("a,b\n1,\"x, y\"\n")?)
+    print(csv.parse("a,\"he said \"\"hi\"\"\",c\r\nd,\"multi\nline\",\n")?)
+    print(csv.parse("x"), csv.parse(""), csv.parse("\"ab"), csv.parse("\"a\"b"))
+    print(csv.parse("a;b\n", sep=';'))
+    print(csv.format([["name", "note"], ["ana", "a, b"], ["q\"x", " pad"]]))
+    let sales = Sale.from_csv("item,amount,note,qty,paid\napple,1.5,,3,true\n\n\"pear, green\",2,ripe,1,\n")?
+    print(sales[0].item, sales[0].amount, sales[0].qty, sales[0].note, sales[0].paid)
+    print(sales[1].item, sales[1].amount, sales[1].note, sales[1].paid)
+    print(Sale.to_csv(sales))
+    print(Sale.from_csv("item,note\nx,y\n"))
+    print(Sale.from_csv("item,amount\nx,1\ny,abc\n"))
+    print(Sale.from_csv("item,amount\nx\n"))
+    print(Sale.from_csv(""))
+    let back = Sale.from_csv(Sale.to_csv(sales))?
+    print(back.count, back[1].item, back[1].qty)
+    ok(())
+}

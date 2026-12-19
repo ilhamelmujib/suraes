@@ -1,0 +1,7 @@
+// expect: `@export` is only allowed on an `unsafe fun`
+@export("sr_str_release")
+fun mine(x: Int) {
+    print(x)
+}
+
+fun main() {}

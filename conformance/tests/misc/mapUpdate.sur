@@ -1,0 +1,34 @@
+// `m[k] = f(m.get(k) ?? d)` looks `k` up once (the compiler's `mapUpdate`): new
+// and existing keys, string and int keys, defaults, other shapes of the value, and
+// maps shared with a copy (copy-on-write).
+
+fun main() {
+    var counts: [String: Int] = [:]
+    for w in "a b a c b a".split(" ") {
+        counts[w] = (counts.get(w) ?? 0) + 1
+    }
+    print(counts)
+
+    var sums: [Int: Int] = [:]
+    let before = sums
+    for i in 0..<10 {
+        let k = i % 3
+        sums[k] = (sums.get(k) ?? 100) * 2 - i
+    }
+    print(sums, before.count)
+
+    var scores: [String: Double] = ["x": 1.5]
+    let copy = scores
+    for name in ["x", "y", "x"] {
+        scores[name] = 0.5 + (scores.get(name) ?? -1.0) * 3.0
+    }
+    print(scores, copy)
+
+    // not the shape: the general path (a call in the value)
+    var m: [Int: Int] = [:]
+    for i in 0..<4 {
+        let k = i % 2
+        m[k] = (m.get(k) ?? 0) + i.abs()
+    }
+    print(m)
+}

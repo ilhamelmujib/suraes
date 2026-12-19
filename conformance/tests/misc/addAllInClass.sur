@@ -1,0 +1,18 @@
+// `addAll` with a fresh list in a method of a class: the list is dropped after its
+// elements are copied (it leaked), and the fast copy of plain values.
+class W {
+    data: [UInt8] = []
+    strs: [String] = []
+    fun more() -> [String] = ["x" + "y"]
+    fun double(d: Double) {
+        self.data.addAll(d.toString().bytes())
+        self.strs.addAll(self.more())
+        self.strs.append("z" + "w")
+        self.data.addAll(self.data)
+    }
+}
+fun main() {
+    let w = W()
+    w.double(2.5)
+    print(w.data.count, w.strs)
+}

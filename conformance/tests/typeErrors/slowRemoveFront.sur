@@ -1,0 +1,7 @@
+// expect: `queue.removeAt(0)` inside a loop moves every element of the list each time
+fun main() {
+    var queue = [1, 2, 3]
+    while !queue.isEmpty {
+        print(queue.removeAt(0))
+    }
+}

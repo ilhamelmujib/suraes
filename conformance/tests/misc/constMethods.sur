@@ -1,0 +1,6 @@
+// Methods and properties on `const` values.
+const NAMES = ["a", "b"]
+const N = 3
+fun main() {
+    print(NAMES.count, NAMES.isEmpty, NAMES.contains("b"), NAMES.map { it + "!" }, N.toString())
+}

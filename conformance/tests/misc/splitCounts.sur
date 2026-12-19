@@ -1,0 +1,40 @@
+// Counting the parts of `s.split(sep)` in a map: the separators and short keys
+// are found inline, a word at a time, and separators found in a word are used
+// for the next parts without reading it again. Empty parts, separators at the
+// ends, short strings, several separators in one word, parts longer than a
+// word, non-ASCII text, and other separators.
+
+fun counts(s: String, sep: String) -> String {
+    var m: [String: Int] = [:]
+    for w in s.split(sep) {
+        m[w] = (m.get(w) ?? 0) + 1
+    }
+    var es: [(String, Int)] = []
+    for (w, c) in m {
+        es.append((w, c))
+    }
+    es.sortBy { it.0 }
+    var out: [String] = []
+    for (w, c) in es {
+        out.append("[{w}]={c}")
+    }
+    out.join(" ")
+}
+
+fun main() {
+    let cases = ["", " ", "  ", "a", "a b", " a", "a ", "a  b", "a b c d e f g h i j", "abcdefghij klmnopqrstuvw x",
+        "a a a a a a a a a a a a", "ab ab ab  ab   ab", "        x", "x        ", "aaaaaaa bbbbbbb aaaaaaa",
+        "héllo wörld héllo", "1 22 333 4444 55555 666666 7777777 88888888 999999999 1 22 333"]
+    for c in cases {
+        print(counts(c, " "))
+    }
+    print(counts("a,b,,c,a,,,b,a,c,dddddddddd,a", ","))
+    print(counts("x\ny\n\nx\nzzzzzzzzzzzzzz\ny\n", "\n"))
+    var big = ""
+    for i in 0..<3000 {
+        big += "w{i % 37}"
+        big += if i % 5 == 0 { "  " } else { " " }
+    }
+    print(counts(big, " ").count)
+    print(counts(big, " "))
+}

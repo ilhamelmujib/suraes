@@ -1,0 +1,10 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: unknown dimension `Q`
+   --> tests/typeck/tensors.sur:117:1
+    |
+117 | fun unknownDim(x: Float[Q, 3]) -> Float[3] = x.sum(axis=0)
+    | ^
+    = declare it as a generic parameter `[Q: dim]`, as `const Q = …`, or write `?`
+    = 30 more type errors; fix this one first

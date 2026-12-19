@@ -1,0 +1,17 @@
+import util
+
+// `shown` exists here and in module util: each has its own namespace
+fun shown() -> Int {
+    2
+}
+
+struct P {
+    name: String
+}
+
+fun main() {
+    print(shown())
+    print(util.shown())
+    print(P(name="main"))
+    print(util.P(x=7))
+}

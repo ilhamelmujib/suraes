@@ -1,0 +1,72 @@
+// Lists of structs and tuples keep their elements in the list itself (no box per
+// element): every list operation, containers inside the elements, and copies.
+import std.testing
+
+struct Row {
+    id: Int
+    name: String
+    score: Double
+}
+
+struct Tagged {
+    tags: [String]
+    at: (Int, Int)
+}
+
+fun main() {
+    var rows: [Row] = []
+    for i in 0..<5 {
+        rows.append(Row(id = i, name = "n{i}", score = Double(i) * 1.5))
+    }
+    print(rows[2].name, rows[4].score, rows.count)
+    rows[1] = Row(id = 99, name = "x", score = 0.0)
+    rows[3].id = 33
+    rows[0].name = "zero"
+    print(rows.map { r -> r.id }, rows[0].name)
+    if let x = rows.removeLast() {
+        print("last", x.id, rows.count)
+    }
+    rows.insert(0, Row(id = -1, name = "first", score = 2.0))
+    print(rows.map { r -> r.name })
+    print("removed", rows.removeAt(2).id)
+    rows.reverse()
+    print(rows.map { r -> r.id })
+    print(rows.sortedBy { r -> r.id }.map { r -> r.id })
+    let copy = rows
+    rows.append(Row(id = 7, name = "seven", score = 7.0))
+    rows[0].id = 1000
+    print(copy.count, rows.count, copy[0].id, rows[0].id)
+    print((rows + copy).count, rows[1:3].map { r -> r.id }, rows.chunked(2).count)
+    rows.addAll(copy)
+    print(rows.count, rows.filter { r -> r.id > 1 }.count)
+
+    // tuples, zip, enumerate, items
+    let pairs = [(1, "a"), (2, "b"), (3, "c")]
+    print(pairs, pairs[1:], pairs.zip([1.0, 2.0]))
+    print([10, 20].enumerate(), ["k": 1].items())
+    var ps = pairs
+    ps.sort()
+    ps.sortBy { p -> -p.0 }
+    print(ps, pairs.contains((2, "b")), ps == pairs.reversed())
+
+    // elements that hold lists: copied, overwritten, and dropped without leaks
+    var ts: [Tagged] = []
+    for i in 0..<3 {
+        ts.append(Tagged(tags = ["t{i}", "u"], at = (i, i * i)))
+    }
+    let before = ts
+    ts[1] = Tagged(tags = ["new"], at = (9, 9))
+    ts[0].tags.append("more")
+    print(before.map { t -> t.tags }, ts.map { t -> t.tags }, ts[2].at)
+    ts.clear()
+    print(ts.count, before.count)
+
+    // no box per element
+    let n = testing.allocsPerRun(10) {
+        var rs: [Row] = []
+        for i in 0..<100 {
+            rs.append(Row(id = i, name = "n", score = 1.0))
+        }
+    }
+    print("allocations for 100 rows below 10:", n < 10)
+}

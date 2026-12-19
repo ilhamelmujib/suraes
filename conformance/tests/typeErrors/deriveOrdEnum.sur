@@ -1,0 +1,7 @@
+// expect: `@derive(Comparable)` works on structs
+@derive(Comparable)
+enum E {
+    a
+    b
+}
+fun main() {}

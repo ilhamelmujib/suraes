@@ -1,0 +1,157 @@
+@@@ run
+@@@ stdout
+ok   RFC 4231 case 1 sha256
+ok   RFC 4231 case 1 sha384
+ok   RFC 4231 case 1 sha512
+ok   RFC 4231 case 1 sha256 prepared
+ok   RFC 4231 case 1 sha384 prepared
+ok   RFC 4231 case 1 sha512 prepared
+ok   RFC 4231 case 2 sha256
+ok   RFC 4231 case 2 sha384
+ok   RFC 4231 case 2 sha512
+ok   RFC 4231 case 2 sha256 prepared
+ok   RFC 4231 case 2 sha384 prepared
+ok   RFC 4231 case 2 sha512 prepared
+ok   RFC 4231 case 3 sha256
+ok   RFC 4231 case 3 sha384
+ok   RFC 4231 case 3 sha512
+ok   RFC 4231 case 3 sha256 prepared
+ok   RFC 4231 case 3 sha384 prepared
+ok   RFC 4231 case 3 sha512 prepared
+ok   RFC 4231 case 4 sha256
+ok   RFC 4231 case 4 sha384
+ok   RFC 4231 case 4 sha512
+ok   RFC 4231 case 4 sha256 prepared
+ok   RFC 4231 case 4 sha384 prepared
+ok   RFC 4231 case 4 sha512 prepared
+ok   RFC 4231 case 6 sha256
+ok   RFC 4231 case 6 sha384
+ok   RFC 4231 case 6 sha512
+ok   RFC 4231 case 6 sha256 prepared
+ok   RFC 4231 case 6 sha384 prepared
+ok   RFC 4231 case 6 sha512 prepared
+ok   RFC 4231 case 7 sha256
+ok   RFC 4231 case 7 sha384
+ok   RFC 4231 case 7 sha512
+ok   RFC 4231 case 7 sha256 prepared
+ok   RFC 4231 case 7 sha384 prepared
+ok   RFC 4231 case 7 sha512 prepared
+ok   empty key and message sha256
+ok   empty key and message sha384
+ok   empty key and message sha512
+ok   empty key and message sha256 prepared
+ok   empty key and message sha384 prepared
+ok   empty key and message sha512 prepared
+ok   key of 64 bytes sha256
+ok   key of 64 bytes sha384
+ok   key of 64 bytes sha512
+ok   key of 64 bytes sha256 prepared
+ok   key of 64 bytes sha384 prepared
+ok   key of 64 bytes sha512 prepared
+ok   key of 65 bytes sha256
+ok   key of 65 bytes sha384
+ok   key of 65 bytes sha512
+ok   key of 65 bytes sha256 prepared
+ok   key of 65 bytes sha384 prepared
+ok   key of 65 bytes sha512 prepared
+ok   key of 128 bytes sha256
+ok   key of 128 bytes sha384
+ok   key of 128 bytes sha512
+ok   key of 128 bytes sha256 prepared
+ok   key of 128 bytes sha384 prepared
+ok   key of 128 bytes sha512 prepared
+ok   key of 129 bytes sha256
+ok   key of 129 bytes sha384
+ok   key of 129 bytes sha512
+ok   key of 129 bytes sha256 prepared
+ok   key of 129 bytes sha384 prepared
+ok   key of 129 bytes sha512 prepared
+ok   message of 55 bytes sha256
+ok   message of 55 bytes sha384
+ok   message of 55 bytes sha512
+ok   message of 55 bytes sha256 prepared
+ok   message of 55 bytes sha384 prepared
+ok   message of 55 bytes sha512 prepared
+ok   message of 56 bytes sha256
+ok   message of 56 bytes sha384
+ok   message of 56 bytes sha512
+ok   message of 56 bytes sha256 prepared
+ok   message of 56 bytes sha384 prepared
+ok   message of 56 bytes sha512 prepared
+ok   message of 63 bytes sha256
+ok   message of 63 bytes sha384
+ok   message of 63 bytes sha512
+ok   message of 63 bytes sha256 prepared
+ok   message of 63 bytes sha384 prepared
+ok   message of 63 bytes sha512 prepared
+ok   message of 64 bytes sha256
+ok   message of 64 bytes sha384
+ok   message of 64 bytes sha512
+ok   message of 64 bytes sha256 prepared
+ok   message of 64 bytes sha384 prepared
+ok   message of 64 bytes sha512 prepared
+ok   message of 65 bytes sha256
+ok   message of 65 bytes sha384
+ok   message of 65 bytes sha512
+ok   message of 65 bytes sha256 prepared
+ok   message of 65 bytes sha384 prepared
+ok   message of 65 bytes sha512 prepared
+ok   message of 111 bytes sha256
+ok   message of 111 bytes sha384
+ok   message of 111 bytes sha512
+ok   message of 111 bytes sha256 prepared
+ok   message of 111 bytes sha384 prepared
+ok   message of 111 bytes sha512 prepared
+ok   message of 112 bytes sha256
+ok   message of 112 bytes sha384
+ok   message of 112 bytes sha512
+ok   message of 112 bytes sha256 prepared
+ok   message of 112 bytes sha384 prepared
+ok   message of 112 bytes sha512 prepared
+ok   message of 119 bytes sha256
+ok   message of 119 bytes sha384
+ok   message of 119 bytes sha512
+ok   message of 119 bytes sha256 prepared
+ok   message of 119 bytes sha384 prepared
+ok   message of 119 bytes sha512 prepared
+ok   message of 120 bytes sha256
+ok   message of 120 bytes sha384
+ok   message of 120 bytes sha512
+ok   message of 120 bytes sha256 prepared
+ok   message of 120 bytes sha384 prepared
+ok   message of 120 bytes sha512 prepared
+ok   message of 127 bytes sha256
+ok   message of 127 bytes sha384
+ok   message of 127 bytes sha512
+ok   message of 127 bytes sha256 prepared
+ok   message of 127 bytes sha384 prepared
+ok   message of 127 bytes sha512 prepared
+ok   message of 128 bytes sha256
+ok   message of 128 bytes sha384
+ok   message of 128 bytes sha512
+ok   message of 128 bytes sha256 prepared
+ok   message of 128 bytes sha384 prepared
+ok   message of 128 bytes sha512 prepared
+ok   message of 129 bytes sha256
+ok   message of 129 bytes sha384
+ok   message of 129 bytes sha512
+ok   message of 129 bytes sha256 prepared
+ok   message of 129 bytes sha384 prepared
+ok   message of 129 bytes sha512 prepared
+ok   message of 200 bytes sha256
+ok   message of 200 bytes sha384
+ok   message of 200 bytes sha512
+ok   message of 200 bytes sha256 prepared
+ok   message of 200 bytes sha384 prepared
+ok   message of 200 bytes sha512 prepared
+ok   reused sha256 0
+ok   reused sha512 0
+ok   reused sha256 1
+ok   reused sha512 1
+ok   reused sha256 2
+ok   reused sha512 2
+ok   reused sha256 3
+ok   reused sha512 3
+ok   reused sha256 4
+ok   reused sha512 4
+ok   hmacSha256

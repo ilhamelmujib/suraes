@@ -1,0 +1,10 @@
+// expect: this closure is stored or returned, so it cannot mutate `count` from outside
+// Only `var x = value` can be shared with a closure: a variable declared without
+// a value cannot.
+fun main() {
+    var count: Int
+    count = 0
+    let inc = { count += 1 }
+    inc()
+    print(count)
+}

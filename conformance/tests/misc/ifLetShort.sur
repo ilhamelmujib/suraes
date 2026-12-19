@@ -1,0 +1,32 @@
+struct User {
+    name: String
+    email: String?
+}
+
+fun greet(u: User) -> String {
+    let email = u.email
+    if let email {
+        return "{u.name} <{email}>"
+    }
+    u.name
+}
+
+fun main() {
+    print(greet(User(name="Ana", email=some("ana@example.org"))))
+    print(greet(User(name="Budi", email=nil)))
+    let limit: Int? = some(2)
+    var i = 0
+    while let limit {
+        if i >= limit {
+            break
+        }
+        print(i)
+        i += 1
+    }
+    let total: Int? = nil
+    if let total {
+        print(total)
+    } else {
+        print("no total")
+    }
+}

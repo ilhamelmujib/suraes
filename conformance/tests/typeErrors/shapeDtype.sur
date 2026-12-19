@@ -1,0 +1,5 @@
+// expect: operator `+`: different dtypes, `Float[3]` and `Int64[3]`
+import std.ai.*
+fun main() {
+    let s = zeros(3) + arange(3)
+}

@@ -1,0 +1,23 @@
+// `par_map` and `par_filter` run their function on several threads; the results keep
+// the order of the list.
+
+fun slowSquare(x: Int) -> Int {
+    var s = 0
+    for _ in 0..<1000 {
+        s += 1
+    }
+    x * x + s - 1000
+}
+
+fun main() {
+    let xs = (0..<200).toList()
+    let offset = 1
+    let ys = xs.parMap { slowSquare(it) + offset }
+    print(ys.count, ys[0], ys[199], ys == xs.map { it * it + 1 })
+    print(xs.parFilter { it % 50 == 0 })
+    let words = ["fig", "apple", "kiwi"]
+    print(words.parMap { it.uppercased() }, words.parMap { [it.count] })
+    let empty: [Int] = []
+    print(empty.parMap { it + 1 })
+    print(xs.parSum(), [1.5, 2.5].parReduce(0.0) { a, b -> a + b })
+}

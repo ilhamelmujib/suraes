@@ -1,0 +1,6 @@
+// expect: `grad` expects a function that returns a float scalar; this function returns `Float[3]`
+import std.ai.*
+fun double(x: Float[3]) -> Float[3] = x * 2
+fun main() {
+    let g = grad(double)(zeros(3))
+}

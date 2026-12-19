@@ -1,0 +1,8 @@
+// expect: `T` uses @derive(Csv), but field `xs` is not a number, `Bool`, `Char`, `String`, or an optional of one
+@derive(Csv)
+struct T {
+    xs: [Int]
+}
+
+fun main() {
+}

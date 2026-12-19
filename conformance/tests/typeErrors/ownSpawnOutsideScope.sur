@@ -1,0 +1,6 @@
+// expect: `spawn` is only allowed inside a `scope` block
+fun work() -> Int = 1
+fun main() {
+    let t = spawn work()
+    print(t.join())
+}

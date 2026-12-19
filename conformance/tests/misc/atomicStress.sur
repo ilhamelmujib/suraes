@@ -1,0 +1,32 @@
+// Atomic add and compareSwap from several tasks at once (lock-free): no update is lost.
+fun adds(a: Atomic[Int], n: Int) {
+    for _ in 0..<n {
+        a.add(1)
+    }
+}
+
+fun swaps(a: Atomic[Int], n: Int) {
+    var done = 0
+    while done < n {
+        let cur = a.load()
+        if a.compareSwap(cur, cur + 2) {
+            done += 1
+        }
+    }
+}
+
+fun main() {
+    let a = Atomic(0)
+    let flag = Atomic(false)
+    scope {
+        for _ in 0..<4 {
+            spawn adds(a, 100000)
+        }
+        for _ in 0..<4 {
+            spawn swaps(a, 50000)
+        }
+        spawn { flag.store(true) }
+    }
+    print(a.load(), flag.load())
+    print(a.compareSwap(1, 5), a.compareSwap(800000, 7), a.load())
+}

@@ -1,0 +1,21 @@
+@@@ run
+@@@ stdout
+ok(Opts(data: "x.csv", epochs: 3, lr: nil, verbose: true, dry_run: false, files: ["a", "b", "--c"]))
+y 10 some(0.5) false true []
+err(Error("missing option `--data`"))
+err(Error("option `--data` needs a value"))
+err(Error("unknown option `--nope`"))
+err(Error("option `--epochs`: `z` is not an integer"))
+err(Error("option `--verbose` does not take a value"))
+ok(Small(n: 1)) ok(Small(n: 7)) err(Error("unexpected argument `extra`"))
+Trains a small model.
+--data <str> [--epochs <int>] [--lr <f32>] [--verbose] [--dry-run] [files...]
+
+options:
+  --data <str>    The training data (CSV).
+  --epochs <int>  Number of passes over the data. (default: 10)
+  --lr <f32>      The learning rate.
+  --verbose       Print the loss after every epoch.
+  --dry-run
+  -h, --help      Print this help.
+

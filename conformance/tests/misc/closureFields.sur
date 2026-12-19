@@ -1,0 +1,15 @@
+// A closure stored in a field (`b.run(s)`) borrows its arguments: they are freed by the
+// caller (no leak). `it` in a string's `{…}` is the lambda's implicit parameter.
+struct Box {
+    run: (String) -> Int
+}
+
+fun main() {
+    let b = Box(run={ s -> s.count })
+    for i in 0..<3 {
+        let s = "item {i}"
+        print(b.run(s), b.run("temp {i}!"))
+    }
+    print([1, 2, 3].map { "<{it}>" }.join(" "))
+    print(["a", "bc"].map { "{it.count}:{it}" })
+}

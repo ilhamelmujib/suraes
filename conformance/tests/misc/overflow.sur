@@ -1,0 +1,5 @@
+// Integer overflow: the panic points at `+`.
+fun main() {
+    let big = 9223372036854775807
+    print(big + 1)
+}

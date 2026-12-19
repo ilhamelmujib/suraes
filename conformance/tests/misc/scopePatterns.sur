@@ -1,0 +1,30 @@
+// Inside `scope`, an `if let` or `when` that starts no task frees what its patterns copy
+struct S {
+    id: Int
+    name: String
+}
+
+enum Msg {
+    item(s: S)
+    none
+}
+
+fun main() {
+    let m = Msg.item(s=S(id=1, name="n{1}"))
+    let o: S? = S(id=4, name="o{4}")
+    scope {
+        let s2 = when m {
+            .item(s) -> s
+            .none -> S(id=0, name="")
+        }
+        if let some(v) = o {
+            print(v.name)
+        }
+        let t = spawn { s2.id + 1 }
+        when m {
+            .item(s) -> print(s.name, t.join())
+            .none -> {}
+        }
+    }
+    print(m)
+}

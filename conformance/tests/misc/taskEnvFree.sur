@@ -1,0 +1,23 @@
+import std.task
+
+// The environment of a `par for` (shared by its threads) and of a task is freed by the
+// runtime when the work is done (it leaked one block each time)
+fun main() {
+    let base = 3
+    var out: [Int] = List.filled(8, 0)
+    par for i in 0..<8 {
+        out[i] = i * base
+    }
+    var empty: [Int] = []
+    par for i in 0..<0 {
+        empty[i] = base
+    }
+    let squares = [1, 2, 3, 4].parMap { x -> x * x + base }
+    var sum = 0
+    scope {
+        let a = spawn { base + 1 }
+        let b = spawn { out.count * base }
+        sum = a.join() + b.join()
+    }
+    print(out, squares, sum, empty.count)
+}

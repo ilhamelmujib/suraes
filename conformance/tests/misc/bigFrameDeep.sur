@@ -1,0 +1,26 @@
+// A function with a large stack frame (thousands of values kept alive) that recurses
+// without end: the frame is touched page by page before the stack pointer moves, so
+// the overflow is reported as a panic and not as a crash further down (audit H9).
+import std.env
+
+fun f(n: Int, k: Int) -> Int {
+    if n == 0 {
+        return k
+    }
+    var xs: [Int] = []
+    for i in 0..<4 {
+        xs.append(i + k)
+    }
+    // values kept across the call make the frame large
+    let a0 = k * 3 + n
+    let a1 = k * 5 + n
+    let a2 = k * 7 + n
+    let a3 = k * 11 + n
+    let r = f(n - 1, k)
+    r.wrappingAdd(a0).wrappingAdd(a1).wrappingAdd(a2).wrappingAdd(a3).wrappingAdd(xs[3])
+}
+
+fun main() {
+    print(f(1000, env.args().count))
+    print(f(100000000, env.args().count))
+}

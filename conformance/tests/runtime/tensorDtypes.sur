@@ -1,0 +1,39 @@
+// Tensor dtypes are stored at their own width (Phase 6a): `Float16` and `BFloat16` in
+// 16 bits (rounded to nearest, ties to even), ints saturated to their range.
+import std.ai.*
+import std.ai.io
+
+struct W {
+    h: Float16[3] = zeros[Float16](3)
+    b: BFloat16[2] = zeros[BFloat16](2)
+}
+
+fun main() -> Result[(), Error] {
+    // Float16: 1/3, the largest value, overflow, ties (2049 → 2048, 2051 → 2052),
+    // the smallest subnormal, underflow, a subnormal
+    let v = tensor([1.0 / 3.0, 65504.0, 70000.0, 2049.0, 2051.0, 0.000000059604645, 0.00000001, 0.00001]).cast[Float64]()
+    let h = v.cast[Float16]()
+    print(h.dtype, h.cast[Float64]())
+    // BFloat16: 1/3, ties (257 → 256, 259 → 260), overflow, a subnormal
+    let b = tensor([1.0 / 3.0, 257.0, 259.0, 1.0e39, 1.0e-40]).cast[Float64]().cast[BFloat16]()
+    print(b.dtype, b.cast[Float64]())
+    print((tensor([0.0]) / 0.0).cast[Float16](), (tensor([-1.0]) / 0.0).cast[BFloat16]())
+
+    // ints: toward zero, saturated
+    let i = tensor([200.0, -200.0, 3.9, -3.9, 40000.0]).cast[Float64]()
+    print(i.cast[Int8](), i.cast[UInt8](), i.cast[Int16](), i.cast[Int32](), i.cast[Bool]())
+
+    // arithmetic widens, the result is stored in the dtype
+    let z = full[Float16](2, 3, value=0.1)
+    print(z, (z * 3.0).sum(), z.cast[Float]() - 0.1)
+
+    // files keep the dtype
+    io.saveNpy("tensorDtypes.npy", h)?
+    let h2 = io.load_npy[Float16[?]]("tensorDtypes.npy")?
+    print(h2.dtype, h2.eq(h))
+    let w = W(h=h[:3], b=b[:2])
+    w.save("tensorDtypes.safetensors")?
+    let w2 = W.load("tensorDtypes.safetensors")?
+    print(w2.h.dtype, w2.h.eq(w.h), w2.b.dtype, w2.b.eq(w.b))
+    ok(())
+}

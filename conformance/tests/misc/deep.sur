@@ -1,0 +1,6 @@
+// Deep recursion (10000) works.
+fun depth(n: Int) -> Int = if n == 0 { 0 } else { 1 + depth(n - 1) }
+
+fun main() {
+    print(depth(10000))
+}

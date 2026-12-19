@@ -1,0 +1,10 @@
+// expect: mismatched shapes in argument `x`: expected `Float[B, 784]`, found `Float[5, 100]`
+import std.ai.*
+import std.ai.nn.{Linear}
+struct M {
+    l: Linear[784, 10] = Linear.init()
+}
+fun main() {
+    let m = M()
+    let y = m.l(zeros(5, 100))
+}

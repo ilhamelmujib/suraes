@@ -1,0 +1,49 @@
+// A field of an object passed `inout` to a method of another object changes in place
+// when that object cannot reach the owner; when it can, the method may replace the
+// field, and it still works on a copy of its own.
+import std.testing
+
+class Reader {
+    n: Int = 0
+
+    fun fill(inout buf: [UInt8]) {
+        buf.append(1)
+        let _ = buf.removeLast()
+    }
+}
+
+class Back {
+    owner: Owner? = nil
+
+    fun fill(inout buf: [UInt8]) {
+        // replaces the place it is changing
+        if let some(o) = self.owner {
+            o.buf = [9]
+        }
+        buf.append(7)
+    }
+}
+
+class Owner {
+    reader: Reader = Reader()
+    buf: [UInt8] = []
+
+    fun read() {
+        self.reader.fill(&self.buf)
+    }
+}
+
+fun main() {
+    let o = Owner()
+    for _ in 0..<1000 {
+        o.buf.append(2)
+    }
+    print("in place", testing.allocsPerRun { o.read() }, o.buf.count)
+    let b = Back()
+    let p = Owner()
+    p.buf = [1, 2]
+    b.owner = some(p)
+    b.fill(&p.buf)
+    print("reaching", p.buf)
+    b.owner = nil
+}

@@ -1,0 +1,55 @@
+struct User {
+    id: Int
+    name: String
+}
+
+fun find(users: [User], id: Int) -> User? {
+    for u in users {
+        if u.id == id {
+            return some(u)
+        }
+    }
+    nil
+}
+
+fun nameOf(users: [User], id: Int) -> String {
+    let user = find(users, id) else { return "unknown user" }
+    user.name
+}
+
+enum Shape {
+    circle(Double)
+    rect(Double, Double)
+}
+
+fun areaOfRect(s: Shape) -> Double {
+    let .rect(w, h) = s else { return -1.0 }
+    w * h
+}
+
+fun sumPair(p: (Int, Int)?) -> Int {
+    let (a, b) = p else { panic("no pair") }
+    a + b
+}
+
+fun main() {
+    let users = [User(id=1, name="Ana"), User(id=2, name="Budi")]
+    print(nameOf(users, 2))
+    print(nameOf(users, 9))
+    print(areaOfRect(Shape.rect(2.0, 3.0)))
+    print(areaOfRect(Shape.circle(1.0)))
+    print(sumPair(some((4, 5))))
+    var total = 0
+    for x in [some(1), nil, some(3)] {
+        let v = x else { continue }
+        total += v
+    }
+    print(total)
+    var n = 0
+    while true {
+        var k = (if n < 3 { some(n) } else { nil }) else { break }
+        k += 10
+        print(k)
+        n += 1
+    }
+}

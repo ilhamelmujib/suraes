@@ -1,0 +1,19 @@
+// A class object created inside an `arena` cannot be stored in a place outside it:
+// its memory is freed with the arena.
+class Res {
+    n: Int
+}
+
+class Holder {
+    r: Res
+}
+
+fun main() {
+    let h = Holder(r=Res(n=1))
+    arena {
+        let fine = Res(n=2)
+        print(fine.n)
+        h.r = Res(n=3)
+    }
+    print(h.r.n)
+}

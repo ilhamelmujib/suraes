@@ -1,0 +1,7 @@
+// expect: has no static function or variant `default`
+struct P {
+    x: Int
+}
+fun main() {
+    let p = P.default()
+}

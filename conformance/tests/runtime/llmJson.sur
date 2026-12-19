@@ -1,0 +1,355 @@
+// Typed output of std.ai.llm (Phase 6e) on a small model with random weights: whatever
+// the model prefers, each token keeps the text valid JSON for the type, so every value
+// decodes. A random model is a hard case: it wanders into every corner of the grammar.
+// Also `json.schema`, tools made by `@tool`, and a chat that keeps its cache.
+import std.ai.*
+import std.ai.llm.{Llm, Sampler, Chat}
+import std.fs
+import std.json
+
+/// Bytes of a GGUF file, little-endian.
+struct Writer {
+    b: [UInt8] = []
+    keys: Int = 0
+
+    mutating fun num(x: Int, k: Int) {
+        for i in 0..<k {
+            b.append(UInt8((x >> (8 * i)) & 255))
+        }
+    }
+
+    mutating fun string(s: String) {
+        let bs = s.bytes()
+        num(bs.count, 8)
+        for c in bs {
+            b.append(c)
+        }
+    }
+
+    mutating fun text(key: String, s: String) {
+        keys += 1
+        string(key)
+        num(8, 4)
+        string(s)
+    }
+
+    mutating fun u32(key: String, x: Int) {
+        keys += 1
+        string(key)
+        num(4, 4)
+        num(x, 4)
+    }
+
+    mutating fun strings(key: String, xs: [String]) {
+        keys += 1
+        string(key)
+        num(9, 4)
+        num(8, 4)
+        num(xs.count, 8)
+        for s in xs {
+            string(s)
+        }
+    }
+
+    mutating fun ints(key: String, xs: [Int]) {
+        keys += 1
+        string(key)
+        num(9, 4)
+        num(5, 4)
+        num(xs.count, 8)
+        for x in xs {
+            num(x, 4)
+        }
+    }
+}
+
+/// The weights of a model, by GGUF name.
+struct Weights {
+    names: [String] = []
+    tensors: [Float[?]] = []
+    shapes: [[Int]] = []
+
+    mutating fun add(name: String, shape: [Int], scale: Double) {
+        var n = 1
+        for s in shape {
+            n *= s
+        }
+        names.append(name)
+        tensors.append(randn(n) * scale)
+        shapes.append(shape)
+    }
+
+    fun get(name: String) -> Float[?] {
+        for i in 0..<names.count {
+            if names[i] == name {
+                return tensors[i]
+            }
+        }
+        panic("no {name}")
+    }
+}
+
+/// GPT-2's characters for the bytes (printable Latin-1 stands for itself).
+fun byteChars() -> [String] {
+    var out: [String] = []
+    var n = 0
+    for b in 0..<256 {
+        if (b >= 33 && b <= 126) || (b >= 161 && b <= 172) || (b >= 174 && b <= 255) {
+            out.append(Char(b).toString())
+        } else {
+            out.append(Char(256 + n).toString())
+            n += 1
+        }
+    }
+    out
+}
+
+/// The bits of a float32 value (`x` holds one exactly: it comes from a `Float` tensor).
+fun f32Bits(x: Double) -> Int {
+    if x == 0.0 {
+        return 0
+    }
+    var m = if x < 0.0 { 0.0 - x } else { x }
+    var e = 127
+    while m >= 2.0 {
+        m = m / 2.0
+        e += 1
+    }
+    while m < 1.0 {
+        m = m * 2.0
+        e -= 1
+    }
+    let sign = if x < 0.0 { 1 << 31 } else { 0 }
+    sign | (e << 23) | Int((m - 1.0) * 8388608.0)
+}
+
+const D = 16
+const HEADS = 4
+const KV = 2
+const FF = 24
+const LAYERS = 2
+
+fun model(path: String, arch: String) -> Result[Weights, Error] {
+    let tokens = byteChars() + ["he", "ll", "llo", "<|im_start|>", "<|im_end|>", "\":", ", \"", "true", "null", "<tool_call>", "</tool_call>"]
+    let v = tokens.count
+    var types: [Int] = List.filled(v, 1)
+    types[260] = 3
+    types[259] = 3
+    var w = Weights()
+    w.add("token_embd.weight", [v, D], 1.0)
+    for i in 0..<LAYERS {
+        let p = "blk.{i}."
+        w.add(p + "attn_norm.weight", [D], 1.0)
+        w.add(p + "attn_q.weight", [D, D], 0.3)
+        w.add(p + "attn_k.weight", [KV * D / HEADS, D], 0.3)
+        w.add(p + "attn_v.weight", [KV * D / HEADS, D], 0.3)
+        if arch == "qwen2" {
+            w.add(p + "attn_q.bias", [D], 0.3)
+            w.add(p + "attn_k.bias", [KV * D / HEADS], 0.3)
+            w.add(p + "attn_v.bias", [KV * D / HEADS], 0.3)
+        }
+        w.add(p + "attn_output.weight", [D, D], 0.3)
+        w.add(p + "ffn_norm.weight", [D], 1.0)
+        w.add(p + "ffn_gate.weight", [FF, D], 0.3)
+        w.add(p + "ffn_up.weight", [FF, D], 0.3)
+        w.add(p + "ffn_down.weight", [D, FF], 0.3)
+    }
+    w.add("output_norm.weight", [D], 1.0)
+    // qwen2: the output shares the embedding's weight
+    if arch == "llama" {
+        w.add("output.weight", [v, D], 0.3)
+    }
+    var m = Writer()
+    m.text("general.architecture", arch)
+    m.u32("{arch}.block_count", LAYERS)
+    m.u32("{arch}.context_length", 1024)
+    m.u32("{arch}.embedding_length", D)
+    m.u32("{arch}.feed_forward_length", FF)
+    m.u32("{arch}.attention.head_count", HEADS)
+    m.u32("{arch}.attention.head_count_kv", KV)
+    m.text("tokenizer.ggml.model", "gpt2")
+    m.text("tokenizer.ggml.pre", "qwen2")
+    m.strings("tokenizer.ggml.tokens", tokens)
+    m.ints("tokenizer.ggml.token_type", types)
+    m.strings("tokenizer.ggml.merges", ["h e", "l l", "ll o"])
+    m.u32("tokenizer.ggml.eos_token_id", 260)
+    // tensor table (sizes innermost first) and data, aligned to 32 bytes
+    var table = Writer()
+    var data: [UInt8] = []
+    for i in 0..<w.names.count {
+        table.string(w.names[i])
+        let s = w.shapes[i]
+        table.num(s.count, 4)
+        for j in 0..<s.count {
+            table.num(s[s.count - 1 - j], 8)
+        }
+        table.num(0, 4)
+        table.num(data.count, 8)
+        for x in w.tensors[i].toList() {
+            let bits = f32Bits(x)
+            for k in 0..<4 {
+                data.append(UInt8((bits >> (8 * k)) & 255))
+            }
+        }
+        while data.count % 32 != 0 {
+            data.append(0)
+        }
+    }
+    var f = Writer()
+    f.num(0x46554747, 4)
+    f.num(3, 4)
+    f.num(w.names.count, 8)
+    f.num(m.keys, 8)
+    var all = f.b + m.b + table.b
+    while all.count % 32 != 0 {
+        all.append(0)
+    }
+    fs.writeBytes(path, all + data)?
+    ok(w)
+}
+
+@derive(Json)
+enum Kind {
+    small
+    medium
+    large
+}
+
+@derive(Json)
+enum Shape {
+    dot
+    circle(Double)
+    box(w: UInt8, h: UInt8)
+}
+
+@derive(Json)
+struct Item {
+    kind: Kind
+    count: UInt8
+    ok: Bool
+    letter: Kind
+    shape: Shape
+    score: Double?
+    tags: [Kind]
+    pair: (Int8, Bool)
+}
+
+@derive(Json)
+struct Node {
+    mark: Bool
+    kids: [Node]
+}
+
+/// How often a chat asked before a tool call.
+class Asked {
+    n: Int = 0
+}
+
+/// Doubles a number.
+/// @param x the number.
+@tool
+fun double(x: Int) -> Int = x * 2
+
+/// Deletes everything (a tool without arguments: the schema decides its whole call).
+@tool
+fun wipe() -> String = "wiped"
+
+/// Generates `n` values of type `T` for different prompts; counts those that decode and
+/// those that ran out of tokens. Any other error is printed.
+fun many[T: Json](model: Llm, n: Int, sampler: Sampler) -> (Int, Int) {
+    var m = model
+    var good = 0
+    var long = 0
+    for i in 0..<n {
+        var s = sampler
+        if let some(x) = s.seed {
+            s.seed = some(x + i)
+        }
+        when m.generateAs[T]("hello {i}", maxTokens=480, sampler=s) {
+            ok(_) -> {
+                good += 1
+            }
+            err(e) -> {
+                if e.message().contains("did not end within") {
+                    long += 1
+                } else {
+                    print("error:", e.message())
+                }
+            }
+        }
+    }
+    (good, long)
+}
+
+fun main() -> Result[(), Error] {
+    seed(3)
+    let path = "llm-json.gguf"
+    let _ = model(path, "llama")?
+    var m = Llm.load(path, contextLength=512)?
+
+    // 100 prompts, sampled: every value decodes or runs out of tokens
+    let (items, itemsLong) = many[Item](m, 100, Sampler(temperature=1.0, seed=1))
+    print("items", items + itemsLong, items >= 50)
+    let (nodes, nodesLong) = many[Node](m, 30, Sampler(temperature=1.0, seed=7))
+    print("nodes", nodes + nodesLong, nodes >= 10)
+    let (lists, listsLong) = many[[UInt8]](m, 30, Sampler(temperature=0.0))
+    print("lists", lists + listsLong, lists >= 10)
+    let (maps, mapsLong) = many[[Int: Bool]](m, 30, Sampler(temperature=1.0, seed=3))
+    print("maps", maps + mapsLong, maps >= 10)
+
+    // the text of a typed value is compact JSON of its schema
+    let text = m.generateJson("hi", json.schema[Kind](), sampler=Sampler(temperature=0.0)) { _ -> }?
+    print("kind", text == "\"small\"" || text == "\"medium\"" || text == "\"large\"")
+    print("schema", json.schema[(UInt8, Kind?)]())
+
+    // integers held to a range: no digit may start a number that cannot reach it
+    // ("5" for a minimum of 6 left nothing to continue with)
+    for (lo, hi) in [(6, 7), (37, 42), (-15, -11), (100, 120)] {
+        var good = 0
+        for i in 0..<40 {
+            let r = m.generateJson("n {i}", "{{\"type\":\"integer\",\"minimum\":{lo},\"maximum\":{hi}}}", maxTokens=8, sampler=Sampler(temperature=1.0, seed=i + 1)) { _ -> }
+            if let ok(t) = r {
+                if let ok(x) = json.decode[Int](t) {
+                    if x >= lo && x <= hi {
+                        good += 1
+                    }
+                }
+            } else if let err(e) = r {
+                print("range error", lo, hi, e.message())
+            }
+        }
+        print("range", lo, hi, good)
+    }
+
+    // a tool from a function
+    let t = doubleTool()
+    print("tool", t.name, t.description, t.parameters)
+    print("run", t.run("{{\"x\": 21}}")?)
+    print("bad args", t.run("{{}}").isErr())
+
+    // a chat keeps its messages and its cache between turns
+    var chat = Chat(model=m, sampler=Sampler(temperature=0.0))
+    let _ = chat.send("he", maxTokens=5) { _ -> }?
+    let after1 = chat.model.position
+    let _ = chat.send("ll", maxTokens=5) { _ -> }?
+    print("chat", chat.messages.count, chat.model.position > after1)
+
+    // a tool that needs a person's consent: refused, it does not run and the model
+    // reads an error; allowed, it runs (the tools' system message has a byte per token
+    // here: a longer cache)
+    let big = Llm.load(path, contextLength=2048)?
+    for allow in [false, true] {
+        let asked = Asked()
+        var agent = Chat(model=big, tools=[wipeTool()], sampler=Sampler(temperature=0.0), firstCall=true, maxCalls=1,
+            confirmTools=["wipe"], confirm={ name, args ->
+                asked.n += 1
+                print("confirm", name, args)
+                allow
+            })
+        let _ = agent.send("he", maxTokens=60) { _ -> }?
+        let results = agent.messages.filter { it.role == "tool" }.map { it.content }
+        print("policy", allow, asked.n, results)
+    }
+    fs.remove(path)?
+    ok(())
+}

@@ -1,0 +1,89 @@
+@@@ run
+@@@ stdout
+ok   4 tasks sign and verify at once, the first use of the tables among them
+ok   RFC 8032 test 1 (0 bytes): keys, signature, verify
+ok   RFC 8032 test 1 (0 bytes): changed message, signature and key are refused
+ok   RFC 8032 test 2 (1 bytes): keys, signature, verify
+ok   RFC 8032 test 2 (1 bytes): changed message, signature and key are refused
+ok   RFC 8032 test 3 (2 bytes): keys, signature, verify
+ok   RFC 8032 test 3 (2 bytes): changed message, signature and key are refused
+ok   RFC 8032 test 1024 (1023 bytes): keys, signature, verify
+ok   RFC 8032 test 1024 (1023 bytes): changed message, signature and key are refused
+ok   RFC 8032 test SHA(abc) (64 bytes): keys, signature, verify
+ok   RFC 8032 test SHA(abc) (64 bytes): changed message, signature and key are refused
+ok   Go vector 0 (0 bytes): keys, signature, verify
+ok   Go vector 0 (0 bytes): changed message, signature and key are refused
+ok   Go vector 1 (1 bytes): keys, signature, verify
+ok   Go vector 1 (1 bytes): changed message, signature and key are refused
+ok   Go vector 2 (3 bytes): keys, signature, verify
+ok   Go vector 2 (3 bytes): changed message, signature and key are refused
+ok   Go vector 3 (31 bytes): keys, signature, verify
+ok   Go vector 3 (31 bytes): changed message, signature and key are refused
+ok   Go vector 4 (32 bytes): keys, signature, verify
+ok   Go vector 4 (32 bytes): changed message, signature and key are refused
+ok   Go vector 5 (63 bytes): keys, signature, verify
+ok   Go vector 5 (63 bytes): changed message, signature and key are refused
+ok   Go vector 6 (64 bytes): keys, signature, verify
+ok   Go vector 6 (64 bytes): changed message, signature and key are refused
+ok   Go vector 7 (100 bytes): keys, signature, verify
+ok   Go vector 7 (100 bytes): changed message, signature and key are refused
+ok   Go vector 8 (111 bytes): keys, signature, verify
+ok   Go vector 8 (111 bytes): changed message, signature and key are refused
+ok   Go vector 9 (112 bytes): keys, signature, verify
+ok   Go vector 9 (112 bytes): changed message, signature and key are refused
+ok   Go vector 10 (113 bytes): keys, signature, verify
+ok   Go vector 10 (113 bytes): changed message, signature and key are refused
+ok   Go vector 11 (127 bytes): keys, signature, verify
+ok   Go vector 11 (127 bytes): changed message, signature and key are refused
+ok   Go vector 12 (128 bytes): keys, signature, verify
+ok   Go vector 12 (128 bytes): changed message, signature and key are refused
+ok   Go vector 13 (129 bytes): keys, signature, verify
+ok   Go vector 13 (129 bytes): changed message, signature and key are refused
+ok   Go vector 14 (200 bytes): keys, signature, verify
+ok   Go vector 14 (200 bytes): changed message, signature and key are refused
+ok   Go vector 15 (239 bytes): keys, signature, verify
+ok   Go vector 15 (239 bytes): changed message, signature and key are refused
+ok   Go vector 16 (240 bytes): keys, signature, verify
+ok   Go vector 16 (240 bytes): changed message, signature and key are refused
+ok   Go vector 17 (255 bytes): keys, signature, verify
+ok   Go vector 17 (255 bytes): changed message, signature and key are refused
+ok   Go vector 18 (256 bytes): keys, signature, verify
+ok   Go vector 18 (256 bytes): changed message, signature and key are refused
+ok   Go vector 19 (300 bytes): keys, signature, verify
+ok   Go vector 19 (300 bytes): changed message, signature and key are refused
+ok   Go vector 20 (500 bytes): keys, signature, verify
+ok   Go vector 20 (500 bytes): changed message, signature and key are refused
+ok   the valid signature of test 1
+ok   S + L is refused
+ok   S = L is refused
+ok   S with the top bit set is refused
+ok   short key
+ok   long key
+ok   empty key
+ok   short signature
+ok   long signature
+ok   empty signature
+ok   a key where the signature goes
+ok   a verifier: the valid signature
+ok   a verifier: S + L is refused
+ok   a verifier: S = L is refused
+ok   a verifier: wrong lengths are refused
+ok   a verifier of a short key verifies nothing
+ok   y = p (not canonical)
+ok   y = 2^255 - 1 (not canonical)
+ok   x = 0 with the sign bit set
+ok   y = 2 is not on the curve
+ok   a verifier of keys that are not points verifies nothing
+ok   another seed's key does not verify
+ok   another seed signs another signature
+ok   signing is deterministic
+ok   40 keys sign and verify messages of 0 to 39 bytes
+ok   generateKey: 64 bytes, public half is the seed's
+ok   generateKey: two keys differ
+ok   a 100000-byte message
+ok   portable path: keys, signatures, verdicts
+ok   portable path: S + L refused
+ok   portable path: x = 0 with the sign bit refused
+ok   portable path: y = p refused
+ok   portable path: short signature refused
+done

@@ -1,0 +1,30 @@
+@@@ run
+@@@ stdout
+shared true
+in block c
+drop c
+after block
+drop d1
+after overwrite
+x1
+drop x1
+drop x2
+after list clear
+struct copy true
+drop held
+after struct
+1 optional
+drop optional
+drop in map
+after map and option
+closure kept
+drop kept
+after closure
+root
+parent gone
+p2
+parent gone
+p3 Node(name: "k2", kids: [], parent: some(Node(name: "p3", kids: [], parent: nil)))
+end
+drop d2
+drop a

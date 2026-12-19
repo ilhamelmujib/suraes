@@ -1,0 +1,21 @@
+// Double inout access through one class object behind two variables.
+fun swap(inout a: Int, inout b: Int) {
+    let t = a
+    a = b
+    b = t
+}
+
+class Box {
+    v: Int = 0
+}
+
+struct H {
+    b: Box
+}
+
+fun main() {
+    let shared = Box(v=1)
+    var h1 = H(b=shared)
+    var h2 = H(b=shared)
+    swap(&h1.b.v, &h2.b.v)
+}

@@ -1,0 +1,96 @@
+// Freeing owned values (Phase 4.2b): variables that are overwritten or go
+// out of scope, `return` that moves, and `for` that borrows elements or
+// iterates over a copy. The results must be the same as without freeing.
+
+struct Box {
+    name: String
+    items: [[Int]]
+    tags: [String: [String]]
+}
+
+fun make(n: Int) -> Box {
+    var items: [[Int]] = []
+    for i in 0..<n {
+        items.append([i, i * i])
+    }
+    var tags: [String: [String]] = [:]
+    tags["a"] = ["x", "y"]
+    let b = Box(name="b{n}", items=items, tags=tags)
+    // moved, not copied
+    b
+}
+
+fun total(b: Box) -> Int {
+    var s = 0
+    // `b` is borrowed: elements are borrowed directly
+    for it in b.items {
+        s += it[0] + it[1]
+    }
+    s
+}
+
+fun early(n: Int) -> [Int] {
+    let keep = [n, n + 1]
+    for i in 0..<10 {
+        let tmp = [i, i]
+        if i == n {
+            return keep
+        }
+        if tmp[0] > 100 {
+            break
+        }
+    }
+    [0]
+}
+
+fun main() {
+    var cur = make(3)
+    for _ in 0..<5 {
+        // the old value of `cur` is freed after its new value is computed
+        cur = make(cur.items.count + 1)
+    }
+    print("{cur.name} {total(cur)} {cur.tags}")
+
+    // `var xs` is modified inside the loop: iterate over a copy
+    var xs = [[1], [2], [3]]
+    for x in xs {
+        let y = xs.removeLast()
+        xs.append([9])
+        print("{x} {y}")
+    }
+    print(xs)
+
+    // `var` pattern: the element is a copy, the original is unchanged
+    let ys = [[1], [2]]
+    for var z in ys {
+        z.append(0)
+        print(z)
+    }
+    print(ys)
+
+    // temporary collections and maps
+    let m = ["p": [1, 2], "q": [3]]
+    for (k, v) in m {
+        print("{k} {v}")
+    }
+    var acc: [[Int]] = []
+    for i in 0..<4 {
+        var row = [i]
+        row = row + [i * 10]
+        acc.append(row)
+    }
+    print(acc)
+    print(early(3))
+    print(early(50))
+
+    // a block's value is moved out of the block
+    let w = if acc.count > 2 {
+        let inner = [7, 8]
+        inner
+    } else {
+        [0]
+    }
+    print(w)
+    let cs = [c for c in "héj"]
+    print(cs)
+}

@@ -1,0 +1,12 @@
+// expect: reference cycle: `Dept.staff` → `Emp`, `Emp.dept` → `Dept`
+class Dept {
+    staff: [Emp] = []
+}
+
+class Emp {
+    dept: Dept? = nil
+}
+
+fun main() {
+    print(Dept().staff.count)
+}

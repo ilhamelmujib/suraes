@@ -1,0 +1,8 @@
+// `break` inside `par for` is rejected.
+fun main() {
+    par for i in 0..<4 {
+        if i == 2 {
+            break
+        }
+    }
+}

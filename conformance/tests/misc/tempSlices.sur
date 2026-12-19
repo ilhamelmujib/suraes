@@ -1,0 +1,29 @@
+// A slice of a temporary list (`f()[a:b]`) is a new list: the temporary is freed once,
+// by the slice, and the slice is owned by whatever keeps it. It was treated like an
+// element copied out of a temporary (`f()[i]`): the slice was copied and leaked, and
+// the temporary was released a second time.
+fun nums(n: Int) -> [Int] = [i for i in 0..<n]
+
+fun words() -> [String] = ["a", "bb", "ccc", "dddd"]
+
+fun grid() -> [[String]] = [["|"], ["^", "v"]]
+
+fun main() {
+    let a = nums(10)[2:5]
+    print(a)
+    let b = words()[1:3]
+    print(b)
+    print(nums(6)[1:4].count)
+    for x in words()[0:2] {
+        print(x)
+    }
+    let kept = [nums(9)[:4], nums(3)[1:]]
+    print(kept)
+    var last = words()[2:]
+    last.append("e")
+    print(last)
+    // an element copied out of a temporary still works
+    let row = grid()[1]
+    print(row, grid()[0][0])
+    print("hello".chars()[0:3].count)
+}

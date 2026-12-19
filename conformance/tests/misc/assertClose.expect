@@ -1,0 +1,9 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+ok
+@@@ stderr
+panic: assertClose failed: the difference 0.5 is more than 1e-5
+    left : [1, 2]
+    right: [1, 2.5]
+ --> tests/misc/assertClose.sur:10:16

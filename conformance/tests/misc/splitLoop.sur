@@ -1,0 +1,99 @@
+// `for w in s.split(c)` with a one-byte separator makes the parts one at a time
+// (no list), and `m[w] = f(m.get(w) ?? d)` in such a loop searches the map with
+// the bytes of the part. `s += t` on a growing string copies short `t` in place.
+// The results must be those of the list `split` returns.
+
+fun parts(s: String) -> [String] {
+    var out: [String] = []
+    for w in s.split(",") {
+        out.append(w)
+    }
+    out
+}
+
+fun firstLong(s: String) -> String {
+    for w in s.split(" ") {
+        if w.count > 3 {
+            return w
+        }
+    }
+    "-"
+}
+
+fun main() {
+    // edge cases against the list `split`
+    for s in ["", ",", "a", "a,", ",a", "a,,b", "ab,cd,ef", ",,,", "é,ü,ñ"] {
+        let a = parts(s)
+        let b = s.split(",")
+        if a != b {
+            print("different: {s} {a} {b}")
+        }
+        print(a.count, a)
+    }
+
+    // break, continue, return, var patterns, the source changed in the loop
+    var seen: [String] = []
+    var text = "one two three four five"
+    for w in text.split(" ") {
+        if w == "two" {
+            continue
+        }
+        if w == "four" {
+            break
+        }
+        text += " more"
+        seen.append(w)
+    }
+    print(seen, text)
+    print(firstLong("a bb ccc dddd eeeee"), firstLong("a b"))
+    for var w in "x y".split(" ") {
+        w += "!"
+        print(w)
+    }
+
+    // counting: new keys made only when new, long keys (more than 7 bytes)
+    var counts: [String: Int] = [:]
+    let words = "apple pie apple a pie apple strawberry strawberry é"
+    for w in words.split(" ") {
+        counts[w] = (counts.get(w) ?? 0) + 1
+    }
+    print(counts)
+    var lens: [String: Int] = ["": 5]
+    for w in "a,,b,".split(",") {
+        lens[w] = (lens.get(w) ?? 0) * 2 + 1
+    }
+    print(lens)
+
+    // the same with keys that end at a page boundary somewhere: many offsets
+    var big = ""
+    for i in 0..<5000 {
+        big += "w{i % 37}"
+        big += " "
+    }
+    big += "end"
+    var bc: [String: Int] = [:]
+    for w in big.split(" ") {
+        bc[w] = (bc.get(w) ?? 0) + 1
+    }
+    var total = 0
+    for (_, c) in bc {
+        total += c
+    }
+    print(bc.count, total, bc.get("w0") ?? 0, bc.get("end") ?? 0)
+
+    // appends: 1 to 17 bytes, to itself, from literals and parts
+    var s = ""
+    for i in 0..<40 {
+        s += "abcdefghijklmnopq"[0:i % 18]
+        s += "|"
+    }
+    print(s.count, s[0:40])
+    var t = "xy"
+    for _ in 0..<5 {
+        t += t
+    }
+    print(t.count, t[0:6])
+    let keep = s
+    s += "tail"
+    print(keep.count, s.count)
+}

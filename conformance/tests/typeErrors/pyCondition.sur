@@ -1,0 +1,7 @@
+// expect: convert the Python object explicitly: `.to[Bool]()?`
+import py "json"
+fun main() {
+    if json.loads("true") {
+        print("ya")
+    }
+}

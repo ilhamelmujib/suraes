@@ -1,0 +1,10 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: parameter `f` is only borrowed: it may be called or passed on as an argument, but not stored or returned
+  --> tests/typeck/owns.sur:27:39
+   |
+27 | fun keep(f: () -> Int) -> () -> Int = f
+   |                                       ^
+   = if this function needs to store `f`, declare `take f: …` (spec 04 §4.5)
+   = 18 more type errors; fix this one first

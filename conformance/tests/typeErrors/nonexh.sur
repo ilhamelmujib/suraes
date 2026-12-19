@@ -1,0 +1,11 @@
+// expect: non-exhaustive `when`: pattern `.triangle(_, _, _)` is not covered
+enum Shape {
+    circle(r: Double)
+    rect(w: Double, h: Double)
+    triangle(a: Double, b: Double, c: Double)
+}
+fun describe(s: Shape) -> String = when s {
+    .circle(_) -> "circle"
+    .rect(..) -> "rectangle"
+}
+fun main() { print(describe(.circle(1.0))) }

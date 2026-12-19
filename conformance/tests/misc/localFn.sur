@@ -1,0 +1,32 @@
+// Functions declared inside a block (spec 02 §2.5): closures bound to a name that may
+// capture variables and call themselves.
+fun main() {
+    fun sq(x: Int) -> Int { return x * x }
+    print(sq(4))
+    let base = 10
+    fun addBase(x: Int) -> Int = x + base
+    print(addBase(5))
+    fun fact(n: Int) -> Int = if n <= 1 { 1 } else { n * fact(n - 1) }
+    print(fact(10))
+    let names = ["a", "b"]
+    fun show(i: Int) -> String = names[i].uppercased()
+    print(show(1))
+    let fs = [sq, addBase]
+    print(fs.map { it(3) })
+    do {
+        fun inner() -> String = "inner"
+        print(inner())
+    }
+    main2()
+}
+
+fun counterFrom(start: Int) -> (Int) -> Int {
+    var xs = [start]
+    fun next(step: Int) -> Int = xs[0] + step
+    xs.append(99)
+    return next
+}
+fun main2() {
+    let f = counterFrom(5)
+    print(f(1), f(2))
+}

@@ -1,0 +1,15 @@
+// `a.is_same(b)`: whether two class values are the same object.
+
+class Node {
+    v: Int
+}
+
+fun main() {
+    let a = Node(v = 1)
+    let b = a
+    let c = Node(v = 1)
+    print(a.is_same(b), a.is_same(c))
+    let xs = [Node(v = 1), Node(v = 2)]
+    let first = xs[0]
+    print(xs[0].is_same(first), xs[1].is_same(first))
+}

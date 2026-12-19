@@ -1,0 +1,9 @@
+import shapes.{Sq, make}
+import shapes
+fun f(k: Kind) {}
+fun g(h: Hidden) {}
+fun main() {
+    let a: Sq = make()
+    let b: shapes.Sq = make()
+    let c: Sq = 5
+}

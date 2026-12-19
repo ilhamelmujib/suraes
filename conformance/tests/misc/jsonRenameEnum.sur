@@ -1,0 +1,30 @@
+// `@json("key")` on the fields of an enum variant: encoding, decoding, the error of a
+// missing field, and the schema all use the key.
+import std.json
+
+@derive(Json)
+enum Payment {
+    pending
+    paid(@json("paid_at") paidAt: Int, @json("tx-id") txId: String)
+    refunded(amount: Int, @json("refunded_at")
+        refundedAt: Int?)
+}
+
+fun main() -> Result[(), Error] {
+    print(json.encode(Payment.paid(paidAt=1700000000, txId="tx_1")))
+    print(json.encode(Payment.refunded(amount=5, refundedAt=nil)))
+    let p = json.decode[Payment]("{{\"paid\": {{\"paid_at\": 7, \"tx-id\": \"tx_2\"}}}}")?
+    if let .paid(at, id) = p {
+        print("{at} {id}")
+    }
+    let r = json.decode[Payment]("{{\"refunded\": {{\"amount\": 3}}}}")?
+    if let .refunded(amount, at) = r {
+        print("{amount} {at ?? 0}")
+    }
+    // the name of the field is not its key
+    if let err(x) = json.decode[Payment]("{{\"paid\": {{\"paidAt\": 1, \"txId\": \"t\"}}}}") {
+        print(x.message())
+    }
+    print(json.schema[Payment]())
+    ok(())
+}

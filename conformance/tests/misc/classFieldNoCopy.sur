@@ -1,0 +1,36 @@
+// A mutating method called on a struct field of an object, with a lambda that captures
+// an object of another class, changes the field in place: no copy of what it holds.
+// A lambda that captures the owner itself still gets a safe copy (classFieldAlias).
+import std.testing
+
+struct Buf {
+    items: [Int]
+
+    mutating fun bump(f: () -> ()) {
+        items[0] += 1
+        f()
+    }
+}
+
+class Owner {
+    buf: Buf
+}
+
+class Other {
+    n: Int = 0
+}
+
+fun main() {
+    var xs: [Int] = []
+    for i in 0..<1000 {
+        xs.append(i)
+    }
+    let o = Owner(buf=Buf(items=xs))
+    let other = Other()
+    let allocs = testing.allocsPerRun {
+        o.buf.bump { other.n += 1 }
+    }
+    print(allocs, o.buf.items[0], other.n)
+    o.buf.bump { o.buf = Buf(items=[7]) }
+    print(o.buf.items.count)
+}

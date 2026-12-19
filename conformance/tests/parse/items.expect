@@ -1,0 +1,8 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `Stack` is not a type that can be extended
+ --> tests/parse/items.sur:5:1
+  |
+5 | extension Stack[T]: Show where T: Comparable { public fun s() {} }
+  | ^

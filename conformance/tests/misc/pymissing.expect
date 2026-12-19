@@ -1,0 +1,6 @@
+@@@ needs python3
+@@@ run
+@@@ code 1
+@@@ stderr
+error: Python module `nonexistent_module` cannot be imported: ModuleNotFoundError: No module named 'nonexistent_module'
+  note: install it with `python3 -m pip install nonexistent_module`, or choose another Python via SURAES_PYTHON / suraes.toml [python] venv

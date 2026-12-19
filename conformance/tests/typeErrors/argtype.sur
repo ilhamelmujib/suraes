@@ -1,0 +1,3 @@
+// expect: mismatched types in argument `x`: expected `Double`, found `String`
+fun square(x: Double) -> Double = x * x
+fun main() { print(square("a")) }

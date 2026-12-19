@@ -1,0 +1,32 @@
+// Atomic[int], Atomic[bool], and RwLock shared by tasks.
+fun main() {
+    let hits = Atomic(0)
+    let flag = Atomic[Bool](false)
+    scope {
+        for _ in 0..<8 {
+            spawn {
+                for _ in 0..<1000 {
+                    let _ = hits.add(1)
+                }
+                flag.store(true)
+            }
+        }
+    }
+    print(hits.load(), flag.load(), hits)
+    print(hits.compareSwap(8000, 1), hits.load(), hits.compareSwap(5, 2), hits.load())
+    print(hits.add(10), hits.load())
+
+    let config = RwLock(["mode": "fast"])
+    let total = RwLock(0)
+    scope {
+        for i in 0..<4 {
+            spawn {
+                let m = config.read { c -> c["mode"] }
+                total.write { inout t -> t += i }
+                print(m.count)
+            }
+        }
+        spawn config.write { inout c -> c["mode"] = "fast" }
+    }
+    print(total.get(), config.get(), config)
+}

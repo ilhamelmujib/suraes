@@ -1,0 +1,9 @@
+// expect: `count` is changed by a closure, so tasks inside `spawn` could see it change at the same time (data race)
+fun main() {
+    var count = 0
+    let inc = { count += 1 }
+    inc()
+    scope {
+        spawn { print(count) }
+    }
+}

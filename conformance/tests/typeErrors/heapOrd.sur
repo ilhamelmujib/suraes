@@ -1,0 +1,11 @@
+// expect: type `P` does not implement protocol `Comparable`, required by `Heap`
+import std.collections.{Heap}
+
+struct P {
+    a: Int
+}
+
+fun main() {
+    var h = Heap[P]()
+    h.push(P(a=1))
+}

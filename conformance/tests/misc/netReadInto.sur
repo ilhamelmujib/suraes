@@ -1,0 +1,44 @@
+// std.net: Conn.readInto adds the bytes that arrive to the end of a buffer, in place,
+// and leaves a copy of the buffer that someone else holds alone (copy-on-write).
+import std.net
+
+fun main() -> Result[(), Error] {
+    let server = net.listen("127.0.0.1:0")?
+    scope {
+        spawn {
+            let c = net.connect(server.address).unwrap()
+            var big: [UInt8] = []
+            for i in 0..<300000 {
+                big.append(UInt8(i % 251))
+            }
+            c.write("head:".bytes()).unwrap()
+            c.write(big).unwrap()
+            c.close()
+        }
+        let conn = server.accept()?
+        var buf: [UInt8] = []
+        let before = buf
+        var reads = 0
+        while true {
+            let n = conn.readInto(&buf, max=4096)?
+            if n == 0 {
+                break
+            }
+            reads += 1
+        }
+        print("got", buf.count, "in more than one read", reads > 1)
+        print("starts", net.text(buf, from=0, to=5) ?? "?", "then", buf[5], buf[6], buf[255 + 5])
+        var ok = true
+        for i in 0..<300000 {
+            if buf[5 + i] != UInt8(i % 251) {
+                ok = false
+            }
+        }
+        print("every byte right", ok, "the copy taken before is still empty", before.count)
+        var shared: [UInt8] = [1, 2]
+        let other = shared
+        let _ = conn.readInto(&shared)?
+        print("closed: nothing added", shared, other)
+    }
+    ok(())
+}

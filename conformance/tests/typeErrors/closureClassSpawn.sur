@@ -1,0 +1,14 @@
+// expect: `add` is a closure that reaches an object of class `Bag`, which is not `Sync`
+class Bag {
+    items: [String] = []
+}
+
+fun main() {
+    let b = Bag()
+    let add = { s: String -> b.items.append(s) }
+    scope {
+        spawn { add("a") }
+        spawn { add("b") }
+    }
+    print(b.items.count)
+}

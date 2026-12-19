@@ -1,0 +1,125 @@
+// The optimizer's facts from branches (`prove`), loop rotation, and small results
+// in registers: each case must give what the unoptimized program gives.
+
+struct Pair {
+    a: Int
+    b: Int
+}
+
+struct Three {
+    x: Int
+    y: Bool
+    z: String
+}
+
+struct Mixed {
+    n: Int
+    d: Double
+}
+
+// a loop whose head sets its counter to a constant (a rotated loop must keep it)
+fun fnv(b: [Int], reps: Int) -> Int {
+    var h = -3750763034362895579
+    for _ in 0..<reps {
+        for c in b {
+            h = (h ^ c).wrappingMul(1099511628211)
+        }
+    }
+    h
+}
+
+// `j >= 0` makes `xs[j]` and `xs[j + 1]` skip the way for negative indexes
+fun isort(xs0: [Int]) -> [Int] {
+    var xs = xs0
+    var i = 1
+    while i < xs.count {
+        let v = xs[i]
+        var j = i - 1
+        while j >= 0 && xs[j] > v {
+            xs[j + 1] = xs[j]
+            j -= 1
+        }
+        xs[j + 1] = v
+        i += 1
+    }
+    xs
+}
+
+// negative indexes still count from the end, also after a `j >= 0` elsewhere
+fun ends(xs: [Int], k: Int) -> Int {
+    var s = 0
+    var j = k
+    if j >= 0 {
+        s += xs[j]
+    }
+    j = 0 - k - 1
+    s += xs[j]
+    s
+}
+
+// an index past the end still fails after a passed check on another index
+fun past(xs: [Int]) -> Int {
+    var j = 0
+    while j >= 0 && j < xs.count {
+        j += 1
+    }
+    xs[j]
+}
+
+fun find(xs: [Int], v: Int) -> Int? {
+    for i in 0..<xs.count {
+        if xs[i] == v {
+            return some(i)
+        }
+    }
+    nil
+}
+
+fun swap(p: Pair) -> Pair = Pair(a=p.b, b=p.a)
+
+fun three(k: Int) -> Three = Three(x=k * 2, y=k % 2 == 0, z="n{k}")
+
+fun mixed(k: Int) -> Mixed = Mixed(n=k, d=Double(k) / 4.0)
+
+fun quad(k: Int) -> (Int, Int, Int, Int) = (k, k + 1, k + 2, k + 3)
+
+fun five(k: Int) -> (Int, Int, Int, Int, Int) = (k, k * 2, k * 3, k * 4, k * 5)
+
+// results that cross: the callee's first result is the caller's second
+fun crossed(a: Int, b: Int) -> (Int, Int) = (b, a)
+
+fun main() {
+    print(fnv([1, 2, 3, 250], 3))
+    print(fnv([], 2))
+    print(isort([5, 3, 9, 1, 1, 8, 0, -4, 7]))
+    print(isort([]))
+    print(isort([2]))
+    print(ends([10, 20, 30, 40], 1), ends([10, 20, 30, 40], -2))
+    print(find([4, 5, 6], 6), find([4, 5, 6], 7))
+    var s = 0
+    for i in 0..<1000 {
+        if let k = find([3, 1, 4, 1, 5], i % 7) {
+            s += k
+        }
+    }
+    print(s)
+    var p = Pair(a=1, b=2)
+    for _ in 0..<5 {
+        p = swap(p)
+    }
+    print(p.a, p.b)
+    let t = three(7)
+    print(t.x, t.y, t.z)
+    let m = mixed(9)
+    print(m.n, m.d)
+    print(quad(10), five(2))
+    var x = 1
+    var y = 2
+    for _ in 0..<3 {
+        let (a, b) = crossed(x, y)
+        x = a
+        y = b
+    }
+    print(x, y)
+    print(past([1, 2, 3]))
+}

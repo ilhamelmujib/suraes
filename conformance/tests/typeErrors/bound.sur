@@ -1,0 +1,4 @@
+// expect: type `Box` does not implement protocol `Comparable`, required by `largest`
+struct Box { v: Int }
+fun largest[T: Comparable](items: [T]) -> T? = items.first()
+fun main() { print(largest([Box(1)])) }

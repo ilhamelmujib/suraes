@@ -1,0 +1,73 @@
+// std.crypto.bn (Montgomery arithmetic) and std.crypto.ec (P-256, P-384: keys, ECDH,
+// ECDSA), against values computed with Python.
+import std.crypto
+import std.crypto.bn.*
+import std.crypto.ec.*
+
+fun h(s: String) -> [UInt8] = crypto.fromHex(s) ?? []
+
+fun check(name: String, got: [UInt8], want: String) {
+    print("{if crypto.hex(got) == want { "ok  " } else { "FAIL" }} {name}")
+    if crypto.hex(got) != want {
+        print("  got  {crypto.hex(got)}\n  want {want}")
+    }
+}
+
+fun yes(name: String, cond: Bool) {
+    print("{if cond { "ok  " } else { "FAIL" }} {name}")
+}
+
+fun hx(a: [Int], n: Int) -> [UInt8] = toBytes(a, 8 * n)
+
+fun run(name: String, mh: String, ah: String, bh: String, n: Int, prod: String, sum: String, diff: String, pw: String) {
+    let c = mont(fromBytes(h(mh), n))
+    let a = fromBytes(h(ah), n)
+    let b = fromBytes(h(bh), n)
+    let am = toMont(c, a)
+    let bm = toMont(c, b)
+    check("{name} mul", hx(fromMont(c, mul(c, am, bm)), n), prod)
+    check("{name} add", hx(addMod(c, a, b), n), sum)
+    check("{name} sub", hx(subMod(c, a, b), n), diff)
+    var e = List.filled(n, 0)
+    e[0] = 65537
+    check("{name} pow", hx(fromMont(c, powMont(c, am, e)), n), pw)
+}
+
+fun main0() {
+    run("p256", "ffffffff00000001000000000000000000000000ffffffffffffffffffffffff", "7f15052434b9b5df9e7769b10f4205b4907a70c31012f037b64ce4228c38fb29", "ec66a78795e761d17731af10506bf2efc6f877186d76b07e881ed162ae2eb154", 4, "f0584be2a02d36a9eb8c8efdd78c295f6a15769bc0d827d1933282ec7cc441f3", "6b7bacaccaa117b015a918c15fadf8a45772e7da7d89a0b63e6bb5853a67ac7e", "92ae5d9b9ed2540f2745baa0bed612c4c981f9aba29c3fb92e2e12bfde0a49d4", "cef795ab30ab3d97844eceb06c942bf36f542457ce15b244b1b2383bd57e0992")
+    run("rsa", "98f135d25f557203301850c5a38fd547923a736994e3bf911a61dbe22e44158bae97ba94d0eda82f8f6d05584ef8aa38922766581e27a1c08a6a63ec24ede6a46b4cb2424a23d5962217beaddbc496cb8e81973e0becd7b03898d190f9ebdacc0cb1e29c658cda1495e60af593bd04cf0fd630f1f29d0da9953f48f1a09f76b5a170b33839263059f28c105d1fb17c2390c192cfd3ac94af0f21ddb66cad4a268d116ece1738f7d93d9c172411e20b8f6b0d549b6f03675a1600a35a099950d836f675cc81e74ef5e8e25d940ed904759531985d5d9dc9f81818e811892f902bd23f0824128b2f330c5c7fd0a6a3a4506513270e269e0d37f2a74de452e6b439", "4f426dcbb394fb36bb2d420f0f88080b10a3d6b2aa05e11ab2715945795e8229451abd81f1d69ed617f5e837d70820fe119a72d174c9df6acc011cdd9474031b7f26144b98289fcd59a54a7bb1fee08f571242425051c1ccd17f9acae01f5057ca02135e92b1d3f28ede0d7ac3baea9e13deef86ab1031d0f646e1f40a097c976bf46c697d2caf82eeeacbe226e875555790f82ec1d3fcff2a3af4d46b0a18e8830e07bc1e398f1012bd4acefaecbd389be4bcfc49b64a0872e6cc3ababced2057ee05cde00902c77ebff206867347214cdd2055930d6eaf14f4733f3e7d1bfbc7a2ea20b2f14c942e05319acb5c74273f98e2774cbd87ad5c90a9587403e430", "353c631cdfd43f371200339d068739fa9d1de2a05d158a2ff2ee4e4519f9919c895fd7b326b94c7f9118bb16000f49c81a358ca00d75985d99c94309570dc1951c2442f9298cb3a570ccec313571810afc132d0d113db17d30cbc97d0fef792866836886a260cd0b7b45145c1a81682c64e50cad66237a0465e7e4236472f1a38f2c6ec8cc4169a3ae3a2b7fdfe01893f3aed0b6c7ac1491def88334e647cb8f74e69a5d0dd27a65bd628881ad1b72dba7abe1c29e1a8ef4f341e07a83f73f16dbf4a8b2b0c4312d20203626f3fe39c0519088f590fbbd119c1caaf75e8766ed88daf4016b4013ef254b0c4e010c4759482c9cbc43435cc52eae05cf96d0cc5f", 32, "8d78a9785a638bd096d741d248dafd3a1a60b7c031558dc7f32759b8d59d100f8d73033108af389f38ccb65f4fd344146bcd32ee14a504b71489d3119f5aedbcde991b98ec58863f940ba235cee47c67b5a5c89735fad197ab819a0bc4af76bd10a1809c0944d3e89c0939cc0f5976a3c36296d701f385c913a162ad7485f685f18e300e08f3e4f27a7b56b644891b3242cf7da87e8b548086df34d89d78f3e36c80c51a4f279323fcffc288bfae8776297c2ec7e83170c5b191b6fc56f023b0ae47424ce9d7d3079008441726cf8448920728032e3457458a244b192b8842e89719de5e0b9ab6e4a4708a746e4aa547e474a36fde70755b257459ec1b4c09f4", "847ed0e893693a6dcd2d75ac160f4205adc1b953071b6b4aa55fa78a935813c5ce7a9535188feb55a90ea34dd7176ac62bcfff71823f77c865ca5fe6eb81c4b09b4a5744c1b55372ca7236ace770619a53256f4f618f734a024b6447f00ec98030857be53512a0fe0a2321d6de3c52ca78c3fc341133abd55c2ec6176e7c6e3afb20db32496e19269d24f76206c88de94b3fc8e589801191093378095151e477f7f4a2192c0c0975d01fd350a808301443909ebee7d0d8fd6628acb53eb42c3733e2ae8090cd33f49ee0282d7a7180e19e6da94b24092bc0b1111e369d0482e9507dde221e31608353503de8cc68bb8087c57f339000e4728b3eaf280ad4b08f", "1a060aaed3c0bbffa92d0e720900ce107385f4124cf056eabf830b005f64f08cbbbae5cecb1d525686dd2d21d6f8d735f764e6316754470d3237d9d43d6641866301d1526e9bec27e8d85e4a7c8d5f845aff15353f14104fa0b3d14dd02fd72f637eaad7f05106e71398f91ea9398271aef9e2d944ecb7cc905efdd0a5968af3dcc7fda0b0eb45df40b0a06247085cc163e22777fa27e86d4b42719f84c24d590e276d5f106714aa555ac24d4dd14a5cf438db39ab9bbb137fa4ebc036c5ae097bf95d1b2f44d19a5e9fbbdf92750d60fb4c97600211b19d78d7c847dff5b50e3ec7f61f47b138a508ba254cca502ccdf76c45bb097a2ae82de2a388dd3317d1", "3f5637d67ac0482713b7e407ebd056d6ceffa03bfea1bf0ffafc47b99d59ae6c55d9481a4ded06dfc3e6ab989eaa218ad9549d0c0057e95ac0f34bda5fe488619a9bc59aad2be326111c260549da69ce8da5b1d77da82c50fab8e928fabc660002e73612527afaa9fab5768334c687ae54ca1bb9995a3b88583c1b697fc7926317d619767ff68b3458a2dff7b9dd14b4516cb77185f115c2fc361e6f27b82d1b81132ee6e5e4784a6c34648cd24a73b7e42f64f82d1c4d9c9763d085ce98ec6ca05552b797a9f94c067710c1950f65698725301e874c44f3a1fcbfc2c817c77c828da28349112764185a4b59e0dabfb2a8fc7077a59ccea271be5773963d86b0")
+    let c = mont(fromBytes(h("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff"), 4))
+    var x = List.filled(4, 0)
+    x[0] = -6101065172474983726
+    check("p256 inverse", toBytes(fromMont(c, invMont(c, toMont(c, x))), 32), "1c29fe83af49c9c2bcdf986a49232e6a135cad7dc5b98cb6a9683cc7c4191cb8")
+    let big = fromBytes(h("80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003039"), 8)
+    check("reduce", toBytes(reduce(c, big), 32), "80000001ffffffff7fffffffffffffff7ffffffe7fffffff800000000000303a")
+}
+
+fun runCurve(c: Curve, name: String, da: String, pa: String, db: String, pb: String, shared: String, e: String, r: String, s: String) {
+    check("{name} public a", publicKey(c, h(da)), pa)
+    check("{name} public b", publicKey(c, h(db)), pb)
+    check("{name} ecdh", ecdh(c, h(da), h(pb)) ?? [], shared)
+    check("{name} ecdh other side", ecdh(c, h(db), h(pa)) ?? [], shared)
+    yes("{name} ecdsa verifies", verify(c, h(pa), h(e), h(r), h(s)))
+    yes("{name} ecdsa wrong key", !verify(c, h(pb), h(e), h(r), h(s)))
+    var bad = h(e)
+    bad[0] = bad[0] ^ 1
+    yes("{name} ecdsa wrong hash", !verify(c, h(pa), bad, h(r), h(s)))
+    var off = h(pb)
+    off[off.count - 1] = off[off.count - 1] ^ 1
+    yes("{name} rejects a point off the curve", ecdh(c, h(da), off) == nil)
+    let k = newPrivate(c)
+    let k2 = newPrivate(c)
+    yes("{name} random keys agree", crypto.hex(ecdh(c, k, publicKey(c, k2)) ?? []) == crypto.hex(ecdh(c, k2, publicKey(c, k)) ?? [1]))
+}
+
+fun main1() {
+    runCurve(p256(), "p256", "73ab48767734d7c1c7fde805ec99108ddb5b5fab8f4d3e27dda1494c73cf256e", "04c688edd55bc87c3434993031cafe1046172eb501a7eebd60e66a6f31ddf14b6aea857163040eb260dff5a73e041010c16089b2bd4354b7827587268bdb5d5e19", "79cb9e86830c71c2cdcc69292f45e678309d6b79965eda32dae445508201e2be", "0461a3fb03b5d645cf2294481c41f334a670f1cf3815052e02c6ee5cf803692eeb83fbb33ed758279460080e7ee37581644d0b6c4f5702311548520194d42f8c39", "f654e17e714cf17fddc2ee260b1088d93d54c4599d2ac464c168397d3699dac7", "8e01eb37d11d31d8565881a56dd278fd89143246b27c840376681a56bf6a8b3a", "c9ac0a07ac58f14093154ad072c0c2aa7a29f0d760041f2925a10c38c345fb7d", "5431bb3d1639f3fde0fb6d9df1edc8d58546f00bb53792ea7c25dc3ee0a16756")
+    runCurve(p384(), "p384", "73f778aaf6fa5db8656abd72fb710734986e86cb0ab8ab67a26b7f62b1852f27e3eff9c0cf44dd3f89e7d15f17362f26", "04373155826a4efb5e2364c565171cc7400d2199ba6781940719c1ca4eddd28ec4db53a213a5862d1193edb32dae20b92500511ab55bc7b8688ad08797bbdcde6e4a370737dd430896189f0985f45ad6d39767468319f6df0bc785bfed6012497c", "09208a650f3ebdd3102b938b8743feb6d4ea65d003d716849f8558a628518867a66b0d389d95847ebd299753a7677797", "04574f9ec3079847a5b50cbc54285d1519784f16b680c7ff76e3fb98f4eadfee72821b3597a67fdf291b5f5330d1a9ea76aaec399434ac9832629e991973d3b71364bf16c7600e46eeb30b5dd135a0e7996fa413b8c8b01104ef395eb16a3f15d9", "1217034e6ac9e39ad8110408d48655910a5f66a542390776bea14e0da25492f684bdaac239fdf2352c2b2e52bc3b7100", "7fe950a04cdddd47526eddb42c7255e9e1d0c4e2d65e765b436fd7d437963aadb71311456056c9e82dc58031b067cacf", "12a1bf7c3fa74e675b7339c74ef0838b4f4b393bd39d6c3ffd6a35dee7ea41bbf1b26009e34a8698737930e594c91c3b", "d44172128d1fa934c7d322d51fda75bab7dde341b2c089643d90a359f0dea6e1bfb9a9a6b55d73d9cf9dd72355d58d5f")
+}
+
+fun main() {
+    main0()
+    main1()
+}

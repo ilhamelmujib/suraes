@@ -1,0 +1,45 @@
+// Calling values of structs and classes with a `call` method (`layer(x)`), and a
+// trailing lambda that goes to the last parameter when the parameters before it have
+// default values, as in Kotlin.
+struct Scale {
+    by: Int
+
+    fun call(x: Int) -> Int = x * by
+}
+
+class Counter {
+    n: Int = 0
+
+    fun call(step: Int = 1) -> Int {
+        n += step
+        n
+    }
+}
+
+fun repeatText(text: String, times: Int = 2, sep: String = " ", each: (String) -> String) -> String {
+    var parts: [String] = []
+    for i in 0..<times {
+        parts.append(each("{text}{i}"))
+    }
+    parts.join(sep)
+}
+
+struct Shouter {
+    prefix: String
+
+    fun shout(text: String, times: Int = 1, each: (String) -> String) -> String = repeatText(prefix + text, times=times) { s -> each(s) }
+}
+
+fun main() {
+    let double = Scale(by=2)
+    print(double(21), [1, 2, 3].map { double(it) })
+    let c = Counter()
+    print(c(), c(5), c.n)
+    // the lambda goes to `each`; `times` and `sep` keep their defaults
+    print(repeatText("a") { it.uppercased() })
+    print(repeatText("b", 3) { s -> "<{s}>" })
+    print(repeatText("c", times=1, sep="-") { it })
+    // a lambda inside the parentheses still goes by position
+    print(repeatText("d", 2, ",", { it + "!" }))
+    print(Shouter(prefix="hey ").shout("you") { it.uppercased() })
+}

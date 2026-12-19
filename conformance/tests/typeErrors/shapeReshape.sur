@@ -1,0 +1,5 @@
+// expect: reshape: `Float[2, 3]` (6 elements) cannot become [4, 2] (8 elements)
+import std.ai.*
+fun main() {
+    let r = zeros(2, 3).reshape(4, 2)
+}

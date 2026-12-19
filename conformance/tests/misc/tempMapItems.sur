@@ -1,0 +1,5 @@
+// `items()` of a map made for the call: the map is freed afterwards.
+fun main() {
+    let m = ["k": [1]]
+    print(m.items(), ["a": "b"].items(), ["x": [2]].items())
+}

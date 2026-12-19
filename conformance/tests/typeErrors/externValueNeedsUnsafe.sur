@@ -1,0 +1,8 @@
+// expect: `cAbs` (an `@extern` or `@kernel` function) as a value
+@extern("labs")
+unsafe fun cAbs(x: Int) -> Int
+
+fun main() {
+    let f = cAbs
+    print(unsafe { f(-3) })
+}

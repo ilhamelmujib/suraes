@@ -1,0 +1,7 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+(5, 2)
+@@@ stderr
+panic: matmul expected [N, K] @ [K, M], but found Float[5, 4] @ Float[3, 2] (K: 4 ≠ 3)
+ --> tests/misc/dynshape.sur:4:45

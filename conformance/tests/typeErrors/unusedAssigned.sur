@@ -1,0 +1,5 @@
+// expect: `seen` is declared but never used
+fun main() {
+    var seen = 0
+    seen += 1
+}

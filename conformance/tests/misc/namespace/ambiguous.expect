@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `LIMIT` exists in modules `geo` and `shape`, which are all imported with `*`
+ --> tests/misc/namespace/ambiguous.sur:5:11
+  |
+5 |     print(LIMIT)
+  |           ^
+  = import one of them explicitly: `import m.{LIMIT}`, or write `m.LIMIT`

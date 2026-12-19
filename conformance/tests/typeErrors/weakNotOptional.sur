@@ -1,0 +1,7 @@
+// expect: field `parent` is `weak`, so its type must be an optional class (`weak T?`)
+class Node {
+    parent: weak Node
+}
+
+fun main() {
+}

@@ -1,0 +1,10 @@
+// expect: `names.indexOf(…)` searches the whole list, and `names` grows inside a loop
+fun main() {
+    var names: [String] = []
+    var total = 0
+    for w in ["a", "b", "a"] {
+        names.append(w)
+        total += names.indexOf(w) ?? 0
+    }
+    print(total)
+}

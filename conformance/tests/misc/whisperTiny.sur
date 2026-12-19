@@ -1,0 +1,170 @@
+// std.ai.whisper on a tiny model with made-up weights, written by the test in the
+// format of whisper.cpp: the GGUF copy, loading from it, and the decoding loop.
+import std.ai.*
+import std.ai.audio.{Audio, melFilters}
+import std.ai.whisper.{Whisper, LANGUAGES}
+import std.env
+import std.fs
+import std.math
+
+/// The bits of `x` as a float32 (normal numbers; smaller ones become zero).
+fun f32Bits(x: Double) -> Int {
+    if x == 0.0 {
+        return 0
+    }
+    let sign = if x < 0.0 { 1 << 31 } else { 0 }
+    var v = x.abs()
+    var e = 0
+    while v >= 2.0 {
+        v /= 2.0
+        e += 1
+    }
+    while v < 1.0 {
+        v *= 2.0
+        e -= 1
+    }
+    var m = Int(((v - 1.0) * 8388608.0).round())
+    if m == 8388608 {
+        m = 0
+        e += 1
+    }
+    if e < -126 {
+        return sign
+    }
+    sign | ((e + 127) << 23) | m
+}
+
+class Bin {
+    bytes: [UInt8] = []
+    seed: Int = 1
+
+    fun word(v: Int) {
+        for i in 0..<4 {
+            bytes.append(UInt8((v >> (8 * i)) & 255))
+        }
+    }
+
+    fun real(x: Double) {
+        word(f32Bits(x))
+    }
+
+    /// A float32 tensor of the shape `ne` (innermost first): `value`, or small random values.
+    fun tensor(name: String, ne: [Int], value: Double? = nil) {
+        word(ne.count)
+        word(name.bytes().count)
+        word(0)
+        var n = 1
+        for d in ne {
+            word(d)
+            n *= d
+        }
+        bytes += name.bytes()
+        for _ in 0..<n {
+            seed = (seed * 1103515245 + 12345) % 2147483648
+            real(value ?? (Double(seed % 2001) / 1000.0 - 1.0) * 0.3)
+        }
+    }
+}
+
+fun block(b: Bin, p: String, d: Int, cross: Bool) {
+    let parts = if cross { ["attn", "cross_attn"] } else { ["attn"] }
+    for a in parts {
+        b.tensor("{p}.{a}_ln.weight", [d], value=1.0)
+        b.tensor("{p}.{a}_ln.bias", [d], value=0.0)
+        b.tensor("{p}.{a}.query.weight", [d, d])
+        b.tensor("{p}.{a}.query.bias", [d])
+        b.tensor("{p}.{a}.key.weight", [d, d])
+        b.tensor("{p}.{a}.value.weight", [d, d])
+        b.tensor("{p}.{a}.value.bias", [d])
+        b.tensor("{p}.{a}.out.weight", [d, d])
+        b.tensor("{p}.{a}.out.bias", [d])
+    }
+    b.tensor("{p}.mlp_ln.weight", [d], value=1.0)
+    b.tensor("{p}.mlp_ln.bias", [d], value=0.0)
+    b.tensor("{p}.mlp.0.weight", [d, 4 * d])
+    b.tensor("{p}.mlp.0.bias", [4 * d])
+    b.tensor("{p}.mlp.2.weight", [4 * d, d])
+    b.tensor("{p}.mlp.2.bias", [d])
+}
+
+fun model(path: String, vocab: Int) -> Result[(), Error] {
+    let d = 8
+    let b = Bin()
+    b.word(0x67676d6c)
+    // vocabulary, audio context, width, heads, layers; the same for the text; mels; float16
+    for v in [vocab, 1500, d, 2, 1, 448, d, 2, 1, 80, 1] {
+        b.word(v)
+    }
+    b.word(80)
+    b.word(201)
+    for x in melFilters().flatten().to_list() {
+        b.real(x)
+    }
+    b.word(50257)
+    for i in 0..<50257 {
+        b.word(1)
+        b.bytes.append(UInt8(97 + i % 26))
+    }
+    b.tensor("encoder.positional_embedding", [d, 1500])
+    b.tensor("encoder.conv1.weight", [3, 80, d])
+    b.tensor("encoder.conv1.bias", [1, d])
+    b.tensor("encoder.conv2.weight", [3, d, d])
+    b.tensor("encoder.conv2.bias", [1, d])
+    block(b, "encoder.blocks.0", d, false)
+    b.tensor("encoder.ln_post.weight", [d], value=1.0)
+    b.tensor("encoder.ln_post.bias", [d], value=0.0)
+    b.tensor("decoder.positional_embedding", [d, 448])
+    b.tensor("decoder.token_embedding.weight", [d, vocab])
+    block(b, "decoder.blocks.0", d, true)
+    b.tensor("decoder.ln.weight", [d], value=1.0)
+    b.tensor("decoder.ln.bias", [d], value=0.0)
+    fs.writeBytes(path, b.bytes)
+}
+
+fun main() -> Result[(), Error] {
+    let dir = env.var("TMPDIR") ?? "/tmp"
+    let bin = "{dir}/suraes-whisper-tiny.bin"
+    let copy = "{dir}/suraes-whisper-tiny.gguf"
+    fs.remove(copy).ok()
+    model(bin, 51864)?
+    let w = Whisper.load(bin)?
+    print(w.mels, w.multilingual, fs.exists(copy))
+    var tone: [Float] = []
+    for i in 0..<16000 {
+        tone.append(Float(0.3 * math.sin(2.0 * math.PI * 300.0 * Double(i) / 16000.0)))
+    }
+    let audio = Audio(samples=tone, rate=16000)
+    let first = w.segments(audio)
+    // the second load maps the copy; the same weights give the same tokens
+    let again = Whisper.load(copy)?
+    let second = again.segments(audio)
+    print(first.count == second.count, first.map { it.text } == second.map { it.text })
+    var ordered = true
+    for s in first {
+        if s.start < 0.0 || s.end < s.start {
+            ordered = false
+        }
+    }
+    print(ordered)
+    print(Whisper.load("{dir}/no-such-model.bin").isErr())
+    fs.remove(bin)?
+    fs.remove(copy)?
+    // a multilingual model: a language is found, or given, and the text can be translated
+    let multi = "{dir}/suraes-whisper-tiny-multi.bin"
+    model(multi, 51865)?
+    let m = Whisper.load(multi)?
+    let found = m.detectLanguage(audio)
+    print(m.multilingual, LANGUAGES.count, LANGUAGES[:99].contains(found), w.detectLanguage(audio))
+    let a = m.segments(audio, language="id")
+    let b = m.segments(audio, language="id")
+    let t = m.segments(audio, language="id", translate=true)
+    print(a.map { it.text } == b.map { it.text }, t.count >= 0)
+    // text before the speech (a prompt longer than the context keeps its end)
+    let p1 = m.segments(audio, language="id", prompt="Dewi, Toko Sari, suraes")
+    let p2 = m.segments(audio, language="id", prompt="Dewi, Toko Sari, suraes")
+    let long = m.segments(audio, language="id", prompt=List.filled(400, "kata").join(" "))
+    print(p1.map { it.text } == p2.map { it.text }, long.count >= 0)
+    fs.remove(multi)?
+    fs.remove("{dir}/suraes-whisper-tiny-multi.gguf")?
+    ok(())
+}

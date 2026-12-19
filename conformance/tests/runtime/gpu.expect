@@ -1,0 +1,61 @@
+@@@ run
+@@@ stdout
+causal conv true true true true
+delta rule 64 true true true
+delta rule 128 true true true
+rope dims true
+last-axis slice true true
+numbers true
+heads of 256 f32 f32 true true
+add true sub true mul true
+add4 true true
+div true
+unary true
+matmul true softmax true
+device cpu cpu
+rows true true
+write rows true
+f32 1:true 3:true 40:true 100:true half:true
+f16 1:true 3:true 40:true 100:true half:true
+q4_0 1:true 3:true 40:true 100:true half:true
+q5_0 1:true 3:true 40:true 100:true half:true
+q8_0 1:true 3:true 40:true 100:true half:true
+q4_k 1:true 3:true 40:true 100:true half:true
+q6_k 1:true 3:true 40:true 100:true half:true
+q8_0 long 1:true 3:true 40:true 100:true half:true
+f16 long 1:true 3:true 40:true 100:true half:true
+q8_0 wide 1:true 3:true 40:true 100:true half:true
+grad f32:true f16:true q4_0:true q5_0:true q8_0:true q4_k:true q6_k:true q8_0 long:true f16 long:true q8_0 wide:true
+grad half rows 40:true:true 100:true:true
+low rank 5:true:true:true 40:true:true:true 300:true:true:true
+grad rows 200:true 300:true 70:true
+grad device rmsNorm true true rope true
+grad device attention true true true
+grad device swiglu true true linear true true
+grad device adapter true true true true
+grad half true true true
+rmsNorm true
+rope false true
+rope true true
+attention true
+attention over float16 true true
+attention 20 32 true
+attention 40 64 true
+attention 70 128 true
+attention 100 64 true
+decode attention 1 128 300 true true
+decode attention 3 64 520 true true
+decode attention 1 128 0 true true
+decode attention 2 64 127 true true
+swiglu true silu true
+feed-forward true
+linears true true
+feed-forward 100 true
+linears 100 true true true
+linears half 40 true true true
+linears half 100 true true true
+adam true true
+adamw true true
+accumulate true true true
+not finite true true
+freed true

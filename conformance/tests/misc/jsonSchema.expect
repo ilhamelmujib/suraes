@@ -1,0 +1,15 @@
+@@@ run
+@@@ stdout
+{"description":"A city on a map.","type":"object","properties":{"name":{"description":"The name in English.","type":"string"},"people":{"anyOf":[{"type":"integer"},{"type":"null"}]},"size":{"type":"integer","minimum":0,"maximum":255},"tags":{"type":"array","items":{"type":"string"}}},"required":["name","tags"],"additionalProperties":false}
+{"enum":["red","green"]}
+{"anyOf":[{"type":"object","properties":{"circle":{"type":"number"}},"required":["circle"],"additionalProperties":false},{"type":"object","properties":{"rect":{"type":"object","properties":{"w":{"type":"number"},"h":{"type":"number"}},"required":["w","h"],"additionalProperties":false}},"required":["rect"],"additionalProperties":false},{"type":"object","properties":{"pair":{"type":"array","prefixItems":[{"type":"integer"},{"type":"integer"}],"minItems":2,"maxItems":2}},"required":["pair"],"additionalProperties":false},{"const":"none"}]}
+{"$defs":{"Tree":{"description":"A tree of labels.","type":"object","properties":{"label":{"type":"string"},"kids":{"type":"array","items":{"$ref":"#/$defs/Tree"}}},"required":["label","kids"],"additionalProperties":false}},"$ref":"#/$defs/Tree"}
+{"type":"object","additionalProperties":{"type":"array","prefixItems":[{"type":"integer"},{"type":"boolean"}],"minItems":2,"maxItems":2}}
+{"type":"object","additionalProperties":{"type":"number"},"propertyNames":{"pattern":"^-?[0-9]+$"}}
+{"type":"array","items":{"type":"integer","minimum":0,"maximum":65535},"uniqueItems":true}
+{}
+true
+some([1, 2]) nil some(7)
+true
+[3, 4]
+18 1 18 6

@@ -1,0 +1,63 @@
+// `select` takes an item from whichever channel has one first; `x` is `none` only
+// when every channel is closed and empty (then the first arm runs).
+import std.task
+
+fun main() {
+    let jobs = Channel[Int](capacity=4)
+    let names = Channel[String]()
+    scope {
+        spawn {
+            for i in 0..<3 {
+                jobs.send(i)
+            }
+            jobs.close()
+        }
+        spawn {
+            names.send("a")
+            names.send("b")
+            names.close()
+        }
+        var total = 0
+        var got: [String] = []
+        loop {
+            let done = select {
+                j = jobs.receive() -> when j {
+                    some(v) -> {
+                        total += v
+                        false
+                    }
+                    nil -> true
+                }
+                n = names.receive() -> {
+                    if let some(s) = n {
+                        got.append(s)
+                    }
+                    false
+                }
+            }
+            if done {
+                break
+            }
+        }
+        print(total, got)
+    }
+    // without waiting: `else` runs when no channel has an item
+    let empty = Channel[Int]()
+    let r = select {
+        x = empty.receive() -> "item {x}"
+        else -> "nothing ready"
+    }
+    print(r)
+    empty.send(7)
+    let r2 = select {
+        x = empty.receive() -> "item {x ?? 0}"
+        else -> "nothing ready"
+    }
+    print(r2)
+    empty.close()
+    let r3 = select {
+        x = empty.receive() -> "closed: {x == nil}"
+        else -> "nothing ready"
+    }
+    print(r3)
+}

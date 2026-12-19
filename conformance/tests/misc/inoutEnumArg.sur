@@ -1,0 +1,56 @@
+// A field of an object passed `inout` along with enum values that cannot reach the
+// object changes in place (no copy per call); an enum that may hold the object still
+// gets the safe copy.
+import std.testing
+
+enum Value {
+    int(Int)
+    text(String)
+    bytes([UInt8])
+}
+
+enum Holder {
+    none
+    owner(Owner)
+}
+
+struct Writer {
+    out: [UInt8] = []
+}
+
+fun put(inout w: Writer, v: Value) {
+    when v {
+        .int(n) -> w.out.append(UInt8(n & 255))
+        .text(s) -> w.out.addAll(s.bytes())
+        .bytes(b) -> w.out.addAll(b)
+    }
+}
+
+fun hold(inout w: Writer, h: Holder) {
+    if let .owner(o) = h {
+        // replaces the place being changed
+        o.w = Writer(out=[9])
+    }
+    w.out.append(7)
+}
+
+class Owner {
+    w: Writer = Writer()
+
+    fun write(v: Value) {
+        put(&self.w, v)
+    }
+}
+
+fun main() {
+    let o = Owner()
+    for i in 0..<1000 {
+        o.write(Value.int(i))
+    }
+    let v = Value.int(1)
+    print("in place", testing.allocsPerRun { o.write(v) }, o.w.out.count > 1000)
+    let p = Owner()
+    p.w = Writer(out=[1, 2])
+    hold(&p.w, Holder.owner(p))
+    print("holding", p.w.out)
+}

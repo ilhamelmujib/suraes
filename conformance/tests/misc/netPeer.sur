@@ -1,0 +1,33 @@
+// std.net: `Conn.peerAddress()`, the other side of a TCP and a unix-socket connection,
+// and `""` once the connection is closed.
+import std.net
+import std.fs
+
+fun main() -> Result[(), Error] {
+    let server = net.listen("127.0.0.1:0")?
+    scope {
+        spawn {
+            let c = net.connect(server.address).unwrap()
+            print("client sees the server", c.peerAddress() == server.address)
+            let _ = c.read()
+        }
+        let conn = server.accept()?
+        let peer = conn.peerAddress()
+        let port = peer[10:].parseInt().unwrapOr(0)
+        print("server sees", peer[:10], port > 0, peer != server.address)
+        conn.close()
+        print("closed", conn.peerAddress() == "")
+    }
+    let path = "/tmp/suraes-netpeer-test.sock"
+    let _ = fs.remove(path)
+    let unix = net.listen(path)?
+    scope {
+        spawn {
+            let _ = net.connect(path).unwrap()
+        }
+        let conn = unix.accept()?
+        print("unix client", "\"{conn.peerAddress()}\"")
+    }
+    unix.close()
+    ok(())
+}

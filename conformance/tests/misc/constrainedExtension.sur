@@ -1,0 +1,52 @@
+struct P {
+    a: Int
+}
+
+extension [Int] {
+    var total: Int {
+        var s = 0
+        for x in self {
+            s += x
+        }
+        s
+    }
+}
+
+extension [String] {
+    fun shout() -> String = self.map { it.uppercased() }.join(" ")
+}
+
+extension List[T] where T: Comparable {
+    fun biggest() -> T? {
+        var best: T? = nil
+        for x in self {
+            if let b = best {
+                if x > b {
+                    best = some(x)
+                }
+            } else {
+                best = some(x)
+            }
+        }
+        best
+    }
+}
+
+struct Stack[T] {
+    items: [T]
+}
+
+extension Stack[Int] {
+    var sum: Int {
+        items.sum()
+    }
+}
+
+fun main() {
+    print([1, 2, 3].total)
+    let xs: [Int] = [4, 5]
+    print(xs.total, ["a", "b"].shout())
+    print([3, 9, 2].biggest(), ["b", "c", "a"].biggest())
+    print(Stack(items=[1, 2, 3]).sum)
+    print([P(a=1)].count)
+}

@@ -1,0 +1,57 @@
+// A list literal passed to `extend` on a field of a class (or of a struct in a class,
+// or of the `inout` value of a `Mutex.with`) is evaluated before the receiver (it holds a
+// call), then freed once: no double free, no leak (checked by the test runner).
+import std.task.{Mutex, RwLock}
+
+class Out {
+    buf: [UInt8] = []
+    ints: [Int] = []
+    names: [String] = []
+}
+
+struct Inner {
+    buf: [UInt8] = []
+}
+
+class Wrap {
+    inner: Inner = Inner()
+}
+
+struct St {
+    buf: [UInt8] = []
+    ints: [Int] = []
+}
+
+fun main() {
+    let o = Out()
+    let p = 2
+    o.buf.extend([UInt8(p), 7])
+    o.ints.extend([p, p + 1, 3, 4, 5, 6, 7])
+    o.names.extend([String(p), "x"])
+    print("{o.buf} {o.ints} {o.names}")
+
+    let w = Wrap()
+    w.inner.buf.extend([UInt8(p), 7])
+    w.inner.buf.extend([UInt8(p), 8, 9, 10, 11, 12, 13])
+    print(w.inner.buf)
+
+    for i in 0..<3 {
+        o.buf.extend([UInt8(i), 7])
+        o.ints.extend([i * p, i])
+    }
+    print("{o.buf.count} {o.ints.count}")
+
+    let m: Mutex[St] = Mutex(St())
+    m.with { inout s ->
+        s.buf.extend([UInt8(p), 7])
+        s.ints.extend([p, 1, 2, 3, 4, 5, 6])
+    }
+    for i in 0..<2 {
+        m.with { inout s -> s.buf.extend([UInt8(i), 1]) }
+    }
+    print("{m.get().buf} {m.get().ints}")
+
+    var b: [UInt8] = []
+    b.extend([UInt8(p), 7])
+    print(b)
+}

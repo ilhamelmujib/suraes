@@ -1,0 +1,85 @@
+// std.uuid: text in and out, the version and variant bits, the order of v7 ids (also
+// made by many tasks at once), and no repeats.
+import std.uuid
+import std.uuid.{Uuid}
+import std.net
+
+fun many(n: Int) -> [Uuid] {
+    var out: [Uuid] = []
+    for _ in 0..<n {
+        out.append(uuid.v7())
+    }
+    out
+}
+
+fun show(u: Uuid?) -> String = u?.toString() ?? "nil"
+
+fun main() {
+    // RFC 9562's namespace id, in every form parse reads
+    let text = "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    let forms = [text, text.upper(), "6ba7b8109dad11d180b400c04fd430c8", "{{" + text + "}}", "urn:uuid:" + text, "URN:UUID:" + text.upper()]
+    for f in forms {
+        print(show(uuid.parse(f)))
+    }
+    let u = uuid.parse(text) ?? Uuid()
+    print(u.simple(), u.urn(), u.version())
+    print(u.bytes())
+    print(show(uuid.fromBytes(u.bytes())), uuid.fromBytes([1, 2]) == nil)
+    let (hi, lo) = u.words()
+    print(uuid.fromWords(hi, lo) == u)
+
+    // a wrong character in each place, wrong hyphens and lengths
+    var refused = 0
+    for i in 0..<36 {
+        var b = text.bytes()
+        b[i] = if b[i] == 45 { 48 } else { 103 }
+        if uuid.parse(net.text(b) ?? "") == nil {
+            refused += 1
+        }
+    }
+    print("refused", refused, "of 36")
+    for bad in ["", "6ba7b810", text + "0", "{{" + text, "urn:uuid" + text, "6ba7b8109dad11d180b400c04fd430cg", "6ba7b810-9dad-11d1-80b4_00c04fd430c8"] {
+        print(bad.count, show(uuid.parse(bad)))
+    }
+    print(Uuid().isNil(), Uuid().toString(), Uuid().version())
+    let max = uuid.parse("ffffffff-ffff-ffff-ffff-ffffffffffff") ?? Uuid()
+    print(max.toString(), max.compare(Uuid()), Uuid().compare(max), max.compare(max))
+
+    // v4: the version and the variant on every id, and no two the same
+    var seen = Set[Uuid]()
+    var ok4 = true
+    for _ in 0..<20000 {
+        let id = uuid.v4()
+        let t = id.toString()
+        ok4 = ok4 && id.version() == 4 && "89ab".contains(t[19:20]) && uuid.parse(t) == some(id)
+        seen.insert(id)
+    }
+    print("v4", ok4, seen.count)
+
+    // v7: increasing, from one task and from many at once
+    var last = uuid.v7()
+    var inOrder = true
+    for _ in 0..<20000 {
+        let id = uuid.v7()
+        inOrder = inOrder && last.compare(id) < 0 && last.toString() < id.toString() && id.version() == 7
+        last = id
+    }
+    let now = uuid.v7().time() ?? 0.0
+    print("v7", inOrder, now > 1700000000.0, uuid.v4().time() == nil)
+    var lists: [[Uuid]] = []
+    scope {
+        let tasks = (0..<8).map { _ -> spawn many(5000) }
+        lists = tasks.map { it.join() }
+    }
+    var all = Set[Uuid]()
+    var eachInOrder = true
+    for l in lists {
+        for i in 1..<l.count {
+            eachInOrder = eachInOrder && l[i - 1].compare(l[i]) < 0
+        }
+        for id in l {
+            all.insert(id)
+        }
+    }
+    print("v7 tasks", eachInOrder, all.count)
+}

@@ -1,0 +1,7 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+2
+@@@ stderr
+panic: a class object created inside an `arena` cannot be stored outside it
+ --> tests/misc/arenaObjectEscape.sur:16:10

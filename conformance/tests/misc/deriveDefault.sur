@@ -1,0 +1,31 @@
+// `@derive(Default)`: `T.default()` uses the field defaults, and zero, "", false, empty
+// collections, and `none` for the other fields.
+
+@derive(Default)
+struct Limits {
+    max: Int = 10
+    ratio: Double
+}
+
+@derive(Default)
+struct Cfg {
+    name: String = "app"
+    n: Int
+    on: Bool
+    tags: [String]
+    env: [String: String]
+    seen: Set[Int]
+    port: Int?
+    pair: (Int, String)
+    limits: Limits
+    scale: Float = 1.5
+}
+
+fun main() {
+    let c = Cfg.default()
+    print(c)
+    var d = Cfg.default()
+    d.tags.append("x")
+    d.env["k"] = "v"
+    print(d.tags, d.env, c.tags)
+}

@@ -1,0 +1,177 @@
+@@@ run 0
+@@@ code 101
+@@@ stderr
+panic: shapes do not match for `+`: Float[2, 3] and Float[4, 4] cannot be broadcast
+ --> tests/runtime/tensorPanics.sur:24:25
+@@@ run 1
+@@@ code 101
+@@@ stderr
+panic: division by zero in an integer tensor
+ --> tests/runtime/tensorPanics.sur:25:25
+@@@ run 2
+@@@ code 101
+@@@ stderr
+panic: matmul expected [N, K] @ [K, M], but found Float[2, 3] @ Float[2, 3] (K: 3 ≠ 2)
+ --> tests/runtime/tensorPanics.sur:26:25
+@@@ run 3
+@@@ code 101
+@@@ stderr
+panic: reshape: Float[2, 3] (6 elements) cannot be divided into [4, -1]
+ --> tests/runtime/tensorPanics.sur:27:32
+@@@ run 4
+@@@ code 101
+@@@ stderr
+panic: reshape: Float[2, 3] (6 elements) cannot become [5, 5] (25 elements)
+ --> tests/runtime/tensorPanics.sur:28:32
+@@@ run 5
+@@@ code 101
+@@@ stderr
+panic: invalid reshape dimension: -2
+ --> tests/runtime/tensorPanics.sur:29:32
+@@@ run 6
+@@@ code 101
+@@@ stderr
+panic: index 5 out of bounds for dimension 0 (length 2)
+ --> tests/runtime/tensorPanics.sur:30:24
+@@@ run 7
+@@@ code 101
+@@@ stderr
+panic: index -5 out of bounds for dimension 1 (length 3)
+ --> tests/runtime/tensorPanics.sur:31:24
+@@@ run 8
+@@@ code 101
+@@@ stderr
+panic: tensor slice step must be positive
+ --> tests/runtime/tensorPanics.sur:32:24
+@@@ run 9
+@@@ code 101
+@@@ stderr
+panic: only a tensor with exactly one element can become a scalar, found Float[2, 3]
+ --> tests/runtime/tensorPanics.sur:33:29
+@@@ run 10
+@@@ stdout
+done 10
+@@@ run 11
+@@@ code 101
+@@@ stderr
+panic: `max` of an empty tensor
+ --> tests/runtime/tensorPanics.sur:34:36
+@@@ run 12
+@@@ code 101
+@@@ stderr
+panic: label 5 out of range for classes 0..<3
+ --> tests/runtime/tensorPanics.sur:35:36
+@@@ run 13
+@@@ code 101
+@@@ stderr
+panic: label -1 out of range for classes 0..<3
+ --> tests/runtime/tensorPanics.sur:36:36
+@@@ run 14
+@@@ code 101
+@@@ stderr
+panic: mse expected two tensors of the same shape, found Float[2, 3] and Float[3, 2]
+ --> tests/runtime/tensorPanics.sur:37:27
+@@@ run 15
+@@@ stdout
+done 15
+@@@ run 16
+@@@ code 101
+@@@ stderr
+panic: randint expected lo < hi, found 5 and 5
+ --> tests/runtime/tensorPanics.sur:38:31
+@@@ run 17
+@@@ code 101
+@@@ stderr
+panic: `arange`: step cannot be 0
+ --> tests/runtime/tensorPanics.sur:39:30
+@@@ run 18
+@@@ code 101
+@@@ stderr
+panic: sizes for `zeros` must be ints ≥ 0, found -3
+ --> tests/runtime/tensorPanics.sur:40:29
+@@@ run 19
+@@@ code 101
+@@@ stderr
+panic: concat: element shapes must be the same, found Float[2, 3] and Float[3, 2]
+ --> tests/runtime/tensorPanics.sur:41:30
+@@@ run 20
+@@@ code 101
+@@@ stderr
+panic: stack: element shapes must be the same, found Float[2, 3] and Float[3, 2]
+ --> tests/runtime/tensorPanics.sur:42:29
+@@@ run 21
+@@@ code 101
+@@@ stderr
+panic: concat: shapes do not match outside axis 1: Float[2, 3] and Float[3, 2]
+ --> tests/runtime/tensorPanics.sur:43:30
+@@@ run 22
+@@@ stdout
+done 22
+@@@ run 23
+@@@ code 101
+@@@ stderr
+panic: index 7 out of bounds for dimension 0 (length 2)
+ --> tests/runtime/tensorPanics.sur:44:25
+@@@ run 24
+@@@ code 101
+@@@ stderr
+panic: shape mismatch: 2 elements do not fit in 3 elements
+ --> tests/runtime/tensorPanics.sur:47:10
+@@@ run 25
+@@@ stdout
+done 25
+@@@ run 26
+@@@ code 101
+@@@ stderr
+panic: there is one GPU, `gpu(0)`; found `gpu(1)`
+ --> tests/runtime/tensorPanics.sur:50:28
+@@@ run 27
+@@@ code 101
+@@@ stderr
+panic: tensor: nested list must be rectangular (all rows the same length)
+ --> tests/runtime/tensorPanics.sur:51:30
+@@@ run 28
+@@@ code 101
+@@@ stderr
+panic: `softmax` only works on the last axis (axis=-1)
+ --> tests/runtime/tensorPanics.sur:52:33
+@@@ run 29
+@@@ code 101
+@@@ stderr
+panic: Dataset: the number of rows of x (Float[2, 3]) and y (Int64[3]) differ
+ --> tests/runtime/tensorPanics.sur:55:22
+@@@ run 30
+@@@ code 101
+@@@ stderr
+panic: `size` expected an int > 0, found 0
+ --> tests/runtime/tensorPanics.sur:59:22
+@@@ run 31
+@@@ code 101
+@@@ stderr
+panic: only a tensor with exactly one element can become a scalar, found Float[2, 3]
+ --> tests/runtime/tensorPanics.sur:61:30
+@@@ run 32
+@@@ code 101
+@@@ stderr
+panic: `unwrap()` on err: shape Float[2, 3] does not match [3, 2]
+ --> tests/runtime/tensorPanics.sur:62:53
+@@@ run 33
+@@@ stdout
+[[1, 2], [4, 5]]
+done 33
+@@@ run 34
+@@@ code 101
+@@@ stderr
+panic: division by zero in an integer tensor
+ --> tests/runtime/tensorPanics.sur:64:48
+@@@ run 35
+@@@ code 101
+@@@ stderr
+panic: index 9 out of bounds for dimension 0 (length 2)
+ --> tests/runtime/tensorPanics.sur:67:10
+@@@ run 36
+@@@ stdout
+done 36
+@@@ run 37
+@@@ stdout
+done 37

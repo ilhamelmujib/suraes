@@ -1,0 +1,16 @@
+// `m.x(…)` names the module's `x` even where a local variable is also called `x`
+import geo
+import std.crypto
+
+fun main() {
+    let make = 4
+    let p = geo.make(make, 1)
+    print(p.x + p.y)
+    let total = [p, geo.make(2, 3)]
+    print(geo.total(total))
+    let hex = [UInt8(171), UInt8(205)]
+    print(crypto.hex(hex))
+    print(show(geo.Kind.flat))
+}
+
+fun show(describe: geo.Kind) -> String = geo.describe(describe)

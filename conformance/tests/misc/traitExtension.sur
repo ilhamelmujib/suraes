@@ -1,0 +1,39 @@
+protocol Describable {
+    fun name() -> String
+}
+
+extension Describable {
+    fun describe() -> String = "I am {name()}"
+
+    var shout: String {
+        describe() + "!"
+    }
+}
+
+struct Dog: Describable {
+    fun name() -> String = "dog"
+}
+
+struct Cat: Describable {
+    fun name() -> String = "cat"
+}
+
+fun show[T: Describable](x: T) -> String = x.describe()
+
+fun main() {
+    let xs: [any Describable] = [Dog(), Cat()]
+    for x in xs {
+        print(x.describe(), x.shout)
+    }
+    print(show(Cat()))
+    more()
+}
+
+// `extension` is another spelling of `extend`
+extension Dog {
+    fun legs() -> Int = 4
+}
+
+fun more() {
+    print(Dog().legs())
+}

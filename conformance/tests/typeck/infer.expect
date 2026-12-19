@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: mismatched types in lambda value: expected `Int`, found `String`
+  --> tests/typeck/infer.sur:24:26
+   |
+24 |     let g = apply({ x -> "s" }, 3)
+   |                          ^
+   = 9 more type errors; fix this one first

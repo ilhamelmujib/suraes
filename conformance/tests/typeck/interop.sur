@@ -1,0 +1,70 @@
+// Interop: Python (`py.Object`) and C (a custom header + standard headers).
+import py "numpy" as np
+import py "builtins"
+import c "math.h"
+import c "string.h"
+import c "ffi.h" as f
+import c "missing.h" as nope
+
+struct Pt {
+    x: Int
+}
+
+fun main() -> Result[(), Error] {
+    let a = np.array([1.0, 2.0, 3.0])
+    let b = a * 2 + a
+    let s = a.sum().to[Double]()?
+    let l = a.tolist().to[[Double]]()?
+    let m = builtins.dict().to[[String: Int]]()?
+    let o = a.to[String?]()?
+    let t = a.to[(Int, String)]()?
+    let lst = a.to[List[Int]]()?
+    let bad = a.to[Pt]()
+    let bad2 = a.to[Int, String]()
+    let bad3 = a.to[Int](1)
+    let bad4 = (1).to[Int]()
+    let k = a.check()?
+    let sl = a[1:2]
+    let sl2 = a["x"]
+    let sl3 = a[Pt(x=1)]
+    let call = np.zeros(3, dtype="f4")
+    let call2 = np.zeros(Pt(x=1))
+    var v = 1
+    let call3 = np.add(&v, 2)
+    let cmp = a < 3
+    let ch = a.T.shape
+    let bo = a && true
+    let x = unsafe { c.sqrt(2.0) }
+    let y = c.cbrt(8.0)
+    let z = unsafe { c.strlen("abc") }
+    let q = unsafe { c.nosuch(1) }
+    let r = unsafe { c.pow(x=2.0, y=3.0) }
+    let d = unsafe { f.ffi_dist(1.0, 2.0) }
+    let n = unsafe { f.ffi_name(3) }
+    let nn = n ?? "?"
+    let p = unsafe { f.ffi_alloc() }
+    let pn = p.is_null()
+    let pa = p.addr()
+    let pb = p.deref()
+    let pc = p.is_null(1)
+    let big = unsafe { f.ffi_big(1) }
+    let col = unsafe { f.ffi_color(1) }
+    let pt = unsafe { f.ffi_point(1.0, 2.0) }
+    let ld = unsafe { f.ffi_ld() }
+    let many = unsafe { f.ffi_many(1, 2, 3, 4, 5, 6, 7, 8, 9) }
+    let fl = unsafe { f.ffi_floats(1.0, 2.0) }
+    let lg = unsafe { f.ffi_log("x") }
+    let hid = unsafe { f.ffi_hidden(1) }
+    let def = unsafe { f.ffi_defined(1) }
+    let u = unsafe { f.ffi_u(1) }
+    let okc = unsafe { f.ffi_ok(1) }
+    let av = unsafe { f.ffi_argv() }
+    let sm = unsafe { f.ffi_sum(av, 2) }
+    let dist = f.ffi_dist
+    let wrong = unsafe { c.sqrt("x") }
+    print(b, s, l, m, o, t, lst, bad, bad2, bad3, bad4, k, sl, sl2, sl3, call, call2, call3, cmp, ch, bo)
+    print(x, y, z, q, r, d, nn, pn, pa, pb, pc, big, col, pt, ld, many, fl, lg, hid, def, u, okc, av, sm, dist, wrong)
+    ok(())
+}
+
+unsafe fun raw() -> Double = c.sqrt(4.0)

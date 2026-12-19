@@ -1,0 +1,14 @@
+// `float(x)` and `f32(x)` inside a differentiated function keep the gradient.
+import std.ai.*
+
+fun loss(w: Float[3]) -> Float {
+    let s = w.sum()
+    let k = Double(s) * 2.0
+    Float(k) + Float(Double(w[0]) * Double(w[0]))
+}
+
+fun main() {
+    let w = tensor([1.0, 2.0, 3.0])
+    print(grad(loss)(w))
+    print(loss(w))
+}

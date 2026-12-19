@@ -1,0 +1,14 @@
+// expect: `c` reaches an object of class `Counter`, which is not `Sync`
+// Two tasks appending to the same list of a shared object: a data race.
+class Counter {
+    items: [String] = []
+}
+
+fun main() {
+    let c = Counter()
+    scope {
+        spawn { c.items.append("a") }
+        spawn { c.items.append("b") }
+    }
+    print(c.items.count)
+}

@@ -1,0 +1,38 @@
+// Classes that cannot make a reference cycle, or whose reference back is weak
+// (reference 04 §4.7): no error, and every object is freed.
+
+class Tree {
+    name: String
+    children: [Tree] = []
+    parent: weak Tree? = nil
+}
+
+class Dept {
+    name: String
+    staff: [Emp] = []
+}
+
+class Emp {
+    name: String
+    dept: weak Dept? = nil
+}
+
+class Bin {
+    v: Int
+    left: Bin? = nil
+    right: Bin? = nil
+}
+
+fun main() {
+    let root = Tree(name="root")
+    let leaf = Tree(name="leaf", parent=root)
+    root.children.append(leaf)
+    print(leaf.parent?.name ?? "-", root.children.count)
+
+    let d = Dept(name="eng")
+    d.staff.append(Emp(name="ana", dept=d))
+    print(d.staff[0].dept?.name ?? "-")
+
+    let b = Bin(v=1, left=Bin(v=2), right=Bin(v=3))
+    print(b.v + (b.left?.v ?? 0) + (b.right?.v ?? 0))
+}

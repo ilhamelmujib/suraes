@@ -1,0 +1,39 @@
+import std.random.{Rng}
+
+// std.random: the same seed gives the same numbers on every platform
+fun main() {
+    var a = Rng(seed=7)
+    var b = Rng(seed=7)
+    var same = true
+    for _ in 0..<1000 {
+        if a.next() != b.next() {
+            same = false
+        }
+    }
+    print(same)
+    var r = Rng(seed=42)
+    print(r.next(), r.nextInt(1, 7), r.uniform(-1.0, 1.0))
+    var xs = [1, 2, 3, 4, 5, 6, 7, 8]
+    r.shuffle(&xs)
+    print(xs, xs.sorted() == [1, 2, 3, 4, 5, 6, 7, 8])
+    let empty: [String] = []
+    print(r.choice(["a", "b", "c"]), r.choice(empty))
+
+    // the dice are fair and the normal numbers have mean 0 and variance 1
+    var counts: [Int] = List.filled(6, 0)
+    var sum = 0.0
+    var squares = 0.0
+    for _ in 0..<60000 {
+        counts[r.nextInt(0, 6)] += 1
+        let x = r.normal()
+        sum += x
+        squares += x * x
+    }
+    print(counts.all { it > 9500 && it < 10500 })
+    print((sum / 60000.0) * (sum / 60000.0) < 0.001, squares / 60000.0 > 0.97 && squares / 60000.0 < 1.03)
+
+    // without a seed: other numbers each time, even for two made at once
+    var c = Rng()
+    var d = Rng()
+    print(c.next() != d.next())
+}

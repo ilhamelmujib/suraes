@@ -1,0 +1,38 @@
+// `@derive(Ord)` structs and tuples are ordered field by field: `<`, `sort`, `min`, `max`.
+
+@derive(Comparable)
+struct Version {
+    major: Int
+    minor: Int
+    tag: String
+}
+
+@derive(Comparable)
+struct Entry {
+    score: Double
+    v: Version
+    label: String?
+}
+
+fun main() {
+    let a = Version(major = 1, minor = 2, tag = "b")
+    let b = Version(major = 1, minor = 2, tag = "c")
+    let c = Version(major = 0, minor = 9, tag = "z")
+    print(a < b, a > c, a <= a, b >= c, a == a)
+    var vs = [b, a, c]
+    vs.sort()
+    print(vs.map { v -> "{v.major}.{v.minor}{v.tag}" })
+    print(vs.max(), [c, a].min())
+    let es = [
+        Entry(score = 1.5, v = a, label = some("x")),
+        Entry(score = 1.5, v = a, label = nil),
+        Entry(score = 0.5, v = b, label = nil),
+    ]
+    print(es.sorted().map { e -> "{e.score} {e.label}" })
+    print((1, "b") < (1, "c"), (2, 0) >= (1, 9), [1, 2] < [1, 2, 0], some(1) > nil, false < true)
+    var ps = [(2, "a"), (1, "z"), (1, "b")]
+    ps.sort()
+    print(ps, ps.min())
+    let words = ["pear", "fig", "apple", "kiwi"]
+    print(words.sortedBy { (it.count, it) })
+}

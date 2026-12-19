@@ -1,0 +1,10 @@
+@derive(Json)
+struct Event {
+    @json("type")
+    kind: String
+    type: String
+}
+
+fun main() {
+    print(Event(kind="a", type="b").kind)
+}

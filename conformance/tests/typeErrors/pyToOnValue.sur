@@ -1,0 +1,4 @@
+// expect: `.to[T]()` only applies to py.Object, found `[Int]`
+fun main() {
+    let x = [1, 2].to[Int]()
+}

@@ -1,0 +1,72 @@
+// An assignment to the `inout` parameter of a `Mutex.with` / `RwLock.write` lambda, or
+// to a field of it, frees the old value (the lock's value owned it): no leak, and no
+// double free when the old value was copied out first or is read by a loop of the
+// lambda. (Each line runs under the leak check of the test runner.)
+import std.task.{Mutex, RwLock}
+
+struct St {
+    buf: [UInt8] = []
+    waiters: [Int: String] = [:]
+    name: String = "s"
+    busy: Bool = false
+}
+
+fun main() {
+    let m: Mutex[St] = Mutex(St())
+    m.with { inout s -> s.buf.addAll([1, 2, 3]) }
+    // a field replaced by a new value, by a value from outside, and by an empty one
+    let spare: [UInt8] = [9]
+    m.with { inout s -> s.buf = spare }
+    m.with { inout s -> s.buf = [4, 5] }
+    // the old value copied out first: it lives on in `chunk`
+    var chunk: [UInt8] = []
+    let took = m.with { inout s ->
+        chunk = s.buf
+        s.buf = []
+        true
+    }
+    print("{took} {chunk} {m.get().buf}")
+    // in a loop of the function, the lambda's parameter is still its own
+    var spareBuf: [UInt8] = []
+    for i in 0..<3 {
+        m.with { inout s -> s.buf.append(UInt8(i)) }
+        var out: [UInt8] = []
+        m.with { inout s ->
+            out = s.buf
+            s.buf = spareBuf
+        }
+        out.clear()
+        spareBuf = out
+    }
+    // a loop of the lambda reads the map: it is replaced after the loop
+    m.with { inout s ->
+        s.waiters[1] = "one"
+        s.waiters[2] = "two"
+    }
+    var seen = 0
+    m.with { inout s ->
+        for (_, w) in s.waiters {
+            seen += w.count
+        }
+        s.waiters = [:]
+        s.name = "renamed"
+    }
+    print("{seen} {m.get().waiters.count} {m.get().name}")
+    // the whole value replaced
+    m.with { inout s -> s = St(buf=[7], name="new") }
+    print("{m.get().buf} {m.get().name}")
+    // an optional and a map under the lock
+    let o: Mutex[[UInt8]?] = Mutex(nil)
+    o.with { inout x -> x = some([1]) }
+    o.with { inout x -> x = some([2]) }
+    o.with { inout x -> x = nil }
+    let mm: Mutex[[Int: [UInt8]]] = Mutex([:])
+    mm.with { inout x -> x[1] = [1, 2] }
+    mm.with { inout x -> x[1] = [3] }
+    mm.with { inout x -> x = [:] }
+    // RwLock.write
+    let rw = RwLock(St())
+    rw.write { inout s -> s.name = "w" + "1" }
+    rw.write { inout s -> s.name = "w2" }
+    print("{rw.get().name} {o.get() == nil} {mm.get().count}")
+}

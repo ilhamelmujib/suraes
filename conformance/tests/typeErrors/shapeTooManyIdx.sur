@@ -1,0 +1,6 @@
+// expect: has rank 1 but is indexed with 2 indices
+import std.ai.*
+fun main() {
+    let v = zeros(3)
+    print(v[0, 1])
+}

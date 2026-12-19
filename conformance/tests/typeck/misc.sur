@@ -1,0 +1,89 @@
+const SCALE = 2.5
+const COUNT = 3
+const LIST = [1, 2]
+protocol Area {
+    fun area() -> Double
+    fun doubleArea() -> Double = self.area() * 2.0
+    fun me() -> Self
+}
+struct Sq: Area {
+    s: Double
+    fun area() -> Double = self.s * self.s
+    fun me() -> Self = self
+}
+fun total[T: Area](xs: [T]) -> Double {
+    var t = 0.0
+    for x in xs {
+        t += x.area()
+        t += x.doubleArea()
+    }
+    t
+}
+fun largest[T: Comparable](xs: [T]) -> T? {
+    var best: T? = nil
+    for x in xs {
+        if let some(b) = best {
+            if x > b {
+                best = some(x)
+            }
+        } else {
+            best = some(x)
+        }
+    }
+    best
+}
+enum Op {
+    add
+    mul
+}
+enum Op2 {
+    add
+    sub
+}
+fun run(o: Op) -> Int = when o {
+    .add -> 1
+    .mul -> 2
+}
+fun main() {
+    let a = SCALE * 2.0
+    let b: Float = SCALE
+    let c = COUNT * 2
+    let d: UInt8 = COUNT
+    let e: Double = COUNT
+    let f = LIST[0]
+    let s = Sq(s=2.0)
+    let t = total([s])
+    let u = total([1])
+    let v = largest([s])
+    let w = largest(["a"])
+    let x = run(.add)
+    let y = .add
+    let z: Op2 = .sub
+    let ar: any Area = s
+    let ar2 = ar.doubleArea()
+    fun local(n: Int) -> Int = n + COUNT
+    let lv = local(2)
+    let lv2: String = local(1)
+    var counter = 0
+    let inc = {
+        counter += 1
+    }
+    defer print("bye")
+    let arr = [0; 5]
+    let arr2: [String] = [0; 3]
+    let r = 0..=5
+    let rr = 0..<"a"
+    let big = 9223372036854775807
+    let small: Int64 = -9223372036854775807
+    let u64v: UInt64 = 18
+    arena {
+        let q = 1
+    }
+    unsafe {
+        let q = 2
+    }
+    scope {
+        let tk = spawn local(1)
+        let res = tk.join()
+    }
+}

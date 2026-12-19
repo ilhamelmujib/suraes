@@ -1,0 +1,33 @@
+// `?.` reads fields, computed properties, and the library properties; `first` and
+// `last` are properties of lists and `SortedMap`.
+import std.collections.{SortedMap}
+
+struct Rect {
+    w: Double
+    h: Double
+    tag: String?
+
+    var area: Double { w * h }
+}
+
+class Node {
+    name: String = "n"
+    next: Node? = nil
+}
+
+fun main() {
+    let r: Rect? = Rect(w=2.0, h=3.0, tag=some("a"))
+    let n: Rect? = nil
+    let xs: [Int]? = [1, 2, 3]
+    let s: String? = "hey"
+    print(r?.area, n?.area, r?.w, r?.tag, n?.tag, xs?.count, s?.count, xs?.isEmpty)
+    let node = Node()
+    node.next = some(Node())
+    print(node.next?.name, node.next?.next?.name)
+    print(r?.area ?? 0.0)
+    var m = SortedMap[Int, String]()
+    m.insert(3, "c")
+    m.insert(1, "a")
+    let e: [Int] = []
+    print(m.first, m.last, xs?.first, xs?.last, e.first, [4, 5].last)
+}

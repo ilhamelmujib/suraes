@@ -1,0 +1,8 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+["x", "new", "z"]
+[10, 25, 30]
+@@@ stderr
+panic: index 1 out of bounds (length 0)
+ --> tests/misc/fieldIndexSetArg.sur:44:12

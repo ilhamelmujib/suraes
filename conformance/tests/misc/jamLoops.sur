@@ -1,0 +1,97 @@
+// An outer loop over a vectorized inner loop runs several of its iterations at
+// once (unroll-and-jam, arm64): every element still gets the same operations in
+// the same order, so the results are those of the loop as written. Matrix
+// products of odd and even sizes (rows in fours, a `let` in one lane of a
+// vector), `let`s of list elements, compound `/=` and `-=`, inner loops that
+// start past 0, and rows of the outer loop that overlap (run as written).
+
+fun mm(n: Int, m: Int) -> String {
+    var a: [Double] = []
+    var b: [Double] = []
+    for i in 0..<n {
+        for j in 0..<m {
+            a.append(Double((i * 7 + j * 3) % 11) * 0.37 - 1.1)
+            b.append(Double((i * 5 + j * 2) % 13) * 0.71 - 2.3)
+        }
+    }
+    var c = List.filled(n * m, 0.1)
+    for i in 0..<n {
+        for k in 1..<(n - 1) {
+            let aik = a[i * m + k]
+            for j in 0..<m {
+                c[i * m + j] += aik * b[k * m + j] - 0.5 * b[(k + 1) * m + j]
+            }
+        }
+    }
+    for i in 0..<n {
+        for k in 0..<n {
+            let aik = a[i * m + k]
+            for j in 1..<m {
+                c[i * m + j] += aik * b[k * m + j]
+            }
+        }
+    }
+    for i in 0..<n {
+        for k in 0..<n {
+            let x = a[i * m + k]
+            for j in 0..<m {
+                c[i * m + j] -= b[k * m + j] * x
+            }
+        }
+    }
+    for i in 0..<n {
+        for k in 0..<n {
+            let x = a[i * m + k]
+            let y = b[k * m + i]
+            for j in 0..<m {
+                c[i * m + j] /= x * b[k * m + j] - y
+            }
+        }
+    }
+    var d = List.filled(m, 1.0)
+    for k in 0..<n {
+        for j in 0..<m {
+            d[j] -= a[k * m + j] / 3.0
+        }
+    }
+    var s = 0.0
+    var t = 0.0
+    for (i, x) in c.enumerate() {
+        s += x * Double(i % 7 + 1)
+    }
+    for x in d {
+        t += x
+    }
+    "{s:.9} {t:.9} {c[c.count - 1]:.9}"
+}
+
+/// Rows `i * w + j` overlap when `w` is less than the row length.
+fun overlap(n: Int, w: Int) -> String {
+    var a: [Double] = []
+    for i in 0..<(n * n) {
+        a.append(Double(i % 9) * 0.3 - 1.0)
+    }
+    var c = List.filled(n * n + n, 0.5)
+    for i in 0..<n {
+        for k in 0..<n {
+            let x = a[i * n + k]
+            for j in 0..<n {
+                c[i * w + j] *= x + a[k * n + j]
+            }
+        }
+    }
+    var s = 0.0
+    for (i, x) in c.enumerate() {
+        s += x * Double(i % 5 + 1)
+    }
+    "{s:.9}"
+}
+
+fun main() {
+    print(overlap(12, 3))
+    print(overlap(12, 12))
+    print(overlap(13, 14))
+    for (n, m) in [(3, 3), (5, 7), (9, 13), (17, 17), (33, 40), (64, 65), (10, 10), (11, 64)] {
+        print(mm(n, m))
+    }
+}

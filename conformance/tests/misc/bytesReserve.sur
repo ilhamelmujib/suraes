@@ -1,0 +1,73 @@
+// `s.byteCount()`, `bytes.addAll(s.bytes())` without a list in between (also on a list
+// shared with another variable), `Map.reserveCapacity` (also in an arena and on a shared
+// map), `net.textOr`, and big lists made and dropped again and again (their storage is
+// reused, its old contents not seen).
+import std.net
+
+fun mk(i: Int) -> String = "k{i}é"
+
+fun main() {
+    print("héllo€".byteCount(), "".byteCount(), "x{12345}".byteCount())
+
+    var b: [UInt8] = []
+    let s = "héllo"
+    b.addAll(s.bytes())
+    b.addAll("".bytes())
+    b.addAll(mk(7).bytes())
+    for i in 0..<3000 {
+        b.addAll("x{i}".bytes())
+    }
+    let c = b
+    b.addAll("tail".bytes())
+    print(b.count, c.count, b[0], b[1], b[b.count - 1], c[c.count - 1])
+
+    var m: [String: String] = [:]
+    m["a"] = "1"
+    m.reserveCapacity(100)
+    for i in 0..<100 {
+        m["k{i}"] = "v{i}"
+    }
+    let snap = m
+    m.reserveCapacity(1000)
+    m["z"] = "last"
+    print(m.count, snap.count, m.get("a") ?? "-", m.get("k57") ?? "-", snap.get("z") ?? "none", m.keys()[0])
+    var n: [Int: Int] = [:]
+    n.reserveCapacity(3000)
+    for i in 0..<3000 {
+        n[i] = i * 2
+    }
+    print(n.count, n.get(2999) ?? 0)
+    arena {
+        var a: [Int: Int] = [:]
+        a.reserveCapacity(500)
+        for i in 0..<600 {
+            a[i] = i
+        }
+        print(a.count, a.get(599) ?? 0)
+    }
+
+    var bad = false
+    let bytes = "héllo".bytes()
+    var parts: [String] = []
+    for i in 0..<4 {
+        parts.append(net.textOr(bytes, i, i + 2, &bad))
+    }
+    print(parts, bad)
+    bad = false
+    print(net.textOr("abc".bytes(), 0, 3, &bad), bad)
+
+    // a fresh 1 MB list each time: zero where it was not written, whatever the list
+    // before it held
+    var sum = 0
+    for round in 0..<20 {
+        var big: [UInt8] = []
+        big.reserveCapacity(1048576)
+        big.append(UInt8(round))
+        let z = List.filled(131072, 0)
+        sum += Int(big[0]) + z[131071] + z[round]
+        var w = List.filled(131072, round + 1)
+        w[0] = 0
+        sum += w[5]
+    }
+    print(sum)
+}

@@ -1,0 +1,23 @@
+@@@ run
+@@@ stdout
+linear (5, 40) true
+linear threads true
+rmsNorm true
+layerNorm true
+silu true
+swiglu true
+slices (2, 4, 2) true [[50, 51], [55, 56]] (0, 4, 5)
+linears 2 true
+swiglu linears true
+linear swiglu true
+feedForward true
+rope [[[-0.9899925, 0.14112]]]
+rope halves true
+rope norm true
+attention (3, 4, 8) true
+set [[0, 0], [1, 1], [3, 3], [0, 0]] [[0, 0], [0, 0], [0, 0], [0, 0]] [1, 1]
+causal conv [[10], [21], [32]] [[3]]
+conv in parts true true
+delta rule [[[1]]] [[[1, 1, 1, 1]]]
+rope dims true true
+live 0

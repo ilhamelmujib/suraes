@@ -1,0 +1,4 @@
+// expect: mismatched shapes in return value of `flatten`: expected `Float[B, H * W]`, found `Float[B, H + W]`
+import std.ai.*
+fun flatten[B: dim, H: dim, W: dim](img: Float[B, H, W]) -> Float[B, H * W] = img.reshape(B, H + W)
+fun main() {}

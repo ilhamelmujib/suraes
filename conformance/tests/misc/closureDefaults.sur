@@ -1,0 +1,19 @@
+// Default values that are closures, for parameters and struct fields.
+
+const N = 3
+
+fun apply(x: Int, f: (Int) -> Int = { v -> v * 2 }) -> Int = f(x)
+
+fun pick(x: Int = if N > 2 { 10 } else { 20 }) -> Int = x
+
+struct Op {
+    name: String
+    f: (Int) -> Int = { v -> v + 1 }
+}
+
+fun main() {
+    print(apply(3), apply(3) { it - 1 })
+    let o = Op(name = "inc")
+    print(o.name, (o.f)(1))
+    print(pick(), pick(1))
+}

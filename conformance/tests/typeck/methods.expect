@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `zero` is a static function; call it through its type: `V.zero(…)`
+  --> tests/typeck/methods.sur:24:11
+   |
+24 |     v.zero()
+   |           ^
+   = 16 more type errors; fix this one first

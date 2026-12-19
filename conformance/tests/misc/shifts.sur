@@ -1,0 +1,19 @@
+// Shifts (spec 03 §3.1): bits shifted out are dropped, as in Rust, for every integer
+// type; the count is read at run time here, so nothing is folded at compile time.
+import std.env
+
+fun main() {
+    let z = env.args().count - 1
+    print(1 << (63 + z), 3 << (62 + z), 1 << (10 + z), -1 >> (63 + z), (-8) >> (1 + z))
+    let one8: Int8 = 1
+    let k8: Int8 = Int8(7 + z)
+    print(one8 << k8, Int8(-128) >> Int8(7 + z), Int8(96) << Int8(1 + z))
+    let oneU8: UInt8 = 1
+    print(oneU8 << UInt8(7 + z), UInt8(255) >> UInt8(4 + z), UInt8(200) << UInt8(1 + z))
+    print(Int16(1) << Int16(15 + z), UInt16(65535) << UInt16(8 + z))
+    print(Int32(1) << Int32(31 + z), UInt32(1) << UInt32(31 + z))
+    var x = 5
+    x <<= 2 + z
+    x >>= 1 + z
+    print(x)
+}

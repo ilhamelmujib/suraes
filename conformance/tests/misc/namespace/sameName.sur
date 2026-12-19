@@ -1,0 +1,26 @@
+// Two types of one name in different modules get their own drop, copy, show and
+// compare functions (a package's `Value` next to `json.Value` once crashed on drop).
+import std.json
+import params
+
+fun count(vs: [params.Value]) -> Int {
+    var n = 0
+    for v in vs {
+        when v {
+            .text(s) -> { n += s.count }
+            .bytes(b) -> { n += b.count }
+            .none -> {}
+        }
+    }
+    n
+}
+
+fun main() -> Result[(), Error] {
+    let ps = [params.Value.text("a" + "bc"), params.Value.bytes([1, 2]), params.Value.none]
+    print(count(ps), ps)
+    let docs = json.decode[List[Map[String, json.Value]]]("[{{\"a\": [1, 2]}}]")?
+    print(docs[0]["a"].at(1)?.asInt(), docs)
+    let copy = ps
+    print(copy == ps)
+    ok(())
+}

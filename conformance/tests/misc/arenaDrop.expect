@@ -1,0 +1,18 @@
+@@@ run
+@@@ stdout
+-- arena
+a b p
+  drop r1
+  drop r0
+  drop pair p
+  drop b
+  drop a
+after: 4
+-- nested
+inner arena
+  drop inner arena
+inner done
+outer arena
+  drop outer arena
+-- end
+  drop outside

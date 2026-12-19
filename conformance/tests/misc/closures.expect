@@ -1,0 +1,34 @@
+@@@ run
+@@@ stdout
+-- returned closure
+hello g
+hello g
+-- end of block
+  drop g
+-- overwritten field
+hello b1
+  drop b1
+hello b2
+-- list of closures
+2
+  drop l1
+-- end of block
+  drop l3
+  drop l2
+  drop b2
+-- local function
+5
+-- non-escaping lambda
+21
+-- function value
+12
+-- optional closure
+hello opt
+  drop opt
+-- end of block
+  drop local
+-- returned local function
+110
+-- end of block
+  drop counter
+300000

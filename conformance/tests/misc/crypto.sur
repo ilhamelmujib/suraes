@@ -1,0 +1,28 @@
+// std.crypto against published test vectors: SHA-256 (FIPS 180-4 examples), HMAC
+// (RFC 4231 case 2 and a common example), PBKDF2 (RFC 7914 §11).
+import std.crypto
+
+fun main() {
+    print(crypto.hex(crypto.sha256("".bytes())))
+    print(crypto.hex(crypto.sha256("abc".bytes())))
+    print(crypto.hex(crypto.sha256("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".bytes())))
+    // 55 and 56 bytes: the padding fits in the last block, or needs one more
+    print(crypto.hex(crypto.sha256(List.filled(55, UInt8(97))))[0:16])
+    print(crypto.hex(crypto.sha256(List.filled(56, UInt8(97))))[0:16])
+    print(crypto.hex(crypto.sha256(List.filled(1000, UInt8(97)))))
+    print(crypto.hex(crypto.hmacSha256("Jefe".bytes(), "what do ya want for nothing?".bytes())))
+    print(crypto.hex(crypto.hmacSha256("key".bytes(), "The quick brown fox jumps over the lazy dog".bytes())))
+    // a key longer than a block is hashed first
+    print(crypto.hex(crypto.hmacSha256(List.filled(131, UInt8(0xaa)), "Test Using Larger Than Block-Size Key - Hash Key First".bytes())))
+    print(crypto.hex(crypto.pbkdf2("passwd".bytes(), "salt".bytes(), 1, length=64)))
+    print(crypto.hex(crypto.pbkdf2("password".bytes(), "salt".bytes(), 4096, length=20)))
+    let stored = crypto.hashPassword("secret", rounds=1000)
+    let parts = stored.split("$")
+    print(parts[0], parts[1], parts[2].count, parts[3].count)
+    print(crypto.checkPassword("secret", stored), crypto.checkPassword("Secret", stored), crypto.checkPassword("secret", "plain"))
+    print(crypto.hashPassword("secret", rounds=1000) != stored)
+    let r = crypto.randomBytes(300)
+    print(r.count, r != crypto.randomBytes(300))
+    print(crypto.fromHex("0aFF"), crypto.fromHex("abc"), crypto.fromHex("zz"))
+    print(crypto.equal([1, 2], [1, 2]), crypto.equal([1, 2], [1, 3]), crypto.equal([1], [1, 1]))
+}

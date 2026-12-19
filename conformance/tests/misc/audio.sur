@@ -1,0 +1,98 @@
+// std.ai.audio: WAV files (16-bit stereo here), mono, resampling, mel filters, and
+// the log-mel spectrogram of Whisper.
+import std.ai.*
+import std.ai.audio.{Audio, logMel, melFilters}
+import std.env
+import std.fs
+import std.math
+
+fun le(out: [UInt8], v: Int, n: Int) -> [UInt8] {
+    var o = out
+    for i in 0..<n {
+        o.append(UInt8((v >> (8 * i)) & 255))
+    }
+    o
+}
+
+fun ascii(out: [UInt8], s: String) -> [UInt8] {
+    var o = out
+    for c in s.chars() {
+        o.append(UInt8(Int(c)))
+    }
+    o
+}
+
+/// One second of a 440 Hz tone at 8 kHz, 16-bit, the right channel silent.
+fun wav() -> [UInt8] {
+    let rate = 8000
+    var data: [UInt8] = []
+    for i in 0..<rate {
+        let v = Int(16384.0 * math.sin(2.0 * math.PI * 440.0 * Double(i) / Double(rate)))
+        data = le(data, v & 0xFFFF, 2)
+        data = le(data, 0, 2)
+    }
+    var b = ascii([], "RIFF")
+    b = le(b, 36 + 8 + data.count, 4)
+    b = ascii(b, "WAVEfmt ")
+    b = le(b, 16, 4)
+    b = le(b, 1, 2)
+    b = le(b, 2, 2)
+    b = le(b, rate, 4)
+    b = le(b, rate * 4, 4)
+    b = le(b, 4, 2)
+    b = le(b, 16, 2)
+    // a chunk to skip
+    b = ascii(b, "LIST")
+    b = le(b, 3, 4)
+    b = ascii(b, "abc")
+    b.append(0)
+    b = ascii(b, "data")
+    b = le(b, data.count, 4)
+    b + data
+}
+
+fun main() -> Result[(), Error] {
+    let path = "{env.var("TMPDIR") ?? "/tmp"}/suraes-audio-test.wav"
+    fs.writeBytes(path, wav())?
+    let a = Audio.readWav(path)?
+    fs.remove(path)?
+    print(a.rate, a.channels, a.samples.count, a.seconds)
+    // a file still being written (a recording): its data chunk says 0 bytes; its data
+    // goes to the end of the file, in whole frames (the 3 bytes of a half frame left out)
+    var growing = wav()
+    for i in 52..<56 {
+        growing[i] = 0
+    }
+    growing = growing + [1, 2, 3]
+    fs.writeBytes(path, growing)?
+    let g = Audio.readWav(path)?
+    fs.remove(path)?
+    print(g.samples.count, g.seconds)
+    let m = a.mono()
+    print(m.channels, m.samples.count, (Double(m.samples[2]) * 1000.0).round() / 1000.0)
+    let r = m.resampled(16000)
+    var worst = 0.0
+    for i in 200..<r.samples.count - 200 {
+        let want = 0.25 * math.sin(2.0 * math.PI * 440.0 * Double(i) / 16000.0)
+        let d = (Double(r.samples[i]) - want).abs()
+        if d > worst {
+            worst = d
+        }
+    }
+    print(r.rate, r.samples.count, worst < 0.001)
+    let f = melFilters()
+    print(f.shape, f.min() >= 0.0)
+    let mel = logMel(r)
+    print(mel.shape)
+    // the tone is in the mel band around 440 Hz; the silence after it is at the floor
+    let column = mel.T.to_list()[50]
+    var best = 0
+    for i in 0..<80 {
+        if column[i] > column[best] {
+            best = i
+        }
+    }
+    let floor = mel.T.to_list()[2000]
+    print(best, (floor[0] * 1000.0).round() / 1000.0, (Double(mel.max()) * 1000.0).round() / 1000.0)
+    ok(())
+}

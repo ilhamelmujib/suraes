@@ -1,0 +1,49 @@
+// A field of a class object changed while the same object is reachable another way
+// (audit H4): the code that changes it must not keep using a value that was freed.
+class Box {
+    items: [String] = []
+}
+
+fun junk() -> Int {
+    var j: [String] = []
+    for i in 0..<50 {
+        j.append("JUNK-{i}-zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")
+    }
+    j.count
+}
+
+// `&b.items` and `b` in one call: the callee replaces the field it is changing.
+// The `inout` value is written back when the call ends (copy-in, write-back).
+fun addTwice(inout xs: [String], b: Box) {
+    xs.append("added {junk()}")
+    b.items = []
+    let k = junk()
+    xs.append("again {k}")
+}
+
+// An argument that replaces the field the method changes: arguments are evaluated
+// before the receiver is read (spec 04 §4.4).
+fun reset(b: Box) -> String {
+    b.items = []
+    "arg {junk()}"
+}
+
+fun main() {
+    let b = Box()
+    b.items = ["first long long long long long long long long long"]
+    addTwice(&b.items, b)
+    print(b.items)
+
+    let c = Box()
+    for i in 0..<4 {
+        c.items.append("item {i} long long long long long long long long")
+    }
+    c.items.append(reset(c))
+    print(c.items)
+
+    // without another way to reach the object nothing changes
+    let d = Box()
+    d.items.append("one")
+    d.items.append("two {junk()}")
+    print(d.items)
+}

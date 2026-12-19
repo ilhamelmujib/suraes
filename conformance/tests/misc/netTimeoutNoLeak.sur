@@ -1,0 +1,25 @@
+// A read that times out, and a write to a closed connection, give their error and
+// free its message (every test checks for leaks).
+import std.net
+
+fun main() {
+    let l = net.listen("127.0.0.1:0").unwrap()
+    let c = net.connect(l.address).unwrap()
+    let s = l.accept().unwrap()
+    c.setTimeout(0.05)
+    var buf: [UInt8] = []
+    when c.readInto(&buf) {
+        ok(n) -> print("read", n)
+        err(e) -> print(e.message())
+    }
+    when c.read() {
+        ok(b) -> print("read", b.count)
+        err(e) -> print(e.message())
+    }
+    s.close()
+    c.close()
+    when c.write([1, 2, 3]) {
+        ok(_) -> print("closed: nothing sent")
+        err(e) -> print(e.message().startsWith("write failed"))
+    }
+}

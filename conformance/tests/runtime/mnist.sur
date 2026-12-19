@@ -1,0 +1,38 @@
+// A small MLP on MNIST (IDX) files with `seed`: the results are deterministic, so the
+// suraes runtime and the Rust runtime can be compared (data: ~/.suraes/data).
+import std.ai.*
+import std.ai.nn.{Linear, crossEntropy}
+import std.ai.optim.{Adam}
+import std.ai.data.{Dataset, mnist, batches}
+
+struct Mlp {
+    l1: Linear[784, 32] = Linear.init()
+    l2: Linear[32, 10] = Linear.init()
+
+    fun forward[B: dim](x: Float[B, 784]) -> Float[B, 10] = l2(l1(x).relu())
+}
+
+fun batchLoss(m: Mlp, x: Float[?, 784], y: Int64[?]) -> Float = crossEntropy(m.forward(x), y)
+
+fun main() -> Result[(), Error] {
+    seed(3)
+    let (train, test) = mnist.load("~/.suraes/data")?
+    print(train.x.shape, train.y.shape, test.x.shape, train.x[0, 100:104], train.y[:8])
+    var model = Mlp()
+    var opt = Adam(lr=1e-3)
+    for epoch in 1..=2 {
+        var total = 0.0
+        for (x, y) in batches(train, size=32, shuffle=true) {
+            let (loss, g) = valueAndGrad(batchLoss)(model, x, y)
+            opt.step(&model, g)
+            total += Double(loss)
+        }
+        print("epoch {epoch}: loss = {total}")
+    }
+    let pred = model.forward(test.x).argmax(axis=1)
+    print(pred[:10], Double(pred.eq(test.y).mean()))
+    model.save("mlp.safetensors")?
+    let back = Mlp.load("mlp.safetensors")?
+    print(back.l2.b)
+    ok(())
+}

@@ -1,0 +1,5 @@
+// expect: `add` is only available on `Atomic[Int]`
+fun main() {
+    let b = Atomic(true)
+    print(b.add(true))
+}

@@ -1,0 +1,23 @@
+// Model.load builds the value from the file: fields without defaults are fine,
+// and fields that are not saved (ints, strings) get their default or zero.
+import std.ai.*
+
+struct Layer {
+    w: Float[2, 2]
+    b: Float[2]
+}
+
+struct Net {
+    l1: Layer
+    scale: Float
+    name: String = "net"
+    steps: Int
+}
+
+fun main() -> Result[(), Error] {
+    let n = Net(l1 = Layer(w = ones(2, 2), b = tensor([0.5, -1.0])), scale = 3.0, name = "x", steps = 7)
+    n.save("paramsLoad.safetensors")?
+    let back = Net.load("paramsLoad.safetensors")?
+    print(back.l1.w, back.l1.b, back.scale, back.name, back.steps)
+    ok(())
+}

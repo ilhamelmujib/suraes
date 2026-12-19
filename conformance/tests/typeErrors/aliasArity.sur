@@ -1,0 +1,4 @@
+// expect: type alias `Pair` takes 1 type arguments, but 2 were given
+typealias Pair[T] = (T, T)
+fun f(p: Pair[Int, String]) {}
+fun main() {}

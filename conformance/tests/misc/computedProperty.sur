@@ -1,0 +1,77 @@
+struct Rect {
+    w: Double
+    h: Double
+
+    var area: Double {
+        w * h
+    }
+
+    var label: String {
+        "{w}x{h}"
+    }
+
+    var isSquare: Bool {
+        w == h
+    }
+}
+
+enum Shape {
+    circle(Double)
+    box(Rect)
+
+    var area: Double {
+        when self {
+            .circle(r) -> 3.0 * r * r
+            .box(b) -> b.area
+        }
+    }
+}
+
+class Counter {
+    n: Int
+
+    var doubled: Int {
+        n * 2
+    }
+}
+
+protocol Named {
+    var title: String
+}
+
+struct Book: Named {
+    name: String
+
+    var title: String {
+        "Book: {name}"
+    }
+}
+
+fun show[T: Named](x: T) -> String = x.title
+
+extension List[T] {
+    var lastIndex: Int {
+        self.count - 1
+    }
+}
+
+fun main() {
+    let r = Rect(w=2.0, h=3.0)
+    print(r.area, r.label, r.isSquare)
+    let shapes = [Shape.circle(1.0), Shape.box(Rect(w=2.0, h=2.0))]
+    for s in shapes {
+        print(s.area)
+    }
+    let c = Counter(n=21)
+    print(c.doubled)
+    c.n = 5
+    print(c.doubled)
+    print(show(Book(name="Dune")))
+    print([1, 2, 3].lastIndex)
+    var labels: [String] = []
+    for i in 1..=3 {
+        let x = Rect(w=Double(i), h=1.0)
+        labels.append(x.label)
+    }
+    print(labels, labels.map { it.count })
+}

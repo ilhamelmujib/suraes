@@ -1,0 +1,6 @@
+// expect: `Job` uses @derive(Default), but field `f` of type `fn(Int) -> Int` has no default value
+@derive(Default)
+struct Job {
+    f: (Int) -> Int
+}
+fun main() {}

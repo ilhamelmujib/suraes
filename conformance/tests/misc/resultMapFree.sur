@@ -1,0 +1,19 @@
+// Result.map frees the old ok value of a temporary result (it leaked before), and
+// leaves a result in a variable usable.
+struct A {
+    id: Int
+    name: String
+}
+
+fun make(n: String) -> Result[A, String] = ok(A(id=1, name=n))
+
+fun main() {
+    print(make("a{1}").map { it.name }, make("b{2}").map { it.id })
+    let r = make("p{1}")
+    // a place, not a temporary: r stays usable
+    let a = r.map { it.name }
+    let b = r.map { it }
+    print(a, b, r)
+    let c = make("q{2}").map { it }
+    print(c)
+}

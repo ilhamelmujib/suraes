@@ -1,0 +1,23 @@
+// The same for an object made in an `arena`: its `drop()` runs as the arena ends,
+// and storing `self` outside would keep a reference to the arena's memory.
+class Registry {
+    keep: [Node] = []
+}
+
+@allow(cycle)
+class Node: Drop {
+    name: String
+    reg: Registry
+    fun drop() {
+        reg.keep.append(self)
+    }
+}
+
+fun main() {
+    let r = Registry()
+    let n = arena {
+        let x = Node(name="an arena node with a long name", reg=r)
+        x.name.count
+    }
+    print("not reached", n, r.keep.count)
+}

@@ -1,0 +1,17 @@
+@@@ run
+@@@ stdout
+level true
+{"level":"info","user":"ana","items":3,"msg":"order placed"}
+{"level":"warn","seconds":1.5,"retry":true}
+{"level":"error","quote":"say \"hi\"\n\ttab","nan":null,"msg":""}
+{"level":"error","min":-9223372036854775808,"msg":"at"}
+debug on false warn on true
+{"level":"info","component":"db","shard":2,"sql":"select 1","msg":"query"}
+{"level":"trace","component":"db","shard":2,"msg":"now written"}
+{"level":"debug","unicode":"héllo ✓","msg":"ü"}
+between
+level=info user=ana note="two words" empty="" msg="order placed"
+level=warn bad_key_="a=b" inf=+Inf ok=false
+level=error component=http status=500 msg=failed
+level=info component=db shard=2 msg="context made with JSON on"
+level off true

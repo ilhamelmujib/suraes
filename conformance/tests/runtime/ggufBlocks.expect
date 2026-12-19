@@ -1,0 +1,26 @@
+@@@ run
+@@@ stdout
+known 0.0 15.0 -1.0 -16.0
+q4_0 (3, 6) true
+q5_0 (3, 7) true
+q8_0 (3, 7) true
+q4_k (3, 5) true
+q6_k (3, 5) true
+f16 (3, 6) true
+big5 (3, 1101) true
+big8 (3, 1101) true
+gate8 (3, 1104) true
+up8 (3, 1104) true
+big5 threads true
+big8 threads true
+big5 batch (40, 1101) true true
+big5 float32 batch true
+big8 batch (40, 1101) true true
+big8 float32 batch true
+linears (1, 1101) (1, 1101) true
+linears (40, 1101) (40, 1101) true
+feedForward (1, 64) true true
+feedForward (3, 64) true true
+feedForward (40, 64) true true
+rows (3, 64) true
+live 0

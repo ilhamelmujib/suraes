@@ -1,0 +1,8 @@
+// `process.exit` ends the program with an exit code, without running `defer`.
+
+import std.process
+fun main() {
+    defer print("not printed")
+    print("bye")
+    process.exit(3)
+}

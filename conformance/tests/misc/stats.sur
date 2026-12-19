@@ -1,0 +1,37 @@
+import std.stats
+
+// std.stats: paired comparisons that tell a real difference from noise
+fun main() {
+    print(stats.mean([1.0, 2.0, 3.0]), stats.mean([]))
+
+    // the same scores: no difference
+    let same = stats.compare([1.0, 0.0, 0.5, 1.0], [1.0, 0.0, 0.5, 1.0])
+    print(same.verdict, same.mean, same.wins, same.losses)
+
+    // 40 items, each up by 0.2: better, and the interval is tight
+    var a: [Double] = []
+    var b: [Double] = []
+    for i in 0..<40 {
+        let base = Double(i % 5) / 5.0
+        b.append(base)
+        a.append(base + 0.2)
+    }
+    let up = stats.compare(a, b)
+    print(up.verdict, up.items, up.wins, up.low > 0.19, up.high < 0.21)
+    print(stats.compare(b, a).verdict)
+
+    // 50 tasks, 3 more passed and 1 fewer: within the noise
+    var x: [Double] = []
+    var y: [Double] = []
+    for i in 0..<50 {
+        let pass = if i < 20 { 1.0 } else { 0.0 }
+        y.append(pass)
+        x.append(if i >= 20 && i < 23 { 1.0 } else if i == 0 { 0.0 } else { pass })
+    }
+    let small = stats.compare(x, y)
+    print(small.verdict, small.wins, small.losses, small.low < 0.0, small.high > 0.0)
+
+    // the same scores give the same interval on every run
+    let again = stats.compare(x, y)
+    print(again.low == small.low && again.high == small.high)
+}

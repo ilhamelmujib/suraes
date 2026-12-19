@@ -1,0 +1,20 @@
+@@@ run
+@@@ stdout
+items 100 true
+nodes 30 true
+lists 30 true
+maps 30 true
+kind true
+schema {"type":"array","prefixItems":[{"type":"integer","minimum":0,"maximum":255},{"anyOf":[{"enum":["small","medium","large"]},{"type":"null"}]}],"minItems":2,"maxItems":2}
+range 6 7 40
+range 37 42 40
+range -15 -11 40
+range 100 120 40
+tool double Doubles a number. {"type":"object","properties":{"x":{"description":"the number.","type":"integer"}},"required":["x"],"additionalProperties":false}
+run 42
+bad args true
+chat 4 true
+confirm wipe {}
+policy false 1 ["{\"error\": \"the user did not allow this call\"}"]
+confirm wipe {}
+policy true 1 ["\"wiped\""]

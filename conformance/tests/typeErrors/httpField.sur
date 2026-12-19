@@ -1,0 +1,7 @@
+// expect: type `Response` has no field `code`
+import std.http
+fun main() -> Result[(), Error] {
+    let r = http.get("http://localhost/")?
+    print(r.code)
+    ok(())
+}

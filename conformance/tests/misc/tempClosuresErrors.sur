@@ -1,0 +1,38 @@
+// Values made for one use are freed: a closure called right away (`f(1)(2)`), a
+// custom error turned into `Error` by `?` or `Error.msg`, and the result of `mapErr`.
+enum CfgError: Error {
+    missing(key: String)
+
+    fun message() -> String = when self {
+        .missing(k) -> "key '{k}' is missing"
+    }
+}
+
+fun makeAdder(n: Int) -> (Int) -> Int = { x -> x + n }
+
+fun parse(n: Int) -> Result[Int, CfgError] {
+    if n > 1 {
+        return err(CfgError.missing("k{n}"))
+    }
+    ok(n)
+}
+
+fun load(n: Int) -> Result[Int, Error] {
+    let v = parse(n)?
+    ok(v * 10)
+}
+
+fun divide(a: Int, b: Int) -> Result[Int, String] {
+    if b == 0 {
+        return err("division by zero")
+    }
+    ok(a / b)
+}
+
+fun main() {
+    let curry = { a: Int -> { b: Int -> { c: Int -> a * 100 + b * 10 + c } } }
+    print(makeAdder(-1)(0), curry(1)(2)(3))
+    print(load(1), load(5))
+    print(Error.msg(CfgError.missing("k")))
+    print(divide(8, 0).mapErr { it.uppercased() }, divide(8, 2).map { it * 100 })
+}

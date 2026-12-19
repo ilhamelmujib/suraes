@@ -1,0 +1,49 @@
+// Loops without calls work on their own copies of the variables they share
+// with the rest of the function (copied in before, copied back on every way
+// out): values changed in the loop and read after it, `break` and `return`
+// from inside, nested loops, and a value that lives across a call.
+
+fun firstOver(xs: [Int], limit: Int) -> Int {
+    var sum = 0
+    for x in xs {
+        sum += x
+        if sum > limit {
+            return x
+        }
+    }
+    -sum
+}
+
+fun noisy(x: Double) -> Double {
+    print("call {x}")
+    x * 2.0
+}
+
+fun main() {
+    var a = 1
+    var b = 0.5
+    var i = 0
+    while i < 10 {
+        a = a * 3 % 101
+        b = b * 1.5 + 0.25
+        if a == 22 {
+            break
+        }
+        i += 1
+    }
+    print(a, b, i)
+
+    print(firstOver([4, 8, 15, 16, 23, 42], 30), firstOver([1, 2], 30))
+
+    // the same constants inside and outside the loop, a call before it
+    let k = noisy(0.75)
+    var acc = 0.0
+    var n = 0
+    for r in 0..<4 {
+        for c in 0..<3 {
+            acc += k * 0.75 + Double(r * c) * 0.75
+            n += 1
+        }
+    }
+    print(acc, n, k * 0.75)
+}

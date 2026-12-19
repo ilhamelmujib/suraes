@@ -1,0 +1,9 @@
+// expect: holds a `py.Object`, which is not `Sendable` and cannot be used inside `par for`
+import py "math" as pm
+
+fun main() {
+    let xs = [pm.e]
+    par for i in 0..<2 {
+        print(xs.len() + i)
+    }
+}

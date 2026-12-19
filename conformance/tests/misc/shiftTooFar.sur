@@ -1,0 +1,10 @@
+// A shift by the type's width or more panics: the machine would use the count modulo
+// 64 (`1 << 65` was 2), and a value silently made of the wrong bits is worse.
+import std.env
+
+fun main() {
+    // `env.args()` holds the program's name: n is 64
+    let n = env.args().count + 63
+    print(1 << (n - 1))
+    print(1 << n)
+}

@@ -1,0 +1,6 @@
+// expect: operator `+` cannot combine `Int32` and `Double`
+fun main() {
+    let small: Int32 = 42
+    let pi: Double = 3.14
+    let z = small + pi
+}

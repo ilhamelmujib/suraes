@@ -1,0 +1,9 @@
+@@@ run
+@@@ stdout
+true true true true true
+["0.9z", "1.2b", "1.2c"]
+some(Version(major: 1, minor: 2, tag: "c")) some(Version(major: 0, minor: 9, tag: "z"))
+["0.5 nil", "1.5 nil", "1.5 some(\"x\")"]
+true true true true true
+[(1, "b"), (1, "z"), (2, "a")] some((1, "b"))
+["fig", "kiwi", "pear", "apple"]

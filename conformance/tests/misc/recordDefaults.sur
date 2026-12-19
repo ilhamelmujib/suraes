@@ -1,0 +1,58 @@
+// `@derive(Record)`: a field with a default keeps it when the record does not have the
+// field (`select id, title` for a struct with `done: Bool = false`), and is read when it
+// does. A reader without `hasField` (the default: yes) reads every field.
+import std.record
+
+@derive(Record)
+struct Todo {
+    id: Int
+    title: String
+    done: Bool = false
+    priority: Int = 3
+    note: String? = nil
+}
+
+/// Columns by name, as a database row.
+struct Named {
+    cols: [String: String]
+}
+
+extension Named: record.RecordReader {
+    fun fieldInt(at: Int, name: String) -> Result[Int, Error] = ok((cols.get(name) ?? "").parseInt()?)
+    fun fieldDouble(at: Int, name: String) -> Result[Double, Error] = ok((cols.get(name) ?? "").parseDouble()?)
+    fun fieldBool(at: Int, name: String) -> Result[Bool, Error] = ok(cols.get(name) == some("t"))
+    fun fieldText(at: Int, name: String) -> Result[String, Error] {
+        let some(v) = cols.get(name) else { return err(Error.msg("no column {name}")) }
+        ok(v)
+    }
+    fun fieldIsNull(at: Int, name: String) -> Result[Bool, Error] = ok(cols.get(name) == some(""))
+    fun hasField(at: Int, name: String) -> Bool = cols.containsKey(name)
+}
+
+/// Every field by position, and no `hasField`.
+struct Cells {
+    vals: [String]
+}
+
+extension Cells: record.RecordReader {
+    fun fieldInt(at: Int, name: String) -> Result[Int, Error] = ok(self.vals[at].parseInt()?)
+    fun fieldDouble(at: Int, name: String) -> Result[Double, Error] = ok(self.vals[at].parseDouble()?)
+    fun fieldBool(at: Int, name: String) -> Result[Bool, Error] = ok(self.vals[at] == "t")
+    fun fieldText(at: Int, name: String) -> Result[String, Error] = ok(self.vals[at])
+    fun fieldIsNull(at: Int, name: String) -> Result[Bool, Error] = ok(self.vals[at] == "")
+}
+
+fun main() -> Result[(), Error] {
+    // `select id, title`: the rest keeps its defaults
+    print(Todo.fromRecord(Named(cols=["id": "1", "title": "write"]))?)
+    // all of them
+    print(Todo.fromRecord(Named(cols=["id": "2", "title": "read", "done": "t", "priority": "1", "note": "soon"]))?)
+    // a present optional that is NULL
+    print((Todo.fromRecord(Named(cols=["id": "3", "title": "x", "note": ""]))?).note ?? "-")
+    // a field without a default is still required
+    if let err(e) = Todo.fromRecord(Named(cols=["id": "4"])) {
+        print(e.message())
+    }
+    print(Todo.fromRecord(Cells(vals=["5", "y", "t", "2", "z"]))?)
+    ok(())
+}

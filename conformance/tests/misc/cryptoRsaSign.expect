@@ -1,0 +1,115 @@
+@@@ run
+@@@ stdout
+ok   rsa1024 sha256 pkcs1
+ok   rsa1024 sha256 pkcs1 verifies
+ok   rsa1024 sha256 pkcs1 verifies prepared
+ok   rsa1024 sha256 pkcs1 prepared wrong digest
+ok   rsa1024 sha256 pss
+ok   rsa1024 sha256 pss verifies
+ok   rsa1024 sha256 pss verifies prepared
+ok   rsa1024 sha256 pss prepared wrong digest
+ok   rsa1024 sha384 pkcs1
+ok   rsa1024 sha384 pkcs1 verifies
+ok   rsa1024 sha384 pkcs1 verifies prepared
+ok   rsa1024 sha384 pkcs1 prepared wrong digest
+ok   rsa1024 sha384 pss
+ok   rsa1024 sha384 pss verifies
+ok   rsa1024 sha384 pss verifies prepared
+ok   rsa1024 sha384 pss prepared wrong digest
+ok   rsa1024 sha512 pkcs1
+ok   rsa1024 sha512 pkcs1 verifies
+ok   rsa1024 sha512 pkcs1 verifies prepared
+ok   rsa1024 sha512 pkcs1 prepared wrong digest
+ok   rsa1024 sha512 pss does not fit
+ok   rsa1024 pss random verifies
+ok   rsa1024 pss random differs
+ok   rsa1024 pss random wrong digest
+ok   rsa2048 sha256 pkcs1
+ok   rsa2048 sha256 pkcs1 verifies
+ok   rsa2048 sha256 pkcs1 verifies prepared
+ok   rsa2048 sha256 pkcs1 prepared wrong digest
+ok   rsa2048 sha256 pss
+ok   rsa2048 sha256 pss verifies
+ok   rsa2048 sha256 pss verifies prepared
+ok   rsa2048 sha256 pss prepared wrong digest
+ok   rsa2048 sha384 pkcs1
+ok   rsa2048 sha384 pkcs1 verifies
+ok   rsa2048 sha384 pkcs1 verifies prepared
+ok   rsa2048 sha384 pkcs1 prepared wrong digest
+ok   rsa2048 sha384 pss
+ok   rsa2048 sha384 pss verifies
+ok   rsa2048 sha384 pss verifies prepared
+ok   rsa2048 sha384 pss prepared wrong digest
+ok   rsa2048 sha512 pkcs1
+ok   rsa2048 sha512 pkcs1 verifies
+ok   rsa2048 sha512 pkcs1 verifies prepared
+ok   rsa2048 sha512 pkcs1 prepared wrong digest
+ok   rsa2048 sha512 pss
+ok   rsa2048 sha512 pss verifies
+ok   rsa2048 sha512 pss verifies prepared
+ok   rsa2048 sha512 pss prepared wrong digest
+ok   rsa2048 pss random verifies
+ok   rsa2048 pss random differs
+ok   rsa2048 pss random wrong digest
+ok   damaged qinv is refused
+ok   damaged dp is refused
+ok   damaged dq is refused
+ok   damaged p is refused
+ok   damaged n is refused
+ok   wrong digest length is refused
+ok   pss wrong digest length is refused
+ok   rsa2048 sha256 pkcs1
+ok   rsa2048 sha256 pkcs1 verifies
+ok   rsa2048 sha256 pkcs1 verifies prepared
+ok   rsa2048 sha256 pkcs1 prepared wrong digest
+ok   rsa2048 sha256 pss
+ok   rsa2048 sha256 pss verifies
+ok   rsa2048 sha256 pss verifies prepared
+ok   rsa2048 sha256 pss prepared wrong digest
+ok   rsa2048 sha384 pkcs1
+ok   rsa2048 sha384 pkcs1 verifies
+ok   rsa2048 sha384 pkcs1 verifies prepared
+ok   rsa2048 sha384 pkcs1 prepared wrong digest
+ok   rsa2048 sha384 pss
+ok   rsa2048 sha384 pss verifies
+ok   rsa2048 sha384 pss verifies prepared
+ok   rsa2048 sha384 pss prepared wrong digest
+ok   rsa2048 sha512 pkcs1
+ok   rsa2048 sha512 pkcs1 verifies
+ok   rsa2048 sha512 pkcs1 verifies prepared
+ok   rsa2048 sha512 pkcs1 prepared wrong digest
+ok   rsa2048 sha512 pss
+ok   rsa2048 sha512 pss verifies
+ok   rsa2048 sha512 pss verifies prepared
+ok   rsa2048 sha512 pss prepared wrong digest
+ok   rsa2048 pss random verifies
+ok   rsa2048 pss random differs
+ok   rsa2048 pss random wrong digest
+ok   rsa3072 sha256 pkcs1
+ok   rsa3072 sha256 pkcs1 verifies
+ok   rsa3072 sha256 pkcs1 verifies prepared
+ok   rsa3072 sha256 pkcs1 prepared wrong digest
+ok   rsa3072 sha256 pss
+ok   rsa3072 sha256 pss verifies
+ok   rsa3072 sha256 pss verifies prepared
+ok   rsa3072 sha256 pss prepared wrong digest
+ok   rsa3072 sha384 pkcs1
+ok   rsa3072 sha384 pkcs1 verifies
+ok   rsa3072 sha384 pkcs1 verifies prepared
+ok   rsa3072 sha384 pkcs1 prepared wrong digest
+ok   rsa3072 sha384 pss
+ok   rsa3072 sha384 pss verifies
+ok   rsa3072 sha384 pss verifies prepared
+ok   rsa3072 sha384 pss prepared wrong digest
+ok   rsa3072 sha512 pkcs1
+ok   rsa3072 sha512 pkcs1 verifies
+ok   rsa3072 sha512 pkcs1 verifies prepared
+ok   rsa3072 sha512 pkcs1 prepared wrong digest
+ok   rsa3072 sha512 pss
+ok   rsa3072 sha512 pss verifies
+ok   rsa3072 sha512 pss verifies prepared
+ok   rsa3072 sha512 pss prepared wrong digest
+ok   rsa3072 pss random verifies
+ok   rsa3072 pss random differs
+ok   rsa3072 pss random wrong digest
+ok   short key verifies nothing

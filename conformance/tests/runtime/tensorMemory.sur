@@ -1,0 +1,135 @@
+// Tensors are freed (Phase 6a): every loop below ends with as many live tensor
+// objects as it started with (`sr_t_live` counts them in the runtime).
+import std.ai.*
+import std.ai.nn.{Linear, crossEntropy, mse}
+import std.ai.optim.{Adam, Sgd}
+import std.ai.data.{Dataset, batches}
+
+@extern
+unsafe fun sr_t_live() -> Int
+
+fun live() -> Int = unsafe { sr_t_live() }
+
+struct Mlp {
+    l1: Linear[4, 8] = Linear.init()
+    l2: Linear[8, 3] = Linear.init()
+}
+
+struct P {
+    w: Float[3] = zeros(3)
+    b: Float = 0.0
+}
+
+fun netloss(m: Mlp, x: Float[?, 4], y: Int64[?]) -> Float = crossEntropy(m.l2(m.l1(x).relu()), y)
+
+fun f(p: P, x: Float[5, 3]) -> Float = ((x @ p.w + p.b).tanh() ** 2).mean() + p.w.norm() + Float(Double(p.w[0]))
+
+fun h(x: Float64[?]) -> Float64 {
+    let y = x.exp() / (x * x + 1.0)
+    y.logSoftmax().sum() - y.max() + (x - 0.5).relu().mean() + x.sqrt().abs().min()
+}
+
+/// Takes the parameters inside an option, as `Llm.hidden(tokens, some(adapter))` does.
+fun withOptional(p: P?, x: Float[5, 3]) -> Float {
+    if let some(q) = p {
+        return f(q, x)
+    }
+    x.sum()
+}
+
+fun fOptional(p: P, x: Float[5, 3]) -> Float = withOptional(some(p), x)
+
+fun check(name: String, before: Int) {
+    let d = live() - before
+    print(name, if d == 0 { "ok" } else { "{d} tensors not freed" })
+}
+
+fun main() {
+    seed(7)
+    let x = randn(16, 4)
+    let y = randint(0, 3, 16)
+    let w = randn(4, 4)
+    let b = randn(4)
+
+    var n0 = live()
+    var z = x
+    for _ in 0..<100 {
+        z = (z @ w + b).tanh()
+    }
+    check("layer loop", n0 + 1)
+
+    n0 = live()
+    var m = Mlp()
+    var m2 = Mlp()
+    var adam = Adam(lr=0.01)
+    var sgd = Sgd(lr=0.1, momentum=0.9)
+    var total = 0.0
+    for _ in 0..<50 {
+        let (l, g) = valueAndGrad(netloss)(m, x, y)
+        adam.step(&m, g)
+        sgd.step(&m2, grad(netloss)(m2, x, y))
+        total += Double(l)
+    }
+    check("training", n0 + 8)
+
+    n0 = live()
+    let p = P(w=tensor([0.5, -0.25, 1.5]), b=0.1)
+    let x5 = randn(5, 3)
+    let q = tensor([0.3, 1.2, 0.8, 2.5]).cast[Float64]()
+    for _ in 0..<20 {
+        let (l, g) = valueAndGrad(f)(p, x5)
+        total += Double(l) + Double(g.w.sum()) + Double(g.b) + Double(grad(h)(q).sum())
+    }
+    check("grad", n0 + 3)
+
+    n0 = live()
+    for _ in 0..<20 {
+        var r = x[:3]
+        r[1, 2] = 5.0
+        r[0] = zeros(4)
+        r[2] += x[5]
+        for row in r {
+            total += Double(row.sum())
+        }
+        let idx = r.flatten().argsort()
+        total += Double(r.flatten()[idx].sum()) + Double(r[1][2]) + Double(r[0, 1:3].sum())
+        total += Double(stack([r[0], r[1]]).sum()) + Double(concat([r, r], axis=1).mean())
+        total += Double(r.reshape(4, 3).transpose().sum()) + Double(zeros(2, 3).sum())
+        total += Double(tensor([[1.0, 2.0], [3.0, 4.0]]).sum()) + Double("{r:.2}".count)
+        total += Double(mse(r, r * 0.5)) + Double(r.norm())
+    }
+    check("indexing", n0)
+
+    n0 = live()
+    for _ in 0..<10 {
+        for (bx, by) in batches(Dataset(x=x, y=y), size=5, shuffle=true) {
+            total += Double(bx.sum()) + Double(by.cast[Float]().sum())
+        }
+    }
+    check("batches", n0)
+
+    // a tensor in a list stays the list's while a loop reads it
+    n0 = live()
+    let held = [x[0], x[1] * 2.0]
+    for _ in 0..<3 {
+        for t in held {
+            total += Double(t.sum())
+        }
+        for (i, t) in held.enumerate() {
+            total += Double(i) + Double(t.shape[0])
+        }
+    }
+    check("listed", n0 + 2)
+    print("listed shapes", held[0].shape, held[1].shape)
+
+    // `some(p)` as an argument: the option (a copy of the gradients' parameters) is freed
+    n0 = live()
+    let p = P(w=randn(3), b=0.5)
+    let xs = randn(5, 3)
+    for _ in 0..<3 {
+        let g = grad(fOptional)(p, xs)
+        total += Double(g.w.sum())
+    }
+    check("optional argument", n0 + 2)
+    print(z.shape, total > -1e30)
+}

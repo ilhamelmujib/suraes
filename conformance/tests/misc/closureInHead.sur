@@ -1,0 +1,52 @@
+// A trailing lambda in the head of `if`, `while`, `for` and `when`: the head goes on
+// after the lambda's `}` to the body's `{` on the same line.
+struct Pool {
+    n: Int
+
+    fun with(body: (Int) -> Int) -> Int = body(n)
+}
+
+fun main() {
+    let xs = [3, -1, 4]
+    if xs.any { x -> x < 0 } {
+        print("a negative")
+    }
+    if xs.all { it > 0 } {
+        print("all positive")
+    } else {
+        print("not all positive")
+    }
+    if xs.any { it > 3 } && xs.count == 3 {
+        print("both")
+    }
+    if xs.filter { it > 100 }.isEmpty {
+        print("none above 100")
+    }
+    for x in xs.filter { it > 0 } {
+        print(x)
+    }
+    var queue = [1, 2, 3]
+    while queue.any { it > 1 } {
+        queue.removeLast()
+    }
+    print(queue)
+    when Pool(n=7).with { k -> k * 2 } {
+        14 -> print("fourteen")
+        else -> print("other")
+    }
+    if xs.any { x ->
+        x == 4
+    } {
+        print("a four")
+    }
+    // the body, as before: a `}` at the end of the line, or before `else`
+    if xs.isEmpty { print("empty") }
+    let kind = when xs.count {
+        3 -> "three"
+        else -> "more"
+    }
+    print(kind)
+    if xs.isEmpty { print("empty") } else { print("not empty") }
+    let o: Int? = 2
+    print([when o { some(x) -> "{x}"; nil -> "-" }, when o { some(x) -> "{x * 2}"; nil -> "-" }])
+}

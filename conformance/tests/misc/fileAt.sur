@@ -1,0 +1,52 @@
+// std.file: reading and writing at positions, growing, truncating, and errors.
+import std.file.{File}
+import std.fs
+
+fun main() -> Result[(), Error] {
+    let path = "suraes_file_at.bin"
+    if fs.exists(path) {
+        fs.remove(path)?
+    }
+    let f = File.open(path)?
+    print(f.size()?)
+    f.writeAt(0, "hello".bytes())?
+    f.writeAt(10, "world".bytes())?
+    print(f.size()?, f.readAt(0, 15)?)
+    print((f.readAt(10, 100)?).count, f.readAt(100, 4)?)
+    f.writeAt(1, "EL".bytes())?
+    f.sync()?
+    print((fs.readBytes(path)?)[0:5])
+    f.truncate(3)?
+    print(f.size()?, f.readAt(0, 10)?)
+    f.close()
+    f.close()
+    print(f.size().isErr(), f.readAt(0, 1).isErr())
+    let g = File.open(path)?
+    print(g.readAt(0, 3)?)
+    if let err(e) = File.open("no/such/dir/x.bin") { print(e.message()) }
+    if let err(e) = File.open("missing.bin", create=false) { print(e.message()) }
+    print(f.readAt(-1, 2).isErr())
+    // read-only: reads work, writes fail; readInto adds to a buffer
+    let r = File.open(path, readOnly=true)?
+    var buf = "ab".bytes()
+    print(r.readInto(&buf, 1, 10)?, buf, r.readInto(&buf, 50, 4)?)
+    print(r.writeAt(0, [UInt8(1)]).isErr(), r.truncate(0).isErr(), r.readOnly)
+    if let err(e) = File.open("missing.bin", readOnly=true) { print(e.message()) }
+    // a larger file in pieces
+    let big = File.open(path)?
+    var data: [UInt8] = []
+    for i in 0..<300000 {
+        data.append(UInt8(i % 251))
+    }
+    big.writeAt(0, data)?
+    var back: [UInt8] = []
+    var at = 0
+    loop {
+        let n = big.readInto(&back, at, 65536)?
+        if n == 0 { break }
+        at += n
+    }
+    print(back.count, back == data)
+    fs.remove(path)?
+    ok(())
+}

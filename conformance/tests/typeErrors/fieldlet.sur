@@ -1,0 +1,6 @@
+// expect: cannot mutate this value: `q` is declared with `let`; use `var` to make it mutable
+struct P { mass: Double }
+fun main() {
+    let q = P(1.0)
+    q.mass = 5.0
+}

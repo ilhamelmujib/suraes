@@ -1,0 +1,61 @@
+// Copying, moving, filling, and comparing memory at every length and offset
+// (the runtime has its own `memcpy`, `memmove`, `memset`, and `memcmp` on macOS).
+
+fun main() {
+    // overlapping moves: insert and remove in the middle of lists of many lengths
+    var ok = true
+    for n in 0..<70 {
+        var xs: [Int] = []
+        for i in 0..<n {
+            xs.append(i)
+        }
+        let at = n / 3
+        xs.insert(at, -1)
+        if xs[at] != -1 || xs.count != n + 1 || (n > at && xs[at + 1] != at) {
+            ok = false
+        }
+        xs.removeAt(at)
+        for i in 0..<n {
+            if xs[i] != i {
+                ok = false
+            }
+        }
+    }
+    print(ok)
+    // comparing strings whose first difference is at every position
+    var cmp = true
+    for n in 1..<40 {
+        let a = "a".repeat(n)
+        for k in 0..<n {
+            let b = "a".repeat(k) + "b" + "a".repeat(n - k - 1)
+            if a == b || !(a < b) || !(b > a) {
+                cmp = false
+            }
+        }
+        if a != "a".repeat(n) {
+            cmp = false
+        }
+    }
+    print(cmp)
+    // copies of every length
+    var s = ""
+    var lens: [Int] = []
+    for _ in 0..<50 {
+        s += "x"
+        let t = s + "!"
+        lens.append(t.count)
+    }
+    print(lens[0], lens[7], lens[31], lens[49])
+    // zeroed storage: maps grown many times read as empty slots
+    var m: [Int: Int] = [:]
+    for i in 0..<5000 {
+        m[i * 3] = i
+    }
+    var found = 0
+    for i in 0..<15000 {
+        if m.containsKey(i) {
+            found += 1
+        }
+    }
+    print(found)
+}

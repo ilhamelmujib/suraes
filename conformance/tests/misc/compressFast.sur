@@ -1,0 +1,126 @@
+// std.compress, the fast inflate and deflate: round trips of data of every kind at every level,
+// blocks of every type, long matches at the edge of the window, a distance that reaches
+// back too far, data cut short, and an input that would grow past `maxSize`.
+import std.compress
+
+/// A generator of bytes: a linear congruential one, so that the data is the same everywhere.
+class Gen {
+    x: Int
+
+    fun next() -> Int {
+        x = (x * 1103515245 + 12345) % 2147483648
+        x / 65536
+    }
+}
+
+fun noise(n: Int, seed: Int) -> [UInt8] {
+    let g = Gen(x=seed)
+    var out: [UInt8] = []
+    for _ in 0..<n {
+        out.append(UInt8(g.next() % 256))
+    }
+    out
+}
+
+/// Text-like data: words from a small list.
+fun words(n: Int, seed: Int) -> [UInt8] {
+    let g = Gen(x=seed)
+    let list = ["the ", "quick ", "brown ", "fox ", "jumps ", "over ", "lazy ", "dogs. ", "suraes ", "image ", "pixel "]
+    var out: [UInt8] = []
+    while out.count < n {
+        out.addAll(list[g.next() % list.count].bytes())
+    }
+    out[0:n]
+}
+
+/// Bytes that change slowly, like a row of a photograph: runs, steps, and a little noise.
+fun gradient(n: Int, seed: Int) -> [UInt8] {
+    let g = Gen(x=seed)
+    var out: [UInt8] = []
+    var v = 128
+    for _ in 0..<n {
+        v = (v + g.next() % 5 - 2 + 256) % 256
+        out.append(UInt8(v))
+    }
+    out
+}
+
+fun roundTrips(name: String, data: [UInt8]) -> Result[(), Error] {
+    var line: [String] = []
+    for level in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] {
+        let z = compress.deflate(data, level=level)
+        let ok1 = compress.inflate(z)? == data
+        let g = compress.gunzip(compress.gzip(data, level=level))? == data
+        let zl = compress.zlibDecompress(compress.zlibCompress(data, level=level))? == data
+        line.append(if ok1 && g && zl { "ok" } else { "BAD{level}" })
+    }
+    var summary = "ok"
+    for l in line {
+        if l != "ok" {
+            summary = l
+        }
+    }
+    print(name, data.count, summary)
+    ok(())
+}
+
+fun main() -> Result[(), Error] {
+    roundTrips("empty", [])?
+    roundTrips("one", [UInt8(7)])?
+    roundTrips("short", "abcabcabc".bytes())?
+    roundTrips("noise", noise(100000, 1))?
+    roundTrips("words", words(300000, 2))?
+    roundTrips("gradient", gradient(500000, 3))?
+    roundTrips("zeros", List.filled(1000000, UInt8(0)))?
+    roundTrips("runs", gradient(200000, 4).map { it / 64 })?
+    // matches that reach the far end of the window
+    var far = noise(40000, 5)
+    far.addAll(far[0:5000])
+    far.addAll(noise(3000, 6))
+    far.addAll(far[100:2000])
+    roundTrips("far", far)?
+    // more than one block of symbols, the symbols being all literals and all matches
+    roundTrips("many blocks", words(2000000, 7))?
+    roundTrips("incompressible blocks", noise(400000, 8))?
+    // the compressed size is what a level promises: smaller at a higher level
+    let text = words(200000, 9)
+    let s1 = compress.deflate(text, level=1).count
+    let s6 = compress.deflate(text, level=6).count
+    let s9 = compress.deflate(text, level=9).count
+    print("sizes shrink with the level", s1 >= s6 && s6 >= s9, s9 < text.count / 5)
+    // data that was made by another implementation, and cut short
+    let packed = compress.deflate(gradient(60000, 10), level=6)
+    var cuts = 0
+    for k in [0, 1, 2, 5, 100, 1000, packed.count - 2, packed.count - 1] {
+        if let err(_) = compress.inflate(packed[0:k]) {
+            cuts += 1
+        }
+    }
+    print("cut short data is an error", cuts)
+    // maxSize stops a stream that grows
+    let bomb = compress.deflate(List.filled(5000000, UInt8(0)), level=9)
+    print("bomb", bomb.count < 10000)
+    if let err(e) = compress.inflate(bomb, maxSize=1000000) {
+        print(e.message())
+    }
+    print("exactly the limit", (compress.inflate(bomb, maxSize=5000000)?).count)
+    var refused = false
+    if let err(_) = compress.inflate(bomb, maxSize=4999999) {
+        refused = true
+    }
+    print("one below the limit", refused)
+    // damaged data never stops the program
+    var survived = 0
+    let base = compress.deflate(words(30000, 11), level=6)
+    let g = Gen(x=99)
+    for _ in 0..<300 {
+        var m = base
+        for _ in 0..<(1 + g.next() % 3) {
+            m[g.next() % m.count] = UInt8(g.next() % 256)
+        }
+        let _ = compress.inflate(m, maxSize=1000000)
+        survived += 1
+    }
+    print("damaged streams survived", survived)
+    ok(())
+}

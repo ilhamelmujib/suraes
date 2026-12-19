@@ -1,0 +1,5 @@
+// expect: mismatched shapes for `+`: `Float[2, 3]` and `Float[4]` cannot be broadcast (3 ≠ 4)
+import std.ai.*
+fun main() {
+    let c = zeros(2, 3) + zeros(4)
+}

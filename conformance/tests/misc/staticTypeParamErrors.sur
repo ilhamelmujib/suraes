@@ -1,0 +1,17 @@
+// Static calls through a type parameter that no bound provides, or of a method
+// that is not static, are type errors.
+
+protocol Make {
+    static fun make(n: Int) -> Self
+    fun show() -> String
+}
+
+fun bad[T: Make](k: Int) -> String {
+    let x = T.nothing(k)
+    let y = T.show()
+    "{x}{y}"
+}
+
+fun main() {
+    print("x")
+}

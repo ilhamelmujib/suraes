@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `f` is already defined
+ --> tests/parse/misc.sur:6:1
+  |
+6 | fun f() { when x { .a -> 1, .b -> { 2 }
+  | ^
+  = previous definition on line 3

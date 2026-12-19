@@ -1,0 +1,16 @@
+// expect: `c` reaches an object of class `Counter`, which is not `Sync`
+// A method of a shared object called from parallel iterations changes its fields.
+class Counter {
+    n: Int = 0
+    fun bump() {
+        n += 1
+    }
+}
+
+fun main() {
+    let c = Counter()
+    par for _ in 0..<100 {
+        c.bump()
+    }
+    print(c.n)
+}

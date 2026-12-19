@@ -1,0 +1,490 @@
+// std.ai.llm (Phase 6c): the test writes three small models with random weights (the
+// `llama` architecture, `qwen2` with biases and rotary halves, and `qwen3` with each
+// query and key head normalized), loads them with
+// `Llm.load`, and compares the logits with a forward pass written here with ordinary
+// tensor operations, with and without the key-value cache. Then generation, sampling,
+// and the errors. On Qwen2.5-0.5B-Instruct and SmolLM2-360M-Instruct in float32, the
+// greedy tokens for 20 prompts were the same as llama.cpp's, and the logits of the first
+// step differed by at most 4.1e-5.
+import std.ai.*
+import std.ai.nn
+import std.ai.io
+import std.ai.llm.{Llm, Sampler, Adapter, LoraLayer, LoraPair, TokenData, adapterLoss, answerLoss, meanLoss}
+import std.ai.optim.{Adam}
+import std.fs
+import std.json
+
+/// Bytes of a GGUF file, little-endian.
+struct Writer {
+    b: [UInt8] = []
+    keys: Int = 0
+
+    mutating fun num(x: Int, k: Int) {
+        for i in 0..<k {
+            b.append(UInt8((x >> (8 * i)) & 255))
+        }
+    }
+
+    mutating fun string(s: String) {
+        let bs = s.bytes()
+        num(bs.count, 8)
+        for c in bs {
+            b.append(c)
+        }
+    }
+
+    mutating fun text(key: String, s: String) {
+        keys += 1
+        string(key)
+        num(8, 4)
+        string(s)
+    }
+
+    mutating fun u32(key: String, x: Int) {
+        keys += 1
+        string(key)
+        num(4, 4)
+        num(x, 4)
+    }
+
+    mutating fun strings(key: String, xs: [String]) {
+        keys += 1
+        string(key)
+        num(9, 4)
+        num(8, 4)
+        num(xs.count, 8)
+        for s in xs {
+            string(s)
+        }
+    }
+
+    mutating fun ints(key: String, xs: [Int]) {
+        keys += 1
+        string(key)
+        num(9, 4)
+        num(5, 4)
+        num(xs.count, 8)
+        for x in xs {
+            num(x, 4)
+        }
+    }
+}
+
+/// The weights of a model, by GGUF name.
+struct Weights {
+    names: [String] = []
+    tensors: [Float[?]] = []
+    shapes: [[Int]] = []
+
+    mutating fun add(name: String, shape: [Int], scale: Double) {
+        var n = 1
+        for s in shape {
+            n *= s
+        }
+        names.append(name)
+        tensors.append(randn(n) * scale)
+        shapes.append(shape)
+    }
+
+    fun get(name: String) -> Float[?] {
+        for i in 0..<names.count {
+            if names[i] == name {
+                return tensors[i]
+            }
+        }
+        panic("no {name}")
+    }
+}
+
+/// GPT-2's characters for the bytes (printable Latin-1 stands for itself).
+fun byteChars() -> [String] {
+    var out: [String] = []
+    var n = 0
+    for b in 0..<256 {
+        if (b >= 33 && b <= 126) || (b >= 161 && b <= 172) || (b >= 174 && b <= 255) {
+            out.append(Char(b).toString())
+        } else {
+            out.append(Char(256 + n).toString())
+            n += 1
+        }
+    }
+    out
+}
+
+/// The bits of a float32 value (`x` holds one exactly: it comes from a `Float` tensor).
+fun f32Bits(x: Double) -> Int {
+    if x == 0.0 {
+        return 0
+    }
+    var m = if x < 0.0 { 0.0 - x } else { x }
+    var e = 127
+    while m >= 2.0 {
+        m = m / 2.0
+        e += 1
+    }
+    while m < 1.0 {
+        m = m * 2.0
+        e -= 1
+    }
+    let sign = if x < 0.0 { 1 << 31 } else { 0 }
+    sign | (e << 23) | Int((m - 1.0) * 8388608.0)
+}
+
+const D = 16
+const HEADS = 4
+const KV = 2
+const FF = 24
+const LAYERS = 2
+
+fun model(path: String, arch: String) -> Result[Weights, Error] {
+    let tokens = byteChars() + ["he", "ll", "llo", "<|im_start|>", "<|im_end|>"]
+    let v = tokens.count
+    var types: [Int] = List.filled(v, 1)
+    types[v - 1] = 3
+    types[v - 2] = 3
+    var w = Weights()
+    w.add("token_embd.weight", [v, D], 1.0)
+    for i in 0..<LAYERS {
+        let p = "blk.{i}."
+        w.add(p + "attn_norm.weight", [D], 1.0)
+        w.add(p + "attn_q.weight", [D, D], 0.3)
+        w.add(p + "attn_k.weight", [KV * D / HEADS, D], 0.3)
+        w.add(p + "attn_v.weight", [KV * D / HEADS, D], 0.3)
+        if arch == "qwen2" {
+            w.add(p + "attn_q.bias", [D], 0.3)
+            w.add(p + "attn_k.bias", [KV * D / HEADS], 0.3)
+            w.add(p + "attn_v.bias", [KV * D / HEADS], 0.3)
+        }
+        if arch == "qwen3" {
+            w.add(p + "attn_q_norm.weight", [D / HEADS], 1.0)
+            w.add(p + "attn_k_norm.weight", [D / HEADS], 1.0)
+        }
+        w.add(p + "attn_output.weight", [D, D], 0.3)
+        w.add(p + "ffn_norm.weight", [D], 1.0)
+        w.add(p + "ffn_gate.weight", [FF, D], 0.3)
+        w.add(p + "ffn_up.weight", [FF, D], 0.3)
+        w.add(p + "ffn_down.weight", [D, FF], 0.3)
+    }
+    w.add("output_norm.weight", [D], 1.0)
+    // qwen2: the output shares the embedding's weight
+    if arch == "llama" {
+        w.add("output.weight", [v, D], 0.3)
+    }
+    var m = Writer()
+    m.text("general.architecture", arch)
+    m.u32("{arch}.block_count", LAYERS)
+    m.u32("{arch}.context_length", 32)
+    m.u32("{arch}.embedding_length", D)
+    m.u32("{arch}.feed_forward_length", FF)
+    m.u32("{arch}.attention.head_count", HEADS)
+    m.u32("{arch}.attention.head_count_kv", KV)
+    m.text("tokenizer.ggml.model", "gpt2")
+    m.text("tokenizer.ggml.pre", "qwen2")
+    m.strings("tokenizer.ggml.tokens", tokens)
+    m.ints("tokenizer.ggml.token_type", types)
+    m.strings("tokenizer.ggml.merges", ["h e", "l l", "ll o"])
+    m.u32("tokenizer.ggml.eos_token_id", v - 1)
+    // tensor table (sizes innermost first) and data, aligned to 32 bytes
+    var table = Writer()
+    var data: [UInt8] = []
+    for i in 0..<w.names.count {
+        table.string(w.names[i])
+        let s = w.shapes[i]
+        table.num(s.count, 4)
+        for j in 0..<s.count {
+            table.num(s[s.count - 1 - j], 8)
+        }
+        table.num(0, 4)
+        table.num(data.count, 8)
+        for x in w.tensors[i].toList() {
+            let bits = f32Bits(x)
+            for k in 0..<4 {
+                data.append(UInt8((bits >> (8 * k)) & 255))
+            }
+        }
+        while data.count % 32 != 0 {
+            data.append(0)
+        }
+    }
+    var f = Writer()
+    f.num(0x46554747, 4)
+    f.num(3, 4)
+    f.num(w.names.count, 8)
+    f.num(m.keys, 8)
+    var all = f.b + m.b + table.b
+    while all.count % 32 != 0 {
+        all.append(0)
+    }
+    fs.writeBytes(path, all + data)?
+    ok(w)
+}
+
+/// `y` plus the pairs `ps` of an adapter for the rows `x`.
+fun lora(y: Float[?, ?], x: Float[?, ?], ps: [LoraPair]) -> Float[?, ?] {
+    var r = y
+    for p in ps {
+        r = r + (x @ p.a.T) @ p.b.T
+    }
+    r
+}
+
+/// The logits of the last token, computed without the layers of std.ai.llm, with the
+/// pairs of `ad` (layers without pairs if `nil`).
+fun reference(w: Weights, ids: [Int], arch: String, ad: Adapter? = nil) -> Float[?] {
+    let v = w.get("token_embd.weight").len() / D
+    let size = D / HEADS
+    let t = ids.count
+    let qwen = arch != "llama"
+    let theta = 10000.0
+    var x = w.get("token_embd.weight").reshape(v, D)[ids]
+    for i in 0..<LAYERS {
+        let p = "blk.{i}."
+        let norm = { y: Float[?, ?], g: Float[?] -> y / sqrt((y * y).mean(axis=1, keepdim=true) + 1e-5) * g }
+        let l = when ad {
+            some(a) -> a.layers[i]
+            nil -> LoraLayer()
+        }
+        let h = norm(x, w.get(p + "attn_norm.weight"))
+        var q = lora(h @ w.get(p + "attn_q.weight").reshape(D, D).T, h, l.q)
+        var k = lora(h @ w.get(p + "attn_k.weight").reshape(KV * size, D).T, h, l.k)
+        var vv = lora(h @ w.get(p + "attn_v.weight").reshape(KV * size, D).T, h, l.v)
+        if arch == "qwen3" {
+            // each head normalized, times its scale
+            let hn = { y: Float[?, ?], g: Float[?] ->
+                let r = y.reshape(t * (y.shape[1] / size), size)
+                (r / sqrt((r * r).mean(axis=1, keepdim=true) + 1e-5) * g).reshape(t, y.shape[1])
+            }
+            q = hn(q, w.get(p + "attn_q_norm.weight"))
+            k = hn(k, w.get(p + "attn_k_norm.weight"))
+        }
+        if arch == "qwen2" {
+            q = q + w.get(p + "attn_q.bias")
+            k = k + w.get(p + "attn_k.bias")
+            vv = vv + w.get(p + "attn_v.bias")
+        }
+        let q3 = nn.rope(q.reshape(t, HEADS, size), theta=theta, halves=qwen)
+        let k3 = nn.rope(k.reshape(t, KV, size), theta=theta, halves=qwen)
+        let v3 = vv.reshape(t, KV, size)
+        var att = zeros(t, D)
+        for r in 0..<t {
+            for hd in 0..<HEADS {
+                let g = hd / (HEADS / KV)
+                let pr = softmax(k3[0:r + 1][:, g] @ q3[r][hd] / sqrt(Double(size)))
+                let o = pr @ v3[0:r + 1][:, g]
+                for j in 0..<size {
+                    att[r, hd * size + j] = o[j]
+                }
+            }
+        }
+        x = x + lora(att @ w.get(p + "attn_output.weight").reshape(D, D).T, att, l.o)
+        let f = norm(x, w.get(p + "ffn_norm.weight"))
+        let gate = lora(f @ w.get(p + "ffn_gate.weight").reshape(FF, D).T, f, l.gate)
+        let up = lora(f @ w.get(p + "ffn_up.weight").reshape(FF, D).T, f, l.up)
+        let sw = gate * sigmoid(gate) * up
+        x = x + lora(sw @ w.get(p + "ffn_down.weight").reshape(D, FF).T, sw, l.down)
+    }
+    let last = x[t - 1:t]
+    let h = last / sqrt((last * last).mean(axis=1, keepdim=true) + 1e-5) * w.get("output_norm.weight")
+    let out = if qwen { w.get("token_embd.weight") } else { w.get("output.weight") }
+    (h @ out.reshape(v, D).T)[0]
+}
+
+fun check(arch: String) -> Result[(), Error] {
+    let path = "llm-{arch}.gguf"
+    let w = model(path, arch)?
+    var m = Llm.load(path, contextLength=16)?
+    print(arch, m.architecture, m.contextLength, m.vocabulary)
+    let ids = m.tokenizer.encode("hello, hello")
+    print("ids", ids)
+    let want = reference(w, ids, arch)
+    let all = m.forward(ids)
+    print("forward", Double((all - want).abs().max()) < 1e-4, m.position)
+    // the same logits one token at a time, from the cache
+    m.reset()
+    var step = m.forward(ids[0:3])
+    for i in 3..<ids.count {
+        step = m.forward([ids[i]])
+    }
+    print("cached", Double((step - want).abs().max()) < 1e-4)
+    // the cache in a file: another model goes on from it
+    m.reset()
+    let _ = m.forward(ids[0:3])
+    m.saveCache("llm-{arch}.cache")?
+    var again = Llm.load(path, contextLength=16)?
+    again.loadCache("llm-{arch}.cache")?
+    let restored = again.position
+    var cont = again.forward([ids[3]])
+    for i in 4..<ids.count {
+        cont = again.forward([ids[i]])
+    }
+    print("cache file", restored, Double((cont - want).abs().max()) < 1e-4)
+    // more tokens than the context holds
+    var short = Llm.load(path, contextLength=2)?
+    print("cache file too long", short.loadCache("llm-{arch}.cache").isErr(), short.position)
+    fs.remove("llm-{arch}.cache")?
+    // with too little memory, the last blocks keep their feed-forward weights on the disk
+    var small = Llm.load(path, contextLength=16, memory=some(1))?
+    print("disk", Double((small.forward(ids) - want).abs().max()) < 1e-4)
+    // greedy generation is repeatable and stops at the context length
+    let a = m.generate("hello", maxTokens=40, sampler=Sampler(temperature=0.0)) { _ -> }
+    let b = m.generate("hello", maxTokens=40, sampler=Sampler(temperature=0.0)) { _ -> }
+    print("greedy", a == b, m.position <= m.contextLength)
+    // so is sampling with a seed
+    let s1 = m.generate("he", maxTokens=6, sampler=Sampler(temperature=1.0, seed=7)) { _ -> }
+    let s2 = m.generate("he", maxTokens=6, sampler=Sampler(temperature=1.0, seed=7)) { _ -> }
+    print("seeded", s1 == s2)
+    // several prompts at once (the same one twice) give what each gives alone
+    let prompts = ["hello", "he", "hello", "abc"]
+    var alone: [String] = []
+    var samplers: [Sampler] = []
+    for (i, p) in prompts.enumerate() {
+        alone.append(m.generate(p, maxTokens=8, sampler=Sampler(temperature=1.0, seed=i + 1)) { _ -> })
+        samplers.append(Sampler(temperature=1.0, seed=i + 1))
+    }
+    print("batch", m.generateBatch(prompts, maxTokens=8, samplers=samplers) == alone)
+    // remembered answers come back as guesses: the same greedy answers, and the file keeps
+    // each prompt's answers once
+    let memoryPath = path + ".memory.json"
+    m.remember(memoryPath)?
+    let greedy = prompts.map { _ -> Sampler(temperature=0.0) }
+    let first = m.generateBatch(prompts, maxTokens=8, samplers=greedy)
+    m.remember(memoryPath)?
+    let second = m.generateBatch(prompts, maxTokens=8, samplers=greedy)
+    let kept = json.decode[[String: [String]]](fs.readText(memoryPath)?)?
+    print("remember", first == second, kept.count == 3, kept.get("hello") == some([first[0]]))
+    fs.remove(memoryPath)?
+    checkAdapter(&m, w, ids, arch)?
+    fs.remove(path)?
+    ok(())
+}
+
+/// `x` with every pair's `b` random, so that the adapter changes the logits.
+fun randomB(x: Adapter) -> Adapter {
+    let rb = { ps: [LoraPair] -> ps.map { LoraPair(a=it.a, b=randn(it.b.shape[0], it.b.shape[1]) * 0.3) } }
+    Adapter(layers=x.layers.map { l ->
+        LoraLayer(q=rb(l.q), k=rb(l.k), v=rb(l.v), o=rb(l.o), gate=rb(l.gate), up=rb(l.up), down=rb(l.down))
+    })
+}
+
+/// Low-rank adapters: the logits with one, training, the cache, and files.
+fun checkAdapter(inout m: Llm, w: Weights, ids: [Int], arch: String) -> Result[(), Error] {
+    let want = reference(w, ids, arch)
+    let t = ids.count
+    let plain = m.logits(ids)
+    print("logits", plain.shape[0] == t, Double((plain[t - 1] - want).abs().max()) < 1e-4)
+    // a new adapter changes nothing: its b matrices are zero
+    let fresh = Adapter.of(m, rank=2, targets=["q", "k", "v", "o", "gate", "up", "down"])
+    print("fresh", fresh.layers.count, fresh.layers[1].up[0].a.shape, fresh.layers[1].up[0].b.shape,
+        Double((m.logits(ids, adapter=fresh)[t - 1] - want).abs().max()) < 1e-4)
+    let ad = randomB(fresh)
+    let lw = reference(w, ids, arch, ad=ad)
+    let la = m.logits(ids, adapter=ad)[t - 1]
+    print("adapted", Double((la - want).abs().max()) > 1e-2, Double((la - lw).abs().max()) < 1e-4)
+    // the cached forward with the adapter in use
+    m.use(ad)
+    m.reset()
+    let cached = m.forward(ids[0:2])
+    let last = m.forward(ids[2:])
+    print("use", Double((cached - m.logits(ids[0:2])[1]).abs().max()) < 1e-4, Double((last - lw).abs().max()) < 1e-4)
+    m.use(nil)
+    print("unused", Double((m.forward(ids) - want).abs().max()) < 1e-4)
+    // a few steps of Adam lower the loss of a text
+    let text = m.tokenizer.encode("hello hello hello hello")
+    var train = Adapter.of(m, rank=4, targets=["q", "v", "down"])
+    var opt = Adam(lr=0.05)
+    let first = adapterLoss(train, m, text)
+    for _ in 0..<20 {
+        let g = grad(adapterLoss)(train, m, text)
+        opt.step(&train, g)
+    }
+    print("trained", adapterLoss(train, m, text) < first * 0.8)
+    // the gradient of one entry of `b` against a central difference
+    let g = grad(adapterLoss)(train, m, text)
+    var plus = train
+    var minus = train
+    let e: Float = 0.01
+    var bp = train.layers[1].v[0].b
+    bp[3, 1] = bp[3, 1] + e
+    plus.layers[1].v[0].b = bp
+    var bm = train.layers[1].v[0].b
+    bm[3, 1] = bm[3, 1] - e
+    minus.layers[1].v[0].b = bm
+    let fd = (Double(adapterLoss(plus, m, text)) - Double(adapterLoss(minus, m, text))) / 0.02
+    let an = Double(g.layers[1].v[0].b[3, 1])
+    print("gradient", (fd - an).abs() < 0.02 * an.abs() + 1e-4)
+    // the loss of an answer: only its tokens are predicted
+    let full = Double(adapterLoss(train, m, text[0:4]))
+    let ans = Double(answerLoss(train, m, text[0:2], text[2:4]))
+    print("answer", ans > 0.0, ans != full)
+    // files
+    train.save("llm-{arch}.safetensors")?
+    let back = Adapter.load("llm-{arch}.safetensors")?
+    print("saved", back.layers.count, back.layers[0].q.count, back.layers[0].k.count,
+        Double(adapterLoss(back, m, text)) == Double(adapterLoss(train, m, text)))
+    fs.remove("llm-{arch}.safetensors")?
+    // tokens made once and read back, split, cut into windows
+    let tp = "llm-{arch}.tokens.npy"
+    let data = TokenData.build(m.tokenizer, ["hello hello hello", "hello"], tp)?
+    let again = TokenData.cached(tp, m.tokenizer) { ["not read"] }?
+    let (head, tail) = data.split(0.25)
+    let ws = data.windows(2, shuffle=false)
+    let shuffled = data.windows(2)
+    print("tokens", again.count == data.count, head.count + tail.count == data.count, tail.count == data.count / 4,
+        ws.count == data.count / 2, shuffled.count == ws.count, ws[0] == m.tokenizer.encode("hello hello hello")[0:2],
+        meanLoss(train, m, ws[0:1]) == Double(adapterLoss(train, m, ws[0])))
+    fs.remove(tp)?
+    ok(())
+}
+
+fun main() -> Result[(), Error] {
+    seed(11)
+    check("llama")?
+    check("qwen2")?
+    check("qwen3")?
+
+    // sampling steps on fixed logits
+    let logits = tensor([1.0, 3.0, 2.0, -1.0])
+    var greedy = Sampler(temperature=0.0)
+    print("argmax", greedy.sample(logits, []))
+    var penalty = Sampler(temperature=0.0, repetitionPenalty=10.0)
+    print("penalty", penalty.sample(logits, [1]))
+    var top1 = Sampler(temperature=1.0, topK=1, seed=1)
+    print("topK 1", top1.sample(logits, []))
+    var nucleus = Sampler(temperature=1.0, topK=0, topP=0.5, seed=1)
+    print("topP", nucleus.sample(logits, []))
+    // the frequencies follow softmax(logits / temperature)
+    var s = Sampler(temperature=1.0, topK=0, topP=1.0, seed=5)
+    var counts = [0, 0, 0, 0]
+    for _ in 0..<4000 {
+        counts[s.sample(logits, [])] += 1
+    }
+    let p = softmax(logits).toList()
+    var close = true
+    for i in 0..<4 {
+        let f = Double(counts[i]) / 4000.0
+        if f - p[i] > 0.03 || p[i] - f > 0.03 {
+            close = false
+        }
+    }
+    print("frequencies", close)
+
+    // errors
+    when Llm.load("no-such-model.gguf") {
+        ok(_) -> print("loaded?")
+        err(e) -> print("missing:", e.message().contains("no-such-model.gguf"))
+    }
+    var t = Writer()
+    t.text("general.architecture", "mamba")
+    var f = Writer()
+    f.num(0x46554747, 4)
+    f.num(3, 4)
+    f.num(0, 8)
+    f.num(t.keys, 8)
+    fs.writeBytes("llm-mamba.gguf", f.b + t.b)?
+    when Llm.load("llm-mamba.gguf") {
+        ok(_) -> print("loaded?")
+        err(e) -> print(e.message())
+    }
+    fs.remove("llm-mamba.gguf")?
+    ok(())
+}

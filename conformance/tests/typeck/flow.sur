@@ -1,0 +1,72 @@
+fun a() -> Int {
+    return "x"
+}
+fun b() -> Int {
+    if true { 1 } else { "x" }
+}
+fun c(x: Int) -> String {
+    when x {
+        1 -> "a"
+        2 -> 5
+        else -> "c"
+    }
+}
+fun d() -> Result[Int, Error] {
+    let x: Int? = nil
+    let y = x?
+    let z = "5".parse_int()?
+    ok(y + z)
+}
+fun e() -> Int {
+    let r: Result[Int, String] = ok(1)
+    r?
+}
+fun f() -> Result[Int, String] {
+    let r: Result[Int, Error] = ok(1)
+    let v = r?
+    ok(v)
+}
+fun g() -> Int? {
+    let r: Result[Int, Error] = ok(1)
+    let v = r?
+    some(v)
+}
+fun h() = 5
+fun i() {
+    let x = 5?
+}
+fun j() -> Int {
+    let v = loop {
+        break 5
+    }
+    let w = loop {
+        if true { break 1 }
+        break "x"
+    }
+    for k in 0..<3 {
+        break 1
+    }
+    v
+}
+fun k() {
+    break
+    continue
+}
+fun l() {
+    let x = 5 ?? 3
+    let y: Int? = nil
+    let z = y ?? "a"
+    let q = y?.foo
+    let w = 5?.foo
+    let p = h() + 1
+    let u = print("x")
+    var nothing
+    let o = if true { 1 } else { nil }
+    let o2 = if true { nil } else { 1 }
+    let s = if true { "a" }
+    for x in 5 {}
+    while 1 {}
+    let m = [x * 2 for x in 0..<3 if x]
+    let mp = [k: v for (k, v) in [1: "a"].items()]
+}
+fun main() {}

@@ -1,0 +1,22 @@
+// An escaping closure keeps holding the objects it captured.
+class Counter {
+    n: Int = 0
+}
+
+fun make(start: Int) -> () -> Int {
+    let c = Counter(n=start)
+    {
+        c.n += 1
+        c.n
+    }
+}
+
+fun noise(a: Int, b: Int) -> Int = a + b
+
+fun main() {
+    let c = make(10)
+    print(noise(1, 2))
+    print(c())
+    print(noise(3, 4))
+    print(c())
+}

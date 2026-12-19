@@ -1,0 +1,13 @@
+// `to_list()` gives nested lists of float, int, or bool, one level per dimension.
+import std.ai.*
+
+fun main() {
+    let t = tensor([1.0, 2.0, 3.0])
+    let xs = t.toList()
+    print(xs, xs.count, xs[1] + 0.5)
+    let m = ones(2, 2)
+    let ys: [[Double]] = m.toList()
+    print(ys)
+    print(arange(4).toList().map { it * 10 })
+    print((t > 1.5).toList())
+}

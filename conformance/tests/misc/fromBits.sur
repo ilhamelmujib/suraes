@@ -1,0 +1,7 @@
+// `Double.fromBits(n)` is the inverse of `x.toBits()`.
+fun main() {
+    for x in [0.0, -0.0, 1.0, -2.5, 1.0e300, 5.0e-324] {
+        print(Double.fromBits(x.toBits()) == x, Double.fromBits(x.toBits()).toBits() == x.toBits())
+    }
+    print(Double.fromBits(4607182418800017408), Double.fromBits(9218868437227405312), Double.fromBits(9221120237041090560).isNan())
+}

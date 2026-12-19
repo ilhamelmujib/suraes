@@ -1,0 +1,24 @@
+struct P {
+    name: String
+    fun shout() -> String = name.uppercased()
+    fun first(n: Int) -> String? = if n > 0 { some(name[0:n]) } else { nil }
+}
+fun main() {
+    let p: P? = some(P(name = "ann"))
+    let q: P? = nil
+    print(p?.shout())
+    print(q?.shout())
+    print(p?.first(2))
+    print(p?.first(0))
+    let s: String? = some("hi")
+    print(s?.count)
+    print(s?.uppercased())
+    later()
+}
+fun later() {
+    let p: P? = some(P(name = "bob"))
+    let a = p?.shout()
+    print(a, p?.name)
+    let xs: [P]? = some([P(name = "x")])
+    print(xs?.count, xs?.first?.shout())
+}

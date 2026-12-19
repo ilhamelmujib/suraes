@@ -1,0 +1,14 @@
+// A `Result` can be discarded deliberately with `let _ = …`, and branches of a
+// discarded `if` or `match` are checked one by one.
+
+fun save(n: Int) -> Result[Int, Error] = if n > 0 { ok(n) } else { err(Error.msg("negative")) }
+
+fun main() -> Result[(), Error] {
+    let _ = save(-1)
+    save(1)?
+    when save(2) {
+        ok(n) -> print(n)
+        err(e) -> print(e)
+    }
+    ok(())
+}

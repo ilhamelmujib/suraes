@@ -1,0 +1,8 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `int32BE` is only available on `[UInt8]`, not on `[Int]`
+ --> tests/misc/bytesBigEndianNotBytes.sur:4:21
+  |
+4 |     print(xs.int32BE(0))
+  |                     ^

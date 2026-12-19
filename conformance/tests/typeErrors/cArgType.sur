@@ -1,0 +1,5 @@
+// expect: mismatched types in argument `arg1`: expected `Double`, found `String`
+import c "math.h"
+fun main() {
+    print(unsafe { c.sqrt("two") })
+}

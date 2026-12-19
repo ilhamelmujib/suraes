@@ -1,0 +1,10 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: non-exhaustive `when`: pattern `.empty` is not covered
+  --> tests/typeck/pats.sur:15:5
+   |
+15 |     when s {
+   |     ^
+   = add an arm for that pattern, or `else -> …` for the rest
+   = 19 more type errors; fix this one first

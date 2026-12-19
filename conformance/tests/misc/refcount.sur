@@ -1,0 +1,81 @@
+// Class objects are reference counted (Phase 5d): `drop()` runs when the last
+// strong reference goes away, and weak references then read `none`.
+class Res: Drop {
+    name: String
+    fun drop() {
+        print("drop {name}")
+    }
+}
+
+class Node {
+    name: String
+    kids: [Node] = []
+    parent: weak Node? = nil
+}
+
+struct Holder {
+    r: Res
+    n: Int
+}
+
+fun make(n: String) -> Res = Res(name=n)
+
+fun keep(take r: Res) -> Res = r
+
+fun firstName(rs: [Res]) -> String = rs[0].name
+
+fun main() {
+    let a = Res(name="a")
+    let b = a
+    print("shared", b.is_same(a))
+    if true {
+        let c = make("c")
+        print("in block", c.name)
+    }
+    print("after block")
+    var _d = Res(name="d1")
+    _d = Res(name="d2")
+    print("after overwrite")
+    var xs = [Res(name="x1"), Res(name="x2")]
+    print(firstName(xs))
+    xs = []
+    print("after list clear")
+    if true {
+        let h = Holder(r=Res(name="held"), n=1)
+        let h2 = h
+        print("struct copy", h2.r.is_same(h.r))
+    }
+    print("after struct")
+    if true {
+        var m: [String: Res] = [:]
+        m["k"] = Res(name="in map")
+        let o: Res? = some(Res(name="optional"))
+        print(m.count, o?.name ?? "")
+    }
+    print("after map and option")
+    if true {
+        let r = keep(Res(name="kept"))
+        // the closure holds `r`: both are freed at the end of the block
+        let f = { r.name }
+        print("closure", f())
+    }
+    print("after closure")
+    // drop order of a tree: a parent's fields are released after its own drop()
+    if true {
+        let root = Node(name="root")
+        let kid = Node(name="kid", parent=root)
+        root.kids.append(kid)
+        print(kid.parent?.name ?? "-")
+    }
+    let orphan = Node(name="o", parent=Node(name="tmp"))
+    print(orphan.parent?.name ?? "parent gone")
+    var p2 = Node(name="p2")
+    let k2 = Node(name="k2")
+    k2.parent = p2
+    print(k2.parent?.name ?? "-")
+    p2 = Node(name="p3")
+    print(k2.parent?.name ?? "parent gone")
+    k2.parent = p2
+    print(k2.parent?.name ?? "-", k2)
+    print("end")
+}

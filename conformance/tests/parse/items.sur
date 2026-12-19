@@ -1,0 +1,18 @@
+// Not a runnable program: syntax coverage for comparing the suraes parser
+// (compiler/parser.sur) with the Rust parser (`suraes ast`).
+public enum E[T] { a, b(Int, name: String), c(), fun f() -> Int = 1 }
+protocol Tr[T]: A + B { fun g(); fun h() -> Int { 1 } }
+extension Stack[T]: Show where T: Comparable { public fun s() {} }
+extension Int { fun double() -> Int = self * 2 }
+const C: (Int, String) = (1, "a")
+typealias A = (Int, String) -> Bool?
+typealias M[T] = [String: T]
+public typealias W = weak Node
+import std.ai.*
+import std.collections.{Deque as D, Heap}
+import py "numpy" as np
+import c "math.h"
+unsafe fun u() {}
+@test
+@bench(iters)
+public fun t() {}

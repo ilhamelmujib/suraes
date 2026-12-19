@@ -1,0 +1,10 @@
+// `s.clone()` of a String is a String, not a list of characters.
+fun size(s: String) -> Int = s.count
+
+fun main() {
+    let u = "ab" + "c"
+    let c = u.clone()
+    let d: String = ("x" + u).clone()
+    print(c, size(u.clone()), d, c == u)
+    print((u + "!").toStr())
+}

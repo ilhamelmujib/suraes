@@ -1,0 +1,58 @@
+// Tensor operations split large work over threads (Phase 6a); the results are the same
+// bits with one thread and with many (`sr_t_threads` sets the number).
+import std.ai.*
+import std.ai.nn.{Linear, crossEntropy}
+import std.ai.optim.{Adam}
+
+@extern
+unsafe fun sr_t_threads(n: Int) -> Int
+
+fun threads(n: Int) -> Int = unsafe { sr_t_threads(n) }
+
+struct Mlp {
+    l1: Linear[64, 300] = Linear.init()
+    l2: Linear[300, 10] = Linear.init()
+}
+
+fun loss(m: Mlp, x: Float[?, 64], y: Int64[?]) -> Float = crossEntropy(m.l2(m.l1(x).relu()), y)
+
+/// Every result that may be computed on several threads.
+fun work() -> [Float[?]] {
+    seed(5)
+    // by rows; by columns (fewer rows than threads, 301 columns: not a multiple of 4)
+    let a = randn(301, 257)
+    let b = randn(257, 203)
+    let w = randn(1024, 301)
+    let v = randn(1, 1024)
+    let few = randn(3, 1024)
+    let big = randn(400, 300)
+    var m = Mlp()
+    var opt = Adam(lr=0.01)
+    let x = randn(128, 64)
+    let y = randint(0, 10, 128)
+    for _ in 0..<3 {
+        let (_, g) = valueAndGrad(loss)(m, x, y)
+        opt.step(&m, g)
+    }
+    [
+        (a @ b).flatten(),
+        (v @ w).flatten(),
+        (few @ w).flatten(),
+        ((big * 1.5 + big.tanh()) / (big.abs() + 1.0)).flatten(),
+        big.exp().sigmoid().flatten(),
+        big.cast[Float16]().cast[Float]().flatten(),
+        m.l1.w.flatten(),
+        m.l2.b.flatten(),
+    ]
+}
+
+fun main() {
+    let old = threads(1)
+    let one = work()
+    threads(7)
+    let many = work()
+    threads(old)
+    for i in 0..<one.count {
+        print(i, one[i].shape, "differ:", one[i].ne(many[i]).cast[Int64]().sum())
+    }
+}

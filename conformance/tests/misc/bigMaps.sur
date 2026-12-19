@@ -1,0 +1,48 @@
+// Maps whose storage is a megabyte or more (`bigAlloc` in the runtime: `mmap`,
+// or `malloc` in WebAssembly): growing, copying, removing, freeing, and arenas.
+
+fun intMap(n: Int) -> [Int: Int] {
+    var m: [Int: Int] = [:]
+    for i in 0..<n {
+        m[i * 7] = i
+    }
+    m
+}
+
+fun strMap(n: Int) -> [String: Int] {
+    var m: [String: Int] = [:]
+    for i in 0..<n {
+        m["k{i}"] = i
+    }
+    m
+}
+
+fun main() {
+    var a = intMap(200_000)
+    let b = a
+    a[7] = -1
+    a.remove(14)
+    print("{a.count} {b.count} {a[7]} {b[7]} {a.get(14) ?? -9} {b[14]}")
+    var s = strMap(150_000)
+    s.remove("k3")
+    print("{s.count} {s["k149999"]} {s.get("k3") ?? -1}")
+    var total = 0
+    for round in 0..<3 {
+        let m = intMap(100_000 + round)
+        total += m.count + m[7 * 99_999]
+    }
+    print(total)
+    let kept = arena {
+        let m = intMap(150_000)
+        var out: [Int: Int] = [:]
+        for (k, v) in m {
+            if v % 50_000 == 0 {
+                out[k] = v
+            }
+        }
+        out
+    }
+    print(kept.count, kept[350_000])
+    a.clear()
+    print(a.count, b.count)
+}

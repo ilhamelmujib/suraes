@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `make` is already declared in this module
+ --> tests/misc/namespace/conflict.sur:1:1
+  |
+1 | import geo.{make}
+  | ^
+  = use another name: `import geo.{make as other_name}`

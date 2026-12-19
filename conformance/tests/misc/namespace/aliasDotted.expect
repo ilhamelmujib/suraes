@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: unknown type `aliasInner.Rec`
+ --> tests/misc/namespace/aliasDotted.sur:5:1
+  |
+5 | typealias R = aliasInner.Rec
+  | ^
+  = to name a type of module `aliasInner` as `aliasInner.T`, import the module: `import aliasInner`

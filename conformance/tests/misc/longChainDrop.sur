@@ -1,0 +1,50 @@
+// A linked list of two million class objects is freed without recursion: each object
+// whose last reference goes away while another is being destroyed waits in a queue
+// (audit H9: freeing it overflowed the stack). `drop()` still runs once for each.
+class Node {
+    v: Int
+    next: Node? = nil
+}
+
+class Tally {
+    n: Int = 0
+}
+
+class Counted: Drop {
+    let tally: Tally
+    next: Counted? = nil
+    fun drop() {
+        tally.n += 1
+    }
+}
+
+fun main() {
+    var head: Node? = nil
+    for i in 0..<2000000 {
+        head = Node(v=i, next=head)
+    }
+    print("built", head?.v ?? -1)
+    head = nil
+    print("freed")
+    let tally = Tally()
+    var c: Counted? = nil
+    for _ in 0..<300000 {
+        c = Counted(tally=tally, next=c)
+    }
+    c = nil
+    print("drops", tally.n)
+    // a task frees its own chain the same way
+    let n = scope {
+        let t = spawn {
+            var h: Node? = nil
+            for i in 0..<1000000 {
+                h = Node(v=i, next=h)
+            }
+            let top = h?.v ?? -1
+            h = nil
+            top
+        }
+        t.join()
+    }
+    print("task", n)
+}

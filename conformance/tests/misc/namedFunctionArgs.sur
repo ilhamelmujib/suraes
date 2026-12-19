@@ -1,0 +1,20 @@
+// A named function given to a built-in function (`xs.map(double)`) is called through
+// its thunk: no closure object is made, so none is left behind (the program's leak
+// check at the end of `main` would fail). A function kept in a variable is a closure.
+fun double(x: Int) -> Int = x * 2
+fun isEven(x: Int) -> Bool = x % 2 == 0
+fun name(x: Int) -> String = "n{x}"
+fun byLen(s: String) -> Int = s.count
+fun wrap(e: Error) -> Error = Error.msg("wrapped: {e}")
+
+fun main() {
+    let xs = [3, 1, 2]
+    print(xs.map(double), xs.filter(isEven), xs.map(name).sortedBy(byLen))
+    let f = double
+    print(xs.map(f), f(5))
+    let r: Result[Int, Error] = err(Error.msg("x"))
+    print(r.mapErr(wrap), r.map(double))
+    let o: Int? = some(4)
+    print(o.map(name))
+    print(xs.lazy().map(double).filter(isEven).toList())
+}

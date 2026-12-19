@@ -1,0 +1,10 @@
+// A module for reimport.sur: it imports some of the names the main module imports.
+import std.fs
+import std.ai.io.{Gguf, gguf}
+
+public fun hasFile(path: String) -> Bool = fs.exists(path)
+
+public fun model(path: String) -> Gguf? = when gguf(path) {
+    ok(g) -> some(g)
+    err(_) -> nil
+}

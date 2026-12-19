@@ -1,0 +1,31 @@
+// A `const` list of numbers is one table, made at its first use: a change copies it
+// first, a table first made inside an `arena` outlives it, and nothing leaks
+const T = [10, 20, 30, 40]
+const W = [1.5, 2.5]
+
+fun has(t: [Int], c: Int) -> Bool = t.contains(c)
+
+fun main() {
+    var s = 0
+    arena {
+        s += T[1]
+        var t = T
+        t.append(9)
+        s += t.count
+    }
+    for _ in 0..<3 {
+        arena {
+            s += T[2]
+        }
+    }
+    var n = 0
+    for i in 0..<100 {
+        if has(T, i) {
+            n += 1
+        }
+    }
+    var t = T
+    t[0] = 11
+    let u = T
+    print(s, n, t, T, u, W[1])
+}

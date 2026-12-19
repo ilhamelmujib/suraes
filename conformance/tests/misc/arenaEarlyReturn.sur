@@ -1,0 +1,32 @@
+// `?` and `return` inside an `arena` free the variables from outside it as heap memory
+enum Node {
+    leaf
+    call(args: [Node])
+}
+
+fun eval(n: Node) -> Result[[Int], Error] {
+    when n {
+        .leaf -> ok([1])
+        .call(args) -> err(Error.msg("x {args.count}"))
+    }
+}
+
+fun run(k: Int) -> Result[String, Error] {
+    let node = Node.call(args=[Node.leaf])
+    let names = ["a{k}"]
+    arena {
+        let inner = ["b{k}"]
+        arena {
+            let vs = if k == 0 { eval(node)? } else { eval(Node.leaf)? }
+            return ok("{vs.count} {inner[0]} {names[0]}")
+        }
+    }
+}
+
+fun main() {
+    print(run(0), run(1))
+    arena {
+        print(run(0))
+        print(run(1))
+    }
+}

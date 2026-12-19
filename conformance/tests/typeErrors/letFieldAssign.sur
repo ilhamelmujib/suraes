@@ -1,0 +1,11 @@
+// expect: field `name` is declared with `let`, so it cannot change after the value is made
+class Config {
+    let name: String
+    size: Int
+}
+
+fun main() {
+    let c = Config(name="a", size=1)
+    c.size = 2
+    c.name = "b"
+}

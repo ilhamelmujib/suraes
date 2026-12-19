@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `hidden` is private to module `util`
+ --> tests/misc/modules/privateItem.sur:1:1
+  |
+1 | import util.{hidden}
+  | ^
+  = mark it `public` in module `util` so it can be used from other modules

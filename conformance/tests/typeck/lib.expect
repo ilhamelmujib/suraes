@@ -1,0 +1,10 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: module `std.json` has no `nope`
+ --> tests/typeck/lib.sur:8:1
+  |
+8 | import std.json.{nope}
+  | ^
+  = it contains: encode, decode, schema, Value
+  = 8 more type errors; fix this one first

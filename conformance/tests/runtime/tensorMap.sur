@@ -1,0 +1,62 @@
+// Tensors loaded from .npy and safetensors files use the file's memory (Phase 6a):
+// the file is mapped, its tensors share it, and it is unmapped with the last of them.
+import std.ai.*
+import std.ai.io
+
+@extern
+unsafe fun sr_t_live() -> Int
+
+@extern
+unsafe fun sr_t_mapped(t: Float[?, ?]) -> Bool
+
+fun live() -> Int = unsafe { sr_t_live() }
+
+struct Net {
+    w: Float[64, 32] = zeros(64, 32)
+    b: Float[32] = zeros(32)
+    s: Float = 0.0
+}
+
+/// A view of a loaded tensor that outlives it.
+fun firstRows() -> Result[Float[?, ?], Error] {
+    let x = io.load_npy[Float[?, ?]]("map1.npy")?
+    ok(x.reshape(16, 128).detach())
+}
+
+fun main() -> Result[(), Error] {
+    seed(3)
+    let a = randn(64, 32)
+    io.saveNpy("map1.npy", a)?
+    let n0 = live()
+    for _ in 0..<20 {
+        let x = io.load_npy[Float[?, ?]]("map1.npy")?
+        let y = x.reshape(16, 128)
+        if (x - a).abs().max() != 0.0 || y.shape != (16, 128) {
+            print("wrong values")
+        }
+    }
+    print("npy loop", live() - n0)
+    let x = io.load_npy[Float[?, ?]]("map1.npy")?
+    print("mapped", unsafe { sr_t_mapped(x) })
+    let v = firstRows()?
+    print("view", v.shape, (v.reshape(64, 32) - a).abs().max())
+    print("kept", (x - a).abs().max())
+
+    var net = Net()
+    net.w = randn(64, 32)
+    net.b = randn(32)
+    net.s = 1.5
+    net.save("map2.safetensors")?
+    let n1 = live()
+    for _ in 0..<20 {
+        let back = Net.load("map2.safetensors")?
+        if (back.w - net.w).abs().max() != 0.0 || (back.b - net.b).abs().max() != 0.0 || back.s != 1.5 {
+            print("wrong values")
+        }
+    }
+    print("safetensors loop", live() - n1)
+    let back = Net.load("map2.safetensors")?
+    print("mapped", unsafe { sr_t_mapped(back.w) })
+    print("kept", (back.b - net.b).abs().max())
+    ok(())
+}

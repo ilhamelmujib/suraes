@@ -1,0 +1,11 @@
+public struct Rec {
+    public x: Int = 1
+    public y: Int = 2
+}
+
+public enum Kind {
+    bad
+    worse(Int)
+}
+
+public fun kindOf(n: Int) -> Kind = if n < 0 { Kind.worse(n) } else { Kind.bad }

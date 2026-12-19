@@ -1,0 +1,6 @@
+// A `static var` can only be modified inside `unsafe`.
+static var N: Int = 0
+
+fun main() {
+    N = 1
+}

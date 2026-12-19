@@ -1,0 +1,63 @@
+// The older spellings `fn`, `and`, `or`, `not`, `mut`, `trait`, `dyn` are names
+// where their new word cannot stand, and still the new word where it can.
+trait Shape {
+    fn area() -> Int
+}
+
+struct Square: Shape {
+    side: Int
+
+    fn area() -> Int = side * side
+}
+
+struct Counter {
+    n: Int = 0
+
+    mut fn add(k: Int) {
+        n += k
+    }
+}
+
+// names: fields, parameters, variables
+struct Gate {
+    and: Bool
+    or: Bool
+    not: Bool
+    trait: String
+}
+
+fun apply(fn: (Int) -> Int, x: Int) -> Int = fn(x)
+
+fun total(shapes: [dyn Shape]) -> Int = shapes.map { s -> s.area() }.sum()
+
+fun main() {
+    let g = Gate(and=true, or=false, not=true, trait="kind")
+    print(g.and, g.or, g.not, g.trait)
+    let and = g.and
+    let or = g.or
+    let not = g.not
+    // the operators, after values and before operands
+    print(and and not, and or or, not or)
+    let ready = false
+    if not ready {
+        print("not ready")
+    }
+    let both = and and
+        not
+    print(both)
+    let trait = "t"
+    let mut = 2
+    let dyn = 3
+    print(trait, mut + dyn)
+    let fn = { x: Int -> x * 10 }
+    print(apply(fn, 4))
+    for fn in [fn] {
+        print(apply(fn, 1))
+    }
+    var c = Counter()
+    c.add(5)
+    print(c.n)
+    print(total([Square(side=2), Square(side=3)]))
+    let nothing: Int? = none
+    print(nothing ?? -1)
+}

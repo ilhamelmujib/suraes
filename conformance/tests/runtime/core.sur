@@ -1,0 +1,76 @@
+// Core runtime (Phase 3.6b): the output must match the Rust runtime.
+// Float formatting, Unicode str, collections, std.fs/env/process.
+
+import std.fs
+import std.env
+import std.process
+
+fun main() {
+    // float: shortest, exponent, precision
+    let fv = [0.0, -0.0, 1.0, -1.5, 0.1, 1.0 / 3.0, 2.0 / 3.0, 100.0, 1e15, 1e16, 1.5e16, 123456789012345680.0,
+        0.0001, 0.00001, 0.000123, 1e-7, 5e-324, 1.7976931348623157e308, 2.2250738585072014e-308, 3.14159265358979,
+        9007199254740993.0, 0.3, 1e21, 1e22, 1e23, 4.35, 0.5, 2.5, -2.5, 1e100, 123.456]
+    for f in fv {
+        print(f, "{f:.0}", "{f:.2}", "{f:.5}", [f])
+    }
+    let nan = 0.0 / 0.0
+    let inf = 1.0 / 0.0
+    print(nan, inf, -inf, "{nan:.2}", "{inf:.1}", [nan, inf])
+    print(Float(0.1), Float(1.0 / 3.0), Float(1e40), Float(1e-46), Float(16777217.0))
+    // int
+    print(0, -9223372036854775807 - 1, 9223372036854775807, 2 ** 62, (-2) ** 63, 3 ** 0)
+    print("{255:x}", "{-1:x}", "{5:b}", "{0:x}")
+    // str
+    let s = "  Héllo, Wörld! ßüΣ Привет  "
+    print(s.count, s.trim(), s.trimStart(), s.trimEnd(), s.uppercased(), s.lowercased())
+    print(s.find("W"), s.find("zz"), s.contains("ö"), s.startsWith("  H"), s.endsWith("  "))
+    print("a-b-c".replace("-", "+"), "abc".replace("", "."), "aaa".replace("aa", "b"))
+    print("a,b,,c,".split(","), "abc".split(""), "  a  b\tc\n".splitWhitespace(), "x\ny\r\nz\n".lines(), "".lines(), "\n\n".lines())
+    print("k=v=w".splitOnce("="), "kv".splitOnce("="))
+    print(["x", "y", "z"].join(", "), "héllo"[1:3], "héllo"[::-1], "abcdef"[::2], "abcdef"[-2:], [1, 2, 3, 4, 5][4:0:-2])
+    print(["tab\there", "quote\"q", "back\\s", "nl\n", "bell\u{7}", "é", "\u{200b}"])
+    print(" 42 ".parseInt(), "+7".parseInt(), "-0".parseInt(), "9223372036854775808".parseInt(), "-9223372036854775808".parseInt(), "4x".parseInt(), "".parseInt())
+    print("3.5".parseDouble(), " 1e3 ".parseDouble(), ".5".parseDouble(), "5.".parseDouble(), "inf".parseDouble(), "-Infinity".parseDouble(), "NaN".parseDouble(), "1e".parseDouble(), ".".parseDouble(), "0x10".parseDouble(), "1e400".parseDouble())
+    print("abc" < "abd", "abc" == "abc", "b" > "abc", "".count, "日本語".count)
+    for c in "aZ5 é日" {
+        print(c, [c], c.isLetter(), c.isNumeric(), c.isUpper(), c.isLower(), c.isWhitespace(), c.digitToInt(16))
+    }
+    // collections
+    var m: [String: Int] = [:]
+    for w in ["b", "a", "c", "a", "d"] {
+        m[w] = m.get(w) ?? 0 + 1
+    }
+    m.remove("c")
+    print(m, m.count, m.containsKey("a"), m.keys(), m.values())
+    var mi: [Int: String] = [:]
+    for i in 0..<100 {
+        mi[i * 7919 % 1000] = "v{i}"
+    }
+    mi.remove(0)
+    print(mi.count, mi[7919 % 1000], mi.get(-5))
+    var xs = [5, -3, 9, 1, 9, 0]
+    xs.sort()
+    xs.insert(2, 42)
+    xs.removeAt(0)
+    xs.reverse()
+    print(xs, xs.chunked(4), xs.windowed(5), xs.removeLast(), xs)
+    var fl = [2.5, -1.0, 0.0, 10.0]
+    fl.sort()
+    var ss = ["pear", "Apple", "fig"]
+    ss.sort()
+    print(fl, ss, ss.sortedBy { it.count })
+    let st = Set([3, 1, 2])
+    print(st == Set([1, 2, 3]), st.contains(2))
+    // fs, env, process
+    print(fs.readText("/does/not/exist.txt"))
+    print(fs.writeText("/does/not/exist/x.txt", "a"))
+    let p = "rt_edge_tmp.txt"
+    print(fs.writeText(p, "content\nline"), fs.readText(p), fs.exists(p), fs.remove(p), fs.exists(p), fs.remove(p))
+    let bin: [UInt8] = [0, 255, 128, 10, 195, 40]
+    print(fs.writeBytes(p, bin), fs.readBytes(p), fs.readText(p), fs.remove(p))
+    print(fs.readBytes("/does/not/exist.bin"))
+    print(env.var("TMPDIR") != nil, env.var("SURAES_DOES_NOT_EXIST"))
+    // (exit codes of POSIX commands: tests/misc/processRun.sur)
+    print(process.run("no-such-command-xyz", []))
+    print(env.args().count)
+}

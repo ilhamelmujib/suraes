@@ -1,0 +1,7 @@
+// Not a runnable program: syntax coverage for comparing the suraes parser
+// (compiler/parser.sur) with the Rust parser (`suraes ast`).
+fun f() -> Int { -9223372036854775807 - 1 + 0x7fff_ffff_ffff_ffff + 1e300 * -0.0 }
+fun g() { a.b.c(1)[2].d = 3; x.0 = 1 }
+fun h() { if x { } else if y { } ; for (a, b) in m.items() { } }
+fun f() { when x { .a -> 1, .b -> { 2 }
+    .c -> 3 } }

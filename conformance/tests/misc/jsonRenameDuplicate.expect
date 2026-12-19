@@ -1,0 +1,8 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: fields `kind` and `type` of `Event` have the same key `type` in JSON
+ --> tests/misc/jsonRenameDuplicate.sur:2:1
+  |
+2 | struct Event {
+  | ^

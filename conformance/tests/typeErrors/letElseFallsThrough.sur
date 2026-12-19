@@ -1,0 +1,6 @@
+// expect: the `else` block of `let … else` must leave the scope
+fun f(x: Int?) -> Int {
+    let v = x else { 0 }
+    v
+}
+fun main() { print(f(nil)) }

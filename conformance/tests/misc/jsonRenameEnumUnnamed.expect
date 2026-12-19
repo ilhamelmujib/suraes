@@ -1,0 +1,8 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `@json` renames a named field: `.paid(@json("paid_at") paidAt: Int)`
+ --> tests/misc/jsonRenameEnumUnnamed.sur:2:10
+  |
+2 |     paid(@json("at") Int)
+  |          ^

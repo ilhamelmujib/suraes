@@ -1,0 +1,8 @@
+@@@ run
+@@@ stdout
+payment.succeeded 1700000000 INV-1 0
+{"type":"refund","created_at":5,"order-id":null,"amount":10}
+{"item_count":3}
+4
+$: missing field `type`
+{"description":"A payment webhook.","type":"object","properties":{"type":{"description":"What happened.","type":"string"},"created_at":{"type":"integer"},"order-id":{"anyOf":[{"type":"string"},{"type":"null"}]},"amount":{"type":"integer"}},"required":["type","created_at"],"additionalProperties":false}

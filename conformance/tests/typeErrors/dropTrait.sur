@@ -1,0 +1,10 @@
+// expect: `Drop` is only available on classes: `TempFile` is a value, and its copies have no last owner
+struct TempFile: Drop {
+    path: String
+    fun drop() {
+        print(self.path)
+    }
+}
+
+fun main() {
+}

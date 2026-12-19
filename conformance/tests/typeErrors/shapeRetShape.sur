@@ -1,0 +1,4 @@
+// expect: mismatched shapes in return value of `total`: expected `Float[B]`, found `Float[10]`
+import std.ai.*
+fun total[B: dim](x: Float[B, 10]) -> Float[B] = x.sum(axis=0)
+fun main() {}

@@ -1,0 +1,151 @@
+@@@ run
+@@@ stdout
+ok   p256 sha256 sample nonce
+ok   p256 sha256 sample signature
+ok   p256 sha256 sample verifies
+ok   p256 sha256 sample wrong message
+ok   p384 sha256 sample nonce
+ok   p384 sha256 sample signature
+ok   p384 sha256 sample verifies
+ok   p384 sha256 sample wrong message
+ok   p256 sha256 test nonce
+ok   p256 sha256 test signature
+ok   p256 sha256 test verifies
+ok   p256 sha256 test wrong message
+ok   p384 sha256 test nonce
+ok   p384 sha256 test signature
+ok   p384 sha256 test verifies
+ok   p384 sha256 test wrong message
+ok   p256 sha384 sample nonce
+ok   p256 sha384 sample signature
+ok   p256 sha384 sample verifies
+ok   p256 sha384 sample wrong message
+ok   p384 sha384 sample nonce
+ok   p384 sha384 sample signature
+ok   p384 sha384 sample verifies
+ok   p384 sha384 sample wrong message
+ok   p256 sha384 test nonce
+ok   p256 sha384 test signature
+ok   p256 sha384 test verifies
+ok   p256 sha384 test wrong message
+ok   p384 sha384 test nonce
+ok   p384 sha384 test signature
+ok   p384 sha384 test verifies
+ok   p384 sha384 test wrong message
+ok   p256 sha512 sample nonce
+ok   p256 sha512 sample signature
+ok   p256 sha512 sample verifies
+ok   p256 sha512 sample wrong message
+ok   p384 sha512 sample nonce
+ok   p384 sha512 sample signature
+ok   p384 sha512 sample verifies
+ok   p384 sha512 sample wrong message
+ok   p256 sha512 test nonce
+ok   p256 sha512 test signature
+ok   p256 sha512 test verifies
+ok   p256 sha512 test wrong message
+ok   p384 sha512 test nonce
+ok   p384 sha512 test signature
+ok   p384 sha512 test verifies
+ok   p384 sha512 test wrong message
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p256 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p384 public key
+ok   p256 zero hash
+ok   p256 high s
+ok   p256 r = 0
+ok   p256 s = 0
+ok   p256 r = n
+ok   p256 s = n
+ok   p256 r = n + 1
+ok   p256 s = n + 1
+ok   p256 r = n - 1
+ok   p256 s = 1
+ok   p256 r and s swapped
+ok   p256 r = 2^size - 1
+ok   p256 empty r
+ok   p256 r too long
+ok   p256 key off the curve
+ok   p256 key with prefix 02
+ok   p256 key of zeros
+ok   p256 key x = p
+ok   p256 short key
+ok   p256 r bit 0
+ok   p256 s bit 0
+ok   p256 r bit 31
+ok   p256 s bit 31
+ok   p256 all-ones hash
+ok   p256 short hash
+ok   p256 long hash
+ok   p256 hash above n
+ok   p384 zero hash
+ok   p384 high s
+ok   p384 r = 0
+ok   p384 s = 0
+ok   p384 r = n
+ok   p384 s = n
+ok   p384 r = n + 1
+ok   p384 s = n + 1
+ok   p384 r = n - 1
+ok   p384 s = 1
+ok   p384 r and s swapped
+ok   p384 r = 2^size - 1
+ok   p384 empty r
+ok   p384 r too long
+ok   p384 key off the curve
+ok   p384 key with prefix 02
+ok   p384 key of zeros
+ok   p384 key x = p
+ok   p384 short key
+ok   p384 r bit 0
+ok   p384 s bit 0
+ok   p384 r bit 47
+ok   p384 s bit 47
+ok   p384 all-ones hash
+ok   p384 short hash
+ok   p384 long hash
+ok   p384 hash above n
+ok   random key 32 verifies
+ok   random key 32 other key fails
+ok   random key 32 deterministic
+ok   random key 32 ecdh
+ok   random key 48 verifies
+ok   random key 48 other key fails
+ok   random key 48 deterministic
+ok   random key 48 ecdh

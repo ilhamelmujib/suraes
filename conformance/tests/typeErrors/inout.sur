@@ -1,0 +1,6 @@
+// expect: parameter `xs` is `inout`
+fun add(inout xs: [Int]) { xs.push(1) }
+fun main() {
+    var a = [1]
+    add(a)
+}

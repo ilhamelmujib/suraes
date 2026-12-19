@@ -1,0 +1,5 @@
+// expect: axis 2 out of bounds for a tensor with 2 dimensions
+import std.ai.*
+fun main() {
+    let s = zeros(2, 3).sum(axis=2)
+}
