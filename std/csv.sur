@@ -9,10 +9,16 @@
 //!     amount: Double
 //! }
 //!
-//! fn main() -> Result[(), Error] {
-//!     let sales = Sale.fromCsv("item,amount\napple,1.5\npear,2\n")?
+//! fun main() -> Result[(), Error] {
+//!     let sales = Sale.from_csv("item,amount\napple,1.5\npear,2\n")?
 //!     print(sales[1].amount)   // 2.0
-//!     print(Sale.toCsv(sales))
+//!     print(Sale.to_csv(sales))
+//!
+//!     // a big file, one record at a time
+//!     let r = csv.Reader.open("orders.csv")?
+//!     while let some(rec) = r.next()? {
+//!         print("line {r.line}: {rec}")
+//!     }
 //!     ok(())
 //! }
 //! ```
@@ -24,32 +30,992 @@
 //! empty cell is `none`). A missing column is an error unless the field is optional
 //! or has a default value.
 //!
-//! Without a struct, [parse] and [format] work on records of strings.
+//! Without a struct, [parse] and [format] work on records of strings, and [Reader] and
+//! [Writer] read and write one record at a time, from and to a string or a file, so a
+//! file of any size takes the memory of one record.
+//!
+//! The reader works on the bytes of the text, as Rust's `csv-core` does, but it looks
+//! for the next separator or line break eight bytes at a time, and it needs no
+//! allocation to read a record: [Reader.read] fills a [Record] that keeps the offsets
+//! of the fields, and makes a `String`, an `Int`, or a `Double` only for the fields the
+//! program asks for, the numbers straight from the bytes. [Reader.next] and [parse]
+//! make a `String` for every field. Every reader takes the same options: `sep` (the
+//! separator; one ASCII character takes the fast path, any other character works more
+//! slowly), `comment` (a record that starts with this character is skipped, as `#`
+//! lines often are), and `trim` (spaces and tabs around fields are dropped, also around
+//! quoted ones). A UTF-8 byte order mark at the start of the text is skipped.
+//!
+//! ```
+//! let r = csv.Reader.open("orders.csv")?
+//! let rec = csv.Record()
+//! var total = 0.0
+//! while r.read(rec)? {
+//!     total += rec.double(4) ?? 0.0
+//! }
+//! ```
+
+import std.file.{File}
+import std.net
+import std.unsafe as mem
+
+// ---------- reading ----------
 
 /// Splits CSV text into records of fields.
 ///
-/// Fields are separated by `sep`, and records by `\n` or `\r\n`. A field in double
-/// quotes may contain `sep`, line breaks, and `""` (one quote). A final line break
-/// does not start a new record.
+/// Fields are separated by `sep`, and records by `\n`, `\r\n`, or `\r`. A field in
+/// double quotes may contain `sep`, line breaks, and `""` (one quote); a quote inside
+/// a field without quotes is an ordinary character. A final line break does not start
+/// a new record; an empty line is a record with one empty field.
 ///
 /// ```
 /// let rows = csv.parse("a,b\n1,\"x, y\"\n")?
 /// print(rows)   // [["a", "b"], ["1", "x, y"]]
+/// print(csv.parse("# totals\nx; 1\n", sep=';', comment='#', trim=true)?)   // [["x", "1"]]
 /// ```
 ///
-/// @return an error for an unterminated quoted field or text after a closing quote.
-public fun parse(text: String, sep: Char = ',') -> Result[[[String]], Error] {
+/// @return an error for an unterminated quoted field or text after a closing quote,
+///   with the line it is on.
+public fun parse(text: String, sep: Char = ',', comment: Char? = nil, trim: Bool = false) -> Result[[[String]], Error] {
+    let r = Reader.of(text, sep=sep, comment=comment, trim=trim)
     var rows: [[String]] = []
+    while let some(rec) = r.next()? {
+        rows.append(rec)
+    }
+    ok(rows)
+}
+
+/// One CSV record, read by [Reader.read] without making a `String` for every field: the
+/// record keeps the offsets of its fields in the text it was read from, and makes a
+/// `String` ([Record.text]), an `Int` ([Record.int]), or a `Double` ([Record.double]) only for the fields the
+/// program asks for, the numbers straight from the bytes. One `Record` is read into again
+/// and again; what it holds is valid until the next [Reader.read] into it.
+///
+/// ```
+/// let r = csv.Reader.open("big.csv")?
+/// let rec = csv.Record()
+/// var total = 0.0
+/// while r.read(rec)? {
+///     total += rec.double(2) ?? 0.0
+/// }
+/// ```
+public class Record: Drop {
+    /// The number of fields.
+    public count: Int = 0
+    /// The line on which the record starts.
+    public line: Int = 0
+    // the text the offsets point into (kept alive here), and the address of its bytes
+    src: String = ""
+    base: Int = 0
+    // the start and end of each field: two words each, in memory made with malloc
+    bounds: Int = 0
+    cap: Int = 0
+    // the line breaks the record has (set by the scanner)
+    nl: Int = 0
+    // where the scanner goes on after it stopped for a quoted field or for more room,
+    // and whether a record ended
+    resume: Int = 0
+    ended: Bool = false
+    // the fields of a record read without the fast path
+    strs: [String] = []
+    slow: Bool = false
+
+    /// The field `i` (from 0) as a `String`.
+    ///
+    /// @panics when `i` is not a field of the record.
+    public fun text(i: Int) -> String {
+        if i < 0 || i >= count {
+            panic("csv: field {i} of a record of {count}")
+        }
+        if slow {
+            return strs[i]
+        }
+        unsafe {
+            let w = bounds + 16 * i
+            let s = word(w)
+            let e = word(w + 8)
+            if e < FLAG {
+                return cut(base, s, e)
+            }
+            return unescaped(base, s, e - FLAG)
+        }
+    }
+
+    /// Whether the field `i` is empty.
+    public fun isEmpty(i: Int) -> Bool {
+        if i < 0 || i >= count {
+            panic("csv: field {i} of a record of {count}")
+        }
+        if slow {
+            return strs[i].isEmpty
+        }
+        unsafe {
+            let w = bounds + 16 * i
+            let s = word(w)
+            let e = word(w + 8)
+            return (if e < FLAG { e } else { e - FLAG }) <= s
+        }
+    }
+
+    /// The fields as a list of `String`s.
+    public fun fields() -> [String] {
+        if slow {
+            return strs
+        }
+        var row: [String] = []
+        var i = 0
+        unsafe {
+            while i < count {
+                let w = bounds + 16 * i
+                let s = word(w)
+                let e = word(w + 8)
+                row.append(if e < FLAG { cut(base, s, e) } else { unescaped(base, s, e - FLAG) })
+                i += 1
+            }
+        }
+        row
+    }
+
+    /// The field `i` as an `Int`, or `nil` when it is not one (no spaces around it).
+    public fun int(i: Int) -> Int? {
+        if i < 0 || i >= count {
+            panic("csv: field {i} of a record of {count}")
+        }
+        if !slow {
+            unsafe {
+                let w = bounds + 16 * i
+                let s = word(w)
+                let e = word(w + 8)
+                if e < FLAG {
+                    var bad = false
+                    let v = intAt(base, s, e, &bad)
+                    if !bad {
+                        return some(v)
+                    }
+                }
+            }
+        }
+        text(i).parseInt().ok()
+    }
+
+    /// The field `i` as a `Double`, or `nil` when it is not a number (no spaces around it).
+    public fun double(i: Int) -> Double? {
+        if i < 0 || i >= count {
+            panic("csv: field {i} of a record of {count}")
+        }
+        if !slow {
+            unsafe {
+                let w = bounds + 16 * i
+                let s = word(w)
+                let e = word(w + 8)
+                if e < FLAG {
+                    var bad = false
+                    let v = doubleAt(base, s, e, &bad)
+                    if !bad {
+                        return some(v)
+                    }
+                }
+            }
+        }
+        text(i).parseDouble().ok()
+    }
+
+    /// Makes room for more fields.
+    fun grow() {
+        unsafe {
+            let ncap = if cap == 0 { 32 } else { cap * 2 }
+            let m = cMalloc(ncap * 16)
+            if cap > 0 {
+                let _ = cMemcpy(m, bounds, cap * 16)
+                cFree(bounds)
+            }
+            bounds = m
+            cap = ncap
+        }
+    }
+
+    fun drop() {
+        if cap > 0 {
+            unsafe { cFree(bounds) }
+            cap = 0
+        }
+    }
+}
+
+/// Marks the end of a field that has `""` in it (a quoted field), as an offset above any
+/// text.
+const FLAG = 72057594037927936
+
+/// Reads CSV records one at a time, from a string ([Reader.of]) or a file
+/// ([Reader.open]): a file is read in pieces of 64 KiB, so the memory it takes is
+/// that of the longest record, not of the file.
+///
+/// ```
+/// let r = csv.Reader.open("big.csv", sep=';')?
+/// var total = 0.0
+/// while let some(rec) = r.next()? {
+///     total += rec[2].parseDouble().ok() ?? 0.0
+/// }
+/// ```
+public class Reader {
+    /// The line on which the last record read starts (1 for the first).
+    public line: Int = 0
+    buf: String = ""
+    // the address of the bytes of `buf`, and their number
+    base: Int = 0
+    len: Int = 0
+    pos: Int = 0
+    // the line at `pos`
+    at: Int = 1
+    sep: Char
+    comment: Char?
+    trim: Bool
+    // the bytes of the separator and the comment character, or -1 when there is none or it is not ASCII
+    sepB: Int
+    comB: Int
+    file: File?
+    off: Int = 0
+    eof: Bool = true
+    // the records of a text read without the fast path (see `slow`), and the next one
+    rows: [[String]] = []
+    lines: [Int] = []
+    nextRow: Int = 0
+    slow: Bool = false
+    started: Bool = false
+    inner: Record = Record()
+
+    /// A reader of the records of `text`.
+    public static fun of(text: String, sep: Char = ',', comment: Char? = nil, trim: Bool = false) -> Reader {
+        let r = Reader(sep=sep, comment=comment, trim=trim, sepB=asciiOf(sep), comB=if let some(c) = comment { asciiOf(c) } else { -1 }, file=nil)
+        r.slow = !fastOk(r)
+        r.setBuf(text)
+        r.pos = bomLen(text)
+        r.started = !r.slow
+        r
+    }
+
+    /// A reader of the records of the file at `path`, read in pieces.
+    ///
+    /// @return an error when the file cannot be opened.
+    public static fun open(path: String, sep: Char = ',', comment: Char? = nil, trim: Bool = false) -> Result[Reader, Error] {
+        let f = File.open(path, readOnly=true)?
+        let r = Reader(sep=sep, comment=comment, trim=trim, sepB=asciiOf(sep), comB=if let some(c) = comment { asciiOf(c) } else { -1 }, file=some(f))
+        r.eof = false
+        r.slow = !fastOk(r)
+        ok(r)
+    }
+
+    fun setBuf(s: String) {
+        buf = s
+        len = byteLen(s)
+        base = unsafe { strAt(s) } ?? 0
+    }
+
+    /// The next record, or `nil` after the last one.
+    ///
+    /// @return an error for an unterminated quoted field, text after a closing quote,
+    ///   a file that is not UTF-8, or a failed read.
+    public fun next() -> Result[[String]?, Error] {
+        if !read(inner)? {
+            return ok(nil)
+        }
+        ok(some(inner.fields()))
+    }
+
+    /// Reads the next record into `rec`, which keeps it until the next call: the fields
+    /// are not copied out of the text until asked for ([Record.text], [Record.int],
+    /// [Record.double]), so reading a record takes no allocation.
+    ///
+    /// @return `false` after the last record; an error for an unterminated quoted
+    ///   field, text after a closing quote, a file that is not UTF-8, or a failed read.
+    public fun read(rec: Record) -> Result[Bool, Error] {
+        if slow {
+            return readSlow(rec)
+        }
+        while true {
+            if pos >= len {
+                if eof {
+                    rec.count = 0
+                    return ok(false)
+                }
+                fill()?
+                continue
+            }
+            let end = unsafe { if trim { scanGeneric(base, pos, len, sepB, comB, trim, rec) } else { scan(base, pos, len, sepB, comB, rec) } }
+            // a record that may go on in the part of the file not read yet
+            if !eof && (end < 0 || end >= len) {
+                fill()?
+                continue
+            }
+            if end == -1 {
+                return err(Error.msg("line {at + rec.nl}: a quoted field is not closed"))
+            }
+            if end == -2 {
+                return err(Error.msg("line {at + rec.nl}: text after a closing quote"))
+            }
+            let first = at
+            pos = end
+            at += rec.nl
+            if rec.count == 0 {
+                // a comment line
+                continue
+            }
+            line = first
+            rec.line = first
+            if rec.base != base {
+                rec.src = buf
+                rec.base = base
+            }
+            rec.slow = false
+            return ok(true)
+        }
+        ok(false)
+    }
+
+    /// Reads the next piece of the file after the record not finished yet (which is kept).
+    fun fill() -> Result[(), Error] {
+        let f = file else {
+            eof = true
+            return ok(())
+        }
+        let keep = len - pos
+        // a record longer than a piece: read as much again as there is, so that
+        // reading it stays linear in its length
+        let want = (keep * 2).max(65536)
+        var chunk: [UInt8] = []
+        let got = f.readInto(&chunk, off, want)?
+        if got < want {
+            eof = true
+        }
+        // cut before a character the piece does not have all of
+        var use = got
+        if !eof {
+            use = utf8Cut(chunk, got)
+        }
+        off += use
+        let next = unsafe { joinBytes(buf, pos, chunk, use) } else {
+            return err(Error.msg("{f.path}: the file is not valid UTF-8"))
+        }
+        let first = !started
+        setBuf(next)
+        pos = if first { bomLen(next) } else { 0 }
+        started = true
+        ok(())
+    }
+
+    /// `read` without the fast path: a separator or comment character that is not
+    /// ASCII, or a program that cannot read memory directly (wasm32).
+    fun readSlow(rec: Record) -> Result[Bool, Error] {
+        if !started {
+            started = true
+            if let some(f) = file {
+                var all: [UInt8] = []
+                var o = 0
+                while true {
+                    let got = f.readInto(&all, o, 1048576)?
+                    if got == 0 {
+                        break
+                    }
+                    o += got
+                }
+                let t = net.text(all) else {
+                    return err(Error.msg("{f.path}: the file is not valid UTF-8"))
+                }
+                buf = t
+            }
+            parseChars(buf, sep, comment, trim, &rows, &lines)?
+            buf = ""
+        }
+        if nextRow >= rows.count {
+            rec.count = 0
+            return ok(false)
+        }
+        line = lines[nextRow]
+        rec.line = line
+        rec.strs = rows[nextRow]
+        rec.count = rec.strs.count
+        rec.slow = true
+        nextRow += 1
+        ok(true)
+    }
+}
+
+/// Whether the fast path can read `r`'s text.
+fun fastOk(r: Reader) -> Bool {
+    if r.sepB < 0 || r.sepB == 34 || r.sepB == 10 || r.sepB == 13 {
+        return false
+    }
+    if r.comment != nil && r.comB < 0 {
+        return false
+    }
+    unsafe { strAt("") != nil }
+}
+
+/// The byte of `c` when it is ASCII, or -1.
+fun asciiOf(c: Char) -> Int = if Int(c) < 128 { Int(c) } else { -1 }
+
+/// The number of bytes of `s`.
+fun byteLen(s: String) -> Int {
+    let a = unsafe { strAt(s) } else {
+        return s.bytes().count
+    }
+    unsafe { strLen(a) }
+}
+
+/// 3 when `s` starts with a UTF-8 byte order mark, else 0.
+fun bomLen(s: String) -> Int = if s.startsWith("\u{FEFF}") { 3 } else { 0 }
+
+/// How many of the `n` bytes of `b` end at a character boundary (up to 3 fewer).
+fun utf8Cut(b: [UInt8], n: Int) -> Int {
+    var i = n - 1
+    var back = 0
+    while i >= 0 && back < 4 {
+        let c = Int(b[i])
+        if c < 128 {
+            return n
+        }
+        if c >= 192 {
+            // a lead byte: is its character whole?
+            let size = if c >= 240 { 4 } else if c >= 224 { 3 } else { 2 }
+            return if n - i >= size { n } else { i }
+        }
+        i -= 1
+        back += 1
+    }
+    n
+}
+
+/// The bytes of `s` from `from`, then the first `n` bytes of `b`, as a new string; nil
+/// when those bytes are not UTF-8.
+unsafe fun joinBytes(s: String, from: Int, b: [UInt8], n: Int) -> String? {
+    let sp = strAt(s) ?? 0
+    let keep = strLen(sp) - from
+    let bp = if n > 0 { bytesAt(b) ?? 0 } else { 0 }
+    if n > 0 && !utf8Valid(bp, n) {
+        return nil
+    }
+    let d = strNew(keep + n)
+    let _ = cMemcpy(d + 8, sp + from, keep)
+    let _ = cMemcpy(d + 8 + keep, bp, n)
+    some(mem.transmute[String](d))
+}
+
+// the scanning, on the bytes of the text
+
+/// 0x0101010101010101 and 0x8080808080808080.
+const LOW_BITS = 72340172838076673
+const HIGH_BITS = -9187201950435737472
+
+/// The high bit of each byte of `v` that is zero, and maybe of bytes above the first
+/// such one (only the lowest set bit is exact).
+fun zeroBytes(v: Int) -> Int = v.wrappingSub(LOW_BITS) & (v ^ -1) & HIGH_BITS
+
+/// The first of `ends` bytes `[a, b, c]` (as words of 8 copies) at or after `i`, or `n`.
+unsafe fun find3(sp: Int, i0: Int, n: Int, a: Int, b: Int, c: Int) -> Int {
+    var i = i0
+    while i + 8 <= n {
+        let x = r64(sp + i)
+        let m = zeroBytes(x ^ a) | zeroBytes(x ^ b) | zeroBytes(x ^ c)
+        if m != 0 {
+            return i + (m.trailingZeros() >> 3)
+        }
+        i += 8
+    }
+    let ba = a & 255
+    let bb = b & 255
+    let bc = c & 255
+    while i < n {
+        let x = r8(sp + i)
+        if x == ba || x == bb || x == bc {
+            return i
+        }
+        i += 1
+    }
+    n
+}
+
+/// One record of the text at `sp` (`n` bytes) from byte `i0`, without `trim`: the
+/// offsets of its fields go to `rec`, and so does the number of its line breaks
+/// (`rec.nl`); `rec.count` is 0 for a comment line. The fields without quotes are read
+/// by `plain`, which has no calls and so keeps its values in registers.
+///
+/// @return where the next record starts, or -1 for a quoted field not closed (at the
+///   end of the text), -2 for text after a closing quote.
+unsafe fun scan(sp: Int, i0: Int, n: Int, sep: Int, com: Int, rec: Record) -> Int {
+    rec.count = 0
+    rec.nl = 0
+    if com >= 0 && r8(sp + i0) == com {
+        // skip to the end of the line
+        let e = find3(sp, i0, n, NL, CR, CR)
+        rec.nl = 1
+        if e >= n {
+            rec.nl = 0
+            return n
+        }
+        if r8(sp + e) == 13 && e + 1 < n && r8(sp + e + 1) == 10 {
+            return e + 2
+        }
+        return e + 1
+    }
+    var i = i0
+    while true {
+        let r = plain(sp, i, n, sep, rec)
+        if r >= 0 {
+            return r
+        }
+        i = rec.resume
+        if r == -4 {
+            rec.grow()
+            continue
+        }
+        // a quoted field starts at `i`
+        let q = quoted(sp, i, n, sep, rec)
+        if q < 0 || rec.ended {
+            return q
+        }
+        i = q
+    }
+    n
+}
+
+/// Fields without quotes, from the field that starts at `i0`, up to the end of the
+/// record (the result: where the next one starts), a field that starts with a quote
+/// (-3), or no more room in `rec` for fields (-4); `rec.resume` is where to go on.
+unsafe fun plain(sp: Int, i0: Int, n: Int, sep: Int, rec: Record) -> Int {
+    let seps = sep.wrappingMul(LOW_BITS)
+    let lim = sp.wrappingAdd(n)
+    let m = rec.bounds
+    let cap = rec.cap
+    var k = rec.count
+    var i = i0
+    while true {
+        if k >= cap {
+            rec.count = k
+            rec.resume = i
+            return -4
+        }
+        if i < n && r8(sp.wrappingAdd(i)) == 34 {
+            rec.count = k
+            rec.resume = i
+            return -3
+        }
+        // the end of the field: the separator, `\n`, or `\r`, eight bytes at a time
+        var p = sp.wrappingAdd(i)
+        var found = false
+        while lim.wrappingSub(p) >= 8 {
+            let x = r64(p)
+            let t = x ^ seps
+            let msk = (t.wrappingSub(LOW_BITS) & (t ^ -1) & HIGH_BITS) | (x.wrappingSub(BELOW14) & (x ^ -1) & HIGH_BITS)
+            if msk != 0 {
+                let q = p.wrappingAdd(msk.trailingZeros() >> 3)
+                let c = r8(q)
+                if c == sep || c == 10 || c == 13 {
+                    p = q
+                    found = true
+                    break
+                }
+                p = q.wrappingAdd(1)
+            } else {
+                p = p.wrappingAdd(8)
+            }
+        }
+        if !found {
+            while p < lim {
+                let c = r8(p)
+                if c == sep || c == 10 || c == 13 {
+                    break
+                }
+                p = p.wrappingAdd(1)
+            }
+        }
+        let end = p.wrappingSub(sp)
+        let w = m.wrappingAdd(k.wrappingMul(16))
+        mem.ptr[Int](w).write(i)
+        mem.ptr[Int](w.wrappingAdd(8)).write(end)
+        k = k.wrappingAdd(1)
+        if end >= n {
+            rec.count = k
+            return n
+        }
+        let c = r8(p)
+        if c == sep {
+            i = end.wrappingAdd(1)
+            continue
+        }
+        rec.count = k
+        rec.nl = rec.nl.wrappingAdd(1)
+        if c == 13 && end + 1 < n && r8(p.wrappingAdd(1)) == 10 {
+            return end + 2
+        }
+        return end + 1
+    }
+    n
+}
+
+/// The quoted field that starts at `i` (at its quote): adds it to `rec`.
+///
+/// @return where to go on (after the separator that follows it, when `rec.ended` is
+///   false), or where the next record starts when the field ended the record; -1 for
+///   a field not closed, -2 for text after the closing quote.
+unsafe fun quoted(sp: Int, i0: Int, n: Int, sep: Int, rec: Record) -> Int {
+    if rec.count >= rec.cap {
+        rec.grow()
+    }
+    var i = i0 + 1
+    let s = i
+    var flag = 0
+    var e = 0
+    var nl = 0
+    while true {
+        let q = find3(sp, i, n, QUOTES, NL, NL)
+        if q >= n {
+            rec.nl += nl
+            return -1
+        }
+        if r8(sp + q) == 10 {
+            nl += 1
+            i = q + 1
+            continue
+        }
+        if q + 1 < n && r8(sp + q + 1) == 34 {
+            // `""`: one quote
+            flag = FLAG
+            i = q + 2
+            continue
+        }
+        e = q
+        i = q + 1
+        break
+    }
+    rec.nl += nl
+    let w = rec.bounds + 16 * rec.count
+    mem.ptr[Int](w).write(s)
+    mem.ptr[Int](w + 8).write(e + flag)
+    rec.count += 1
+    rec.ended = false
+    if i >= n {
+        rec.ended = true
+        return n
+    }
+    let c = r8(sp + i)
+    if c == sep {
+        return i + 1
+    }
+    if c != 10 && c != 13 {
+        return -2
+    }
+    rec.ended = true
+    rec.nl += 1
+    if c == 13 && i + 1 < n && r8(sp + i + 1) == 10 {
+        return i + 2
+    }
+    i + 1
+}
+
+/// One record of the text at `sp` (`n` bytes) from byte `i0`: the offsets of its fields go
+/// to `rec`, and so does the number of its line breaks (`rec.nl`); `rec.count` is 0 for a
+/// comment line.
+///
+/// @return where the next record starts, or -1 for a quoted field not closed (at the
+///   end of the text), -2 for text after a closing quote.
+unsafe fun scanGeneric(sp: Int, i0: Int, n: Int, sep: Int, com: Int, trim: Bool, rec: Record) -> Int {
+    var i = i0
+    rec.count = 0
+    rec.nl = 0
+    if com >= 0 && r8(sp + i) == com {
+        // skip to the end of the line
+        let e = find3(sp, i, n, NL, CR, CR)
+        rec.nl = 1
+        if e >= n {
+            rec.nl = 0
+            return n
+        }
+        if r8(sp + e) == 13 && e + 1 < n && r8(sp + e + 1) == 10 {
+            return e + 2
+        }
+        return e + 1
+    }
+    var m = rec.bounds
+    var cap = rec.cap
+    var k = 0
+    var nl = 0
+    while true {
+        if k >= cap {
+            rec.grow()
+            m = rec.bounds
+            cap = rec.cap
+        }
+        if trim {
+            i = blanks(sp, i, n, sep)
+        }
+        var s = i
+        var e = 0
+        var flag = 0
+        var end = 0
+        if i < n && r8(sp + i) == 34 {
+            // a quoted field: up to the next quote not doubled
+            i += 1
+            s = i
+            while true {
+                let q = find3(sp, i, n, QUOTES, NL, NL)
+                if q >= n {
+                    rec.nl = nl
+                    return -1
+                }
+                if r8(sp + q) == 10 {
+                    nl += 1
+                    i = q + 1
+                    continue
+                }
+                if q + 1 < n && r8(sp + q + 1) == 34 {
+                    // `""`: one quote
+                    flag = FLAG
+                    i = q + 2
+                    continue
+                }
+                e = q
+                i = q + 1
+                break
+            }
+            if trim {
+                i = blanks(sp, i, n, sep)
+            }
+            if i < n {
+                let c = r8(sp + i)
+                if c != sep && c != 10 && c != 13 {
+                    rec.nl = nl
+                    return -2
+                }
+            }
+            end = i
+        } else {
+            end = fieldEnd(sp, i, n, sep)
+            e = end
+            if trim {
+                while e > s && isBlank(r8(sp + e - 1)) && r8(sp + e - 1) != sep {
+                    e -= 1
+                }
+            }
+        }
+        let w = m + 16 * k
+        mem.ptr[Int](w).write(s)
+        mem.ptr[Int](w + 8).write(e + flag)
+        k += 1
+        if end >= n {
+            rec.count = k
+            rec.nl = nl
+            return n
+        }
+        let c = r8(sp + end)
+        if c == sep {
+            i = end + 1
+            continue
+        }
+        nl += 1
+        rec.count = k
+        rec.nl = nl
+        if c == 13 && end + 1 < n && r8(sp + end + 1) == 10 {
+            return end + 2
+        }
+        return end + 1
+    }
+    n
+}
+
+unsafe fun word(p: Int) -> Int = mem.ptr[Int](p).read()
+
+/// The text of bytes `lo..<hi` of the text at `sp`, with each `""` one quote.
+unsafe fun unescaped(sp: Int, lo: Int, hi: Int) -> String {
+    var out = ""
+    var from = lo
+    var i = lo
+    while i < hi {
+        if r8(sp + i) == 34 {
+            out = out + cut(sp, from, i + 1)
+            i += 2
+            from = i
+        } else {
+            i += 1
+        }
+    }
+    out + cut(sp, from, hi)
+}
+
+/// The digits at `lo..<hi` as an `Int`; `bad` is set when that is not a plain number of
+/// at most 18 digits with an optional `-` (the caller then asks the string parser).
+unsafe fun intAt(sp: Int, lo: Int, hi: Int, inout bad: Bool) -> Int {
+    var i = lo
+    var neg = false
+    if i < hi && r8(sp + i) == 45 {
+        neg = true
+        i += 1
+    }
+    if i >= hi || hi - i > 18 {
+        bad = true
+        return 0
+    }
+    var v = 0
+    while i < hi {
+        let d = r8(sp + i) - 48
+        if d < 0 || d > 9 {
+            bad = true
+            return 0
+        }
+        v = v * 10 + d
+        i += 1
+    }
+    if neg { -v } else { v }
+}
+
+/// 10 to the power `k` (0 to 22), exactly.
+fun pow10(k: Int) -> Double {
+    if k <= 4 {
+        if k == 0 { return 1.0 }
+        if k == 1 { return 10.0 }
+        if k == 2 { return 100.0 }
+        if k == 3 { return 1000.0 }
+        return 10000.0
+    }
+    var p = 100000.0
+    var j = 5
+    while j < k {
+        p = p * 10.0
+        j += 1
+    }
+    p
+}
+
+/// The number at `lo..<hi`: digits, a point, digits, and an exponent, with at most 15
+/// digits and a power of ten up to 22, so that one division or multiplication of two
+/// exact doubles gives the right rounding. `bad` is set for anything else.
+unsafe fun doubleAt(sp: Int, lo: Int, hi: Int, inout bad: Bool) -> Double {
+    var i = lo
+    var neg = false
+    if i < hi && r8(sp + i) == 45 {
+        neg = true
+        i += 1
+    }
+    var m = 0
+    var nd = 0
+    var frac = 0
+    let start = i
+    while i < hi {
+        let d = r8(sp + i) - 48
+        if d < 0 || d > 9 {
+            break
+        }
+        m = m * 10 + d
+        nd += 1
+        i += 1
+        if nd > 15 {
+            bad = true
+            return 0.0
+        }
+    }
+    if i < hi && r8(sp + i) == 46 {
+        i += 1
+        while i < hi {
+            let d = r8(sp + i) - 48
+            if d < 0 || d > 9 {
+                break
+            }
+            m = m * 10 + d
+            nd += 1
+            frac += 1
+            i += 1
+            if nd > 15 {
+                bad = true
+                return 0.0
+            }
+        }
+    }
+    if nd == 0 || (i == start) {
+        bad = true
+        return 0.0
+    }
+    var ex = 0
+    if i < hi && (r8(sp + i) | 32) == 101 {
+        i += 1
+        var eneg = false
+        if i < hi && (r8(sp + i) == 45 || r8(sp + i) == 43) {
+            eneg = r8(sp + i) == 45
+            i += 1
+        }
+        let es = i
+        while i < hi {
+            let d = r8(sp + i) - 48
+            if d < 0 || d > 9 || i - es > 3 {
+                bad = true
+                return 0.0
+            }
+            ex = ex * 10 + d
+            i += 1
+        }
+        if i == es {
+            bad = true
+            return 0.0
+        }
+        if eneg {
+            ex = -ex
+        }
+    }
+    if i != hi {
+        bad = true
+        return 0.0
+    }
+    let x = ex - frac
+    if x < -22 || x > 22 {
+        bad = true
+        return 0.0
+    }
+    let d = Double(m)
+    let v = if x < 0 { d / pow10(-x) } else { d * pow10(x) }
+    if neg { -v } else { v }
+}
+
+/// `\n`, `\r`, and `"` in every byte of a word.
+const NL = 723401728380766730
+const CR = 940422246894996749
+const QUOTES = 2459565876494606882
+
+fun isBlank(c: Int) -> Bool = c == 32 || c == 9
+
+/// The first byte at or after `i` that is not a space or a tab (other than the separator, `sep`), or `n`.
+unsafe fun blanks(sp: Int, i0: Int, n: Int, sep: Int) -> Int {
+    var i = i0
+    while i < n && isBlank(r8(sp + i)) && r8(sp + i) != sep {
+        i += 1
+    }
+    i
+}
+
+/// The records of `text` read a character at a time: for a separator or comment
+/// character that is not ASCII, and for wasm32. The same rules as `scan`.
+fun parseChars(text: String, sep: Char, comment: Char?, trim: Bool, inout rows: [[String]], inout lines: [Int]) -> Result[(), Error] {
     var row: [String] = []
     var field = ""
     var quoted = false
     var after_quote = false
     var line = 1
+    var first = 1
     var started = false
+    var blank_end = 0
     let cs = text.chars()
-    var i = 0
+    var i = if !cs.isEmpty && cs[0] == '\u{FEFF}' { 1 } else { 0 }
     while i < cs.count {
         let c = cs[i]
+        if !started && row.isEmpty && field.isEmpty && !quoted && !after_quote && comment != nil && some(c) == comment {
+            // a comment line
+            while i < cs.count && cs[i] != '\n' && cs[i] != '\r' {
+                i += 1
+            }
+            if i + 1 < cs.count && cs[i] == '\r' && cs[i + 1] == '\n' {
+                i += 1
+            }
+            i += 1
+            line += 1
+            first = line
+            continue
+        }
         if quoted {
             if c == '"' {
                 if i + 1 < cs.count && cs[i + 1] == '"' {
@@ -65,53 +1031,117 @@ public fun parse(text: String, sep: Char = ',') -> Result[[[String]], Error] {
                 }
                 field += c.toString()
             }
-        } else if c == sep {
-            row.append(field)
-            field = ""
-            after_quote = false
-            started = true
-        } else if c == '\n' || c == '\r' {
-            if c == '\r' && i + 1 < cs.count && cs[i + 1] == '\n' {
-                i += 1
+        } else if c == sep || c == '\n' || c == '\r' {
+            if trim && !after_quote {
+                field = trimBlanks(field)
             }
             row.append(field)
-            rows.append(row)
-            row = []
             field = ""
             after_quote = false
-            started = false
-            line += 1
+            started = true
+            if c != sep {
+                if c == '\r' && i + 1 < cs.count && cs[i + 1] == '\n' {
+                    i += 1
+                }
+                rows.append(row)
+                lines.append(first)
+                row = []
+                started = false
+                line += 1
+                first = line
+            }
         } else if after_quote {
-            return err(Error.msg("line {line}: text after a closing quote"))
-        } else if c == '"' && field.isEmpty {
+            if !(trim && (c == ' ' || c == '\t')) {
+                return err(Error.msg("line {line}: text after a closing quote"))
+            }
+        } else if c == '"' && (field.isEmpty || (trim && trimBlanks(field).isEmpty)) {
             quoted = true
             started = true
+            field = ""
         } else {
             field += c.toString()
             started = true
         }
         i += 1
     }
+    let _ = blank_end
     if quoted {
         return err(Error.msg("line {line}: a quoted field is not closed"))
     }
     if started || !field.isEmpty || !row.isEmpty {
+        if trim && !after_quote {
+            field = trimBlanks(field)
+        }
         row.append(field)
         rows.append(row)
+        lines.append(first)
     }
-    ok(rows)
+    ok(())
 }
 
-/// Returns `field` as CSV: in double quotes (with `"` doubled) if it contains
-/// `sep`, a quote, a line break, or leading or trailing spaces; unchanged otherwise.
+/// `s` without spaces and tabs at either end.
+fun trimBlanks(s: String) -> String {
+    let cs = s.chars()
+    var a = 0
+    var b = cs.count
+    while a < b && (cs[a] == ' ' || cs[a] == '\t') {
+        a += 1
+    }
+    while b > a && (cs[b - 1] == ' ' || cs[b - 1] == '\t') {
+        b -= 1
+    }
+    if a == 0 && b == cs.count {
+        return s
+    }
+    var out = ""
+    while a < b {
+        out += cs[a].toString()
+        a += 1
+    }
+    out
+}
+
+// ---------- writing ----------
+
+/// Returns `field` as CSV: in double quotes (with `"` doubled) if it contains `sep`, a
+/// quote, a line break, or starts or ends with a space or a tab; unchanged otherwise.
 public fun quote(field: String, sep: Char = ',') -> String {
-    var needs = field != field.trim()
-    for c in field.chars() {
-        if c == sep || c == '"' || c == '\n' || c == '\r' {
-            needs = true
+    if !needsQuotes(field, sep) {
+        return field
+    }
+    "\"{field.replace("\"", "\"\"")}\""
+}
+
+/// Whether `field` must be quoted (see [quote]).
+fun needsQuotes(field: String, sep: Char) -> Bool {
+    let n = byteLen(field)
+    if n == 0 {
+        return false
+    }
+    unsafe {
+        let sb = asciiOf(sep)
+        if let some(sp) = strAt(field) {
+            if sb >= 0 {
+                if isBlank(r8(sp)) || isBlank(r8(sp + n - 1)) {
+                    return true
+                }
+                if find3(sp, 0, n, sb * LOW_BITS, NL, CR) < n {
+                    return true
+                }
+                return find3(sp, 0, n, QUOTES, QUOTES, QUOTES) < n
+            }
         }
     }
-    if needs { "\"{field.replace("\"", "\"\"")}\"" } else { field }
+    let cs = field.chars()
+    if cs[0] == ' ' || cs[0] == '\t' || cs[cs.count - 1] == ' ' || cs[cs.count - 1] == '\t' {
+        return true
+    }
+    for c in cs {
+        if c == sep || c == '"' || c == '\n' || c == '\r' {
+            return true
+        }
+    }
+    false
 }
 
 /// Joins records into CSV text, quoting fields where needed. Every record ends
@@ -123,20 +1153,410 @@ public fun quote(field: String, sep: Char = ',') -> String {
 /// // ana,"a, b"
 /// ```
 public fun format(rows: [[String]], sep: Char = ',') -> String {
-    var out = ""
+    let w = Writer.text(sep=sep)
     for r in rows {
-        var first = true
-        for f in r {
-            if !first {
-                out += sep.toString()
-            }
-            out += quote(f, sep)
-            first = false
-        }
-        out += "\n"
+        w.addRow(r)
     }
-    out
+    w.out()
 }
+
+/// Writes CSV records, to a string ([Writer.text], then [Writer.out]) or to a file
+/// ([Writer.create], then [Writer.close]); a file is written in pieces of 64 KiB, so a file
+/// of any size takes a little memory.
+///
+/// ```
+/// let w = csv.Writer.create("out.csv")?
+/// w.write(["name", "total"])?
+/// w.write(["ana", "12.5"])?
+/// w.close()?
+/// ```
+///
+/// A record can also be written a field at a time, without a list of strings: [Writer.field],
+/// [Writer.int], and then [Writer.end]; a failure to write the file is then returned by
+/// [Writer.flush] or [Writer.close].
+///
+/// ```
+/// let w = csv.Writer.text()
+/// w.field("ana")
+/// w.int(12)
+/// w.end()
+/// print(w.out())   // ana,12
+/// ```
+public class Writer: Drop {
+    sep: Char
+    // the byte of the separator, or -1 when it is not ASCII or the program cannot write
+    // memory directly (then the text is collected in `parts`)
+    sepB: Int
+    file: File?
+    off: Int = 0
+    // the first failure of writing a piece of the file by itself (see `end`)
+    failed: Error? = nil
+    // whether no field of the current record is written yet
+    first: Bool = true
+    // the text written, in pieces (in the portable way, or what the buffer held)
+    parts: [String] = []
+    size: Int = 0
+    // the bytes waiting to be written, in memory made with malloc
+    buf: Int = 0
+    cap: Int = 0
+    used: Int = 0
+
+    /// A writer that collects the text, for [Writer.out].
+    public static fun text(sep: Char = ',') -> Writer = Writer(sep=sep, sepB=writerSep(sep), file=nil)
+
+    /// A writer to the file at `path`, created or emptied.
+    ///
+    /// @return an error when the file cannot be opened.
+    public static fun create(path: String, sep: Char = ',') -> Result[Writer, Error] {
+        let f = File.open(path)?
+        f.truncate(0)?
+        ok(Writer(sep=sep, sepB=writerSep(sep), file=some(f)))
+    }
+
+    /// Adds one record, quoting fields where needed, and `\n`.
+    ///
+    /// @return an error when writing to the file fails.
+    public fun write(row: [String]) -> Result[(), Error] {
+        addRow(row)
+        if let some(e) = failed {
+            return err(e)
+        }
+        ok(())
+    }
+
+    /// Adds one field to the record being written, quoted where needed.
+    public fun field(s: String) {
+        if sepB < 0 {
+            if !first {
+                parts.append(sep.toString())
+                size += byteLen(sep.toString())
+            }
+            let q = quote(s, sep)
+            parts.append(q)
+            size += byteLen(q)
+            first = false
+            return
+        }
+        unsafe {
+            let a = strAddr(s).wrappingAdd(8)
+            let n = strLen(a)
+            // room for the separator, the quotes, and every quote doubled
+            if used + 2 * n + 3 > cap {
+                grow(2 * n + 3)
+            }
+            var p = buf + used
+            if !first {
+                mem.ptr[UInt8](p).write(UInt8(sepB))
+                p += 1
+            }
+            first = false
+            if n == 0 {
+                used = p - buf
+                return
+            }
+            if copyPlain(p, a, n, sepB) {
+                used = p + n - buf
+                return
+            }
+            mem.ptr[UInt8](p).write(UInt8(34))
+            p += 1
+            var from = 0
+            while true {
+                let q = find3(a, from, n, QUOTES, QUOTES, QUOTES)
+                if q >= n {
+                    break
+                }
+                copyBytes(p, a + from, q + 1 - from)
+                p += q + 1 - from
+                mem.ptr[UInt8](p).write(UInt8(34))
+                p += 1
+                from = q + 1
+            }
+            copyBytes(p, a + from, n - from)
+            p += n - from
+            mem.ptr[UInt8](p).write(UInt8(34))
+            used = p + 1 - buf
+        }
+    }
+
+    /// Adds one field that is a whole number to the record being written.
+    public fun int(v: Int) {
+        if sepB < 0 {
+            field(v.toString())
+            return
+        }
+        unsafe {
+            if used + 24 > cap {
+                grow(24)
+            }
+            var p = buf + used
+            if !first {
+                mem.ptr[UInt8](p).write(UInt8(sepB))
+                p += 1
+            }
+            first = false
+            if v == 0 {
+                mem.ptr[UInt8](p).write(UInt8(48))
+                used = p + 1 - buf
+                return
+            }
+            if v < -9223372036854775807 {
+                // the one number that cannot be negated
+                for c in "-9223372036854775808".bytes() {
+                    mem.ptr[UInt8](p).write(c)
+                    p += 1
+                }
+                used = p - buf
+                return
+            }
+            var x = v
+            if v < 0 {
+                mem.ptr[UInt8](p).write(UInt8(45))
+                p += 1
+                x = -v
+            }
+            var digits = 0
+            var y = x
+            while y > 0 {
+                digits += 1
+                y = y / 10
+            }
+            var q = p + digits
+            used = q - buf
+            while x > 0 {
+                q -= 1
+                mem.ptr[UInt8](q).write(UInt8(48 + x % 10))
+                x = x / 10
+            }
+        }
+    }
+
+    /// Adds one field that is a number to the record being written.
+    public fun double(v: Double) {
+        field(v.toString())
+    }
+
+    /// Ends the record being written (with `\n`).
+    public fun end() {
+        if sepB < 0 {
+            parts.append("\n")
+            size += 1
+        } else {
+            unsafe {
+                if used + 1 > cap {
+                    grow(1)
+                }
+                mem.ptr[UInt8](buf + used).write(UInt8(10))
+                used += 1
+            }
+        }
+        first = true
+        if used >= 65536 || size >= 65536 {
+            spill()
+        }
+    }
+
+    /// Writes a full piece to the file (for a writer to a file); a failure is kept, and
+    /// [Writer.flush] and [Writer.close] return it.
+    fun spill() {
+        if file == nil {
+            return
+        }
+        if failed != nil {
+            // (nothing more is written after a failure)
+            used = 0
+            parts = []
+            size = 0
+            return
+        }
+        when flush() {
+            ok(_) -> {}
+            err(e) -> {
+                failed = some(e)
+            }
+        }
+    }
+
+    fun addRow(r: [String]) {
+        for f in r {
+            field(f)
+        }
+        end()
+    }
+
+    /// The bytes waiting to be written (in the buffer or in `parts`).
+    fun pending() -> Int = used + size
+
+    /// Room for `n` more bytes in the buffer.
+    unsafe fun grow(n: Int) {
+        var ncap = if cap < 65536 { 131072 } else { cap * 2 }
+        while ncap < used + n {
+            ncap *= 2
+        }
+        let m = cMalloc(ncap)
+        if used > 0 {
+            let _ = cMemcpy(m, buf, used)
+        }
+        if cap > 0 {
+            cFree(buf)
+        }
+        buf = m
+        cap = ncap
+    }
+
+    /// The text written so far (for a writer to a string), and it starts again.
+    public fun out() -> String {
+        if used > 0 {
+            parts.append(unsafe { cut(buf, 0, used) })
+            size += used
+            used = 0
+        }
+        let s = if parts.count == 1 { parts[0] } else { parts.join("") }
+        parts = []
+        size = 0
+        s
+    }
+
+    /// Writes what is collected to the file (nothing for a writer to a string).
+    ///
+    /// @return an error when writing fails.
+    public fun flush() -> Result[(), Error] {
+        let f = file else {
+            return ok(())
+        }
+        if let some(e) = failed {
+            return err(e)
+        }
+        if used > 0 && parts.isEmpty {
+            // straight from the buffer to a list of bytes
+            let b = unsafe { bytesCopy(buf, used) }
+            used = 0
+            f.writeAt(off, b)?
+            off += b.count
+            return ok(())
+        }
+        if used == 0 && parts.isEmpty {
+            return ok(())
+        }
+        let b = out().bytes()
+        f.writeAt(off, b)?
+        off += b.count
+        ok(())
+    }
+
+    /// Writes the rest to the file and closes it.
+    ///
+    /// @return an error when writing fails.
+    public fun close() -> Result[(), Error] {
+        flush()?
+        if let some(f) = file {
+            f.close()
+        }
+        ok(())
+    }
+
+    fun drop() {
+        if cap > 0 {
+            unsafe { cFree(buf) }
+            cap = 0
+        }
+    }
+}
+
+/// The byte of `sep` when the writer can write memory directly, or -1.
+fun writerSep(sep: Char) -> Int {
+    let b = asciiOf(sep)
+    if b < 0 || b == 34 || b == 10 || b == 13 {
+        return -1
+    }
+    if unsafe { strAt("") } == nil {
+        return -1
+    }
+    b
+}
+
+/// Copies the `n` bytes (at least 1) at `s` to `d`, a word at a time, while checking that
+/// they need no quotes: no separator (`sb`), quote, or line break, and no space or tab at
+/// either end. Returns `false`, with `d` partly written, when they need quotes.
+unsafe fun copyPlain(d: Int, s: Int, n: Int, sb: Int) -> Bool {
+    let c0 = r8(s)
+    let cl = r8(s.wrappingAdd(n - 1))
+    if c0 == 32 || c0 == 9 || cl == 32 || cl == 9 {
+        return false
+    }
+    if n < 8 {
+        var j = 0
+        while j < n {
+            let c = r8(s.wrappingAdd(j))
+            if c == sb || c == 34 || c == 10 || c == 13 {
+                return false
+            }
+            mem.ptr[UInt8](d.wrappingAdd(j)).write(UInt8(c))
+            j = j.wrappingAdd(1)
+        }
+        return true
+    }
+    let seps = sb.wrappingMul(LOW_BITS)
+    var i = 0
+    while i < n {
+        // (the last word may overlap the one before it)
+        let at = if n - i >= 8 { i } else { n - 8 }
+        let x = r64(s.wrappingAdd(at))
+        mem.ptr[Int](d.wrappingAdd(at)).write(x)
+        let t = x ^ seps
+        let u = x ^ QUOTES
+        let m = (t.wrappingSub(LOW_BITS) & (t ^ -1) & HIGH_BITS) | (u.wrappingSub(LOW_BITS) & (u ^ -1) & HIGH_BITS) | (x.wrappingSub(BELOW14) & (x ^ -1) & HIGH_BITS)
+        if m != 0 {
+            // a byte that may be one of them: look at each
+            var k = 0
+            while k < 8 {
+                let c = r8(s.wrappingAdd(at + k))
+                if c == sb || c == 34 || c == 10 || c == 13 {
+                    return false
+                }
+                k += 1
+            }
+        }
+        i = i.wrappingAdd(8)
+    }
+    true
+}
+
+/// Copies `n` bytes (at least 1) from `s` to `d`: a word at a time for short ones.
+unsafe fun copyBytes(d: Int, s: Int, n: Int) {
+    if n >= 8 && n <= 64 {
+        var i = 0
+        while i + 8 <= n {
+            mem.ptr[Int](d.wrappingAdd(i)).write(r64(s.wrappingAdd(i)))
+            i = i.wrappingAdd(8)
+        }
+        // the last eight bytes (some of them again)
+        mem.ptr[Int](d.wrappingAdd(n - 8)).write(r64(s.wrappingAdd(n - 8)))
+        return
+    }
+    if n > 64 {
+        let _ = cMemcpy(d, s, n)
+        return
+    }
+    var i = 0
+    while i < n {
+        mem.ptr[UInt8](d.wrappingAdd(i)).write(mem.ptr[UInt8](s.wrappingAdd(i)).read())
+        i = i.wrappingAdd(1)
+    }
+}
+
+type Bytes = [UInt8]
+
+/// A new `[UInt8]` of the `n` bytes at `p`.
+unsafe fun bytesCopy(p: Int, n: Int) -> [UInt8] {
+    let l = bytesNew(n)
+    let d = mem.ptr[Int](l + 16).read()
+    let _ = cMemcpy(d, p, n)
+    mem.ptr[Int](l).write(n)
+    mem.transmute[Bytes](l)
+}
+
+// ---------- tables, for @derive(Csv) ----------
 
 /// CSV text with a header row, for `@derive(Csv)`.
 public struct Table {
@@ -150,42 +1570,27 @@ public struct Table {
 
 /// Reads CSV text with a header row. Every record must have as many fields as the
 /// header; empty lines are skipped.
-public fun read_table(text: String) -> Result[Table, Error] {
-    let all = parse(text)?
+public fun read_table(text: String, sep: Char = ',') -> Result[Table, Error] {
+    let r = Reader.of(text, sep=sep)
     var t = Table(header=[], rows=[], lines=[])
-    var line = 0
-    for r in all {
-        line += 1 + newlines(r)
-        if r.count == 1 && r[0].isEmpty {
+    while let some(rec) = r.next()? {
+        if rec.count == 1 && rec[0].isEmpty {
             continue
         }
         if t.header.isEmpty {
-            t.header = r
+            t.header = rec
             continue
         }
-        if r.count != t.header.count {
-            return err(Error.msg("line {line}: expected {t.header.count} fields, found {r.count}"))
+        if rec.count != t.header.count {
+            return err(Error.msg("line {r.line}: expected {t.header.count} fields, found {rec.count}"))
         }
-        t.rows.append(r)
-        t.lines.append(line)
+        t.rows.append(rec)
+        t.lines.append(r.line)
     }
     if t.header.isEmpty {
         return err(Error.msg("the CSV text has no header row"))
     }
     ok(t)
-}
-
-/// The number of line breaks inside quoted fields of a record.
-fun newlines(r: [String]) -> Int {
-    var n = 0
-    for f in r {
-        for c in f.chars() {
-            if c == '\n' {
-                n += 1
-            }
-        }
-    }
-    n
 }
 
 /// The position of column `name`, or -1 if the header does not have it.
@@ -243,3 +1648,108 @@ public fun cell_char(t: Table, row: Int, col: Int) -> Result[Char, Error] {
 
 /// Whether the cell is absent (`col` is -1) or empty: `none` for an optional field.
 public fun cell_empty(t: Table, row: Int, col: Int) -> Bool = col < 0 || t.rows[row][col].trim().isEmpty
+
+// ---------- memory ----------
+
+@extern("memcpy")
+unsafe fun cMemcpy(d: Int, s: Int, n: Int) -> Int
+
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> Int
+
+@extern("free")
+unsafe fun cFree(p: Int)
+
+@extern("sr_list_release")
+unsafe fun listRelease(l: Int) -> Bool
+
+@extern("sr_str_addr")
+unsafe fun strAddr(s: String) -> Int
+
+@extern("sr_str_from_utf8_unchecked")
+unsafe fun strCut(p: Int, n: Int) -> Int
+
+@extern("sr_bytes_new")
+unsafe fun bytesNew(n: Int) -> Int
+
+@extern("sr_str_new")
+unsafe fun strNew(n: Int) -> Int
+
+@extern("sr_utf8_valid")
+unsafe fun utf8Valid(p: Int, n: Int) -> Bool
+
+const BYTE_ELEMS = 2
+
+/// The address of a byte list's first byte, when its elements are bytes.
+@cfg("wasm32")
+unsafe fun bytesAt(l: [UInt8]) -> Int? = nil
+
+/// The address of a byte list's first byte, when its elements are bytes.
+@cfg("aarch64", "x86_64")
+unsafe fun bytesAt(l: [UInt8]) -> Int? {
+    let p = mem.transmute[Int](l)
+    let flags = mem.ptr[Int](p + 24).read()
+    let data = mem.ptr[Int](p + 16).read()
+    let _ = listRelease(p)
+    if (flags & BYTE_ELEMS) == 0 {
+        return nil
+    }
+    some(data)
+}
+
+/// The address of the bytes of a string (after its length), when the memory can be read.
+@cfg("wasm32")
+unsafe fun strAt(s: String) -> Int? = nil
+
+/// The address of the bytes of a string (after its length), when the memory can be read.
+@cfg("aarch64", "x86_64")
+unsafe fun strAt(s: String) -> Int? = some(strAddr(s).wrappingAdd(8))
+
+/// The length of the string at `a` (an address from `strAt`).
+unsafe fun strLen(a: Int) -> Int = mem.ptr[Int](a - 8).read()
+
+/// The str of the bytes `sp[lo..<hi]`, cut at ASCII bytes (so UTF-8 still).
+unsafe fun cut(sp: Int, lo: Int, hi: Int) -> String {
+    if hi <= lo {
+        return ""
+    }
+    mem.transmute[String](strCut(sp + lo, hi - lo))
+}
+
+unsafe fun r8(p: Int) -> Int = Int(mem.ptr[UInt8](p).read())
+
+unsafe fun r64(p: Int) -> Int = mem.ptr[Int](p).read()
+
+/// The end of an unquoted field that starts at `i0` in the text at `sp` (`n` bytes): the
+/// first separator, `\n`, or `\r` at or after it, or `n`. The same search as in `plain`.
+unsafe fun fieldEnd(sp: Int, i0: Int, n: Int, sep: Int) -> Int {
+    let seps = sep.wrappingMul(LOW_BITS)
+    let lim = sp.wrappingAdd(n)
+    var p = sp.wrappingAdd(i0)
+    while lim.wrappingSub(p) >= 8 {
+        let x = r64(p)
+        let t = x ^ seps
+        let msk = (t.wrappingSub(LOW_BITS) & (t ^ -1) & HIGH_BITS) | (x.wrappingSub(BELOW14) & (x ^ -1) & HIGH_BITS)
+        if msk != 0 {
+            let q = p.wrappingAdd(msk.trailingZeros() >> 3)
+            let c = r8(q)
+            if c == sep || c == 10 || c == 13 {
+                return q.wrappingSub(sp)
+            }
+            p = q.wrappingAdd(1)
+        } else {
+            p = p.wrappingAdd(8)
+        }
+    }
+    while p < lim {
+        let c = r8(p)
+        if c == sep || c == 10 || c == 13 {
+            break
+        }
+        p = p.wrappingAdd(1)
+    }
+    p.wrappingSub(sp)
+}
+
+/// 14 in every byte of a word.
+const BELOW14 = 1012762419733073422

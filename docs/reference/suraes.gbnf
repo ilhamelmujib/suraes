@@ -33,7 +33,7 @@ property ::= "var" sp ident ":" ws type block
 enum-decl ::= "enum" sp ident ( generic-params )? ( ":" ws type-list )? ( where-clause )? "{" ws ( nl )* ( enum-member ( sep ( nl )* enum-member )* ( sep ( nl )* )? )? "}" ws
 enum-member ::= variant | ( attribute )* ( "public" sp )? ( fn-decl | property )
 variant ::= ( ident | keyword ) ( "(" wsn ( variant-field ( "," wsn variant-field )* ( "," wsn )? )? cont ")" ws )?
-variant-field ::= ( ident ":" ws )? type
+variant-field ::= ( attribute )* ( ident ":" ws )? type
 protocol-decl ::= "protocol" sp ident ( generic-params )? ( ":" ws type-list )? "{" ws ( nl )* ( protocol-item ( nl ( nl )* protocol-item )* ( nl ( nl )* )? )? "}" ws
 protocol-item ::= ( attribute )* ( fn-decl | "var" sp ident ":" ws type ( block )? )
 extend-decl ::= "extension" sp type ( ":" ws type-list )? ( where-clause )? "{" ws ( nl )* ( extension-item ( nl ( nl )* extension-item )* ( nl ( nl )* )? )? "}" ws
@@ -63,10 +63,11 @@ jump ::= "return" ws ( expr )? | "break" ws ( expr )? | "continue" ws
 if-expr ::= "if" sp cond block ( "else" sp ( if-expr | block ) )?
 cond ::= expr-nomap | "let" sp pattern "=" wsn expr-nomap | "let" sp ident
 when-expr ::= "when" sp expr-nomap "{" ws ( nl )* ( when-arm ( sep ( nl )* when-arm )* ( sep ( nl )* )? )? "}" ws | "when" sp "{" ws ( nl )* ( cond-arm ( sep ( nl )* cond-arm )* ( sep ( nl )* )? )? "}" ws
-when-arm ::= ( pattern | "else" sp ) ( "if" sp expr )? "->" wsn ( expr-nolambda | block )
-cond-arm ::= ( expr-nomap | "else" sp ) "->" wsn ( expr-nolambda | block )
+when-arm ::= ( pattern | "else" sp ) ( "if" sp expr )? "->" wsn arm-body
+cond-arm ::= ( expr-nomap | "else" sp ) "->" wsn arm-body
 select-expr ::= "select" sp "{" ws ( nl )* ( select-arm ( sep ( nl )* select-arm )* ( sep ( nl )* )? )? "}" ws
-select-arm ::= ( ( ident | "_" ws ) "=" wsn expr-nomap cont "." wsn "receive" ws "(" wsn cont ")" ws | "else" sp ) "->" wsn ( expr-nolambda | block )
+select-arm ::= ( ( ident | "_" ws ) "=" wsn expr-nomap cont "." wsn "receive" ws "(" wsn cont ")" ws | "else" sp ) "->" wsn arm-body
+arm-body ::= expr-nolambda ( assign-op expr )? | block
 for-expr ::= ( "par" sp )? "for" sp pattern "in" sp expr-nomap block
 while-expr ::= "while" sp cond block
 loop-expr ::= "loop" sp block

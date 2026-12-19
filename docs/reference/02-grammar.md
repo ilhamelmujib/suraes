@@ -71,7 +71,7 @@ enum_decl      = "enum" IDENT [ generic_params ] [ ":" type_list ] [ where_claus
 enum_member    = variant | { attribute } [ "public" ] ( fn_decl | property ) ;
 variant        = ( IDENT | KEYWORD ) [ "(" [ variant_field { "," variant_field } [ "," ] ] ")" ] ;
                  (* a case may be named by a keyword: `.var(Int)`, written after a dot *)
-variant_field  = [ IDENT ":" ] type ;
+variant_field  = { attribute } [ IDENT ":" ] type ;
 
 protocol_decl  = "protocol" IDENT [ generic_params ] [ ":" type_list ]
                  "{" { NL } { protocol_item NL { NL } } [ protocol_item ] "}" ;
@@ -149,13 +149,15 @@ cond           = expr_nomap | "let" pattern "=" expr_nomap
                | "let" IDENT ;                              (* `if let x { … }` is `if let x = x { … }` *)
 when_expr      = "when" expr_nomap "{" { NL } { when_arm SEP { NL } } [ when_arm ] "}"
                | "when" "{" { NL } { cond_arm SEP { NL } } [ cond_arm ] "}" ;
-when_arm       = ( pattern | "else" ) [ "if" expr ] "->" ( expr | block ) ;
+when_arm       = ( pattern | "else" ) [ "if" expr ] "->" arm_body ;
                  (* `else` matches the remaining values and comes last *)
-cond_arm       = ( expr_nomap | "else" ) "->" ( expr | block ) ;
+cond_arm       = ( expr_nomap | "else" ) "->" arm_body ;
                  (* the first arm whose condition is true; `else`, if present, comes last *)
 select_expr    = "select" "{" { NL } { select_arm SEP { NL } } [ select_arm ] "}" ;
-select_arm     = ( ( IDENT | "_" ) "=" expr_nomap "." "receive" "(" ")" | "else" ) "->" ( expr | block ) ;
+select_arm     = ( ( IDENT | "_" ) "=" expr_nomap "." "receive" "(" ")" | "else" ) "->" arm_body ;
                  (* at least one receiving arm; `else`, if present, comes last *)
+arm_body       = expr [ ASSIGN_OP expr ] | block ;          (* `.add -> total += 1`: an assignment on
+                                                               one line is the block `{ total += 1 }` *)
 for_expr       = [ "par" ] "for" pattern "in" expr_nomap block ;
 while_expr     = "while" cond block ;
 loop_expr      = "loop" block ;

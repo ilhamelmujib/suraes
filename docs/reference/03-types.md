@@ -173,6 +173,17 @@ fun classify(n: Int) -> String = when {
 }
 ```
 
+- An arm's body is an expression or a block. An assignment fits on the arm's line too,
+  and is the block `{ … }` around it (so the arm's value is `()`):
+
+```suraes
+when op {
+    .add -> total += 1
+    .reset -> total = 0
+    else -> log.append("skipped {op}")
+}
+```
+
 - **Recursive enums can be written directly.** The compiler automatically stores them on the heap:
 
 ```suraes

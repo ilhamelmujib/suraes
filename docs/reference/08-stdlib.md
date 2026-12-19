@@ -19,12 +19,12 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.progress` | `start(total=, label=)` → `Bar` with `advance setDone say tick log finish`: a live line on a terminal, plain lines in a log (see [below](#stdprogress)) |
 | `std.io` | `readLine() -> String?`, `read(n) -> String?` (standard input), `write(s)`, `flush()`, `isTerminal()`, `terminalWidth()` (standard output) |
 | `std.json` | `encode`, `decode[T]`, dynamic `Value`, `@derive(Json)` |
-| `std.csv` | `parse`, `format`, `quote`; CSV reading/writing with `@derive(Csv)` (see [below](#stdcsv)) |
+| `std.csv` | `parse`, `format`, `quote`; `Reader` (`of`, `open`, `next`, `read`) and `Record`, `Writer`: CSV by record, from or to a string or a file, with `sep`, `comment`, `trim`; `@derive(Csv)` (see [below](#stdcsv)) |
 | `std.regex` | `compile(pattern)` → `Regex` (`isMatch find findAll count captures capturesAll replace replaceAll replaceAllWith split`), `escape`: RE2 syntax, a linear-time search (see [below](#stdregex)) |
 | `std.record` | `Record` and `RecordReader`: values of the program's structs read from records (database rows) with `@derive(Record)` (see [below](#stdrecord)) |
 | `std.args` | Command-line parsing with `@derive(Args)` (see [06 §6.2](06-modules-tooling.md#62-entry-point)) |
 | `std.http` | `get post` client and a simple server |
-| `std.net` | TCP and unix sockets: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read readInto write writeText trySend tryReadInto wait setTimeout shutdown close`), `text(bytes)`, `textOr(bytes, from, to, &bad)` (see [below](#stdnet)) |
+| `std.net` | TCP and unix sockets: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read readInto write writeText trySend tryReadInto wait setTimeout peerAddress shutdown close`), `text(bytes)`, `textOr(bytes, from, to, &bad)` (see [below](#stdnet)) |
 | `std.tls` | `connect(addr, Config(serverName=…))`, `client(conn, cfg)` → `TlsConn` (the methods of `net.Conn`): a TLS 1.3 and 1.2 client written in suraes (see [below](#stdtls)) |
 | `std.x509` | `parsePem parseCert verifyChain matchesHost systemRoots`: certificates (see [below](#stdtls)) |
 | `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
@@ -198,9 +198,9 @@ let any = json.decode[json.Value](text)?        // schemaless
 ```
 
 - `encode[T: Json](value: T, indent: Int = 0) -> String` and `decode[T: Json](text: String) -> Result[T, Error]`.
-- `schema[T: Json]() -> String`: the JSON Schema of `T`, written at compile time: the shape that `encode` writes and `decode` reads. Struct fields are properties in declaration order (required unless they have a default or are optional, no others allowed), the `///` comments of types and fields are `description`s, smaller int types have `minimum`/`maximum`, an enum without data is an `enum` of names, `T?` is `anyOf` with `null`, and a type that contains itself is written under `$defs`.
+- `schema[T: Json]() -> String`: the JSON Schema of `T`, written at compile time: the shape that `encode` writes and `decode` reads. Struct fields are properties in declaration order (required unless they have a default or are optional, no others allowed; the named fields of an enum variant follow the same rule), the `///` comments of types and fields are `description`s, smaller int types have `minimum`/`maximum`, an enum without data is an `enum` of names, `T?` is `anyOf` with `null`, and a type that contains itself is written under `$defs`.
 - **`Json` is not automatic.** It is satisfied by numbers, `Bool`, `Char` (a one-character string), `String`, `()` (`null`), tensors (nested arrays), and `json.Value`, and then by `[T]`, `Set[T]`, `T?`, tuples (arrays), and `[K: V]` with `String`, integer, or `Char` keys, as long as their parts are also `Json`. A `struct`/`enum` satisfies `Json` only with `@derive(Json)`, and the type checker ensures that all its fields are also `Json`.
-- **Another key: `@json("key")`** on a field, for a key that is not a good name (or a keyword): `@json("created_at") createdAt: Int`, `@json("type") kind: String`. Encoding, decoding, the schema, and error messages all use the key; two fields with one key are an error.
+- **Another key: `@json("key")`** on a field, for a key that is not a good name (or a keyword): `@json("created_at") createdAt: Int`, `@json("type") kind: String`. Encoding, decoding, the schema, and error messages all use the key; two fields with one key are an error. It works on the named fields of an enum variant too: `.paid(@json("paid_at") paidAt: Int)` is `{"paid": {"paid_at": 1700000000}}`.
 - JSON shape: `struct` → object (fields in declaration order). An `enum` variant without data → `"Name"`, with one datum → `{"Name": x}`, with several → `{"Name": [..]}`, with named fields → `{"Name": {..}}`. `nil` → `null`. `NaN`/infinity → `null`.
 - Decoding: unknown keys are ignored; missing fields take their default value (`T?` without a default → `nil`), otherwise it is an error. Integers are range-checked (`300` into `UInt8` → error), `1.5` into `Int` → error, and whole numbers into `Double` are allowed.
 - Error messages point to the location: `$.items[2].label: expected Int, found string "x"`. Malformed JSON: `invalid JSON at line 3 column 14: …`.
@@ -296,6 +296,27 @@ fun main() -> Result[(), Error] {
 - Errors name the line and the column: ``line 3, column `amount`: `abc` is not a number``. A `Bool` cell is `true`/`false` (any case) or `1`/`0`.
 - `to_csv` writes a header row and quotes fields only where needed.
 - `std.csv`, `std.args`, and `std.testing` are written in suraes (`std/`); the derives are expanded by the compiler into methods that call them.
+
+A record at a time, from a file of any size:
+
+```suraes
+let r = csv.Reader.open("orders.csv", comment='#', trim=true)?   // 64 KiB at a time
+let rec = csv.Record()
+var total = 0.0
+while r.read(rec)? {                    // no allocation per record
+    total += rec.double(4) ?? 0.0       // the number is read from the bytes; no String
+}
+let w = csv.Writer.create("out.csv")?
+w.write(["name", "note"])?
+w.field("ana"); w.int(12); w.end()      // a record a field at a time
+w.close()?
+```
+
+- `Reader.of(text)` and `Reader.open(path)` take `sep` (default `,`), `comment` (a record that starts with this character is skipped) and `trim` (spaces and tabs around fields, also around quoted ones). A byte order mark is skipped. `r.line` is the line a record starts on, and errors name a line. A file takes the memory of one record, not of the file.
+- `r.next()` makes a `[String]` per record. `r.read(rec)` fills a reusable `Record`; its `text(i)`, `int(i)`, `double(i)`, and `isEmpty(i)` read from the offsets it keeps, and are valid until the next `read`.
+- A one-character ASCII `sep` takes the fast path (eight bytes at a time); any other character, and wasm32, use a slower path with the same results.
+- `Writer.text()` and `Writer.create(path)` quote a field only if it has the separator, a quote, a line break, or a space or tab at either end. A file is written in 64 KiB pieces.
+- Speed, one thread, 100 MB, Apple M5: `Reader.read` reads 1.3 GB/s of mixed quoted text and 0.7 GB/s of narrow numeric text; in the same runs Rust's `csv` (`ByteRecord`) read 1.2 and 0.65 GB/s, and Go's `encoding/csv` 0.7 and 0.26 GB/s. `next()`, a `String` per field, reads 0.39 GB/s of mixed text, slower than Rust's `StringRecord` (0.95 GB/s). Writing is on par with Go and Rust when numbers are formatted, and 19% slower than Rust when it only copies fields.
 
 ## `std.compress`
 
@@ -411,7 +432,8 @@ fun main() {
 - A `Uuid` is two words and allocates nothing; `==`, sets and map keys work on it, and `Uuid()` is the nil UUID. `toString()` (`8-4-4-4-12`, lower case), `simple()` (32 digits), `urn()`, `bytes()`, `words() -> (Int, Int)`, `version()`, `isNil()`, `time() -> Double?` (of a v7 id, in seconds), and `compare(other) -> Int` (the order of the bytes).
 - `parse(s) -> Uuid?` reads `8-4-4-4-12` in either case, the 32 digits alone, `{…}` and `urn:uuid:…`; `fromBytes(b) -> Uuid?` (16 bytes) and `fromWords(hi, lo)`.
 - The random bits are the system's (`arc4random_buf` on macOS, `getentropy` on Linux and WebAssembly, `rand_s` on Windows), taken a kilobyte at a time into a pool of each worker thread: asking for 16 bytes at a time costs 150 to 700 ns, a kilobyte about 7 ns per id. Bytes are cleared from the pool once handed out.
-- `parse` reads eight digits at once in a word (SWAR: no table, no branch per digit) and `toString` writes two digits at a time into a new string. On an M-series Mac: `v4` 8 ns, `v7` 22 ns, `toString` 16 ns, `parse` 8 ns. Rust's `uuid` crate 1.29 (with `fast-rng`): 18.5, 44.5, 22.6 and 3.8 ns; Go's `google/uuid` 1.6: 242 (18 with its random pool turned on), 214, 16.8 and 13.1 ns. Rust's `parse` is faster.
+- `parse` is a NEON kernel on arm64 and reads eight digits at once in a word elsewhere (SWAR: no table, no branch per digit); `toString` writes two digits at a time into a new string. On an M-series Mac: `v4` 8 ns, `v7` 22 ns, `toString` 16 ns, `parse` 2.3 ns (36 characters; 1.7 ns for the 32 digits alone, 2.5 ns with `urn:uuid:`, 2.1 ns to reject a bad one). Rust's `uuid` crate 1.29 (with `fast-rng`): 18.5, 44.5, 22.6 and 4.3 ns (2.9 for 32 digits, 9.5–14.6 ns to reject); Go's `google/uuid` 1.6: 242 (18 with its random pool turned on), 214, 16.8 and 13.1 ns. On x86-64 and wasm32 `parse` takes the SWAR path (about 8.5 ns on the same Mac), slower than Rust's.
+- `parse` accepts exactly 32 hex digits in either case, with hyphens only at 8, 13, 18, and 23, alone, in braces, or after `urn:uuid:`, and nothing else.
 
 ## `std.log`
 
@@ -484,6 +506,7 @@ fun main() -> Result[(), Error] {
 - Unix-domain sockets (not on Windows): an address that is a path, `/tmp/app.sock`, or `unix:` and a path (relative ones too). `listen` makes the socket file (it must not exist yet), `listener.address` is `unix:` and its path, and `close` removes the file; `connect("/var/run/postgresql/.s.PGSQL.5432")` connects to one. The connections are the same `Conn`s.
 - `conn.read(max=65536) -> Result[[UInt8], Error]` waits for bytes: the bytes that arrived, or an empty list when the other side has closed. `conn.readInto(&buf, max=65536) -> Result[Int, Error]` adds the bytes to the end of `buf` instead (no list per read: the fastest way to fill a buffer) and returns how many arrived, 0 when the other side has closed. Without waiting: `conn.trySend(bytes, from=0, to=-1) -> Result[Int, Error]` sends what the connection takes now (0: none), `conn.tryReadInto(&buf) -> Result[Int?, Error]` adds what has arrived (`nil`: nothing yet, 0: closed), and `conn.wait(read=true, write=false, seconds=-1.0) -> Result[(Bool, Bool), Error]` sleeps until one of them can go on; with them one thread can send and receive at once (a pipelined client, an event loop). `conn.write(bytes, from=0, to=-1)` and `conn.writeText(text)` send everything before they return. Small writes leave at once (Nagle's algorithm is off).
 - `conn.setTimeout(seconds)` limits how long each later `read` and `write` waits; past it they return `err(…)` with a message ending in `timed out`. `0` (the start) waits without limit. A client sets it so that a server that stops answering cannot block it forever.
+- `conn.peerAddress() -> String`: the other side's address, `host:port` (`[host]:port` for IPv6, `unix:` and a path for a unix socket bound to one), or `""`: a unix socket's client (they rarely bind a path), or a connection already closed. It is asked of the system when called, so a server that does not want it pays nothing. A web server behind a proxy sees the proxy here; the client's own address then comes from a header the proxy adds.
 - `conn.shutdown()` ends both directions: a task waiting in `read` on the connection wakes up with no bytes (a server stops its clients' tasks this way). `close()` closes the socket; a `Listener` or `Conn` is also closed when its last reference goes away.
 - `text(bytes, from=0, to=-1) -> String?`: the bytes as text, or `nil` when they are not valid UTF-8.
 - `textOr(bytes, from, to, &bad) -> String`: the same without an optional: `""`, with `bad` set to true, when the bytes are not UTF-8. A loop that reads many values (a protocol's replies) puts the string straight into its list or map this way, with no reference counting on the way: `out.append(net.textOr(buf, a, b, &bad))`.

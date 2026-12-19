@@ -126,7 +126,7 @@ The VS Code extension (`suraes-<version>.vsix`) is attached to each release.
 
 ## Packages
 
-Nineteen packages for databases, messaging, storage, the web and AI, written in suraes with
+Twenty packages for databases, messaging, storage, the web and AI, written in suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -244,6 +244,11 @@ Add one with `suraes add postgres`:
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-yaml.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/yaml">yaml</a></b><br>
       YAML 1.2 into values or your structs. Passes all 402 cases of the yaml-test-suite.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-kafka.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/kafka">kafka</a></b><br>
+      Apache Kafka: batching, idempotent producer, consumer groups, TLS and SASL. Ahead of franz-go and librdkafka at producing small records; franz-go consumes faster.
     </td>
   </tr>
 </table>

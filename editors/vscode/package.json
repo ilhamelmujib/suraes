@@ -335,11 +335,17 @@
   "devDependencies": {
     "@types/node": "^20.19.43",
     "@types/vscode": "^1.90.0",
-    "@vscode/vsce": "^3.2.0",
-    "esbuild": "^0.24.2",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
     "gts": "^7.0.0",
     "typescript": "^5.9.3",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.1.0"
+  },
+  "overrides": {
+    "tmp": "^0.2.7",
+    "@vscode/vsce": {
+      "minimatch": "^11.0.8"
+    }
   }
 }

@@ -41,6 +41,9 @@ unsafe fun srListen(addr: String, out: *Int) -> Int
 @extern("sr_net_local")
 unsafe fun srLocal(fd: Int) -> String
 
+@extern("sr_net_peer")
+unsafe fun srPeer(fd: Int) -> String
+
 @extern("sr_net_accept")
 unsafe fun srAccept(fd: Int, out: *Int) -> Int
 
@@ -300,6 +303,19 @@ public class Conn: Drop {
         if fd >= 0 {
             unsafe { srTimeout(fd, seconds) }
         }
+    }
+
+    /// The address of the other side: `host:port` for IPv4 (`203.0.113.7:51234`),
+    /// `[host]:port` for IPv6 (`[::1]:51234`), `unix:` and its path for a unix socket
+    /// bound to one, or `""`: the client of a unix socket (clients rarely bind a path),
+    /// or a connection already closed. It is asked of the system each time, so a server pays for
+    /// it only when it wants it.
+    public fun peerAddress() -> String {
+        let fd = self.fd.load()
+        if fd < 0 {
+            return ""
+        }
+        unsafe { srPeer(fd) }
     }
 
     /// Ends the connection in both directions without closing the socket: a task

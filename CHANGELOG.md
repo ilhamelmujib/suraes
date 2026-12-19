@@ -11,6 +11,14 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`@json("key")` on the fields of an enum variant:** `.paid(@json("paid_at") paidAt: Int)`.
+  Encoding, decoding, the schema and error messages use the key, as on struct fields;
+  two fields of one variant with one key are an error.
+- **An assignment on the line of an arm:** `.add -> total += 1`, `else -> x = 0`, in
+  `when` (with or without a subject) and `select`. It is the block `{ total += 1 }`;
+  before, it was a parse error and needed the braces.
+- **`Conn.peerAddress()` in `std.net`:** the address of the other side of a connection
+  (`203.0.113.7:51234`, `[::1]:51234`), for logs, rate limits and allowlists.
 - **A field with a default may be missing from a record.** `@derive(Record)` reads a field
   that has a default only when the record has it, and keeps the default otherwise:
   `select id, title` fills a struct whose `done: Bool = false`. `RecordReader` has a new
@@ -20,6 +28,41 @@ version is `0.x`, a minor release may break code: every such change is listed un
   `src/` and, after them, those of its own folder, so helpers the tests share
   (`tests/fixtures.sur`, `tests/support/db.sur`) no longer have to live in `src/`. `src/`
   cannot import them.
+- **`std.csv` reads and writes CSV a record at a time, and is much faster.**
+  `csv.Reader.of(text)` and `csv.Reader.open(path)` read records with the options `sep`,
+  `comment` (skip lines that start with a character), and `trim`, skip a byte order mark,
+  and read a file in pieces of 64 KiB, so a file of any size takes the memory of a record;
+  errors name the line. `reader.read(rec)` fills a reusable `csv.Record` without
+  allocating, and `rec.int(i)` and `rec.double(i)` read numbers straight from the bytes.
+  `csv.Writer` writes to a string or a file, record by record or field by field. `parse`,
+  `read_table` and `format` take the same options and use the same code. On a 100 MB file
+  (Apple M5) `Reader.read` takes 0.075 s on mixed quoted text and 0.137 s on narrow numeric
+  text; Rust's `csv` (`ByteRecord`) 0.081 and 0.153 s, Go's `encoding/csv` 0.146 and
+  0.387 s. `next()` and `parse`, which make a `String` per field, are slower than Go's and
+  Rust's `StringRecord`. `@derive(Csv)` reads about 5 times and `to_csv` about 80 times
+  faster.
+
+### Changed
+
+- **`std.uuid.parse` is a NEON kernel on arm64:** 2.3 ns for the 36-character text,
+  1.7 ns for 32 digits, 2.5 ns with `urn:uuid:` (Rust's `uuid` on the same Mac: 4.3, 2.9
+  and 4.8 ns). x86-64 and wasm32 keep the portable code (about 8.5 ns), slower than Rust.
+- **Faster code from the optimizer.** A `prove` pass (after Go's) keeps what branches
+  tell, `j >= 0` or a bounds check that passed, so a list index skips the way for negative
+  indexes and a repeated check, the address and the load become one `ldr`, and `j - 1`
+  of a `j` not negative needs no overflow check. Loops whose head compares with a constant
+  are rotated, and on arm64 two to four results without floats (an optional, a small
+  struct, a tuple) come back in x0–x3 instead of through memory. Insertion sort of small
+  lists: 265 to 180 ms (C: 166); a function returning `Int?` in a loop: 95 to 80 ms.
+- `csv.quote` quotes a field when it starts or ends with a space or a tab (before: any
+  whitespace).
+
+### Fixed
+
+- **`std.uuid.parse` accepted control characters:** the bytes 0x10 to 0x19 in place of
+  the digits 0 to 9, and 0x1a in place of the colons of `urn:uuid:`.
+- **`json.schema` of an enum** no longer lists an optional (`T?`) field of a variant as
+  required. Decoding accepts it missing, and the schema now says so, as for struct fields.
 
 ## [0.5.0] - 2026-12-19
 

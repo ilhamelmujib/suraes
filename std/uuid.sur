@@ -154,25 +154,29 @@ public fun fromWords(hi: Int, lo: Int) -> Uuid = Uuid(hi=hi, lo=lo)
 /// print(uuid.parse("{6BA7B810-9DAD-11D1-80B4-00C04FD430C8}")?.toString())
 /// print(uuid.parse("6ba7b810"))   // nil
 /// ```
-public fun parse(s: String) -> Uuid? {
-    unsafe {
-        let p = strAt(s) ?? 0
-        if p == 0 {
-            return parseList(s.bytes())
-        }
-        let n = strLen(p)
-        if n == 36 {
-            return hyphenated(p)
-        }
-        if n == 32 {
-            return digits(p)
-        }
-        if n == 38 && r8(p) == 123 && r8(add(p, 37)) == 125 {
-            return hyphenated(add(p, 1))
-        }
-        if n == 45 && isUrn(p) {
-            return hyphenated(add(p, 9))
-        }
+public fun parse(s: String) -> Uuid? = unsafe { parseText(s) }
+
+/// [parse]. On arm64 this is NEON code (tools/kernels/uuid.c: the sixteen digits of each
+/// half are read and checked as one vector); the body here is the version for the other
+/// targets, and its checks are the same.
+@kernel("uuid_parse")
+unsafe fun parseText(s: String) -> Uuid? {
+    let p = strAt(s) ?? 0
+    if p == 0 {
+        return parseList(s.bytes())
+    }
+    let n = strLen(p)
+    if n == 36 {
+        return hyphenated(p)
+    }
+    if n == 32 {
+        return digits(p)
+    }
+    if n == 38 && r8(p) == 123 && r8(add(p, 37)) == 125 {
+        return hyphenated(add(p, 1))
+    }
+    if n == 45 && isUrn(p) {
+        return hyphenated(add(p, 9))
     }
     nil
 }
@@ -265,32 +269,23 @@ fun text(hi: Int, lo: Int, hyphens: Bool) -> String {
     net.text(out) ?? ""
 }
 
+// The hex digits of `hyphenated` and `digits`, four words of eight characters, at once
+// (SWAR), with no table and no branch per digit. A character `c` has `b`, its bit 6: 1
+// for a letter (and for `@` and the like, which the checks refuse), 0 for a digit. Its
+// value `t` is the low four bits of `c`, plus 9 for a letter. It is a hex digit when
+//  - `t` is below 16 and `t + 6` has bit 4 set exactly when `b` is 1 (`t` from 10 to 15
+//    for a letter, from 0 to 9 for a digit: `g` gives 16, `@` gives 9, `:` gives 10
+//    with no bit 6), and
+//  - `c` is what the value written back gives, a letter in lower case: `t + 0x30`, plus 39
+//    for a letter. Folding to lower case sets bit 5 of a letter only: `c | 0x20` would
+//    take 0x10 to 0x19 for the digits.
 const LOW = 1085102592571150095
 const BIT0 = 72340172838076673
-const CASE = 2314885530818453536
+const SIX = 434041037028460038
 const ZERO = 3472328296227680304
+const BIT4 = 1157442765409226768
 const PAIR = 71777214294589695
 const QUAD = 281470681808895
-
-/// The 8 hex digits in the word `x` (its bytes in memory order, as a little-endian load
-/// gives them: the first digit in the lowest byte) as a number, or -1 when one is not a
-/// hex digit. Every byte at once (SWAR): no table and no branch per digit.
-fun hexWord(x: Int) -> Int {
-    // a digit's value: its low four bits, plus 9 for a letter (bit 6)
-    let b6 = (x >> 6) & BIT0
-    let t = add(x & LOW, add(b6 << 3, b6))
-    // the digits written back in lower case must be the text, in lower case, and no
-    // value above 15 (`g` gives 16)
-    let a = ((add(t, 434041037028460038) >> 4) & BIT0)
-    let back = add(add(t, ZERO), add(add(a << 5, a << 2), add(a << 1, a)))
-    if back != (x | CASE) || ((t >> 4) & LOW) != 0 {
-        return -1
-    }
-    // pairs of digits into bytes, bytes into 16 bits, then 32: the first digit highest
-    let p = ((t << 4) | (t >> 8)) & PAIR
-    let q = ((p << 8) | (p >> 16)) & QUAD
-    ((q << 16) | (q >> 32)) & 4294967295
-}
 
 unsafe fun r32(p: Int) -> Int = Int(mem.ptr[UInt32](p).read())
 
@@ -305,68 +300,83 @@ unsafe fun hyphenated(p: Int) -> Uuid? {
     let x1 = r32(add(p, 9)) | (r32(add(p, 14)) << 32)
     let x2 = r32(add(p, 19)) | (r32(add(p, 24)) << 32)
     let x3 = r64(add(p, 28))
-    let b60 = (x0 >> 6) & BIT0
-    let t0 = add(x0 & LOW, add(b60 << 3, b60))
-    let a0 = ((add(t0, 434041037028460038) >> 4) & BIT0)
-    let e0 = add(add(t0, ZERO), add(add(a0 << 5, a0 << 2), add(a0 << 1, a0)))
-    let bad0 = (e0 ^ (x0 | CASE)) | ((t0 >> 4) & LOW)
+    let b0 = (x0 >> 6) & BIT0
+    let t0 = add(x0 & LOW, b0.wrappingMul(9))
+    let c0 = add(add(t0, ZERO), b0.wrappingMul(39)) ^ (x0 | (b0 << 5))
+    let d0 = t0 | (add(t0, SIX) ^ (b0 << 4))
+    let b1 = (x1 >> 6) & BIT0
+    let t1 = add(x1 & LOW, b1.wrappingMul(9))
+    let c1 = add(add(t1, ZERO), b1.wrappingMul(39)) ^ (x1 | (b1 << 5))
+    let d1 = t1 | (add(t1, SIX) ^ (b1 << 4))
+    let b2 = (x2 >> 6) & BIT0
+    let t2 = add(x2 & LOW, b2.wrappingMul(9))
+    let c2 = add(add(t2, ZERO), b2.wrappingMul(39)) ^ (x2 | (b2 << 5))
+    let d2 = t2 | (add(t2, SIX) ^ (b2 << 4))
+    let b3 = (x3 >> 6) & BIT0
+    let t3 = add(x3 & LOW, b3.wrappingMul(9))
+    let c3 = add(add(t3, ZERO), b3.wrappingMul(39)) ^ (x3 | (b3 << 5))
+    let d3 = t3 | (add(t3, SIX) ^ (b3 << 4))
+    if (c0 | c1 | c2 | c3 | ((d0 | d1 | d2 | d3) & BIT4)) != 0 {
+        return nil
+    }
     let p0 = ((t0 << 4) | (t0 >> 8)) & PAIR
     let q0 = ((p0 << 8) | (p0 >> 16)) & QUAD
     let v0 = ((q0 << 16) | (q0 >> 32)) & 4294967295
-    let b61 = (x1 >> 6) & BIT0
-    let t1 = add(x1 & LOW, add(b61 << 3, b61))
-    let a1 = ((add(t1, 434041037028460038) >> 4) & BIT0)
-    let e1 = add(add(t1, ZERO), add(add(a1 << 5, a1 << 2), add(a1 << 1, a1)))
-    let bad1 = (e1 ^ (x1 | CASE)) | ((t1 >> 4) & LOW)
     let p1 = ((t1 << 4) | (t1 >> 8)) & PAIR
     let q1 = ((p1 << 8) | (p1 >> 16)) & QUAD
     let v1 = ((q1 << 16) | (q1 >> 32)) & 4294967295
-    let b62 = (x2 >> 6) & BIT0
-    let t2 = add(x2 & LOW, add(b62 << 3, b62))
-    let a2 = ((add(t2, 434041037028460038) >> 4) & BIT0)
-    let e2 = add(add(t2, ZERO), add(add(a2 << 5, a2 << 2), add(a2 << 1, a2)))
-    let bad2 = (e2 ^ (x2 | CASE)) | ((t2 >> 4) & LOW)
     let p2 = ((t2 << 4) | (t2 >> 8)) & PAIR
     let q2 = ((p2 << 8) | (p2 >> 16)) & QUAD
     let v2 = ((q2 << 16) | (q2 >> 32)) & 4294967295
-    let b63 = (x3 >> 6) & BIT0
-    let t3 = add(x3 & LOW, add(b63 << 3, b63))
-    let a3 = ((add(t3, 434041037028460038) >> 4) & BIT0)
-    let e3 = add(add(t3, ZERO), add(add(a3 << 5, a3 << 2), add(a3 << 1, a3)))
-    let bad3 = (e3 ^ (x3 | CASE)) | ((t3 >> 4) & LOW)
     let p3 = ((t3 << 4) | (t3 >> 8)) & PAIR
     let q3 = ((p3 << 8) | (p3 >> 16)) & QUAD
     let v3 = ((q3 << 16) | (q3 >> 32)) & 4294967295
-    if (bad0 | bad1 | bad2 | bad3) != 0 {
-        return nil
-    }
     Uuid(hi=(v0 << 32) | v1, lo=(v2 << 32) | v3)
 }
 
 /// 32 hex digits at `p`.
 unsafe fun digits(p: Int) -> Uuid? {
-    let a = hexWord(r64(p))
-    let b = hexWord(r64(add(p, 8)))
-    let c = hexWord(r64(add(p, 16)))
-    let d = hexWord(r64(add(p, 24)))
-    if (a | b | c | d) < 0 {
+    let x0 = r64(p)
+    let x1 = r64(add(p, 8))
+    let x2 = r64(add(p, 16))
+    let x3 = r64(add(p, 24))
+    let b0 = (x0 >> 6) & BIT0
+    let t0 = add(x0 & LOW, b0.wrappingMul(9))
+    let c0 = add(add(t0, ZERO), b0.wrappingMul(39)) ^ (x0 | (b0 << 5))
+    let d0 = t0 | (add(t0, SIX) ^ (b0 << 4))
+    let b1 = (x1 >> 6) & BIT0
+    let t1 = add(x1 & LOW, b1.wrappingMul(9))
+    let c1 = add(add(t1, ZERO), b1.wrappingMul(39)) ^ (x1 | (b1 << 5))
+    let d1 = t1 | (add(t1, SIX) ^ (b1 << 4))
+    let b2 = (x2 >> 6) & BIT0
+    let t2 = add(x2 & LOW, b2.wrappingMul(9))
+    let c2 = add(add(t2, ZERO), b2.wrappingMul(39)) ^ (x2 | (b2 << 5))
+    let d2 = t2 | (add(t2, SIX) ^ (b2 << 4))
+    let b3 = (x3 >> 6) & BIT0
+    let t3 = add(x3 & LOW, b3.wrappingMul(9))
+    let c3 = add(add(t3, ZERO), b3.wrappingMul(39)) ^ (x3 | (b3 << 5))
+    let d3 = t3 | (add(t3, SIX) ^ (b3 << 4))
+    if (c0 | c1 | c2 | c3 | ((d0 | d1 | d2 | d3) & BIT4)) != 0 {
         return nil
     }
-    Uuid(hi=(a << 32) | b, lo=(c << 32) | d)
+    let p0 = ((t0 << 4) | (t0 >> 8)) & PAIR
+    let q0 = ((p0 << 8) | (p0 >> 16)) & QUAD
+    let v0 = ((q0 << 16) | (q0 >> 32)) & 4294967295
+    let p1 = ((t1 << 4) | (t1 >> 8)) & PAIR
+    let q1 = ((p1 << 8) | (p1 >> 16)) & QUAD
+    let v1 = ((q1 << 16) | (q1 >> 32)) & 4294967295
+    let p2 = ((t2 << 4) | (t2 >> 8)) & PAIR
+    let q2 = ((p2 << 8) | (p2 >> 16)) & QUAD
+    let v2 = ((q2 << 16) | (q2 >> 32)) & 4294967295
+    let p3 = ((t3 << 4) | (t3 >> 8)) & PAIR
+    let q3 = ((p3 << 8) | (p3 >> 16)) & QUAD
+    let v3 = ((q3 << 16) | (q3 >> 32)) & 4294967295
+    Uuid(hi=(v0 << 32) | v1, lo=(v2 << 32) | v3)
 }
 
-/// Whether the 9 bytes at `p` are `urn:uuid:` in either case.
-unsafe fun isUrn(p: Int) -> Bool {
-    let want = "urn:uuid:"
-    var i = 0
-    for c in want.bytes() {
-        if (r8(add(p, i)) | 32) != (Int(c) | 32) {
-            return false
-        }
-        i += 1
-    }
-    true
-}
+/// Whether the 9 bytes at `p` are `urn:uuid:` in either case: the letters folded to
+/// lower case, the colons as they are (`c | 32` would take 0x1a for one).
+unsafe fun isUrn(p: Int) -> Bool = r8(add(p, 8)) == 58 && (r64(p) | 2314885530281582624) == 7235443422699352693
 
 /// [parse] without reading memory directly (WebAssembly).
 fun parseList(b: [UInt8]) -> Uuid? {
