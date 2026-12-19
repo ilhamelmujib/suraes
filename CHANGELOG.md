@@ -41,6 +41,11 @@ version is `0.x`, a minor release may break code: every such change is listed un
   0.387 s. `next()` and `parse`, which make a `String` per field, are slower than Go's and
   Rust's `StringRecord`. `@derive(Csv)` reads about 5 times and `to_csv` about 80 times
   faster.
+- **A channel receive with a time limit:** `ch.receive(timeout=0.5)` waits at most that
+  many seconds and gives `nil` if no item came; `ch.isClosed()` tells that from a closed
+  channel. A green task waits on a timer of its worker and a thread on its condition
+  variable, so a send or a close ends the wait at once. Before, code needed a timer task
+  of its own (the nats and kafka packages have one).
 
 ### Changed
 
@@ -63,6 +68,20 @@ version is `0.x`, a minor release may break code: every such change is listed un
   the digits 0 to 9, and 0x1a in place of the colons of `urn:uuid:`.
 - **`json.schema` of an enum** no longer lists an optional (`T?`) field of a variant as
   required. Decoding accepts it missing, and the schema now says so, as for struct fields.
+- **A type alias of a struct or enum works where a value is written.** `type Rec =
+  inner.Rec` (or `typealias`), in a package or a module, can now make values
+  (`kafka.Rec(x=1)`) and name cases in patterns (`p.Kind.bad ->`); before, the call
+  failed with "calling `Rec` is not supported" and the pattern with a type mismatch
+  between the alias and the type.
+- **A private name of a module no longer hides a library function.** A private
+  `fun zeros` in one module made `zeros(2, 3)` of `import std.ai.*` in another fail
+  with "`zeros` is private".
+- **A struct that contains itself** (`next: Node?`, or through another struct or a
+  tuple) is an error that says to use a class or a list; before, the compiler crashed
+  with a stack overflow.
+- **`m.T` without `import m`** (`import m.*` alone does not bind `m`) is now the error
+  "unknown type `m.T`" with the import to add; before, the type was silently unknown and
+  a later error spoke of a type `?`.
 
 ## [0.5.0] - 2026-12-19
 

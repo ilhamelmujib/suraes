@@ -365,3 +365,5 @@ pairs.map { (n, s) -> "{s}{n}" }
 typealias Image = Float[3, 224, 224]
 typealias Batch[B: dim] = Float[B, 3, 224, 224]
 ```
+
+An alias of a struct or enum without type arguments is that type wherever its name is written, also as a value: `Rec(x=1)` makes one and `Kind.bad` names a case, in expressions and patterns. A package can so give a type of an internal module a public name (`public typealias Rec = wire.Rec`) that its users construct and match as `mypkg.Rec`.

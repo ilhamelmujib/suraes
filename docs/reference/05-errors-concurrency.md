@@ -164,6 +164,7 @@ let mode = config.read { c -> c["mode"] }   // many readers at once
 config.write { inout c -> c["mode"] = "safe" }  // one writer, alone
 ```
 
+- `Channel[T]`: `.send(v)` (waits while a bounded channel is full), `.receive()` (the next item, or `nil` once the channel is closed and empty), `.close()`, and `.isClosed()`. `.receive(timeout=0.5)` waits at most that many seconds and gives `nil` if nothing came; after a `nil`, `.isClosed()` tells a closed channel from a time-out. A timed wait parks only its task, as any other wait.
 - `Mutex[T]`: the data can be accessed only through `.with { inout v -> … }`. A lock **cannot be left held by mistake**, because there is no guard object that could leak.
 - `Atomic[Int]`, `Atomic[Bool]`: `.add(1)` (returns the previous value), `.load()`, `.store(v)`, `.compareSwap(current, new)` (whether it replaced the value).
 - `RwLock[T]`: `.read { v -> … }` for many readers at once, `.write { inout v -> … }` for one writer, and `.get()`. Waiting writers go before new readers.

@@ -1444,10 +1444,25 @@ extension Channel[T] {
     /// `none` and `for` loops over the channel end. Closing a closed channel does nothing.
     fun close()
 
-    /// Receives the next value, waiting until one is available.
+    /// Receives the next value, waiting until one is available, or with `timeout` at
+    /// most that many seconds.
     ///
-    /// @return the value, or `none` once the channel is closed and empty.
-    fun receive() -> T?
+    /// ```suraes
+    /// let ch = Channel[Int]()
+    /// when ch.receive(timeout=0.5) {
+    ///     some(v) -> print(v)
+    ///     nil -> if ch.isClosed() { print("done") } else { print("nothing yet") }
+    /// }
+    /// ```
+    ///
+    /// @return the value; `nil` once the channel is closed and empty, or when no value
+    ///   came within `timeout` ([Channel.isClosed] tells the two apart). A negative
+    ///   `timeout` (the default) waits as long as it takes.
+    fun receive(timeout: Double = -1.0) -> T?
+
+    /// Whether the channel was closed ([Channel.close]). A closed channel gets no more
+    /// values, so after `receive` returned `nil` this says whether more may come.
+    fun isClosed() -> Bool
 }
 
 /// File system access: reading and writing files and directories.

@@ -10,6 +10,7 @@
   <img alt="platforms" src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux%20%C2%B7%20WebAssembly-0e1512?style=flat-square">
   <img alt="self-hosted" src="https://img.shields.io/badge/compiler-self--hosted-0e1512?style=flat-square">
   <a href="https://ilhamelmujib.github.io/suraes/play/"><img alt="playground" src="https://img.shields.io/badge/try%20it-in%20the%20browser-0e1512?style=flat-square"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/ilhamelmujib/suraes"><img alt="OpenSSF Scorecard" src="https://img.shields.io/ossf-scorecard/github.com/ilhamelmujib/suraes?label=openssf%20scorecard&style=flat-square"></a>
 </p>
 
 <p align="center">
