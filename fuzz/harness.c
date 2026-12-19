@@ -22,13 +22,14 @@ __attribute__((constructor)) static void save_args(int argc, char **argv, char *
     saved_argv = argv;
 }
 
-static int one_input(const uint8_t *data, size_t size) {
+// The usual libFuzzer name, which the ClusterFuzzLite build check looks for.
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     suraes_fuzz_one(data, (int64_t)size);
     return 0;
 }
 
 void sr_main(void) {
-    int code = LLVMFuzzerRunDriver(&saved_argc, &saved_argv, one_input);
+    int code = LLVMFuzzerRunDriver(&saved_argc, &saved_argv, LLVMFuzzerTestOneInput);
     if (code != 0) {
         exit(code);
     }
