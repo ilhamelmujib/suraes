@@ -35,8 +35,8 @@ which the output writes as `<work>`.
 ## Versions
 
 The suite on `main` describes the language on `main`, which may be ahead of the latest
-release. To check a release, use the suite of its tag: for `v0.6.0`,
-`https://github.com/ilhamelmujib/suraes/tree/v0.6.0/conformance` (from 0.6.0 on).
+release. To check a release, use the suite of its tag: for `v0.6.1`,
+`https://github.com/ilhamelmujib/suraes/tree/v0.6.1/conformance` (from 0.6.1 on).
 
 ## The `.expect` format
 

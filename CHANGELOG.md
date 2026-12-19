@@ -9,6 +9,11 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-20
+
+0.6.0 was tagged but not published; 0.6.1 is the first release of 0.6, with these
+changes on top of it.
+
 ### Added
 
 - **`suraes new` makes a project ready for GitHub.** Besides `suraes.toml`, `src/` and
