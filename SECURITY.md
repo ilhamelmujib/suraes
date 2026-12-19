@@ -48,3 +48,16 @@ shasum -a 256 -c SHA256SUMS --ignore-missing
 
 The first command says `Verified OK` only for the sums the maintainers signed; the
 second checks the archives you downloaded against them.
+
+From 0.6.0 on, every release also has `suraes-<version>.intoto.jsonl`: its
+[SLSA provenance](https://slsa.dev/provenance/v1), signed with the same key, which
+records the source commit and the builder each file comes from. To check an archive
+against it:
+
+```sh
+cosign verify-blob-attestation --key cosign.pub --type slsaprovenance1 \
+    --bundle suraes-<version>.intoto.jsonl suraes-<version>-<target>.tar.gz
+```
+
+The provenance is signed by the release key, not by an isolated build service, so it
+meets SLSA Build Level 1.
