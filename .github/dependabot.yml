@@ -1,0 +1,20 @@
+# Dependency updates. This repository is published from the maintainers' source
+# repository, so an update is made there and arrives here with the next sync, which
+# also closes Dependabot's pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /editors/vscode
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
