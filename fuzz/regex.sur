@@ -1,0 +1,23 @@
+// Fuzz target: std.regex. The input is a pattern, a newline, and a text: any pattern
+// must compile or give an error, and a search must end (no catastrophic backtracking).
+import std.net
+import std.regex
+
+@export("suraes_fuzz_one")
+unsafe fun fuzzOne(data: *UInt8, size: Int) -> Int {
+    var bytes: [UInt8] = []
+    for i in 0..<size {
+        bytes.append(data.offset(i).read())
+    }
+    var n = 0
+    if let some(input) = net.text(bytes) {
+        let (pattern, text) = input.splitOnce("\n") ?? (input, "")
+        if let ok(re) = regex.compile(pattern) {
+            n += re.findAll(text).count
+            if re.isMatch(text) {
+                n += 1
+            }
+        }
+    }
+    n
+}

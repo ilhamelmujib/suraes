@@ -1,0 +1,24 @@
+// Fuzz target: std.json. Any bytes must give a value or an error, and a value must
+// encode to text that decodes to the same value.
+import std.json
+import std.net
+
+@export("suraes_fuzz_one")
+unsafe fun fuzzOne(data: *UInt8, size: Int) -> Int {
+    var bytes: [UInt8] = []
+    for i in 0..<size {
+        bytes.append(data.offset(i).read())
+    }
+    if let some(text) = net.text(bytes) {
+        if let ok(v) = json.decode[json.Value](text) {
+            let out = json.encode(v)
+            when json.decode[json.Value](out) {
+                ok(w) -> if json.encode(w) != out {
+                    panic("json: {out} encodes differently after a round trip")
+                }
+                err(e) -> panic("json: {out} does not decode: {e}")
+            }
+        }
+    }
+    0
+}

@@ -1,0 +1,21 @@
+// Fuzz target: std.url. Any bytes must give a URL or an error; so must the query
+// and percent decoders.
+import std.net
+import std.url
+
+@export("suraes_fuzz_one")
+unsafe fun fuzzOne(data: *UInt8, size: Int) -> Int {
+    var bytes: [UInt8] = []
+    for i in 0..<size {
+        bytes.append(data.offset(i).read())
+    }
+    var n = 0
+    if let some(text) = net.text(bytes) {
+        if let ok(u) = url.parse(text) {
+            n += "{u}".count
+        }
+        n += (url.parseQuery(text, lenient=true) ?? []).count
+        n += (url.percentDecode(text, plus=true) ?? "").count
+    }
+    n
+}

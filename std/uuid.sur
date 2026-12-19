@@ -157,8 +157,8 @@ public fun fromWords(hi: Int, lo: Int) -> Uuid = Uuid(hi=hi, lo=lo)
 public fun parse(s: String) -> Uuid? = unsafe { parseText(s) }
 
 /// [parse]. On arm64 this is NEON code (tools/kernels/uuid.c: the sixteen digits of each
-/// half are read and checked as one vector); the body here is the version for the other
-/// targets, and its checks are the same.
+/// half are read and checked as one vector), and on x86-64 SSE2 code (tools/kernels/uuid_x64.c,
+/// the same idea); the body here is the version for WebAssembly, and its checks are the same.
 @kernel("uuid_parse")
 unsafe fun parseText(s: String) -> Uuid? {
     let p = strAt(s) ?? 0

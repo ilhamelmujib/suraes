@@ -9,6 +9,27 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ## [Unreleased]
 
+### Changed
+
+- **A `[Bool]` keeps one byte per element, not eight:** the same layout as `[UInt8]`
+  (0 or 1), so a list of flags takes an eighth of the memory and of the memory traffic.
+  A sieve of Eratosthenes over 50 million flags on an Apple M-series Mac (best of 5):
+  370 ms to 201 ms when the list grows by `append` and 323 ms to 156 ms from
+  `List.filled`; peak memory 539 MB to 54 MB and 401 MB to 51 MB. C (`bool[]`, clang
+  -O2) takes 159 ms and 51 MB, Rust (`vec![false; n]`) 147 ms and 52 MB, so
+  `List.filled` is level with C and about 6% behind Rust. On x86-64 under Rosetta the
+  same sieve goes from 1.3 s to 0.55 s, level with C. Nothing changes in the language:
+  indexing, slices, `json`, printing, tensors' `to_list` and `par_filter` give the same
+  results.
+- **`std.uuid.parse` is an SSE2 kernel on x86-64** (`tools/kernels/uuid_x64.c`; SSE2 is in
+  the x86-64 baseline, so there is no CPU check and no second path), for both the System V
+  and the Microsoft ABI, with the same accepted forms as the portable code. Under Rosetta on
+  an Apple M-series Mac (indicative only: not native x86-64 timings) the 36-character text
+  takes 5.3 ns, 32 digits 3.3 ns and `urn:uuid:` 5.1 ns, against 12.3, 11.3 and 12.9 ns for
+  the portable code before and 17.7, 6.3 and 17.4 ns for Rust's `uuid` built for
+  `x86_64-apple-darwin` (the suraes figures include about 3 ns of loop). Only wasm32 keeps
+  the portable code (about 8.5 ns), slower than Rust.
+
 ## [0.6.1] - 2026-12-20
 
 0.6.0 was tagged but not published; 0.6.1 is the first release of 0.6, with these

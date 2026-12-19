@@ -1,0 +1,20 @@
+// Fuzz target: std.csv. Any bytes must give rows or an error, with each separator.
+import std.csv
+import std.net
+
+@export("suraes_fuzz_one")
+unsafe fun fuzzOne(data: *UInt8, size: Int) -> Int {
+    var bytes: [UInt8] = []
+    for i in 0..<size {
+        bytes.append(data.offset(i).read())
+    }
+    var n = 0
+    if let some(text) = net.text(bytes) {
+        for sep in [',', ';', '\t'] {
+            if let ok(rows) = csv.parse(text, sep=sep, comment='#', trim=true) {
+                n += csv.format(rows).count
+            }
+        }
+    }
+    n
+}

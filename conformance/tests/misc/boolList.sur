@@ -1,0 +1,89 @@
+// A `[Bool]` keeps one byte per element (0 or 1): the operations of lists on it,
+// including generic code, struct fields, equality, JSON, and printing.
+import std.json
+
+@derive(Json)
+struct Flags {
+    bits: [Bool]
+    name: String
+}
+
+fun flip[T](xs: [T], a: T, b: T) -> [T] {
+    var out: [T] = []
+    for x in xs {
+        out.append(x)
+    }
+    out.append(a)
+    out.append(b)
+    out
+}
+
+fun countTrue(xs: [Bool]) -> Int {
+    var n = 0
+    for x in xs {
+        if x {
+            n += 1
+        }
+    }
+    n
+}
+
+fun main() -> Result[(), Error] {
+    let e: [Bool] = []
+    print(e, e.count, e == [])
+    var b: [Bool] = [true, false, true]
+    for i in 0..<100 {
+        b.append(i % 3 == 0)
+    }
+    print(b.count, countTrue(b), b[0], b[1], b[-1], b[102])
+    b[1] = true
+    b[0] = false
+    b[2] = b[0] || b[1]
+    print(b[0], b[1], b[2], b[3])
+    var f = List.filled(70, false)
+    f[69] = true
+    f[0] = !f[0]
+    print(f.count, countTrue(f), f[0], f[68], f[69])
+    let g: [Bool] = List.filled(3, true)
+    print(g, g == [true, true, true], g == [true, false, true], g.contains(false), g.contains(true))
+    print(b[0:4], b[1:3].count, b.indexOf(false) ?? -1, b.reversed()[0:3])
+    print(b.map { !it }[0:5], b.filter { it }.count, [1, 2, 3, 4].map { it % 2 == 0 })
+    print([true, false, true, false].sorted(), [false, true].max() ?? false, Set([true, false, true]).count)
+    print(b.filter { it }.count, flip([true], false, true), flip([1], 2, 3))
+    var c = b[0:6]
+    c.insert(1, true)
+    let r = c.removeAt(0)
+    let p = c.removeLast()
+    print(c, r, p)
+    let fl = Flags(bits=[true, false, true], name="x")
+    var fl2 = fl
+    fl2.bits[1] = true
+    fl2.bits.append(false)
+    print(fl.bits, fl2.bits, fl == fl2, fl.bits == [true, false, true])
+    let t = ([true, false], 5)
+    print(t.0, t.1, [t.0, [true]])
+    var m: [Bool: Int] = [:]
+    m[true] = 1
+    m[false] = 2
+    print(m[true], m[false])
+    print(json.encode(b[0:5]), json.decode[[Bool]]("[true, false, true]")?, json.encode(fl))
+    var sieve: [Bool] = List.filled(1000, true)
+    var i = 2
+    while i * i < 1000 {
+        if sieve[i] {
+            var j = i * i
+            while j < 1000 {
+                sieve[j] = false
+                j += i
+            }
+        }
+        i += 1
+    }
+    print((2..<1000).filter { sieve[it] }.count)
+    var any = [false]
+    any[0] = any[0] || true
+    var acc = [true]
+    acc[0] = acc[0] && false
+    print(any, acc, "{b[0:3]}")
+    ok(())
+}
