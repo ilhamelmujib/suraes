@@ -1,6 +1,6 @@
 // The gate's documentation by section (gate/knowledge.ts): Markdown cut at headings but
 // not in code, a suraes file's API with its names as programs write them, the words of
-// questions in English and Indonesian, and the search within a budget.
+// questions, and the search within a budget.
 
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -110,10 +110,10 @@ void test('suraes: the prelude, its extensions and its modules', () => {
   assert.equal(signature('fun take_(x: Int) {'), 'fun take(x: Int)');
 });
 
-void test('words: names in parts, plurals folded, Indonesian in English', () => {
+void test('words: names in parts, plurals folded', () => {
   assert.deepEqual(words('readText'), ['readtext', 'read', 'text']);
   assert.deepEqual(words('the lines'), ['line']);
-  assert.deepEqual(words('baca baris constructor'), [
+  assert.deepEqual(words('read lines constructor'), [
     'read',
     'line',
     'constructor',
@@ -139,14 +139,14 @@ void test('search: the matching sections first, within the budget', () => {
     },
   ]);
   assert.deepEqual(
-    k.search('baca file teks per baris', 10_000).map(c => c.source),
+    k.search('read a file as text, line by line', 10_000).map(c => c.source),
     ['c', 'b'],
   );
   assert.deepEqual(
-    k.search('angka acak', 10_000).map(c => c.source),
+    k.search('random numbers', 10_000).map(c => c.source),
     ['a'],
   );
-  assert.equal(k.search('baca file teks per baris', 120).length, 1);
+  assert.equal(k.search('read a file as text, line by line', 120).length, 1);
   assert.equal(k.context('nothing matches here', 10_000), '');
   assert.match(
     k.context('random', 10_000),

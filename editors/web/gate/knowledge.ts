@@ -155,79 +155,8 @@ const STOP = new Set(
   (
     'a an and are as at be by can do does for from how i in is it its me my of on or ' +
     'please show that the this to use using want what when where which why with ' +
-    'you your suraes code program example ' +
-    'ada aja apa bagaimana bikin bisa buat buatkan cara caranya dan dari dengan di ' +
-    'dong gimana ini itu jadi juga ke kalau kalo mau mana pakai pake per saya tolong ' +
-    'untuk yang ya yaa'
+    'you your suraes code program example'
   ).split(' '),
-);
-
-/** Indonesian words of programming questions, in the documentation's English. */
-const SAME: ReadonlyMap<string, string> = new Map(
-  Object.entries({
-    baca: 'read',
-    membaca: 'read',
-    tulis: 'write',
-    menulis: 'write',
-    simpan: 'write save',
-    teks: 'text string',
-    baris: 'line',
-    kata: 'word',
-    huruf: 'char letter',
-    hitung: 'count',
-    menghitung: 'count',
-    jumlah: 'sum count',
-    rata: 'average mean',
-    urut: 'sort',
-    urutkan: 'sort sorted',
-    mengurutkan: 'sort',
-    daftar: 'list',
-    angka: 'number int',
-    bilangan: 'number int',
-    acak: 'random',
-    tanggal: 'date',
-    waktu: 'time',
-    jam: 'time',
-    besar: 'upper',
-    kecil: 'lower',
-    gabung: 'join',
-    gabungkan: 'join',
-    pisah: 'split',
-    pisahkan: 'split',
-    potong: 'split slice',
-    cari: 'find search contains',
-    hapus: 'remove delete',
-    tambah: 'add append push',
-    tambahkan: 'add append push',
-    ulang: 'loop repeat',
-    perulangan: 'loop for while',
-    fungsi: 'function fun',
-    kelas: 'class',
-    galat: 'error',
-    kesalahan: 'error',
-    berkas: 'file',
-    folder: 'dir directory',
-    jalankan: 'run',
-    unduh: 'download http get',
-    kirim: 'send post',
-    koneksi: 'connect connection',
-    sambung: 'connect',
-    tabel: 'table',
-    kamus: 'map dictionary',
-    himpunan: 'set',
-    paralel: 'spawn task',
-    bersamaan: 'spawn task concurrency',
-    saluran: 'channel',
-    kunci: 'key lock',
-    nilai: 'value',
-    kosong: 'empty',
-    ubah: 'convert change',
-    parsing: 'parse',
-    objek: 'object',
-    antrian: 'queue',
-    tumpukan: 'stack',
-    peta: 'map',
-  }),
 );
 
 /** One form of a word: `lines` is `line`, `sorted` is not changed. */
@@ -242,9 +171,7 @@ export function words(text: string): string[] {
   const out: string[] = [];
   const add = (w: string) => {
     if (w.length < 2 || STOP.has(w)) return;
-    const same = SAME.get(w);
-    if (same) out.push(...same.split(' '));
-    else out.push(stem(w));
+    out.push(stem(w));
   };
   for (const w of text.match(/[A-Za-z_][A-Za-z0-9_]*|\d+/g) ?? []) {
     add(w.toLowerCase());
