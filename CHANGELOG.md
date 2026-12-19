@@ -145,6 +145,25 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **A list literal passed to `extend` on a class field was freed twice.**
+  `o.buf.extend([UInt8(p), 7])` (a field of a class, of a struct in a class, or of the
+  `inout` value of `Mutex.with`, with a call in the literal) crashed, or stopped
+  `SURAES_LEAKS=strict`: the call is evaluated before the receiver, so the literal was made
+  first and dropped by the caller, and `extend` freed it again as a literal that gives its
+  elements away. `extend` now treats such a value as one that is not its own
+  (`tests/misc/extendLiteralClassField`).
+- **A small list literal held in a variable and stored in a struct, class, or enum leaked.**
+  `let b = [5, 1]` followed by `Plain(b=b)` (or `var b`, `[UInt8]`, an enum payload, a
+  tuple element) left the list's block unfreed, and the program ended with "memory leak: 1
+  block(s)". A literal of up to 8 numbers that is only read by index is kept in variables;
+  when it was used as a value its copy was made with a hidden local in the frame of the
+  `Plain(...)` being built, which is dropped without running, so the copy made for the
+  field shared a list that nothing released. It is now a new list that the field owns
+  (`tests/misc/listLetFieldLeak`).
+- **`SURAES_LEAKS=strict` showed "recursion too deep" instead of the leak report.** The
+  report's own strings were checked as blocks freed twice, and that message made and freed
+  strings again. Checking stops when `main` returns, and the message does not check itself
+  (`scLeak` runs it).
 - **Memory of green tasks goes back to their worker.** A task's small objects came from
   free lists of its own: a block that one task made and another freed stayed on the second
   task's list, out of reach of the first, and what a task kept there was lost when it
