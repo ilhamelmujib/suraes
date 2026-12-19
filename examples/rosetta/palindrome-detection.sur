@@ -1,0 +1,20 @@
+// Rosetta Code: Palindrome detection (https://rosettacode.org/wiki/Palindrome_detection)
+
+fun isPalindrome(s: String) -> Bool = s == s.reversed()
+
+/// Ignores case, spaces and punctuation: only letters and digits count.
+fun isInexactPalindrome(s: String) -> Bool {
+    var kept = ""
+    for c in s.lowercased().chars() {
+        if c.isLetter() || c.isNumeric() {
+            kept += "{c}"
+        }
+    }
+    isPalindrome(kept)
+}
+
+fun main() {
+    for s in ["rotor", "racecar", "rosetta", "A man, a plan, a canal: Panama!"] {
+        print("{s}: exact {isPalindrome(s)}, inexact {isInexactPalindrome(s)}")
+    }
+}

@@ -1,0 +1,15 @@
+// Rosetta Code: Towers of Hanoi (https://rosettacode.org/wiki/Towers_of_Hanoi)
+
+fun hanoi(n: Int, from: String, to: String, via: String) -> Int {
+    if n == 0 {
+        return 0
+    }
+    let before = hanoi(n - 1, from, via, to)
+    print("Move disk {n} from {from} to {to}")
+    before + 1 + hanoi(n - 1, via, to, from)
+}
+
+fun main() {
+    let moves = hanoi(4, "A", "C", "B")
+    print("{moves} moves")
+}

@@ -1,0 +1,14 @@
+// Rosetta Code: Dot product (https://rosettacode.org/wiki/Dot_product)
+
+fun dot(a: [Int], b: [Int]) -> Int {
+    assert(a.count == b.count, "the vectors differ in length")
+    var s = 0
+    for (x, y) in a.zip(b) {
+        s += x * y
+    }
+    s
+}
+
+fun main() {
+    print(dot([1, 3, -5], [4, -2, -1]))
+}

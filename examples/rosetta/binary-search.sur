@@ -1,0 +1,30 @@
+// Rosetta Code: Binary search (https://rosettacode.org/wiki/Binary_search)
+
+/// The index of `target` in the sorted list `xs`, or nil.
+fun search(xs: [Int], target: Int) -> Int? {
+    var lo = 0
+    var hi = xs.count - 1
+    while lo <= hi {
+        let mid = lo + (hi - lo) / 2
+        if xs[mid] == target {
+            return some(mid)
+        }
+        if xs[mid] < target {
+            lo = mid + 1
+        } else {
+            hi = mid - 1
+        }
+    }
+    nil
+}
+
+fun main() {
+    let xs = [1, 3, 4, 7, 9, 11, 15, 20, 31]
+    for t in [1, 11, 31, 5, 40] {
+        if let some(i) = search(xs, t) {
+            print("{t} is at index {i}")
+        } else {
+            print("{t} is not in the list")
+        }
+    }
+}

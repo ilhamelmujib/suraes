@@ -1,0 +1,16 @@
+// Rosetta Code: Sorting algorithms/Quicksort (https://rosettacode.org/wiki/Sorting_algorithms/Quicksort)
+
+/// Sorts any list of comparable values; the pivot is the middle element.
+fun quicksort[T: Comparable](xs: [T]) -> [T] {
+    if xs.count <= 1 {
+        return xs
+    }
+    let pivot = xs[xs.count / 2]
+    quicksort(xs.filter { it < pivot }) + xs.filter { it == pivot } + quicksort(xs.filter { it > pivot })
+}
+
+fun main() {
+    print(quicksort([65, 28, 59, 33, 21, 56, 22, 95, 50, 12, 90, 53, 28, 77, 39]))
+    print(quicksort(["banana", "cherry", "apple", "date"]))
+    print(quicksort([3.5, -1.0, 2.25, 0.0]))
+}

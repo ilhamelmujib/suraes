@@ -1,0 +1,16 @@
+// Rosetta Code: 99 bottles of beer (https://rosettacode.org/wiki/99_bottles_of_beer)
+
+fun bottles(n: Int) -> String = when n {
+    0 -> "no more bottles"
+    1 -> "1 bottle"
+    else -> "{n} bottles"
+}
+
+fun main() {
+    for n in (1..=99).reversed() {
+        print("{bottles(n)} of beer on the wall, {bottles(n)} of beer.")
+        print("Take one down and pass it around, {bottles(n - 1)} of beer on the wall.\n")
+    }
+    print("No more bottles of beer on the wall, no more bottles of beer.")
+    print("Go to the store and buy some more, 99 bottles of beer on the wall.")
+}

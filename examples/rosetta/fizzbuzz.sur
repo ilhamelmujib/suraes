@@ -1,0 +1,12 @@
+// Rosetta Code: FizzBuzz (https://rosettacode.org/wiki/FizzBuzz)
+
+fun main() {
+    for i in 1..=100 {
+        print(when (i % 3, i % 5) {
+            (0, 0) -> "FizzBuzz"
+            (0, _) -> "Fizz"
+            (_, 0) -> "Buzz"
+            else -> "{i}"
+        })
+    }
+}

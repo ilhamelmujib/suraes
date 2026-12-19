@@ -1,0 +1,23 @@
+// Rosetta Code: Mandelbrot set (https://rosettacode.org/wiki/Mandelbrot_set), as text
+
+fun main() {
+    let shades = " .:-=+*#%@".chars()
+    for row in 0..<24 {
+        var line = ""
+        for col in 0..<72 {
+            let cr = -2.2 + Double(col) * 3.0 / 72.0
+            let ci = -1.2 + Double(row) * 2.4 / 24.0
+            var zr = 0.0
+            var zi = 0.0
+            var i = 0
+            while i < 50 && zr * zr + zi * zi <= 4.0 {
+                let next = zr * zr - zi * zi + cr
+                zi = 2.0 * zr * zi + ci
+                zr = next
+                i += 1
+            }
+            line += "{shades[i * (shades.count - 1) / 50]}"
+        }
+        print(line.trimEnd())
+    }
+}

@@ -1,0 +1,16 @@
+// Rosetta Code: Concurrent computing (https://rosettacode.org/wiki/Concurrent_computing)
+
+fun say(word: String) {
+    print(word)
+}
+
+fun main() {
+    // three tasks print at the same time, so the order can change from run to run;
+    // `scope` waits for all of them
+    let words = ["Enjoy", "Rosetta", "Code"]
+    scope {
+        for word in words {
+            spawn say(word)
+        }
+    }
+}

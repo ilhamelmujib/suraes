@@ -1,0 +1,35 @@
+// Rosetta Code: N-queens problem (https://rosettacode.org/wiki/N-queens_problem)
+
+/// Counts the placements of n queens, row by row, with bit masks of the attacked
+/// columns and diagonals; prints the first one found.
+fun solve(n: Int, row: Int, cols: Int, d1: Int, d2: Int, board: [Int], first: [Int]) -> (Int, [Int]) {
+    if row == n {
+        return (1, if first.isEmpty { board } else { first })
+    }
+    var count = 0
+    var found = first
+    var free = ~(cols | d1 | d2) & ((1 << n) - 1)
+    while free != 0 {
+        let bit = free & -free
+        free -= bit
+        var col = 0
+        while (1 << col) != bit {
+            col += 1
+        }
+        let (c, f) = solve(n, row + 1, cols | bit, (d1 | bit) << 1, (d2 | bit) >> 1, board + [col], found)
+        count += c
+        found = f
+    }
+    (count, found)
+}
+
+fun main() {
+    for n in 1..=10 {
+        let (count, _) = solve(n, 0, 0, 0, 0, [], [])
+        print("{n} queens: {count} solutions")
+    }
+    let (_, board) = solve(8, 0, 0, 0, 0, [], [])
+    for col in board {
+        print([if c == col { "Q" } else { "." } for c in 0..<8].join(" "))
+    }
+}

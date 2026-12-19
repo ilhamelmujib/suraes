@@ -1,0 +1,8 @@
+// Rosetta Code: Closures/Value capture (https://rosettacode.org/wiki/Closures/Value_capture)
+
+fun main() {
+    // each closure captures its own i
+    let fs: [() -> Int] = [{ i * i } for i in 0..<10]
+    print(fs[3](), fs[7]())
+    print([f() for f in fs[:9]])
+}

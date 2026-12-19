@@ -1,0 +1,7 @@
+// Rosetta Code: Reverse a string (https://rosettacode.org/wiki/Reverse_a_string)
+
+fun main() {
+    print("asdf".reversed())
+    // by characters, not bytes, so letters outside ASCII stay whole
+    print("résumé straße ἄλφα".reversed())
+}

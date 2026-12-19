@@ -1,0 +1,17 @@
+// Rosetta Code: Greatest common divisor (https://rosettacode.org/wiki/Greatest_common_divisor)
+
+/// Euclid's algorithm; the result is never negative.
+fun gcd(a: Int, b: Int) -> Int {
+    var x = if a < 0 { -a } else { a }
+    var y = if b < 0 { -b } else { b }
+    while y != 0 {
+        let r = x % y
+        x = y
+        y = r
+    }
+    x
+}
+
+fun main() {
+    print(gcd(1071, 1029), gcd(-40902, 24140), gcd(0, 7), gcd(17, 5))
+}

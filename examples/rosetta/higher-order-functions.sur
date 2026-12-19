@@ -1,0 +1,15 @@
+// Rosetta Code: Higher-order functions (https://rosettacode.org/wiki/Higher-order_functions)
+
+fun twice(f: (Int) -> Int, x: Int) -> Int = f(f(x))
+
+fun compose(take f: (Int) -> Int, take g: (Int) -> Int) -> (Int) -> Int = { x -> f(g(x)) }
+
+fun square(x: Int) -> Int = x * x
+
+fun main() {
+    print(twice(square, 3))                 // a named function as an argument
+    print(twice({ it + 10 }, 1))            // a closure
+    let incThenSquare = compose(square, { it + 1 })
+    print(incThenSquare(4))                 // a function returned by a function
+    print([1, 2, 3, 4].map(square).filter { it > 4 })
+}

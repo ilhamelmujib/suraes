@@ -1,0 +1,17 @@
+// Rosetta Code: Ackermann function (https://rosettacode.org/wiki/Ackermann_function)
+
+fun ackermann(m: Int, n: Int) -> Int {
+    if m == 0 {
+        return n + 1
+    }
+    if n == 0 {
+        return ackermann(m - 1, 1)
+    }
+    ackermann(m - 1, ackermann(m, n - 1))
+}
+
+fun main() {
+    for m in 0..=3 {
+        print([ackermann(m, n) for n in 0..=6].map { "{it}" }.join(" "))
+    }
+}

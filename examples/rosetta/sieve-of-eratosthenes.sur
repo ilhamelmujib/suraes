@@ -1,0 +1,23 @@
+// Rosetta Code: Sieve of Eratosthenes (https://rosettacode.org/wiki/Sieve_of_Eratosthenes)
+
+fun primesUpTo(limit: Int) -> [Int] {
+    var composite = List.filled(limit + 1, false)
+    var primes: [Int] = []
+    for n in 2..=limit {
+        if composite[n] {
+            continue
+        }
+        primes.append(n)
+        var m = n * n
+        while m <= limit {
+            composite[m] = true
+            m += n
+        }
+    }
+    primes
+}
+
+fun main() {
+    print(primesUpTo(100))
+    print("primes below one million: {primesUpTo(1_000_000).count}")
+}
