@@ -9,6 +9,74 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
+### Added
+
+- **`@json("key")` on a field of a `@derive(Json)` struct or class**: its key in JSON when
+  that is not a good name for the field, or not a name at all (`created_at`, `order-id`):
+  `@json("created_at") createdAt: Int`. `json.encode`, `json.decode`, `json.schema` and the
+  error of a missing field use the key. Two fields with the same key are an error.
+- **Trailing lambdas in conditions.** `if xs.any { it > 3 } {`, `for x in xs.filter { it > 0 } {`,
+  `when pool.with { c -> load(c) } {`: in the head of `if`, `while`, `for` and `when`, a
+  `{` is a trailing lambda when the head goes on after its `}` to the body's `{` on the same
+  line, and the body otherwise, as before (`if xs.isEmpty { return }`). They no longer
+  need parentheses or a `let` first.
+- **`std.uuid`: UUIDs (RFC 9562).** `v4()` (random), `v7()` (time-ordered, and increasing
+  within the process from any thread, for database keys), `parse` (`8-4-4-4-12` in either
+  case, 32 digits, braces, `urn:uuid:`), `fromBytes`/`fromWords`, and a `Uuid` of two words
+  with `toString simple urn bytes words version isNil time compare` that works with `==`,
+  sets and map keys. The runtime keeps a kilobyte of the system's random bytes per worker
+  thread (`sr_random_u64`; asking the system for 16 bytes at a time costs 150 to 700 ns)
+  and the last v7 stamp (`sr_uuid_v7_stamp`); `sr_str_addr` gives std modules a string's
+  address without changing its count. On an M-series Mac `v4` takes 8 ns, `v7` 22 ns,
+  `toString` 16 ns and `parse` 8 ns (Rust's `uuid` with `fast-rng`: 18.5, 44.5, 22.6 and
+  3.8 ns; Go's `google/uuid`: 242, 214, 16.8 and 13.1 ns). Tested for every form and every
+  bad character, on arm64, x86-64, Linux and WebAssembly (`tests/misc/uuid`).
+- **`std.log`: structured logging.** `log.info().str("user", u).int("items", n).msg("…")`
+  writes one line per event, as JSON (`{"level":"info","time":"…","user":…,"msg":"…"}`) or
+  logfmt text, with levels `trace` to `error`, typed fields, and `Logger`s that carry
+  fields of their own (written once). `SURAES_LOG=debug,text` sets the level and format;
+  `setLevel setText setTime useStdout` set them in the program. A line is built in a buffer
+  the thread keeps and goes out in one `write`, so an event allocates nothing and lines from
+  threads do not mix. On an M-series Mac an event with three fields takes 447 ns to
+  `/dev/null` (zerolog 502, zap 680, `log/slog` 848, Rust's `tracing` 813) and an event
+  whose level is off 1.6 ns (zerolog 3.8; `tracing` 0.2) (`tests/misc/log`).
+
+### Changed
+
+- **Floats are turned into text about twice as fast.** The shortest digits that read back
+  as the same number were found by calling `snprintf` and `strtod` once per digit count;
+  now a number that is a whole number below 2^53 over a power of ten (most numbers
+  programs print, such as `1.5`, `0.25` or `12.75`) is written without them (Clinger's
+  fast path), with the same text as before. `print`, string interpolation, `json.encode`
+  and `std.log` all use it: printing 3 million floats went from 4.2 s to 2.4 s. JSON
+  strings with nothing to escape are copied whole.
+
+### Fixed
+
+- **`type` can be a name.** The older spelling of `typealias` made `type` a keyword
+  everywhere, although the keyword list did not name it: a struct with `@derive(Json)` could
+  not have a field `type`, a common JSON key (webhooks, MCP, JSON:API). `type` is now the
+  older `typealias` only at the start of an alias (`type Name =`, `type Name[T] =`), which
+  `suraes fmt --migrate` still rewrites; anywhere else it is a name. The other older
+  spellings (`fn`, `pub`, `match`, `and`, …) are now listed in the reference
+  ([01 §1.5](docs/reference/01-lexical.md#15-keywords)).
+- **`pub` and `match` can be names** (a publisher, a regex match), in the same way: `pub` is
+  the older `public` only before a declaration (`pub fun`, `pub struct`, `pub let`, …) or
+  a field (`pub x: T`), and `match` the older `when` only in `match x {` and
+  `match (a, b) {`; `match(…)` without a space is a call.
+- **The other older spellings can be names too**: `fn` (a parameter `fn: (Int) -> Int`,
+  called as `fn(x)`), `trait`, `mut`, `dyn`, `and`, `or` and `not` are the new word only
+  where it can stand (`fn name(`, `trait Name`, `mut fn`, `dyn Shape`, `a and b`,
+  `not ready`), and names elsewhere; after `fun`, `let`, `var` and `for` always. `none`
+  stays `nil` everywhere. `suraes fmt` reads a line ending in `and`/`or` as continued only
+  after a value, as the lexer does, and one ending in `not` as complete.
+- **`none` can be a name.** It is declared as one where a name is (`let none = …`,
+  `none: Int`, `Votes(none=2)`), and a value `none` is that name where it is in scope, the
+  older `nil` elsewhere; patterns (`none -> …`) stay `nil`. `suraes fmt --migrate` leaves
+  the `none`s of a file that declares the name as written.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

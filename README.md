@@ -118,7 +118,7 @@ The VS Code extension (`suraes-<version>.vsix`) is attached to each release.
     <td width="33%" valign="top"><b>One tool</b><br><code>suraes</code> builds, runs, tests, formats and manages packages, with a language server and a REPL.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><b>Batteries included</b><br>JSON, HTTP and HTTPS, regular expressions, Base64, URLs and compression in the standard library.</td>
+    <td width="33%" valign="top"><b>Batteries included</b><br>JSON, HTTP and HTTPS, regular expressions, Base64, URLs, UUIDs, structured logging and compression in the standard library.</td>
     <td width="33%" valign="top"><b>Crypto without OpenSSL</b><br>TLS 1.3 and 1.2, SHA-2, AES-GCM, ECDSA, RSA and Ed25519, written in suraes, on machine code where it counts.</td>
     <td width="33%" valign="top"><b>Packages by name</b><br><code>suraes add redis</code> picks the newest release that fits; one cache per machine and checksums in <code>suraes.lock</code>.</td>
   </tr>
@@ -126,8 +126,9 @@ The VS Code extension (`suraes-<version>.vsix`) is attached to each release.
 
 ## Packages
 
-Database clients, messaging, storage, the web and AI, written in suraes with no C library.
-The database clients are faster than the best clients of C, Go and Rust ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)):
+Nineteen packages for databases, messaging, storage, the web and AI, written in suraes with
+no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
+Add one with `suraes add postgres`:
 
 <table>
   <tr>
@@ -137,15 +138,117 @@ The database clients are faster than the best clients of C, Go and Rust ([suraes
       PostgreSQL with TLS 1.3, pools, migrations and COPY. Up to 1.9× faster than libpq.
     </td>
     <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mysql.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mysql">mysql</a></b><br>
+      MySQL with TLS, pools, pipelines and LOAD DATA. Up to 4.6× faster than MariaDB Connector/C.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-redis.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/redis">redis</a></b><br>
       Redis with pools, pub/sub and scripts. At least 1.3× faster than hiredis.
     </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-sqlite.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sqlite">sqlite</a></b><br>
+      SQLite loaded at run time, with structs, migrations and a pool. Level with rusqlite.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mongodb.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mongodb">mongodb</a></b><br>
+      MongoDB with TLS, a pool, sessions and transactions. Ahead of the official Go and Rust drivers at flat reads and inserts.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-nats.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/nats">nats</a></b><br>
+      NATS with JetStream and key-value. Faster than nats.go and async-nats at publishing and request/reply.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mqtt.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mqtt">mqtt</a></b><br>
+      MQTT 3.1.1 and 5.0 over TCP, TLS and WebSocket, QoS 0 to 2, and a client that reconnects by itself.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-amqp.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/amqp">amqp</a></b><br>
+      RabbitMQ (AMQP 0-9-1) with confirms, prefetch and TLS. The highest throughput against amqp091-go, amqprs, lapin and pika.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-grpc.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/grpc">grpc</a></b><br>
+      gRPC over HTTP/2, with code from <code>.proto</code> files. Servers level with tonic and ahead of grpc-go.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-web.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/web">web</a></b><br>
+      An HTTP/1.1 server with routes, middleware and JSON. Level with actix-web, axum and Fiber in requests a second.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-websocket.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/websocket">websocket</a></b><br>
+      WebSocket client and server, <code>ws://</code> and <code>wss://</code>, alone or behind <code>web</code>.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-s3.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/s3">s3</a></b><br>
+      S3, MinIO, R2 and others: multipart, presigned URLs, a pool. 1.7× the small GETs a second of the fastest other SDK.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-smtp.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/smtp">smtp</a></b><br>
+      Email over STARTTLS or TLS, with attachments and a pool. About twice the messages a second of lettre and smtplib.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mcp.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mcp">mcp</a></b><br>
+      MCP servers and clients over stdio and HTTP. More calls a second than the official SDKs.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-openai.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/openai">openai</a></b><br>
+      OpenAI and compatible servers: streaming, tool calls, structured output and embeddings.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-hf.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/hf">hf</a></b><br>
+      Hugging Face Hub downloads into Python’s cache. A 61-file snapshot in 14 ms (Python: 193 ms).
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-jwt.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jwt">jwt</a></b><br>
+      JSON Web Tokens with HS, RS, PS and ES algorithms, JWK, and a JWKS client that caches.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-image.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/image">image</a></b><br>
+      PNG, JPEG, GIF, BMP and PPM, resizing and tensors. JPEG pixels bit for bit as libjpeg-turbo’s.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-yaml.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/yaml">yaml</a></b><br>
+      YAML 1.2 into values or your structs. Passes all 402 cases of the yaml-test-suite.
+    </td>
   </tr>
 </table>
 
-Also [mongodb](https://github.com/ilhamelmujib/suraes-packages/tree/main/mongodb), [nats](https://github.com/ilhamelmujib/suraes-packages/tree/main/nats), [mqtt](https://github.com/ilhamelmujib/suraes-packages/tree/main/mqtt), [amqp](https://github.com/ilhamelmujib/suraes-packages/tree/main/amqp), [s3](https://github.com/ilhamelmujib/suraes-packages/tree/main/s3), [smtp](https://github.com/ilhamelmujib/suraes-packages/tree/main/smtp), [web](https://github.com/ilhamelmujib/suraes-packages/tree/main/web), [websocket](https://github.com/ilhamelmujib/suraes-packages/tree/main/websocket), [grpc](https://github.com/ilhamelmujib/suraes-packages/tree/main/grpc), [yaml](https://github.com/ilhamelmujib/suraes-packages/tree/main/yaml), [jwt](https://github.com/ilhamelmujib/suraes-packages/tree/main/jwt), [image](https://github.com/ilhamelmujib/suraes-packages/tree/main/image), [openai](https://github.com/ilhamelmujib/suraes-packages/tree/main/openai) and [hf](https://github.com/ilhamelmujib/suraes-packages/tree/main/hf): see the
-[Packages page](https://ilhamelmujib.github.io/suraes/packages.html) for all of them and their benchmarks.
+The [Packages page](https://ilhamelmujib.github.io/suraes/packages.html) has each one's benchmarks, with the workloads it loses.
 
 ## What is in this repository
 

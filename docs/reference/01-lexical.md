@@ -70,6 +70,26 @@ unsafe     var        when       where      while
 
 **Reserved for future use**: `async`, `await`, `yield`, `macro`, `comptime`.
 
+**Older spellings.** Older code wrote some keywords differently, and `suraes fmt --migrate`
+rewrites them. Each still means the new word where that word can stand, and is a name
+everywhere else; after `fun`, `let`, `var` and `for` it is always a name being declared:
+
+| Word | The new word only in | A name, for example |
+|---|---|---|
+| `type` | `type Name =`, `type Name[T] =` (`typealias`) | `struct Event { type: String }` (a common JSON key) |
+| `pub` | `pub fun`, `pub struct`, `pub let`, … and a field `pub x: T` (`public`) | `let pub = Publisher()`, `pub.publish(…)` |
+| `match` | `match x {`, `match (a, b) {` with a space (`when`) | `let match = …`, `match(…)`, `for match in …` |
+| `fn` | `fn name(`, the type `fn(A) -> R` (`fun`) | a parameter `fn: (Int) -> Int`, called as `fn(x)` |
+| `trait` | `trait Name` (`protocol`) | `trait: String`, `let trait = …` |
+| `mut` | `mut fn`, `mut fun` (`mutating`) | `let mut = 2` |
+| `dyn` | `dyn Name`, a capitalized type (`any`) | `let dyn = 3` |
+| `and`, `or` | after a value: `a and b`, `a or` at the end of a line (`&&`, `||`) | `Gate(and=true)`, `print(or)` |
+| `not` | before an operand on its line, after no value: `not ready` (`!`) | `let not = …`, `print(not)` |
+| `none` | a value or pattern with no name `none` in scope: `return none`, `none -> …` (`nil`) | `none: Int`, `Votes(none=2)`, `let none = …` and its uses |
+
+A value `none` is the name `none` where one is in scope, and `nil` elsewhere. `--migrate`
+leaves the `none`s of a file that declares that name as they are.
+
 **Prelude names** (not keywords, but always available): see the official list in [06 §6.1](06-modules-tooling.md#imports).
 
 **Keywords after a dot.** After `.` (member access, module paths), a keyword may be used as a name: `iter.take(3)`, `env.var("HOME")`, `import std.unsafe`. Enum cases may also be named by keywords ([03 §3.5](03-types.md#35-enums-sum-types--adts)).

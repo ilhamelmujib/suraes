@@ -1,0 +1,307 @@
+//! Structured logging: one line per event, as JSON or as logfmt text, with typed fields.
+//!
+//! ```
+//! import std.log
+//!
+//! log.info().str("user", "ana").int("items", 3).msg("order placed")
+//! // {"level":"info","time":"2026-12-19T09:30:00.123Z","user":"ana","items":3,"msg":"order placed"}
+//!
+//! let db = log.logger().str("component", "db")
+//! db.warn().float("seconds", 1.5).msg("slow query")
+//! log.debug().str("sql", "select 1").msg("query")    // off: the default level is info
+//! ```
+//!
+//! An event starts at a level ([trace], [debug], [info], [warn], [error] or [at]), takes
+//! its fields one call each ([Event.str], [Event.int], [Event.float], [Event.bool]) and
+//! goes out with [Event.msg] or [Event.send]: every event has to end with one of them.
+//! The line is written as the fields are added, into a buffer each thread keeps, and goes
+//! out in one `write`: an event allocates nothing, and lines from different threads do
+//! not mix. An event below the level does nothing at all (its field values are still
+//! worked out, as arguments are).
+//!
+//! The level and the format come from the environment variable `SURAES_LOG`: a level
+//! (`trace`, `debug`, `info`, `warn`, `error` or `off`; `info` if it is not set),
+//! then `,text` for logfmt text (`time=… level=info user=ana msg="order placed"`) or
+//! `,json` (the default), for example `SURAES_LOG=debug,text`. [setLevel], [setText],
+//! [setTime] and [useStdout] change them in the program. Lines go to standard error
+//! unless [useStdout] says otherwise; to standard output, they come in order with what
+//! `print` writes.
+//!
+//! A [Logger] carries fields that every event it starts has, written once when they are
+//! added.
+
+import std.unsafe as mem
+
+/// How much an event matters, from the least.
+public enum Level {
+    /// Step by step detail, the most there is.
+    trace
+    /// What helps find a bug.
+    debug
+    /// What the program does, in the normal run of things.
+    info
+    /// Something went wrong but the program goes on.
+    warn
+    /// Something failed.
+    error
+    /// No events at all (for [setLevel]).
+    off
+}
+
+fun rank(l: Level) -> Int = match l {
+    Level.trace -> 0
+    Level.debug -> 1
+    Level.info -> 2
+    Level.warn -> 3
+    Level.error -> 4
+    Level.off -> 5
+}
+
+@extern("sr_log_level")
+unsafe fun rtLevel() -> Int
+
+@extern("sr_log_set")
+unsafe fun rtSet(what: Int, v: Int)
+
+@extern("sr_log_get")
+unsafe fun rtGet(what: Int) -> Int
+
+@extern("sr_log_begin")
+unsafe fun rtBegin(lv: Int, json: String, text: String) -> Int
+
+@extern("sr_log_frag")
+unsafe fun rtFrag(ctx: String, text: Bool) -> Int
+
+@extern("sr_log_frag_end")
+unsafe fun rtFragEnd(w: Int) -> Int
+
+/// The text of a buffer from `rtFrag`, which is freed.
+unsafe fun fragText(w: Int) -> String {
+    let p = rtFragEnd(w)
+    mem.transmute[String](p)
+}
+
+@extern("sr_log_str")
+unsafe fun rtStr(w: Int, k: String, v: String)
+
+@extern("sr_log_int")
+unsafe fun rtInt(w: Int, k: String, v: Int)
+
+@extern("sr_log_float")
+unsafe fun rtFloat(w: Int, k: String, v: Double)
+
+@extern("sr_log_bool")
+unsafe fun rtBool(w: Int, k: String, v: Bool)
+
+@extern("sr_log_end")
+unsafe fun rtEnd(w: Int, msg: String, has: Bool)
+
+/// Sets the lowest level that is written.
+///
+/// ```
+/// log.setLevel(log.Level.debug)
+/// ```
+public fun setLevel(l: Level) {
+    unsafe {
+        rtSet(0, rank(l))
+    }
+}
+
+/// The lowest level that is written.
+public fun level() -> Level {
+    let r = unsafe { rtLevel() }
+    match r {
+        0 -> Level.trace
+        1 -> Level.debug
+        2 -> Level.info
+        3 -> Level.warn
+        4 -> Level.error
+        _ -> Level.off
+    }
+}
+
+/// Whether events at level `l` are written: to skip work that is only for a log line.
+public fun enabled(l: Level) -> Bool = rank(l) >= unsafe { rtLevel() }
+
+/// Writes logfmt text (`true`) or JSON lines (`false`, the default).
+public fun setText(on: Bool) {
+    unsafe {
+        rtSet(1, if on { 1 } else { 0 })
+    }
+}
+
+/// Writes the time in each line (`true`, the default) or leaves it out, for output that
+/// is the same on each run, or when something else stamps the lines.
+public fun setTime(on: Bool) {
+    unsafe {
+        rtSet(3, if on { 0 } else { 1 })
+    }
+}
+
+/// Writes lines to standard output (`true`) or standard error (`false`, the default).
+public fun useStdout(on: Bool) {
+    unsafe {
+        rtSet(2, if on { 1 } else { 2 })
+    }
+}
+
+/// An event at level `l`.
+public fun at(l: Level) -> Event = Event(w = unsafe { rtBegin(rank(l), "", "") })
+
+/// An event at level `trace`.
+public fun trace() -> Event = Event(w = unsafe { rtBegin(0, "", "") })
+
+/// An event at level `debug`.
+public fun debug() -> Event = Event(w = unsafe { rtBegin(1, "", "") })
+
+/// An event at level `info`.
+public fun info() -> Event = Event(w = unsafe { rtBegin(2, "", "") })
+
+/// An event at level `warn`.
+public fun warn() -> Event = Event(w = unsafe { rtBegin(3, "", "") })
+
+/// An event at level `error`.
+public fun error() -> Event = Event(w = unsafe { rtBegin(4, "", "") })
+
+/// A log line being written: add fields, then end it with [msg] or [send]. An event of
+/// a level that is off holds nothing, and its calls do nothing.
+public struct Event {
+    w: Int = 0
+
+    /// Adds a text field.
+    public fun str(key: String, value: String) -> Event {
+        if w != 0 {
+            unsafe {
+                rtStr(w, key, value)
+            }
+        }
+        self
+    }
+
+    /// Adds an integer field.
+    public fun int(key: String, value: Int) -> Event {
+        if w != 0 {
+            unsafe {
+                rtInt(w, key, value)
+            }
+        }
+        self
+    }
+
+    /// Adds a number field (`null` in JSON for NaN and the infinities, which JSON has
+    /// not got).
+    public fun float(key: String, value: Double) -> Event {
+        if w != 0 {
+            unsafe {
+                rtFloat(w, key, value)
+            }
+        }
+        self
+    }
+
+    /// Adds a true or false field.
+    public fun bool(key: String, value: Bool) -> Event {
+        if w != 0 {
+            unsafe {
+                rtBool(w, key, value)
+            }
+        }
+        self
+    }
+
+    /// Ends the event with its message (the field `msg`, last) and writes it.
+    public fun msg(message: String) {
+        if w != 0 {
+            unsafe {
+                rtEnd(w, message, true)
+            }
+        }
+    }
+
+    /// Ends the event without a message and writes it.
+    public fun send() {
+        if w != 0 {
+            unsafe {
+                rtEnd(w, "", false)
+            }
+        }
+    }
+}
+
+/// A logger with no fields of its own, to add some to.
+///
+/// ```
+/// let req = log.logger().str("request", "8f2c").str("path", "/orders")
+/// req.info().int("status", 200).msg("done")
+/// ```
+public fun logger() -> Logger = Logger()
+
+/// Fields that every event a logger starts has, before the event's own. Adding one makes
+/// a new logger; the fields are written once, as JSON and as logfmt text, when they are
+/// added.
+public struct Logger {
+    json: String = ""
+    text: String = ""
+
+    /// A logger with a text field more.
+    public fun str(key: String, value: String) -> Logger {
+        unsafe {
+            let j = rtFrag(json, false)
+            rtStr(j, key, value)
+            let t = rtFrag(text, true)
+            rtStr(t, key, value)
+            Logger(json = fragText(j), text = fragText(t))
+        }
+    }
+
+    /// A logger with an integer field more.
+    public fun int(key: String, value: Int) -> Logger {
+        unsafe {
+            let j = rtFrag(json, false)
+            rtInt(j, key, value)
+            let t = rtFrag(text, true)
+            rtInt(t, key, value)
+            Logger(json = fragText(j), text = fragText(t))
+        }
+    }
+
+    /// A logger with a number field more.
+    public fun float(key: String, value: Double) -> Logger {
+        unsafe {
+            let j = rtFrag(json, false)
+            rtFloat(j, key, value)
+            let t = rtFrag(text, true)
+            rtFloat(t, key, value)
+            Logger(json = fragText(j), text = fragText(t))
+        }
+    }
+
+    /// A logger with a true or false field more.
+    public fun bool(key: String, value: Bool) -> Logger {
+        unsafe {
+            let j = rtFrag(json, false)
+            rtBool(j, key, value)
+            let t = rtFrag(text, true)
+            rtBool(t, key, value)
+            Logger(json = fragText(j), text = fragText(t))
+        }
+    }
+
+    /// An event at level `l`, with the logger's fields.
+    public fun at(l: Level) -> Event = Event(w = unsafe { rtBegin(rank(l), json, text) })
+
+    /// An event at level `trace`, with the logger's fields.
+    public fun trace() -> Event = Event(w = unsafe { rtBegin(0, json, text) })
+
+    /// An event at level `debug`, with the logger's fields.
+    public fun debug() -> Event = Event(w = unsafe { rtBegin(1, json, text) })
+
+    /// An event at level `info`, with the logger's fields.
+    public fun info() -> Event = Event(w = unsafe { rtBegin(2, json, text) })
+
+    /// An event at level `warn`, with the logger's fields.
+    public fun warn() -> Event = Event(w = unsafe { rtBegin(3, json, text) })
+
+    /// An event at level `error`, with the logger's fields.
+    public fun error() -> Event = Event(w = unsafe { rtBegin(4, json, text) })
+}

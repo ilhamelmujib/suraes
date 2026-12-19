@@ -33,6 +33,8 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.compress` | `gzip gunzip deflate inflate zlibCompress zlibDecompress crc32 adler32`: DEFLATE (RFC 1951), gzip (RFC 1952) and zlib (RFC 1950) data, read and written in suraes (see [below](#stdcompress)) |
 | `std.base64` | `encode decode encodeInto decodeBytes`: base64 (RFC 4648), standard and URL-safe, with or without padding, in lines (MIME, PEM), strict readers (see [below](#stdbase64)) |
 | `std.url` | `parse` → `Url`, `build(Parts)`, `percentEncode percentDecode parseQuery encodeQuery`: URLs (RFC 3986), percent-escapes and query strings (see [below](#stdurl)) |
+| `std.uuid` | `v4 v7 parse fromBytes fromWords` → `Uuid` (`toString simple urn bytes words version isNil time compare`): UUIDs (RFC 9562) (see [below](#stduuid)) |
+| `std.log` | `trace debug info warn error at` → `Event` (`str int float bool msg send`), `logger()` → `Logger`, `setLevel level enabled setText setTime useStdout`: structured logging as JSON lines or logfmt (see [below](#stdlog)) |
 | `std.env` | `args()`, `var(name) -> String?` |
 | `std.process` | `run(cmd, args) -> Result[Int, Error]`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code; `exit(code)` |
 | `std.task` | `Task`, `Channel`, `Mutex`, `RwLock`, `Atomic`, `spawnDetached`, `checkCancel` |
@@ -198,6 +200,7 @@ let any = json.decode[json.Value](text)?        // schemaless
 - `encode[T: Json](value: T, indent: Int = 0) -> String` and `decode[T: Json](text: String) -> Result[T, Error]`.
 - `schema[T: Json]() -> String`: the JSON Schema of `T`, written at compile time: the shape that `encode` writes and `decode` reads. Struct fields are properties in declaration order (required unless they have a default or are optional, no others allowed), the `///` comments of types and fields are `description`s, smaller int types have `minimum`/`maximum`, an enum without data is an `enum` of names, `T?` is `anyOf` with `null`, and a type that contains itself is written under `$defs`.
 - **`Json` is not automatic.** It is satisfied by numbers, `Bool`, `Char` (a one-character string), `String`, `()` (`null`), tensors (nested arrays), and `json.Value`, and then by `[T]`, `Set[T]`, `T?`, tuples (arrays), and `[K: V]` with `String`, integer, or `Char` keys, as long as their parts are also `Json`. A `struct`/`enum` satisfies `Json` only with `@derive(Json)`, and the type checker ensures that all its fields are also `Json`.
+- **Another key: `@json("key")`** on a field, for a key that is not a good name (or a keyword): `@json("created_at") createdAt: Int`, `@json("type") kind: String`. Encoding, decoding, the schema, and error messages all use the key; two fields with one key are an error.
 - JSON shape: `struct` → object (fields in declaration order). An `enum` variant without data → `"Name"`, with one datum → `{"Name": x}`, with several → `{"Name": [..]}`, with named fields → `{"Name": {..}}`. `nil` → `null`. `NaN`/infinity → `null`.
 - Decoding: unknown keys are ignored; missing fields take their default value (`T?` without a default → `nil`), otherwise it is an error. Integers are range-checked (`300` into `UInt8` → error), `1.5` into `Int` → error, and whole numbers into `Double` are allowed.
 - Error messages point to the location: `$.items[2].label: expected Int, found string "x"`. Malformed JSON: `invalid JSON at line 3 column 14: …`.
@@ -387,6 +390,46 @@ fun main() -> Result[(), String] {
 - `parseQuery(s, lenient=false) -> [(String, String)]?` reads `a=1&b=x+y` (`+` is a space, a name without `=` has the value `""`); with `lenient=true` it never fails and leaves out the pairs that are not UTF-8. `encodeQuery(pairs)` is the reverse (a space is `+`).
 - The scans read the string's memory with a table of byte classes, and each part is cut out of it once. On an M-series Mac a million `parse` calls (reading the host) take 46 to 103 ms for an `https`, `postgres` or `amqp` URL and 90 ms for a `mongodb` list of hosts (Go's `net/url`: 92 to 162 ms, and 120; Rust's `url` crate: 117 to 181 ms, and it does not take a list of hosts). `percentEncode` takes 31 ms for a million short strings (Go 33, Rust 112), `percentDecode` 58 ms (Go 55, Rust 101), and `parseQuery` 180 ms for four pairs (Go 169, Rust 256): about 6% slower than Go there, where both make a string for each name and value.
 - `std.http` has its own internal `Url` type; it does not clash: a program may import `std.url.{Url}` and `std.http` together, or define its own `struct Url` (as long as it does not import std.url's by name).
+
+## `std.uuid`
+
+```suraes
+import std.uuid
+
+fun main() {
+    let id = uuid.v7()                    // time-ordered: a good database key
+    print(id.toString())                  // 0194f6c1-8a2e-7c3d-9b1e-4f6a2d8c0e17
+    print(uuid.parse(id.toString()) == some(id), id.version(), id.time())   // true 7 some(1.7…e9)
+    print(uuid.v4().toString())           // 122 random bits
+    print(uuid.parse("not a uuid"))       // nil
+}
+```
+
+- `v4() -> Uuid` (random) and `v7() -> Uuid` (RFC 9562 §5.7: 48 bits of Unix time in milliseconds, 12 bits of the fraction of the millisecond, 62 random bits). Each `v7` id is greater than every one made before it in the process, from any thread: ids made one after the other sort in the order they were made, as text and with `compare`.
+- A `Uuid` is two words and allocates nothing; `==`, sets and map keys work on it, and `Uuid()` is the nil UUID. `toString()` (`8-4-4-4-12`, lower case), `simple()` (32 digits), `urn()`, `bytes()`, `words() -> (Int, Int)`, `version()`, `isNil()`, `time() -> Double?` (of a v7 id, in seconds), and `compare(other) -> Int` (the order of the bytes).
+- `parse(s) -> Uuid?` reads `8-4-4-4-12` in either case, the 32 digits alone, `{…}` and `urn:uuid:…`; `fromBytes(b) -> Uuid?` (16 bytes) and `fromWords(hi, lo)`.
+- The random bits are the system's (`arc4random_buf` on macOS, `getentropy` on Linux and WebAssembly, `rand_s` on Windows), taken a kilobyte at a time into a pool of each worker thread: asking for 16 bytes at a time costs 150 to 700 ns, a kilobyte about 7 ns per id. Bytes are cleared from the pool once handed out.
+- `parse` reads eight digits at once in a word (SWAR: no table, no branch per digit) and `toString` writes two digits at a time into a new string. On an M-series Mac: `v4` 8 ns, `v7` 22 ns, `toString` 16 ns, `parse` 8 ns. Rust's `uuid` crate 1.29 (with `fast-rng`): 18.5, 44.5, 22.6 and 3.8 ns; Go's `google/uuid` 1.6: 242 (18 with its random pool turned on), 214, 16.8 and 13.1 ns. Rust's `parse` is faster.
+
+## `std.log`
+
+```
+import std.log
+
+fun main() {
+    log.info().str("user", "ana").int("items", 3).msg("order placed")
+    // {"level":"info","time":"2026-12-19T09:30:00.123Z","user":"ana","items":3,"msg":"order placed"}
+    let db = log.logger().str("component", "db")        // fields on every event
+    db.warn().float("seconds", 1.5).msg("slow query")
+    log.debug().str("sql", "select 1").msg("query")     // off: the level is info
+}
+```
+
+- An event starts at a level (`trace debug info warn error`, or `at(level)`), takes typed fields (`str int float bool`) and is written by `msg(text)` (the message as the last field, `msg`) or `send()` (none). Every event has to end with one of the two: the line is written into a buffer as the fields come, and goes out at the end in one `write`, so lines from different threads do not mix. An event below the level does nothing, but its field values are still worked out (guard costly ones with `log.enabled(level)`).
+- The level and format come from `SURAES_LOG`: `trace`, `debug`, `info` (the default), `warn`, `error` or `off`, then `,text` for logfmt (`time=… level=info user=ana msg="order placed"`) or `,json` (the default), e.g. `SURAES_LOG=debug,text`. `setLevel(Level)`, `setText(Bool)`, `setTime(Bool)` (leave the time out) and `useStdout(Bool)` set them in the program. Lines go to standard error; to standard output they come in order with `print`.
+- Time is UTC with milliseconds (RFC 3339). Strings are JSON-escaped; in logfmt a value is quoted when it is empty or has a space, `=`, `"` or a control character. NaN and the infinities are `null` in JSON and `NaN`, `+Inf`, `-Inf` in logfmt.
+- `logger()` makes a `Logger`; its `str int float bool` give a new logger with one field more, written once (as JSON and logfmt) when it is added, so each event pays only for its own fields.
+- Each thread keeps the buffer of its last line, and the text of the time up to the second: an event allocates nothing. On an M-series Mac, an event with a message and three fields (text, integer, float) written to `/dev/null` takes 447 ns, most of it the `write` itself (about 360 ns); Go's zerolog 1.35 takes 502 ns, zap 1.28 680 ns, `log/slog` 848 ns and Rust's `tracing` (JSON) 813 ns. An event whose level is off takes 1.6 ns (zerolog 3.8, zap 37, slog 8.8); Rust's `tracing` is faster here (0.2 ns), as its macros keep the answer at each call site.
 
 ## `std.http`
 

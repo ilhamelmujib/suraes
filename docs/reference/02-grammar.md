@@ -223,7 +223,7 @@ ASSIGN_OP      = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "@="
                | "&=" | "|=" | "^=" | "<<=" | ">>=" ;
 ```
 
-`expr_nomap` is the same as `expr`, except that a lambda `{…}` (also a trailing one) must not appear at its top level (see §2.9).
+`expr_nomap` is the same as `expr`, except that it does not start with a lambda `{…}`, and a trailing lambda at its top level must be followed, on the same line, by more of the condition and the body's `{` (see §2.9).
 
 ## 2.7 Patterns
 
@@ -271,7 +271,7 @@ Notable differences from other languages:
 
 ## 2.9 Disambiguation rules
 
-1. **Braces in conditions.** In `if`, `while`, `for … in`, and `when`, the first `{` after the condition is always read as the start of the block. A trailing lambda in that position must be parenthesized, or the lambda passed inside the parentheses: `if (xs.any { it > 3 }) { … }`, `if xs.any({ it > 3 }) { … }`. (Go and Rust use the same rule.)
+1. **Braces in conditions.** In `if`, `while`, `for … in`, and `when`, a `{` after the condition is a trailing lambda when the condition goes on after its `}` to another `{` on the same line, and the start of the block otherwise: `if xs.any { it > 3 } {`, `if xs.filter { it > 0 }.isEmpty {`, `when pool.with { c -> load(c) } {` take a lambda; `if xs.isEmpty { return }` and `if ok { a } else { b }` are blocks. (Go and Rust always read the first `{` as the block; suraes looks one line further, since its lambdas are written in braces.)
 2. **`{` as a body = block.** In body position (after `->` in a `when` arm, after `spawn`, `defer`, `fun …`, `if`, `for`, `scope`, `arena`, `unsafe`, `do`), `{` always opens a **block**. In any other expression position, `{` opens a **lambda**. Maps are always written with square brackets, `[k: v]` and `[:]`, so a `{` never starts a map.
 3. **Generics vs. indexing.** `name[...]` is interpreted as **type arguments** if `name` refers to a type or a generic function, and as an **index** if it refers to a value. This is decided during name resolution, not by the parser (as in Go). The parser builds a neutral `Subscript` node whose elements may be **expressions, types, or dimensions** (`?`, `Float[?, 784]`). Name resolution then determines which are valid: `x.expectShape[?, 784]()`, `io.loadNpy[Float[?, 784]](…)`.
 4. **Dtype + square brackets = tensor type.** `Float[B, 784]` in type position is a tensor. In expression position, `Float(x)` is a conversion.
