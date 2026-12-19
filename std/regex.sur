@@ -1,0 +1,3836 @@
+//! Regular expressions with a guaranteed linear-time search (no backtracking).
+//!
+//! ```
+//! import std.regex
+//!
+//! fun main() -> Result[(), Error] {
+//!     let re = regex.compile("(?P<user>[a-z.]+)@(?P<host>[a-z]+\\.com)")?
+//!     if let some(c) = re.captures("mail ana.b@example.com today") {
+//!         print(c.named("host")?.text())   // example.com
+//!     }
+//!     print(re.replaceAll("x@a.com, y@b.com", "<$user>"))   // <x>, <y>
+//!     ok(())
+//! }
+//! ```
+//!
+//! The syntax is RE2's (Go's `regexp`, Rust's `regex`): `.`, `[a-z]`, `[^…]`,
+//! `[[:alpha:]]`, `\d \w \s` (ASCII) and their negations, the Unicode classes `\pL`,
+//! `\p{Lu}`, `\p{Ll}`, `\pN` and `\p{Z}`, `* + ? {n} {n,} {n,m}` and their lazy forms
+//! (`*?`), `|`, `(…)`, `(?:…)`, `(?P<name>…)` and `(?<name>…)`, the flags `i m s U x` as
+//! `(?i)` or `(?i:…)`, the anchors `^ $ \A \z`, the ASCII word boundaries `\b \B`,
+//! and `\Q…\E`. There are no back-references and no look-around: they would rule out a
+//! linear-time search.
+//!
+//! Positions (`Match.start()`, `Match.end()`) count characters, as `s.find` and `s[a:b]`
+//! do; they are counted when asked for, so a search that only needs the text or the
+//! number of matches does not count them.
+//!
+//! A search runs a lazy DFA over the UTF-8 bytes: forwards to where the match ends, then
+//! backwards to where it starts. When every match starts with one of a few short
+//! sequences, those are looked for first (memchr on the rarest byte, or a Teddy search
+//! of up to 8 sequences at once, NEON on arm64); a pattern that is only such sequences
+//! needs no DFA. Groups at fixed places are read off the match; others are found by a
+//! bounded backtracker (a Pike VM for long matches) within the match. A `Regex` keeps
+//! the DFA states it has built, so it is faster the second time; it is not shared
+//! between tasks (`spawn`): give each task its own.
+
+import std.unsafe as mem
+
+// --- the syntax tree ---------------------------------------------------------------
+
+const K_EMPTY = 0
+const K_CLASS = 1
+const K_LOOK = 2
+const K_CAP = 3
+const K_CAT = 4
+const K_ALT = 5
+const K_REP = 6
+
+const LOOK_START_TEXT = 1
+const LOOK_END_TEXT = 2
+const LOOK_START_LINE = 4
+const LOOK_END_LINE = 8
+const LOOK_WORD = 16
+const LOOK_NOT_WORD = 32
+
+const MAX_CHAR = 1114111
+const MAX_REPEAT = 1000
+
+const F_I = 1
+const F_M = 2
+const F_S = 4
+const F_U = 8
+const F_X = 16
+
+/// The nodes of a parsed pattern, one row per node.
+class Ast {
+    kind: [Int] = []
+    a: [Int] = []
+    b: [Int] = []
+    c: [Int] = []
+    greedy: [Bool] = []
+    kids: [[Int]] = []
+    ranges: [[Int]] = []
+
+    fun add(k: Int, a0: Int, b0: Int, c0: Int, g: Bool, ks: [Int], rs: [Int]) -> Int {
+        kind.append(k)
+        a.append(a0)
+        b.append(b0)
+        c.append(c0)
+        greedy.append(g)
+        kids.append(ks)
+        ranges.append(rs)
+        kind.count - 1
+    }
+
+    fun empty() -> Int = add(K_EMPTY, 0, 0, 0, true, [], [])
+    fun cls(rs: [Int]) -> Int = add(K_CLASS, 0, 0, 0, true, [], rs)
+    fun look(bit: Int) -> Int = add(K_LOOK, bit, 0, 0, true, [], [])
+}
+
+/// Sorts and merges code point ranges (`[lo0, hi0, lo1, hi1, …]`).
+fun normalize(rs: [Int]) -> [Int] {
+    let n = rs.count / 2
+    if n <= 1 {
+        return rs
+    }
+    var idx: [Int] = []
+    for i in 0..<n {
+        idx.append(i)
+    }
+    idx.sortBy { rs[2 * it] }
+    var out: [Int] = []
+    for i in idx {
+        let lo = rs[2 * i]
+        let hi = rs[2 * i + 1]
+        let m = out.count
+        if m > 0 && lo <= out[m - 1] + 1 {
+            if hi > out[m - 1] {
+                out[m - 1] = hi
+            }
+        } else {
+            out.append(lo)
+            out.append(hi)
+        }
+    }
+    out
+}
+
+/// The code points not in `rs` (which is normalized).
+fun negate(rs: [Int]) -> [Int] {
+    var out: [Int] = []
+    var next = 0
+    var i = 0
+    while i < rs.count {
+        if rs[i] > next {
+            out.append(next)
+            out.append(rs[i] - 1)
+        }
+        next = rs[i + 1] + 1
+        i += 2
+    }
+    if next <= MAX_CHAR {
+        out.append(next)
+        out.append(MAX_CHAR)
+    }
+    out
+}
+
+fun lowerOf(c: Int) -> Int {
+    if c < 128 {
+        return if c >= 65 && c <= 90 { c + 32 } else { c }
+    }
+    if c >= 55296 && c <= 57343 {
+        return c
+    }
+    Int(Char(c).lowercased())
+}
+
+fun upperOf(c: Int) -> Int {
+    if c < 128 {
+        return if c >= 97 && c <= 122 { c - 32 } else { c }
+    }
+    if c >= 55296 && c <= 57343 {
+        return c
+    }
+    Int(Char(c).uppercased())
+}
+
+/// `rs` with the other case of every letter in it (simple case folding; a range of more
+/// than 4096 code points beyond ASCII is taken as it is).
+/// `rs` with the other cases of its letters, until no more are added (ſ → S → s).
+fun caseFold(rs: [Int]) -> [Int] {
+    var cur = normalize(rs)
+    while true {
+        let next = caseFold1(cur)
+        if next == cur {
+            return next
+        }
+        cur = next
+    }
+    cur
+}
+
+/// `rs` with the other case of each letter, one step.
+fun caseFold1(rs: [Int]) -> [Int] {
+    var out = rs
+    var i = 0
+    while i < rs.count {
+        let lo = rs[i]
+        let hi = rs[i + 1]
+        // ASCII letters, by overlap
+        let al = lo.max(65)
+        let ah = hi.min(90)
+        if al <= ah {
+            out.append(al + 32)
+            out.append(ah + 32)
+        }
+        let bl = lo.max(97)
+        let bh = hi.min(122)
+        if bl <= bh {
+            out.append(bl - 32)
+            out.append(bh - 32)
+        }
+        if hi >= 128 && hi - lo.max(128) < 4096 {
+            var c = lo.max(128)
+            while c <= hi {
+                let l = lowerOf(c)
+                let u = upperOf(c)
+                if l != c {
+                    out.append(l)
+                    out.append(l)
+                }
+                if u != c {
+                    out.append(u)
+                    out.append(u)
+                }
+                c += 1
+            }
+        }
+        // K (Kelvin sign) and ſ (long s) fold to ASCII letters
+        if lo <= 107 && hi >= 107 || lo <= 75 && hi >= 75 {
+            out.append(8490)
+            out.append(8490)
+        }
+        if lo <= 115 && hi >= 115 || lo <= 83 && hi >= 83 {
+            out.append(383)
+            out.append(383)
+        }
+        i += 2
+    }
+    normalize(out)
+}
+
+fun digitRanges() -> [Int] = [48, 57]
+fun wordRanges() -> [Int] = [48, 57, 65, 90, 95, 95, 97, 122]
+fun spaceRanges() -> [Int] = [9, 10, 12, 13, 32, 32]
+
+/// The code points for which `test` holds, as ranges (a scan of every code point).
+fun scanRanges(test: (Char) -> Bool) -> [Int] {
+    var out: [Int] = []
+    var start = -1
+    var c = 0
+    while c <= MAX_CHAR {
+        let yes = if c >= 55296 && c <= 57343 { false } else { test(Char(c)) }
+        if yes && start < 0 {
+            start = c
+        } else if !yes && start >= 0 {
+            out.append(start)
+            out.append(c - 1)
+            start = -1
+        }
+        c += 1
+    }
+    if start >= 0 {
+        out.append(start)
+        out.append(MAX_CHAR)
+    }
+    out
+}
+
+/// The ranges of a Unicode class named in `\p{…}`, or `nil`.
+fun unicodeClass(name: String) -> [Int]? {
+    when name {
+        "L" | "Letter" -> some(scanRanges { it.isLetter() })
+        "Lu" | "Uppercase_Letter" | "Upper" | "Uppercase" -> some(scanRanges { it.isUpper() })
+        "Ll" | "Lowercase_Letter" | "Lower" | "Lowercase" -> some(scanRanges { it.isLower() })
+        "N" | "Nd" | "Number" | "Decimal_Number" | "Digit" -> some(scanRanges { it.isNumeric() })
+        "Z" | "White_Space" | "Space" -> some(scanRanges { it.isWhitespace() })
+        "Alphabetic" | "Alnum" -> some(scanRanges { it.isAlphanumeric() })
+        "Any" -> some([0, MAX_CHAR])
+        "ASCII" -> some([0, 127])
+        else -> nil
+    }
+}
+
+/// The ranges of a POSIX class named in `[[:name:]]`, or `nil`.
+fun posixClass(name: String) -> [Int]? {
+    when name {
+        "alnum" -> some([48, 57, 65, 90, 97, 122])
+        "alpha" -> some([65, 90, 97, 122])
+        "ascii" -> some([0, 127])
+        "blank" -> some([9, 9, 32, 32])
+        "cntrl" -> some([0, 31, 127, 127])
+        "digit" -> some([48, 57])
+        "graph" -> some([33, 126])
+        "lower" -> some([97, 122])
+        "print" -> some([32, 126])
+        "punct" -> some([33, 47, 58, 64, 91, 96, 123, 126])
+        "space" -> some([9, 13, 32, 32])
+        "upper" -> some([65, 90])
+        "word" -> some([48, 57, 65, 90, 95, 95, 97, 122])
+        "xdigit" -> some([48, 57, 65, 70, 97, 102])
+        else -> nil
+    }
+}
+
+// --- the parser --------------------------------------------------------------------
+
+class Parser {
+    cs: [Int] = []
+    pos: Int = 0
+    flags: Int = 0
+    groups: Int = 1
+    names: [String] = [""]
+    ast: Ast = Ast()
+    error: String = ""
+
+    fun fail(msg: String) -> Int {
+        if error.isEmpty {
+            error = "{msg} at {pos}"
+        }
+        -1
+    }
+
+    fun more() -> Bool = pos < cs.count
+    fun peek() -> Int = if pos < cs.count { cs[pos] } else { -1 }
+    fun peekAt(k: Int) -> Int = if pos + k < cs.count { cs[pos + k] } else { -1 }
+
+    /// Skips white space and `#` comments in `x` mode.
+    fun skipSpace() {
+        if (flags & F_X) == 0 {
+            return
+        }
+        while pos < cs.count {
+            let c = cs[pos]
+            if c == 32 || c == 9 || c == 10 || c == 13 || c == 12 || c == 11 {
+                pos += 1
+            } else if c == 35 {
+                while pos < cs.count && cs[pos] != 10 {
+                    pos += 1
+                }
+            } else {
+                return
+            }
+        }
+    }
+
+    /// `a|b|…` up to a `)` or the end.
+    fun alternation() -> Int {
+        var alts: [Int] = []
+        let saved = flags
+        while true {
+            let c = concat()
+            if c < 0 {
+                return -1
+            }
+            alts.append(c)
+            if peek() == 124 {
+                pos += 1
+                continue
+            }
+            break
+        }
+        flags = saved
+        if alts.count == 1 {
+            return alts[0]
+        }
+        ast.add(K_ALT, 0, 0, 0, true, alts, [])
+    }
+
+    fun concat() -> Int {
+        var items: [Int] = []
+        while true {
+            skipSpace()
+            let c = peek()
+            if c < 0 || c == 124 || c == 41 {
+                break
+            }
+            // `(?flags)` changes the flags for the rest of the group
+            if c == 40 && peekAt(1) == 63 && setsFlags() {
+                continue
+            }
+            let atom = atom()
+            if atom < 0 {
+                return -1
+            }
+            let r = repeats(atom)
+            if r < 0 {
+                return -1
+            }
+            items.append(r)
+        }
+        if items.isEmpty {
+            return ast.empty()
+        }
+        if items.count == 1 {
+            return items[0]
+        }
+        ast.add(K_CAT, 0, 0, 0, true, items, [])
+    }
+
+    /// Reads `(?flags)` (not `(?flags:…)`) when it is next, and applies it.
+    fun setsFlags() -> Bool {
+        var i = pos + 2
+        while i < cs.count {
+            let c = cs[i]
+            if c == 41 {
+                let f = flagsOf(pos + 2, i)
+                if f < 0 {
+                    return false
+                }
+                pos = i + 1
+                return true
+            }
+            if !(c == 105 || c == 109 || c == 115 || c == 85 || c == 120 || c == 45) {
+                return false
+            }
+            i += 1
+        }
+        false
+    }
+
+    /// Applies the flags written in `cs[from..<to]` (`im-sx`); -1 when one is unknown.
+    fun flagsOf(from: Int, to: Int) -> Int {
+        var off = false
+        var f = flags
+        for i in from..<to {
+            let c = cs[i]
+            let bit = when c {
+                105 -> F_I
+                109 -> F_M
+                115 -> F_S
+                85 -> F_U
+                120 -> F_X
+                else -> 0
+            }
+            if c == 45 {
+                if off {
+                    return -1
+                }
+                off = true
+                continue
+            }
+            if bit == 0 {
+                return -1
+            }
+            f = if off { f & ~bit } else { f | bit }
+        }
+        flags = f
+        f
+    }
+
+    fun atom() -> Int {
+        let c = peek()
+        pos += 1
+        when c {
+            40 -> group()
+            91 -> bracket()
+            46 -> {
+                if (flags & F_S) != 0 {
+                    ast.cls([0, MAX_CHAR])
+                } else {
+                    ast.cls([0, 9, 11, MAX_CHAR])
+                }
+            }
+            94 -> ast.look(if (flags & F_M) != 0 { LOOK_START_LINE } else { LOOK_START_TEXT })
+            36 -> ast.look(if (flags & F_M) != 0 { LOOK_END_LINE } else { LOOK_END_TEXT })
+            92 -> escape()
+            42 | 43 | 63 -> {
+                pos -= 1
+                fail("repetition operator without anything to repeat")
+            }
+            else -> literal(c)
+        }
+    }
+
+    /// A literal code point, with its other case under `i`.
+    fun literal(c: Int) -> Int {
+        if (flags & F_I) != 0 {
+            return ast.cls(caseFold([c, c]))
+        }
+        ast.cls([c, c])
+    }
+
+    fun classNode(rs: [Int]) -> Int {
+        let n = normalize(rs)
+        if (flags & F_I) != 0 {
+            return ast.cls(caseFold(n))
+        }
+        ast.cls(n)
+    }
+
+    fun group() -> Int {
+        var cap = -1
+        let saved = flags
+        if peek() == 63 {
+            // (?:…), (?P<name>…), (?<name>…), (?flags:…)
+            pos += 1
+            var named = false
+            if peek() == 80 && peekAt(1) == 60 {
+                pos += 2
+                named = true
+            } else if peek() == 60 {
+                pos += 1
+                named = true
+            }
+            if named {
+                var name = ""
+                while more() && peek() != 62 {
+                    let ch = peek()
+                    let ok = ch == 95 || (ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122)
+                    if !ok {
+                        return fail("invalid character in a group name")
+                    }
+                    name += Char(ch).toString()
+                    pos += 1
+                }
+                if !more() || name.isEmpty {
+                    return fail("unfinished group name")
+                }
+                if names.contains(name) {
+                    return fail("duplicate group name `{name}`")
+                }
+                pos += 1
+                cap = groups
+                groups += 1
+                names.append(name)
+            } else {
+                let from = pos
+                while more() && peek() != 58 && peek() != 41 {
+                    pos += 1
+                }
+                if peek() != 58 {
+                    return fail("unknown group flag")
+                }
+                if flagsOf(from, pos) < 0 {
+                    return fail("unknown group flag")
+                }
+                pos += 1
+            }
+        } else {
+            cap = groups
+            groups += 1
+            names.append("")
+        }
+        let inner = alternation()
+        flags = saved
+        if inner < 0 {
+            return -1
+        }
+        if peek() != 41 {
+            return fail("missing `)`")
+        }
+        pos += 1
+        if cap < 0 {
+            return inner
+        }
+        ast.add(K_CAP, inner, cap, 0, true, [], [])
+    }
+
+    /// `*`, `+`, `?`, `{n,m}` (and lazy `?`) after an atom.
+    fun repeats(atom0: Int) -> Int {
+        var atom = atom0
+        // `a**` is an error, `(?:a*)*` is not
+        var repeated = false
+        while true {
+            skipSpace()
+            let c = peek()
+            var lo = 0
+            var hi = -1
+            if c == 42 {
+                pos += 1
+            } else if c == 43 {
+                pos += 1
+                lo = 1
+            } else if c == 63 {
+                pos += 1
+                hi = 1
+            } else if c == 123 {
+                let back = pos
+                pos += 1
+                let a = number()
+                if a < 0 {
+                    // not a repetition: a literal `{`
+                    pos = back
+                    return atom
+                }
+                lo = a
+                hi = a
+                if peek() == 44 {
+                    pos += 1
+                    hi = if peek() == 125 { -1 } else { number() }
+                    if hi == -2 || (hi < 0 && peek() != 125) {
+                        pos = back
+                        return atom
+                    }
+                }
+                if peek() != 125 {
+                    pos = back
+                    return atom
+                }
+                pos += 1
+                if lo > MAX_REPEAT || hi > MAX_REPEAT {
+                    return fail("repetition count above {MAX_REPEAT}")
+                }
+                if hi >= 0 && hi < lo {
+                    return fail("invalid repetition range")
+                }
+            } else {
+                return atom
+            }
+            var greedy = true
+            if peek() == 63 {
+                pos += 1
+                greedy = false
+            }
+            if (flags & F_U) != 0 {
+                greedy = !greedy
+            }
+            if repeated {
+                return fail("repetition of a repetition")
+            }
+            repeated = true
+            atom = ast.add(K_REP, atom, lo, hi, greedy, [], [])
+        }
+        atom
+    }
+
+    /// A decimal number, -1 when there is none (-2 when too long).
+    fun number() -> Int {
+        var n = 0
+        var digits = 0
+        while more() && peek() >= 48 && peek() <= 57 {
+            n = n * 10 + peek() - 48
+            digits += 1
+            pos += 1
+            if digits > 6 {
+                return -2
+            }
+        }
+        if digits == 0 { -1 } else { n }
+    }
+
+    fun hexDigit(c: Int) -> Int {
+        if c >= 48 && c <= 57 {
+            return c - 48
+        }
+        if c >= 97 && c <= 102 {
+            return c - 87
+        }
+        if c >= 65 && c <= 70 {
+            return c - 55
+        }
+        -1
+    }
+
+    /// The code point of `\x41` or `\x{10FFFF}` (after the `x`), or -1.
+    fun hexEscape() -> Int {
+        var v = 0
+        if peek() == 123 {
+            pos += 1
+            var digits = 0
+            while more() && peek() != 125 {
+                let d = hexDigit(peek())
+                if d < 0 || digits > 6 {
+                    return -1
+                }
+                v = v * 16 + d
+                digits += 1
+                pos += 1
+            }
+            if !more() || digits == 0 {
+                return -1
+            }
+            pos += 1
+        } else {
+            let d1 = hexDigit(peek())
+            let d2 = hexDigit(peekAt(1))
+            if d1 < 0 || d2 < 0 {
+                return -1
+            }
+            v = d1 * 16 + d2
+            pos += 2
+        }
+        if v > MAX_CHAR || (v >= 55296 && v <= 57343) { -1 } else { v }
+    }
+
+    /// The ranges named by `\d`, `\pL`, … (after the backslash, at the letter), with
+    /// `neg` the negated form, or `nil` when it is not a class escape.
+    fun classEscape(c: Int) -> [Int]? {
+        when c {
+            100 -> some(digitRanges())
+            68 -> some(negate(digitRanges()))
+            119 -> some(wordRanges())
+            87 -> some(negate(wordRanges()))
+            115 -> some(spaceRanges())
+            83 -> some(negate(spaceRanges()))
+            112 | 80 -> {
+                var name = ""
+                if peek() == 123 {
+                    pos += 1
+                    while more() && peek() != 125 {
+                        name += Char(peek()).toString()
+                        pos += 1
+                    }
+                    if !more() {
+                        let _ = fail("unfinished `\\p{{`")
+                        return nil
+                    }
+                    pos += 1
+                } else if more() {
+                    name = Char(peek()).toString()
+                    pos += 1
+                }
+                var neg = c == 80
+                if name.startsWith("^") {
+                    neg = !neg
+                    name = name[1:name.count]
+                }
+                let rs = unicodeClass(name) else {
+                    let _ = fail("unknown Unicode class `{name}`")
+                    return nil
+                }
+                some(if neg { negate(rs) } else { rs })
+            }
+            else -> nil
+        }
+    }
+
+    /// The code point of a one-character escape (`\n`, `\.`), or -1.
+    fun charEscape(c: Int) -> Int {
+        when c {
+            110 -> 10
+            116 -> 9
+            114 -> 13
+            102 -> 12
+            118 -> 11
+            97 -> 7
+            101 -> 27
+            48 -> 0
+            120 -> hexEscape()
+            else -> {
+                // escaped punctuation stands for itself
+                let punct = (c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)
+                if punct || c == 32 { c } else { -1 }
+            }
+        }
+    }
+
+    fun escape() -> Int {
+        if !more() {
+            return fail("trailing backslash")
+        }
+        let c = peek()
+        pos += 1
+        when c {
+            65 -> return ast.look(LOOK_START_TEXT)
+            122 -> return ast.look(LOOK_END_TEXT)
+            98 -> return ast.look(LOOK_WORD)
+            66 -> return ast.look(LOOK_NOT_WORD)
+            81 -> {
+                // \Q…\E: literal text
+                var items: [Int] = []
+                while more() && !(peek() == 92 && peekAt(1) == 69) {
+                    items.append(literal(peek()))
+                    pos += 1
+                }
+                if more() {
+                    pos += 2
+                }
+                if items.isEmpty {
+                    return ast.empty()
+                }
+                if items.count == 1 {
+                    return items[0]
+                }
+                return ast.add(K_CAT, 0, 0, 0, true, items, [])
+            }
+            else -> {}
+        }
+        if let some(rs) = classEscape(c) {
+            return classNode(rs)
+        }
+        if !error.isEmpty {
+            return -1
+        }
+        let v = charEscape(c)
+        if v < 0 {
+            pos -= 1
+            return fail("unknown escape `\\{Char(c)}`")
+        }
+        literal(v)
+    }
+
+    /// `[…]`, after the `[`.
+    fun bracket() -> Int {
+        var rs: [Int] = []
+        var neg = false
+        if peek() == 94 {
+            neg = true
+            pos += 1
+        }
+        var first = true
+        while true {
+            if !more() {
+                return fail("missing `]`")
+            }
+            let c = peek()
+            if c == 93 && !first {
+                pos += 1
+                break
+            }
+            first = false
+            // [:name:]
+            if c == 91 && peekAt(1) == 58 {
+                let from = pos + 2
+                var i = from
+                var pneg = false
+                if i < cs.count && cs[i] == 94 {
+                    pneg = true
+                    i += 1
+                }
+                let nameFrom = i
+                while i + 1 < cs.count && !(cs[i] == 58 && cs[i + 1] == 93) {
+                    i += 1
+                }
+                if i + 1 < cs.count {
+                    var name = ""
+                    for k in nameFrom..<i {
+                        name += Char(cs[k]).toString()
+                    }
+                    let p = posixClass(name) else {
+                        return fail("unknown class `[:{name}:]`")
+                    }
+                    rs.extend(if pneg { negate(p) } else { p })
+                    pos = i + 2
+                    continue
+                }
+            }
+            if c == 91 {
+                pos += 1
+                rs.append(91)
+                rs.append(91)
+                continue
+            }
+            var lo = c
+            pos += 1
+            if c == 92 {
+                if !more() {
+                    return fail("trailing backslash")
+                }
+                let e = peek()
+                pos += 1
+                if let some(cr) = classEscape(e) {
+                    rs.extend(cr)
+                    continue
+                }
+                if !error.isEmpty {
+                    return -1
+                }
+                lo = charEscape(e)
+                if lo < 0 {
+                    pos -= 1
+                    return fail("unknown escape `\\{Char(e)}`")
+                }
+            }
+            var hi = lo
+            if peek() == 45 && peekAt(1) != 93 && peekAt(1) >= 0 {
+                pos += 1
+                var h = peek()
+                pos += 1
+                if h == 92 {
+                    if !more() {
+                        return fail("trailing backslash")
+                    }
+                    let e = peek()
+                    pos += 1
+                    h = charEscape(e)
+                    if h < 0 {
+                        return fail("invalid range end")
+                    }
+                }
+                if h < lo {
+                    return fail("invalid class range")
+                }
+                hi = h
+            }
+            rs.append(lo)
+            rs.append(hi)
+        }
+        var n = normalize(rs)
+        if (flags & F_I) != 0 {
+            n = caseFold(n)
+        }
+        if neg {
+            n = negate(n)
+        }
+        ast.cls(n)
+    }
+}
+
+// --- UTF-8 byte ranges ------------------------------------------------------------
+
+fun utf8Len(c: Int) -> Int = if c < 128 { 1 } else if c < 2048 { 2 } else if c < 65536 { 3 } else { 4 }
+
+fun utf8Bytes(c: Int) -> [Int] {
+    if c < 128 {
+        return [c]
+    }
+    if c < 2048 {
+        return [192 | (c >> 6), 128 | (c & 63)]
+    }
+    if c < 65536 {
+        return [224 | (c >> 12), 128 | ((c >> 6) & 63), 128 | (c & 63)]
+    }
+    [240 | (c >> 18), 128 | ((c >> 12) & 63), 128 | ((c >> 6) & 63), 128 | (c & 63)]
+}
+
+/// The byte range sequences (`[lo0, hi0, lo1, hi1, …]`, one pair per byte) whose
+/// union is the UTF-8 encoding of the code points `lo…hi` (surrogates left out).
+fun utf8Seqs(lo0: Int, hi0: Int, inout out: [[Int]]) {
+    var stack = [lo0, hi0]
+    while !stack.isEmpty {
+        let hi = (stack.removeLast() ?? 0)
+        let lo = (stack.removeLast() ?? 0)
+        if lo > hi {
+            continue
+        }
+        // surrogates are not characters
+        if lo <= 57343 && hi >= 55296 {
+            if hi > 57343 {
+                stack.append(57344)
+                stack.append(hi)
+            }
+            if lo < 55296 {
+                stack.append(lo)
+                stack.append(55295)
+            }
+            continue
+        }
+        // one encoded length at a time
+        let b = if lo <= 127 && hi > 127 { 127 } else if lo <= 2047 && hi > 2047 { 2047 } else if lo <= 65535 && hi > 65535 { 65535 } else { -1 }
+        if b >= 0 {
+            stack.append(b + 1)
+            stack.append(hi)
+            stack.append(lo)
+            stack.append(b)
+            continue
+        }
+        let n = utf8Len(lo)
+        if n == 1 {
+            out.append([lo, hi])
+            continue
+        }
+        // split where the continuation bytes would not each cover a whole range
+        var done = false
+        for i in 1..<n {
+            let m = (1 << (6 * i)) - 1
+            if (lo & ~m) != (hi & ~m) {
+                if (lo & m) != 0 {
+                    stack.append((lo | m) + 1)
+                    stack.append(hi)
+                    stack.append(lo)
+                    stack.append(lo | m)
+                    done = true
+                    break
+                }
+                if (hi & m) != m {
+                    stack.append(hi & ~m)
+                    stack.append(hi)
+                    stack.append(lo)
+                    stack.append((hi & ~m) - 1)
+                    done = true
+                    break
+                }
+            }
+        }
+        if done {
+            continue
+        }
+        let a = utf8Bytes(lo)
+        let b = utf8Bytes(hi)
+        var seq: [Int] = []
+        for k in 0..<n {
+            seq.append(a[k])
+            seq.append(b[k])
+        }
+        out.append(seq)
+    }
+}
+
+/// Whether every match of node `n` starts at the start of the text.
+fun startsText(ast: Ast, n: Int) -> Bool {
+    let k = ast.kind[n]
+    if k == K_LOOK {
+        return ast.a[n] == LOOK_START_TEXT
+    }
+    if k == K_CAP {
+        return startsText(ast, ast.a[n])
+    }
+    if k == K_CAT {
+        let kids = ast.kids[n]
+        return !kids.isEmpty && startsText(ast, kids[0])
+    }
+    if k == K_ALT {
+        for kid in ast.kids[n] {
+            if !startsText(ast, kid) {
+                return false
+            }
+        }
+        return true
+    }
+    false
+}
+
+/// Whether node `n` can match the empty text.
+/// The number of bytes of every match of node `n`, or -1 when it varies.
+fun byteWidth(ast: Ast, n: Int) -> Int {
+    let k = ast.kind[n]
+    if k == K_EMPTY || k == K_LOOK {
+        return 0
+    }
+    if k == K_CLASS {
+        let rs = ast.ranges[n]
+        if rs.isEmpty {
+            return -1
+        }
+        let w = utf8Len(rs[0])
+        for r in rs {
+            if utf8Len(r) != w {
+                return -1
+            }
+        }
+        return w
+    }
+    if k == K_CAP {
+        return byteWidth(ast, ast.a[n])
+    }
+    if k == K_CAT {
+        var sum = 0
+        for kid in ast.kids[n] {
+            let w = byteWidth(ast, kid)
+            if w < 0 {
+                return -1
+            }
+            sum += w
+        }
+        return sum
+    }
+    if k == K_ALT {
+        var w = -2
+        for kid in ast.kids[n] {
+            let x = byteWidth(ast, kid)
+            if x < 0 || (w >= 0 && x != w) {
+                return -1
+            }
+            w = x
+        }
+        return w.max(-1)
+    }
+    // K_REP
+    if ast.b[n] != ast.c[n] {
+        return -1
+    }
+    let w = byteWidth(ast, ast.a[n])
+    if w < 0 { -1 } else { w * ast.b[n] }
+}
+
+/// Whether node `n` holds a group.
+fun hasCap(ast: Ast, n: Int) -> Bool {
+    let k = ast.kind[n]
+    if k == K_CAP {
+        return true
+    }
+    if k == K_CAT || k == K_ALT {
+        return ast.kids[n].any { kid -> hasCap(ast, kid) }
+    }
+    if k == K_REP {
+        return hasCap(ast, ast.a[n])
+    }
+    false
+}
+
+/// Puts in `out` where the groups of node `n` (which starts `off` bytes into every
+/// match) start and end: false when a group's place varies from match to match.
+fun fixedGroups(ast: Ast, n: Int, off: Int, inout out: [Int]) -> Bool {
+    let k = ast.kind[n]
+    if k == K_CAP {
+        let w = byteWidth(ast, ast.a[n])
+        if w < 0 {
+            return false
+        }
+        let g = ast.b[n]
+        if 2 * g + 1 < out.count {
+            out[2 * g] = off
+            out[2 * g + 1] = off + w
+        }
+        return fixedGroups(ast, ast.a[n], off, &out)
+    }
+    if k == K_CAT {
+        var o = off
+        var fixed = true
+        for kid in ast.kids[n] {
+            if !fixed {
+                if hasCap(ast, kid) {
+                    return false
+                }
+                continue
+            }
+            if !fixedGroups(ast, kid, o, &out) {
+                return false
+            }
+            let w = byteWidth(ast, kid)
+            if w < 0 {
+                fixed = false
+            } else {
+                o += w
+            }
+        }
+        return true
+    }
+    !hasCap(ast, n)
+}
+
+fun nullable(ast: Ast, n: Int) -> Bool {
+    let k = ast.kind[n]
+    if k == K_EMPTY || k == K_LOOK {
+        return true
+    }
+    if k == K_CLASS {
+        return false
+    }
+    if k == K_CAP {
+        return nullable(ast, ast.a[n])
+    }
+    if k == K_CAT {
+        for kid in ast.kids[n] {
+            if !nullable(ast, kid) {
+                return false
+            }
+        }
+        return true
+    }
+    if k == K_ALT {
+        for kid in ast.kids[n] {
+            if nullable(ast, kid) {
+                return true
+            }
+        }
+        return false
+    }
+    ast.b[n] == 0 || nullable(ast, ast.a[n])
+}
+
+// --- the NFA -------------------------------------------------------------------------
+
+const OP_RANGE = 0
+const OP_SPARSE = 1
+const OP_SPLIT = 2
+const OP_JUMP = 3
+const OP_SAVE = 4
+const OP_LOOK = 5
+const OP_MATCH = 6
+const OP_FAIL = 7
+
+const MAX_STATES = 200000
+
+/// A Thompson NFA over bytes: one row per state. `out2` is the second (lower
+/// priority) way out of a split; a sparse state lists `[lo, hi, next, …]`.
+class Nfa {
+    op: [Int] = []
+    lo: [Int] = []
+    hi: [Int] = []
+    out: [Int] = []
+    out2: [Int] = []
+    sparse: [[Int]] = []
+    looks: Int = 0
+    // the start of an unanchored search (a lazy `.*?` first) and of an anchored one
+    start: Int = 0
+    astart: Int = 0
+    tooBig: Bool = false
+
+    fun add(o: Int, l: Int, h: Int, n: Int, n2: Int) -> Int {
+        op.append(o)
+        lo.append(l)
+        hi.append(h)
+        out.append(n)
+        out2.append(n2)
+        if op.count > MAX_STATES {
+            tooBig = true
+        }
+        op.count - 1
+    }
+
+    fun sparseState(entries: [Int]) -> Int {
+        sparse.append(entries)
+        add(OP_SPARSE, sparse.count - 1, 0, -1, -1)
+    }
+
+    fun split(a: Int, b: Int) -> Int = add(OP_SPLIT, 0, 0, a, b)
+
+    /// A state matching one of the byte sequences `seqs`, then going to `next`.
+    fun sequences(seqs: [[Int]], next: Int, reverse: Bool) -> Int {
+        var entries: [Int] = []
+        for seq in seqs {
+            let n = seq.count / 2
+            // the bytes after the first, as a chain (built from its end)
+            var cur = next
+            var k = n - 1
+            while k >= 1 {
+                let idx = if reverse { n - 1 - k } else { k }
+                cur = add(OP_RANGE, seq[2 * idx], seq[2 * idx + 1], cur, -1)
+                k -= 1
+            }
+            let first = if reverse { n - 1 } else { 0 }
+            entries.append(seq[2 * first])
+            entries.append(seq[2 * first + 1])
+            entries.append(cur)
+        }
+        if entries.count == 3 {
+            return add(OP_RANGE, entries[0], entries[1], entries[2], -1)
+        }
+        // sorted by first byte, so a search can stop early
+        let m = entries.count / 3
+        var idx: [Int] = []
+        for i in 0..<m {
+            idx.append(i)
+        }
+        idx.sortBy { entries[3 * it] }
+        var sorted: [Int] = []
+        for i in idx {
+            sorted.append(entries[3 * i])
+            sorted.append(entries[3 * i + 1])
+            sorted.append(entries[3 * i + 2])
+        }
+        sparseState(sorted)
+    }
+
+    /// Compiles node `n` of `ast` so that it goes on to `next`; the state to start at.
+    fun compile(ast: Ast, n: Int, next: Int, reverse: Bool) -> Int {
+        if tooBig {
+            return next
+        }
+        let k = ast.kind[n]
+        if k == K_EMPTY {
+            return next
+        }
+        if k == K_CLASS {
+            let rs = ast.ranges[n]
+            if rs.isEmpty {
+                return add(OP_FAIL, 0, 0, -1, -1)
+            }
+            var seqs: [[Int]] = []
+            var i = 0
+            while i < rs.count {
+                utf8Seqs(rs[i], rs[i + 1], &seqs)
+                i += 2
+            }
+            return sequences(seqs, next, reverse)
+        }
+        if k == K_LOOK {
+            var bit = ast.a[n]
+            if reverse {
+                if bit == LOOK_START_TEXT {
+                    bit = LOOK_END_TEXT
+                } else if bit == LOOK_END_TEXT {
+                    bit = LOOK_START_TEXT
+                } else if bit == LOOK_START_LINE {
+                    bit = LOOK_END_LINE
+                } else if bit == LOOK_END_LINE {
+                    bit = LOOK_START_LINE
+                }
+            }
+            looks = looks | bit
+            return add(OP_LOOK, bit, 0, next, -1)
+        }
+        if k == K_CAP {
+            let g = ast.b[n]
+            if reverse {
+                return compile(ast, ast.a[n], next, reverse)
+            }
+            let close = add(OP_SAVE, 2 * g + 1, 0, next, -1)
+            let body = compile(ast, ast.a[n], close, reverse)
+            return add(OP_SAVE, 2 * g, 0, body, -1)
+        }
+        if k == K_CAT {
+            let kids = ast.kids[n]
+            var cur = next
+            if reverse {
+                for kid in kids {
+                    cur = compile(ast, kid, cur, reverse)
+                }
+            } else {
+                var i = kids.count - 1
+                while i >= 0 {
+                    cur = compile(ast, kids[i], cur, reverse)
+                    i -= 1
+                }
+            }
+            return cur
+        }
+        if k == K_ALT {
+            let kids = ast.kids[n]
+            var starts: [Int] = []
+            for kid in kids {
+                starts.append(compile(ast, kid, next, reverse))
+            }
+            var cur = starts[starts.count - 1]
+            var i = starts.count - 2
+            while i >= 0 {
+                cur = split(starts[i], cur)
+                i -= 1
+            }
+            return cur
+        }
+        // K_REP
+        let child = ast.a[n]
+        let lo = ast.b[n]
+        let hi = ast.c[n]
+        let greedy = ast.greedy[n]
+        var cur = next
+        if hi < 0 {
+            // x+: the body, then a split back to it (greedy) or on (lazy); x* is
+            // (x+)? when x can match nothing, so that it still sets its groups once
+            let l = split(-1, -1)
+            let body = compile(ast, child, l, reverse)
+            if greedy {
+                out[l] = body
+                out2[l] = next
+            } else {
+                out[l] = next
+                out2[l] = body
+            }
+            if lo == 0 {
+                if nullable(ast, child) {
+                    return if greedy { split(body, next) } else { split(next, body) }
+                }
+                // otherwise the loop's split is where it starts, as in Go and RE2
+                return l
+            }
+            cur = body
+            for _ in 1..<lo {
+                cur = compile(ast, child, cur, reverse)
+            }
+            return cur
+        }
+        // x{lo,hi}: hi - lo optional copies, nested, after lo mandatory ones
+        for _ in 0..<(hi - lo) {
+            let body = compile(ast, child, cur, reverse)
+            cur = if greedy { split(body, next) } else { split(next, body) }
+        }
+        for _ in 0..<lo {
+            cur = compile(ast, child, cur, reverse)
+        }
+        cur
+    }
+}
+
+// --- the haystack ---------------------------------------------------------------------
+
+@extern("sr_str_release")
+unsafe fun strRelease(s: Int) -> Bool
+
+/// The address of the first byte `c` among the `n` at `p`, or 0 (NEON, 64 bytes at a
+/// time).
+@kernel("rx_memchr")
+unsafe fun cMemchr(p: Int, c: Int, n: Int) -> Int {
+    var i = 0
+    while i < n {
+        if Int(mem.ptr[UInt8](p + i).read()) == c {
+            return p + i
+        }
+        i += 1
+    }
+    0
+}
+
+@extern("memcmp")
+unsafe fun cMemcmp(a: Int, b: Int, n: Int) -> Int
+
+const STR_ASCII_BITS = 6597069766656
+
+/// The address of the first byte of `s` (which the caller keeps alive).
+fun dataOf(s: String) -> Int = unsafe {
+    let p = mem.transmute[Int](s)
+    let _ = strRelease(p)
+    p + 8
+}
+
+/// Whether `s` is known to hold only ASCII (then a character is a byte).
+fun asciiOf(s: String) -> Bool = unsafe {
+    let p = mem.transmute[Int](s)
+    let _ = strRelease(p)
+    let c = mem.ptr[Int](p - 8).read()
+    c >= 0 && (c & STR_ASCII_BITS) == STR_ASCII_BITS
+}
+
+fun byteAt(base: Int, i: Int) -> Int = Int(unsafe { mem.ptr[UInt8](base + i).read() })
+
+fun isWordByte(b: Int) -> Bool = (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95
+
+// --- the lazy DFA ---------------------------------------------------------------------
+
+const S_FROM_WORD = 1
+const S_LINE = 2
+const S_TEXT = 4
+const S_PENDING = 8
+const S_MATCH = 16
+
+const TAG_START = 140737488355328
+const TAG_MATCH = 281474976710656
+const TAG_DEAD = 562949953421312
+const TAG_UNKNOWN = 1125899906842624
+const TAGGED = 140737488355328
+/// Set by `rx_match0` on the end-of-text transition it returns.
+const END_BIT = 2251799813685248
+const ID_MASK = 140737488355327
+
+const MAX_DFA_STATES = 10000
+
+/// A DFA built while it searches: each state is an ordered set of NFA states. A
+/// transition is a state's row offset (`sid`, premultiplied by `stride`) with tags in
+/// the high bits: unknown (not built yet), dead, a match that ended before the byte, and
+/// the start state (where a literal search can skip ahead).
+class Dfa {
+    nfa: Nfa = Nfa()
+    first: Bool = true
+    cls: [Int] = []
+    cls8: [Int] = []
+    classes: Int = 0
+    stride: Int = 0
+    trans: [Int] = []
+    sets: [[Int]] = []
+    flags: [Int] = []
+    index: [String: Int] = [:]
+    starts: [Int] = []
+    mark: [Int] = []
+    gen: Int = 0
+    stack: [Int] = []
+    tagStart: Int = -1
+    full: Bool = false
+    pending: Bool = false
+    // the addresses of `trans` and `cls` (renewed when `trans` grows)
+    tAddr: Int = 0
+    cAddr: Int = 0
+    // the anchored start state at the start of the text (-1: not made yet)
+    s0a: Int = -1
+    // the parameters of the kernel `rx_scan`, and their address
+    sParams: [Int] = List.filled(9, 0)
+    sP: Int = 0
+
+    fun setup(n: Nfa, leftmostFirst: Bool) {
+        nfa = n
+        first = leftmostFirst
+        // byte classes: bytes that no state tells apart share a column
+        var cut = List.filled(257, false)
+        cut[0] = true
+        cut[256] = true
+        for s in 0..<n.op.count {
+            if n.op[s] == OP_RANGE {
+                cut[n.lo[s]] = true
+                cut[n.hi[s] + 1] = true
+            } else if n.op[s] == OP_SPARSE {
+                let e = n.sparse[n.lo[s]]
+                var k = 0
+                while k < e.count {
+                    cut[e[k]] = true
+                    cut[e[k + 1] + 1] = true
+                    k += 3
+                }
+            }
+        }
+        if n.looks != 0 {
+            for b in [10, 11, 48, 58, 65, 91, 95, 96, 97, 123] {
+                cut[b] = true
+            }
+        }
+        cls = List.filled(256, 0)
+        var c = -1
+        for b in 0..<256 {
+            if cut[b] {
+                c += 1
+            }
+            cls[b] = c
+        }
+        classes = c + 1
+        cls8 = List.filled(256, 0)
+        for b in 0..<256 {
+            cls8[b] = cls[b] << 3
+        }
+        cAddr = unsafe { intsAddr(cls8) }
+        stride = 1
+        while stride < classes + 1 {
+            stride = stride * 2
+        }
+        mark = List.filled(n.op.count, 0)
+        starts = List.filled(16, -1)
+    }
+
+    fun reset() {
+        trans = []
+        tAddr = 0
+        sets = []
+        flags = []
+        index = [:]
+        starts = List.filled(16, -1)
+        tagStart = -1
+        full = false
+        s0a = -1
+    }
+
+    /// Whether a match starts at the start of the text: 1 or 0, or -2 when a state is
+    /// not built yet (`forward` builds it). The search of `isMatch` for a pattern that
+    /// starts with `^`, in one call of the kernel.
+    fun matchAt0(base: Int, n: Int) -> Int {
+        if s0a < 0 {
+            s0a = startState(-1, true, nfa.astart)
+            if s0a < 0 {
+                return -2
+            }
+        }
+        let e = unsafe { match0K(tAddr, cAddr, base, n, s0a << 3, classes << 3) }
+        if (e & TAG_UNKNOWN) != 0 {
+            return -2
+        }
+        if (e & TAG_MATCH) != 0 {
+            return 1
+        }
+        0
+    }
+
+    /// The states reached from `seeds` without reading a byte, in priority order;
+    /// a look-around state that `have` does not satisfy stays in the set (`pending`).
+    /// With look-around in the NFA every state passed is kept too, so that closing the
+    /// set again (once the next byte is known) goes through them in the same order as
+    /// the first time, as the Pike VM does.
+    fun closure(seeds: [Int], have: Int) -> [Int] {
+        gen += 1
+        pending = false
+        let keepAll = nfa.looks != 0
+        var set: [Int] = []
+        for seed in seeds {
+            stack.append(seed)
+            while !stack.isEmpty {
+                let s = (stack.removeLast() ?? 0)
+                if s < 0 || mark[s] == gen {
+                    continue
+                }
+                mark[s] = gen
+                let op = nfa.op[s]
+                if op == OP_SPLIT {
+                    if keepAll {
+                        set.append(s)
+                    }
+                    stack.append(nfa.out2[s])
+                    stack.append(nfa.out[s])
+                } else if op == OP_JUMP || op == OP_SAVE {
+                    if keepAll {
+                        set.append(s)
+                    }
+                    stack.append(nfa.out[s])
+                } else if op == OP_LOOK {
+                    set.append(s)
+                    if (have & nfa.lo[s]) != 0 {
+                        stack.append(nfa.out[s])
+                    } else {
+                        pending = true
+                    }
+                } else if op != OP_FAIL {
+                    set.append(s)
+                }
+            }
+        }
+        set
+    }
+
+    /// The id of the state for `set` with `f`, made when it is new (-1 when the DFA
+    /// is full).
+    fun stateOf(set: [Int], f0: Int) -> Int {
+        var f = f0
+        if pending {
+            f = f | S_PENDING
+        }
+        // the word and line flags matter only to look-around states
+        if (f & S_PENDING) == 0 && nfa.looks == 0 {
+            f = f & S_MATCH
+        }
+        var key = "{f}"
+        for s in set {
+            key += ",{s}"
+        }
+        if let some(id) = index.get(key) {
+            return id
+        }
+        if sets.count >= MAX_DFA_STATES {
+            full = true
+            return -1
+        }
+        let id = trans.count
+        for _ in 0..<stride {
+            trans.append(TAG_UNKNOWN)
+        }
+        tAddr = unsafe { intsAddr(trans) }
+        sets.append(set)
+        flags.append(f)
+        index[key] = id
+        id
+    }
+
+    /// The start state for a search that begins after byte `prev` (-1: the start of
+    /// the text), anchored or not; `start` is the NFA state to begin with.
+    fun startState(prev: Int, anchored: Bool, start: Int) -> Int {
+        // without look-around the byte before does not matter
+        if nfa.looks == 0 {
+            let k = if anchored { 1 } else { 0 }
+            if starts[k] >= 0 {
+                return starts[k]
+            }
+            let id = stateOf(closure([start], 0), 0)
+            if id >= 0 {
+                starts[k] = id
+            }
+            return id
+        }
+        var f = 0
+        if prev < 0 {
+            f = S_TEXT | S_LINE
+        } else if prev == 10 {
+            f = S_LINE
+        } else if isWordByte(prev) {
+            f = S_FROM_WORD
+        }
+        let slot = f * 2 + (if anchored { 1 } else { 0 })
+        if starts[slot] >= 0 {
+            return starts[slot]
+        }
+        var have = 0
+        if (f & S_TEXT) != 0 {
+            have = have | LOOK_START_TEXT
+        }
+        if (f & S_LINE) != 0 {
+            have = have | LOOK_START_LINE
+        }
+        let set = closure([start], have)
+        let id = stateOf(set, f)
+        if id >= 0 {
+            starts[slot] = id
+        }
+        id
+    }
+
+    /// Builds the transition of state `sid` on byte `b` (-1: the end of the text).
+    fun build(sid: Int, b: Int) -> Int {
+        let row = sid / stride
+        var set = sets[row]
+        let f = flags[row]
+        var startHave = 0
+        if (f & S_TEXT) != 0 {
+            startHave = startHave | LOOK_START_TEXT
+        }
+        if (f & S_LINE) != 0 {
+            startHave = startHave | LOOK_START_LINE
+        }
+        let fromWord = (f & S_FROM_WORD) != 0
+        if (f & S_PENDING) != 0 {
+            var ahead = 0
+            if b < 0 {
+                ahead = LOOK_END_TEXT | LOOK_END_LINE
+                ahead = ahead | (if fromWord { LOOK_WORD } else { LOOK_NOT_WORD })
+            } else {
+                if b == 10 {
+                    ahead = LOOK_END_LINE
+                }
+                ahead = ahead | (if isWordByte(b) != fromWord { LOOK_WORD } else { LOOK_NOT_WORD })
+            }
+            set = closure(set, startHave | ahead)
+        }
+        var seeds: [Int] = []
+        var matched = false
+        for s in set {
+            let op = nfa.op[s]
+            if op == OP_MATCH {
+                matched = true
+                if first {
+                    break
+                }
+                continue
+            }
+            if b < 0 {
+                continue
+            }
+            if op == OP_RANGE {
+                if b >= nfa.lo[s] && b <= nfa.hi[s] {
+                    seeds.append(nfa.out[s])
+                }
+            } else if op == OP_SPARSE {
+                let e = nfa.sparse[nfa.lo[s]]
+                var k = 0
+                while k < e.count {
+                    if b < e[k] {
+                        break
+                    }
+                    if b <= e[k + 1] {
+                        // sequences may share a first byte: every one is followed
+                        seeds.append(e[k + 2])
+                    }
+                    k += 3
+                }
+            }
+        }
+        let tag = if matched { TAG_MATCH } else { 0 }
+        if b < 0 {
+            return TAG_DEAD | tag
+        }
+        if seeds.isEmpty && !matched {
+            return TAG_DEAD
+        }
+        var nf = if matched { S_MATCH } else { 0 }
+        var have = 0
+        if b == 10 {
+            nf = nf | S_LINE
+            have = LOOK_START_LINE
+        }
+        if isWordByte(b) {
+            nf = nf | S_FROM_WORD
+        }
+        let next = closure(seeds, have)
+        if next.isEmpty && !matched {
+            return TAG_DEAD
+        }
+        let id = stateOf(next, nf)
+        if id < 0 {
+            return -1
+        }
+        // a transition holds the state's row offset times 8 (its byte offset in the
+        // table, so that a scan adds nothing to it), with the tags above
+        var t = (id << 3) | tag
+        if id == tagStart {
+            t = t | TAG_START
+        }
+        t
+    }
+
+    /// The transition of `sid` on byte `b` (class `c`; `b` = -1 and `c` = `classes`
+    /// for the end of the text), built when unknown; -1 when the DFA is full.
+    fun step(sid: Int, b: Int, c: Int) -> Int {
+        let e = trans[sid + c]
+        if e != TAG_UNKNOWN {
+            return e
+        }
+        let t = build(sid, b)
+        if t >= 0 {
+            trans[sid + c] = t
+        }
+        t
+    }
+
+    /// The end of the leftmost-first match that starts at or after `at` (anchored: at
+    /// `at`), or -1; -2 when the DFA is full (the caller then uses the Pike VM).
+    /// `earliest` stops at the first match end seen.
+    fun forward(base: Int, n: Int, at0: Int, anchored: Bool, earliest: Bool, pre: Prefilter) -> Int {
+        var at = at0
+        if !anchored && pre.on {
+            at = pre.find(base, n, at)
+            if at < 0 {
+                return -1
+            }
+        }
+        let prev = if at > 0 { byteAt(base, at - 1) } else { -1 }
+        var s = startState(prev, anchored, if anchored { nfa.astart } else { nfa.start })
+        if s < 0 {
+            return -2
+        }
+        if !anchored && pre.on && nfa.looks == 0 {
+            tagStart = s
+        }
+        var last = -1
+        var i = at
+        let stop = if earliest { TAG_MATCH | TAG_DEAD | TAG_UNKNOWN | TAG_START } else { TAG_DEAD | TAG_UNKNOWN | TAG_START }
+        while i < n {
+            // the bytes with plain transitions, then one with a tag
+            if sP == 0 {
+                sP = unsafe { intsAddr(sParams) }
+            }
+            let e0 = unsafe {
+                let p = sP
+                mem.ptr[Int](p).write(tAddr)
+                mem.ptr[Int](p + 8).write(cAddr)
+                mem.ptr[Int](p + 16).write(base)
+                mem.ptr[Int](p + 24).write(n)
+                mem.ptr[Int](p + 32).write(s << 3)
+                mem.ptr[Int](p + 40).write(i)
+                mem.ptr[Int](p + 48).write(stop)
+                mem.ptr[Int](p + 56).write(last)
+                scanK(p)
+                s = mem.ptr[Int](p + 32).read() >> 3
+                i = mem.ptr[Int](p + 40).read()
+                last = mem.ptr[Int](p + 56).read()
+                mem.ptr[Int](p + 64).read()
+            }
+            if i >= n {
+                break
+            }
+            let b = byteAt(base, i)
+            var e = e0
+            if e >= TAGGED {
+                if e == TAG_UNKNOWN {
+                    e = step(s, b, cls[b])
+                    if e < 0 {
+                        return -2
+                    }
+                }
+                if (e & TAG_DEAD) != 0 {
+                    return last
+                }
+                if (e & TAG_MATCH) != 0 {
+                    last = i
+                    if earliest {
+                        return i
+                    }
+                }
+                if (e & TAG_START) != 0 && last < 0 {
+                    // back at the start with nothing under way: skip to the next place
+                    // the literal occurs
+                    let c = pre.find(base, n, i + 1)
+                    if c < 0 {
+                        return -1
+                    }
+                    i = c
+                    s = (e & ID_MASK) >> 3
+                    continue
+                }
+                e = (e & ID_MASK) >> 3
+            }
+            s = e
+            i += 1
+        }
+        let e = step(s, -1, classes)
+        if e < 0 {
+            return -2
+        }
+        if (e & TAG_MATCH) != 0 {
+            last = n
+        }
+        last
+    }
+
+    /// For the reverse NFA: the smallest start of a match that ends at `end` and
+    /// starts at or after `limit`, or -1 (-2: full).
+    fun backward(base: Int, n: Int, end: Int, limit: Int) -> Int {
+        let prev = if end < n { byteAt(base, end) } else { -1 }
+        var s = startState(prev, true, nfa.astart)
+        if s < 0 {
+            return -2
+        }
+        var last = -1
+        var i = end
+        while i > limit {
+            if sP == 0 {
+                sP = unsafe { intsAddr(sParams) }
+            }
+            let e0 = unsafe {
+                let p = sP
+                mem.ptr[Int](p).write(tAddr)
+                mem.ptr[Int](p + 8).write(cAddr)
+                mem.ptr[Int](p + 16).write(base)
+                mem.ptr[Int](p + 24).write(limit)
+                mem.ptr[Int](p + 32).write(s << 3)
+                mem.ptr[Int](p + 40).write(i)
+                mem.ptr[Int](p + 48).write(last)
+                scanBackK(p)
+                s = mem.ptr[Int](p + 32).read() >> 3
+                i = mem.ptr[Int](p + 40).read()
+                last = mem.ptr[Int](p + 48).read()
+                mem.ptr[Int](p + 56).read()
+            }
+            if i <= limit {
+                break
+            }
+            let b = byteAt(base, i - 1)
+            var e = e0
+            if e >= TAGGED {
+                if e == TAG_UNKNOWN {
+                    e = step(s, b, cls[b])
+                    if e < 0 {
+                        return -2
+                    }
+                }
+                if (e & TAG_DEAD) != 0 {
+                    return last
+                }
+                if (e & TAG_MATCH) != 0 {
+                    last = i
+                }
+                e = (e & ID_MASK) >> 3
+            }
+            s = e
+            i -= 1
+        }
+        // the byte before the limit only tells whether a match ended there
+        let b = if limit > 0 { byteAt(base, limit - 1) } else { -1 }
+        let e = if b < 0 { step(s, -1, classes) } else { step(s, b, cls[b]) }
+        if e < 0 {
+            return -2
+        }
+        if (e & TAG_MATCH) != 0 {
+            last = limit
+        }
+        last
+    }
+}
+
+/// The address of an `[Int]` list's first element (its owner keeps it alive).
+unsafe fun intsAddr(l: [Int]) -> Int {
+    let p = mem.transmute[Int](l)
+    let data = mem.ptr[Int](p + 16).read()
+    let _ = listRelease(p)
+    data
+}
+
+// --- the literal search ------------------------------------------------------------
+
+/// How common a byte is in text (lower is rarer): a literal search looks for the
+/// rarest byte of the prefix and checks the rest around it.
+fun commonness(b: Int) -> Int {
+    let common = " etaoinsrhldcumfpgwybvkxjqz"
+    var i = 0
+    for c in common.bytes() {
+        if Int(c) == b {
+            return 100 - i
+        }
+        i += 1
+    }
+    if b >= 65 && b <= 90 {
+        return 40
+    }
+    if b >= 48 && b <= 57 {
+        return 45
+    }
+    if b == 10 || b == 46 || b == 44 {
+        return 60
+    }
+    if b >= 128 {
+        return 20
+    }
+    30
+}
+
+/// The bytes that may open a match, position by position: each alternative is a
+/// list of byte sets (a match starts with one of the alternatives). A search looks
+/// for the rarest set of each alternative with `memchr` (one stream per byte of it) and
+/// checks the other positions with a table; when the alternatives are the whole
+/// pattern (`exact`), a match is the first alternative that fits, with no DFA.
+class Prefilter {
+    on: Bool = false
+    exact: Bool = false
+    high: Bool = false
+    // per alternative: its length, and where its positions start in `table`
+    lens: [Int] = []
+    tableAt: [Int] = []
+    // 256 entries per position: 1 when the byte may be there
+    table: [UInt8] = []
+    // one stream per (alternative, byte of its rarest position)
+    sAlt: [Int] = []
+    sOff: [Int] = []
+    sByte: [Int] = []
+    sNext: [Int] = []
+    // the text the streams' positions are for
+    cBase: Int = -1
+    cAt: Int = 0
+    lit: [UInt8] = []
+    single: Bool = false
+    rare: Int = 0
+    rareAt: Int = 0
+    // Teddy: up to 8 alternatives, a window of `tM` positions at `tOff` in each,
+    // found 16 places at a time (the kernel `rx_teddy`)
+    teddy: Bool = false
+    tMasks: [UInt8] = []
+    tLens: [Int] = []
+    tParams: [Int] = []
+    tP: Int = 0
+
+    fun setup(alts: [[[Int]]], whole: Bool) {
+        if alts.isEmpty || alts.count > 16 {
+            return
+        }
+        for a in alts {
+            if a.isEmpty {
+                return
+            }
+        }
+        var streams = 0
+        var picks: [Int] = []
+        for a in alts {
+            // the position whose bytes are rarest
+            var best = 0
+            var bestCost = 1000000
+            for k in 0..<a.count {
+                var cost = 0
+                for x in a[k] {
+                    cost += commonness(x)
+                }
+                // a set of many bytes is as good as none
+                if a[k].count > 3 {
+                    cost += 1000
+                }
+                if cost < bestCost {
+                    bestCost = cost
+                    best = k
+                }
+            }
+            if a[best].count > 3 {
+                return
+            }
+            picks.append(best)
+            streams += a[best].count
+        }
+        if streams > 8 {
+            return
+        }
+        on = true
+        exact = whole
+        for j in 0..<alts.count {
+            let a = alts[j]
+            lens.append(a.count)
+            tableAt.append(table.count)
+            for set in a {
+                var row = List.filled(256, UInt8(0))
+                for x in set {
+                    row[x] = 1
+                }
+                table.extend(row)
+            }
+            for x in a[picks[j]] {
+                sAlt.append(j)
+                sOff.append(picks[j])
+                sByte.append(x)
+                sNext.append(-1)
+            }
+        }
+        if alts.count > 1 && alts.count <= 8 {
+            setupTeddy(alts)
+        }
+        // one run of bytes: memchr on the rarest, memcmp for the rest
+        if alts.count == 1 {
+            single = true
+            for set in alts[0] {
+                if set.count != 1 {
+                    single = false
+                }
+            }
+            if single {
+                for set in alts[0] {
+                    lit.append(UInt8(set[0]))
+                }
+                rareAt = picks[0]
+                rare = alts[0][rareAt][0]
+            }
+        }
+    }
+
+    /// The masks of the Teddy search: for each window position, which alternatives a
+    /// byte's low and high halves allow (a bit per alternative).
+    fun setupTeddy(alts: [[[Int]]]) {
+        var minLen = alts[0].count
+        for a in alts {
+            minLen = minLen.min(a.count)
+        }
+        let m = minLen.min(3)
+        // the window whose rarest position is rarest, summed over the alternatives
+        var off = 0
+        var bestCost = -1
+        for o in 0..=(minLen - m) {
+            var cost = 0
+            for a in alts {
+                var c = 1000000
+                for k in o..<(o + m) {
+                    var ck = 0
+                    for x in a[k] {
+                        ck += commonness(x)
+                    }
+                    c = c.min(ck)
+                }
+                cost += c
+            }
+            if bestCost < 0 || cost < bestCost {
+                bestCost = cost
+                off = o
+            }
+        }
+        var masks = List.filled(96, UInt8(0))
+        for j in 0..<alts.count {
+            for k in 0..<m {
+                for x in alts[j][off + k] {
+                    masks[32 * k + (x & 15)] = masks[32 * k + (x & 15)] | UInt8(1 << j)
+                    masks[32 * k + 16 + (x >> 4)] = masks[32 * k + 16 + (x >> 4)] | UInt8(1 << j)
+                }
+            }
+        }
+        tMasks = masks
+        tLens = lens
+        tParams = List.filled(11, 0)
+        unsafe {
+            tP = intsAddr(tParams)
+            let p = tP
+            mem.ptr[Int](p + 24).write(bytesAddr(tMasks))
+            mem.ptr[Int](p + 32).write(m)
+            mem.ptr[Int](p + 40).write(off)
+            mem.ptr[Int](p + 48).write(bytesAddr(table))
+            mem.ptr[Int](p + 56).write(intsAddr(tLens))
+            mem.ptr[Int](p + 64).write(intsAddr(tableAt))
+            mem.ptr[Int](p + 72).write(alts.count)
+        }
+        teddy = true
+    }
+
+    /// Whether alternative `j` fits at `start`.
+    fun fits(base: Int, n: Int, j: Int, start: Int) -> Bool {
+        let m = lens[j]
+        if start + m > n {
+            return false
+        }
+        unsafe {
+            if tableA == 0 {
+                tableA = bytesAddr(table)
+            }
+            var t = tableA + tableAt[j]
+            var p = base + start
+            let e = p + m
+            while p < e {
+                if mem.ptr[UInt8](t + Int(mem.ptr[UInt8](p).read())).read() == 0 {
+                    return false
+                }
+                t += 256
+                p += 1
+            }
+        }
+        true
+    }
+
+    // the address of `table` (0: not taken yet; the table does not change after setup)
+    tableA: Int = 0
+
+    /// The first place at or after `at` where an alternative starts, or -1; `found`
+    /// is the first alternative (in pattern order) that fits there.
+    fun find(base: Int, n: Int, at: Int) -> Int {
+        if single {
+            return findLit(base, n, at)
+        }
+        if high {
+            return findHigh(base, n, at)
+        }
+        if teddy {
+            return unsafe {
+                let p = tP
+                mem.ptr[Int](p).write(base)
+                mem.ptr[Int](p + 8).write(n)
+                mem.ptr[Int](p + 16).write(at)
+                let r = teddyK(p)
+                found = mem.ptr[Int](p + 80).read()
+                r
+            }
+        }
+        if base != cBase || at < cAt {
+            // another text, or going back: forget the streams
+            cBase = base
+            for k in 0..<sNext.count {
+                sNext[k] = -1
+            }
+        }
+        cAt = at
+        while true {
+            var best = -1
+            var bestK = -1
+            for k in 0..<sNext.count {
+                var p = sNext[k]
+                let lo = at + sOff[k]
+                if p != -2 && p < lo {
+                    // the next place of this stream's byte
+                    p = if lo >= n { -2 } else {
+                        let q = unsafe { cMemchr(base + lo, sByte[k], n - lo) }
+                        if q == 0 { -2 } else { q - base }
+                    }
+                    sNext[k] = p
+                }
+                if p >= 0 {
+                    let st = p - sOff[k]
+                    if best < 0 || st < best {
+                        best = st
+                        bestK = k
+                    }
+                }
+            }
+            if best < 0 {
+                return -1
+            }
+            // the first alternative that fits at `best`
+            for j in 0..<lens.count {
+                if fits(base, n, j, best) {
+                    found = j
+                    return best
+                }
+            }
+            // no: this stream moves on
+            let lo = sNext[bestK] + 1
+            sNext[bestK] = if lo >= n { -2 } else {
+                let q = unsafe { cMemchr(base + lo, sByte[bestK], n - lo) }
+                if q == 0 { -2 } else { q - base }
+            }
+        }
+        -1
+    }
+
+    found: Int = 0
+
+    /// The first byte above 0x7F at or after `at`, eight bytes at a time.
+    fun findHigh(base: Int, n: Int, at: Int) -> Int = unsafe {
+        var i = at
+        while i + 8 <= n {
+            if (mem.ptr[Int](base + i).read() & HIGH_BITS) != 0 {
+                break
+            }
+            i += 8
+        }
+        while i < n {
+            if Int(mem.ptr[UInt8](base + i).read()) >= 128 {
+                return i
+            }
+            i += 1
+        }
+        -1
+    }
+
+    /// `find` for one run of bytes.
+    fun findLit(base: Int, n: Int, at: Int) -> Int {
+        let m = lit.count
+        var i = at + rareAt
+        let litAt = unsafe { bytesAddr(lit) }
+        while i + (m - rareAt) <= n {
+            let p = unsafe { cMemchr(base + i, rare, n - i) }
+            if p == 0 {
+                return -1
+            }
+            let start = p - base - rareAt
+            if start + m <= n && unsafe { cMemcmp(base + start, litAt, m) } == 0 {
+                found = 0
+                return start
+            }
+            i = p - base + 1
+        }
+        -1
+    }
+}
+
+// --- kernels ------------------------------------------------------------------------
+//
+// The hot loops, each with machine code for arm64 (NEON; compiler/kernels.sur, made from
+// tools/kernels/regex.c) and this portable body for the other targets. Parameters that
+// do not fit in registers go in a block of words (`p`).
+
+/// The load of the transition of state `s` (a byte offset in `ta`) on byte `b`.
+unsafe fun trans(ta: Int, ca: Int, s: Int, b: Int) -> Int = mem.ptr[Int](ta + (s | mem.ptr[Int](ca + (b << 3)).read())).read()
+
+/// rx_scan: p[0] transitions, 1 byte classes (times 8), 2 base, 3 n, 4 state (times 8),
+/// 5 i, 6 stop tags, 7 last. Follows transitions from byte i until one has a tag in
+/// `stop` or the text ends; a transition tagged only as a match is followed, keeping its
+/// place in `last`. Leaves i, the state, the tagged transition (0 at the end) and last
+/// in p[5], p[4], p[8], p[7].
+@kernel("rx_scan")
+unsafe fun scanK(p: Int) {
+    let ta = mem.ptr[Int](p).read()
+    let ca = mem.ptr[Int](p + 8).read()
+    let base = mem.ptr[Int](p + 16).read()
+    let n = mem.ptr[Int](p + 24).read()
+    var s = mem.ptr[Int](p + 32).read()
+    var i = mem.ptr[Int](p + 40).read()
+    let stop = mem.ptr[Int](p + 48).read()
+    var last = mem.ptr[Int](p + 56).read()
+    var e = 0
+    while i < n {
+        let t = trans(ta, ca, s, Int(mem.ptr[UInt8](base + i).read()))
+        if t >= TAGGED {
+            if (t & stop) != 0 {
+                e = t
+                break
+            }
+            last = i
+            s = t & ID_MASK
+        } else {
+            s = t
+        }
+        i += 1
+    }
+    mem.ptr[Int](p + 32).write(s)
+    mem.ptr[Int](p + 40).write(i)
+    mem.ptr[Int](p + 56).write(last)
+    mem.ptr[Int](p + 64).write(e)
+}
+
+/// rx_scan_back: p[0] transitions, 1 byte classes, 2 base, 3 limit, 4 state, 5 i, 6 last.
+/// rx_scan backwards: the byte before i each time, down to `limit`, stopping at a dead,
+/// unknown or start transition; a match is followed, keeping i in `last`. Leaves the
+/// state, i, last and the transition it stopped at (0 at the limit) in p[4]…p[7].
+@kernel("rx_scan_back")
+unsafe fun scanBackK(p: Int) {
+    let ta = mem.ptr[Int](p).read()
+    let ca = mem.ptr[Int](p + 8).read()
+    let base = mem.ptr[Int](p + 16).read()
+    let limit = mem.ptr[Int](p + 24).read()
+    var s = mem.ptr[Int](p + 32).read()
+    var i = mem.ptr[Int](p + 40).read()
+    var last = mem.ptr[Int](p + 48).read()
+    var e = 0
+    while i > limit {
+        let t = trans(ta, ca, s, Int(mem.ptr[UInt8](base + i - 1).read()))
+        if t >= TAGGED {
+            if (t & (TAG_DEAD | TAG_UNKNOWN | TAG_START)) != 0 {
+                e = t
+                break
+            }
+            last = i
+            s = t & ID_MASK
+        } else {
+            s = t
+        }
+        i -= 1
+    }
+    mem.ptr[Int](p + 32).write(s)
+    mem.ptr[Int](p + 40).write(i)
+    mem.ptr[Int](p + 48).write(last)
+    mem.ptr[Int](p + 56).write(e)
+}
+
+/// rx_match0: whether a match starts at the start of the text, for the DFA with
+/// transitions `ta`, byte classes `ca`, the anchored start state `s` and the end-of-text
+/// column `eot`: the tagged transition it stopped at (a match, dead, or not built), or
+/// the end-of-text transition with bit 51 set.
+@kernel("rx_match0")
+unsafe fun match0K(ta: Int, ca: Int, base: Int, n: Int, s0: Int, eot: Int) -> Int {
+    var s = s0
+    var i = 0
+    while i < n {
+        let t = trans(ta, ca, s, Int(mem.ptr[UInt8](base + i).read()))
+        if t >= TAGGED {
+            if (t & (TAG_MATCH | TAG_DEAD | TAG_UNKNOWN)) != 0 {
+                return t
+            }
+            s = t & ID_MASK
+        } else {
+            s = t
+        }
+        i += 1
+    }
+    mem.ptr[Int](ta + (s | eot)).read() | END_BIT
+}
+
+/// rx_find_loop: the matches of a pattern without look-around or prefilter, none of them
+/// empty, one after another. p[0] forward transitions, 1 forward byte classes, 2 base,
+/// 3 n, 4 at (in: where to look from; out: where to go on), 5 forward start state
+/// (unanchored), 6 forward end-of-text column, 7 reverse transitions, 8 reverse byte
+/// classes, 9 reverse start state (anchored), 10 reverse end-of-text column, 11 spans
+/// (start and end pairs), 12 room for pairs, 13 only count. Returns the matches found
+/// and leaves in p[14] why it stopped: 0 no more matches, 1 a state not built yet (the
+/// caller searches once from p[4]), 2 no more room.
+@kernel("rx_find_loop")
+unsafe fun findLoopK(p: Int) -> Int {
+    let fta = mem.ptr[Int](p).read()
+    let fca = mem.ptr[Int](p + 8).read()
+    let base = mem.ptr[Int](p + 16).read()
+    let n = mem.ptr[Int](p + 24).read()
+    var at = mem.ptr[Int](p + 32).read()
+    let fs0 = mem.ptr[Int](p + 40).read()
+    let feot = mem.ptr[Int](p + 48).read()
+    let rta = mem.ptr[Int](p + 56).read()
+    let rca = mem.ptr[Int](p + 64).read()
+    let rs0 = mem.ptr[Int](p + 72).read()
+    let reot = mem.ptr[Int](p + 80).read()
+    let out = mem.ptr[Int](p + 88).read()
+    let room = mem.ptr[Int](p + 96).read()
+    let only = mem.ptr[Int](p + 104).read() != 0
+    var k = 0
+    while true {
+        if !only && k >= room {
+            mem.ptr[Int](p + 32).write(at)
+            mem.ptr[Int](p + 112).write(2)
+            return k
+        }
+        // forward: where the leftmost-first match ends
+        var s = fs0
+        var i = at
+        var last = -1
+        var need = false
+        var dead = false
+        while i < n {
+            let t = trans(fta, fca, s, Int(mem.ptr[UInt8](base + i).read()))
+            if t >= TAGGED {
+                if (t & TAG_UNKNOWN) != 0 {
+                    need = true
+                    break
+                }
+                if (t & TAG_MATCH) != 0 {
+                    last = i
+                }
+                if (t & TAG_DEAD) != 0 {
+                    dead = true
+                    break
+                }
+                s = t & ID_MASK
+            } else {
+                s = t
+            }
+            i += 1
+        }
+        if !need && !dead {
+            let t = mem.ptr[Int](fta + (s | feot)).read()
+            if (t & TAG_UNKNOWN) != 0 {
+                need = true
+            } else if (t & TAG_MATCH) != 0 {
+                last = n
+            }
+        }
+        if need {
+            mem.ptr[Int](p + 32).write(at)
+            mem.ptr[Int](p + 112).write(1)
+            return k
+        }
+        if last < 0 {
+            mem.ptr[Int](p + 32).write(n + 1)
+            mem.ptr[Int](p + 112).write(0)
+            return k
+        }
+        let end = last
+        if !only {
+            // backward from the end: the smallest start at or after `at`
+            var r = rs0
+            var j = end
+            var first = -1
+            var rdead = false
+            while j > at {
+                let t = trans(rta, rca, r, Int(mem.ptr[UInt8](base + j - 1).read()))
+                if t >= TAGGED {
+                    if (t & TAG_UNKNOWN) != 0 {
+                        need = true
+                        break
+                    }
+                    if (t & TAG_MATCH) != 0 {
+                        first = j
+                    }
+                    if (t & TAG_DEAD) != 0 {
+                        rdead = true
+                        break
+                    }
+                    r = t & ID_MASK
+                } else {
+                    r = t
+                }
+                j -= 1
+            }
+            if !need && !rdead {
+                // the byte before `at` (or the start of the text) says whether a match
+                // starts at `at`
+                let col = if at > 0 { mem.ptr[Int](rca + (Int(mem.ptr[UInt8](base + at - 1).read()) << 3)).read() } else { reot }
+                let t = mem.ptr[Int](rta + (r | col)).read()
+                if (t & TAG_UNKNOWN) != 0 {
+                    need = true
+                } else if (t & TAG_MATCH) != 0 {
+                    first = at
+                }
+            }
+            if need || first < 0 {
+                mem.ptr[Int](p + 32).write(at)
+                mem.ptr[Int](p + 112).write(1)
+                return k
+            }
+            mem.ptr[Int](out + 16 * k).write(first)
+            mem.ptr[Int](out + 16 * k + 8).write(end)
+        }
+        k += 1
+        at = end
+    }
+    k
+}
+
+/// Whether alternative `j` of a Teddy search fits at `pos`: every byte is in its
+/// position's 256-byte row of `table`.
+unsafe fun teddyFits(base: Int, n: Int, table: Int, lens: Int, tat: Int, j: Int, pos: Int) -> Bool {
+    let m = mem.ptr[Int](lens + 8 * j).read()
+    if pos + m > n {
+        return false
+    }
+    var t = table + mem.ptr[Int](tat + 8 * j).read()
+    for k in 0..<m {
+        if mem.ptr[UInt8](t + Int(mem.ptr[UInt8](base + pos + k).read())).read() == 0 {
+            return false
+        }
+        t += 256
+    }
+    true
+}
+
+/// rx_teddy: p[0] base, 1 n, 2 at, 3 masks (low and high nibble tables, 16 bytes each,
+/// for each of the m window positions; a bit per alternative), 4 m (1…3), 5 the window's
+/// offset in every alternative, 6 table (per alternative and position, 256 bytes: 1 when
+/// the byte may be there), 7 lengths, 8 table offsets, 9 alternatives (at most 8).
+/// Returns the first place at or after `at` where an alternative fits, with the first
+/// such alternative (in pattern order) in p[10]; -1 when there is none. The arm64 code
+/// tests 64 places at a time against the masks; this body tests each place.
+@kernel("rx_teddy")
+unsafe fun teddyK(p: Int) -> Int {
+    let base = mem.ptr[Int](p).read()
+    let n = mem.ptr[Int](p + 8).read()
+    let at = mem.ptr[Int](p + 16).read()
+    let mk = mem.ptr[Int](p + 24).read()
+    let off = mem.ptr[Int](p + 40).read()
+    let table = mem.ptr[Int](p + 48).read()
+    let lens = mem.ptr[Int](p + 56).read()
+    let tat = mem.ptr[Int](p + 64).read()
+    let na = mem.ptr[Int](p + 72).read()
+    var pos = at
+    while pos < n {
+        // the alternatives the window's first byte allows
+        var bits = 255
+        let w = pos + off
+        if w < n {
+            let b = Int(mem.ptr[UInt8](base + w).read())
+            bits = Int(mem.ptr[UInt8](mk + (b & 15)).read()) & Int(mem.ptr[UInt8](mk + 16 + (b >> 4)).read())
+        }
+        if bits != 0 {
+            for j in 0..<na {
+                if ((bits >> j) & 1) != 0 && teddyFits(base, n, table, lens, tat, j, pos) {
+                    mem.ptr[Int](p + 80).write(j)
+                    return pos
+                }
+            }
+        }
+        pos += 1
+    }
+    -1
+}
+
+@extern("sr_list_release")
+unsafe fun listRelease(l: Int) -> Bool
+
+/// The address of a byte list's bytes (its owner keeps it alive).
+unsafe fun bytesAddr(l: [UInt8]) -> Int {
+    let p = mem.transmute[Int](l)
+    let data = mem.ptr[Int](p + 16).read()
+    let _ = listRelease(p)
+    data
+}
+
+// --- the Pike VM (captures) ------------------------------------------------------------
+
+/// Runs the NFA with one thread per state, each with its capture slots (Thompson's
+/// construction as Pike wrote it): linear in the text, used for the groups of a match
+/// the DFA has found, and when the DFA would grow too big.
+class Pike {
+    nfa: Nfa = Nfa()
+    nslots: Int = 0
+    m: Int = 0
+    // two lists of threads (the current one and the next), side by side: `cur` says
+    // which half is the current one
+    list: [Int] = []
+    mark: [Int] = []
+    slots: [Int] = []
+    cur: Int = 0
+    curN: Int = 0
+    nxtN: Int = 0
+    gen: Int = 0
+    tmp: [Int] = []
+    stack: [Int] = []
+    base: Int = 0
+    n: Int = 0
+
+    fun setup(nf: Nfa, nsl: Int) {
+        nfa = nf
+        nslots = nsl
+        m = nf.op.count
+        list = List.filled(2 * m, 0)
+        mark = List.filled(2 * m, 0)
+        slots = List.filled(2 * m * nsl, -1)
+        tmp = List.filled(nsl, -1)
+    }
+
+    fun looksOk(bit: Int, pos: Int) -> Bool {
+        let prev = if pos > 0 { byteAt(base, pos - 1) } else { -1 }
+        let next = if pos < n { byteAt(base, pos) } else { -1 }
+        if bit == LOOK_START_TEXT {
+            return pos == 0
+        }
+        if bit == LOOK_END_TEXT {
+            return pos == n
+        }
+        if bit == LOOK_START_LINE {
+            return pos == 0 || prev == 10
+        }
+        if bit == LOOK_END_LINE {
+            return pos == n || next == 10
+        }
+        if bit == LOOK_WORD {
+            return isWordByte(prev) != isWordByte(next)
+        }
+        isWordByte(prev) == isWordByte(next)
+    }
+
+    /// Adds the threads reached from `s0` at `pos` (with the slots in `tmp`) to half
+    /// `side` (0 or 1) of the lists, in priority order.
+    fun add(s0: Int, pos: Int, side: Int) {
+        let off = side * m
+        stack.append(s0)
+        while !stack.isEmpty {
+            let s = (stack.removeLast() ?? 0)
+            if s < 0 {
+                // put a slot back as it was
+                let slot = -s - 1
+                tmp[slot] = (stack.removeLast() ?? 0)
+                continue
+            }
+            if mark[off + s] == gen {
+                continue
+            }
+            mark[off + s] = gen
+            let op = nfa.op[s]
+            if op == OP_SPLIT {
+                stack.append(nfa.out2[s])
+                stack.append(nfa.out[s])
+            } else if op == OP_JUMP {
+                stack.append(nfa.out[s])
+            } else if op == OP_LOOK {
+                if looksOk(nfa.lo[s], pos) {
+                    stack.append(nfa.out[s])
+                }
+            } else if op == OP_SAVE {
+                let slot = nfa.lo[s]
+                if slot < nslots {
+                    stack.append(tmp[slot])
+                    stack.append(-slot - 1)
+                    tmp[slot] = pos
+                }
+                stack.append(nfa.out[s])
+            } else if op != OP_FAIL {
+                let cnt = if side == cur { curN } else { nxtN }
+                list[off + cnt] = s
+                if side == cur {
+                    curN += 1
+                } else {
+                    nxtN += 1
+                }
+                let row = (off + s) * nslots
+                for k in 0..<nslots {
+                    slots[row + k] = tmp[k]
+                }
+            }
+        }
+    }
+
+    /// Moves the thread at state `s` (current half) on to `to` after the byte at `pos`.
+    fun follow(s: Int, to: Int, pos: Int) {
+        let row = (cur * m + s) * nslots
+        for k in 0..<nslots {
+            tmp[k] = slots[row + k]
+        }
+        add(to, pos + 1, 1 - cur)
+    }
+
+    /// The slots of the leftmost-first match at or after `at` (anchored: at `at`), as
+    /// byte offsets, or `nil`.
+    fun search(b0: Int, n0: Int, at: Int, anchored: Bool) -> [Int]? {
+        base = b0
+        n = n0
+        var found: [Int]? = nil
+        curN = 0
+        gen += 1
+        var pos = at
+        while pos <= n {
+            if found == nil && (pos == at || !anchored) {
+                for k in 0..<nslots {
+                    tmp[k] = -1
+                }
+                add(nfa.astart, pos, cur)
+            }
+            if curN == 0 {
+                break
+            }
+            let b = if pos < n { byteAt(base, pos) } else { -1 }
+            gen += 1
+            nxtN = 0
+            let off = cur * m
+            var i = 0
+            while i < curN {
+                let s = list[off + i]
+                i += 1
+                let op = nfa.op[s]
+                if op == OP_MATCH {
+                    var got: [Int] = []
+                    let row = (off + s) * nslots
+                    for k in 0..<nslots {
+                        got.append(slots[row + k])
+                    }
+                    found = some(got)
+                    // threads after this one have lower priority
+                    break
+                }
+                if b < 0 {
+                    continue
+                }
+                if op == OP_RANGE {
+                    if b >= nfa.lo[s] && b <= nfa.hi[s] {
+                        follow(s, nfa.out[s], pos)
+                    }
+                } else if op == OP_SPARSE {
+                    let e = nfa.sparse[nfa.lo[s]]
+                    var k = 0
+                    while k < e.count {
+                        if b < e[k] {
+                            break
+                        }
+                        if b <= e[k + 1] {
+                            follow(s, e[k + 2], pos)
+                        }
+                        k += 3
+                    }
+                }
+            }
+            // the next half becomes the current one
+            cur = 1 - cur
+            curN = nxtN
+            // `gen` stays: the start thread added next is checked against these
+            pos += 1
+        }
+        found
+    }
+}
+
+// --- the bounded backtracker (captures in a short span) --------------------------------
+
+const BT_MAX_BITS = 262144
+
+/// Finds the groups of the match at `start…end` (which the DFA found) by trying the
+/// NFA's ways in priority order, depth first; a (state, position) pair is tried once,
+/// so the time is linear in states × span. For short spans this beats the Pike VM.
+class Backtrack {
+    nfa: Nfa = Nfa()
+    nslots: Int = 0
+    visited: [Int] = []
+    stack: [Int] = []
+    slots: [Int] = []
+    // the addresses of the NFA's lists (it does not change after compiling)
+    opA: Int = 0
+    loA: Int = 0
+    hiA: Int = 0
+    outA: Int = 0
+    out2A: Int = 0
+
+    fun setup(nf: Nfa, nsl: Int) {
+        nfa = nf
+        nslots = nsl
+        slots = List.filled(nsl, -1)
+        stack = List.filled(64, 0)
+        unsafe {
+            opA = intsAddr(nfa.op)
+            loA = intsAddr(nfa.lo)
+            hiA = intsAddr(nfa.hi)
+            outA = intsAddr(nfa.out)
+            out2A = intsAddr(nfa.out2)
+        }
+    }
+
+    /// Whether a span of `len` bytes is small enough.
+    fun fitsSpan(len: Int) -> Bool = nfa.op.count * (len + 1) <= BT_MAX_BITS
+
+    /// Pushes two words on the stack (at `sp`): the new top.
+    fun push(sp: Int, a: Int, b: Int) -> Int {
+        if sp + 2 > stack.count {
+            stack.append(0)
+            stack.append(0)
+        }
+        stack[sp] = a
+        stack[sp + 1] = b
+        sp + 2
+    }
+
+    /// The groups of the match that spans bytes `start…end`, in `slots`: false if the
+    /// NFA has no such match.
+    fun search(base: Int, n: Int, start: Int, end: Int) -> Bool {
+        let width = end - start + 1
+        let words = (nfa.op.count * width + 63) / 64
+        if visited.count < words {
+            visited = List.filled(words, 0)
+        } else {
+            for k in 0..<words {
+                visited[k] = 0
+            }
+        }
+        for k in 0..<nslots {
+            slots[k] = -1
+        }
+        let va = unsafe { intsAddr(visited) }
+        var sp = push(0, start, nfa.astart)
+        while sp > 0 {
+            sp -= 2
+            var pos = stack[sp]
+            var sid = stack[sp + 1]
+            if sid < 0 {
+                // a group slot put back as it was
+                slots[-sid - 1] = pos
+                continue
+            }
+            while true {
+                let bit = sid * width + (pos - start)
+                let wa = va + ((bit >> 6) << 3)
+                let mask = 1 << (bit & 63)
+                let vw = unsafe { mem.ptr[Int](wa).read() }
+                if (vw & mask) != 0 {
+                    break
+                }
+                unsafe { mem.ptr[Int](wa).write(vw | mask) }
+                let o = sid << 3
+                let op = unsafe { mem.ptr[Int](opA + o).read() }
+                if op == OP_RANGE {
+                    if pos < end {
+                        let b = byteAt(base, pos)
+                        if b >= unsafe { mem.ptr[Int](loA + o).read() } && b <= unsafe { mem.ptr[Int](hiA + o).read() } {
+                            sid = unsafe { mem.ptr[Int](outA + o).read() }
+                            pos += 1
+                            continue
+                        }
+                    }
+                    break
+                }
+                if op == OP_SPARSE {
+                    if pos >= end {
+                        break
+                    }
+                    let b = byteAt(base, pos)
+                    let e = nfa.sparse[nfa.lo[sid]]
+                    var to = -1
+                    var k = 0
+                    while k < e.count && e[k] <= b {
+                        if b <= e[k + 1] {
+                            if to < 0 {
+                                to = e[k + 2]
+                            } else {
+                                // another sequence with the same first byte
+                                sp = push(sp, pos + 1, e[k + 2])
+                            }
+                        }
+                        k += 3
+                    }
+                    if to < 0 {
+                        break
+                    }
+                    sid = to
+                    pos += 1
+                    continue
+                }
+                if op == OP_SPLIT {
+                    sp = push(sp, pos, unsafe { mem.ptr[Int](out2A + o).read() })
+                    sid = unsafe { mem.ptr[Int](outA + o).read() }
+                    continue
+                }
+                if op == OP_JUMP {
+                    sid = unsafe { mem.ptr[Int](outA + o).read() }
+                    continue
+                }
+                if op == OP_SAVE {
+                    let slot = unsafe { mem.ptr[Int](loA + o).read() }
+                    if slot < nslots {
+                        sp = push(sp, slots[slot], -slot - 1)
+                        slots[slot] = pos
+                    }
+                    sid = unsafe { mem.ptr[Int](outA + o).read() }
+                    continue
+                }
+                if op == OP_LOOK {
+                    if lookAt(base, n, unsafe { mem.ptr[Int](loA + o).read() }, pos) {
+                        sid = unsafe { mem.ptr[Int](outA + o).read() }
+                        continue
+                    }
+                    break
+                }
+                if op == OP_MATCH {
+                    if pos == end {
+                        return true
+                    }
+                    break
+                }
+                break
+            }
+        }
+        false
+    }
+}
+
+/// Whether look-around `bit` holds at byte `pos` of the text.
+fun lookAt(base: Int, n: Int, bit: Int, pos: Int) -> Bool {
+    let prev = if pos > 0 { byteAt(base, pos - 1) } else { -1 }
+    let next = if pos < n { byteAt(base, pos) } else { -1 }
+    if bit == LOOK_START_TEXT {
+        return pos == 0
+    }
+    if bit == LOOK_END_TEXT {
+        return pos == n
+    }
+    if bit == LOOK_START_LINE {
+        return pos == 0 || prev == 10
+    }
+    if bit == LOOK_END_LINE {
+        return pos == n || next == 10
+    }
+    if bit == LOOK_WORD {
+        return isWordByte(prev) != isWordByte(next)
+    }
+    isWordByte(prev) == isWordByte(next)
+}
+
+// --- the public API ------------------------------------------------------------------
+
+/// A match. What is asked of it is worked out then: a list of matches holds no copies
+/// of their text, and character positions are counted only for the matches asked
+/// (going through the text once when they are asked in order).
+public struct Match {
+    // the text searched (with its place counter), and the match's bytes in it
+    pos: Chars
+    from: Int
+    to: Int
+
+    /// Where the match starts, in characters (as `s.find` and `s[a:b]` count).
+    public fun start() -> Int = pos.at(from)
+
+    /// Where the match ends, in characters: `text() == s[start():end()]`.
+    public fun end() -> Int = pos.at(to)
+
+    /// The text of the match.
+    public fun text() -> String = textOf(pos.base, from, to)
+
+    /// The number of characters of the match (`text().count`).
+    public fun count() -> Int = if pos.ascii { to - from } else { charsIn(pos.base, from, to) }
+
+    /// Whether the match is empty.
+    public fun isEmpty() -> Bool = from == to
+}
+
+/// The groups of a match: group 0 is the whole match.
+public struct Captures {
+    public groups: [Match?]
+    names: [String]
+
+    /// Group `i` (0: the whole match), or `nil` when it took no part in the match.
+    public fun group(i: Int) -> Match? = if i >= 0 && i < groups.count { groups[i] } else { nil }
+
+    /// The group named `name`, or `nil`.
+    public fun named(name: String) -> Match? {
+        for i in 0..<names.count {
+            if names[i] == name && !name.isEmpty {
+                return groups[i]
+            }
+        }
+        nil
+    }
+
+    /// The whole match.
+    public fun whole() -> Match = groups[0] ?? Match(pos=Chars(), from=0, to=0)
+}
+
+/// The number of characters that start in bytes `from..<to` (the bytes that are not
+/// UTF-8 continuation bytes), eight bytes at a time.
+fun charsIn(base: Int, from: Int, to: Int) -> Int = unsafe {
+    var i = from
+    var conts = 0
+    while i + 8 <= to {
+        // one count per byte lane: at most 127 rounds, so no lane carries
+        var acc = 0
+        var k = 0
+        while k < 127 && i + 8 <= to {
+            let w = mem.ptr[Int](base + i).read()
+            // a continuation byte is 10xxxxxx: bit 7 set and bit 6 clear
+            acc += ((w & ~(w << 1)) >> 7) & 0x0101010101010101
+            i += 8
+            k += 1
+        }
+        var x = (acc & 0x00FF00FF00FF00FF) + ((acc >> 8) & 0x00FF00FF00FF00FF)
+        x = (x & 0x0000FFFF0000FFFF) + ((x >> 16) & 0x0000FFFF0000FFFF)
+        x = (x & 0xFFFFFFFF) + ((x >> 32) & 0xFFFFFFFF)
+        conts += x
+    }
+    while i < to {
+        if (Int(mem.ptr[UInt8](base + i).read()) & 192) == 128 {
+            conts += 1
+        }
+        i += 1
+    }
+    (to - from) - conts
+}
+
+/// Turns byte offsets of one text into character positions, going forward.
+class Chars {
+    // the text (kept alive while a match refers to it) and its bytes
+    hay: String = ""
+    ascii: Bool = true
+    base: Int = 0
+    n: Int = 0
+    byte: Int = 0
+    ch: Int = 0
+    // the bytes `cleanFrom..<cleanTo` around `byte` are all ASCII: a place among them is
+    // as many characters on as bytes
+    cleanFrom: Int = 0
+    cleanTo: Int = 0
+
+    fun at(b: Int) -> Int {
+        if ascii {
+            return b
+        }
+        if b >= cleanFrom && b <= cleanTo {
+            let c = ch + (b - byte)
+            byte = b
+            ch = c
+            return c
+        }
+        if b > cleanTo {
+            let c = ch + charsIn(base, byte, b)
+            byte = b
+            ch = c
+            cleanFrom = b
+            cleanTo = highFrom(base, n, b)
+            return c
+        }
+        if b < byte {
+            // back from the last position (groups start before the match ends)
+            let c = ch - charsIn(base, b, byte)
+            byte = b
+            ch = c
+            cleanFrom = b
+            cleanTo = b
+            return c
+        }
+        let c = ch + charsIn(base, byte, b)
+        byte = b
+        ch = c
+        c
+    }
+
+    /// The byte offset of character `c`.
+    fun byteOf(c: Int, n: Int) -> Int {
+        if ascii {
+            return c.min(n)
+        }
+        var i = 0
+        var k = 0
+        while i < n && k < c {
+            i += 1
+            while i < n && (byteAt(base, i) & 192) == 128 {
+                i += 1
+            }
+            k += 1
+        }
+        i
+    }
+}
+
+/// A compiled regular expression.
+public class Regex {
+    /// The pattern it was made from.
+    public let pattern: String
+    names: [String] = []
+    groupsN: Int = 1
+    fwd: Dfa = Dfa()
+    rev: Dfa = Dfa()
+    pike: Pike = Pike()
+    back: Backtrack = Backtrack()
+    pre: Prefilter = Prefilter()
+    literal: Bool = false
+    ms: Int = 0
+    me: Int = 0
+    nextAt: Int = 0
+    // every match starts at the start of the text (`\A`, or `^` without `m`)
+    startOnly: Bool = false
+    /// Where each group starts and ends, in bytes from the match's start, when that is
+    /// the same for every match (empty otherwise).
+    fixedAt: [Int] = []
+    /// No match is empty: counting then needs only where each match ends.
+    nonEmpty: Bool = false
+    /// The whole search loop can run in the kernel `rx_find_loop` (no look-around, no
+    /// prefilter, no empty match).
+    loops: Bool = false
+    // its parameters and the spans it writes
+    lParams: [Int] = List.filled(15, 0)
+    lSpans: [Int] = List.filled(2048, 0)
+
+    /// Runs `rx_find_loop` from `at` (only counting, or writing at most `room` spans
+    /// to `lSpans`): the matches found, with where to go on in `lParams[4]` and why it
+    /// stopped in `lParams[14]` (0 no more matches, 1 the caller searches once, 2 room).
+    fun runLoop(base: Int, n: Int, at: Int, only: Bool, room: Int) -> Int {
+        let fs = fwd.startState(-1, false, fwd.nfa.start)
+        let rs = rev.startState(-1, true, rev.nfa.astart)
+        if fs < 0 || rs < 0 {
+            lParams[4] = at
+            lParams[14] = 1
+            return 0
+        }
+        unsafe {
+            let p = intsAddr(lParams)
+            mem.ptr[Int](p).write(fwd.tAddr)
+            mem.ptr[Int](p + 8).write(fwd.cAddr)
+            mem.ptr[Int](p + 16).write(base)
+            mem.ptr[Int](p + 24).write(n)
+            mem.ptr[Int](p + 32).write(at)
+            mem.ptr[Int](p + 40).write(fs << 3)
+            mem.ptr[Int](p + 48).write(fwd.classes << 3)
+            mem.ptr[Int](p + 56).write(rev.tAddr)
+            mem.ptr[Int](p + 64).write(rev.cAddr)
+            mem.ptr[Int](p + 72).write(rs << 3)
+            mem.ptr[Int](p + 80).write(rev.classes << 3)
+            mem.ptr[Int](p + 88).write(intsAddr(lSpans))
+            mem.ptr[Int](p + 96).write(room.min(lSpans.count / 2))
+            mem.ptr[Int](p + 104).write(if only { 1 } else { 0 })
+            findLoopK(p)
+        }
+    }
+
+    /// The number of groups, not counting group 0 (the whole match).
+    public fun groupCount() -> Int = groupsN - 1
+
+    /// The name of each group (`""` for an unnamed one), group 0 first.
+    public fun groupNames() -> [String] = names
+
+    /// Finds the first match at or after byte `at`: its span goes to `ms`…`me`.
+    fun next(base: Int, n: Int, at: Int) -> Bool {
+        if at > n {
+            return false
+        }
+        if literal {
+            let st = pre.find(base, n, at)
+            if st < 0 {
+                return false
+            }
+            ms = st
+            me = st + pre.lens[pre.found]
+            return true
+        }
+        if startOnly && at > 0 {
+            return false
+        }
+        let end = fwd.forward(base, n, at, startOnly, false, pre)
+        if end == -1 {
+            return false
+        }
+        if end >= 0 {
+            let start = rev.backward(base, n, end, at)
+            if start >= 0 {
+                ms = start
+                me = end
+                return true
+            }
+        }
+        // the DFA is full: start again, and fall back to the Pike VM
+        if fwd.full {
+            fwd.reset()
+        }
+        if rev.full {
+            rev.reset()
+        }
+        let slots = pike.search(base, n, at, false) ?? []
+        if slots.isEmpty {
+            return false
+        }
+        ms = slots[0]
+        me = slots[1]
+        true
+    }
+
+    /// Moves on to the next match after the one in `ms`…`me` that counts (no empty
+    /// match inside a character or right after a match): false when there is none.
+    /// `at` is where to look from; the next `at` is left in `nextAt`.
+    fun nextCounted(base: Int, n: Int, at0: Int, lastEnd: Int) -> Bool {
+        var at = at0
+        while at <= n {
+            if !next(base, n, at) {
+                return false
+            }
+            if ms == me && ms < n && (byteAt(base, ms) & 192) == 128 {
+                // an empty match never splits a character
+                at = nextChar(base, n, ms)
+                continue
+            }
+            if ms == me && me == lastEnd {
+                // no empty match right after the previous match: one character on
+                at = nextChar(base, n, at)
+                continue
+            }
+            nextAt = if me > ms { me } else { nextChar(base, n, me) }
+            return true
+        }
+        false
+    }
+
+    /// Whether the text has a match.
+    public fun isMatch(s: String) -> Bool {
+        let base = dataOf(s)
+        let n = s.byte_count()
+        if literal {
+            return pre.find(base, n, 0) >= 0
+        }
+        if !nonEmpty && !asciiOf(s) {
+            // an empty match found inside a character does not count
+            return nextCounted(base, n, 0, -1)
+        }
+        if startOnly {
+            let r = fwd.matchAt0(base, n)
+            if r >= 0 {
+                return r == 1
+            }
+        }
+        let e = fwd.forward(base, n, 0, startOnly, true, pre)
+        if e >= 0 {
+            return true
+        }
+        if e == -1 {
+            return false
+        }
+        fwd.reset()
+        pike.search(base, n, 0, false) != nil
+    }
+
+    /// The first match at or after character `from`, or `nil`.
+    public fun find(s: String, from: Int = 0) -> Match? {
+        let base = dataOf(s)
+        let n = s.byte_count()
+        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        let at = if from <= 0 { 0 } else { pos.byteOf(from, n) }
+        if !nextCounted(base, n, at, -1) {
+            return nil
+        }
+        some(matchOf(s, &pos, ms, me))
+    }
+
+    fun matchOf(s: String, inout pos: Chars, b0: Int, b1: Int) -> Match = Match(pos=pos, from=b0, to=b1)
+
+    /// The byte spans of every match, without overlaps, left to right.
+    fun spans(base: Int, n: Int, limit: Int) -> [Int] {
+        var out: [Int] = []
+        var at = 0
+        var lastEnd = -1
+        if loops {
+            while limit <= 0 || out.count / 2 < limit {
+                let room = if limit <= 0 { lSpans.count / 2 } else { limit - out.count / 2 }
+                let k = runLoop(base, n, at, false, room)
+                for j in 0..<(2 * k) {
+                    out.append(lSpans[j])
+                }
+                let why = lParams[14]
+                at = lParams[4]
+                if why == 0 {
+                    return out
+                }
+                if why == 1 {
+                    if !next(base, n, at) {
+                        return out
+                    }
+                    out.append(ms)
+                    out.append(me)
+                    at = me
+                }
+            }
+            return out
+        }
+        while (limit <= 0 || out.count / 2 < limit) && nextCounted(base, n, at, lastEnd) {
+            out.append(ms)
+            out.append(me)
+            lastEnd = me
+            at = nextAt
+        }
+        out
+    }
+
+    /// Every match, left to right, without overlaps.
+    public fun findAll(s: String) -> [Match] {
+        let base = dataOf(s)
+        let n = s.byte_count()
+        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        let sp = spans(base, n, 0)
+        var out: [Match] = []
+        out.reserveCapacity(sp.count / 2)
+        var i = 0
+        while i < sp.count {
+            out.append(matchOf(s, &pos, sp[i], sp[i + 1]))
+            i += 2
+        }
+        out
+    }
+
+    /// The number of matches.
+    public fun count(s: String) -> Int {
+        let base = dataOf(s)
+        let n = s.byte_count()
+        var k = 0
+        var at = 0
+        var lastEnd = -1
+        if loops {
+            while true {
+                k += runLoop(base, n, at, true, 0)
+                if lParams[14] == 0 {
+                    return k
+                }
+                // a state to build: one search the usual way
+                at = lParams[4]
+                if !next(base, n, at) {
+                    return k
+                }
+                k += 1
+                at = me
+            }
+        }
+        if nonEmpty && !literal {
+            // the forward search alone finds where the leftmost-first match ends, and
+            // as no match is empty the next one starts looking there
+            while at < n {
+                let end = fwd.forward(base, n, at, startOnly, false, pre)
+                if end == -1 {
+                    return k
+                }
+                if end == -2 {
+                    break
+                }
+                k += 1
+                at = end
+                if startOnly {
+                    return k
+                }
+            }
+            if at >= n {
+                return k
+            }
+            fwd.reset()
+        }
+        while nextCounted(base, n, at, lastEnd) {
+            k += 1
+            lastEnd = me
+            at = nextAt
+        }
+        k
+    }
+
+    /// The groups of the match whose byte span is `b0…b1`.
+    fun capturesAt(s: String, base: Int, n: Int, inout pos: Chars, b0: Int, b1: Int) -> Captures {
+        var groups: [Match?] = []
+        groups.reserveCapacity(groupsN)
+        if groupsN == 1 {
+            groups.append(some(matchOf(s, &pos, b0, b1)))
+            return Captures(groups=groups, names=names)
+        }
+        if !fixedAt.isEmpty {
+            for g in 0..<groupsN {
+                groups.append(some(matchOf(s, &pos, b0 + fixedAt[2 * g], b0 + fixedAt[2 * g + 1])))
+            }
+            return Captures(groups=groups, names=names)
+        }
+        let useBack = back.fitsSpan(b1 - b0)
+        let found = useBack && back.search(base, n, b0, b1)
+        let slots = if useBack { if found { back.slots } else { [] } } else { pike.search(base, n, b0, true) ?? [] }
+        for g in 0..<groupsN {
+            let a = if 2 * g < slots.count { slots[2 * g] } else { -1 }
+            let b = if 2 * g + 1 < slots.count { slots[2 * g + 1] } else { -1 }
+            if a >= 0 && b >= 0 {
+                groups.append(some(matchOf(s, &pos, a, b)))
+            } else {
+                groups.append(nil)
+            }
+        }
+        if groups.isEmpty || groups[0] == nil {
+            groups = [some(matchOf(s, &pos, b0, b1))]
+            for _ in 1..<groupsN {
+                groups.append(nil)
+            }
+        }
+        Captures(groups=groups, names=names)
+    }
+
+    /// The groups of the first match, or `nil`.
+    public fun captures(s: String) -> Captures? {
+        let base = dataOf(s)
+        let n = s.byte_count()
+        if !nextCounted(base, n, 0, -1) {
+            return nil
+        }
+        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        some(capturesAt(s, base, n, &pos, ms, me))
+    }
+
+    /// The groups of every match, left to right.
+    public fun capturesAll(s: String) -> [Captures] {
+        let base = dataOf(s)
+        let n = s.byte_count()
+        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        let sp = spans(base, n, 0)
+        var out: [Captures] = []
+        out.reserveCapacity(sp.count / 2)
+        var i = 0
+        while i < sp.count {
+            out.append(capturesAt(s, base, n, &pos, sp[i], sp[i + 1]))
+            i += 2
+        }
+        out
+    }
+
+    /// `s` with matches replaced by `with` (at most `limit`, 0: all), in which `$1`,
+    /// `${1}`, `$name` and `${name}` stand for a group and `$$` for a `$`.
+    fun replaceSome(s: String, with: String, limit: Int) -> String {
+        let base = dataOf(s)
+        let n = s.byte_count()
+        let sp = spans(base, n, limit)
+        if sp.isEmpty {
+            return s
+        }
+        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        let plain = !with.contains("$")
+        var out = ""
+        var last = 0
+        var i = 0
+        while i < sp.count {
+            out += textOf(base, last, sp[i])
+            if plain {
+                out += with
+            } else {
+                let caps = capturesAt(s, base, n, &pos, sp[i], sp[i + 1])
+                out += expand(with, caps)
+            }
+            last = sp[i + 1]
+            i += 2
+        }
+        out += textOf(base, last, n)
+        out
+    }
+
+    /// `s` with the first match replaced (see `replaceAll` for `$1` and `${name}`).
+    public fun replace(s: String, with: String) -> String = replaceSome(s, with, 1)
+
+    /// `s` with every match replaced by `with`, in which `$1`, `${1}`, `$name` and
+    /// `${name}` stand for a group and `$$` for a `$`.
+    public fun replaceAll(s: String, with: String) -> String = replaceSome(s, with, 0)
+
+    /// `s` with every match replaced by what `f` makes of its groups.
+    public fun replaceAllWith(s: String, f: (Captures) -> String) -> String {
+        let base = dataOf(s)
+        let n = s.byte_count()
+        let sp = spans(base, n, 0)
+        if sp.isEmpty {
+            return s
+        }
+        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        var out = ""
+        var last = 0
+        var i = 0
+        while i < sp.count {
+            let caps = capturesAt(s, base, n, &pos, sp[i], sp[i + 1])
+            out += textOf(base, last, sp[i])
+            out += f(caps)
+            last = sp[i + 1]
+            i += 2
+        }
+        out += textOf(base, last, n)
+        out
+    }
+
+    /// The parts of `s` between matches (at most `limit` parts, 0: all).
+    public fun split(s: String, limit: Int = 0) -> [String] {
+        let base = dataOf(s)
+        let n = s.byte_count()
+        let sp = spans(base, n, if limit > 0 { limit - 1 } else { 0 })
+        var out: [String] = []
+        var last = 0
+        var i = 0
+        while i < sp.count {
+            out.append(textOf(base, last, sp[i]))
+            last = sp[i + 1]
+            i += 2
+        }
+        out.append(textOf(base, last, n))
+        out
+    }
+}
+
+@extern("memcpy")
+unsafe fun cMemcpy(d: Int, s: Int, n: Int) -> Int
+
+/// The first byte above 0x7F at or after `at` (`n` if none), eight bytes at a time.
+fun highFrom(base: Int, n: Int, at: Int) -> Int = unsafe {
+    var i = at
+    while i + 8 <= n {
+        if (mem.ptr[Int](base + i).read() & HIGH_BITS) != 0 {
+            break
+        }
+        i += 8
+    }
+    while i < n {
+        if Int(mem.ptr[UInt8](base + i).read()) >= 128 {
+            return i
+        }
+        i += 1
+    }
+    n
+}
+
+/// The text of bytes `lo..<hi` (which start and end on character boundaries).
+fun textOf(base: Int, lo: Int, hi: Int) -> String {
+    if hi <= lo {
+        return ""
+    }
+    unsafe { mem.transmute[String](strFromUtf8(base + lo, hi - lo)) }
+}
+
+/// A new String of the `n` bytes at `p`, which are UTF-8 (a part of the haystack cut at
+/// character boundaries).
+@extern("sr_str_from_utf8_unchecked")
+unsafe fun strFromUtf8(p: Int, n: Int) -> Int
+
+/// The byte after the character that starts at `i`.
+fun nextChar(base: Int, n: Int, i: Int) -> Int {
+    var j = i + 1
+    while j < n && (byteAt(base, j) & 192) == 128 {
+        j += 1
+    }
+    j
+}
+
+/// `with` with `$1`, `${name}`, … replaced by the groups of `caps`.
+fun expand(with: String, caps: Captures) -> String {
+    let cs = with.chars()
+    var out = ""
+    var i = 0
+    while i < cs.count {
+        let c = cs[i]
+        if c != '$' || i + 1 >= cs.count {
+            out += c.toString()
+            i += 1
+            continue
+        }
+        if cs[i + 1] == '$' {
+            out += "$"
+            i += 2
+            continue
+        }
+        var name = ""
+        var j = i + 1
+        if cs[j] == '{' {
+            j += 1
+            while j < cs.count && cs[j] != '}' {
+                name += cs[j].toString()
+                j += 1
+            }
+            if j >= cs.count {
+                out += c.toString()
+                i += 1
+                continue
+            }
+            j += 1
+        } else {
+            while j < cs.count && (cs[j].isAlphanumeric() || cs[j] == '_') {
+                name += cs[j].toString()
+                j += 1
+            }
+        }
+        if name.isEmpty {
+            out += c.toString()
+            i += 1
+            continue
+        }
+        let g = if let ok(k) = name.parseInt() { caps.group(k) } else { caps.named(name) }
+        if let some(m) = g {
+            out += m.text()
+        }
+        i = j
+    }
+    out
+}
+
+/// Whether every match of a prefix opens with a byte above 0x7F.
+fun leadsHigh(p: Prefixes) -> Bool {
+    if p.high {
+        return true
+    }
+    if p.alts.isEmpty {
+        return false
+    }
+    for a in p.alts {
+        if a.isEmpty {
+            return false
+        }
+        for b in a[0] {
+            if b < 128 {
+                return false
+            }
+        }
+    }
+    true
+}
+
+/// 0x8080808080808080: the high bit of every byte of a word.
+const HIGH_BITS = -9187201950435737472
+
+const PRE_ALTS = 16
+const PRE_LEN = 16
+const PRE_SET = 16
+
+/// The byte sets that open every match of node `n` (see `Prefilter`), and whether
+/// they are the node's whole matches (`exact`). Empty alternatives mean "no
+/// knowledge". Sizes are bounded, and a bound cuts the result to inexact.
+class Prefixes {
+    alts: [[[Int]]] = [[]]
+    exact: Bool = true
+    // every alternative opens with a byte above 0x7F (`alts` is then a marker)
+    high: Bool = false
+}
+
+fun prefixOf(ast: Ast, n: Int) -> Prefixes {
+    let k = ast.kind[n]
+    var r = Prefixes()
+    if k == K_EMPTY || k == K_LOOK {
+        return r
+    }
+    if k == K_CLASS {
+        let rs = ast.ranges[n]
+        var count = 0
+        var i = 0
+        while i < rs.count {
+            count += rs[i + 1] - rs[i] + 1
+            i += 2
+        }
+        if count == 0 {
+            r.exact = false
+            return r
+        }
+        if count > PRE_SET {
+            r.exact = false
+            // only non-ASCII: every match opens with a byte above 0x7F
+            if rs[0] >= 128 {
+                r.alts = [[]]
+                r.high = true
+            }
+            return r
+        }
+        // the ASCII bytes as one set, and one alternative per other code point
+        var set: [Int] = []
+        var alts: [[[Int]]] = []
+        var j = 0
+        while j < rs.count {
+            for c in rs[j]..=rs[j + 1] {
+                if c < 128 {
+                    set.append(c)
+                } else {
+                    var a: [[Int]] = []
+                    for b in utf8Bytes(c) {
+                        a.append([b])
+                    }
+                    alts.append(a)
+                }
+            }
+            j += 2
+        }
+        if set.isEmpty {
+            r.alts = alts
+        } else {
+            var all: [[[Int]]] = [[set]]
+            all.extend(alts)
+            r.alts = all
+        }
+        return r
+    }
+    if k == K_CAP {
+        return prefixOf(ast, ast.a[n])
+    }
+    if k == K_CAT {
+        let kids = ast.kids[n]
+        if !kids.isEmpty {
+            let p0 = prefixOf(ast, kids[0])
+            if p0.high {
+                return p0
+            }
+        }
+        for kid in kids {
+            let p = prefixOf(ast, kid)
+            if !cross(&r, p) {
+                r.exact = false
+                return r
+            }
+            if !p.exact {
+                r.exact = false
+                return r
+            }
+        }
+        return r
+    }
+    if k == K_ALT {
+        var alts: [[[Int]]] = []
+        var allHigh = true
+        for kid in ast.kids[n] {
+            if !leadsHigh(prefixOf(ast, kid)) {
+                allHigh = false
+            }
+        }
+        if allHigh && !ast.kids[n].isEmpty {
+            r.alts = [[]]
+            r.exact = false
+            r.high = true
+            return r
+        }
+        for kid in ast.kids[n] {
+            let p = prefixOf(ast, kid)
+            if !p.exact {
+                r.exact = false
+            }
+            alts.extend(p.alts)
+            if alts.count > PRE_ALTS {
+                r.alts = [[]]
+                r.exact = false
+                return r
+            }
+        }
+        r.alts = alts
+        return r
+    }
+    // K_REP
+    let lo = ast.b[n]
+    let hi = ast.c[n]
+    if lo == 0 {
+        r.exact = hi == 0
+        return r
+    }
+    let p = prefixOf(ast, ast.a[n])
+    if p.high {
+        return p
+    }
+    for _ in 0..<lo {
+        if !cross(&r, p) {
+            r.exact = false
+            return r
+        }
+        if !p.exact {
+            r.exact = false
+            return r
+        }
+    }
+    if hi != lo {
+        r.exact = false
+    }
+    r
+}
+
+/// `r` followed by `p` (every pair); false when that would be too big (then `r` keeps
+/// what it had, cut to `PRE_LEN` positions).
+fun cross(inout r: Prefixes, p: Prefixes) -> Bool {
+    if r.alts.count * p.alts.count > PRE_ALTS {
+        return false
+    }
+    var out: [[[Int]]] = []
+    for a in r.alts {
+        for b in p.alts {
+            var c = a
+            for x in b {
+                if c.count >= PRE_LEN {
+                    break
+                }
+                c.append(x)
+            }
+            out.append(c)
+        }
+    }
+    var cut = false
+    for a in r.alts {
+        for b in p.alts {
+            if a.count + b.count > PRE_LEN {
+                cut = true
+            }
+        }
+    }
+    r.alts = out
+    !cut
+}
+
+/// Compiles `pattern`; the error says what is wrong and where.
+public fun compile(pattern: String) -> Result[Regex, Error] {
+    var p = Parser()
+    for c in pattern.chars() {
+        p.cs.append(Int(c))
+    }
+    let root = p.alternation()
+    if root >= 0 && p.more() {
+        let _ = p.fail(if p.peek() == 41 { "unopened `)`" } else { "unexpected character" })
+    }
+    if !p.error.isEmpty || root < 0 {
+        return err(Error.msg("regex: {p.error} in `{pattern}`"))
+    }
+    let ast = p.ast
+    let re = Regex(pattern=pattern)
+    re.names = p.names
+    re.groupsN = p.groups
+    // groups at fixed places: read off the match, without a captures search
+    let width = byteWidth(ast, root)
+    if width >= 0 && p.groups > 1 {
+        var at = List.filled(2 * p.groups, -1)
+        at[0] = 0
+        at[1] = width
+        if fixedGroups(ast, root, 0, &at) && !at.contains(-1) {
+            re.fixedAt = at
+        }
+    }
+    // forward: group 0 around the pattern, with a lazy `.*?` before it when unanchored
+    var nf = Nfa()
+    let done = nf.add(OP_MATCH, 0, 0, -1, -1)
+    let close = nf.add(OP_SAVE, 1, 0, done, -1)
+    let body = nf.compile(ast, root, close, false)
+    let opn = nf.add(OP_SAVE, 0, 0, body, -1)
+    let lp = nf.split(opn, -1)
+    let anyByte = nf.add(OP_RANGE, 0, 255, lp, -1)
+    nf.out2[lp] = anyByte
+    nf.start = lp
+    nf.astart = opn
+    var rn = Nfa()
+    let rdone = rn.add(OP_MATCH, 0, 0, -1, -1)
+    rn.start = rn.compile(ast, root, rdone, true)
+    rn.astart = rn.start
+    if nf.tooBig || rn.tooBig {
+        return err(Error.msg("regex: the pattern is too big in `{pattern}`"))
+    }
+    re.fwd.setup(nf, true)
+    re.rev.setup(rn, false)
+    re.pike.setup(nf, 2 * p.groups)
+    re.back.setup(nf, 2 * p.groups)
+    re.startOnly = startsText(ast, root)
+    re.nonEmpty = !nullable(ast, root)
+    let pf = prefixOf(ast, root)
+    if pf.high {
+        re.pre.on = true
+        re.pre.high = true
+    }
+    // a pattern that is a set of literals is searched for without the DFA
+    let whole = pf.exact && nf.looks == 0 && p.groups == 1
+    if !pf.high {
+        re.pre.setup(pf.alts, whole)
+    }
+    re.literal = re.pre.on && whole && !pf.high
+    re.loops = re.nonEmpty && !re.pre.on && !re.startOnly && nf.looks == 0
+    ok(re)
+}
+
+/// `s` with every character that has a meaning in a pattern escaped.
+public fun escape(s: String) -> String {
+    var out = ""
+    for c in s.chars() {
+        if "\\.+*?()|[]{{}}^$#&-~".contains(c.toString()) {
+            out += "\\"
+        }
+        out += c.toString()
+    }
+    out
+}

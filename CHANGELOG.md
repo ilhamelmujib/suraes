@@ -11,6 +11,15 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`std.regex`: regular expressions with a linear-time search.** RE2 syntax (as Go's
+  `regexp` and Rust's `regex`), leftmost-first matches, positions in characters, and
+  `isMatch find findAll count captures capturesAll replace replaceAll replaceAllWith
+  split escape`. It searches with a lazy DFA over the UTF-8 bytes, a literal prefilter
+  (memchr, or a Teddy search of up to 8 sequences), and a backtracker for groups; the hot
+  loops are arm64 kernels (NEON, `tools/kernels/regex.c`) with portable code elsewhere.
+  Against Rust's `regex` 1.13 on an Apple M5 it is faster on 11 of 12 workloads (1.03×
+  to 5.7×) and level on captures; a differential fuzzer checks it against Go's
+  `regexp` (`tests/misc/regex`).
 - **A String from bytes in memory, for std modules.** The runtime exports
   `sr_str_from_utf8(p, n)` (a new String of the `n` bytes at `p`, or 0 when they are
   not UTF-8) and `sr_str_from_utf8_unchecked(p, n)` (no check, for parts of a String
