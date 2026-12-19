@@ -16,6 +16,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
   `select id, title` fills a struct whose `done: Bool = false`. `RecordReader` has a new
   method for it, `hasField(at, name)`, with a default (yes) that readers by name override;
   readers that do not keep working as before.
+- **Test helpers in `tests/`.** A file in `tests/` (or `benches/`) imports the modules of
+  `src/` and, after them, those of its own folder, so helpers the tests share
+  (`tests/fixtures.sur`, `tests/support/db.sur`) no longer have to live in `src/`. `src/`
+  cannot import them.
 
 ## [0.5.0] - 2026-12-19
 

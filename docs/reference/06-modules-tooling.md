@@ -17,7 +17,8 @@ myApp/
 │       ├── loader.sur      → module `data.loader`
 │       └── augment.sur     → module `data.augment`
 └── tests/
-    └── model_test.sur
+    ├── model_test.sur
+    └── fixtures.sur        → module `fixtures`, for the tests only
 ```
 
 ### Imports
@@ -126,6 +127,7 @@ fun softmaxSumsToOne() {
 ```
 
 - Tests may live in the same file (compiled only for `suraes test`) or in the `tests/` directory.
+- A file in `tests/` imports the modules of `src/` and, after them, the modules of its own folder: helpers shared by the tests (`import fixtures` is `tests/fixtures.sur`, `import support.db` is `tests/support/db.sur`) live there instead of in `src/`. A file without `@test` is not run. `src/` cannot import them; the same holds for `benches/`.
 - `assertEq(a, b)` shows a readable diff on failure.
 - `assertClose(a, b, tol=1e-5)` compares floats, or tensors of the same shape element by element, with an absolute tolerance; NaN is never close.
 
