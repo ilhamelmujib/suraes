@@ -136,7 +136,9 @@ version is `0.x`, a minor release may break code: every such change is listed un
   connections). The close now wakes the waiter, and a wait that starts after it ends at
   once, so the call returns an error. A new socket that gets a closed one's number starts
   with its waits cleared, so a `connect` that has to wait for the connection is not taken
-  as done at once. Test: `tests/misc/netCloseWakes.sur`.
+  as done at once; so does a descriptor the runtime did not make (a package's own
+  `socketpair`, as `mcp` starts a server with) the first time a task reads, writes or
+  waits on it. Tests: `tests/misc/netCloseWakes.sur`, `tests/misc/netForeignFd.sur`.
 
 - **Lightweight tasks no longer wake sleeping workers for nothing.** A task spawned
   while workers slept woke one without counting it, so the count of workers looking for
