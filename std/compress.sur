@@ -1998,13 +1998,20 @@ unsafe fun longestMatch(sa: Int, headA: Int, prevA: Int, i: Int, n: Int, h: Int,
 /// Encodes `data` as raw DEFLATE (no header or checksum). `level`: 0 (stored) to 9
 /// (smallest); 6 by default. `filtered`: the data is made of differences (the rows of a PNG
 /// after its filters): matches of 5 bytes or fewer are written as literals, which is faster
-/// and, for such data, smaller (zlib's `Z_FILTERED`).
-public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false) -> [UInt8] {
+/// and, for such data, smaller (zlib's `Z_FILTERED`). `last`: false when more data follows
+/// in the same stream (the pieces of one stream made one after the other, as `Z_SYNC_FLUSH`
+/// does: the output ends on a byte boundary and the next piece may start right after it).
+public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: Bool = true) -> [UInt8] {
     let n = data.count
     var padded = data
     padded.addAll([UInt8(0), UInt8(0), UInt8(0), UInt8(0), UInt8(0), UInt8(0), UInt8(0), UInt8(0)])
     let sa = unsafe { bytesAt(padded) } ?? 0
     if sa == 0 || n < 16 || level <= 0 {
+        if !last {
+            let w = BitOut()
+            writeStored(w, data, 0, n, false)
+            return w.out
+        }
         return deflateChecked(data, level)
     }
     let p = paramsOf(level.min(9))
@@ -2152,7 +2159,14 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false) -> [UI
             stw(lfA, b, ldw(lfA, b) + 1)
         }
     }
-    writeBlockFast(w, padded, syms, count, litFreq, distFreq, blockStart, n, true, tabs)
+    writeBlockFast(w, padded, syms, count, litFreq, distFreq, blockStart, n, last, tabs)
+    if !last {
+        // an empty stored block that is not the last: the bits go on to a byte boundary
+        w.put(0, 3)
+        w.align()
+        w.put(0, 16)
+        w.put(0xffff, 16)
+    }
     w.align()
     w.out.truncate(w.pos)
     w.out

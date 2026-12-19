@@ -103,6 +103,22 @@ version is `0.x`, a minor release may break code: every such change is listed un
   (`suraes add postgres@0.1.0`), and writes the full git line to `suraes.toml`.
   `SURAES_PACKAGES_REPO` points it at another repository (a mirror, or a local copy).
 
+- **`deflate(data, last=false)`** in `std.compress` makes a piece of a stream that more
+  pieces follow (zlib's `Z_SYNC_FLUSH`): it ends on a byte boundary, and the pieces put one
+  after the other inflate as one stream. The image package compresses the rows of a PNG
+  this way on several threads. Test: `tests/misc/deflatePieces.sur`.
+
+- **Machine-code kernels for the image package on arm64.** Fifteen NEON kernels (JPEG
+  Huffman decoding, inverse transforms, colour conversion and upsampling, JPEG encoding,
+  resizing, PNG unfiltering, CRC-32, inflate, and image to tensor) are built into the
+  compiler for the `@kernel` functions of `pkg.image`, whose portable bodies give the same
+  bytes and run on other targets. Their C sources are in `tools/kernels/`
+  (`sh tools/kernels/build.sh`, then `tools/kernels/install.py`). With them a 1080p JPEG
+  decodes in 2.9 ms instead of 21 ms and a 4K thumbnail takes 2.2 ms instead of 37 ms
+  (M-series Mac). The runtime exports `sr_t_uninit3` and `sr_t_data` so the codecs fill a
+  tensor in place, and a big byte list of zeros takes fresh pages instead of being
+  cleared.
+
 ### Changed
 
 - **`std.crypto`: SHA-256, HMAC and PBKDF2 run on the processor's SHA instructions.** On

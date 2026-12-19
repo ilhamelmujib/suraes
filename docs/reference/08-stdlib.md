@@ -303,7 +303,7 @@ fun main() -> Result[(), Error] {
 }
 ```
 
-- `deflate(data, level=6, filtered=false)` and `inflate(data)` are raw DEFLATE; `gzip`/`gunzip` and `zlibCompress`/`zlibDecompress` add the header and checksum of each format. `level` is 0 (stored, no compression) to 9 (smallest); 1 is fastest.
+- `deflate(data, level=6, filtered=false, last=true)` and `inflate(data)` are raw DEFLATE (`last=false` makes a piece of a stream that more pieces follow, as zlib's `Z_SYNC_FLUSH`: it ends on a byte boundary, and the pieces put one after the other inflate as one stream); `gzip`/`gunzip` and `zlibCompress`/`zlibDecompress` add the header and checksum of each format. `level` is 0 (stored, no compression) to 9 (smallest); 1 is fastest.
 - Each block is written stored, with the fixed codes, or with its own codes, whichever is smallest; at level 6 the output is about as small as `gzip -6`. `filtered=true` is for data of differences, such as the rows of a PNG after their filters: matches of 5 bytes or fewer are written as literals (zlib's `Z_FILTERED`), which is faster and smaller for such data. `zlibCompress` takes it too.
 - The readers and the writer read and write the lists' memory directly in their inner loops, as `std.crypto` does: `inflate` makes 300 to 1,000 MB/s (it made 125 to 420), and `crc32` 1.5 GB/s.
 - `gunzip` reads files of several members (as `cat a.gz b.gz` makes) and every header field; the CRC-32 and the length are checked. `zlibDecompress` checks the Adler-32 and refuses a preset dictionary.
