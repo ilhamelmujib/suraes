@@ -52,8 +52,46 @@ Before you send one:
 - Add or change a test: an `X.sur` with its `X.expect` in `conformance/tests/`, or an
   `@test` function. The compiler embeds the standard library, so the maintainers run
   the full test suite on a change to `std/` before it is applied.
-- For `editors/`: `npm ci`, then `npm test` and `npm run lint` in `editors/vscode`.
+- For `editors/`: `npm ci`, then `npm run check` in `editors/vscode`.
 - Write in English, and keep one change per pull request.
+
+## Building and testing
+
+The compiler is not built from this repository: install a release
+([install](https://ilhamelmujib.github.io/suraes/install.html)). With `suraes` on your
+PATH:
+
+- **Standard library and examples**: `suraes check`, `suraes run` and `suraes test`
+  on the file or project; the compiler uses its embedded copy of `std/`, so a change
+  to `std/` is tested by the maintainers' full suite before it is applied.
+- **Conformance suite**: `cd conformance && suraes run run.sur`
+  ([conformance/README.md](conformance/README.md)). The suite on `main` may describe
+  features newer than the latest release.
+- **Editor support** (`editors/`): Node.js 24 (the version CI uses); in `editors/vscode`,
+  `npm ci`, then `npm run check` (type checks, lint, tests; the tests run `suraes`)
+  and `npm run build`. `npm run package` makes the `.vsix`.
+- **Fuzz targets** (`fuzz/`): [fuzz/README.md](fuzz/README.md); they build in the
+  ClusterFuzzLite image with `.clusterfuzzlite/build.sh`.
+
+CI runs `npm run check` on every pull request (`.github/workflows/ci.yml`).
+
+## Dependencies
+
+- The standard library and the compiler use no third-party suraes packages; the
+  compiler needs a C compiler and linker on the user's machine.
+- Editor support: npm packages, declared in `editors/vscode/package.json` and locked
+  in `package-lock.json`; install them with `npm ci`. Add a dependency only when the
+  platform or a few lines of code cannot do the job, prefer packages that are widely
+  used and maintained, and say why in the pull request.
+- GitHub Actions are pinned to a full commit SHA, and container base images to a
+  digest.
+- Dependabot proposes updates every week. Because this repository is generated, the
+  maintainer applies an update to the source repository and closes the Dependabot
+  pull request; GitHub's dependency alerts and CodeQL watch for vulnerable
+  dependencies.
+- suraes projects themselves declare dependencies in `suraes.toml` and lock them, with
+  a SHA-256 sum per package, in `suraes.lock`
+  ([reference](docs/reference/06-modules-tooling.md#suraestoml)).
 
 ## Licensing
 
