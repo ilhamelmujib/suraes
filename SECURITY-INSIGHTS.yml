@@ -1,0 +1,104 @@
+# OpenSSF Security Insights (https://github.com/ossf/security-insights).
+# Machine-readable facts about how this project handles security.
+# Update last-updated when a fact changes and last-reviewed at each release.
+header:
+  schema-version: 2.2.0
+  last-updated: '2026-12-20'
+  last-reviewed: '2026-12-20'
+  url: https://raw.githubusercontent.com/ilhamelmujib/suraes/main/SECURITY-INSIGHTS.yml
+
+project:
+  name: suraes
+  homepage: https://ilhamelmujib.github.io/suraes/
+  administrators:
+    - name: ilhamelmujib
+      primary: true
+      social: https://github.com/ilhamelmujib
+  repositories:
+    - name: suraes
+      url: https://github.com/ilhamelmujib/suraes
+      comment: Binary releases, the standard library, examples, editor support, documentation and the conformance suite.
+    - name: setup-suraes
+      url: https://github.com/ilhamelmujib/setup-suraes
+      comment: GitHub Action that installs a verified suraes release.
+    - name: suraes-template
+      url: https://github.com/ilhamelmujib/suraes-template
+      comment: Project template, the same files that `suraes new` writes.
+  documentation:
+    quickstart-guide: https://ilhamelmujib.github.io/suraes/install.html
+    signature-verification: https://github.com/ilhamelmujib/suraes/blob/main/SECURITY.md
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/ilhamelmujib/suraes/blob/main/SECURITY.md
+    comment: Report privately through GitHub security advisories on this repository.
+
+repository:
+  url: https://github.com/ilhamelmujib/suraes
+  status: WIP
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  core-team:
+    - name: ilhamelmujib
+      primary: true
+      social: https://github.com/ilhamelmujib
+  license:
+    url: https://github.com/ilhamelmujib/suraes/blob/main/LICENSE
+    expression: Apache-2.0 AND LicenseRef-suraes-binary
+  documentation:
+    contributing-guide: https://github.com/ilhamelmujib/suraes/blob/main/CONTRIBUTING.md
+    security-policy: https://github.com/ilhamelmujib/suraes/blob/main/SECURITY.md
+    dependency-management-policy: https://github.com/ilhamelmujib/suraes/blob/main/.github/dependabot.yml
+  release:
+    automated-pipeline: true
+    changelog: https://github.com/ilhamelmujib/suraes/blob/main/releases/{version}.md
+    distribution-points:
+      - uri: https://github.com/ilhamelmujib/suraes/releases
+        comment: Release archives, SHA256SUMS signed with cosign, and SLSA provenance.
+      - uri: ghcr.io/ilhamelmujib/suraes
+        comment: Container image for linux/amd64 and linux/arm64, with SBOM and provenance attestations.
+      - uri: https://github.com/ilhamelmujib/homebrew-tap
+        comment: Homebrew formula.
+    attestations:
+      - name: SHA256SUMS signature
+        location: https://github.com/ilhamelmujib/suraes/releases/latest/download/SHA256SUMS.sigstore.json
+        predicate-uri: https://sigstore.dev/bundle
+        comment: Verify with cosign.pub in this repository (see SECURITY.md).
+      - name: SLSA provenance
+        location: https://github.com/ilhamelmujib/suraes/releases
+        predicate-uri: https://slsa.dev/provenance/v1
+        comment: suraes-<version>.intoto.jsonl attached to each release from 0.6.0.
+  security:
+    assessments:
+      self:
+        name: OpenSSF Best Practices self-assessment
+        comment: Criteria answered by the maintainer; the OpenSSF Scorecard result is public at https://scorecard.dev/viewer/?uri=github.com/ilhamelmujib/suraes
+        date: '2026-12-20'
+    tools:
+      - name: CodeQL
+        type: SAST
+        rulesets: [default]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+      - name: ClusterFuzzLite
+        type: fuzzing
+        rulesets: [default]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+        comment: libFuzzer with AddressSanitizer on the JSON, CSV, URL and regex parsers of the standard library.
+      - name: Dependabot
+        type: SCA
+        rulesets: [default]
+        integration: {adhoc: true, ci: false, release: false}
+        results: {}
+      - name: OpenSSF Scorecard
+        type: other
+        rulesets: [default]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+      - name: GitHub secret scanning
+        type: secret
+        rulesets: [default]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+        comment: Push protection is on.

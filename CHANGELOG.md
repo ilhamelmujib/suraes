@@ -35,6 +35,14 @@ version is `0.x`, a minor release may break code: every such change is listed un
   and the thread state is read from glibc's slot directly instead of through
   `pthread_getspecific`. HttpArena's baseline test on arm64 Linux (5 cores): 307K to
   359K requests a second (+17%).
+- **`std.compress` is faster on small inputs**, the size of an HTTP response: the hash
+  tables are sized to the input instead of always 32K entries, the length and distance code
+  tables are built once, and level 1 is a quick level, as in zlib-ng (fixed Huffman codes,
+  with a stored block when that is smaller). Per call, on an Apple M-series Mac, a 2.6 KB
+  JSON body takes 8.2 µs at level 1 (was 33.9 µs) and 23.1 µs at level 6 (was 40.4 µs); a
+  5.2 KB one 14.9 µs and 43.1 µs (were 39.6 and 58.2 µs). Level 6's output is unchanged
+  byte for byte, and a 53 KB body takes the same time as before. Level 1's output is about
+  a third larger than before, the price of the fixed codes.
 
 ### Fixed
 

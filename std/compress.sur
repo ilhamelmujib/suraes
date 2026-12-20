@@ -15,7 +15,9 @@
 //! ```
 //!
 //! `level` goes from 0 (stored, no compression) to 9 (smallest, slowest); 6 is the
-//! default, as in zlib. The readers take `maxSize`: the most bytes the result may have,
+//! default, as in zlib. Level 1 is the quick one, as in zlib-ng: fixed Huffman codes, so a
+//! small response compresses several times faster and comes out about a third larger.
+//! The readers take `maxSize`: the most bytes the result may have,
 //! so that a small input that expands to gigabytes (a "zip bomb") is refused.
 
 import std.unsafe as mem
@@ -1282,6 +1284,78 @@ class Matcher {
 
 /// The length code (257–285) of each match length (3–258), and the distance code of
 /// each distance (1–32768).
+const LENGTH_CODES = [
+    0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 12, 12, 13,
+    13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 17,
+    17, 17, 17, 18, 18, 18, 18, 18, 18, 18, 18, 19, 19, 19, 19, 19, 19, 19, 19, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21,
+    21, 21, 21, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 23, 23, 23, 23, 23,
+    23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24,
+    24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 25, 25, 25, 25, 25,
+    25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25,
+    25, 25, 25, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26,
+    26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27,
+    27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 28,
+]
+
+/// The fixed Huffman codes (RFC 1951 3.2.6) as `emitSymbols` reads them: for each literal or
+/// length symbol the code (bit-reversed) and, 512 further on, its length; for each distance
+/// code the same, 64 further on.
+const FIXED_LIT_TAB = [
+    12, 140, 76, 204, 44, 172, 108, 236, 28, 156, 92, 220, 60, 188, 124, 252, 2, 130, 66, 194, 34, 162, 98, 226,
+    18, 146, 82, 210, 50, 178, 114, 242, 10, 138, 74, 202, 42, 170, 106, 234, 26, 154, 90, 218, 58, 186, 122, 250,
+    6, 134, 70, 198, 38, 166, 102, 230, 22, 150, 86, 214, 54, 182, 118, 246, 14, 142, 78, 206, 46, 174, 110, 238,
+    30, 158, 94, 222, 62, 190, 126, 254, 1, 129, 65, 193, 33, 161, 97, 225, 17, 145, 81, 209, 49, 177, 113, 241,
+    9, 137, 73, 201, 41, 169, 105, 233, 25, 153, 89, 217, 57, 185, 121, 249, 5, 133, 69, 197, 37, 165, 101, 229,
+    21, 149, 85, 213, 53, 181, 117, 245, 13, 141, 77, 205, 45, 173, 109, 237, 29, 157, 93, 221, 61, 189, 125, 253,
+    19, 275, 147, 403, 83, 339, 211, 467, 51, 307, 179, 435, 115, 371, 243, 499, 11, 267, 139, 395, 75, 331, 203, 459,
+    43, 299, 171, 427, 107, 363, 235, 491, 27, 283, 155, 411, 91, 347, 219, 475, 59, 315, 187, 443, 123, 379, 251, 507,
+    7, 263, 135, 391, 71, 327, 199, 455, 39, 295, 167, 423, 103, 359, 231, 487, 23, 279, 151, 407, 87, 343, 215, 471,
+    55, 311, 183, 439, 119, 375, 247, 503, 15, 271, 143, 399, 79, 335, 207, 463, 47, 303, 175, 431, 111, 367, 239, 495,
+    31, 287, 159, 415, 95, 351, 223, 479, 63, 319, 191, 447, 127, 383, 255, 511, 0, 64, 32, 96, 16, 80, 48, 112,
+    8, 72, 40, 104, 24, 88, 56, 120, 4, 68, 36, 100, 20, 84, 52, 116, 3, 131, 67, 195, 35, 163, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+    9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+    9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+    9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+    9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+    7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+    8, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+const FIXED_DIST_TAB = [
+    0, 16, 8, 24, 4, 20, 12, 28, 2, 18, 10, 26, 6, 22, 14, 30, 1, 17, 9, 25, 5, 21, 13, 29,
+    3, 19, 11, 27, 7, 23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+]
+
 fun lengthCodes() -> [Int] {
     var t = List.filled(259, 0)
     for li in 0..<29 {
@@ -1556,6 +1630,12 @@ unsafe fun ld8(a: Int) -> Int = Int(mem.ptr[UInt8](a).read())
 
 unsafe fun ld32(a: Int) -> Int = Int(mem.ptr[UInt32](a).read())
 
+unsafe fun ldu(a: Int, i: Int) -> Int = Int(mem.ptr[UInt32](a + 4 * i).read())
+
+unsafe fun stu(a: Int, i: Int, v: Int) {
+    mem.ptr[UInt32](a + 4 * i).write(UInt32(v & 0xffffffff))
+}
+
 unsafe fun st32(a: Int, v: Int) {
     mem.ptr[UInt32](a).write(UInt32(v & 0xffffffff))
 }
@@ -1575,7 +1655,7 @@ unsafe fun copy(d: Int, s: Int, n: Int) {
 /// The bits written so far, least significant first, as DEFLATE sends them: the bytes are
 /// `out[0:pos]`, the rest of `out` is room, and `acc` holds the `cnt` bits not yet a byte.
 class FastOut {
-    out: [UInt8] = List.filled(65536, UInt8(0))
+    out: [UInt8] = []
     pos: Int = 0
     acc: Int = 0
     cnt: Int = 0
@@ -1737,6 +1817,31 @@ struct Tables {
 }
 
 /// The distance code of every distance 1 to 256, and of 257 to 32768 by (d - 1) >> 7.
+const DIST_CODES = [
+    0, 1, 2, 3, 4, 4, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8,
+    9, 9, 9, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
+    11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12,
+    12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+    13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+    13, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14,
+    14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14,
+    14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14,
+    15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
+    15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
+    15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 0, 0, 16, 17, 18, 18, 19, 19,
+    20, 20, 20, 20, 21, 21, 21, 21, 22, 22, 22, 22, 22, 22, 22, 22, 23, 23, 23, 23, 23, 23, 23, 23,
+    24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 25, 25, 25, 25, 25, 25, 25, 25,
+    25, 25, 25, 25, 25, 25, 25, 25, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26,
+    26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 27, 27, 27, 27, 27, 27, 27, 27,
+    27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27,
+    28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+    28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+    28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29, 29, 29, 29,
+    29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29,
+    29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29,
+    29, 29, 29, 29, 29, 29, 29, 29,
+]
+
 fun distCodes() -> [Int] {
     var t = List.filled(512, 0)
     for d in 1..=256 {
@@ -1759,7 +1864,7 @@ unsafe fun emitSymbols(w: FastOut, syms: Int, count: Int, litTab: Int, distTab: 
     var pos = w.pos
     let base = bytesAt(w.out) ?? 0
     for k in 0..<count {
-        let s = ldw(syms, k)
+        let s = ld32(syms + 4 * k)
         if s < 65536 {
             acc = acc | ldw(litTab, s) << cnt
             cnt = add(cnt, ldw(litTab, add(512, s)))
@@ -1816,7 +1921,28 @@ fun emitTable(codes: [Int], lens: [Int], offset: Int) -> [Int] {
 /// Writes one block of the symbols `syms[0:count]` (a literal is its byte, a match is
 /// `length << 16 | distance`) that stand for the bytes `data[from:to]`, as the smallest of
 /// stored, fixed and dynamic codes.
-fun writeBlockFast(w: FastOut, data: [UInt8], syms: [Int], count: Int, litFreq: [Int], distFreq: [Int], from: Int, to: Int, last: Bool, tabs: Tables) {
+fun writeBlockFast(w: FastOut, data: [UInt8], syms: [UInt8], count: Int, litFreq: [Int], distFreq: [Int], from: Int, to: Int, last: Bool, tabs: Tables, quick: Bool) {
+    if quick {
+        // Fixed codes, as zlib-ng's quick level has: no symbol counts, no code lengths, no
+        // tables to write. The block is stored instead when the codes would expand it.
+        let startPos = w.pos
+        let startAcc = w.acc
+        let startCnt = w.cnt
+        w.put(if last { 1 } else { 0 }, 1)
+        w.put(1, 2)
+        w.ensure(count * 6 + 64)
+        unsafe {
+            emitSymbols(w, bytesAt(syms) ?? 0, count, wordsAt(FIXED_LIT_TAB), wordsAt(FIXED_DIST_TAB), wordsAt(tabs.lcode), wordsAt(tabs.dcode))
+        }
+        w.put(0, 7)
+        if (w.pos - startPos) * 8 + w.cnt - startCnt > (to - from) * 8 + 40 * ((to - from) / 65535 + 1) {
+            w.pos = startPos
+            w.acc = startAcc
+            w.cnt = startCnt
+            writeStoredFast(w, data, from, to, last)
+        }
+        return
+    }
     var lf = litFreq
     lf[256] = 1
     var litLens = codeLengthsFast(lf, 15)
@@ -1908,7 +2034,7 @@ fun writeBlockFast(w: FastOut, data: [UInt8], syms: [Int], count: Int, litFreq: 
     // room for the worst case: 48 bits a symbol
     w.ensure(count * 6 + 64)
     unsafe {
-        emitSymbols(w, wordsAt(syms), count, wordsAt(litTab), wordsAt(distTab), wordsAt(tabs.lcode), wordsAt(tabs.dcode))
+        emitSymbols(w, bytesAt(syms) ?? 0, count, wordsAt(litTab), wordsAt(distTab), wordsAt(tabs.lcode), wordsAt(tabs.dcode))
     }
     w.put(litCodes[256], litLens[256])
 }
@@ -1940,14 +2066,14 @@ fun writeStoredFast(w: FastOut, data: [UInt8], from: Int, to: Int, last: Bool) {
 }
 
 /// The hash of the three bytes at `p`.
-unsafe fun hash3(p: Int) -> Int = ((ld32(p) & 0xffffff) * 2654435761 >> 17) & 32767
+unsafe fun hash3(p: Int, hm: Int) -> Int = ((ld32(p) & 0xffffff) * 2654435761 >> 17) & hm
 
 /// The hash of the four bytes at `p`.
-unsafe fun hash4(p: Int) -> Int = ((ld32(p) * 789595283) >> 13) & 32767
+unsafe fun hash4(p: Int, hm: Int) -> Int = ((ld32(p) * 789595283) >> 13) & hm
 
 /// The longest earlier copy of the bytes at `i` that is longer than `prevLen`: `length << 16
 /// | distance`, or 0. `head` and `prev` are the chains (positions plus one).
-unsafe fun longestMatch(sa: Int, headA: Int, prevA: Int, i: Int, n: Int, h: Int, prevLen: Int, chain0: Int, nice: Int, good: Int, four: Bool) -> Int {
+unsafe fun longestMatch(sa: Int, headA: Int, prevA: Int, i: Int, n: Int, h: Int, prevLen: Int, chain0: Int, nice: Int, good: Int, four: Bool, pm: Int) -> Int {
     let most = sub(n, i).min(258)
     if prevLen >= most {
         return 0
@@ -1955,7 +2081,7 @@ unsafe fun longestMatch(sa: Int, headA: Int, prevA: Int, i: Int, n: Int, h: Int,
     var best = prevLen
     var bestDist = 0
     var chain = if prevLen >= good { chain0 >> 2 } else { chain0 }
-    var cand = sub(ldw(headA, h), 1)
+    var cand = sub(ldu(headA, h), 1)
     let lowest = sub(i, MAX_DIST)
     let here = add(sa, i)
     // the bytes that every candidate must share: the three or four the hash was made from
@@ -1982,7 +2108,7 @@ unsafe fun longestMatch(sa: Int, headA: Int, prevA: Int, i: Int, n: Int, h: Int,
                 atBest = ld8(add(here, best))
             }
         }
-        let next = sub(ldw(prevA, cand & 32767), 1)
+        let next = sub(ldu(prevA, cand & pm), 1)
         if next >= cand {
             break
         }
@@ -2023,18 +2149,28 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
     // data of differences (a PNG's rows) has no use for matches of 5 or fewer bytes: the hash
     // is made of four bytes, so the chains hold only places that can give a longer one
     let four = filtered
+    let quick = level == 1 && !filtered
     let w = FastOut()
-    var head = List.filled(32768, 0)
-    var prev = List.filled(32768, 0)
-    var syms = List.filled(BLOCK_SYMS, 0)
+    // Scratch sized to the input: a response of a few KB must not allocate (and zero, and
+    // give back) the 700 KB a 32 KB window needs. Positions and symbols are 32-bit.
+    let hbits = if n <= 2048 { 11 } else if n <= 8192 { 12 } else if n <= 16384 { 13 } else if n <= 32768 { 14 } else { 15 }
+    let hm = (1 << hbits) - 1
+    // below 32 KB the chain is indexed by the position itself; above it, by the window
+    let pm = if n <= 32768 { 0xffffffff } else { 32767 }
+    let prevCount = if n <= 32768 { n + 8 } else { 32768 }
+    let symCap = (if n + 2 < BLOCK_SYMS { n + 2 } else { BLOCK_SYMS })
+    w.out = List.filled(n / 2 + 1024, UInt8(0))
+    var head = List.filled(4 << hbits, UInt8(0))
+    var prev = List.filled(4 * prevCount, UInt8(0))
+    var syms = List.filled(4 * symCap, UInt8(0))
     var litFreq = List.filled(286, 0)
     var distFreq = List.filled(30, 0)
-    let headA = unsafe { wordsAt(head) }
-    let prevA = unsafe { wordsAt(prev) }
-    let symsA = unsafe { wordsAt(syms) }
+    let headA = unsafe { bytesAt(head) } ?? 0
+    let prevA = unsafe { bytesAt(prev) } ?? 0
+    let symsA = unsafe { bytesAt(syms) } ?? 0
     let lfA = unsafe { wordsAt(litFreq) }
     let dfA = unsafe { wordsAt(distFreq) }
-    let tabs = Tables(lcode=lengthCodes(), dcode=distCodes())
+    let tabs = Tables(lcode=LENGTH_CODES, dcode=DIST_CODES)
     let lcodeA = unsafe { wordsAt(tabs.lcode) }
     let dcodeA = unsafe { wordsAt(tabs.dcode) }
     var count = 0
@@ -2050,14 +2186,14 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
         var m = 0
         unsafe {
             if sub(n, i) >= 3 {
-                let h = if four { hash4(sa + i) } else { hash3(sa + i) }
-                let head0 = ldw(headA, h)
+                let h = if four { hash4(sa + i, hm) } else { hash3(sa + i, hm) }
+                let head0 = ldu(headA, h)
                 // (an empty chain, or one whose first place is too far back, has no match)
                 if head0 > i - MAX_DIST && (fast || prevLen < maxLazy) {
-                    m = longestMatch(sa, headA, prevA, i, n, h, if fast { 2 } else { prevLen }, chainMax, niceLen, goodLen, four)
+                    m = longestMatch(sa, headA, prevA, i, n, h, if fast { 2 } else { prevLen }, chainMax, niceLen, goodLen, four, pm)
                 }
-                stw(prevA, i & 32767, head0)
-                stw(headA, h, i + 1)
+                stu(prevA, i & pm, head0)
+                stu(headA, h, i + 1)
             }
         }
         if m != 0 {
@@ -2070,7 +2206,7 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
         if fast {
             if curLen >= 3 {
                 unsafe {
-                    stw(symsA, count, (curLen << 16) | curDist)
+                    stu(symsA, count, (curLen << 16) | curDist)
                     count = add(count, 1)
                     let li = ldw(lcodeA, curLen)
                     stw(lfA, 257 + li, ldw(lfA, 257 + li) + 1)
@@ -2080,9 +2216,9 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
                     if curLen <= maxLazy {
                         for k in 1..<curLen {
                             if add(add(i, k), 3) <= n {
-                                let h2 = if four { hash4(sa + i + k) } else { hash3(sa + i + k) }
-                                stw(prevA, (i + k) & 32767, ldw(headA, h2))
-                                stw(headA, h2, i + k + 1)
+                                let h2 = if four { hash4(sa + i + k, hm) } else { hash3(sa + i + k, hm) }
+                                stu(prevA, (i + k) & pm, ldu(headA, h2))
+                                stu(headA, h2, i + k + 1)
                             }
                         }
                     }
@@ -2091,7 +2227,7 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
             } else {
                 unsafe {
                     let b = ld8(add(sa, i))
-                    stw(symsA, count, b)
+                    stu(symsA, count, b)
                     count = add(count, 1)
                     stw(lfA, b, ldw(lfA, b) + 1)
                 }
@@ -2100,7 +2236,7 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
         } else if prevLen >= 3 && curLen <= prevLen {
             // the match found one position back wins
             unsafe {
-                stw(symsA, count, (prevLen << 16) | prevDist)
+                stu(symsA, count, (prevLen << 16) | prevDist)
                 count = add(count, 1)
                 let li = ldw(lcodeA, prevLen)
                 stw(lfA, 257 + li, ldw(lfA, 257 + li) + 1)
@@ -2111,9 +2247,9 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
                 var q = add(i, 1)
                 while q < end {
                     if add(q, 3) <= n {
-                        let h2 = if four { hash4(sa + q) } else { hash3(sa + q) }
-                        stw(prevA, q & 32767, ldw(headA, h2))
-                        stw(headA, h2, q + 1)
+                        let h2 = if four { hash4(sa + q, hm) } else { hash3(sa + q, hm) }
+                        stu(prevA, q & pm, ldu(headA, h2))
+                        stu(headA, h2, q + 1)
                     }
                     q = add(q, 1)
                 }
@@ -2124,7 +2260,7 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
         } else if pending {
             unsafe {
                 let b = ld8(sub(add(sa, i), 1))
-                stw(symsA, count, b)
+                stu(symsA, count, b)
                 count = add(count, 1)
                 stw(lfA, b, ldw(lfA, b) + 1)
             }
@@ -2140,7 +2276,7 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
         if count >= sub(BLOCK_SYMS, 1) {
             // (a byte whose match is still to be decided is not in this block)
             let to = if pending { i - 1 } else { i }
-            writeBlockFast(w, padded, syms, count, litFreq, distFreq, blockStart, to, false, tabs)
+            writeBlockFast(w, padded, syms, count, litFreq, distFreq, blockStart, to, false, tabs, quick)
             count = 0
             blockStart = to
             for k in 0..<286 {
@@ -2154,12 +2290,12 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
     if pending {
         unsafe {
             let b = ld8(sub(add(sa, n), 1))
-            stw(symsA, count, b)
+            stu(symsA, count, b)
             count = add(count, 1)
             stw(lfA, b, ldw(lfA, b) + 1)
         }
     }
-    writeBlockFast(w, padded, syms, count, litFreq, distFreq, blockStart, n, last, tabs)
+    writeBlockFast(w, padded, syms, count, litFreq, distFreq, blockStart, n, last, tabs, quick)
     if !last {
         // an empty stored block that is not the last: the bits go on to a byte boundary
         w.put(0, 3)
