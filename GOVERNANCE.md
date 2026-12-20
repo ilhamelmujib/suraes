@@ -18,7 +18,8 @@ needs. Neither can merge to `main`.
 - **Maintainer**: decides what goes into the language, the standard library and the
   tools; reviews and applies contributions; makes and signs releases; answers
   security reports ([SECURITY.md](SECURITY.md)); keeps the release key and the
-  account credentials safe.
+  account credentials safe, with two-factor authentication (passkeys or an
+  authenticator app) on every account that has access.
 - **Contributor**: anyone who reports a bug, proposes a change or sends a pull
   request ([CONTRIBUTING.md](CONTRIBUTING.md)). Contributors need no access: pull
   requests are applied by the maintainer.
