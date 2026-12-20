@@ -1,0 +1,88 @@
+# Publishes the suraes image, ghcr.io/ilhamelmujib/suraes (docker/Dockerfile), for
+# linux/amd64 and linux/arm64 when a release is published, or by hand for a version.
+# A pre-release gets only its version tag; a release also gets `latest`.
+name: docker
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to package, such as 0.6.0
+        required: true
+
+permissions: read-all
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # to push to ghcr.io
+      packages: write
+      # to sign the image's build provenance
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: v
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${RELEASE_TAG:-$INPUT_VERSION}"
+          version="${version#v}"
+          case "$version" in
+            ''|*[!0-9A-Za-z.-]*) echo "::error::bad version '$version'"; exit 1 ;;
+          esac
+          image=ghcr.io/ilhamelmujib/suraes
+          tags="$image:$version"
+          case "$version" in
+            *-*) ;;
+            *) if [ "$PRERELEASE" != true ]; then tags="$tags,$image:latest"; fi ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # build for this runner first and check that the compiler builds and tests a project
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker
+          build-args: VERSION=${{ steps.v.outputs.version }}
+          load: true
+          tags: suraes-test
+      - run: |
+          docker run --rm suraes-test
+          docker run --rm --entrypoint sh suraes-test -c \
+            'cd /tmp && suraes new hello && cd hello && suraes test && suraes run'
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker
+          build-args: VERSION=${{ steps.v.outputs.version }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.v.outputs.tags }}
+          sbom: true
+          provenance: mode=max
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/ilhamelmujib/suraes
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

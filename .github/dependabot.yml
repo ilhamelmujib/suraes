@@ -18,3 +18,11 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories: [/docker, /.clusterfuzzlite]
+    schedule:
+      interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]
