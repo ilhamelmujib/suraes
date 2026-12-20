@@ -63,6 +63,8 @@ repository:
         comment: Container image for linux/amd64 and linux/arm64, with SBOM and provenance attestations.
       - uri: https://github.com/ilhamelmujib/homebrew-tap
         comment: Homebrew formula.
+      - uri: https://github.com/ilhamelmujib/suraes/blob/main/flake.nix
+        comment: Nix flake installing the release archives, checked against their SHA-256 sums.
     attestations:
       - name: SHA256SUMS signature
         location: https://github.com/ilhamelmujib/suraes/releases/latest/download/SHA256SUMS.sigstore.json

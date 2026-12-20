@@ -58,6 +58,12 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Changed
 
+- **`json.decode` is faster on typical objects.** A string with no escape is copied in one
+  step, an integer of up to 18 digits is read without making a string, whitespace and
+  punctuation are read in place, and a decoder finds each field from where it found the
+  last one (fields are usually asked for in the order of the text). With `crypto.hmacWith`
+  copying its states and blocks in one scratch list, a jwt HS256 verification went from
+  about 3.3 µs to 1.7 µs on an Apple M-series Mac (Go's golang-jwt: 1.67 µs).
 - **ECDSA on P-256 is a machine-code kernel** on arm64 and x86-64 (Linux and macOS;
   `tools/kernels/p256.c`): the field in four 64-bit limbs with the reduction P-256's prime
   allows, Jacobian points, a table of 43 x 32 multiples of the base point for signed 6-bit

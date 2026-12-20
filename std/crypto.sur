@@ -874,6 +874,65 @@ fun lastBlocks(data: [UInt8], at: Int, before: Int) -> [UInt8] {
 /// whole blocks and its last one go through the kernel, then the inner hash (32 bytes
 /// and padding: one block) through the outer state.
 fun macHw(k: HmacKey, data: [UInt8]) -> [UInt8] {
+    // one scratch list: the inner state (32 bytes), the outer state (32), the last
+    // block or two (128), the outer block (64)
+    let w = List.filled(256, UInt8(0))
+    let out = List.filled(32, UInt8(0))
+    let d = if data.isEmpty { 1 } else { unsafe { bytesAt(data) } ?? 0 }
+    let wa = unsafe { bytesAt(w) } ?? 0
+    let oa = unsafe { bytesAt(out) } ?? 0
+    let ia = unsafe { bytesAt(k.innerLe) } ?? 0
+    let ua = unsafe { bytesAt(k.outerLe) } ?? 0
+    if d == 0 || wa == 0 || oa == 0 || ia == 0 || ua == 0 {
+        return macHwLists(k, data)
+    }
+    unsafe {
+        let st = wa
+        let so = wa + 32
+        let last = wa + 64
+        let blk = wa + 192
+        let _ = cMemcpy(st, ia, 32)
+        let _ = cMemcpy(so, ua, 32)
+        let n = data.count
+        let whole = n / 64
+        if whole > 0 {
+            sha256Blocks(st, d, whole)
+        }
+        // the tail, the 0x80 marker and the length in bits (of the key block too)
+        let tail = n - 64 * whole
+        if tail > 0 {
+            let _ = cMemcpy(last, d + 64 * whole, tail)
+        }
+        mem.ptr[UInt8](last + tail).write(UInt8(0x80))
+        let lb = if tail < 56 { 64 } else { 128 }
+        let bits = (64 + n) * 8
+        for j in 0..<8 {
+            mem.ptr[UInt8](last + lb - 1 - j).write(UInt8((bits >> (8 * j)) & 255))
+        }
+        sha256Blocks(st, last, lb / 64)
+        // the outer message: the inner hash (big-endian words), padding, the length of
+        // 64 + 32 bytes
+        for i in 0..<8 {
+            mem.ptr[UInt32](blk + 4 * i).write(UInt32(bswap32(Int(mem.ptr[UInt32](st + 4 * i).read()))))
+        }
+        mem.ptr[UInt8](blk + 32).write(UInt8(0x80))
+        mem.ptr[UInt8](blk + 62).write(UInt8(3))
+        sha256Blocks(so, blk, 1)
+        for i in 0..<8 {
+            mem.ptr[UInt32](oa + 4 * i).write(UInt32(bswap32(Int(mem.ptr[UInt32](so + 4 * i).read()))))
+        }
+    }
+    out
+}
+
+/// The 4 bytes of a 32-bit word in the other order.
+fun bswap32(x: Int) -> Int = ((x & 255) << 24) | ((x & 0xff00) << 8) | ((x >> 8) & 0xff00) | ((x >> 24) & 255)
+
+@extern("memcpy")
+unsafe fun cMemcpy(d: Int, s: Int, n: Int) -> Int
+
+/// `macHw` on lists whose elements are not bytes.
+fun macHwLists(k: HmacKey, data: [UInt8]) -> [UInt8] {
     var st = copyState(k.innerLe)
     let whole = data.count / 64
     if whole > 0 {
