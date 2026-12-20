@@ -6,6 +6,8 @@ conformance suite and the VS Code extension, and the compiler is released as bin
 only ([LICENSE](LICENSE)). So contributions work a little differently from most
 projects, as described below.
 
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Reporting a bug
 
 Open an [issue](https://github.com/ilhamelmujib/suraes/issues). Please give:

@@ -284,7 +284,8 @@ The [Packages page](https://ilhamelmujib.github.io/suraes/packages.html) has eac
 The compiler and the runtime are not published as source code. This repository is
 updated automatically from the development repository; please report bugs and ideas in
 [Issues](https://github.com/ilhamelmujib/suraes/issues), and see
-[CONTRIBUTING.md](CONTRIBUTING.md) for pull requests. Who maintains the project is in
+[CONTRIBUTING.md](CONTRIBUTING.md) for pull requests, and the
+[code of conduct](CODE_OF_CONDUCT.md). Who maintains the project is in
 [GOVERNANCE.md](GOVERNANCE.md); its threats and defenses are in
 [SECURITY-ASSESSMENT.md](SECURITY-ASSESSMENT.md), and, for tools, in
 [SECURITY-INSIGHTS.yml](SECURITY-INSIGHTS.yml) (OpenSSF Security Insights).
