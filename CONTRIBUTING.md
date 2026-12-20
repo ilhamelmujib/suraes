@@ -53,7 +53,8 @@ Before you send one:
   `@test` function. The compiler embeds the standard library, so the maintainers run
   the full test suite on a change to `std/` before it is applied.
 - For `editors/`: `npm ci`, then `npm run check` in `editors/vscode`.
-- Write in English, and keep one change per pull request.
+- Write in English, keep one change per pull request, and sign off each commit
+  (`git commit -s`, see [Licensing](#licensing)).
 
 ## Building and testing
 
@@ -73,7 +74,25 @@ PATH:
 - **Fuzz targets** (`fuzz/`): [fuzz/README.md](fuzz/README.md); they build in the
   ClusterFuzzLite image with `.clusterfuzzlite/build.sh`.
 
-CI runs `npm run check` on every pull request (`.github/workflows/ci.yml`).
+### When tests run
+
+- **Every commit of the development repository**: the full suite (the conformance
+  tests, the tools' tests and the compiler's own tests), before the commit is made.
+- **Every pull request and every change to `main` here**
+  (`.github/workflows/ci.yml`): `npm run check` for the editor support, the
+  dependency review, the DCO check and CodeQL; a pull request cannot be merged until
+  they pass.
+- **Nightly**: the fuzz targets (ClusterFuzzLite), and weekly the OpenSSF Scorecard.
+- **Every release**: the full suite again, and each archive is run on its platform
+  before it is published.
+
+### Tests are part of a change
+
+A change that fixes a bug adds a test that fails without the fix. A new feature, a
+change of behaviour, or a new public function in the standard library adds or
+updates tests that cover it (a conformance test, an `@test` function, or a test of
+the editor support), and a pull request without them is not applied unless it says
+why none is possible.
 
 ## Dependencies
 
@@ -94,6 +113,14 @@ CI runs `npm run check` on every pull request (`.github/workflows/ci.yml`).
   ([reference](docs/reference/06-modules-tooling.md#suraestoml)).
 
 ## Licensing
+
+Every commit of a pull request must be signed off: add `-s` to `git commit`, which
+ends the message with `Signed-off-by: Your Name <you@example.com>` (the name and email
+of the commit's author). This certifies the
+[Developer Certificate of Origin](https://developercertificate.org/): that you wrote
+the change, or otherwise have the right to submit it under the project's license.
+The "DCO sign-off" check fails on a commit without it; `git commit --amend -s` or
+`git rebase --signoff main` adds it to commits already made.
 
 By sending a contribution you agree that it is licensed under the
 [Apache License 2.0](LICENSE-APACHE), as the code in this repository is, and that the

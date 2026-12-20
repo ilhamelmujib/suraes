@@ -1,0 +1,28 @@
+@@@ run
+@@@ stdout
+ok   valid 32-byte hash
+ok   high s
+ok   r = 0
+ok   s = 0
+ok   r = n
+ok   s = n
+ok   r of 33 bytes
+ok   r + 1
+ok   other hash
+ok   y + 1 (off the curve)
+ok   x + p
+ok   y = -y (other point)
+ok   compressed prefix
+ok   short key
+ok   short r and s
+ok   valid 0-byte hash
+ok   valid 1-byte hash
+ok   valid 20-byte hash
+ok   valid 48-byte hash
+ok   valid 64-byte hash
+ok   valid 32-byte hash
+ok   valid 32-byte hash
+ok   valid 33-byte hash
+ok   valid 31-byte hash
+ok   r below 2^248, trimmed
+40 fresh keys: 0 failures

@@ -1,4 +1,4 @@
-# Checks that run on every pull request and on main: the editor support (VS Code
+# Checks that run on every pull request and on main. The editor support (VS Code
 # extension, chat panel, web chat) is type-checked, linted and tested against the
 # latest suraes release. The language itself is tested by the conformance suite
 # before every commit of the development repository; the suite on main may describe
@@ -39,3 +39,44 @@ jobs:
       - name: Type-check, lint and test
         run: npm run check
         working-directory: editors/vscode
+
+  # Blocks a pull request that adds a dependency with a known vulnerability of high
+  # or critical severity (CONTRIBUTING.md, "Dependencies").
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  # Every commit of a pull request carries a Signed-off-by line: the Developer
+  # Certificate of Origin (CONTRIBUTING.md, "Licensing"). Commits by bots are exempt.
+  dco:
+    name: DCO sign-off
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check sign-offs
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for c in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            author=$(git log -1 --format='%an <%ae>' "$c")
+            case "$author" in *'[bot]'*) continue ;; esac
+            want="Signed-off-by: $author"
+            if ! git log -1 --format='%(trailers:key=Signed-off-by,valueonly=false)' "$c" | grep -qiF "$want"; then
+              echo "::error::commit $(git log -1 --format='%h %s' "$c") has no '$want' line (use git commit -s)"
+              missing=1
+            fi
+          done
+          exit $missing

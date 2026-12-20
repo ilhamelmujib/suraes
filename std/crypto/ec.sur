@@ -19,10 +19,212 @@
 // repeats with a probability of 2^-128 or less. The compiled code's timing is not
 // audited at the instruction level, and a cache or a branch predictor is not hidden
 // from a local attacker beyond the data-independent access pattern.
+//
+// On arm64 and x86-64 (Linux and macOS), P-256's `verify`, `verifyWith`, `sign` and
+// `publicKey` run in one machine-code kernel (`p256`, from tools/kernels/p256.c): the
+// field in four 64-bit limbs with the reduction p's form allows, Jacobian points, a table
+// of 43 x 32 affine multiples of the base point for signed 6-bit windows (built on first
+// use in about 0.4 ms), a width-5 NAF of the key's scalar in `verify` (four interleaved
+// ones over a prepared key in `verifyWith`). The same rules hold there: the secret
+// scalars go through a comb that reads every entry of a window under masks, and `sign`
+// inverts the nonce k blinded (k b for a fresh random b, inverted with the binary extended
+// Euclid, times b), so the timing depends only on k b; `verify` (public data) inverts with
+// the same Euclid and branches freely. P-384, ECDH and the other targets
+// run the code below.
 
 import std.crypto.bn.*
 import std.crypto.{Digest, hmac, hashLen}
 import std.crypto
+import std.unsafe as mem
+
+// ---------- the P-256 kernel ----------
+
+@extern("sr_list_release")
+unsafe fun listRelease(l: Int) -> Bool
+
+/// The P-256 kernel: `op` 0 builds the table in block `p`, 1 verifies, 2 multiplies the
+/// base point, 3 signs; otherwise `p` is the address of the arguments (see
+/// tools/kernels/p256.c). The portable body (no kernel on this target) says -1.
+@kernel("p256")
+unsafe fun p256Kernel(op: Int, p: Int) -> Int = -1
+
+const BYTE_ELEMS = 2
+
+/// The address of an `[Int]` list's first element (its owner keeps it alive).
+unsafe fun intsAddr(l: [Int]) -> Int {
+    let p = mem.transmute[Int](l)
+    let data = mem.ptr[Int](p + 16).read()
+    let _ = listRelease(p)
+    data
+}
+
+/// The address of a byte list's first byte, or 0 when its elements are not bytes.
+unsafe fun bytesAt(l: [UInt8]) -> Int {
+    let p = mem.transmute[Int](l)
+    let flags = mem.ptr[Int](p + 24).read()
+    let data = mem.ptr[Int](p + 16).read()
+    let _ = listRelease(p)
+    if (flags & BYTE_ELEMS) == 0 {
+        return 0
+    }
+    data
+}
+
+/// `l` as a list whose elements are bytes (itself, or a copy).
+fun packed(l: [UInt8]) -> [UInt8] {
+    if l.count == 0 || unsafe { bytesAt(l) } != 0 {
+        return l
+    }
+    var out = List.filled(l.count, UInt8(0))
+    for i in 0..<l.count {
+        out[i] = l[i]
+    }
+    out
+}
+
+/// `b` (at most 32 bytes) as 32 bytes, zeros in front, as a list whose address can be taken.
+fun bytes32(b: [UInt8]) -> [UInt8] {
+    var out = packed(List.filled(32, UInt8(0)))
+    for i in 0..<b.count {
+        out[32 - b.count + i] = b[i]
+    }
+    out
+}
+
+/// The block's words: 0-3 p - 2 (for the field's inverse), 8 the ready flag, from 16 the table.
+const P256_WORDS = 16 + 43 * 32 * 8
+const P256_READY = 8
+const P256_PM2 = [-3, 4294967295, 0, -4294967295]
+
+@extern("sr_atomic_load")
+unsafe fun atomicLoadAt(o: Int) -> Int
+
+@extern("sr_atomic_store")
+unsafe fun atomicStoreAt(o: Int, w: Int)
+
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> Int
+
+@extern("free")
+unsafe fun cFree(p: Int)
+
+/// The address of the kernel's block, built on first use and kept for the life of the
+/// program; 0 before that, -1 where there is no kernel.
+static var P256_PTR: Int = 0
+
+/// The block's address, building it the first time (two tasks that race build one each;
+/// the later pointer wins and the other block stays unused); -1 without a kernel.
+unsafe fun p256Block() -> Int {
+    let known = P256_PTR
+    if known == -1 {
+        return -1
+    }
+    if known != 0 {
+        // the builder sets the flag (with release) after the last word of the table
+        while atomicLoadAt(known + 8 * P256_READY - 8) == 0 {
+        }
+        return known
+    }
+    // 64-byte aligned: a table entry is one cache line
+    let raw = cMalloc(8 * P256_WORDS + 64)
+    let blk = (raw + 63) & -64
+    for i in 0..<16 {
+        mem.ptr[Int](blk + 8 * i).write(0)
+    }
+    for i in 0..<4 {
+        mem.ptr[Int](blk + 8 * i).write(P256_PM2[i])
+    }
+    if p256Kernel(0, blk) != 0 {
+        cFree(raw)
+        P256_PTR = -1
+        return -1
+    }
+    atomicStoreAt(blk + 8 * P256_READY - 8, 1)
+    P256_PTR = blk
+    blk
+}
+
+/// The kernel's block when `c` is P-256 and this target has the kernel; else -1.
+fun p256Of(c: Curve) -> Int {
+    if c.size != 32 {
+        return -1
+    }
+    unsafe { p256Block() }
+}
+
+/// Whether the `size` bytes of `k` are a scalar in [1, n - 1].
+fun scalarOk(c: Curve, k: [UInt8]) -> Bool {
+    if k.count != c.size {
+        return false
+    }
+    let ki = fromBytes(k, c.s.n)
+    isZero(ki) == 0 && lessThan(ki, c.s.m)
+}
+
+fun p256Verify(blk: Int, key: [UInt8], e: [UInt8], r: [UInt8], s: [UInt8]) -> Bool {
+    if key.count != 65 || key[0] != 4 || r.count > 32 || s.count > 32 {
+        return false
+    }
+    let k = packed(key)
+    let m = packed(e)
+    let rb = bytes32(r)
+    let sb = bytes32(s)
+    var a = List.filled(6, 0)
+    unsafe {
+        a[0] = blk
+        a[1] = bytesAt(k) + 1
+        a[2] = bytesAt(m)
+        a[3] = m.count
+        a[4] = bytesAt(rb)
+        a[5] = bytesAt(sb)
+        return p256Kernel(1, intsAddr(a)) == 1
+    }
+}
+
+/// k G as 04 || x || y, for a scalar k in [1, n - 1] of 32 bytes.
+fun p256Public(blk: Int, k: [UInt8]) -> [UInt8] {
+    let kb = packed(k)
+    var out = packed(List.filled(64, UInt8(0)))
+    var a = List.filled(3, 0)
+    let ok = unsafe {
+        a[0] = blk
+        a[1] = bytesAt(kb)
+        a[2] = bytesAt(out)
+        p256Kernel(2, intsAddr(a))
+    }
+    if ok != 1 {
+        return []
+    }
+    var res: [UInt8] = [4]
+    res.addAll(out)
+    res
+}
+
+/// r || s for private key `d` and nonce `k` (both valid scalars of 32 bytes); nil when r
+/// or s is 0.
+fun p256Sign(blk: Int, d: [UInt8], e: [UInt8], k: [UInt8]) -> [UInt8]? {
+    let db = packed(d)
+    let m = packed(e)
+    let kb = packed(k)
+    var out = packed(List.filled(64, UInt8(0)))
+    // the blinding of the nonce's inverse (see tools/kernels/p256.c)
+    let blind = packed(crypto.randomBytes(32))
+    var a = List.filled(7, 0)
+    let ok = unsafe {
+        a[0] = blk
+        a[1] = bytesAt(db)
+        a[2] = bytesAt(m)
+        a[3] = m.count
+        a[4] = bytesAt(kb)
+        a[5] = bytesAt(out)
+        a[6] = bytesAt(blind)
+        p256Kernel(3, intsAddr(a))
+    }
+    if ok != 1 {
+        return nil
+    }
+    some(out)
+}
 
 /// A curve y^2 = x^3 - 3x + b over GF(p), with its base point and the group order n.
 public struct Curve {
@@ -474,6 +676,10 @@ public fun newPrivate(c: Curve) -> [UInt8] {
 
 /// The public key (04 || x || y) of private key `k`.
 public fun publicKey(c: Curve, k: [UInt8]) -> [UInt8] {
+    let blk = p256Of(c)
+    if blk > 0 && scalarOk(c, k) {
+        return p256Public(blk, k)
+    }
     var w = newWs(c, 0)
     mulBase(c, &w, fromBytes(k, (k.count + 7) / 8))
     when affine(c, w) {
@@ -505,6 +711,10 @@ fun hashInt(c: Curve, e: [UInt8]) -> [Int] {
 /// Whether (`r`, `s`) is a valid ECDSA signature by public key `key` (04 || x || y)
 /// of hash `e`. Public data only: it may take more or less time.
 public fun verify(c: Curve, key: [UInt8], e: [UInt8], r: [UInt8], s: [UInt8]) -> Bool {
+    let blk = p256Of(c)
+    if blk > 0 {
+        return p256Verify(blk, key, e, r, s)
+    }
     var w = newWs(c, 48)
     if !decode(c, &w, key) {
         return false
@@ -549,6 +759,70 @@ public fun verify(c: Curve, key: [UInt8], e: [UInt8], r: [UInt8], s: [UInt8]) ->
         return !lessThan(rm2, x) && !lessThan(x, rm2)
     }
     false
+}
+
+/// A public key prepared for checking many signatures, as `std.crypto.ed25519`'s: decoded
+/// and checked once and, on P-256 where the kernel runs, with the odd multiples of it, of
+/// 2^64, 2^128 and 2^192 times it tabulated, so that [verifyWith] does a quarter of the
+/// doublings of [verify].
+public struct Verifier {
+    curve: Curve
+    /// the key (04 || x || y)
+    public key: [UInt8]
+    /// whether the key is a point of the curve (a verifier of another key verifies nothing)
+    public valid: Bool
+    /// the kernel's table of the key (empty without the kernel)
+    words: [Int]
+}
+
+/// Prepares the public key `key` (04 || x || y) of curve `c` for [verifyWith].
+public fun verifier(c: Curve, key: [UInt8]) -> Verifier {
+    let blk = p256Of(c)
+    if blk > 0 {
+        if key.count != 65 || key[0] != 4 {
+            return Verifier(curve=c, key=key, valid=false, words=[])
+        }
+        let k = packed(key)
+        var words = List.filled(256, 0)
+        var a = List.filled(3, 0)
+        let ok = unsafe {
+            a[0] = blk
+            a[1] = bytesAt(k) + 1
+            a[2] = intsAddr(words)
+            p256Kernel(4, intsAddr(a))
+        }
+        return Verifier(curve=c, key=key, valid=ok == 1, words=if ok == 1 { words } else { [] })
+    }
+    var w = newWs(c, 0)
+    Verifier(curve=c, key=key, valid=decode(c, &w, key), words=[])
+}
+
+/// [verify] with a prepared key: whether (`r`, `s`) is a valid signature by `v`'s key of
+/// hash `e`.
+public fun verifyWith(v: Verifier, e: [UInt8], r: [UInt8], s: [UInt8]) -> Bool {
+    if !v.valid {
+        return false
+    }
+    if v.words.count == 0 {
+        return verify(v.curve, v.key, e, r, s)
+    }
+    if r.count > 32 || s.count > 32 {
+        return false
+    }
+    let blk = p256Of(v.curve)
+    let m = packed(e)
+    let rb = bytes32(r)
+    let sb = bytes32(s)
+    var a = List.filled(6, 0)
+    unsafe {
+        a[0] = blk
+        a[1] = intsAddr(v.words)
+        a[2] = bytesAt(m)
+        a[3] = m.count
+        a[4] = bytesAt(rb)
+        a[5] = bytesAt(sb)
+        return p256Kernel(5, intsAddr(a)) == 1
+    }
 }
 
 // ---------- ECDSA signing (RFC 6979) ----------
@@ -617,6 +891,15 @@ public fun nonce(c: Curve, d: [UInt8], e: [UInt8], h: Digest) -> [UInt8] {
 public fun sign(c: Curve, d: [UInt8], e: [UInt8], h: Digest) -> [UInt8] {
     let n = c.s
     var g = drbg(c, h, d, e)
+    let blk = p256Of(c)
+    if blk > 0 && scalarOk(c, d) {
+        loop {
+            let kb = nextNonce(c, &g)
+            if let some(sig) = p256Sign(blk, d, e, kb) {
+                return sig
+            }
+        }
+    }
     let di = fromBytes(d, n.n)
     let dm = toMont(n, di)
     let em = toMont(n, hashInt(c, e))
