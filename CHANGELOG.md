@@ -9,6 +9,49 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ## [Unreleased]
 
+### Added
+
+- **iOS and Android targets:** `suraes build --target aarch64-ios` (iPhone and iPad, iOS 15
+  and later), `aarch64-ios-sim` (the simulator on an Apple-chip Mac), `aarch64-android` and
+  `x86_64-android` (Android 9, API level 28, and later). iOS executables are linked with
+  Xcode (`xcrun clang` for the SDK), Android ones with the newest Android NDK found
+  (`$ANDROID_NDK_HOME`, `$ANDROID_NDK_ROOT`, or the SDK's `ndk` folder), with 16 KiB
+  pages as Google Play requires. The runtime is the same: green tasks, channels, files,
+  TCP and the tensors. The test programs (`tests/run.sur -- --target aarch64-ios-sim` or
+  `aarch64-android`, new) all pass on an iOS 27 simulator (348, with 4 skipped) and an
+  arm64 Android 14 emulator (347, with 5 skipped). The skipped ones need what the platform
+  does not have (other programs on iOS; socket files made from `adb shell` on Android),
+  Python, or their source folder. `aarch64-ios` (a device) and `x86_64-android` are built and
+  linked the same way but have not been run yet. Where Android differs from Linux, the runtime has its own
+  variants: `errno`, `struct sigaction` (the stack overflow panic) and `struct addrinfo`,
+  and it turns off Android's heap pointer tags (`mallopt`) so that addresses stay
+  positive.
+- **`suraes bind`: suraes libraries for iOS and Android apps.** The `@export` functions of a
+  program become a Swift package (`--ios`: an XCFramework for iPhones and the simulator,
+  and an `enum` with a static function per export), a Gradle module folder (`--android`:
+  `.so` files for arm64-v8a and x86_64, and a Kotlin `object` calling them through JNI), or
+  a C header and static library for this machine (`--c`). No interface file: the
+  signatures are the source's. `Int`, `Int32`, `Double`, `Bool` and `String` cross, in
+  and out; other types are refused for now, with the function named. Strings cross as
+  UTF-8 (UTF-16 from Java, with surrogate pairs, without JNI's modified UTF-8). Inside a
+  call the whole runtime works: green tasks, channels, threads of the app calling at
+  once. Calls are direct C calls, with no serialization: on an Apple M-series Mac a call
+  with two `Int`s costs 3.2 ns from Swift (iOS simulator) and 11.6 ns from Kotlin
+  (Android 14 emulator, where a hand-written JNI function costs 8.6 ns); a 5-character
+  string there and back 39 ns and 80 ns (JNI by hand: 40 ns), 100 characters 75 ns and
+  170 ns (126 ns). (UniFFI's own README gives 1.4 µs for an empty call; not measured
+  here.) Tested in the simulator and the emulator with a Swift and a Kotlin program
+  (`tests/applib`, and scenario `library`, which runs the C and Swift callers on the
+  build machine).
+- **`suraes build --lib -o x.a` or `-o x.so`**: a static or shared library with the runtime
+  in it, for a program in another language. The runtime starts at `suraes_init()` (a
+  library's runtime has no `main` and installs no signal handlers), and threads of the
+  host call `suraes_thread_attach()`; `suraes_str_new`, `suraes_str_bytes`,
+  `suraes_str_size` and `suraes_str_release` pass strings.
+- **`@cfg("!x")`** keeps a function only when the target is not `x`; `@cfg("ios")`,
+  `@cfg("sim")` and `@cfg("android")` name the new targets, which also match `@cfg("macos")`
+  (iOS) and `@cfg("linux")` (Android), so only their differences need a variant.
+
 ### Changed
 
 - **A `[Bool]` keeps one byte per element, not eight:** the same layout as `[UInt8]`

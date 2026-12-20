@@ -1,0 +1,41 @@
+# Checks that run on every pull request and on main: the editor support (VS Code
+# extension, chat panel, web chat) is type-checked, linted and tested against the
+# latest suraes release. The language itself is tested by the conformance suite
+# before every commit of the development repository; the suite on main may describe
+# features newer than the latest release, so it is not run here.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  editors:
+    name: Editor support
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - uses: ilhamelmujib/setup-suraes@3b24cea2b8104b5795e4884b228ef40c78026752 # v1.0.0
+      - name: Install
+        run: npm ci
+        working-directory: editors/vscode
+      - name: Type-check, lint and test
+        run: npm run check
+        working-directory: editors/vscode
