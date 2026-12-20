@@ -203,7 +203,13 @@ unsafe fun cStrerror(code: Int32) -> *UInt8
 unsafe fun cErrno() -> *Int32
 
 @cfg("linux")
+@cfg("!android")
 @extern("__errno_location")
+unsafe fun cErrno() -> *Int32
+
+// Bionic (Android) has no `__errno_location`
+@cfg("android")
+@extern("__errno")
 unsafe fun cErrno() -> *Int32
 
 @cfg("windows")

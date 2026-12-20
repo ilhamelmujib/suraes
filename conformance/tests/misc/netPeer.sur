@@ -1,5 +1,6 @@
 // std.net: `Conn.peerAddress()`, the other side of a TCP and a unix-socket connection,
 // and `""` once the connection is closed.
+import std.env
 import std.net
 import std.fs
 
@@ -18,7 +19,8 @@ fun main() -> Result[(), Error] {
         conn.close()
         print("closed", conn.peerAddress() == "")
     }
-    let path = "/tmp/suraes-netpeer-test.sock"
+    // in $TMPDIR: Android has no /tmp
+    let path = "{env.var("TMPDIR") ?? "/tmp"}/suraes-netpeer-test.sock"
     let _ = fs.remove(path)
     let unix = net.listen(path)?
     scope {
