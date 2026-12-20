@@ -1,0 +1,112 @@
+// `self.fill(&self.buf)`: a field of a class object passed as `inout` while the
+// receiver can reach the object. When nothing the callee may run names the field,
+// the callee changes the field's own list (no copy, so growing it does not copy it);
+// when something may (directly, through another method, a closure), it changes a copy
+// that is written back when the call ends (spec 04 §4.4).
+import std.unsafe as mem
+
+@extern("sr_list_release")
+unsafe fun listRelease(l: Int) -> Bool
+
+// the reference count of a list (the probe adds one: 2 for a list held once)
+fun rc(l: [UInt8]) -> Int {
+    unsafe {
+        let p = mem.transmute[Int](l)
+        let r = mem.ptr[Int](p + 32).read()
+        let _ = listRelease(p)
+        r
+    }
+}
+
+fun grow(inout b: [UInt8], n: Int) {
+    for i in 0..<n {
+        b.append(UInt8(i & 255))
+    }
+}
+
+class Reader {
+    buf: [UInt8] = []
+    other: [UInt8] = []
+    hook: () -> Int = { 0 }
+
+    fun fill(inout b: [UInt8]) {
+        print("fill rc={rc(b)}")
+        grow(&b, 1000)
+    }
+
+    // names the field it is given: a copy
+    fun fillAndClear(inout b: [UInt8]) {
+        grow(&b, 3)
+        self.buf = []
+        grow(&b, 2)
+    }
+
+    // through another method
+    fun fillVia(inout b: [UInt8]) {
+        grow(&b, 3)
+        self.clear()
+        grow(&b, 2)
+    }
+
+    fun clear() {
+        self.buf = [9]
+    }
+
+    // through a closure stored in a field
+    fun fillHook(inout b: [UInt8]) {
+        grow(&b, 3)
+        let _ = self.hook()
+        grow(&b, 2)
+    }
+
+    // a closure argument
+    fun fillWith(inout b: [UInt8], f: () -> Int) {
+        grow(&b, 3)
+        let _ = f()
+        grow(&b, 2)
+    }
+
+    // another field of the same object is fine
+    fun fillOther(inout b: [UInt8]) {
+        self.other.append(1)
+        print("fillOther rc={rc(b)}")
+        grow(&b, 2)
+    }
+}
+
+fun main() {
+    let r = Reader()
+    r.buf = List.filled(10, UInt8(7))
+    r.fill(&r.buf)
+    print(r.buf.count)
+
+    r.buf = [1]
+    r.fillAndClear(&r.buf)
+    print(r.buf)
+
+    r.buf = [1]
+    r.fillVia(&r.buf)
+    print(r.buf)
+
+    r.buf = [1]
+    r.hook = {
+        r.buf = []
+        0
+    }
+    r.fillHook(&r.buf)
+    print(r.buf)
+    // (the closure holds `r`: a cycle, broken here)
+    r.hook = { 0 }
+
+    r.buf = [1]
+    r.fillWith(&r.buf) {
+        r.buf = [5, 5]
+        0
+    }
+    print(r.buf)
+
+    r.buf = [1]
+    r.fillOther(&r.buf)
+    print(r.buf)
+    print(r.other)
+}

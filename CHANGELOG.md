@@ -58,6 +58,8 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Changed
 
+- The GitHub Actions workflow that `suraes new` writes gives its job a token that may only
+  read the repository (`permissions: contents: read`), as the OpenSSF Scorecard asks.
 - **`json.decode` is faster on typical objects.** A string with no escape is copied in one
   step, an integer of up to 18 digits is read without making a string, whitespace and
   punctuation are read in place, and a decoder finds each field from where it found the
@@ -109,6 +111,18 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **Memory no longer piles up during a call given a lambda.** The borrow region of a
+  call looked inside the bodies of its lambda arguments, so `each { b -> let x = b[1]; … }`
+  kept the whole call in a region and every value `each` overwrote waited in the release
+  queue until it returned (the clickhouse package's `conn.stream(sql) { b -> … }` kept
+  every block of a scan: about 1 GB). A lambda given to a program function is a closure
+  with regions of its own; only the built-in methods that inline their lambda (`map`,
+  `with`, …) still scan it.
+- **`self.fill(&self.buf)` no longer copies the list.** A field of a class object passed as
+  `inout` while the receiver (or another argument) can reach the object got a reference of
+  its own, so every `append` in the callee copied the whole list first (a socket reader
+  copied its 4 MB buffer on each read). The copy is now made only when something the
+  callee may run names a field on the place's path.
 - **`UInt64` holds all 64 bits:** 0 to 18446744073709551615. It was a 63-bit type (0 to
   `Int.MAX`), so `UInt64.MAX` printed 9223372036854775807 and `UInt64.wrap(-1)` gave the
   same. Now it compares, divides (`/`, `%`), shifts (`>>` is logical) and checks overflow
