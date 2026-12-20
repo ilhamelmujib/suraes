@@ -52,6 +52,23 @@ Report a problem through [SECURITY.md](SECURITY.md).
 | Weak cryptography in `std.crypto` / `std.tls` | TLS 1.3 and 1.2 with ECDHE only; SHA-1 only where a protocol requires it; password hashing through `hashPassword`/`checkPassword` |
 | Vulnerable dependencies of the editor extension | Locked with `package-lock.json`, updated by Dependabot, scanned by CodeQL and GitHub's dependency alerts |
 
+## Critical code paths
+
+The paths where untrusted input meets the compiler or the runtime, what an attacker
+could try, and the checks in the code. Reviewed against the source on 2026-12-20;
+problems found in such a review are fixed through the private process of
+[SECURITY.md](SECURITY.md) and published as advisories after the fix.
+
+| Code path | Untrusted input | What an attacker could try | Checks in the code |
+|---|---|---|---|
+| Package fetching (`suraes add`, builds without a lock) | Package URLs and revisions from `suraes.toml`, the fetched repository | Option injection into `git` (`--upload-pack=…`), `ext::` transports, paths that leave the cache, a changed package | `git` gets `--` before the URL and options that turn off hooks and unsafe transports; sources that start with `-` or contain `..`, `::` or a newline are refused; the files are summed with SHA-256 and checked against `suraes.lock` |
+| Starting programs (C compiler, linker, `git`, Xcode, Gradle) | File names, package names, task names | Shell injection through a crafted name | Programs start through `posix_spawnp` with an argument list; where a shell is needed, values are passed as positional arguments (`"$1"`), never pasted into the script; Gradle task names are limited to letters, digits and `:-_.` |
+| `suraes run --sandbox` (macOS) | A program the user did not write, such as one a model generated | Reading or writing outside the allowed folders, starting programs, the network, typing into the terminal | A deny-by-default sandbox profile; allowed paths that contain quotes, backslashes or newlines are refused so they cannot change the profile; injecting input into the terminal (`TIOCSTI`) was tested and is blocked |
+| HTTP server in the runtime (`std.http`, `suraes serve`) | Requests from the network | Memory exhaustion, request smuggling, slow clients | Bodies up to 64 MiB, lines up to 64 KiB, at most 128 headers; chunked bodies and repeated `Content-Length` refused; a 30-second deadline per request |
+| TLS client (`std.tls`, `std.http`) | Certificates and handshake messages from a server | A forged or misissued certificate, downgrade | The chain is checked against the system roots by default (dates, signatures, CA flag, at most 8 levels) and the leaf against the host name, with one-label wildcards only; turning either off has to be asked for in `Config`; ECDHE only; no roots found means no connection |
+| Parsers of untrusted data (JSON, CSV, URL, regex, x509) | Bytes from files and the network | Out-of-bounds reads, unbounded recursion, catastrophic regex backtracking | Bounds-checked safe code, `unsafe` blocks kept few and reviewed; a linear-time regex engine; JSON, CSV, URL and regex fuzzed with AddressSanitizer |
+| Editor and tool protocols (`suraes lsp`, `suraes chat --json`) | Messages from the editor over standard input | Malformed messages | They run as the user, speak only over standard input and output, and open no network port |
+
 The compiler's own source is not public, so this assessment cannot be checked
 line by line by others; the conformance suite, the fuzz targets and the signed,
 provenance-carrying releases are what users can verify themselves.

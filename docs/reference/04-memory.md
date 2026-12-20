@@ -77,7 +77,7 @@ b.items.append(reset(b))       // OK: reset(b) runs first, then the append sees 
 b.items[1] = reset(b)          // reset(b) runs first; index 1 is checked against the new b.items
 ```
 
-- When another argument of the call can reach a class object on the path of an `inout` place, the callee changes a copy (cheap, thanks to CoW), and the place gets the result when the call ends.
+- When another argument of the call can reach a class object on the path of an `inout` place, the callee changes a copy (cheap, thanks to CoW), and the place gets the result when the call ends. The copy is left out when nothing the callee may run names a field on that path (of a class object): `self.fill(&self.buf)` with a `fill` that never names `buf` changes `self.buf` itself, so a list it grows is not copied first.
 - The arguments of a method that changes a collection inside a class (`append`, `insert`, …) are evaluated before the collection is read, as for a `mutating fun`.
 - In an assignment `place = value` (also `place[i] = value` and `place += value`), the value is evaluated first; then the place is looked up and its index checked. The value goes into the collection the place holds *after* the right side ran, never into one it replaced: if that collection no longer has the index, the assignment panics ("index out of bounds") and nothing is written.
 

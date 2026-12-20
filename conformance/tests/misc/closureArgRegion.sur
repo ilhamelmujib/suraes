@@ -1,0 +1,70 @@
+// A lambda given to a program function is a closure object: its body is not part of
+// the call's borrow region. Before, a body reading a struct element (`let x = b[1]`)
+// put the whole call in a region, so every value the callee overwrote waited in the
+// queue until the call ended (memory grew with each overwrite).
+class Res: Drop {
+    name: String
+    fun drop() { print("  drop {name}") }
+}
+
+struct Node {
+    rows: Int = 0
+    res: [Res] = []
+}
+
+class Holder {
+    last: [Node] = []
+}
+
+fun each(f: ([Node]) -> Int) -> Int {
+    let h = Holder()
+    var t = 0
+    for i in 0..<3 {
+        print("set {i}")
+        // the old nodes are released here, not when `each` returns
+        h.last = [Node(), Node(rows=i, res=[Res(name="r{i}")])]
+        t += f(h.last)
+    }
+    t
+}
+
+class Box {
+    items: [[Int]] = []
+}
+
+fun reset(b: Box) {
+    b.items = [[0]]
+    let junk = [[7, 7, 7], [8, 8, 8]]
+    print("  reset {junk.count}")
+}
+
+fun run(f: () -> Int) -> Int = f()
+
+class Conn {
+    fun stream(f: ([Node]) -> Int) -> Int = each(f)
+}
+
+fun main() {
+    let t = each { b ->
+        let x = b[1]
+        x.rows
+    }
+    print(t)
+
+    // a method of a class, as `conn.stream(sql) {{ b -> … }}`
+    let c = Conn()
+    print(c.stream { b ->
+        let x = b[1]
+        x.rows * 10
+    })
+
+    // the lambda's own code still protects what it borrows: the element read from the
+    // field stays valid after the field is overwritten
+    let bx = Box()
+    bx.items = [[1, 2, 3], [4]]
+    print(run {
+        let first = bx.items[0]
+        reset(bx)
+        first[0] + first[1] + first[2] + bx.items[0][0]
+    })
+}

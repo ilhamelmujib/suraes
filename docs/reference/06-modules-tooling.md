@@ -168,7 +168,7 @@ fun saves(store: Store) {
 
 | Command | Purpose |
 |---|---|
-| `suraes new <name>` | Create a new project: `suraes.toml`, `src/main.sur` and a module, a test in `tests/`, a README, `.gitignore`, and a GitHub Actions workflow (`.github/workflows/ci.yml`, with [setup-suraes](https://github.com/ilhamelmujib/setup-suraes)) that checks the formatting and runs the tests. The folder becomes a git repository unless it is already inside one or git is missing |
+| `suraes new <name>` | Create a new project: `suraes.toml`, `src/main.sur` and a module, a test in `tests/`, a README, `.gitignore`, and a GitHub Actions workflow (`.github/workflows/ci.yml`, with [setup-suraes](https://github.com/ilhamelmujib/setup-suraes)) that checks the formatting and runs the tests, with a token that may only read the repository (`permissions: contents: read`). The folder becomes a git repository unless it is already inside one or git is missing |
 | `suraes run [file.sur]` | Compile (fast backend) and run. A single file without a project also works. `--sandbox` (macOS) runs it in the system sandbox: it reads and writes only in the folders named with `--allow DIR`; it cannot read other files (the home folder, /etc, /Volumes; the system libraries stay readable), start other programs, send signals to other processes, or reach other services such as the pasteboard or ssh-agent; and it has no network unless `--net` is given (then TCP, UDP, and name lookups). For a program you did not write, or one a model wrote |
 | `suraes build [--release]` | Binary. `--release` = LLVM backend + full optimization |
 | `suraes build --target wasm32` | For the browser/edge |
