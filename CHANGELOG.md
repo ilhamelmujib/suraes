@@ -51,9 +51,23 @@ version is `0.x`, a minor release may break code: every such change is listed un
 - **`@cfg("!x")`** keeps a function only when the target is not `x`; `@cfg("ios")`,
   `@cfg("sim")` and `@cfg("android")` name the new targets, which also match `@cfg("macos")`
   (iOS) and `@cfg("linux")` (Android), so only their differences need a variant.
+- **`std.crypto.ec.verifier(c, key)` and `verifyWith(v, digest, r, s)`**: a public key
+  prepared for checking many signatures, as `std.crypto.ed25519` and `std.crypto.rsa`
+  have. On P-256 it tabulates multiples of the key, so a verification does a quarter of
+  the doublings: 13 µs instead of 27 on an Apple M-series Mac.
 
 ### Changed
 
+- **ECDSA on P-256 is a machine-code kernel** on arm64 and x86-64 (Linux and macOS;
+  `tools/kernels/p256.c`): the field in four 64-bit limbs with the reduction P-256's prime
+  allows, Jacobian points, a table of 43 x 32 multiples of the base point for signed 6-bit
+  windows (the layout of Go's and BoringSSL's), and a width-5 NAF of the key's scalar. On
+  an Apple M-series Mac a verification takes 27 µs (Go's `crypto/ecdsa`: 33 µs on the
+  same machine) and a signature 9 µs, 15 µs with the RFC 6979 nonce (Go: 14 µs). The
+  `jwt` package's ES256 benchmark goes from 3,988 to about 30,000 verifications a second
+  (Go's `golang-jwt`: 28,000). Signing stays constant-time in the key and the nonce: the
+  base point's table is read under masks, and the inverse of the nonce is blinded by a
+  fresh random factor. P-384, ECDH and Windows keep the portable code.
 - **A `[Bool]` keeps one byte per element, not eight:** the same layout as `[UInt8]`
   (0 or 1), so a list of flags takes an eighth of the memory and of the memory traffic.
   A sieve of Eratosthenes over 50 million flags on an Apple M-series Mac (best of 5):
