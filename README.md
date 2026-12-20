@@ -11,6 +11,7 @@
   <img alt="self-hosted" src="https://img.shields.io/badge/compiler-self--hosted-0e1512?style=flat-square">
   <a href="https://ilhamelmujib.github.io/suraes/play/"><img alt="playground" src="https://img.shields.io/badge/try%20it-in%20the%20browser-0e1512?style=flat-square"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/ilhamelmujib/suraes"><img alt="OpenSSF Scorecard" src="https://img.shields.io/ossf-scorecard/github.com/ilhamelmujib/suraes?label=openssf%20scorecard&style=flat-square"></a>
+  <a href="https://www.bestpractices.dev/projects/18417"><img alt="OpenSSF Best Practices" src="https://img.shields.io/cii/level/18417?label=openssf%20best%20practices&style=flat-square"></a>
 </p>
 
 <p align="center">
