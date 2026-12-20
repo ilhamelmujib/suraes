@@ -1,0 +1,22 @@
+name: Feature request
+description: Something the language, the standard library or the tools should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to write?
+      description: The program or task, and why it is hard in suraes today
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: How it could look
+      description: An example of the code you would like to write
+      render: suraes
+  - type: textarea
+    id: elsewhere
+    attributes:
+      label: In other languages
+      description: How other languages or libraries do it, if you know

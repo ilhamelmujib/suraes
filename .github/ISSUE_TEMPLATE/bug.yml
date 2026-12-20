@@ -1,0 +1,44 @@
+name: Bug report
+description: The compiler, the standard library or the tools do something wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems go through private reporting instead: see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: suraes version
+      description: The output of `suraes version`
+      placeholder: suraes 0.6.0 (aarch64-macos)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and processor
+      placeholder: macOS 15.5 on Apple M4 / Ubuntu 24.04 on x86-64
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: The smallest program that shows it
+      render: suraes
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: The command you ran
+      placeholder: suraes run main.sur
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what you expected
+      description: The whole output, error messages included
+    validations:
+      required: true
