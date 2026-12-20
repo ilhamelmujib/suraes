@@ -1,0 +1,49 @@
+// UInt64 holds all 64 bits: 0 to 18446744073709551615, compared, divided, shifted,
+// converted, shown and read as unsigned.
+import std.json
+
+@derive(Json)
+struct Span {
+    trace: UInt64
+    small: UInt64
+}
+
+fun main() {
+    print(UInt64.MAX, UInt64.MIN, UInt64.wrap(-1), UInt64.wrap(Int.MIN))
+    // a literal above Int.MAX is a UInt64; Int.MIN still reads as an Int
+    let big: UInt64 = 18446744073709551615
+    let half = 9223372036854775808
+    print(big, half, 0xFFFF_FFFF_FFFF_FFFF, -9223372036854775808)
+    print(big > half, half > UInt64(5), UInt64(3) < half, big == UInt64.MAX, half >= half)
+    print(half + UInt64(1), big - half, half / UInt64(3), big % UInt64(10))
+    print(UInt64(1) << 63, big >> 60, big & UInt64(255), half | UInt64(1), big ^ half, ~big)
+    print(UInt64(4294967296) * UInt64(4294967295), UInt64(2) ** 63, UInt64(3).pow(40))
+    print(Double(big), Double(half), UInt64(1.8e19), Int(UInt64(42)), UInt8(UInt64(200)))
+    print(big.wrappingAdd(UInt64(2)), big.wrappingMul(big), UInt64(0).wrappingSub(UInt64(1)))
+    print(big.saturatingAdd(UInt64(1)), UInt64(1).saturatingSub(UInt64(2)), half.saturatingSub(UInt64(1)))
+    print(big.min(half), big.max(half), half.clamp(UInt64(0), UInt64(10)), big.abs(), big.mod(UInt64(7)))
+    print(big.toString(), "{big}", "{big:x}", "{half:>22}", String(half))
+    var xs = [big, UInt64(1), half, UInt64(0)]
+    xs.sort()
+    print(xs, xs.min() ?? UInt64(0), xs.max() ?? UInt64(0))
+    print([half, UInt64(5)].sum())
+    var many: [UInt64] = []
+    for i in 0..<300 {
+        many.append(UInt64.wrap(i * 7919 - 1000))
+    }
+    many.sort()
+    print(many[0], many[many.count - 1], many[150])
+    let s = json.encode(Span(trace=big, small=UInt64(7)))
+    print(s)
+    let back = json.decode[Span](s).unwrap()
+    print(back.trace, back.small, back.trace == big)
+    print(json.decode[Span]("{{\"trace\":-1,\"small\":1}}").isErr())
+    when json.decode[Int]("18446744073709551615") {
+        ok(v) -> print(v)
+        err(e) -> print(e)
+    }
+    when json.decode[UInt64]("18446744073709551616") {
+        ok(v) -> print(v)
+        err(e) -> print(e)
+    }
+}

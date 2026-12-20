@@ -283,7 +283,8 @@ The [Packages page](https://ilhamelmujib.github.io/suraes/packages.html) has eac
 
 The compiler and the runtime are not published as source code. This repository is
 updated automatically from the development repository; please report bugs and ideas in
-[Issues](https://github.com/ilhamelmujib/suraes/issues).
+[Issues](https://github.com/ilhamelmujib/suraes/issues), and see
+[CONTRIBUTING.md](CONTRIBUTING.md) for pull requests.
 
 ## License
 

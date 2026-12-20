@@ -29,6 +29,28 @@ version is `0.x`, a minor release may break code: every such change is listed un
   the portable code before and 17.7, 6.3 and 17.4 ns for Rust's `uuid` built for
   `x86_64-apple-darwin` (the suraes figures include about 3 ns of loop). Only wasm32 keeps
   the portable code (about 8.5 ns), slower than Rust.
+- **The Linux runtime waits for sockets without a system call:** each socket is
+  registered in its worker's epoll once, edge-triggered, as on macOS (and as Go does),
+  instead of re-armed with `epoll_ctl` before every wait; task timers are deleted lazily;
+  and the thread state is read from glibc's slot directly instead of through
+  `pthread_getspecific`. HttpArena's baseline test on arm64 Linux (5 cores): 307K to
+  359K requests a second (+17%).
+
+### Fixed
+
+- **`UInt64` holds all 64 bits:** 0 to 18446744073709551615. It was a 63-bit type (0 to
+  `Int.MAX`), so `UInt64.MAX` printed 9223372036854775807 and `UInt64.wrap(-1)` gave the
+  same. Now it compares, divides (`/`, `%`), shifts (`>>` is logical) and checks overflow
+  (a carry, a borrow, the high bits of a product) as unsigned; prints, formats and
+  writes JSON as unsigned, and decodes JSON numbers up to 2^64 − 1; converts to and from
+  `Double` as unsigned; and `UInt64(x)` to another integer type panics with the value
+  shown unsigned when it does not fit. A literal above `Int.MAX`
+  (`18446744073709551615`, `0xFFFF_FFFF_FFFF_FFFF`) is a `UInt64`, and
+  `-9223372036854775808` is `Int.MIN`. `sort()`, `min()`, `max()` and `sum()` on
+  `[UInt64]` and `wrappingAdd` and the other methods follow. C's `size_t` and 64-bit
+  hashes and trace IDs now round-trip.
+- **A JSON number above `Int.MAX` no longer leaks** the message of the integer parse that
+  failed (the number was decoded right, as a float).
 
 ## [0.6.1] - 2026-12-20
 

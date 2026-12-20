@@ -427,14 +427,18 @@ fun run() -> Result[(), Error] {
 
 /// The kernels of Qwen 3.5's DeltaNet blocks, partial rope, and slices of the last axis:
 /// the GPU against the CPU, from float32 and float16 rows.
+/// Whether a tensor on `device` is where `auto` puts it: on the GPU if this computer has
+/// one that suraes can use, else on the CPU (so that the parts below run everywhere).
+fun onGpu(device: String) -> Bool = (device != "cpu") == (gpuName() != "")
+
 fun recurrent() {
     let cx = randn(5, 300)
     let cw = randn(300, 4)
     let cs = randn(3, 300)
     let a = nn.causalConv(cx, cw, cs)
-    let ga = nn.causalConv(cx.to(gpu), cw.to(gpu), cs.to(gpu))
-    let ha = nn.causalConv(nn.half(cx.to(gpu)), cw.to(gpu), cs.to(gpu))
-    print("causal conv", close(ga[0], a[0], 1e-5), close(ga[1], a[1], 1e-5), close(ha[0], a[0], 1e-2), "{ga[0].device}" != "cpu")
+    let ga = nn.causalConv(cx.to(auto), cw.to(auto), cs.to(auto))
+    let ha = nn.causalConv(nn.half(cx.to(auto)), cw.to(auto), cs.to(auto))
+    print("causal conv", close(ga[0], a[0], 1e-5), close(ga[1], a[1], 1e-5), close(ha[0], a[0], 1e-2), onGpu("{ga[0].device}"))
     for dk in [64, 128] {
         let t = 3
         let q = randn(t, 2, dk) * 0.1
@@ -444,38 +448,40 @@ fun recurrent() {
         let b = rand(t, 4)
         let s = randn(4, 32, dk) * 0.1
         let c = nn.deltaRule(q, k, v, g, b, s)
-        let r = nn.deltaRule(q.to(gpu), k.to(gpu), v.to(gpu), g.to(gpu), b.to(gpu), s.to(gpu))
-        let h = nn.deltaRule(nn.half(q.to(gpu)), k.to(gpu), v.to(gpu), g.to(gpu), b.to(gpu), s.to(gpu))
+        let r = nn.deltaRule(q.to(auto), k.to(auto), v.to(auto), g.to(auto), b.to(auto), s.to(auto))
+        let h = nn.deltaRule(nn.half(q.to(auto)), k.to(auto), v.to(auto), g.to(auto), b.to(auto), s.to(auto))
         print("delta rule", dk, close(r[0].reshape(t, 128), c[0].reshape(t, 128), 1e-4),
             close(r[1].reshape(128, dk), c[1].reshape(128, dk), 1e-4), close(h[0].reshape(t, 128), c[0].reshape(t, 128), 1e-2))
     }
     let x = randn(2, 3, 8)
     let pr = nn.rope(x, start=5, theta=100.0, halves=true, dims=4)
-    let gr = nn.rope(x.to(gpu), start=5, theta=100.0, halves=true, dims=4)
+    let gr = nn.rope(x.to(auto), start=5, theta=100.0, halves=true, dims=4)
     print("rope dims", close(gr.reshape(2, 24), pr.reshape(2, 24), 1e-5))
-    let gc = x.to(gpu)[:, :, 2:6]
-    print("last-axis slice", "{gc.device}" != "cpu", close(gc.reshape(2, 12), x[:, :, 2:6].reshape(2, 12), 0.0))
+    let gc = x.to(auto)[:, :, 2:6]
+    print("last-axis slice", onGpu("{gc.device}"), close(gc.reshape(2, 12), x[:, :, 2:6].reshape(2, 12), 0.0))
 }
 
 /// A number with a GPU tensor (`x * 0.5`, `1.0 - x`) and decoding attention over heads of
 /// 256: on the GPU, as on the CPU.
 fun numbersAndWideHeads() {
     let c = randn(3, 5)
-    let g = c.to(gpu)
+    let g = c.to(auto)
     let h = nn.half(g)
     let ops = [(c + 1.5, g + 1.5, h + 1.5), (c - 2.0, g - 2.0, h - 2.0), (c * 0.25, g * 0.25, h * 0.25), (c / 4.0, g / 4.0, h / 4.0),
         (1.0 - c, 1.0 - g, 1.0 - h), (2.0 / c, 2.0 / g, 2.0 / h)]
+    // (`nn.half` keeps float32 on the CPU)
+    let halfType = if gpuName() != "" { "f16" } else { "f32" }
     var same = true
     for (a, b, d) in ops {
-        same = same && "{b.device}" != "cpu" && b.dtype == "f32" && d.dtype == "f16" && close(b, a, 1e-6) && close(d, a, 1e-2)
+        same = same && onGpu("{b.device}") && b.dtype == "f32" && d.dtype == halfType && close(b, a, 1e-6) && close(d, a, 1e-2)
     }
     print("numbers", same)
     let q = randn(1, 16, 256)
     let k = randn(300, 4, 256)
     let v = randn(300, 4, 256)
     let a = nn.attention(q, k, v, start=200)
-    let b = nn.attention(q.to(gpu), k.to(gpu), v.to(gpu), start=200)
-    let hb = nn.attention(q.to(gpu), nn.half(k.to(gpu)), nn.half(v.to(gpu)), start=200)
+    let b = nn.attention(q.to(auto), k.to(auto), v.to(auto), start=200)
+    let hb = nn.attention(q.to(auto), nn.half(k.to(auto)), nn.half(v.to(auto)), start=200)
     print("heads of 256", b.dtype, hb.dtype, close(b.reshape(1, 4096), a.reshape(1, 4096), 1e-4), close(hb.reshape(1, 4096), a.reshape(1, 4096), 1e-2))
 }
 

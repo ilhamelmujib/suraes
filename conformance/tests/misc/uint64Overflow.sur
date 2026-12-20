@@ -1,0 +1,6 @@
+// Unsigned overflow panics like Int's.
+fun main() {
+    let top = UInt64.MAX
+    print(top - UInt64(1))
+    print(top + UInt64(1))
+}
