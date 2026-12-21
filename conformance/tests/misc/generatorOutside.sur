@@ -1,0 +1,11 @@
+// `yield` belongs to the body of its own generator, not to one inside it.
+import std.iter
+import std.iter.{Generator, Out}
+
+fun main() {
+    let g = iter.generate { out: Out[Int] ->
+        let inner = iter.generate { _i: Out[Int] -> out.yield(5) }
+        print(inner.next())
+    }
+    print(g.next())
+}

@@ -1,0 +1,256 @@
+// Generators (std.iter `generate`): lazy, nested, stopped early, with arenas, scopes,
+// waits, and borrowed values on both sides of a `yield`.
+import std.iter
+import std.iter.{Generator, Out}
+import std.task
+import std.task.{Channel}
+import std.time
+
+class Tree {
+    left: Tree? = nil
+    name: String
+    right: Tree? = nil
+}
+
+fun walk(t: Tree?, out: Out[String]) {
+    if let some(n) = t {
+        walk(n.left, out)
+        out.yield(n.name)
+        walk(n.right, out)
+    }
+}
+
+fun fibonacci() -> Generator[Int] = iter.generate { out ->
+    var a = 0
+    var b = 1
+    while true {
+        out.yield(a)
+        let next = a + b
+        a = b
+        b = next
+    }
+}
+
+fun words(xs: [String]) -> Generator[String] = iter.generate { out ->
+    let l = Tree(name="words")
+    defer {
+        print("defer {l.name}")
+        out.yield("late")
+    }
+    for x in xs {
+        out.yield("<{x}>")
+    }
+}
+
+fun early() {
+    let g = words(["a", "b", "c"])
+    print(g.next(), g.next())
+}
+
+fun basics() {
+    print(fibonacci().take(8).toList())
+    let t = Tree(name="m{1}", left=some(Tree(name="c{2}", right=some(Tree(name="d{3}")))), right=some(Tree(name="x{4}")))
+    let g = iter.generate { out: Out[String] -> walk(some(t), out) }
+    for x in g {
+        print(x)
+    }
+    print(g.next())
+    early()
+    print("--- full")
+    print(words(["p", "q"]).toList())
+    print("--- never started")
+    let _ = words(["z"])
+    // nested
+    let pairs = iter.generate { out: Out[(Int, String)] ->
+        for i in fibonacci().skip(5).take(2) {
+            for w in words(["n{i}"]) {
+                out.yield((i, w))
+            }
+        }
+        out.yieldAll(fibonacci().take(2).map { (it, "l{it}") })
+    }
+    for p in pairs {
+        print(p)
+    }
+}
+
+class Box {
+    s: String
+    items: [String] = []
+}
+
+fun strs(n: Int) -> Generator[String] = iter.generate { out ->
+    for i in 0..<n {
+        out.yield("v{i}")
+    }
+}
+
+// borrowed values while the body waits, and changes to them by the reader
+fun borrows() {
+    let b = Box(s="start{1}", items=["x{1}", "y{2}", "z{3}"])
+    let g = iter.generate { out: Out[String] ->
+        for x in b.items {
+            out.yield(x)
+        }
+        out.yield(b.s)
+    }
+    while let some(x) = g.next() {
+        b.items = ["new{x}"]
+        b.s = b.s + "!"
+        print(x, b.items, b.s)
+    }
+}
+
+fun stopEarly(i: Int) -> Int {
+    let b = Box(s="s{i}", items=["a{i}", "b{i}", "c{i}"])
+    let g = iter.generate { out: Out[String] ->
+        b.items.forEach {
+            out.yield(it + b.s)
+        }
+    }
+    let x = g.next() ?? ""
+    b.items = []
+    x.count
+}
+
+// arenas on both sides
+fun arenas() {
+    let g = iter.generate { out: Out[Int] ->
+        for i in 0..<4 {
+            var n = 0
+            arena {
+                let xs = (0..<100).map { "i{it + i}" }.toList()
+                n = xs.count + i
+            }
+            out.yield(n)
+        }
+    }
+    let s = strs(4)
+    let s2 = strs(5)
+    var total = 0
+    total += g.next() ?? 0
+    arena {
+        let ys = (0..<50).map { "y{it}" }.toList()
+        total += g.next() ?? 0
+        total += ys[49].count
+        print(s.next(), ys[3])
+        print(s2.toList(), ys[3])
+        total += s.toList().count
+    }
+    total += g.next() ?? 0
+    print("arenas", total)
+}
+
+// an arena held open across a yield
+fun openArena() {
+    let g = iter.generate { out: Out[Int] ->
+        arena {
+            let xs = (0..<100).map { "i{it}" }.toList()
+            for x in xs {
+                out.yield(x.count)
+            }
+        }
+    }
+    var n = 0
+    for x in g {
+        let s = "k{x}"
+        n += s.count + x
+    }
+    print("open", n)
+}
+
+// waiting, scopes and tasks inside the body
+fun waits() {
+    let g = iter.generate { out: Out[Int] ->
+        scope {
+            let ch = Channel[Int]()
+            spawn {
+                for i in 0..<5 {
+                    time.sleep(0.001)
+                    ch.send(i)
+                }
+                ch.close()
+            }
+            while let some(x) = ch.receive() {
+                out.yield(x * 10)
+            }
+        }
+    }
+    scope {
+        let t = spawn { time.sleep(0.002) }
+        print(g.toList())
+        t.join()
+    }
+}
+
+fun moves() {
+    scope {
+        for k in 0..<50 {
+            spawn {
+                let g = iter.generate { out: Out[Int] ->
+                    for i in 0..<20 {
+                        time.sleep(0.0001)
+                        out.yield(i + k)
+                    }
+                }
+                let s = g.fold(0) { a, x -> a + x }
+                if s != 190 + 20 * k {
+                    print("bad", k, s)
+                }
+            }
+        }
+    }
+    print("moved")
+}
+
+fun cancelled() {
+    let ch = Channel[Int]()
+    let t = task.spawnDetached {
+        let g = iter.generate { out: Out[Int] ->
+            defer {
+                print("body stops")
+            }
+            out.yield(1)
+            let s = "held{1}"
+            out.yield(ch.receive() ?? s.count)
+        }
+        defer {
+            print("reader stops")
+        }
+        print(g.next())
+        print(g.next())
+    }
+    time.sleep(0.02)
+    t.cancel()
+    while !t.isDone() {
+        time.sleep(0.001)
+    }
+}
+
+fun main() {
+    basics()
+    borrows()
+    var n = 0
+    for i in 0..<1000 {
+        n += stopEarly(i)
+    }
+    print(n)
+    arenas()
+    openArena()
+    waits()
+    moves()
+    cancelled()
+    borrows()
+    let g = strs(3)
+    print(g.next())
+    g.stop()
+    print(g.next())
+    let live = (0..<2000).map { strs(it) }.toList()
+    var k = 0
+    for g in live {
+        if g.next() != nil {
+            k += 1
+        }
+    }
+    print(k)
+}

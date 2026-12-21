@@ -11,6 +11,12 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **Generators**: `iter.generate { out -> … out.yield(x) … }` in `std.iter` makes an
+  iterator from a function that hands over its values one by one (reference 05 §B.7).
+  The body runs on a stack of its own in the task that asks, so it may yield from a
+  recursive function, wait, and use what is around it, and it stops (running its `defer`
+  blocks) when the generator is dropped. No thread and no task: about 75 ns a value and
+  2 µs a generator on an Apple M-series core. macOS and Linux.
 - **`std.iter`**: operators for every type that implements `Iterator[T]`: `map`, `filter`,
   `take`, `skip`, `takeWhile`, `enumerate`, `zip`, `chain` (lazy), `toList`, `fold`,
   `count`, `first`, `find` and others. `extension Iterator { … }` adds more.
@@ -307,6 +313,13 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- A panic in a task leaked `take` parameters, the list a method such as `map` or
+  `forEach` goes through and the one it makes, the value in `xs[i] = v` with `i` out of
+  bounds, and the message of a detached task's panic.
+- `xs.map { … }.toList()` with elements that are objects, lists, or strings leaked the
+  first list.
+- On x86-64, where a panic does not free what the frames it passes own yet, a program that
+  handled a task's panic ended with a memory leak error.
 - Two `suraes run` (or `test`, `bench`, `build`) that started in the same microsecond used
   the same temporary files: one failed, or ran the other's program.
 - A method of protocol `P` that takes or returns `any P` crashed the compiler when a type

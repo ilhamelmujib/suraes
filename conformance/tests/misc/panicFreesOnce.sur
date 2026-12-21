@@ -1,0 +1,58 @@
+// A panic in a task frees what its frames own, once: `take` parameters, lists that others
+// share, the list a method goes through and the one it makes, and a value on its way into
+// a list.
+import std.task
+
+class Box {
+    s: String
+    items: [String] = []
+
+    fun put(take x: String, i: Int) {
+        self.items[i] = x
+    }
+}
+
+fun bad(s: String, i: Int) -> String {
+    let xs = [s]
+    xs[i] + s
+}
+
+fun taken(take xs: [String], take s: String, i: Int) -> String {
+    let t = s + "!"
+    xs[i] + t
+}
+
+fun shared(xs: [String], i: Int) -> Int {
+    let ys = xs
+    let zs = ys
+    print(zs.count)
+    xs[i].count
+}
+
+fun attempt(name: String, take f: () -> ()) {
+    let t = task.spawnDetached { f() }
+    while !t.isDone() {}
+    print(name)
+}
+
+fun main() {
+    let b = Box(s="s{1}", items=["a{1}", "b{2}", "c{3}"])
+    let m = ["k{1}": "v{1}", "k{2}": "v{2}"]
+    attempt("map") { print(b.items.map { bad(it, if it == "b2" { 3 } else { 0 }) }) }
+    attempt("filter") { print(b.items.filter { bad(it, if it == "b2" { 3 } else { 0 }) != "" }) }
+    attempt("forEach") { b.items.forEach { print(bad(it + b.s, if it == "b2" { 3 } else { 0 })) } }
+    attempt("flatMap") { print(b.items.flatMap { [bad(it, if it == "b2" { 3 } else { 0 })] }) }
+    attempt("groupBy") { print(b.items.groupBy { bad(it, if it == "b2" { 3 } else { 0 }) }) }
+    attempt("fold") { print(b.items.fold("x{0}") { a, x -> a + bad(x, if x == "b2" { 3 } else { 0 }) }) }
+    attempt("temp") { print(b.items.map { it + "!" }.map { bad(it, if it == "b2!" { 3 } else { 0 }) }) }
+    attempt("mapmap") { print(m.map { (k, v) -> bad(k + v, if k == "k2" { 3 } else { 0 }) }) }
+    attempt("range") { print((0..<5).map { bad("r{it}", if it == 3 { 3 } else { 0 }) }) }
+    let all = ["a{1}", "b{2}"]
+    for _ in 0..<3 {
+        attempt("shared") { print(shared(all, 5)) }
+    }
+    attempt("taken") { print(taken(["f{1}"], "g{1}", 5)) }
+    attempt("put") { b.put("e{1}", 5) }
+    attempt("temporary") { print(taken(b.items.map { it + "?" }, "h{1}", 7)) }
+    print(all, b.items)
+}

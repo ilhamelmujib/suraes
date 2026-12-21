@@ -1,0 +1,21 @@
+// A panic in the body of a generator runs its `defer` blocks, then goes on in the reader
+// (printed once).
+import std.iter
+import std.iter.{Generator, Out}
+
+fun main() {
+    let g = iter.generate { out: Out[Int] ->
+        defer {
+            print("body defer")
+        }
+        let s = "x{1}"
+        out.yield(s.count)
+        let xs = [1, 2]
+        out.yield(xs[s.count + 5])
+    }
+    defer {
+        print("reader defer", g.next())
+    }
+    print(g.next())
+    print(g.next())
+}

@@ -374,7 +374,9 @@ for i in Stack(items=[7, 8]) { print(i) }           // 2, 1
   `import std.iter` gives every such type the operators of a sequence: the lazy `map`,
   `filter`, `take`, `skip`, `takeWhile`, `enumerate`, `zip` and `chain`, and `toList`,
   `fold`, `forEach`, `count`, `first`, `last`, `find`, `any` and `all`, which run it. A
-  program can add its own with `extension Iterator { … }`.
+  program can add its own with `extension Iterator { … }`. `iter.generate` makes an
+  iterator from a function that yields its values
+  ([05 §B.7](05-errors-concurrency.md#b7-generators)).
 
 - **`extension`** works on the program's own types, on `Int` and `Double` (all their widths), `Bool`, `Char`, and `String`, and on `List[T]`, `Map[K, V]`, and `Set[T]`.
 - **A constrained extension** applies only to some instances of a generic type: `extension [Int] { … }` to lists of `Int`, `extension Stack[Int]` to stacks of `Int`, and `extension List[T] where T: Comparable { … }` to lists whose elements implement `Comparable` (inside, `T` has those bounds). Calling its methods on another instance is a compile error. Two constrained extensions of one type cannot share a method name, and a constrained extension cannot add a protocol.
