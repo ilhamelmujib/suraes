@@ -1,0 +1,77 @@
+// Branches whose two ways only copy values become selects (`ifConvert` in
+// compiler/opt.sur; csel on arm64, cmov on x86-64, select in WebAssembly): a binary
+// search, a minimum and maximum, a one-way `if`, floats, and strings.
+fun search(xs: [Double], r: Double) -> Int {
+    var lo = 0
+    var hi = xs.count - 1
+    while hi > lo + 1 {
+        let i = (hi + lo) / 2
+        if r < xs[i] {
+            hi = i
+        } else {
+            lo = i
+        }
+    }
+    hi
+}
+
+fun clampAll(xs: [Int], lo: Int, hi: Int) -> Int {
+    var sum = 0
+    for x in xs {
+        var y = x
+        if y < lo {
+            y = lo
+        }
+        if y > hi {
+            y = hi
+        }
+        sum += y
+    }
+    sum
+}
+
+fun pick(a: Double, b: Double, first: Bool) -> Double {
+    var r = b
+    if first {
+        r = a
+    }
+    r
+}
+
+fun longer(a: String, b: String) -> String {
+    var s = a
+    var t = b
+    if a.count < b.count {
+        s = b
+    } else {
+        t = a
+    }
+    "{s}/{t}"
+}
+
+fun main() {
+    var xs: [Double] = []
+    for i in 0..<100 {
+        xs.append(Double(i) * 1.5)
+    }
+    var total = 0
+    for k in 0..<300 {
+        total += search(xs, Double(k) * 0.5)
+    }
+    print(total)
+    print(clampAll([-5, 3, 12, 7, 100, -1, 0], 0, 10))
+    print(pick(1.5, 2.5, true) + pick(1.5, 2.5, false))
+    print(longer("ab", "abc"))
+    print(longer("abcd", "x"))
+    var best = 0
+    var worst = 0
+    for v in [4, -2, 9, 0, -7, 3] {
+        if v > best {
+            best = v
+        }
+        if v < worst {
+            worst = v
+        }
+    }
+    print("{best} {worst}")
+}

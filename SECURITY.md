@@ -89,7 +89,7 @@ does not verify with this key was not made by the maintainer: do not use the fil
 and report it. If the key ever has to change, the new key and its fingerprint are
 announced in the release notes and in this file.
 
-From 0.6.1 on, every release also has `suraes-<version>.intoto.jsonl`: its
+From 0.6.2 on, every release also has `suraes-<version>.intoto.jsonl`: its
 [SLSA provenance](https://slsa.dev/provenance/v1), signed with the same key, which
 records the source commit and the builder each file comes from. To check an archive
 against it:
@@ -101,3 +101,9 @@ cosign verify-blob-attestation --key cosign.pub --type slsaprovenance1 \
 
 The provenance is signed by the release key, not by an isolated build service, so it
 meets SLSA Build Level 1.
+
+From the release after 0.6.0 on, every release also has its software bill of
+materials, `suraes-<version>.spdx.json` (SPDX 2.3): each archive and the extension
+with their sums, the source commit, and what comes from others (the Unicode Character
+Database tables in std.ai, the npm packages bundled into the extension). It is listed
+in `SHA256SUMS`, so the signature above covers it.

@@ -1,0 +1,34 @@
+// An element of a list made by `mem.transmute` and never bound (`transmute[Ds](p)[0]`)
+// is copied out, and the list is freed: the element stays alive while its fields are
+// written (it was freed with the list, and the next write corrupted memory).
+import std.unsafe as mem
+
+class D {
+    public s: String = ""
+}
+
+typealias Ds = [D]
+
+@extern("sr_list_share")
+unsafe fun listShare(l: Int) -> Int
+
+static var R: Int = 0
+
+unsafe fun touch(v: String) {
+    let d = mem.transmute[Ds](listShare(R))[0]
+    d.s = v.trim()
+}
+
+fun main() {
+    unsafe {
+        let l: Ds = [D()]
+        R = mem.transmute[Int](l)
+        for i in 0..<3 {
+            touch(" v{i} ")
+            print(mem.transmute[Ds](listShare(R))[0].s)
+        }
+        // the reference `R` holds, taken back
+        let back = mem.transmute[Ds](R)
+        print(back.count)
+    }
+}

@@ -1,0 +1,17 @@
+// The value of a `scope` block or of a closure called in place, given to a function
+// as an argument, is freed after the call (it is the caller's own value).
+
+fun count(r: Result[Int, Error], xs: [String]) -> Int = xs.count + (if r.isErr() { 1 } else { 0 })
+
+fun mk(n: Int) -> Result[Int, Error] = err(Error.msg("bad {n}"))
+
+fun main() {
+    let r: Result[Int, Error] = err(Error.msg("e" + "{1}"))
+    let xs = ["a" + "b"]
+    let ys = scope { xs }
+    print(ys.count)
+    print(count(scope { r }, scope { xs }))
+    print(count({ r }(), { xs }()))
+    print(count(scope { mk(2) }, { ["c" + "d", "e"] }()))
+    print(xs[0])
+}

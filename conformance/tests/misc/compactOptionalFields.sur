@@ -1,0 +1,98 @@
+// Optional class fields (`C?`) take one word in an object: the pointer, 0 for nil.
+class Node {
+    value: Int
+    next: Node? = nil
+    tag: String? = nil
+    other: Node? = nil
+    parent: weak Node? = nil
+    flag: Bool = true
+}
+
+class Tree {
+    left: Tree? = nil
+    right: Tree? = nil
+}
+
+fun bump(inout n: Node?) {
+    if let some(x) = n {
+        x.value += 100
+    } else {
+        n = Node(value=-1)
+    }
+}
+
+fun build(depth: Int) -> Tree {
+    if depth == 0 {
+        return Tree()
+    }
+    Tree(left=build(depth - 1), right=build(depth - 1))
+}
+
+fun count(t: Tree?) -> Int {
+    if let some(x) = t {
+        return 1 + count(x.left) + count(x.right)
+    }
+    0
+}
+
+fun firstValue(n: Node) -> Int {
+    let some(m) = n.next else { return -1 }
+    m.value
+}
+
+fun main() {
+    let a = Node(value=1)
+    print(a.next == nil, a.other == nil, a.flag)
+    let b = Node(value=2)
+    a.next = b
+    print(a.next?.value ?? 0, a.other?.value ?? 0, firstValue(a))
+    a.other = Node(value=3)
+    b.next = a.other
+    print(a.other?.value, b.next?.value, a.next?.next?.value)
+    a.next = nil
+    print(a.next == nil, firstValue(a))
+    a.next = Node(value=4)
+    a.next = Node(value=5)
+    print(a.next?.value)
+    // inout of an optional field
+    bump(&a.next)
+    print(a.next?.value)
+    var c = Node(value=7)
+    bump(&c.next)
+    print(c.next?.value)
+    bump(&c.next)
+    print(c.next?.value)
+    // an optional string field next to it
+    a.tag = "x"
+    print(a.tag, a.flag, a.value)
+    a.tag = nil
+    print(a.tag == nil)
+    // weak optional fields keep working
+    let p = Node(value=10)
+    a.parent = p
+    print(a.parent?.value, a.next?.value)
+    a.flag = false
+    print(a.flag, a.parent == nil)
+    // printing
+    print(a.next)
+    // deep trees are freed
+    for _ in 0..<5 {
+        let t = build(12)
+        print(count(t))
+    }
+    // a long chain
+    var head: Node? = nil
+    for i in 0..<20000 {
+        let n = Node(value=i)
+        n.next = head
+        head = n
+    }
+    var sum = 0
+    var cur = head
+    while let some(x) = cur {
+        sum += x.value
+        cur = x.next
+    }
+    print(sum)
+    head = nil
+}

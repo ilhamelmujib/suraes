@@ -1,0 +1,55 @@
+// A small function with a loop, called in a loop, is inlined there (see compiler/inline.sur):
+// its early returns, the values it owns, and its loop inside the caller's loop.
+
+fun firstAtLeast(xs: [Int], k: Int) -> Int {
+    var lo = 0
+    var hi = xs.count - 1
+    if xs[0] >= k {
+        return 0
+    }
+    while hi > lo + 1 {
+        let i = (hi + lo) / 2
+        if xs[i] >= k {
+            hi = i
+        } else {
+            lo = i
+        }
+    }
+    hi
+}
+
+fun joined(parts: [String], upTo: Int) -> String {
+    var s = ""
+    for (i, p) in parts.enumerate() {
+        if i == upTo {
+            return s + "|"
+        }
+        s += p
+    }
+    s
+}
+
+fun main() {
+    let xs = [1, 3, 5, 7, 9, 11, 13]
+    var picks: [Int] = []
+    for k in 0..<15 {
+        picks.append(firstAtLeast(xs, k))
+    }
+    print(picks)
+
+    let parts = ["a", "bc", "def"]
+    var all = ""
+    for n in 0..<5 {
+        let tag = "<{n}>"
+        all += tag + joined(parts, n)
+    }
+    print(all)
+
+    // the inlined index check still panics
+    let empty: [Int] = []
+    var t = 0
+    for k in 0..<2 {
+        t += firstAtLeast(if k == 0 { xs } else { empty }, 4)
+    }
+    print(t)
+}

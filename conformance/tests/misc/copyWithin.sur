@@ -1,0 +1,29 @@
+// `copyWithin`: overlapping copies both ways, bytes, structs kept in the list,
+// copy-on-write, and an empty range at the end
+struct P {
+    x: Int
+    y: Float
+}
+
+fun main() {
+    var xs = [1, 2, 3, 4, 5]
+    xs.copyWithin(0..<3, 2)
+    print(xs)
+    xs.copyWithin(2..=4, 0)
+    print(xs)
+    var bs: [UInt8] = [10, 20, 30, 40, 50, 60]
+    bs.copyWithin(1..<4, 2)
+    print(bs)
+    var ps = [P(x=1, y=1.5), P(x=2, y=2.5), P(x=3, y=3.5)]
+    ps.copyWithin(1..<3, 0)
+    print(ps[0].x, ps[1].x, ps[1].y, ps[2].x)
+    let shared = bs
+    bs.copyWithin(0..<1, 5)
+    print(shared, bs)
+    bs.copyWithin(3..<3, 6)
+    print(bs)
+    var big = List.filled(100000, UInt8(7))
+    big[0] = 1
+    big.copyWithin(0..<99999, 1)
+    print(big[0], big[1], big[2], big[99999])
+}

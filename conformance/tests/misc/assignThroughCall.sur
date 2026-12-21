@@ -1,0 +1,44 @@
+// a place reached through a call (`get(b).xs[k] = v`): the call runs once and the
+// object it returns is let go, whatever the store is
+
+class Held {
+    public styles: [String: String] = [:]
+    public xs: [Int] = [0]
+    public n: Int = 0
+    public name: String = ""
+}
+
+class Box {
+    public h: Held = Held()
+}
+
+static var CALLS: Int = 0
+
+fun get(b: Box) -> Held {
+    unsafe {
+        CALLS += 1
+    }
+    b.h
+}
+
+fun fresh() -> Held = Held()
+
+fun main() {
+    let b = Box()
+    get(b).styles["k"] = "v"
+    get(b).xs[0] = 5
+    get(b).xs[0] += 2
+    get(b).n = 7
+    get(b).n += 1
+    get(b).name = "a"
+    get(b).name += "b"
+    for i in 0..<3 {
+        get(b).styles["k{i}"] = "v{i}"
+    }
+    // a fresh object written through and dropped
+    fresh().xs[0] = 1
+    print(b.h.styles.count, b.h.xs, b.h.n, b.h.name)
+    unsafe {
+        print(CALLS)
+    }
+}

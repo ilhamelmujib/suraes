@@ -7,3 +7,4 @@
 - [Modules and tooling](reference/06-modules-tooling.md): modules, projects, packages,
   tests, and the `suraes` command.
 - [Examples](../examples/): runnable example programs.
+- [Gaps against other languages](design/gaps.md): what is still missing, and the order of work.

@@ -1,0 +1,63 @@
+// A second check of the same list and index reuses the first one's address, and an
+// index that passed a check steps by a constant without an overflow check: the
+// results must not change, negative indexes included.
+
+fun swapEnds(inout xs: [Int]) {
+    var a = 0
+    var b = xs.count - 1
+    while a < b {
+        let t = xs[a]
+        xs[a] = xs[b] * 10
+        xs[b] = t * 10
+        a += 1
+        b -= 1
+    }
+}
+
+// a negative index reads from the end, twice
+fun negatives(xs: [Int]) -> Int {
+    var sum = 0
+    var i = -1
+    while i >= -xs.count {
+        sum += xs[i] * 100 + xs[i]
+        i -= 1
+    }
+    sum
+}
+
+// the list grows between two reads of the same index: the second sees the new list
+fun grows() -> Int {
+    var xs = [1, 2, 3]
+    var total = 0
+    for k in 0..<50 {
+        let i = k % 3
+        total += xs[i]
+        xs.append(k)
+        xs[i] = xs[i] + 1
+        total += xs[i]
+    }
+    total + xs.count
+}
+
+// back from the end to a marker, as reverse-complement does
+fun scanBack(bs: [UInt8], from0: Int) -> Int {
+    var from = from0
+    while bs[from] != 62 {
+        from -= 1
+    }
+    from
+}
+
+fun main() {
+    var xs = [1, 2, 3, 4, 5, 6, 7]
+    swapEnds(&xs)
+    print(xs)
+    print(negatives([1, 2, 3, 4]))
+    print(grows())
+    let bs: [UInt8] = [62, 65, 67, 62, 71, 84, 84]
+    print(scanBack(bs, 6))
+    print(scanBack(bs, 2))
+    // past the start: the check still stops it
+    let ys: [UInt8] = [65, 66]
+    print(scanBack(ys, 1))
+}

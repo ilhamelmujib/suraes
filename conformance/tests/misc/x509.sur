@@ -2,6 +2,8 @@
 // SHA-384; a P-256 CA and a P-384 leaf), their chains, expiry and host names. The
 // time is fixed (a day after the leaf's start), so the test does not expire.
 import std.x509.*
+import std.fs
+import std.env
 
 const CA_PEM = """
 -----BEGIN CERTIFICATE-----
@@ -72,6 +74,235 @@ XhKFaUOPm1fzM9TxIz94OQgy3KZc
 -----END CERTIFICATE-----
 """
 
+// P-256 chains for the checks above the basics: a root; a CA limited by name
+// constraints (good.test, not bad.good.test, 10.0.0.0/8) and leaves inside and
+// outside them; a CA with pathlen:0 and a CA below it; leaves and a CA limited by
+// extended key usage; a leaf with an unknown critical extension.
+const X_ROOT = """
+-----BEGIN CERTIFICATE-----
+MIIBgjCCASmgAwIBAgIUAcJkSxwd8LyQ9dPfEoCWn0jlzlgwCgYIKoZIzj0EAwIw
+DzENMAsGA1UEAwwEUm9vdDAeFw0yNjEyMjAxMTA5MThaFw0zNjEyMTcxMTA5MTha
+MA8xDTALBgNVBAMMBFJvb3QwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATT8c3j
+itio65qhO3JGWM1VxeeZ0TN74zAnFSyTSeb9nHfVk86lO/KMuWefqdFRToC7+CUO
++yhIef8mZFsnmIrQo2MwYTAdBgNVHQ4EFgQUOQjVycxz6qkfTw6jbhGuoyyQRkAw
+HwYDVR0jBBgwFoAUOQjVycxz6qkfTw6jbhGuoyyQRkAwDwYDVR0TAQH/BAUwAwEB
+/zAOBgNVHQ8BAf8EBAMCAgQwCgYIKoZIzj0EAwIDRwAwRAIgP1tI0JL0Olpq+tcw
+EgvBMIPaba31cqdok87drv+zAL4CIH+8fjSgAiRuWZjE+PlxDRhYqw0aJyzIqBKx
+0PYODRUR
+-----END CERTIFICATE-----
+"""
+
+const X_NC = """
+-----BEGIN CERTIFICATE-----
+MIIByzCCAXGgAwIBAgIUUhLljH1scc750RCyXB3qMrxBRtQwCgYIKoZIzj0EAwIw
+DzENMAsGA1UEAwwEUm9vdDAeFw0yNjEyMjAxMTA5MThaFw0zNTAzMDgxMTA5MTha
+MBkxFzAVBgNVBAMMDkNvbnN0cmFpbmVkIENBMFkwEwYHKoZIzj0CAQYIKoZIzj0D
+AQcDQgAEVl6iZJorzBZZtH7ckAaDESsg5HmaeIATQyRwaayl8GpcxOkzWSmxzctB
+BVUqv1KH/PUQ566h6IrmQaHbDPUoDKOBoDCBnTAPBgNVHRMBAf8EBTADAQH/MA4G
+A1UdDwEB/wQEAwICBDA6BgNVHR4BAf8EMDAuoBkwC4IJZ29vZC50ZXN0MAqHCAoA
+AAD/AAAAoREwD4INYmFkLmdvb2QudGVzdDAdBgNVHQ4EFgQU4q4PB23UxHBYfkmk
+YbzSL5U34UkwHwYDVR0jBBgwFoAUOQjVycxz6qkfTw6jbhGuoyyQRkAwCgYIKoZI
+zj0EAwIDSAAwRQIhALoiQvFQiJkytNiV5CqrxzO5s9+r3Hu4PHA5tHfxRHMHAiB7
+VAIHj5BzcUGnNRjbSPhMweKPbljui3oQDguOaPvluw==
+-----END CERTIFICATE-----
+"""
+
+const X_NCOK = """
+-----BEGIN CERTIFICATE-----
+MIIBlTCCATugAwIBAgIUC+tDHMfEXcz5xzD1arhyG0r5VYcwCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOQ29uc3RyYWluZWQgQ0EwHhcNMjYxMjIwMTEwOTE4WhcNMzUw
+MzA4MTEwOTE4WjAYMRYwFAYDVQQDDA13d3cuZ29vZC50ZXN0MFkwEwYHKoZIzj0C
+AQYIKoZIzj0DAQcDQgAEWQZxUsSxDiKDzmUtvxCzkkOTmPcG5uYlBBzuYwJsTh5J
+AptFpdt8MCGmF4d9jVMFezgqYMYr96B/bQkKmz7geqNiMGAwHgYDVR0RBBcwFYIN
+d3d3Lmdvb2QudGVzdIcECgECAzAdBgNVHQ4EFgQU/fkN0YslU5SlFvPIRd6c8gEK
+v7owHwYDVR0jBBgwFoAU4q4PB23UxHBYfkmkYbzSL5U34UkwCgYIKoZIzj0EAwID
+SAAwRQIhAIrvo/AKL6xgFZcFCxOS1HOdlJAO+6eQfBIIdyTOX9cAAiAssZ5qyG+e
+J9fJR/2imSg06UaHtQo80wpTWFcrmTjD5A==
+-----END CERTIFICATE-----
+"""
+
+const X_NCOUT = """
+-----BEGIN CERTIFICATE-----
+MIIBhjCCAS2gAwIBAgIUC+tDHMfEXcz5xzD1arhyG0r5VYgwCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOQ29uc3RyYWluZWQgQ0EwHhcNMjYxMjIwMTEwOTE4WhcNMzUw
+MzA4MTEwOTE4WjAUMRIwEAYDVQQDDAlldmlsLnRlc3QwWTATBgcqhkjOPQIBBggq
+hkjOPQMBBwNCAAREHKm+guw5aL7iy1KTGVVVUBetqGc6kV1x/IUwAa0DoxWF2Ic3
+lqP6gbSkgNLumptmmfOYsrzi4UOLlJE0o/OJo1gwVjAUBgNVHREEDTALgglldmls
+LnRlc3QwHQYDVR0OBBYEFCaFzH8Smn1C1DCvCbMR/10mAYwTMB8GA1UdIwQYMBaA
+FOKuDwdt1MRwWH5JpGG80i+VN+FJMAoGCCqGSM49BAMCA0cAMEQCIHkGPab3egvu
+JGP7zkMuasaSdXGXL/D7DYOi3oo4uAk9AiBKvN3TcdnKE02KANaSqrjKeA9gGQvu
+YqWockqyAnZ4EQ==
+-----END CERTIFICATE-----
+"""
+
+const X_NCEXCL = """
+-----BEGIN CERTIFICATE-----
+MIIBkzCCATmgAwIBAgIUC+tDHMfEXcz5xzD1arhyG0r5VYkwCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOQ29uc3RyYWluZWQgQ0EwHhcNMjYxMjIwMTEwOTE4WhcNMzUw
+MzA4MTEwOTE4WjAaMRgwFgYDVQQDDA94LmJhZC5nb29kLnRlc3QwWTATBgcqhkjO
+PQIBBggqhkjOPQMBBwNCAARUxr+hB+D7bpLOYWi3PmTmy2b+3mUb4enZDV/jrtHg
+uXl0xUFuLs4GbqVHvkgC1SWbdOdwLcOIzgwb9yLDpmEfo14wXDAaBgNVHREEEzAR
+gg94LmJhZC5nb29kLnRlc3QwHQYDVR0OBBYEFOmfZPFgstb+8wVzF3DNzxKW9cZG
+MB8GA1UdIwQYMBaAFOKuDwdt1MRwWH5JpGG80i+VN+FJMAoGCCqGSM49BAMCA0gA
+MEUCIF0DtM5LoqG58TYNSNWflZUATmeNKnIaHXE6pACkU0TNAiEA8A7+YtgGAyqB
+kMut64C3aqmEgaS+HDazEw2wtZFFtqY=
+-----END CERTIFICATE-----
+"""
+
+const X_NCIP = """
+-----BEGIN CERTIFICATE-----
+MIIBkjCCATegAwIBAgIUC+tDHMfEXcz5xzD1arhyG0r5VYowCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOQ29uc3RyYWluZWQgQ0EwHhcNMjYxMjIwMTEwOTE4WhcNMzUw
+MzA4MTEwOTE4WjAWMRQwEgYDVQQDDAthLmdvb2QudGVzdDBZMBMGByqGSM49AgEG
+CCqGSM49AwEHA0IABANFsa8R+WlBpTcu3h+UUzcyyDQ7Pc/k8zS+xuM6zBwP/VBg
+p9ZioX+fjYNgoGvwO9AaPDmlwEFcZ1Fyki0+AP+jYDBeMBwGA1UdEQQVMBOCC2Eu
+Z29vZC50ZXN0hwTAqAEBMB0GA1UdDgQWBBSeZRhP7gSaywKEhBctXYa8PITW5jAf
+BgNVHSMEGDAWgBTirg8HbdTEcFh+SaRhvNIvlTfhSTAKBggqhkjOPQQDAgNJADBG
+AiEAvr545uLMED7cWYrSqEmKZeyyaNKgrurIF/ENie6xle4CIQCPpjagcaUrblLk
+5L9swnCBAQFh0xGg8pkKpkO0GyP/5Q==
+-----END CERTIFICATE-----
+"""
+
+const X_NCCN = """
+-----BEGIN CERTIFICATE-----
+MIIBfTCCASKgAwIBAgIUC+tDHMfEXcz5xzD1arhyG0r5VYswCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOQ29uc3RyYWluZWQgQ0EwHhcNMjYxMjIwMTEwOTE4WhcNMzUw
+MzA4MTEwOTE4WjAUMRIwEAYDVQQDDAlldmlsLnRlc3QwWTATBgcqhkjOPQIBBggq
+hkjOPQMBBwNCAASnTlF7lOKWYjk2x5YLVRS0AkMJCQPn98bJxefzpfoYaFQm7ghA
+lH+DxG7AgTXQ3b6gMLkp5K7SGbRKjuSByqzFo00wSzAJBgNVHRMEAjAAMB0GA1Ud
+DgQWBBQAfQ/RV3FAU/hBlhABG2Rq3ygZRzAfBgNVHSMEGDAWgBTirg8HbdTEcFh+
+SaRhvNIvlTfhSTAKBggqhkjOPQQDAgNJADBGAiEAiRQJkX30RRZPqWoH3OoOnuxj
+1DQB50SMgA0Qll4+MAUCIQDekHslyiIL0ahHeHt/ZjcVXKtUD4I2xtFSCCS1LDkT
+LA==
+-----END CERTIFICATE-----
+"""
+
+const X_P0 = """
+-----BEGIN CERTIFICATE-----
+MIIBjTCCATOgAwIBAgIUUhLljH1scc750RCyXB3qMrxBRtUwCgYIKoZIzj0EAwIw
+DzENMAsGA1UEAwwEUm9vdDAeFw0yNjEyMjAxMTA5MThaFw0zNTAzMDgxMTA5MTha
+MBYxFDASBgNVBAMMC1BhdGhMZW4wIENBMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcD
+QgAEcAy5nfFJFqM8hpMVyov+ds5gWmBKDKT2d+VXGKDrejzQkSetpHD5JnulI2kl
+q7EnS+kkacIttC8eGYoLAd1gFKNmMGQwEgYDVR0TAQH/BAgwBgEB/wIBADAOBgNV
+HQ8BAf8EBAMCAgQwHQYDVR0OBBYEFLyrvzyjKnfQ6q0IvemJZf9mtI0tMB8GA1Ud
+IwQYMBaAFDkI1cnMc+qpH08Oo24RrqMskEZAMAoGCCqGSM49BAMCA0gAMEUCIEsV
+pwsSBu28Rcf7weQ3PAOTAHbTNkwygpLBMrLVSurOAiEAloWbLVnVS9DkeIysNTGG
+qNGLu0UuYYPT53mz24TJ0vk=
+-----END CERTIFICATE-----
+"""
+
+const X_P0SUB = """
+-----BEGIN CERTIFICATE-----
+MIIBjTCCATKgAwIBAgIUI210AvGuhjTmVs40KFl6NpARK/EwCgYIKoZIzj0EAwIw
+FjEUMBIGA1UEAwwLUGF0aExlbjAgQ0EwHhcNMjYxMjIwMTEwOTE4WhcNMzUwMzA4
+MTEwOTE4WjARMQ8wDQYDVQQDDAZTdWIgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMB
+BwNCAATd85VnTABgBGxmpyUScgD9YwHFJGSez0gA052ReOOtxYMvBpo2s89oEniq
+IzRqp2j/77HewzDrbBETFVTCamJbo2MwYTAPBgNVHRMBAf8EBTADAQH/MA4GA1Ud
+DwEB/wQEAwICBDAdBgNVHQ4EFgQUkgTprN6xFxvOxG5QfqjYB6kQi3gwHwYDVR0j
+BBgwFoAUvKu/PKMqd9DqrQi96Yll/2a0jS0wCgYIKoZIzj0EAwIDSQAwRgIhALo3
+qfme5hUDxGmrxy6wbz1nWkWK1u1kqadLyPk5t6cvAiEAnCiKLeyFV/E1Ty3vXSzm
+Zzqi8i1vgPIR5NqMG3iU4bk=
+-----END CERTIFICATE-----
+"""
+
+const X_P0LEAFDEEP = """
+-----BEGIN CERTIFICATE-----
+MIIBfjCCASWgAwIBAgIUZLgKSTbNW2Z80MgV9hOesxaZR14wCgYIKoZIzj0EAwIw
+ETEPMA0GA1UEAwwGU3ViIENBMB4XDTI2MTIyMDExMDkxOFoXDTM1MDMwODExMDkx
+OFowFDESMBAGA1UEAwwJZGVlcC50ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcD
+QgAEg32YXdUarCl58/qAlbI7/2cw6sTzHgUBl7QBNix+E3Fny2hSBmtRirweFUFE
+pdFD2yML9be4dmq1TAE+BjbwxqNYMFYwFAYDVR0RBA0wC4IJZGVlcC50ZXN0MB0G
+A1UdDgQWBBQmOM9sWiWQGLTl/mDk5WlApmNDKTAfBgNVHSMEGDAWgBSSBOms3rEX
+G87EblB+qNgHqRCLeDAKBggqhkjOPQQDAgNHADBEAiBHFL72A353JGl1Up3cpOcw
+9LAQOMlAFcbLwyP+PcuXgQIgSV6PhdVrJNaU5YHhqH7R0sDjEHhpkCOj2xy7w21L
+Q0c=
+-----END CERTIFICATE-----
+"""
+
+const X_P0LEAF = """
+-----BEGIN CERTIFICATE-----
+MIIBgDCCASagAwIBAgIUI210AvGuhjTmVs40KFl6NpARK/IwCgYIKoZIzj0EAwIw
+FjEUMBIGA1UEAwwLUGF0aExlbjAgQ0EwHhcNMjYxMjIwMTEwOTE4WhcNMzUwMzA4
+MTEwOTE4WjASMRAwDgYDVQQDDAdvay50ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0D
+AQcDQgAEOVeZKm3Nikxr8awUGzBp9xFTcWEPKkwiST/hrUZfGWCA63UMG9A9zpaN
+aIfmw/Iuco0DVMNlA1gxMwO+VCEvK6NWMFQwEgYDVR0RBAswCYIHb2sudGVzdDAd
+BgNVHQ4EFgQUIkUT5ZEY2O3aCs2cHGoQeIedF9wwHwYDVR0jBBgwFoAUvKu/PKMq
+d9DqrQi96Yll/2a0jS0wCgYIKoZIzj0EAwIDSAAwRQIhAKNxEv8tDJfDrQoV8A4i
+lSo6yPTVawB+QmsQbNuQH1nTAiBCIh1r6nRjR0Fh+lwehVKp6FwEFb6Lra0DfH3z
+G+L87A==
+-----END CERTIFICATE-----
+"""
+
+const X_CLIENT = """
+-----BEGIN CERTIFICATE-----
+MIIBljCCATygAwIBAgIUUhLljH1scc750RCyXB3qMrxBRtYwCgYIKoZIzj0EAwIw
+DzENMAsGA1UEAwwEUm9vdDAeFw0yNjEyMjAxMTA5MThaFw0zNTAzMDgxMTA5MTha
+MBYxFDASBgNVBAMMC2NsaWVudC50ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcD
+QgAEXY6FasFi6n4+lpMRWplEvxp4GsPYdjIJY1nOPqQm195hlYUspCPUXs3Yelyb
+d2l3w9Tzq5jZC8KOCHFtywXNKqNvMG0wFgYDVR0RBA8wDYILY2xpZW50LnRlc3Qw
+EwYDVR0lBAwwCgYIKwYBBQUHAwIwHQYDVR0OBBYEFFWkVfBXFp0dF8DTxzP8aYeF
+Q4LOMB8GA1UdIwQYMBaAFDkI1cnMc+qpH08Oo24RrqMskEZAMAoGCCqGSM49BAMC
+A0gAMEUCIQDex3f9LyemD0rMk5ZgFFj0vRd6Bdem4JbD1mkqsMvmSgIgPyuppkaH
+uhBdJVzV+UecbKWITeVBsKf6DQQyKwi3HiE=
+-----END CERTIFICATE-----
+"""
+
+const X_SERVER = """
+-----BEGIN CERTIFICATE-----
+MIIBnzCCAUagAwIBAgIUUhLljH1scc750RCyXB3qMrxBRtcwCgYIKoZIzj0EAwIw
+DzENMAsGA1UEAwwEUm9vdDAeFw0yNjEyMjAxMTA5MThaFw0zNTAzMDgxMTA5MTha
+MBYxFDASBgNVBAMMC3NlcnZlci50ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcD
+QgAEv/HkqwR/lXWLuO/51XsXbFzlZ3ilEhc8XApbO2PZCRoeE0/s00Xaj9G4CYBR
+UnL5Bb6+zZlJAoUZh2d2T3xPBKN5MHcwFgYDVR0RBA8wDYILc2VydmVyLnRlc3Qw
+HQYDVR0lBBYwFAYIKwYBBQUHAwEGCCsGAQUFBwMCMB0GA1UdDgQWBBSss3v45E9A
+Q9AN8+C4X51J7XfuODAfBgNVHSMEGDAWgBQ5CNXJzHPqqR9PDqNuEa6jLJBGQDAK
+BggqhkjOPQQDAgNHADBEAiBS/qWtgIls0PF2fBeq0ILAm1GgEHtqxRav/FwsG/Tx
+FgIgNEGmhGDefVkJSDTmj/8voIG+KHKtYlv9MN7mt67mc9A=
+-----END CERTIFICATE-----
+"""
+
+const X_EKUCA = """
+-----BEGIN CERTIFICATE-----
+MIIBkjCCATigAwIBAgIUUhLljH1scc750RCyXB3qMrxBRtgwCgYIKoZIzj0EAwIw
+DzENMAsGA1UEAwwEUm9vdDAeFw0yNjEyMjAxMTA5MThaFw0zNTAzMDgxMTA5MTha
+MBkxFzAVBgNVBAMMDkNsaWVudC1vbmx5IENBMFkwEwYHKoZIzj0CAQYIKoZIzj0D
+AQcDQgAE8sXTy4m6NgpdQEzeV2VB0gH8XiiW35A3TAFBjgiQXi9ZgLlNMi1Ip1ol
+GFL8FxWDYPp7yQmeFMI2RhJXQbKetKNoMGYwDwYDVR0TAQH/BAUwAwEB/zATBgNV
+HSUEDDAKBggrBgEFBQcDAjAdBgNVHQ4EFgQU2YQfvE6I4V2FujBsmh/iR8On8yEw
+HwYDVR0jBBgwFoAUOQjVycxz6qkfTw6jbhGuoyyQRkAwCgYIKoZIzj0EAwIDSAAw
+RQIgbxj7dIswQ5/6nJEhiPoKQ576WtsJ7uXECFgkYmT8Bk0CIQCIRNsKaQPSSft5
+S5UbK+LJ46xDBm9AGzgsCIy3bM8M6g==
+-----END CERTIFICATE-----
+"""
+
+const X_EKULEAF = """
+-----BEGIN CERTIFICATE-----
+MIIBljCCATygAwIBAgIUZj4Pn86YJrQmvKGzgEoewHExDUUwCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOQ2xpZW50LW9ubHkgQ0EwHhcNMjYxMjIwMTEwOTE4WhcNMzUw
+MzA4MTEwOTE4WjARMQ8wDQYDVQQDDAZzLnRlc3QwWTATBgcqhkjOPQIBBggqhkjO
+PQMBBwNCAARIAWJGjhfFh3+SAGogFGBEzMms2TjLKjOCUQXubWWQ8QkvgDztMPj6
+LK2ZhoJv/8xpwbjS65E1iO+dUMRadIFlo2owaDARBgNVHREECjAIggZzLnRlc3Qw
+EwYDVR0lBAwwCgYIKwYBBQUHAwEwHQYDVR0OBBYEFKEgHM4zPsH2wPHn+ppCTUMg
+YhFSMB8GA1UdIwQYMBaAFNmEH7xOiOFdhbowbJof4kfDp/MhMAoGCCqGSM49BAMC
+A0gAMEUCIHbFvv09ReLmTbw5PPeVtXlYedM4G2TicXZEkyRuZC+6AiEAzGH4Ubtd
+i2q4rzkNM+1B1Qj4H8X/FOGNHD9xM/ZAgs8=
+-----END CERTIFICATE-----
+"""
+
+const X_CRIT = """
+-----BEGIN CERTIFICATE-----
+MIIBizCCATGgAwIBAgIUUhLljH1scc750RCyXB3qMrxBRtkwCgYIKoZIzj0EAwIw
+DzENMAsGA1UEAwwEUm9vdDAeFw0yNjEyMjAxMTA5MThaFw0zNTAzMDgxMTA5MTha
+MBQxEjAQBgNVBAMMCWNyaXQudGVzdDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IA
+BAXh62dcwTNVkuzA1RgkrE8YcS4pKlhgpwX+aW+Q/prTvdUJw+qgy2LGa4zWHL9j
+Mx+q+NQAJcUUm32PvYM11JqjZjBkMBQGA1UdEQQNMAuCCWNyaXQudGVzdDAMBgMq
+AwQBAf8EAgUAMB0GA1UdDgQWBBT9/gjOnC+IZtMMD0/qEsNxTDug3DAfBgNVHSME
+GDAWgBQ5CNXJzHPqqR9PDqNuEa6jLJBGQDAKBggqhkjOPQQDAgNIADBFAiEAgOoZ
+XmO+MhKo278Jzc+RNibmBiEs15bibBfqWQm+zYwCIEk0MHRVBQRKNWWSeeaozTm9
+6b2GbDsF2VEWaZynqY8N
+-----END CERTIFICATE-----
+"""
+
 fun yes(name: String, cond: Bool) {
     print("{if cond { "ok  " } else { "FAIL" }} {name}")
 }
@@ -100,4 +331,30 @@ fun main() {
     yes("host other", !matchesHost(leaf, "evil.com") && matchesHost(eleaf, "localhost"))
     yes("signature digests", signatureDigest(leaf.sigAlg) == .sha384 && signatureDigest(ca.sigAlg) == .sha256)
     yes("not a certificate", parseCert([48, 3, 1, 1, 0]) == nil && parsePem("junk").isEmpty)
+    // name constraints, path length, extended key usage, critical extensions
+    let root = one(X_ROOT)
+    let nc = one(X_NC)
+    let n0 = one(X_NCOK).notBefore + 86400
+    yes("constrained CA parsed", nc.permittedDns == ["good.test"] && nc.excludedDns == ["bad.good.test"] && nc.permittedIps.count == 1)
+    yes("name inside the constraints", verifyChain([one(X_NCOK), nc], [root], n0) == "")
+    yes("name outside the constraints refused", verifyChain([one(X_NCOUT), nc], [root], n0).contains("name constraints"))
+    yes("excluded name refused", verifyChain([one(X_NCEXCL), nc], [root], n0).contains("name constraints"))
+    yes("ip outside the constraints refused", verifyChain([one(X_NCIP), nc], [root], n0).contains("name constraints"))
+    yes("no names under constraints refused", verifyChain([one(X_NCCN), nc], [root], n0) != "")
+    let p0 = one(X_P0)
+    yes("pathlen parsed", p0.pathLen == 0 && root.pathLen == -1)
+    yes("leaf right below a pathlen 0 CA", verifyChain([one(X_P0LEAF), p0], [root], n0) == "")
+    yes("CA below a pathlen 0 CA refused", verifyChain([one(X_P0LEAFDEEP), one(X_P0SUB), p0], [root], n0).contains("path length"))
+    yes("serverAuth leaf", verifyChain([one(X_SERVER)], [root], n0) == "")
+    yes("clientAuth-only leaf refused", verifyChain([one(X_CLIENT)], [root], n0).contains("extended key usage"))
+    yes("clientAuth-only CA refused", verifyChain([one(X_EKULEAF), one(X_EKUCA)], [root], n0).contains("extended key usage"))
+    yes("unknown critical extension refused", verifyChain([one(X_CRIT)], [root], n0).contains("critical extension"))
+    // a folder of one PEM file per root (Android's cacerts): other files are skipped
+    let dir = "{env.var("TMPDIR") ?? "/tmp"}/suraes-x509-roots"
+    let _ = fs.mkdir(dir)
+    fs.writeText("{dir}/a.0", CA_PEM).unwrap()
+    fs.writeText("{dir}/b.0", ECA_PEM).unwrap()
+    fs.writeText("{dir}/notes.txt", "not a certificate").unwrap()
+    yes("roots from a folder", pemFolder(dir).count == 2)
+    yes("no roots from a missing folder", pemFolder("{dir}/missing").isEmpty)
 }

@@ -1,0 +1,49 @@
+// A function that ends in a call returning its result jumps to the callee
+// (compiler/arm64.sur `tailCallAt`): arguments in another order, float and Bool
+// results. A recursive call stays a call (runaway recursion must still panic:
+// tests/misc/runaway.sur), and gives the same results.
+
+fun sub(a: Int, b: Int) -> Int = a - b
+
+// the arguments change places on the way to the callee
+fun flipped(a: Int, b: Int) -> Int {
+    if a < 0 {
+        return 0
+    }
+    sub(b, a)
+}
+
+@inline(never)
+fun half(x: Double) -> Double = x / 2.0
+
+fun halfOrZero(x: Double) -> Double {
+    if x < 0.0 {
+        return 0.0
+    }
+    half(x)
+}
+
+@inline(never)
+fun isEven(n: Int) -> Bool = n % 2 == 0
+
+fun evenAbove(n: Int, k: Int) -> Bool {
+    if n <= k {
+        return false
+    }
+    isEven(n)
+}
+
+// recursion in tail position: still a call
+fun countDown(n: Int, acc: Int) -> Int {
+    if n == 0 {
+        return acc
+    }
+    countDown(n - 1, acc + 2)
+}
+
+fun main() {
+    print(flipped(3, 10), flipped(-1, 10), flipped(10, 3))
+    print(halfOrZero(5.0), halfOrZero(-1.0))
+    print(evenAbove(8, 2), evenAbove(7, 2), evenAbove(1, 2))
+    print(countDown(10_000, 0))
+}

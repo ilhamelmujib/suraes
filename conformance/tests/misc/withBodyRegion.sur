@@ -1,0 +1,41 @@
+// `m.with { inout h -> if let some(k) = h.conn { … } }`: the lambda of `with` is lowered
+// in place, and a body like a compound statement opens the regions its own parts need.
+// Before, the whole call was one borrow region, so every value the body overwrote
+// waited in the release queue until `with` returned (a postgres client in a pool slot
+// kept each 16 KB read buffer of a LISTEN loop).
+class Res: Drop {
+    name: String
+    fun drop() { print("  drop {name}") }
+}
+
+class Conn {
+    res: [Res] = []
+    fun step(i: Int) {
+        print("step {i}")
+        self.res = [Res(name="r{i}")]
+    }
+}
+
+class Holder {
+    conn: Conn?
+}
+
+fun main() {
+    let m = Mutex(Holder(conn=some(Conn())))
+    m.with { inout h ->
+        if let some(k) = h.conn {
+            for i in 0..<3 {
+                k.step(i)
+            }
+        }
+    }
+    print("after with")
+    // a body of several statements
+    m.with { inout h ->
+        let k = h.conn ?? Conn()
+        for i in 3..<5 {
+            k.step(i)
+        }
+    }
+    print("end")
+}

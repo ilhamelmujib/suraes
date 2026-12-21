@@ -2,7 +2,6 @@
 // mandelbrot.gcc-8.gcc (contributed by Greg Buchholz). See README.md for the source and
 // the license.
 import std.env
-import std.fs
 import std.io
 
 fun main() {
@@ -14,7 +13,7 @@ fun main() {
     let w = env.args()[1].parseInt().unwrap()
     let h = w
 
-    // stdout takes text; the bitmap's bytes collect in `out`, written at the end
+    // `putc` to the buffered stdout: a row's bytes collect in `out`, written at its end
     io.write("P4\n{w} {h}\n")
     var out: [UInt8] = []
 
@@ -57,8 +56,9 @@ fun main() {
             }
             x += 1.0
         }
+        io.writeBytes(out)
+        out.clear()
         y += 1.0
     }
     io.flush()
-    fs.writeBytes("/dev/stdout", out).unwrap()
 }

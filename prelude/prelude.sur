@@ -72,17 +72,17 @@ fun assert_close[T](a: T, b: T, tol: Double = 0.00001)
 ///
 /// A plain `T` is converted to `T?` automatically where a `T?` is expected, so `some`
 /// is mostly needed when nothing gives the type, as in `let x = some(5)`.
-fun some[T](x: T) -> T?
+fun some[T](take x: T) -> T?
 
 /// Creates a successful [Result] holding `x`.
-fun ok[T, E](x: T) -> Result[T, E]
+fun ok[T, E](take x: T) -> Result[T, E]
 
 /// Creates a failed [Result] holding the error `e`.
 ///
 /// For a quick error message, use `err(Error.msg("…"))`.
 ///
 /// @see Error.msg
-fun err[T, E](e: E) -> Result[T, E]
+fun err[T, E](take e: E) -> Result[T, E]
 
 /// Methods of the integer types `Int8`, `Int16`, `Int32`, `Int64` (= `Int`), `UInt8`, `UInt16`, `UInt32`, and `UInt64`.
 ///
@@ -582,6 +582,15 @@ extension List[T] {
     /// saves the copies when the final size is known first. Nothing changes if the
     /// list has room for `n` already.
     mutating fun reserve_capacity(n: Int)
+
+    /// Copies the elements in `src` over the elements from `dest` on, in place, as
+    /// `memmove` does: the two may overlap. `xs.copyWithin(0..<3, 2)` turns `[1, 2, 3,
+    /// 4, 5]` into `[1, 2, 1, 2, 3]`. The elements are copied word for word, so they
+    /// must be plain values (numbers, `Bool`, `Char`, and structs, tuples and enums of
+    /// them), as with Rust's `copy_within`.
+    ///
+    /// @panics if `src` or the `src.count` elements from `dest` are not inside the list.
+    mutating fun copy_within(src: Range[Int], dest: Int)
 
     /// Appends all elements of `other`.
     ///
@@ -1624,6 +1633,10 @@ extension std.io {
 
     /// Writes `s` to stdout, like `print` without the newline.
     fun write(s: String)
+
+    /// Writes `bytes` to stdout as they are (binary output, such as an image), through
+    /// the same buffer as [std.io.write] and `print`, so the two can be mixed.
+    fun write_bytes(bytes: [UInt8])
 
     /// Flushes buffered output to stdout, for example after a prompt written with
     /// [std.io.write].

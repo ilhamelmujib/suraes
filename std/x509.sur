@@ -101,6 +101,15 @@ public fun signatureDigest(alg: String) -> Digest {
     Digest.sha256
 }
 const OID_BASIC = "551d13"
+const OID_KEY_USAGE = "551d0f"
+const OID_EXT_KEY_USAGE = "551d25"
+const OID_NAME_CONSTRAINTS = "551d1e"
+const OID_POLICIES = "551d20"
+const OID_SUBJECT_KEY_ID = "551d0e"
+const OID_AUTHORITY_KEY_ID = "551d23"
+/// extended key usages: TLS server, and any
+const OID_SERVER_AUTH = "2b06010505070301"
+const OID_ANY_EKU = "551d2500"
 const OID_CN = "550403"
 
 fun hexOf(b: [UInt8]) -> String {
@@ -146,6 +155,20 @@ public struct Cert {
     public ips: [[UInt8]]
     /// the subject's common name (for old certificates without names)
     public commonName: String
+    /// basicConstraints pathLenConstraint: how many CAs may follow below this one (-1: no limit)
+    public pathLen: Int = -1
+    /// extendedKeyUsage OIDs in hex (empty: the extension is absent, any use)
+    public extKeyUsage: [String] = []
+    /// nameConstraints: the DNS names permitted below this CA (empty: any)
+    public permittedDns: [String] = []
+    /// nameConstraints: the DNS names excluded below this CA
+    public excludedDns: [String] = []
+    /// nameConstraints: the IP ranges (address then mask) permitted below this CA (empty: any)
+    public permittedIps: [[UInt8]] = []
+    /// nameConstraints: the IP ranges (address then mask) excluded below this CA
+    public excludedIps: [[UInt8]] = []
+    /// a critical extension this module does not check: such a certificate is refused
+    public unknownCritical: Bool = false
 }
 
 fun num(digits: [Int], at: Int, n: Int) -> Int {
@@ -226,6 +249,13 @@ public fun parseCert(der: [UInt8]) -> Cert? {
     }
     // extensions [3]
     var isCa = false
+    var pathLen = -1
+    var eku: [String] = []
+    var pDns: [String] = []
+    var xDns: [String] = []
+    var pIps: [[UInt8]] = []
+    var xIps: [[UInt8]] = []
+    var unknownCritical = false
     var dns: [String] = []
     var ips: [[UInt8]] = []
     var j = i + 4
@@ -238,13 +268,53 @@ public fun parseCert(der: [UInt8]) -> Cert? {
                 // the value is the last element, an OCTET STRING holding DER
                 let v = e[e.count - 1]
                 let inner = derAt(der, v.start, v.end)?
+                // extnID, critical BOOLEAN (only when true), extnValue
+                let critical = e.count == 3 && e[1].tag == 0x01 && e[1].end > e[1].start && der[e[1].start] != 0
                 if oid == OID_BASIC {
                     for c in children(der, inner)? {
                         if c.tag == 0x01 && c.end > c.start && der[c.start] != 0 {
                             isCa = true
+                        } else if c.tag == 0x02 {
+                            let n = bytesOf(der, c)
+                            if n.count > 2 || (n.count > 0 && Int(n[0]) >= 0x80) {
+                                return nil
+                            }
+                            pathLen = 0
+                            for x in n {
+                                pathLen = pathLen * 256 + Int(x)
+                            }
                         }
                     }
-                } else if oid == OID_SAN {
+                } else if oid == OID_EXT_KEY_USAGE {
+                    for u in children(der, inner)? {
+                        eku.append(hexOf(bytesOf(der, u)))
+                    }
+                    if eku.isEmpty {
+                        return nil
+                    }
+                } else if oid == OID_NAME_CONSTRAINTS {
+                    for part in children(der, inner)? {
+                        // [0] permitted, [1] excluded: GeneralSubtrees whose first element
+                        // is the name (dNSName [2], iPAddress [7]; other kinds are not
+                        // names this module checks)
+                        for sub in children(der, part)? {
+                            let base = (children(der, sub)?).first() ?? return nil
+                            if base.tag == 0x82 {
+                                let name = net.text(bytesOf(der, base)) ?? return nil
+                                if part.tag == 0xa0 { pDns.append(name) } else { xDns.append(name) }
+                            } else if base.tag == 0x87 {
+                                let r = bytesOf(der, base)
+                                if r.count != 8 && r.count != 32 {
+                                    return nil
+                                }
+                                if part.tag == 0xa0 { pIps.append(r) } else { xIps.append(r) }
+                            }
+                        }
+                    }
+                } else if critical && oid != OID_SAN && oid != OID_KEY_USAGE && oid != OID_POLICIES && oid != OID_SUBJECT_KEY_ID && oid != OID_AUTHORITY_KEY_ID {
+                    unknownCritical = true
+                }
+                if oid == OID_SAN {
                     for n in children(der, inner)? {
                         if n.tag == 0x82 {
                             dns.append(net.text(bytesOf(der, n)) ?? "")
@@ -267,7 +337,9 @@ public fun parseCert(der: [UInt8]) -> Cert? {
             }
         }
     }
-    some(Cert(der=der, tbs=rawOf(der, tbsD), sigAlg=sigAlg, sig=sig, issuer=issuer, subject=subject, notBefore=notBefore, notAfter=notAfter, keyType=keyType, keyN=keyN, keyE=keyE, keyPoint=keyPoint, isCa=isCa, dnsNames=dns, ips=ips, commonName=cn))
+    some(Cert(der=der, tbs=rawOf(der, tbsD), sigAlg=sigAlg, sig=sig, issuer=issuer, subject=subject, notBefore=notBefore, notAfter=notAfter, keyType=keyType, keyN=keyN, keyE=keyE, keyPoint=keyPoint, isCa=isCa, dnsNames=dns, ips=ips, commonName=cn,
+        pathLen=pathLen, extKeyUsage=eku, permittedDns=pDns, excludedDns=xDns, permittedIps=pIps, excludedIps=xIps,
+        unknownCritical=unknownCritical))
 }
 
 /// The two INTEGERs of a DER ECDSA signature.
@@ -380,7 +452,8 @@ public fun parsePem(text: String) -> [Cert] {
 }
 
 /// The system's trusted roots: $SSL_CERT_FILE, else the usual bundle files of macOS
-/// and Linux distributions.
+/// and Linux distributions, else Android's folders of one PEM file per root (the
+/// updatable set of Android 14 and later first).
 public fun systemRoots() -> [Cert] {
     var files: [String] = []
     if let some(f) = env.var("SSL_CERT_FILE") {
@@ -395,12 +468,35 @@ public fun systemRoots() -> [Cert] {
             }
         }
     }
+    for dir in ["/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"] {
+        let certs = pemFolder(dir)
+        if !certs.isEmpty {
+            return certs
+        }
+    }
     []
+}
+
+/// The certificates of the PEM files in folder `dir` (none if it cannot be read).
+public fun pemFolder(dir: String) -> [Cert] {
+    var out: [Cert] = []
+    if let ok(names) = fs.listDir(dir) {
+        for n in names {
+            if let ok(text) = fs.readText("{dir}/{n}") {
+                out.addAll(parsePem(text))
+            }
+        }
+    }
+    out
 }
 
 // ---------- chains and names ----------
 
-/// Why a chain was refused (empty: accepted).
+/// Why a chain was refused (empty: accepted). Checked as Go's `crypto/x509` checks a
+/// TLS server's chain: dates and signatures up to a trusted root, the CA flag of each
+/// issuer, `pathLenConstraint`, the extended key usage (TLS server, where one is
+/// given), the name constraints of each CA on the leaf's names, and no critical
+/// extension this module does not understand.
 public fun verifyChain(chain: [Cert], roots: [Cert], now: Int) -> String {
     if chain.isEmpty {
         return "the server sent no certificate"
@@ -413,23 +509,35 @@ public fun verifyChain(chain: [Cert], roots: [Cert], now: Int) -> String {
             return "a certificate has expired"
         }
     }
-    // walk up: each certificate signed by the next one sent, or by a trusted root
+    // walk up: each certificate signed by the next one sent, or by a trusted root;
+    // `path` is the leaf, the CAs above it, and last the trusted root
+    var path = [chain[0]]
     var cur = chain[0]
-    var depth = 0
     loop {
         // a trusted root with the same subject and key as this one: trusted as is
+        var trusted = false
         for r in roots {
             if r.der == cur.der {
-                return ""
+                trusted = true
+                break
             }
         }
+        if trusted {
+            break
+        }
+        var root: Cert? = nil
         for r in roots {
             if r.subject == cur.issuer && checkSig(r, cur.sigAlg, cur.tbs, cur.sig) {
-                if now > r.notAfter || now < r.notBefore {
-                    return "the root certificate is not valid now"
-                }
-                return ""
+                root = some(r)
+                break
             }
+        }
+        if let some(r) = root {
+            if now > r.notAfter || now < r.notBefore {
+                return "the root certificate is not valid now"
+            }
+            path.append(r)
+            break
         }
         // a self-signed certificate that is not a trusted root: the top of a chain no
         // one here trusts (it would otherwise be its own next step)
@@ -448,12 +556,113 @@ public fun verifyChain(chain: [Cert], roots: [Cert], now: Int) -> String {
             some(c) -> c
             nil -> return "the certificate is not signed by a trusted authority"
         }
-        depth += 1
-        if depth > 8 {
+        path.append(cur)
+        if path.count > 9 {
             return "the certificate chain is too long"
         }
     }
+    let leaf = path[0]
+    for k in 0..<path.count {
+        let c = path[k]
+        if c.unknownCritical {
+            return "a certificate has a critical extension this client does not understand"
+        }
+        if !c.extKeyUsage.isEmpty && !c.extKeyUsage.contains(OID_SERVER_AUTH) && !c.extKeyUsage.contains(OID_ANY_EKU) {
+            return if k == 0 { "the certificate is not for TLS servers (extended key usage)" } else { "a CA of the chain may not vouch for TLS servers (extended key usage)" }
+        }
+        if k == 0 {
+            continue
+        }
+        // CAs between this one and the leaf
+        if c.pathLen >= 0 && k - 1 > c.pathLen {
+            return "the certificate chain is longer than a CA allows (path length)"
+        }
+        let why = constraintsAllow(c, leaf)
+        if !why.isEmpty {
+            return why
+        }
+    }
     ""
+}
+
+/// Why CA `ca`'s name constraints refuse `leaf`'s names (empty: allowed).
+fun constraintsAllow(ca: Cert, leaf: Cert) -> String {
+    let none = ca.permittedDns.isEmpty && ca.excludedDns.isEmpty && ca.permittedIps.isEmpty && ca.excludedIps.isEmpty
+    if none {
+        return ""
+    }
+    // a leaf without names would be matched by its common name, which constraints do
+    // not cover
+    if leaf.dnsNames.isEmpty && leaf.ips.isEmpty {
+        return "the certificate has no names, and a CA of the chain is limited to some names"
+    }
+    for n in leaf.dnsNames {
+        for x in ca.excludedDns {
+            if dnsWithin(n, x) {
+                return "a CA of the chain may not vouch for {n} (name constraints)"
+            }
+        }
+        if !ca.permittedDns.isEmpty {
+            var ok = false
+            for p in ca.permittedDns {
+                if dnsWithin(n, p) {
+                    ok = true
+                    break
+                }
+            }
+            if !ok {
+                return "a CA of the chain may not vouch for {n} (name constraints)"
+            }
+        }
+    }
+    for ip in leaf.ips {
+        for x in ca.excludedIps {
+            if ipWithin(ip, x) {
+                return "a CA of the chain may not vouch for an IP address of the certificate (name constraints)"
+            }
+        }
+        if !ca.permittedIps.isEmpty {
+            var ok = false
+            for p in ca.permittedIps {
+                if ipWithin(ip, p) {
+                    ok = true
+                    break
+                }
+            }
+            if !ok {
+                return "a CA of the chain may not vouch for an IP address of the certificate (name constraints)"
+            }
+        }
+    }
+    ""
+}
+
+/// Whether DNS name `name` is inside constraint `c` (RFC 5280): `example.com` covers
+/// it and the names below it, `.example.com` only the names below it, an empty one all.
+fun dnsWithin(name: String, c: String) -> Bool {
+    let n = noDot(lower(name))
+    let k = noDot(lower(c))
+    if k.isEmpty {
+        return true
+    }
+    if k.startsWith(".") {
+        return n.endsWith(k)
+    }
+    n == k || n.endsWith("." + k)
+}
+
+/// Whether address `ip` (4 or 16 bytes) is inside `range` (address then mask).
+fun ipWithin(ip: [UInt8], range: [UInt8]) -> Bool {
+    let n = ip.count
+    if range.count != 2 * n {
+        return false
+    }
+    for i in 0..<n {
+        if (Int(ip[i]) & Int(range[n + i])) != (Int(range[i]) & Int(range[n + i])) {
+            return false
+        }
+    }
+    true
 }
 
 fun lower(s: String) -> String = s.lowercased()

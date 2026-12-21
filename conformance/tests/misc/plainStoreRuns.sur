@@ -1,0 +1,86 @@
+// A list in a field of a class object, made its own (copy-on-write) for a store, stays
+// its own through a run of plain stores, lets, and plain `if`s (compiler/lower.sur
+// `keepsUniqueFields`); lengths and data pointers are not reloaded between them
+// (compiler/opt.sur `listFacts`). A copy taken before the run keeps its old values.
+// `appendChild` once lost the `NONE` stored after its `if` (opt.sur `rotate` copied
+// a block whose constant was read after it).
+const NONE = -1
+
+struct Node {
+    kind: Int = 0
+    parent: Int = -1
+    first: Int = -1
+    last: Int = -1
+    next: Int = -1
+    prev: Int = -1
+    a: Int = 0
+    b: Int = 0
+    c: Int = 0
+    d: Int = 0
+}
+
+class Doc {
+    nodes: [Node] = []
+    count: Int = 0
+
+    fun appendChild(p: Int, c: Int) {
+        self.nodes[c].parent = p
+        let l = self.nodes[p].last
+        if l == NONE {
+            self.nodes[p].first = c
+            self.nodes[c].prev = NONE
+        } else {
+            self.nodes[l].next = c
+            self.nodes[c].prev = l
+        }
+        self.nodes[c].next = NONE
+        self.nodes[p].last = c
+        self.count += 1
+    }
+
+    fun unlink(n: Int) {
+        let p = self.nodes[n].parent
+        let pv = self.nodes[n].prev
+        let nx = self.nodes[n].next
+        if pv != NONE {
+            self.nodes[pv].next = nx
+        } else if p != NONE {
+            self.nodes[p].first = nx
+        }
+        if nx != NONE {
+            self.nodes[nx].prev = pv
+        } else if p != NONE {
+            self.nodes[p].last = pv
+        }
+        self.nodes[n].parent = NONE
+        self.nodes[n].prev = NONE
+        self.nodes[n].next = NONE
+    }
+
+    fun show() -> String {
+        var s = ""
+        for x in self.nodes {
+            s += "[{x.parent} {x.first} {x.last} {x.next} {x.prev}]"
+        }
+        s
+    }
+}
+
+fun main() {
+    let d = Doc()
+    for _ in 0..<4 {
+        d.nodes.append(Node(next=77))
+    }
+    d.appendChild(0, 1)
+    // shared from here: the next store copies the list first
+    let before = d.nodes
+    d.appendChild(0, 2)
+    d.appendChild(0, 3)
+    print(d.show())
+    print(before[0].last, before[2].parent, d.count)
+    d.unlink(2)
+    print(d.show())
+    d.unlink(1)
+    d.unlink(3)
+    print(d.show())
+}

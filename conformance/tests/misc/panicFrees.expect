@@ -1,0 +1,35 @@
+@@@ run
+@@@ stdout
+outer: boom 3
+closure: true
+inout: boom 3
+mutating: boom 3
+deferred 3
+defer: boom 3
+take: boom 3
+deep: boom 1
+optional: boom 3
+loop: boom 1
+index: index 2 out of bounds (length 2)
+no panic: ok 0
+@@@ stderr
+panic: boom 3
+ --> tests/misc/panicFrees.sur:15:14
+panic: closure
+ --> tests/misc/panicFrees.sur:146:18
+panic: boom 3
+ --> tests/misc/panicFrees.sur:15:14
+panic: boom 3
+ --> tests/misc/panicFrees.sur:15:14
+panic: boom 3
+ --> tests/misc/panicFrees.sur:15:14
+panic: boom 3
+ --> tests/misc/panicFrees.sur:15:14
+panic: boom 1
+ --> tests/misc/panicFrees.sur:15:14
+panic: boom 3
+ --> tests/misc/panicFrees.sur:15:14
+panic: boom 1
+ --> tests/misc/panicFrees.sur:15:14
+panic: index 2 out of bounds (length 2)
+ --> tests/misc/panicFrees.sur:132:7

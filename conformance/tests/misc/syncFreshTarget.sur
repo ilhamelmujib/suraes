@@ -1,0 +1,40 @@
+// A Mutex, RwLock, Atomic or Channel that a call returned or that is made in place
+// is let go after its method (`self.at(i).with { … }` leaked the holder).
+
+class Shard {
+    n: Int = 0
+}
+
+class Holder {
+    let shards: [Mutex[Shard]]
+    let locks: [RwLock[[Int]]]
+    let counts: [Atomic[Int]]
+    let chans: [Channel[String]]
+    fun at(i: Int) -> Mutex[Shard] = self.shards[i]
+    fun lock(i: Int) -> RwLock[[Int]] = self.locks[i]
+    fun count(i: Int) -> Atomic[Int] = self.counts[i]
+    fun chan(i: Int) -> Channel[String] = self.chans[i]
+}
+
+fun main() {
+    let h = Holder(shards=[Mutex(Shard())], locks=[RwLock([1, 2])], counts=[Atomic(5)], chans=[Channel[String](4)])
+    print(h.at(0).with { s -> s.n + 1 })
+    h.at(0).with { s -> s.n = 7 }
+    print(h.shards[0].with { s -> s.n })
+    print(h.lock(0).read { xs -> xs.count })
+    h.lock(0).write { inout xs -> xs.append(3) }
+    print(h.locks[0].read { xs -> xs.count })
+    print(h.count(0).load())
+    h.count(0).add(2)
+    print(h.counts[0].load())
+    h.chan(0).send("a" + "b")
+    print(h.chans[0].receive() ?? "none")
+    print(Mutex([1, 2, 3]).with { xs -> xs.count })
+    extra()
+}
+
+fun extra() {
+    Channel[Int](2).send(1)
+    print(Atomic(3).load())
+    print(RwLock("x" + "y").read { s -> s.count })
+}

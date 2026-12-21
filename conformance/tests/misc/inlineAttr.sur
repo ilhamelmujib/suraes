@@ -1,0 +1,39 @@
+// `@inline` (inlined whatever its size) and `@inline(never)` keep what the code does
+@inline
+fun clampedSum(xs: [Int], lo: Int, hi: Int) -> Int {
+    var s = 0
+    if xs.count > 0 {
+        s += xs[0]
+    }
+    if xs.count > 1 {
+        s += xs[1]
+    }
+    if xs.count > 2 {
+        s += xs[2]
+    }
+    if s < lo {
+        return lo
+    }
+    if s > hi {
+        return hi
+    }
+    s * 2 - s
+}
+
+@inline(never)
+fun twice(x: Int) -> Int = x * 2
+
+// a loop: never inlined, `@inline` or not
+@inline
+fun total(n: Int) -> Int {
+    var t = 0
+    for i in 0..<n {
+        t += i
+    }
+    t
+}
+
+fun main() {
+    print(clampedSum([1, 2, 3], 0, 100), clampedSum([50, 60], 0, 100), clampedSum([], 5, 9))
+    print(twice(21), total(10))
+}

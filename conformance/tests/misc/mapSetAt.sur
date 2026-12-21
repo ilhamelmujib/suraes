@@ -1,0 +1,51 @@
+// `m[k] = …` after `m.get(k)` stores where the lookup found the key, unless the map
+// may have changed in between
+fun count(words: [String]) -> [String: Int] {
+    var counts: [String: Int] = [:]
+    for w in words {
+        if let v = counts.get(w) {
+            counts[w] = v + 1
+        } else {
+            counts[w] = 1
+        }
+    }
+    counts
+}
+
+fun touch(inout m: [String: Int]) {
+    m["zz"] = 0
+    m.remove("a")
+}
+
+fun changedBetween() -> [String: Int] {
+    var m: [String: Int] = ["a": 1]
+    if let v = m.get("a") {
+        touch(&m)
+        m["a"] = v + 10
+    }
+    m
+}
+
+fun ints(xs: [Int]) -> [Int: Int] {
+    var m: [Int: Int] = [:]
+    for x in xs {
+        if let v = m.get(x % 7) {
+            m[x % 7] = v + x
+        } else {
+            m[x % 7] = x
+        }
+    }
+    m
+}
+
+fun main() {
+    var words: [String] = []
+    for i in 0..<5000 {
+        words.append("w{i % 1000}")
+        words.append("a long key number {i % 37}")
+    }
+    let c = count(words)
+    print(c.count, c["w7"], c["a long key number 3"])
+    print(changedBetween())
+    print(ints([1, 2, 3, 8, 9, 15, 22]))
+}

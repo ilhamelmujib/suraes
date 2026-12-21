@@ -1,0 +1,16 @@
+// `io.writeBytes` goes through the same buffer as `print` and `io.write`
+import std.io
+
+fun main() {
+    print("start")
+    io.writeBytes([104, 105, 10])
+    io.write("text ")
+    io.writeBytes("bytes\n".bytes())
+    io.writeBytes([])
+    var row: [UInt8] = []
+    for i in 0..<30 {
+        row.append(UInt8(97 + i % 26))
+    }
+    io.writeBytes(row + [10])
+    print("end")
+}
