@@ -101,6 +101,7 @@ let sizes = scope {
 Because value types are always (logically) copied when they move between tasks, **two tasks can never modify the same data** except through a `Sync` type. This is the source of the data-race-freedom guarantee. The compiler checks it:
 
 - A `spawn`, `par for`, or `task.spawnDetached` body may not use a variable from outside that reaches an object of a class that is not `Sync`: `` `c` reaches an object of class `Counter`, which is not `Sync` `` (E0601).
+- The same holds for an argument that a function uses in a task. With `fun run(take f: () -> ()) { … task.spawnDetached { f() } }`, the call `run { c.n += 1 }` is an error, also when `run` hands `f` on to another function that starts the task; so are a value for a parameter of a generic type (`later(c) { … }`) and the closures of `parMap`, `parFilter`, and `parReduce`. Not followed yet: a closure kept in a field or a list or returned by a function, and a call through `any P` or a type parameter.
 - A `Mutex[T]` or `RwLock[T]` may hold any class, since only one task at a time reaches it. `with`, `read`, `write`, and `get` may therefore not return an object of a class that is not `Sync`: it would leave the lock.
 
 ```suraes

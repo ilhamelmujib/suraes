@@ -313,6 +313,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **Data races through a function's arguments are compile errors** (E0601). A closure that
+  reaches an object of a class that is not `Sync`, or changes a variable, was refused in
+  a `spawn` body but accepted by a function that ran it in a task (`run { c.n += 1 }`,
+  `channel.withTimeout`, `Stream.map`) and by `xs.parMap { … }`.
 - A panic in a task leaked `take` parameters, the list a method such as `map` or
   `forEach` goes through and the one it makes, the value in `xs[i] = v` with `i` out of
   bounds, and the message of a detached task's panic.
