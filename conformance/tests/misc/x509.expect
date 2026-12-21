@@ -15,3 +15,18 @@ ok   host ip
 ok   host other
 ok   signature digests
 ok   not a certificate
+ok   constrained CA parsed
+ok   name inside the constraints
+ok   name outside the constraints refused
+ok   excluded name refused
+ok   ip outside the constraints refused
+ok   no names under constraints refused
+ok   pathlen parsed
+ok   leaf right below a pathlen 0 CA
+ok   CA below a pathlen 0 CA refused
+ok   serverAuth leaf
+ok   clientAuth-only leaf refused
+ok   clientAuth-only CA refused
+ok   unknown critical extension refused
+ok   roots from a folder
+ok   no roots from a missing folder

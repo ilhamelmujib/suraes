@@ -5,15 +5,6 @@ import std.fs
 
 const PAIRS = "ATCGGCTAUAMKRYWWSSYRKMVBHDDHBVNN\n\n"
 
-// `memmove(buf + dst, buf + src, n)` for overlapping ranges with dst > src
-fun memmoveUp(inout buf: [UInt8], dst: Int, src: Int, n: Int) {
-    var t = n - 1
-    while t >= 0 {
-        buf[dst + t] = buf[src + t]
-        t -= 1
-    }
-}
-
 // `from` and `to` are indices into `buf` where the C program has pointers
 fun process(inout buf: [UInt8], tbl: [UInt8], from0: Int, to0: Int) {
     var from = from0
@@ -29,7 +20,8 @@ fun process(inout buf: [UInt8], tbl: [UInt8], from0: Int, to0: Int) {
     if off != 0 {
         var m = from + 60 - off
         while m < to {
-            memmoveUp(&buf, m + 1, m, off)
+            // `memmove(m + 1, m, off)`
+            buf.copyWithin(m..<m + off, m + 1)
             buf[m] = 10
             m += 61
         }
@@ -76,5 +68,7 @@ fun main() {
         }
     }
 
-    fs.writeBytes("/dev/stdout", buf[0:end]).unwrap()
+    // `write(1, buf, end)`: the list without the `>` added after the input, not a copy
+    buf.removeLast()
+    fs.writeBytes("/dev/stdout", buf).unwrap()
 }

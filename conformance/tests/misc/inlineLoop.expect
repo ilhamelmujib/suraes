@@ -1,0 +1,8 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+[0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6]
+<0>|<1>a|<2>abc|<3>abcdef<4>abcdef
+@@@ stderr
+panic: index 0 out of bounds (length 0)
+ --> tests/misc/inlineLoop.sur:7:10

@@ -42,7 +42,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.ai` | See [07 §7.6](07-ai.md#76-the-stdai-library) |
 | `std.py` | `py.Object`, conversions, interpreter configuration |
 | `std.c` | C types (`c.int`, `c.char`), `CString` |
-| `std.unsafe` | Raw pointers, manual allocation, `transmute`. Available in the suraes compiler (Phase 3.6a): `ptr[T](addr)`, `size_of[T]()`, `fn_addr(f)`, `call[R](fp, …)`, `from_bits(b)`, `transmute[T](v)` (3.6b), `call_va[R](fp, n, …)` (variadic C functions, 3.6c); imported with an alias (`import std.unsafe as mem`) |
+| `std.unsafe` | Raw pointers, manual allocation, `transmute`. Available in the suraes compiler (Phase 3.6a): `ptr[T](addr)`, `size_of[T]()`, `fn_addr(f)`, `call[R](fp, …)`, `from_bits(b)`, `transmute[T](v)` (3.6b; `T` may be a type parameter, then each instance must be one word), `call_va[R](fp, n, …)` (variadic C functions, 3.6c), `type_key[T]()` (a string naming `T` with the fields and variants of every program type in it: equal in two separately built objects only for the same layout; it needs no `unsafe` block); imported with an alias (`import std.unsafe as mem`) |
 
 ## API conventions
 

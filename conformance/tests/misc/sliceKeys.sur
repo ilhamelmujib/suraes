@@ -1,0 +1,63 @@
+// map keys sliced from a string are looked up where their bytes are, and made only
+// when added: ASCII and not, short and long, a slice also kept, the string changed
+fun kmers(s: String, n: Int) -> [String: Int] {
+    var counts: [String: Int] = [:]
+    for i in 0..<s.count + 1 - n {
+        let k = s[i:i + n]
+        if let v = counts.get(k) {
+            counts[k] = v + 1
+        } else {
+            counts[k] = 1
+        }
+    }
+    counts
+}
+
+fun kept(s: String) -> ([String: Int], [String]) {
+    var counts: [String: Int] = [:]
+    var seen: [String] = []
+    for i in 0..<s.count - 1 {
+        let k = s[i:i + 2]
+        if let v = counts.get(k) {
+            counts[k] = v + 1
+        } else {
+            counts[k] = 1
+            seen.append(k)
+        }
+    }
+    (counts, seen)
+}
+
+fun sorted(m: [String: Int]) -> [String] = m.items().map { "{it.0}={it.1}" }.sorted()
+
+fun main() {
+    print(sorted(kmers("GATTACAGATTACA", 3)))
+    print(sorted(kmers("ACGTACGTACGTACGTACGTAC", 9)))
+    print(sorted(kmers("héllo héllo", 2)))
+    let (c, seen) = kept("abcabcab")
+    print(sorted(c), seen)
+    var s = "xyxyx"
+    var m: [String: Int] = [:]
+    for i in 0..<3 {
+        let k = s[i:i + 2]
+        s = s + "!"
+        if let v = m.get(k) {
+            m[k] = v + 1
+        } else {
+            m[k] = 1
+        }
+    }
+    print(sorted(m))
+    print(sorted(kmers("abc", 1)).count, kmers("", 0).count)
+    // slices past the ends (cut short) and from the end
+    var e: [String: Int] = [:]
+    for i in -3..<5 {
+        let k = "abcdef"[i:i + 4]
+        if let v = e.get(k) {
+            e[k] = v + 1
+        } else {
+            e[k] = 1
+        }
+    }
+    print(sorted(e))
+}

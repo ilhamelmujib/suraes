@@ -1,0 +1,34 @@
+// `mem.transmute` to and from a type parameter (each instance must be one word), and
+// list and generic types written as type arguments: a value handed over as an Int
+// comes back as the same object, with nothing leaked.
+import std.unsafe as mem
+
+class Sig[T] {
+    public value: T
+}
+
+// what a reloaded library gets back: the object it handed over, as an Int
+fun handOver[T](sig: Sig[T]) -> Int = unsafe { mem.transmute[Int]([sig]) }
+
+fun takeBack[S](r: Int, like: S) -> S = unsafe { mem.transmute[S](r) }
+
+fun roundTrip[T](sig: Sig[T]) -> Sig[T] {
+    let r = handOver(sig)
+    let back = takeBack(r, [sig])
+    back[0]
+}
+
+fun main() {
+    let a = Sig(value=41)
+    let b = roundTrip(a)
+    b.value += 1
+    print(a.value)
+    print(a.value == b.value)
+    let s = Sig(value=["x", "y"])
+    print(roundTrip(s).value.count)
+    // composite type arguments written directly
+    let r = unsafe { mem.transmute[Int]([s]) }
+    let back = unsafe { mem.transmute[[Sig[[String]]]](r) }
+    print(back[0].value[1])
+    print(mem.type_key[[Sig[Int]]]())
+}

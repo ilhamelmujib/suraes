@@ -1,0 +1,44 @@
+// a global's word stored, then read again, without a call or store in between, is not
+// read from memory; a call or a store in between reads it again
+static var LAST: Int = 42
+static var OTHER: Int = 0
+
+fun bump() {
+    unsafe {
+        LAST += 1000
+    }
+}
+
+fun next() -> Double {
+    unsafe {
+        LAST = (LAST * 3877 + 29573) % 139968
+    }
+    Double(LAST) / Double(139968)
+}
+
+fun withCall() -> Int {
+    unsafe {
+        LAST = 5
+        bump()
+        return LAST
+    }
+}
+
+fun withStore() -> Int {
+    unsafe {
+        LAST = 7
+        OTHER = 9
+        LAST = LAST + OTHER
+        return LAST
+    }
+}
+
+fun main() {
+    var s = 0.0
+    for _ in 0..<1000 {
+        s += next()
+    }
+    print("{s:.6}")
+    print(withCall(), withStore())
+    print(Double(7) / 2.0, Double(-3))
+}

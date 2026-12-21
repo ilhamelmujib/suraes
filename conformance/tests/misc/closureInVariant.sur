@@ -1,0 +1,48 @@
+// A closure literal passed straight to `some`, `ok` or `err` is stored in the
+// value, so it escapes: it keeps what it captures alive after the function
+// that made it returns.
+
+class D { public n: Int = 0 }
+class U { public hook: (() -> Int)? = nil }
+
+fun setup() -> U {
+    let u = U()
+    let d = D()
+    u.hook = some({
+        d.n += 1
+        d.n
+    })
+    u
+}
+
+fun made() -> Result[() -> Int, () -> Int] {
+    let d = D()
+    ok({
+        d.n += 10
+        d.n
+    })
+}
+
+fun failed() -> Result[Int, () -> Int] {
+    let d = D()
+    err({
+        d.n += 100
+        d.n
+    })
+}
+
+fun main() {
+    let u = setup()
+    if let some(f) = u.hook {
+        print(f())
+        print(f())
+    }
+    if let ok(g) = made() {
+        print(g())
+        print(g())
+    }
+    if let err(h) = failed() {
+        print(h())
+        print(h())
+    }
+}

@@ -11,6 +11,34 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`@inline` and `@inline(never)`**, which the reference listed but the compiler did not
+  act on: `@inline` inlines a function at every call whatever its size (not one with a
+  loop, or one that calls itself), `@inline(never)` never inlines it. The fast paths of
+  the `templates` package (a word of markup, a number below 10000) use it.
+- **`io.writeBytes(bytes)`** writes a `[UInt8]` to stdout as it is (binary output such
+  as an image), through the same buffer as `print` and `io.write`, so a program can
+  stream binary output instead of collecting it for `fs.writeBytes("/dev/stdout", …)`.
+  The mandelbrot port writes each row as it is done: 1.5 MB of memory instead of 38 MB
+  (C: 1.3 MB).
+- **`xs.copyWithin(src, dest)`** copies the elements in the range `src` over those from
+  `dest` on, in place, as `memmove` does (the two may overlap): `[1, 2, 3, 4, 5]` with
+  `copyWithin(0..<3, 2)` becomes `[1, 2, 1, 2, 3]`. Like Rust's `copy_within`, it is for
+  elements that own nothing (numbers, `Bool`, `Char`, and structs, tuples and enums of
+  them); a list of strings is an error at compile time. It panics if either range is
+  not inside the list.
+- **`mem.transmute[S](x)` with `S` a type parameter**: each instance is checked to be
+  a single word when it is compiled, so generic code can hand a value over as an `Int`
+  and take it back. The type arguments of `std.unsafe` can now be written as `[T]`,
+  `[K: V]`, `(A, B)` and `C[T]` (`mem.transmute[[Sig[Int]]](r)`).
+- **`mem.type_key[T]()`** (`std.unsafe`) gives a string naming `T` with the fields of
+  every struct and class in it and the variants of every enum, with their types, all the
+  way down: `[class Todo{title: String, done: Bool, id: Int}]`. Two objects built apart
+  give the same string only for the same layout, so code that is handed a value from
+  other code (the `ui` package's hot reload) can tell whether it is safe to read. It
+  works in generic code with the instance's type, and needs no `unsafe` block.
+- **`suraes app`** builds and runs an app made with the `ui` package: `suraes app ios`,
+  `suraes app android`, and `run` or `build` for this computer. It runs the `tools/app`
+  program of the `ui` version the project depends on, built once and cached.
 - **iOS and Android targets:** `suraes build --target aarch64-ios` (iPhone and iPad, iOS 15
   and later), `aarch64-ios-sim` (the simulator on an Apple-chip Mac), `aarch64-android` and
   `x86_64-android` (Android 9, API level 28, and later). iOS executables are linked with
@@ -58,8 +86,128 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Changed
 
+- **The thread's state is found without a call frame on macOS and Windows** (`th()`): the
+  first-use path moved into a helper of its own, so the lookup inlines into
+  `sr_borrow_enter`/`sr_borrow_leave` and the other runtime entries that need it. A read
+  of the `cache` package (a shard's `Mutex` and a borrow region) runs 9% fewer
+  instructions.
+- **An optional class field (`C?`) takes one word in an object**, not two: the pointer,
+  or 0 for `nil`. Values in registers and locals keep their layout; only class objects
+  in memory shrink. Weak fields keep two words. In `binary-trees` (`TreeNode { left:
+  TreeNode?, right: TreeNode? }`) the peak memory goes from 204 MB to 137 MB, with the
+  same output and the same time.
+- **The inliner goes as deep as a chain of small helpers goes**: it runs rounds until
+  nothing is left to inline (at most four), where it ran two, so `put` → `bound` →
+  `maxBytes` → `ld64` became one load instead of a call.
+- **Borrow regions with nothing in them are dropped**: a call given a list from a field
+  (`dataOf(self.buf)`) is wrapped in a region that delays overwrites of fields until
+  the call returns; once the call is inlined into a load, the counter's raise, lower
+  and drain test no longer run.
+- **A run of plain stores into a list in a field makes it its own once**:
+  `self.nodes[p].first = c` then `self.nodes[c].prev = l` (with `let`s and `if`s of
+  plain values between them) check the list's reference count once, not at every
+  store, and the optimizer no longer reloads its length and data pointer between
+  stores into its elements, so a second store to the same element is one instruction.
+- **Tail calls on arm64**: a function that ends by returning what a call returns
+  jumps to the callee (`b`) instead of calling it, after taking its own frame down;
+  a function whose only calls are such calls needs no frame at all. A call that can
+  come back to its caller (recursion, direct or through other functions) stays a call,
+  so runaway recursion still ends in a clean panic. The
+  runtime's `retain`/`release` of objects and strings now keep their multi-thread
+  and freeing paths in separate functions, so the common path is a dozen instructions
+  with no frame and no overflow checks on header arithmetic: `binary-trees` runs 9%
+  fewer instructions (4.7 s → 4.3 s user), `markdown` 3–4% fewer.
+- **A small function with a loop is inlined where it is called in a loop** (a caller of
+  at most 64 blocks, a callee of at most 64 instructions): `fasta`'s `selectRandom`, a
+  binary search called for every character, stops reloading the table and setting up
+  a frame on each call. `x * 1.0` folds when the `1.0` came from an inlined argument; a
+  comparison read only by the `csel`s after it is not also written to a register; and
+  a signed division by 2 is two instructions instead of four. `fasta` goes from 2.04 s
+  to 1.79 s user (C: 1.75 s); compile times and the other benchmarks are unchanged.
+- **`join` makes its string at the exact length in one step**, instead of growing a
+  buffer and copying it: `k-nucleotide` peaks at 119 MB, down from 179 MB (Go: 116 MB).
+  `x * 1.0` and `x / 1.0` are `x`.
+- **A list index checked once is not checked again** for the same list and index
+  (`let t = xs[a]; xs[a] = …`), and an index that passed its check steps by a constant
+  (`i += 1`, `from -= 1`) without an overflow check. `reverse-complement` takes 0.13 s,
+  down from 0.18 s (C: 0.12 s).
+- **`s += c.toString()` and `s += "{c}"` write the character into the string** in
+  place (no string is made for an ASCII character), and a string that starts growing
+  gets at least 128 bytes, so a line built a character at a time is not reallocated.
+  A constant copied into a loop stays a constant, so dividing by it multiplies. `fasta`
+  takes 2.1 s, down from 3.1 s (C: 1.75 s).
+- **The inliner does not count constants and copies** toward a function's size (they
+  cost nothing once registers are allocated), and the optimizer folds a select whose
+  condition is known, whose arms are the same, or that stores back a field it just read.
+- **A global stored and then read again is not read from memory** when no call or store
+  runs in between (`static var LAST` in a random number generator), the same global's
+  address is computed once per function, and `Double(k)` of a constant is a constant.
+  With them the fasta port runs in 2.9 s (C: 1.7 s).
+- **`m[k] = …` after `m.get(k)` looks the key up once**: in `if let n = m.get(k) {
+  m[k] = n + 1 } else { m[k] = 1 }` the store takes the entry or the empty slot the
+  lookup found (the value is written into the entry where the key was found), when
+  nothing that could add or take out a key runs in between. A key sliced from a string
+  for that (`let k = s[i:i + n]`) and used for nothing else is looked up with its bytes
+  where they are, and made only when it is added. The k-nucleotide port runs in 2.15 s
+  instead of 4.2 s (Go: 2.27 s).
+- **`fs.readBytes` reads straight into the list**: a file that says its size (one that
+  can seek, `/dev/stdin` redirected from a file too) gets a list with that much room and
+  one more, so an `append` after it does not move it; anything else grows the list as it
+  reads. Before, the bytes went through a growing buffer and were copied into the list.
+  `fs.writeBytes` and `fs.appendBytes` write a `[UInt8]` from where the list keeps it
+  instead of copying it first. Reading and writing a 254 MB file took 1 GB of memory and
+  now takes 255 MB, and the reverse-complement port runs in 0.25 s instead of 0.40 s (C:
+  0.17 s, 258 MB).
+- **Branches that only pick a value become selects** (`csel`/`fcsel` on arm64, using the
+  comparison's flags; `cmov` on x86-64; `select` in WebAssembly): `if r < p { hi = i }
+  else { lo = i }` in a binary search, a clamp, a running minimum or maximum no longer
+  pay for a mispredicted branch. With a faster `s += c.toString()` (a short string
+  built a piece at a time becomes a growing one on its second append), the fasta port
+  runs about 20% faster.
+- **`Float32(x)` rounds in registers** (`fcvt` there and back on arm64, `cvtsd2ss` and
+  `cvtss2sd` on x86-64, `demote`/`promote` in WebAssembly) instead of through a stack
+  word: converting a 1536-number vector to `[Float32]` is about a third faster.
+- **Raw byte writing is cheaper** (the `templates` package renders 10–19% faster with
+  no change of its own): `@extern("sr_str_addr")`, which gives a value's address, is no
+  longer a call and opens no borrow region; in `mem.ptr[T](a + b)` the address addition
+  is not checked for overflow (a wrapped address faults anyway); and on macOS short
+  copies (up to 32 bytes) are made without a loop.
+- **Big lists reuse the memory of the ones dropped before.** A thread keeps up to 32
+  freed big blocks (8 MiB in all, as before for its single spare), and a new or growing
+  list takes the smallest one that fits, with all the room it has. Work that makes and
+  drops the same big lists again and again (rendering a page, a request buffer) no
+  longer maps fresh pages that the kernel must zero each time: the markdown package
+  touches 9 times fewer new pages per render and spends 4 times less time in the kernel.
+- **Faster byte loops** (found with the `markdown` package, which renders 6–10% faster
+  with no change of its own):
+  - `Int(xs[i])` and other number conversions of a plain value no longer open a borrow
+    region, so the loop around them keeps no guard;
+  - a function with more blocks is inlined (8 instead of 4) when the extra blocks are
+    only panics;
+  - a `c < 64` test before `x >> c` removes the shift's own range check (an unsigned
+    byte, a `UInt16` or a `UInt32` is never negative);
+  - `return true` inside a branch no longer reuses the branch's comparison, which kept
+    the comparison from fusing with its jump;
+  - on arm64: `and`/`orr`/`eor` with a constant mask use the immediate form, `x & ~y`
+    is one `bic`, `x ^ -1` is `mvn`, `x & mask == 0` is `tst`, and a negated comparison
+    branches on the opposite condition instead of making a `Bool`.
+- **`RwLock` takes and lets go of the lock with one atomic operation** while no one
+  waits, instead of locking a pthread mutex both times. Uncontended reads and writes
+  are about 3 times faster (9 ns to 3 ns), level with Go's `sync.RWMutex`; with 8
+  readers doing real work at once, a read costs what it costs in Go. A writer still
+  goes first when it waits.
+- **`Mutex.with { inout s -> … }` on a struct of several words is about 3 times
+  faster** (20 ns to 6 ns): the struct is written back into its box, not copied
+  into a new one each time (`RwLock.write` too).
+- **Atomic operations on macOS use the single-instruction atomics of Armv8.1**
+  (`ldaddal`, `casal`) instead of a load/store-exclusive loop: a `Mutex` that 8 tasks
+  share is about twice as fast, and 12 times faster than Go's `sync.Mutex` there.
 - The GitHub Actions workflow that `suraes new` writes gives its job a token that may only
   read the repository (`permissions: contents: read`), as the OpenSSF Scorecard asks.
+- **`Float(x)` from a `Double` is about 35 times faster** (22 ns to 0.65 ns): the value is
+  rounded to 32 bits by a store and a load in the machine's own single-precision format,
+  inline, instead of a runtime call. The rounding of ties, overflow to infinity,
+  subnormals and NaN is unchanged.
 - **`json.decode` is faster on typical objects.** A string with no escape is copied in one
   step, an integer of up to 18 digits is read without making a string, whitespace and
   punctuation are read in place, and a decoder finds each field from where it found the
@@ -111,6 +259,54 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **A small list passed to a call in a condition is freed on both branches**
+  (`let s = [k, 2]; if !o.has(s) { return }`, also `if g(s) { … }`, `&&`/`||`,
+  and `while` conditions): the list made for the call was freed only when the
+  condition held, and leaked otherwise.
+- **`assertEq(some(x), y)` with `y: T` no longer crashes the compiler** (an index out of
+  bounds in the lowering of `==`): as with `==`, the plain value is compared as `some(y)`.
+  Reported by the `cache` package's tests (`assertEq(some("a"), m[1])`).
+- **A value set before a loop-style test could be lost on one way through an `if`**: the
+  optimizer copied a block that starts with a constant into the block before it, to
+  test there, while the constant was read after the block; on the way through the
+  copy it was never set (`self.nodes[c].next = NONE` after an `if`/`else` stored
+  garbage). The copy is made only when the test itself reads the constant.
+
+- **Assigning through a call's result no longer leaks it** (`get(b).styles["k"] = v`,
+  `get(b).xs[0] += 1`): the call runs once, the store reaches the object it
+  returned, and that reference is let go with the scope. Before, the object stayed
+  alive, the call ran twice, and an index store could land in a copy.
+- **Output larger than the stdout buffer (64 KiB) is written whole**: it was written with
+  one `write`, which a pipe may take only part of.
+- **`x509.systemRoots()` finds Android's roots**: after `$SSL_CERT_FILE` and the bundle
+  files of macOS and Linux, it reads Android's folders of one PEM file per root
+  (`/apex/com.android.conscrypt/cacerts`, the updatable set of Android 14 and later, then
+  `/system/etc/security/cacerts`), so `https` requests verify there without setting
+  `SSL_CERT_FILE`. `x509.pemFolder(dir)` (new) reads such a folder.
+- **An element taken straight from a list that `mem.transmute` made**
+  (`mem.transmute[[D]](p)[0]`) stays alive: it was freed with the list, and writing to
+  it later corrupted memory.
+- **A `Mutex`, `RwLock`, `Atomic` or `Channel` that a call returned, or that is made in
+  place, is let go after its method** (`self.at(i).with { … }` leaked the object that
+  held it).
+- **A panic frees what the functions it unwinds through own** (ADR 0002). Before, the
+  locals, `inout` values and call arguments of every function between the panic and
+  the task boundary (or a `defer`) leaked, so a program that caught a panic with
+  `joinResult()` failed its leak check at the end of `main`. On arm64 (macOS and Linux)
+  the compiler now writes a small table after each function: where its owned values
+  are at each call that can panic, and how to free them. The panic walks the frames
+  and frees them. It costs nothing while no panic happens. Programs are about 18 KB
+  larger (the walker, and tables of about 3% of the code), and compiling is about 5%
+  slower. x86-64 and WebAssembly still leak these values, as before.
+- **A computed panic message no longer leaks** (`panic("boom {n}")`): the text made for
+  it was never freed.
+- **The value of a `scope` block or of a closure called in place no longer leaks when
+  it is passed straight to a function** (`report(scope { t.joinResult() })`).
+- **A closure literal passed straight to `some`, `ok` or `err` keeps what it captures
+  alive.** The three were declared as borrowing their argument, so the closure was made as
+  one that cannot outlive the call: it held its captured objects without a reference, and
+  `u.hook = some({ d.n += 1; d.n })` read freed memory once the function that made it
+  returned. They now take their argument (`take x: T`), as the variant constructors do.
 - **Memory no longer piles up during a call given a lambda.** The borrow region of a
   call looked inside the bodies of its lambda arguments, so `each { b -> let x = b[1]; … }`
   kept the whole call in a region and every value `each` overwrote waited in the release
@@ -118,6 +314,12 @@ version is `0.x`, a minor release may break code: every such change is listed un
   every block of a scan: about 1 GB). A lambda given to a program function is a closure
   with regions of its own; only the built-in methods that inline their lambda (`map`,
   `with`, …) still scan it.
+- **Memory no longer piles up inside `Mutex.with` and the other methods that run their
+  lambda in place** when the body is an `if`, a `match`, a loop or several statements:
+  such a body opens the regions its own parts need, as a statement does, instead of the
+  whole call being one region. A postgres client in a pool slot (`pool.with`) running a
+  LISTEN loop grew by its 16 KB read buffer on every read (40,000 notifications: 654 MB,
+  now 2.7 MB).
 - **`self.fill(&self.buf)` no longer copies the list.** A field of a class object passed as
   `inout` while the receiver (or another argument) can reach the object got a reference of
   its own, so every `append` in the callee copied the whole list first (a socket reader
@@ -136,6 +338,24 @@ version is `0.x`, a minor release may break code: every such change is listed un
   hashes and trace IDs now round-trip.
 - **A JSON number above `Int.MAX` no longer leaks** the message of the integer parse that
   failed (the number was decoded right, as a float).
+
+## [0.6.2] - 2026-12-20
+
+### Security
+
+- **Caches and temporary files live in a folder of your own.** `suraes` keeps the
+  runtime object, the programs of `ai`, `chat`, `agent`, `serve` and `transcribe`, and the
+  programs of `run`, `test`, `bench` and `repl` in `suraes/tmp` of your cache folder
+  (`$XDG_CACHE_HOME`, `~/Library/Caches` on macOS, `~/.cache` on Linux,
+  `%LOCALAPPDATA%` on Windows) instead of `$TMPDIR`, which on Linux is usually the
+  shared `/tmp`. Without a home folder it uses `suraes-$USER` in `$TMPDIR`, only if it is
+  yours and not a link, and makes it private. The embedded programs get that folder as
+  their `TMPDIR`, and disk tensors create their file only if it does not exist yet. The
+  old `suraes-*` files in `/tmp` can be deleted.
+- **`std.tls` checks more of a server's certificate chain**, as Go's `crypto/x509`
+  does: the name constraints of each CA, the extended key usage (TLS server), the
+  `pathLenConstraint` of each CA, and no critical extension it does not understand. A
+  chain that breaks one of them is refused with the reason.
 
 ## [0.6.1] - 2026-12-20
 

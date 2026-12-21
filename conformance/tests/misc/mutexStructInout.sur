@@ -1,0 +1,25 @@
+// `with { inout s -> … }` on a struct of several words writes it back into its box.
+
+struct Entry {
+    name: String,
+    tags: [String],
+    n: Int,
+    w: Double
+}
+
+fun main() {
+    let m = Mutex(Entry(name="a" + "b", tags=[], n=0, w=0.5))
+    for i in 0..<5 {
+        m.with { inout e ->
+            e.name = e.name + "{i}"
+            e.tags.append("t{i}")
+            e.n += i
+            e.w *= 2.0
+        }
+    }
+    m.with { inout e -> e = Entry(name="new" + "!", tags=["x" + "y"], n=1, w=1.0) }
+    print(m.with { e -> "{e.name} {e.tags} {e.n} {e.w}" })
+    let rw = RwLock(Entry(name="r" + "w", tags=["q"], n=2, w=2.0))
+    rw.write { inout e -> e.tags.append("z" + "z") }
+    print(rw.read { e -> "{e.name} {e.tags}" })
+}

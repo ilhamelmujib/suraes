@@ -1,0 +1,49 @@
+# The copyright and license of every file in this repository, in the REUSE format
+# (https://reuse.software/spec-3.3/): check with `reuse lint`. The license texts are
+# in LICENSES/. The suraes binaries in the release archives are under the suraes
+# Binary License instead (LICENSE-BINARY.md); nothing in this repository is a binary.
+version = 1
+SPDX-PackageName = "suraes"
+SPDX-PackageSupplier = "the suraes authors"
+SPDX-PackageDownloadLocation = "https://github.com/ilhamelmujib/suraes"
+
+# everything written by the project
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 the suraes authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+# adapted from the Contributor Covenant 2.1
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+precedence = "override"
+SPDX-FileCopyrightText = ["2014-2021 Coraline Ada Ehmke and the Contributor Covenant contributors", "2026 the suraes authors"]
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# programs of the Computer Language Benchmarks Game: the originals and their ports
+# (each folder's README.md names the original)
+[[annotations]]
+path = [
+    "benchmarks/others/binary-trees/original.*", "benchmarks/others/binary-trees/main.sur",
+    "benchmarks/others/fannkuch-redux/original.*", "benchmarks/others/fannkuch-redux/main.sur",
+    "benchmarks/others/fasta/original.*", "benchmarks/others/fasta/main.sur",
+    "benchmarks/others/k-nucleotide/original.*", "benchmarks/others/k-nucleotide/main.sur",
+    "benchmarks/others/mandelbrot/original.*", "benchmarks/others/mandelbrot/main.sur",
+    "benchmarks/others/n-body/original.*", "benchmarks/others/n-body/main.sur",
+    "benchmarks/others/reverse-complement/original.*", "benchmarks/others/reverse-complement/main.sur",
+    "benchmarks/others/spectral-norm/original.*", "benchmarks/others/spectral-norm/main.sur",
+]
+precedence = "override"
+SPDX-FileCopyrightText = ["2004-2008 Brent Fulgham", "2005-2024 Isaac Gouy", "2026 the suraes authors (the ports)"]
+SPDX-License-Identifier = "BSD-3-Clause"
+
+# programs of kostya/benchmarks: the originals and their ports
+[[annotations]]
+path = [
+    "benchmarks/others/base64/original.*", "benchmarks/others/base64/main.sur",
+    "benchmarks/others/brainfuck/original.*", "benchmarks/others/brainfuck/main.sur", "benchmarks/others/brainfuck/bench.b",
+]
+precedence = "override"
+SPDX-FileCopyrightText = ["2014 Konstantin Makarchev", "2026 the suraes authors (the ports)"]
+SPDX-License-Identifier = "MIT"

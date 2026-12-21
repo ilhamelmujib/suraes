@@ -143,7 +143,7 @@ The VS Code extension (`suraes-<version>.vsix`) is attached to each release.
 
 ## Packages
 
-Twenty packages for databases, messaging, storage, the web and AI, written in suraes with
+Thirty packages for databases, messaging, storage, the web, AI and apps, written in suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -266,6 +266,66 @@ Add one with `suraes add postgres`:
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-kafka.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/kafka">kafka</a></b><br>
       Apache Kafka: batching, idempotent producer, consumer groups, TLS and SASL. Ahead of franz-go and librdkafka at producing small records; franz-go consumes faster.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-oauth.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/oauth">oauth</a></b><br>
+      OAuth 2.0 and OpenID Connect: PKCE, client credentials, device flow, ID tokens. RS256 tokens checked 9% faster than go-oidc.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-otel.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/otel">otel</a></b><br>
+      OpenTelemetry traces and metrics, OTLP over HTTP and Prometheus text. Faster than the Go SDK; the Rust SDK is faster at most.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-anthropic.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/anthropic">anthropic</a></b><br>
+      The Claude API: streaming, tools and a tool loop, thinking, caching, batches. Faster than every official SDK to the first token.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-pgvector.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pgvector">pgvector</a></b><br>
+      Vector search in PostgreSQL: vector, halfvec, sparsevec, HNSW and IVFFlat, binary COPY. Ahead of pgvector-go and pgvector-rust on search.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-jobs.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jobs">jobs</a></b><br>
+      Background jobs in PostgreSQL: retries, priorities, cron schedules, jobs in your transaction. 1.2–3× River’s throughput.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-clickhouse.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/clickhouse">clickhouse</a></b><br>
+      ClickHouse over the native protocol: columnar blocks, LZ4, a pool, TLS. Faster than ch-go at round trips; ch-go inserts faster.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-cache.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cache">cache</a></b><br>
+      An in-memory cache shared by tasks, with CLOCK-Pro eviction and expiry. Hit ratio level with quick_cache’s.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-templates.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/templates">templates</a></b><br>
+      HTML templates compiled to suraes functions, checked by the compiler, with escaping and layouts. 5.5× as fast as templ.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-ui.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ui">ui</a></b><br>
+      Declarative UI for iOS, Android and macOS that suraes draws itself, like Flutter: no Swift, Kotlin or Java. Less memory than Compose and Flutter on Android.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-markdown.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/markdown">markdown</a></b><br>
+      Markdown to HTML: all of CommonMark and GitHub’s extensions, with a safe mode for text from users. Ahead of goldmark on documents, with a third of its memory.
     </td>
   </tr>
 </table>

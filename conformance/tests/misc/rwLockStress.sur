@@ -1,0 +1,43 @@
+// Readers and writers of one RwLock at once: readers never see half a write, and no
+// waiter is left asleep (a reader that backed off while holding the lock's mutex
+// once locked it again).
+
+struct Pair {
+    a: Int,
+    b: Int,
+    log: [String]
+}
+
+fun main() {
+    let rw = RwLock(Pair(a=0, b=0, log=[]))
+    let bad = Atomic(0)
+    let reads = Atomic(0)
+    scope {
+        for w in 0..<4 {
+            spawn {
+                for i in 0..<5_000 {
+                    rw.write { inout p ->
+                        p.a += 1
+                        p.b += 1
+                        if i % 500 == 0 {
+                            p.log.append("w{w}")
+                        }
+                    }
+                }
+            }
+        }
+        for _ in 0..<6 {
+            spawn {
+                for _ in 0..<15_000 {
+                    let ok = rw.read { p -> p.a == p.b }
+                    if !ok {
+                        bad.add(1)
+                    }
+                    reads.add(1)
+                }
+            }
+        }
+    }
+    let (a, n) = rw.read { p -> (p.a, p.log.count) }
+    print("a={a} log={n} bad={bad.load()} reads={reads.load()}")
+}

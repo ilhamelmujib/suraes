@@ -1,0 +1,11 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+[70, 60, 50, 4, 30, 20, 10]
+1010
+1085
+3
+0
+@@@ stderr
+panic: index -3 out of bounds (length 2)
+ --> tests/misc/indexFacts.sur:45:13

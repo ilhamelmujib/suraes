@@ -1,0 +1,10 @@
+// `assertEq(T?, T)` compares as `==` does: the plain value as `some(...)`
+fun main() {
+    var m: [Int: String] = [:]
+    m[1] = "a"
+    assertEq(some("a"), m[1])
+    assertEq(some("a" + "b"), m[1] + "b")
+    let o: Int? = nil
+    print("ok")
+    assertEq(o, 3)
+}

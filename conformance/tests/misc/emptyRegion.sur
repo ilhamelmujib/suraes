@@ -1,0 +1,40 @@
+// A call with a list borrowed from a field runs inside a borrow region
+// (compiler/lborrow.sur); when the call is inlined into a load, the region holds
+// nothing and the optimizer drops it (compiler/opt.sur `emptyRegions`). A region
+// around code that overwrites the field still queues the old list until it ends.
+import std.unsafe as mem
+
+@extern("sr_str_addr")
+unsafe fun listAddr(l: [UInt8]) -> Int
+
+fun dataOf(l: [UInt8]) -> Int = unsafe { mem.ptr[Int](listAddr(l) + 16).read() }
+
+class Buf {
+    bytes: [UInt8] = []
+}
+
+class Reader {
+    b: Buf = Buf()
+
+    fun byteAt(i: Int) -> Int {
+        let p = dataOf(self.b.bytes)
+        Int(unsafe { mem.ptr[UInt8](p + i).read() })
+    }
+
+    // the call replaces the list the argument was borrowed from
+    fun swapThenCount(xs: [UInt8]) -> Int {
+        self.b.bytes = [9, 9, 9, 9]
+        xs.count
+    }
+}
+
+fun main() {
+    let r = Reader()
+    r.b.bytes = [3, 1, 4, 1, 5]
+    var s = 0
+    for i in 0..<5 {
+        s = s * 10 + r.byteAt(i)
+    }
+    print(s)
+    print(r.swapThenCount(r.b.bytes), r.b.bytes.count, r.byteAt(0))
+}

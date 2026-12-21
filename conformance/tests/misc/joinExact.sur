@@ -1,0 +1,20 @@
+// `join` makes one string of the exact length; and `x * 1.0`, `x / 1.0` are `x`
+fun main() {
+    let empty: [String] = []
+    print("[{empty.join(", ")}]")
+    print(["one"].join(", "))
+    print(["a", "", "b"].join("-"))
+    print(["é", "😀", "ü"].join(""))
+    print(["x", "y", "z"].join("→"))
+    let big = (0..<1000).map { "{it}" }.join(",")
+    print(big.count, big[0:12], big[big.count - 7:])
+    print(["ab", "cd"].join("").uppercased())
+
+    // multiplying or dividing by one changes nothing, zeros and infinities included
+    let one = 1.0
+    for x in [-0.0, 0.0, 2.5, -1.0e300, 1.0 / 0.0, -1.0 / 0.0] {
+        print(x * one, one * x, x / one)
+    }
+    let nan = 0.0 / 0.0
+    print((nan * 1.0).isNan(), (nan / 1.0).isNan())
+}

@@ -1,0 +1,57 @@
+// a small list kept in variables (`let s = [k, 2]`) passed to a call in a condition:
+// the list made for the call is freed on both branches, also when the condition is
+// negated, combined with `&&`/`||`, or a `while` condition, and when the function
+// returns early
+
+struct O { x: Int = 0 }
+
+extension O {
+    fun has(l: [Int]) -> Bool {
+        if x >= 0 && l.count > 5 { return true }
+        x >= 0 && l.count > 0
+    }
+}
+
+fun big(l: [Int]) -> Bool { l.count > 5 }
+
+fun negated(o: O, k: Int) {
+    let s = [k, 2]
+    if !o.has(s) { return }
+    print("negated {k}")
+}
+
+fun plain(k: Int) {
+    let s = [k, 2]
+    if big(s) { print("big") }
+    print("plain {k}")
+}
+
+fun earlyFalse(k: Int) {
+    let s = [k, 2]
+    if big(s) { return }
+    print("earlyFalse {k}")
+}
+
+fun both(k: Int) {
+    let s = [k, 2]
+    let t = [k, 3]
+    if k > 0 && !big(s) || big(t) { print("both {k}") } else { print("neither {k}") }
+}
+
+fun looped(k: Int) {
+    let s = [k, 2]
+    var n = 0
+    while n < 3 && !big(s) {
+        n += 1
+    }
+    print("loop {n}")
+}
+
+fun main() {
+    negated(O(), 1)
+    plain(1)
+    earlyFalse(1)
+    both(1)
+    both(0)
+    looped(1)
+}

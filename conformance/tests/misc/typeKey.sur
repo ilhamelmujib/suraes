@@ -1,0 +1,44 @@
+// `mem.type_key[T]()`: T with the layout of every program type in it, from inside a
+// generic function too (the instance's type), so that code built apart can tell
+// whether a value it is handed has the type it expects.
+import std.unsafe as mem
+
+class Todo {
+    public title: String = ""
+    public done: Bool = false
+    public id: Int = 0
+}
+
+struct Pt {
+    x: Double
+    y: Double
+}
+
+enum Shape {
+    circle(r: Double)
+    rect(w: Double, h: Double)
+    empty
+}
+
+class Node {
+    public v: Int = 0
+    public next: Node? = nil
+}
+
+struct Cb {
+    f: (Int) -> Bool
+}
+
+fun key[T]() -> String = mem.type_key[T]()
+
+fun main() {
+    print(mem.type_key[Int]())
+    print(key[[String]]())
+    print(key[[Todo]]())
+    print(key[Pt]())
+    print(key[Shape?]())
+    print(key[Node]())
+    print(key[(Int, [String: Pt])]())
+    print(key[Cb]())
+    print(key[UInt8]() == key[Int]())
+}

@@ -1,5 +1,6 @@
 # CodeQL code scanning for the public repository: the VS Code extension and the web
-# chat (TypeScript and JavaScript), and this workflow itself. Results are in the
+# chat (TypeScript and JavaScript), the Python scripts of the benchmarks, and
+# the workflows themselves. Results are in the
 # repository's Security tab. An advanced setup rather than GitHub's default one,
 # because .gitattributes keeps editors/ out of the language statistics, so the
 # default setup finds no language to scan.
@@ -26,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [javascript-typescript, actions]
+        language: [javascript-typescript, python, actions]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

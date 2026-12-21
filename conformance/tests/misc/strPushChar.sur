@@ -1,0 +1,48 @@
+// `s += c.toString()` and `s += "{c}"` write the character in place
+struct Line {
+    text: String
+}
+
+fun pick(i: Int) -> Char = when i % 4 {
+    0 -> 'a'
+    1 -> 'é'
+    2 -> '😀'
+    else -> 'z'
+}
+
+fun main() {
+    var s = ""
+    for i in 0..<10 {
+        s += pick(i).toString()
+    }
+    print(s)
+    print(s.count)
+
+    // longer than any first block: the str grows several times
+    var long = ""
+    for i in 0..<300 {
+        long += "{Char(97 + i % 26)}"
+    }
+    print(long.count)
+    print(long[0:30])
+    print(long[270:])
+
+    // appended to a field, and a literal start that is shared
+    var l = Line(text="x")
+    let shared = l.text
+    for i in 0..<5 {
+        l.text += pick(i).toString()
+    }
+    print(l.text)
+    print(shared)
+
+    // the str built is a plain str: compares, hashes, slices
+    var w = ""
+    for c in "hello".chars() {
+        w += c.toString()
+    }
+    print(w == "hello")
+    var m: [String: Int] = [:]
+    m[w] = 1
+    print(m["hello"])
+}

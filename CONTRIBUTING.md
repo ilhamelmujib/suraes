@@ -128,3 +128,10 @@ By sending a contribution you agree that it is licensed under the
 [Apache License 2.0](LICENSE-APACHE), as the code in this repository is, and that the
 maintainers may include it in the `suraes` binaries, which are distributed under the
 [suraes Binary License](LICENSE-BINARY.md).
+
+The copyright and license of every file are recorded in [REUSE.toml](REUSE.toml)
+([REUSE](https://reuse.software/) 3.3), with the license texts in [LICENSES/](LICENSES/):
+files of the project need nothing more. A file that comes from someone else, such as
+the benchmark programs in `benchmarks/others/`, gets its own entry there with its
+authors and license, and that license's text goes in `LICENSES/`. The "REUSE
+compliance" check runs `reuse lint` on every pull request.

@@ -1,0 +1,162 @@
+// A panic frees what the functions it unwinds through own (ADR 0002): a caught
+// panic (`joinResult`) leaves no leak behind, so the leak check at the end of
+// `main` passes.
+
+fun mk(n: Int) -> [Int] {
+    var xs: [Int] = []
+    for i in 0..<n {
+        xs.append(i)
+    }
+    xs
+}
+
+fun boom(n: Int) {
+    if n > 0 {
+        panic("boom {n}")
+    }
+}
+
+// a local of the function that panics, and of one further out
+fun inner(n: Int) -> Int {
+    let xs = mk(n)
+    boom(n)
+    xs.count
+}
+
+fun outer(n: Int) -> Int {
+    let ys = mk(n + 1)
+    let s = "name " + "{n}"
+    inner(n) + ys.count + s.count
+}
+
+// an argument copied for a call of a function value
+struct J {
+    kind: String
+    args: String
+    n: Int
+}
+
+// `inout` and a mutating method: the callee replaces the value, then panics
+fun reassign(inout xs: [Int], n: Int) {
+    xs = mk(n + 5)
+    boom(n)
+}
+
+fun inoutLocal(n: Int) -> Int {
+    var xs = mk(n)
+    reassign(&xs, n)
+    xs.count
+}
+
+struct Bag {
+    items: [Int]
+    name: String
+    w: Double
+}
+
+extension Bag {
+    mutating fun refill(n: Int) {
+        self.items = mk(n)
+        self.name = "bag" + "{n}"
+        boom(n)
+    }
+}
+
+fun mutSelf(n: Int) -> Int {
+    var b = Bag(items=mk(2), name="b" + "{n}", w=1.5)
+    b.refill(n)
+    b.items.count
+}
+
+// a `defer` between the panic and the task: it runs, and its function's values are
+// freed after it
+fun withDefer(n: Int) -> Int {
+    let a = mk(n)
+    defer {
+        print("deferred {a.count}")
+    }
+    let b = mk(n + 1)
+    boom(n)
+    a.count + b.count
+}
+
+fun aroundDefer(n: Int) -> Int {
+    let c = mk(n)
+    withDefer(n) + c.count
+}
+
+// a value given away (`take`), deep recursion, optionals and tuples, a loop
+fun consume(take xs: [Int], n: Int) -> Int {
+    boom(n)
+    xs.count
+}
+
+fun moves(n: Int) -> Int {
+    let xs = mk(n)
+    consume(xs, n)
+}
+
+fun deep(n: Int, acc: [String]) -> Int {
+    let s = "lvl" + "{n}"
+    var a2 = acc
+    a2.append(s)
+    if n == 0 {
+        boom(1)
+    }
+    deep(n - 1, a2) + 1
+}
+
+fun opt(n: Int) -> Int {
+    let a: [Int]? = if n > 0 { some(mk(n)) } else { nil }
+    let b: [Int]? = nil
+    let pair = (mk(2), 2.5, "p" + "{n}")
+    boom(n)
+    (a?.count ?? 0) + (b?.count ?? 0) + pair.0.count
+}
+
+fun loops(n: Int) -> Int {
+    var total = 0
+    for i in 0..<n {
+        let xs = mk(i + 1)
+        total += xs.count
+        if i == n - 1 {
+            boom(1)
+        }
+    }
+    total
+}
+
+// an index out of bounds (a panic in the runtime)
+fun index(n: Int) -> Int {
+    let xs = mk(n)
+    xs[n]
+}
+
+fun report(name: String, r: Result[Int, Error]) {
+    when r {
+        ok(v) -> print("{name}: ok {v}")
+        err(e) -> print("{name}: {e.message()}")
+    }
+}
+
+fun main() {
+    report("outer", scope { let t = spawn outer(3); t.joinResult() })
+    let f: (J) -> Result[Int, Error] = { j ->
+        if j.n > 0 {
+            panic("closure")
+        }
+        ok(1)
+    }
+    let j = J(kind="k" + "{1}", args="a" + "{2}", n=1)
+    let rc = scope { let t = spawn f(j); t.joinResult() }
+    print("closure: {rc.isErr()}")
+    report("inout", scope { let t = spawn inoutLocal(3); t.joinResult() })
+    report("mutating", scope { let t = spawn mutSelf(3); t.joinResult() })
+    report("defer", scope { let t = spawn aroundDefer(3); t.joinResult() })
+    report("take", scope { let t = spawn moves(3); t.joinResult() })
+    report("deep", scope { let t = spawn deep(100, []); t.joinResult() })
+    report("optional", scope { let t = spawn opt(3); t.joinResult() })
+    report("loop", scope { let t = spawn loops(4); t.joinResult() })
+    report("index", scope { let t = spawn index(2); t.joinResult() })
+    report("no panic", scope { let t = spawn loops(0); t.joinResult() })
+}
