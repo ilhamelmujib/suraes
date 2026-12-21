@@ -1,0 +1,90 @@
+// Generic protocols: bounds (with a generic fixed by one), `any` with type arguments,
+// default methods, super-protocols, generic and value types, static functions.
+protocol Source[T] {
+    fun pull() -> T?
+    fun drainAll() -> [T] {
+        var out: [T] = []
+        while let some(x) = pull() {
+            out.append(x)
+        }
+        out
+    }
+}
+
+class Counter {
+    n: Int = 0
+    max: Int
+}
+
+extension Counter: Source[Int] {
+    fun pull() -> Int? {
+        if n >= max { return nil }
+        n += 1
+        n
+    }
+}
+
+class Words: Source[String] {
+    items: [String]
+    fun pull() -> String? = items.removeLast()
+}
+
+class Repeat[T]: Source[T] {
+    v: T
+    left: Int
+    fun pull() -> T? {
+        if left == 0 { return nil }
+        left -= 1
+        v
+    }
+}
+
+fun sumAll[S: Source[Int]](s: S) -> Int {
+    var t = 0
+    while let some(x) = s.pull() { t += x }
+    t
+}
+
+fun collect[S: Source[E], E](s: S) -> [E] {
+    var out: [E] = []
+    while let some(x) = s.pull() { out.append(x) }
+    out
+}
+
+fun dynSum(s: any Source[Int]) -> Int {
+    var t = 0
+    while let some(x) = s.pull() { t += x }
+    t
+}
+
+protocol Sized[T]: Source[T] {
+    fun size() -> Int
+}
+
+class Pair: Sized[String] {
+    i: Int = 0
+    fun pull() -> String? {
+        i += 1
+        if i > 2 { nil } else { "p{i}" }
+    }
+    fun size() -> Int = 2
+}
+
+fun firstOf[S: Sized[E], E](s: S) -> E? = s.pull()
+
+fun main() {
+    print(sumAll(Counter(max=4)))
+    print(collect(Words(items=["a", "b"])))
+    print(collect(Repeat(v=1.5, left=2)))
+    print(dynSum(Counter(max=3)))
+    let ws: [any Source[String]] = [Words(items=["x"]), Repeat(v="y", left=2)]
+    for w in ws {
+        print(w.drainAll())
+    }
+    print(Counter(max=2).drainAll())
+    print(Repeat(v=true, left=1).drainAll())
+    print(firstOf(Pair()))
+    let sz: any Sized[String] = Pair()
+    print(sz.size(), sz.pull())
+    print(collect(Pair()))
+}

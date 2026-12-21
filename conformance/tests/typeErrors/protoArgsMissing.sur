@@ -1,0 +1,4 @@
+// expect: protocol `Source` needs 1 type argument: `Source[T]`
+protocol Source[T] { fun pull() -> T? }
+class Bad: Source { fun pull() -> Int? = nil }
+fun main() {}

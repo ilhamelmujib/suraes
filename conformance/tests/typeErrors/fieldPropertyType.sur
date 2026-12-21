@@ -1,0 +1,11 @@
+// expect: `User.name` has type `Int`, but protocol `Named` declares `String`
+protocol Named {
+    var name: String
+}
+struct User: Named {
+    name: Int
+}
+fun main() {
+    let a: any Named = User(name=1)
+    print(a.name)
+}

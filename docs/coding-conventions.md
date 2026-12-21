@@ -40,7 +40,7 @@ Types and protocols are `UpperCamelCase`; almost everything else is `lowerCamelC
 | Functions, methods, properties, variables, parameters, fields | `lowerCamelCase` | `fun trainStep`, `learningRate`, `xs.isEmpty` |
 | Enum cases | `lowerCamelCase` | `.circle`, `.notFound(key)`, like the built-in `some`, `ok`, `err`; a keyword may be a case name (`Tok.if`) |
 | `const` | `SCREAMING_SNAKE_CASE` | `const MAX_EPOCHS = 100` |
-| `static var` | `lowerCamelCase` | `static var requestCount = 0` |
+| `static var`, `static let` | `lowerCamelCase` | `static var requestCount = 0`, `static let registry: Registry = …` |
 | Modules and files | lowercase, words joined or `lowerCamelCase` | `std.json`, `dataLoader.sur` |
 | Type parameters, tensor dimensions | short `UpperCamelCase` | `T`, `K`, `V`, `B`, `Seq` |
 | Tests (`@test`) | `lowerCamelCase` sentence | `fun parsesNegativeNumbers()` |

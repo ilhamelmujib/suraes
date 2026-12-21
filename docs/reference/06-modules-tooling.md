@@ -5,6 +5,7 @@
 - **One `.sur` file = one module.** The module name is the file name without its extension.
 - **A directory = the parent module** of the files it contains. No `mod.sur` or `__init__` file is needed.
 - All items are **private** to their module by default. `public` makes an item visible from outside.
+- **`internal`** makes an item visible in every module of its package, and nowhere else (Kotlin's `internal`, Swift's `package`, Rust's `pub(crate)`): `internal fun parseHeader(…)` in `src/wire.sur` can be imported by `src/client.sur`, but not by a program that uses the package. In a program, `internal` items are visible in all of the program's own modules. `internal` is a word only before an item; it can still be used as a name.
 - Struct fields are also private by default. A struct whose fields are all `public` may be built with the automatic constructor from outside its module.
 
 ```

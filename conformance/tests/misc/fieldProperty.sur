@@ -1,0 +1,48 @@
+protocol Named {
+    var name: String
+}
+struct User: Named {
+    name: String
+}
+fun show[T: Named](x: T) {
+    print(x.name)
+}
+fun main() {
+    let u = User(name="ana")
+    show(u)
+    let a: any Named = u
+    print(a.name)
+    more()
+    tags()
+}
+protocol Account: Named {
+    var balance: Int
+    fun summary() -> String = "{self.name}: {self.balance}"
+}
+class Wallet: Account {
+    name: String = "w"
+    balance: Int = 0
+}
+struct Box[T]: Holder[T] {
+    value: T
+}
+protocol Holder[T] {
+    var value: T
+}
+fun get[T, H: Holder[T]](h: H) -> T = h.value
+fun more() {
+    let w = Wallet(balance=5)
+    w.balance += 1
+    print(w.summary(), get(Box(value=[1, 2])))
+}
+
+struct Tag {
+    name: String
+}
+extension Tag: Named {}
+
+fun named(xs: [any Named]) -> [String] = [x.name for x in xs]
+
+fun tags() {
+    print(named([Tag(name="t"), User(name="u")]))
+}

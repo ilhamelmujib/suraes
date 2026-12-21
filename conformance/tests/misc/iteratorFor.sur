@@ -1,0 +1,54 @@
+// `for` over a type that implements `Iterator[T]` (struct, class, bound, `any`, inside a
+// closure, with `break`), and over a value whose `iterator()` gives one.
+struct Countdown: Iterator[Int] {
+    n: Int
+    mutating fun next() -> Int? {
+        if n == 0 { return nil }
+        n -= 1
+        n + 1
+    }
+}
+
+class Lines: Iterator[String] {
+    items: [String]
+    at: Int = 0
+    fun next() -> String? {
+        if at >= items.count { return nil }
+        at += 1
+        items[at - 1]
+    }
+}
+
+struct Tree {
+    vals: [Int]
+    fun iterator() -> Countdown = Countdown(n=vals.count)
+}
+
+fun total[I: Iterator[Int]](it: I) -> Int {
+    var t = 0
+    for x in it { t += x }
+    t
+}
+
+fun main() {
+    for x in Countdown(n=3) {
+        print(x)
+    }
+    var words: [String] = []
+    for w in Lines(items=["a", "b"]) {
+        if w == "b" { break }
+        words.append(w)
+    }
+    print(words)
+    for (i, x) in [(1, 2)] { print(i + x) }
+    print(total(Countdown(n=4)))
+    for v in Tree(vals=[7, 8]) { print("t{v}") }
+    let dyn: any Iterator[String] = Lines(items=["z"])
+    for s in dyn { print(s) }
+    let fs = [1, 2].map { k ->
+        var acc = 0
+        for y in Countdown(n=k) { acc += y }
+        acc
+    }
+    print(fs)
+}

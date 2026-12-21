@@ -1,0 +1,10 @@
+// expect: `Dog.speak` has type `fn(Int) -> String`, but protocol `Speaker` declares `fn() -> String`
+protocol Speaker {
+    fun speak() -> String
+}
+struct Dog: Speaker {
+    fun speak(times: Int) -> String = "woof"
+}
+fun main() {
+    print(Dog().speak(1))
+}

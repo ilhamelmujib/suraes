@@ -20,7 +20,7 @@ program        = { NL } { item { NL } } ;
 
 item           = { attribute } [ "public" ] item_body ;
 item_body      = import_decl | fn_decl | struct_decl | class_decl | enum_decl
-               | protocol_decl | extend_decl | const_decl | type_alias | static_var ;
+               | protocol_decl | extend_decl | const_decl | type_alias | static_var | static_let ;
 
 attribute      = "@" IDENT [ "(" [ arg_list ] ")" ] { NL } ;
 
@@ -33,6 +33,7 @@ import_list    = IDENT [ "as" IDENT ] { "," IDENT [ "as" IDENT ] } [ "," ] ;
 const_decl     = "const" IDENT [ ":" type ] "=" expr ;
 type_alias     = "typealias" IDENT [ generic_params ] "=" type ;
 static_var     = "static" "var" IDENT ":" type "=" expr ;   (* a global variable; changed only inside `unsafe` *)
+static_let     = "static" "let" IDENT ":" type "=" expr ;   (* a shared value made on first use (05 §B.6) *)
 ```
 
 ## 2.2 Functions
@@ -64,13 +65,16 @@ class_decl     = "class"  IDENT [ generic_params ] [ ":" type_list ] [ where_cla
                  "{" { NL } { member SEP { NL } } [ member ] "}" ;
 member         = { attribute } [ "public" ] ( field | fn_decl | property | const_decl ) ;
 field          = [ "let" ] IDENT ":" type [ "=" expr ] ;     (* `let`: never changes after the value is made *)
-property       = "var" IDENT ":" type block ;               (* computed, read without `()` *)
+property       = [ "static" ] "var" IDENT ":" type block ;  (* computed, read without `()`;
+                                                             `static`: of the type, `T.name` *)
 
 enum_decl      = "enum" IDENT [ generic_params ] [ ":" type_list ] [ where_clause ]
                  "{" { NL } { enum_member SEP { NL } } [ enum_member ] "}" ;
 enum_member    = variant | { attribute } [ "public" ] ( fn_decl | property ) ;
-variant        = ( IDENT | KEYWORD ) [ "(" [ variant_field { "," variant_field } [ "," ] ] ")" ] ;
-                 (* a case may be named by a keyword: `.var(Int)`, written after a dot *)
+variant        = ( IDENT | KEYWORD ) [ "(" [ variant_field { "," variant_field } [ "," ] ] ")" ]
+                 [ "=" ( [ "-" ] INT | STRING ) ] ;
+                 (* a case may be named by a keyword: `.var(Int)`, written after a dot;
+                    `= 200`: its raw value, in `enum Status: Int` or `enum Color: String` *)
 variant_field  = { attribute } [ IDENT ":" ] type ;
 
 protocol_decl  = "protocol" IDENT [ generic_params ] [ ":" type_list ]
@@ -135,13 +139,28 @@ not read it. Names starting with `_` (and `_` itself) are exempt, and so are fun
 closure parameters. The error is reported only when the program has no other error;
 `suraes repl` does not report it.
 
+**Labelled loops.** A `for`, `while` or `loop` may have a label, `outer: for …`; `break outer`
+and `continue outer` then leave or go on with that loop from any loop inside it, as in Kotlin,
+Swift, Rust and Go. A label is unique among the loops around it, and a `par for` has none.
+
+```suraes
+rows: for row in grid {
+    for cell in row {
+        if cell == target {
+            print("found")
+            break rows
+        }
+    }
+}
+```
+
 A `fun` declared inside a block is visible from its declaration to the end of that block. Like a closure, it may use the variables visible where it is declared (it gets a copy of each), and it may call itself. It cannot be generic. Other declarations (`struct`, `enum`, `import`, …) are allowed only at the top level of a file.
 
 ## 2.6 Expressions
 
 ```ebnf
 expr           = jump | coalesce_expr ;
-jump           = "return" [ expr ] | "break" [ expr ] | "continue" ;
+jump           = "return" [ expr ] | "break" [ IDENT | expr ] | "continue" [ IDENT ] ;   (* `break outer`: a label *)
                  (* of type Never, so also a `when` arm, or the right side of `??`: `x ?? return 0` *)
 
 if_expr        = "if" cond block [ "else" ( if_expr | block ) ] ;
@@ -158,9 +177,10 @@ select_arm     = ( ( IDENT | "_" ) "=" expr_nomap "." "receive" "(" ")" | "else"
                  (* at least one receiving arm; `else`, if present, comes last *)
 arm_body       = expr [ ASSIGN_OP expr ] | block ;          (* `.add -> total += 1`: an assignment on
                                                                one line is the block `{ total += 1 }` *)
-for_expr       = [ "par" ] "for" pattern "in" expr_nomap block ;
-while_expr     = "while" cond block ;
-loop_expr      = "loop" block ;
+label          = IDENT ":" ;                              (* `outer: for …`; not on `par for` *)
+for_expr       = [ label ] [ "par" ] "for" pattern "in" expr_nomap block ;
+while_expr     = [ label ] "while" cond block ;
+loop_expr      = [ label ] "loop" block ;
 scope_expr     = "scope" block ;
 arena_expr     = "arena" block ;
 unsafe_expr    = "unsafe" block ;

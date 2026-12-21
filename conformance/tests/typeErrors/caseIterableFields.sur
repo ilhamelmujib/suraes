@@ -1,0 +1,7 @@
+// expect: cannot be `CaseIterable`: case `b` has fields
+enum E: CaseIterable {
+    a
+    b(Int)
+}
+fun main() {
+}

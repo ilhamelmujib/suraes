@@ -1,0 +1,17 @@
+// A default method of a protocol, reached through a protocol that extends it.
+protocol Src {
+    fun pull() -> Int?
+    fun two() -> Int = 2
+}
+protocol Sized: Src {
+    fun size() -> Int
+}
+class Pair: Sized {
+    fun pull() -> Int? = nil
+    fun size() -> Int = 1
+}
+fun main() {
+    print(Pair().two())
+    let s: any Sized = Pair()
+    print(s.two())
+}

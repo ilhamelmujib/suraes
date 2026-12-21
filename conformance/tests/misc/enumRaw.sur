@@ -1,0 +1,37 @@
+enum Status: Int {
+    ok = 200
+    created
+    notFound = 404
+    teapot = -1
+}
+enum Color: String + CaseIterable {
+    red
+    green = "gr\"een{{x}}"
+    blue
+}
+enum Dir: CaseIterable {
+    north, south, east
+}
+fun main() {
+    print(Status.created.rawValue, Status.teapot.rawValue)
+    print(Status.fromRaw(404), Status.fromRaw(5))
+    print(Color.green.rawValue, Color.fromRaw("blue"))
+    print(Dir.allCases, Color.allCases.count)
+    for c in Color.allCases {
+        print(c.rawValue)
+    }
+    let names = [d.rawValue for d in [Status.ok, Status.notFound]]
+    print(names)
+    describe()
+}
+
+struct Theme {
+    dark: Bool = false
+    static var light: Theme {
+        Theme()
+    }
+}
+
+fun describe() {
+    print(Theme.light.dark, Dir.allCases[1])
+}

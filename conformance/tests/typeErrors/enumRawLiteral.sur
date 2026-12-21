@@ -1,0 +1,6 @@
+// expect: the raw value of `a` must be a literal `Int`
+enum E: Int {
+    a = "x"
+}
+fun main() {
+}

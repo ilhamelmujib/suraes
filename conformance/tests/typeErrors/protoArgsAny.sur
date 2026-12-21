@@ -1,0 +1,5 @@
+// expect: type `Counter` does not implement protocol `Source[String]` (it implements `Source[Int]`) in argument `s`
+protocol Source[T] { fun pull() -> T? }
+class Counter: Source[Int] { fun pull() -> Int? = nil }
+fun consume(s: any Source[String]) {}
+fun main() { consume(Counter()) }
