@@ -1,0 +1,70 @@
+// `self` in a default method is the type that implements the protocol: it goes to a
+// generic function, comes back as `Self`, and becomes an `any P` of its own. And
+// `any P` in a method of `P` is any type, not `Self`.
+protocol Shape {
+    var name: String
+    fun area() -> Double
+    fun describe() -> String = "{self.name}: {self.area()}"
+    fun boxed() -> any Shape = self
+    fun all() -> [any Shape] = [self, self]
+    fun shown() -> String = show(self)
+    fun gen() -> Double = twice(self)
+    fun same() -> Self = self
+    fun later() -> () -> Double = { self.area() }
+}
+
+fun show(s: any Shape) -> String = "<{s.name}>"
+fun twice[S: Shape](s: S) -> Double = s.area() * 2.0
+
+struct Square: Shape {
+    name: String
+    side: Double
+    fun area() -> Double = self.side * self.side
+}
+
+class Circle: Shape {
+    name: String
+    r: Double
+    fun area() -> Double = self.r
+}
+
+extension Shape {
+    fun bigger(o: any Shape) -> Bool = self.area() > o.area()
+}
+
+protocol Counter {
+    var n: Int
+    mutating fun step()
+    mutating fun stepTwice() {
+        self.step()
+        self.step()
+    }
+}
+
+struct Log: Counter {
+    n: Int = 0
+    log: [Int] = []
+    mutating fun step() {
+        self.n += 1
+        self.log.append(self.n)
+    }
+}
+
+fun go[C: Counter](inout c: C) {
+    c.stepTwice()
+}
+
+fun main() {
+    let s = Square(name="s{1 + 1}", side=2.0)
+    let c = Circle(name="c{1 + 1}", r=3.0)
+    print(s.describe(), s.boxed().describe(), s.all().count, s.shown(), s.gen(), s.same().side, s.later()())
+    print(c.describe(), c.boxed().describe(), c.all().count, c.shown(), c.gen(), c.same().r, c.later()())
+    print(s.boxed().name, c.boxed().boxed().area(), [x.name for x in s.all()])
+    let d: any Shape = s
+    print(d.describe(), d.shown(), d.gen())
+    print(d.bigger(c), c.bigger(d), s.bigger(c), d.bigger(Square(name="t{2}", side=0.5)), d.bigger(c.boxed()))
+    var l = Log()
+    l.stepTwice()
+    go(&l)
+    print(l.n, l.log)
+}

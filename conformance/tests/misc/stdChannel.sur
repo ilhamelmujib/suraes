@@ -1,0 +1,35 @@
+import std.channel
+import std.time
+
+fun main() {
+    let tick = channel.ticker(0.02)
+    let stop = channel.after(0.11)
+    var n = 0
+    var going = true
+    while going {
+        select {
+            _ = tick.receive() -> n += 1
+            _ = stop.receive() -> going = false
+        }
+    }
+    tick.close()
+    print(n >= 1)
+    let fast = channel.withTimeout(0.5) { 6 * 7 }
+    let slow = channel.withTimeout(0.05) {
+        time.sleep(5.0)
+        1
+    }
+    print(fast, slow)
+    let news = channel.Broadcast[String]()
+    let a = news.subscribe()
+    let b = news.subscribe(capacity=1)
+    print(news.send("one"), news.send("two"))
+    print(a.receive(), a.receive(), b.receive())
+    news.close()
+    print(a.receive(), news.count())
+    let state = channel.watch("idle")
+    let changes = state.subscribe()
+    state.set("busy")
+    state.set("done")
+    print(state.get(), changes.receive())
+}

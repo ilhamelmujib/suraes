@@ -1,0 +1,279 @@
+//! Operators for every type that implements `Iterator[T]`.
+//!
+//! ```
+//! import std.iter
+//!
+//! struct Countdown: Iterator[Int] {
+//!     n: Int
+//!
+//!     mutating fun next() -> Int? {
+//!         if self.n == 0 {
+//!             return nil
+//!         }
+//!         self.n -= 1
+//!         some(self.n + 1)
+//!     }
+//! }
+//!
+//! for x in Countdown(n=5).filter { it % 2 == 1 }.map { it * 10 } {
+//!     print(x)  // 50, 30, 10
+//! }
+//! ```
+//!
+//! `map`, `filter`, `take`, `skip`, `takeWhile`, `enumerate`, `zip`, and `chain` give a new
+//! iterator and are lazy: a value is made only when the one after them asks for it, so they
+//! work on an iterator without an end. The others (`toList`, `fold`, `count`, `first`, …)
+//! run it. A struct iterator is a value, so an operator works on a copy and the original
+//! does not move; a class iterator is shared, and moves.
+//!
+//! Lists, maps, and sets have these methods already, without an import.
+//!
+//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+
+extension Iterator {
+    /// `f` of each value.
+    public fun map[U](take f: (T) -> U) -> Mapped[Self, T, U] = Mapped(inner=self, f=f)
+
+    /// The values for which `keep` is true.
+    public fun filter(take keep: (T) -> Bool) -> Filtered[Self, T] = Filtered(inner=self, test=keep)
+
+    /// The first `n` values (fewer if the iterator ends before). It does not ask for the
+    /// value after them.
+    public fun take(n: Int) -> Taken[Self, T] = Taken(inner=self, left=n)
+
+    /// The values after the first `n`.
+    public fun skip(n: Int) -> Skipped[Self, T] = Skipped(inner=self, left=n)
+
+    /// The values up to the first for which `test` is false, without that one.
+    public fun takeWhile(take test: (T) -> Bool) -> TakenWhile[Self, T] = TakenWhile(inner=self, test=test)
+
+    /// Each value with its place, counted from 0.
+    public fun enumerate() -> Enumerated[Self, T] = Enumerated(inner=self)
+
+    /// Pairs of a value of this iterator and one of `other`; it ends when either does.
+    public fun zip[J: Iterator[U], U](other: J) -> Zipped[Self, J, T, U] = Zipped(a=self, b=other)
+
+    /// The values of this iterator, then those of `other`.
+    public fun chain[J: Iterator[T]](other: J) -> Chained[Self, J, T] = Chained(a=self, b=other)
+
+    /// Every value, in a list.
+    public fun toList() -> [T] {
+        var it = self
+        var out: [T] = []
+        while let some(x) = it.next() {
+            out.append(x)
+        }
+        out
+    }
+
+    /// Calls `f` with each value.
+    public fun forEach(f: (T) -> ()) {
+        var it = self
+        while let some(x) = it.next() {
+            f(x)
+        }
+    }
+
+    /// Combines the values from the first to the last, starting from `first`:
+    /// `fold(0) { a, x -> a + x }` is the sum.
+    public fun fold[A](first: A, f: (A, T) -> A) -> A {
+        var it = self
+        var acc = first
+        while let some(x) = it.next() {
+            acc = f(acc, x)
+        }
+        acc
+    }
+
+    /// How many values there are.
+    public fun count() -> Int {
+        var it = self
+        var n = 0
+        while it.next() != nil {
+            n += 1
+        }
+        n
+    }
+
+    /// The first value, or `nil` if there is none.
+    public fun first() -> T? {
+        var it = self
+        it.next()
+    }
+
+    /// The last value, or `nil` if there is none.
+    public fun last() -> T? {
+        var it = self
+        var out: T? = nil
+        while let some(x) = it.next() {
+            out = some(x)
+        }
+        out
+    }
+
+    /// The first value for which `test` is true.
+    public fun find(test: (T) -> Bool) -> T? {
+        var it = self
+        while let some(x) = it.next() {
+            if test(x) {
+                return some(x)
+            }
+        }
+        nil
+    }
+
+    /// Whether `test` is true for some value (it stops at the first).
+    public fun any(test: (T) -> Bool) -> Bool {
+        var it = self
+        while let some(x) = it.next() {
+            if test(x) {
+                return true
+            }
+        }
+        false
+    }
+
+    /// Whether `test` is true for every value (it stops at the first for which it is not).
+    public fun all(test: (T) -> Bool) -> Bool {
+        var it = self
+        while let some(x) = it.next() {
+            if !test(x) {
+                return false
+            }
+        }
+        true
+    }
+}
+
+/// The iterator of `map`.
+public struct Mapped[I: Iterator[T], T, U]: Iterator[U] {
+    inner: I
+    f: (T) -> U
+
+    /// The next value, or `nil` at the end.
+    public mutating fun next() -> U? {
+        if let some(x) = self.inner.next() {
+            return some(self.f(x))
+        }
+        nil
+    }
+}
+
+/// The iterator of `filter`.
+public struct Filtered[I: Iterator[T], T]: Iterator[T] {
+    inner: I
+    test: (T) -> Bool
+
+    /// The next value, or `nil` at the end.
+    public mutating fun next() -> T? {
+        while let some(x) = self.inner.next() {
+            if self.test(x) {
+                return some(x)
+            }
+        }
+        nil
+    }
+}
+
+/// The iterator of `take`.
+public struct Taken[I: Iterator[T], T]: Iterator[T] {
+    inner: I
+    left: Int
+
+    /// The next value, or `nil` at the end.
+    public mutating fun next() -> T? {
+        if self.left <= 0 {
+            return nil
+        }
+        self.left -= 1
+        self.inner.next()
+    }
+}
+
+/// The iterator of `skip`.
+public struct Skipped[I: Iterator[T], T]: Iterator[T] {
+    inner: I
+    left: Int
+
+    /// The next value, or `nil` at the end.
+    public mutating fun next() -> T? {
+        while self.left > 0 {
+            self.left -= 1
+            if self.inner.next() == nil {
+                self.left = 0
+                return nil
+            }
+        }
+        self.inner.next()
+    }
+}
+
+/// The iterator of `takeWhile`.
+public struct TakenWhile[I: Iterator[T], T]: Iterator[T] {
+    inner: I
+    test: (T) -> Bool
+    done: Bool = false
+
+    /// The next value, or `nil` at the end.
+    public mutating fun next() -> T? {
+        if self.done {
+            return nil
+        }
+        if let some(x) = self.inner.next() {
+            if self.test(x) {
+                return some(x)
+            }
+        }
+        self.done = true
+        nil
+    }
+}
+
+/// The iterator of `enumerate`.
+public struct Enumerated[I: Iterator[T], T]: Iterator[(Int, T)] {
+    inner: I
+    n: Int = 0
+
+    /// The next value, or `nil` at the end.
+    public mutating fun next() -> (Int, T)? {
+        if let some(x) = self.inner.next() {
+            self.n += 1
+            return some((self.n - 1, x))
+        }
+        nil
+    }
+}
+
+/// The iterator of `zip`.
+public struct Zipped[I: Iterator[T], J: Iterator[U], T, U]: Iterator[(T, U)] {
+    a: I
+    b: J
+
+    /// The next value, or `nil` at the end.
+    public mutating fun next() -> (T, U)? {
+        if let some(x) = self.a.next() {
+            if let some(y) = self.b.next() {
+                return some((x, y))
+            }
+        }
+        nil
+    }
+}
+
+/// The iterator of `chain`.
+public struct Chained[I: Iterator[T], J: Iterator[T], T]: Iterator[T] {
+    a: I
+    b: J
+    second: Bool = false
+
+    /// The next value, or `nil` at the end.
+    public mutating fun next() -> T? {
+        if !self.second {
+            if let some(x) = self.a.next() {
+                return some(x)
+            }
+            self.second = true
+        }
+        self.b.next()
+    }
+}

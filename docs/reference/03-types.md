@@ -371,6 +371,11 @@ struct Stack {
 for i in Stack(items=[7, 8]) { print(i) }           // 2, 1
 ```
 
+  `import std.iter` gives every such type the operators of a sequence: the lazy `map`,
+  `filter`, `take`, `skip`, `takeWhile`, `enumerate`, `zip` and `chain`, and `toList`,
+  `fold`, `forEach`, `count`, `first`, `last`, `find`, `any` and `all`, which run it. A
+  program can add its own with `extension Iterator { … }`.
+
 - **`extension`** works on the program's own types, on `Int` and `Double` (all their widths), `Bool`, `Char`, and `String`, and on `List[T]`, `Map[K, V]`, and `Set[T]`.
 - **A constrained extension** applies only to some instances of a generic type: `extension [Int] { … }` to lists of `Int`, `extension Stack[Int]` to stacks of `Int`, and `extension List[T] where T: Comparable { … }` to lists whose elements implement `Comparable` (inside, `T` has those bounds). Calling its methods on another instance is a compile error. Two constrained extensions of one type cannot share a method name, and a constrained extension cannot add a protocol.
 
@@ -390,6 +395,11 @@ print(["a"].total)                                 // ERROR: `total` is only ava
 ```
 - **Coherence rule**: `extension X: T` is allowed only in the module that defines `X` or `T` (preventing conflicts between packages).
 - **`extension`** is another spelling of `extend`.
+- **`self` and `Self` in a default method** (or in an extension of the protocol) are the
+  type that implements it: the body is compiled for each such type, so it can call a
+  `mutating` requirement in a `mutating` method, pass `self` to a generic function, and
+  return `Self` or a type made of it (`Mapped[Self, T, U]`). A method with `Self` in its
+  signature, or type parameters of its own, cannot be called through `any`.
 - **An extension of a protocol** gives its methods and computed properties to every type that implements the protocol, including through `any`. Unlike a default method declared inside the protocol, a conforming type may not redefine them (that is a compile error), so `x.describe()` means the same for every `x`:
 
 ```suraes

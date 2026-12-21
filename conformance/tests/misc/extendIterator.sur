@@ -1,0 +1,19 @@
+extension Iterator {
+    fun twoSteps() -> [T] {
+        var it = self
+        var out: [T] = []
+        if let some(a) = it.next() {
+            out.append(a)
+        }
+        if let some(a) = it.next() {
+            out.append(a)
+        }
+        out
+    }
+}
+struct A: Iterator[Int] {
+    mutating fun next() -> Int? = some(4)
+}
+fun main() {
+    print(A().twoSteps())
+}

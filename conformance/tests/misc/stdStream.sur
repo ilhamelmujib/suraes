@@ -1,0 +1,55 @@
+// std.channel streams: operators over channels, each stage a task.
+import std.channel
+import std.time
+
+fun main() {
+    let src = Channel[Int]()
+    let s = channel.stream(src).map { it * 2 }.filter { it > 2 }.scan(0) { a, x -> a + x }
+    for i in 1..=4 {
+        src.send(i)
+    }
+    src.close()
+    print(s.toList())
+    let a = Channel[String]()
+    let b = Channel[Int]()
+    let z = channel.stream(a).zip(channel.stream(b))
+    a.send("x")
+    b.send(1)
+    print(z.receive())
+    z.close()
+    print(a.isClosed())
+    let n = Channel[Int]()
+    let firstTwo = channel.stream(n).take(2)
+    n.send(7)
+    n.send(8)
+    print(firstTwo.toList())
+    timed()
+}
+
+fun timed() {
+    let keys = Channel[String]()
+    let quiet = channel.stream(keys).debounce(0.2)
+    keys.send("h")
+    keys.send("he")
+    keys.send("hel")
+    time.sleep(0.6)
+    keys.send("help")
+    keys.close()
+    print(quiet.toList())
+    let taps = Channel[Int]()
+    let slow = channel.stream(taps).throttle(10.0)
+    taps.send(1)
+    taps.send(2)
+    taps.close()
+    print(slow.toList())
+    let a = Channel[Int]()
+    let b = Channel[Int]()
+    let both = channel.stream(a).merge(channel.stream(b))
+    a.send(1)
+    b.send(2)
+    a.close()
+    b.close()
+    print(both.toList().sorted())
+    let ch = Channel[Int](capacity=1)
+    print(ch.trySend(1, timeout=0.01), ch.trySend(2, timeout=0.01))
+}

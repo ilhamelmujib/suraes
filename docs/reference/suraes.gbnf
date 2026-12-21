@@ -18,7 +18,7 @@ static-var ::= "static" sp "var" sp ident ":" ws type "=" wsn expr
 static-let ::= "static" sp "let" sp ident ":" ws type "=" wsn expr
 
 fn-decl ::= fn-head ( block | "=" wsn expr )?
-fn-head ::= ( "static" sp | "mutating" sp )? ( "unsafe" sp )? "fun" sp ident ( generic-params )? "(" wsn ( param-list )? cont ")" ws ( "->" wsn type )? ( where-clause )?
+fn-head ::= ( "static" sp | "mutating" sp )? ( "unsafe" sp )? "fun" sp ( ident | "take" sp ) ( generic-params )? "(" wsn ( param-list )? cont ")" ws ( "->" wsn type )? ( where-clause )?
 param-list ::= param ( "," wsn param )* ( "," wsn )?
 param ::= ( "inout" sp | "take" sp )? ident ":" ws type ( "=" wsn expr )?
 generic-params ::= "[" wsn generic-param ( "," wsn generic-param )* ( "," wsn )? cont "]" ws

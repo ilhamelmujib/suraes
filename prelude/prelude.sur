@@ -1279,6 +1279,28 @@ extension Task[T] {
     ///
     /// @return the result, or `err` with the panic message.
     fun join_result() -> Result[T, Error]
+
+    /// Asks the task to stop. It stops at its next cancellation point
+    /// (`task.checkCancel()`, `time.sleep(…)`, a wait on a channel or a socket), unwinding like a panic
+    /// and running its `defer` blocks; the tasks it started stop with it. A cancelled
+    /// task is not a failure of its `scope`, but [Task.join] panics and
+    /// [Task.join_result] returns `err("cancelled")`. Cancelling a task that already
+    /// ended does nothing.
+    ///
+    /// ```suraes
+    /// scope {
+    ///     let t = spawn {
+    ///         while true {
+    ///             time.sleep(0.1)
+    ///         }
+    ///     }
+    ///     t.cancel()
+    /// }
+    /// ```
+    fun cancel()
+
+    /// Whether the task has ended: returned, panicked, or stopped after [Task.cancel].
+    fun isDone() -> Bool
 }
 
 /// Methods of `Mutex[T]`, a value that several tasks can share and change safely.
@@ -1446,6 +1468,18 @@ extension Channel[T] {
     /// @panics if the channel is closed ([Channel.close]), also when the channel is
     ///   closed while this call is waiting.
     fun send(x: T)
+
+    /// Sends `x` if there is room: without waiting, or waiting at most `timeout` seconds
+    /// for a bounded channel that is full (a negative `timeout`: as long as it takes).
+    /// Unlike [Channel.send], a closed channel is no error: nothing is sent.
+    ///
+    /// ```suraes
+    /// let ch = Channel[Int](capacity=1)
+    /// print(ch.trySend(1), ch.trySend(2))  // true false
+    /// ```
+    ///
+    /// @return whether `x` was sent (otherwise it is dropped).
+    fun trySend(x: T, timeout: Double = 0.0) -> Bool
 
     /// Closes the channel.
     ///
