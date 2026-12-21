@@ -1,0 +1,17 @@
+// expect: reaches an object of class `Counter`, which is not `Sync`, and `later` uses it in a task
+import std.task
+
+class Counter {
+    n: Int = 0
+}
+
+fun later[T](take x: T, take use: (T) -> ()) {
+    let t = task.spawnDetached { use(x) }
+    t.join()
+}
+
+fun main() {
+    let c = Counter()
+    later(c) { it.n += 1 }
+    print(c.n)
+}

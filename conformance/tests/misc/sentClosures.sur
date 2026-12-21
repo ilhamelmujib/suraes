@@ -1,0 +1,51 @@
+// Closures given to a function that runs them in a task may hold values, atomics and
+// locks; one that is only called may hold anything.
+import std.task
+
+class Counter {
+    n: Int = 0
+}
+
+fun run(take f: () -> ()) {
+    let t = task.spawnDetached { f() }
+    t.join()
+}
+
+fun twice(take f: () -> ()) {
+    let g = f
+    run {
+        g()
+        g()
+    }
+}
+
+fun call(f: () -> ()) {
+    f()
+}
+
+fun later[T](take x: T, take use: (T) -> ()) {
+    let t = task.spawnDetached { use(x) }
+    t.join()
+}
+
+fun main() {
+    let c = Counter()
+    var n = 0
+    call {
+        c.n += 1
+        n += 1
+    }
+    let hits = Atomic(0)
+    let shared = Mutex(Counter())
+    run { hits.add(1) }
+    twice { shared.with { inout k -> k.n += 1 } }
+    later([1, 2, 3]) { print(it.sum()) }
+    let fresh = {
+        let own = Counter()
+        own.n += 5
+        print(own.n)
+    }
+    run(fresh)
+    print([1, 2, 3].parMap { it * 2 })
+    print(c.n, n, hits.load(), shared.with { it.n })
+}

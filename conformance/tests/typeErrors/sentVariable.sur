@@ -1,0 +1,13 @@
+// expect: this closure changes a variable outside it, and `run` uses it in a task
+import std.task
+
+fun run(take f: () -> ()) {
+    let t = task.spawnDetached { f() }
+    t.join()
+}
+
+fun main() {
+    var n = 0
+    run { n += 1 }
+    print(n)
+}
