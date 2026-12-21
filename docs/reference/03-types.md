@@ -122,6 +122,7 @@ c.scale(2.0)                             // a mutating fun requires a var variab
 ```
 
 - The automatic constructor `Type(field1, field2, …)` follows field order. Named arguments may be used. Fields with defaults may be omitted.
+- **A copy with some fields changed**: `p.with(x=3, y=4)` gives a new value with the named fields set and the others copied from `p` (Kotlin's `copy`, Rust's `P { x: 3, ..p }`); `p` is not changed. It works for `let` fields too, and wherever the automatic constructor may be called. A struct that declares its own `with` method keeps it.
 - Inside a method, the type's fields and methods can be used by name: `x` means `self.x` and `scaled(2.0)` means `self.scaled(2.0)`. A local variable or parameter with the same name hides the member; write `self.x` to reach it (`fun withX(x: Double) -> Vec2 = Vec2(x, self.y)`). Members added by `extension` blocks count too.
 - `self` is read-only in a regular `fun` and mutable in a `mutating fun`.
 - Fields can be modified through a `var` variable. Through a `let`, all fields are read-only.
@@ -144,6 +145,13 @@ print(Rect(w=2.0, h=3.0).area)           // 6.0
   A computed property cannot be assigned, and calling it with `()` is an error. Use one
   for a cheap value that cannot fail and changes nothing; anything that does real work,
   can fail, or takes arguments stays a method.
+
+  `static var` declares a property of the type itself, read as `Theme.light`
+  (`static var light: Theme { Theme(dark=false) }`); its body runs on each read.
+- **A stored field meets a protocol's property.** For `protocol Named { var name: String }`,
+  `struct User: Named { name: String }` is enough: the field serves generic code and
+  `any Named`, as a computed property would. A field or method whose type differs from
+  the protocol's is an error (`` `User.name` has type `Int`, but protocol `Named` declares `String` ``).
 
 ## 3.5 Enums (sum types / ADTs)
 
@@ -183,6 +191,31 @@ when op {
     .reset -> total = 0
     else -> log.append("skipped {op}")
 }
+```
+
+- **Raw values.** An enum with the raw type `Int` or `String` gives each case a value,
+  written with `=` or left to the default (the previous number plus one, starting at 0;
+  the case's name for `String`). `e.rawValue` reads it and `E.fromRaw(v)` finds the case,
+  or `nil`. Cases with fields and generic enums cannot have raw values, and two cases
+  with the same value are an error. `CaseIterable` (an enum without fields) adds
+  `E.allCases`, every case in the order written. Both are for pickers, JSON, and
+  database columns:
+
+```suraes
+enum Status: Int {
+    ok = 200
+    created              // 201
+    notFound = 404
+}
+
+enum Size: String + CaseIterable {
+    small                // "small"
+    large = "L"
+}
+
+print(Status.notFound.rawValue)          // 404
+print(Status.fromRaw(201))               // some(created)
+print(Size.allCases)                     // [small, large]
 ```
 
 - **Recursive enums can be written directly.** The compiler automatically stores them on the heap:
@@ -292,6 +325,52 @@ fun show(items: [any Describe]) { for x in items { print(x.describe()) } }
 - Generic bounds are written `[T: Comparable + Hashable]` or `where T: Comparable`.
 - **Type arguments at a call**: a type parameter that the arguments do not fix is written at the call, `parse[Config](text)`, `model.askAs[Plan](question)`, for functions and methods alike; default values and named arguments work as at any other call.
 - **A protocol's static function** (`static fun make(n: Int) -> Self`) is called through a type parameter bounded by the protocol: `T.make(i)` inside `fun many[T: Make](k: Int) -> [T]`. Each instance calls the function of its own type, a built-in type's from its `extension Int: Make`. A library uses this to make values of the program's types, as `T.fromRecord(row)` does for `@derive(Record)`.
+- **Generic protocols** take type parameters, as types do: `protocol Source[T] { fun pull() -> T? }`. A type implements one with its type arguments (`class Counter: Source[Int]`, `extension Words: Source[String]`, `struct Repeat[T]: Source[T]`). A bound or `any` names them too: `[S: Source[Int]]`, `any Source[String]`. A generic that the bound fixes is inferred from the argument, `E` in `fun collect[S: Source[E], E](s: S) -> [E]`, and may be left out of written type arguments: `build[Box](3)` for `fun build[M: Make[V], V](n: Int) -> [V]`. Default methods, super-protocols (`protocol Sized[T]: Source[T]`) and static functions work as for other protocols. A type implements a generic protocol with one set of type arguments.
+
+```suraes
+protocol Source[T] {
+    fun pull() -> T?
+    fun drainAll() -> [T] {                          // default method: `T` is the type argument
+        var out: [T] = []
+        while let some(x) = pull() { out.append(x) }
+        out
+    }
+}
+
+class Counter: Source[Int] {
+    n: Int = 0
+    fun pull() -> Int? = if n >= 3 { nil } else { n += 1; n }
+}
+
+fun collect[S: Source[E], E](s: S) -> [E] = s.drainAll()
+
+print(collect(Counter()))                            // [1, 2, 3]
+let s: any Source[Int] = Counter()
+print(s.pull())                                      // some(1)
+let w: any Source[String] = Counter()                // ERROR: `Counter` implements `Source[Int]`
+```
+
+- **`for` over any type**: a type that implements the built-in `protocol Iterator[T] { mutating fun next() -> T? }` can be the iterable of a `for`, which calls `next()` until it gives `nil`, as Kotlin's `Iterator`, Swift's `IteratorProtocol` and Rust's `Iterator` do. A type with a method `iterator()` whose result implements `Iterator` can be too (Kotlin's `operator fun iterator()`); the loop calls it once. The loop works on its own copy of a struct iterator. `par for` takes only lists and ranges.
+
+```suraes
+struct Countdown: Iterator[Int] {
+    n: Int
+    mutating fun next() -> Int? {
+        if n == 0 { return nil }
+        n -= 1
+        n + 1
+    }
+}
+
+for x in Countdown(n=3) { print(x) }                // 3, 2, 1
+
+struct Stack {
+    items: [Int]
+    fun iterator() -> Countdown = Countdown(n=items.count)
+}
+for i in Stack(items=[7, 8]) { print(i) }           // 2, 1
+```
+
 - **`extension`** works on the program's own types, on `Int` and `Double` (all their widths), `Bool`, `Char`, and `String`, and on `List[T]`, `Map[K, V]`, and `Set[T]`.
 - **A constrained extension** applies only to some instances of a generic type: `extension [Int] { … }` to lists of `Int`, `extension Stack[Int]` to stacks of `Int`, and `extension List[T] where T: Comparable { … }` to lists whose elements implement `Comparable` (inside, `T` has those bounds). Calling its methods on another instance is a compile error. Two constrained extensions of one type cannot share a method name, and a constrained extension cannot add a protocol.
 

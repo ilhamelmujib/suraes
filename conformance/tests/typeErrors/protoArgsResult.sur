@@ -1,0 +1,7 @@
+// expect: mismatched types: expected `String?`, found `Int?`
+protocol Source[T] { fun pull() -> T? }
+class Counter: Source[Int] { fun pull() -> Int? = nil }
+fun main() {
+    let x: any Source[Int] = Counter()
+    let y: String? = x.pull()
+}

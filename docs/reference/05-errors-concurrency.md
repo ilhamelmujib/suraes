@@ -184,3 +184,34 @@ config.write { inout c -> c["mode"] = "safe" }  // one writer, alone
   ```
 
   Each arm receives from one channel; its name is `T?`. The arm of a channel that has an item runs with `some(item)`; when several have one, the choice rotates so that no arm is always preferred. A name is `nil` only when every channel of the `select` is closed and empty; then the first arm runs. With `else`, `select` does not wait: `else` runs when no channel has an item (and not every channel is closed).
+
+### B.6 Shared state at the top level: `static let`
+
+`static let name: T = value` declares a value that the whole program shares, as Kotlin's
+top-level `val` and `object`, Swift's `static let`, Go's package variables and Rust's
+`static` with `LazyLock` do:
+
+```suraes
+class Registry {
+    names: Mutex[[String]]
+}
+
+static let hits: Atomic[Int] = Atomic(0)
+static let registry: Registry = Registry(names=Mutex([]))
+static let limits: [String: Int] = ["upload": 10, "query": 100]
+
+fun handle(name: String) {
+    hits.add(1)
+    registry.names.with { inout ns -> ns.append(name) }
+}
+```
+
+- The value is made on first use, once, by whichever task reads it first; other tasks
+  that read it meanwhile wait for it. It is released when `main` returns.
+- It can be read anywhere, without `unsafe`, and is never given a new value. What it
+  holds changes only through a `Mutex`, `RwLock`, `Atomic` or `Channel`, so its type may
+  not reach a class that is not `Sync` (B.3): there is no data race on it.
+- Its value is computed when the program runs, so it may call functions, unlike a
+  `const`. It may not read itself (the first use would wait for itself).
+- `static var` (low-level code, [grammar](02-grammar.md)) is a plain mutable number, bool or
+  char, changed only inside `unsafe`.

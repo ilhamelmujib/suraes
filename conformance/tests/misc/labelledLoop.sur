@@ -1,0 +1,51 @@
+// Labelled `break` and `continue`: out of two loops at once, from a `while` and from a
+// `for` nested deeper, across `if` blocks, and with `loop`.
+fun find(grid: [[Int]], want: Int) -> (Int, Int)? {
+    var at: (Int, Int)? = nil
+    rows: for (r, row) in grid.enumerate() {
+        for (c, v) in row.enumerate() {
+            if v == want {
+                at = some((r, c))
+                break rows
+            }
+        }
+    }
+    at
+}
+
+fun main() {
+    print(find([[1, 2], [3, 4], [5, 6]], 4))
+    print(find([[1]], 9))
+    var log: [String] = []
+    outer: for i in 0..<4 {
+        var j = 0
+        while j < 4 {
+            j += 1
+            if j == 2 {
+                continue outer
+            }
+            if i == 3 {
+                for k in 0..<3 {
+                    if k == 1 {
+                        break outer
+                    }
+                    log.append("k{k}")
+                }
+            }
+            log.append("{i}{j}")
+        }
+        log.append("end{i}")
+    }
+    print(log)
+    var n = 0
+    spin: loop {
+        n += 1
+        inner: while true {
+            if n > 3 { break spin }
+            if n % 2 == 0 { continue spin }
+            break inner
+        }
+        n += 10
+    }
+    print(n)
+}

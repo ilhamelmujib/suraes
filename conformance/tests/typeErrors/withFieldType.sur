@@ -1,0 +1,8 @@
+// expect: mismatched types for field `x`: expected `Int`, found `String`
+struct P {
+    x: Int
+}
+fun main() {
+    let p = P(x=1)
+    print(p.with(x="s"))
+}

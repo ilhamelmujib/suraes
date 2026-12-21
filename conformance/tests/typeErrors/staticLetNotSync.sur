@@ -1,0 +1,6 @@
+// expect: `static let` `box` reaches an object of class `Box`, which is not `Sync`
+class Box {
+    n: Int
+}
+static let box: Box = Box(n=1)
+fun main() { print(box.n) }

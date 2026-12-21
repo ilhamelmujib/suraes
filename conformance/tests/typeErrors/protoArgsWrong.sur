@@ -1,0 +1,5 @@
+// expect: type `Words` does not implement protocol `Source[Int]` (it implements `Source[String]`), required by `sumAll`
+protocol Source[T] { fun pull() -> T? }
+class Words: Source[String] { fun pull() -> String? = nil }
+fun sumAll[S: Source[Int]](s: S) -> Int = 0
+fun main() { print(sumAll(Words())) }

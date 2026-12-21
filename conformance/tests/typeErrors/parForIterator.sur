@@ -1,0 +1,8 @@
+// expect: `par for` runs over a list or a range, not over an iterator
+struct Countdown: Iterator[Int] {
+    n: Int
+    mutating fun next() -> Int? = nil
+}
+fun main() {
+    par for x in Countdown(n=3) { print(x) }
+}

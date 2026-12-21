@@ -11,6 +11,38 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **Enum raw values and `allCases`**: `enum Status: Int { ok = 200 }` gives
+  `Status.ok.rawValue` and `Status.fromRaw(200)`; `String` raw values default to the case's
+  name. `enum Dir: CaseIterable` gives `Dir.allCases`.
+- **`static var` computed properties** of a type: `static var light: Theme { … }`, read
+  as `Theme.light`.
+- **A stored field meets a protocol's property**: `struct User: Named { name: String }`
+  for `protocol Named { var name: String }`, without a computed property around the field.
+- **`p.with(x=3)`**: a copy of a struct with some fields changed and the others copied,
+  as Kotlin's `copy` (reference 03 §3.4). Before, a changed copy had to list every field.
+- **Labelled loops**: `outer: for …` (also `while` and `loop`), left or continued from any
+  inner loop with `break outer` and `continue outer` (reference 02 §2.5).
+- **`internal`**: an item visible in every module of its package and nowhere else, as
+  Kotlin's `internal` and Rust's `pub(crate)`. A package of several files no longer has to
+  make its helpers `public` (and so part of its API) to share them between its files.
+- **`static let name: T = value`**: a value the whole program shares, made on first use
+  by whichever task reads it first (the others wait), read anywhere without `unsafe`,
+  and released when `main` returns. It is never given a new value, and its type may not
+  reach a class that is not `Sync`, so it changes only through a `Mutex`, `RwLock`,
+  `Atomic` or `Channel` and has no data race. Before, the only top-level state was
+  `static var`, a number, bool or char changed inside `unsafe` (reference 05 §B.6).
+- **`for` over any type**: the built-in `protocol Iterator[T] { mutating fun next() -> T? }`
+  makes a struct, class or `any Iterator[T]` the iterable of a `for`, and so does a
+  method `iterator()` that returns one (as Kotlin's `operator fun iterator()`). The loop
+  becomes `while let some(x) = it.next()` before it is compiled. Before, `for` took only
+  the built-in collections, ranges, channels and lazy sequences ("cannot be iterated").
+- **Generic protocols**: `protocol Source[T] { fun pull() -> T? }`, implemented with
+  type arguments (`class Counter: Source[Int]`, `struct Repeat[T]: Source[T]`) and used
+  as a bound (`[S: Source[Int]]`) or through `any Source[String]`. A generic fixed by a
+  bound is inferred (`E` in `fun collect[S: Source[E], E](s: S) -> [E]`) and may be left
+  out of written type arguments (`build[Box](3)`). Default methods, super-protocols and
+  static functions work as for other protocols. The grammar allowed type parameters on a
+  protocol before, but the compiler refused them ("unknown type `T`").
 - **`@inline` and `@inline(never)`**, which the reference listed but the compiler did not
   act on: `@inline` inlines a function at every call whatever its size (not one with a
   loop, or one that calls itself), `@inline(never)` never inlines it. The fast paths of
@@ -259,6 +291,15 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- A method whose parameters or result differed from the protocol it implements was
+  accepted and crashed at run time; it is a compile error now.
+- The result of an enum's static function used directly as a receiver
+  (`Dir.all().count`) leaked.
+- `@derive(X)` with `X` not a protocol the program knows is an error; it was silently
+  ignored, so a typo such as `@derive(Jsn)` left the type without JSON support.
+- A default method of a protocol that a type implements through a protocol extending it
+  (`protocol Sized: Source`, `class Pair: Sized`) can be called, directly and through
+  `any`; it was checked but then refused ("method `two` on `Pair` is not supported").
 - **A small list passed to a call in a condition is freed on both branches**
   (`let s = [k, 2]; if !o.has(s) { return }`, also `if g(s) { … }`, `&&`/`||`,
   and `while` conditions): the list made for the call was freed only when the

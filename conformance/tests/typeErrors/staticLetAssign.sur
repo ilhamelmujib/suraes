@@ -1,0 +1,5 @@
+// expect: `n` is a `static let` and cannot be given a new value
+static let n: Int = 1
+fun main() {
+    n = 2
+}

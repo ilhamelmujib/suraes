@@ -1,0 +1,4 @@
+// expect: `Source` is named twice; a type implements a generic protocol with one set of type arguments
+protocol Source[T] { fun pull() -> T? }
+class Both: Source[Int] + Source[String] { fun pull() -> Int? = nil }
+fun main() {}

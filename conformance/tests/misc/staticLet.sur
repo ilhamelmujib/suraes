@@ -1,0 +1,35 @@
+// `static let`: made once on first use (also by several tasks at once), read without
+// `unsafe`, values of one word and of several, released when `main` returns.
+class Registry {
+    names: Mutex[[String]]
+}
+
+static let hits: Atomic[Int] = Atomic(0)
+static let registry: Registry = Registry(names=Mutex([]))
+static let table: [String: Int] = ["a": 1, "b": 2]
+static let maybe: Int? = some(7)
+static let pair: (Int, String) = (3, "x")
+static let made: Atomic[Int] = Atomic(0)
+static let label: String = makeLabel()
+
+fun makeLabel() -> String {
+    made.add(1)
+    "label"
+}
+
+fun hit() -> Int = hits.add(1)
+
+fun main() {
+    print(hit(), hit())
+    scope {
+        for i in 0..<8 {
+            spawn {
+                hits.add(1)
+                registry.names.with { inout ns -> ns.append("t{i}") }
+                print(label.count)
+            }
+        }
+    }
+    print(hits.load(), registry.names.get().count)
+    print(table["b"], maybe, pair.1, label, made.load())
+}

@@ -1,0 +1,6 @@
+// expect: there is no loop labelled `outer` around this `continue`
+fun main() {
+    for i in 0..<2 {
+        continue outer
+    }
+}

@@ -1,0 +1,6 @@
+// expect: a `par for` cannot have a label
+fun main() {
+    a: par for i in 0..<2 {
+        print(i)
+    }
+}

@@ -6,7 +6,7 @@ root ::= program
 
 program ::= ( nl )* ( item ( nl )* )*
 item ::= ( attribute )* ( "public" sp )? item-body
-item-body ::= import-decl | fn-decl | struct-decl | class-decl | enum-decl | protocol-decl | extend-decl | const-decl | type-alias | static-var
+item-body ::= import-decl | fn-decl | struct-decl | class-decl | enum-decl | protocol-decl | extend-decl | const-decl | type-alias | static-var | static-let
 attribute ::= cont "@" wsn ident ( "(" wsn ( arg-list )? cont ")" ws )? ( nl )*
 import-decl ::= "import" sp module-path ( cont "." wsn ( "*" wsn | "{" ws import-list "}" ws ) )? ( "as" sp ident )? | "import" sp ( "py" sp | "c" sp ) string ( "as" sp ident )?
 module-path ::= ident ( cont "." wsn name-after-dot )*
@@ -15,6 +15,7 @@ import-list ::= ident ( "as" sp ident )? ( "," wsn ident ( "as" sp ident )? )* (
 const-decl ::= "const" sp ident ( ":" ws type )? "=" wsn expr
 type-alias ::= "typealias" sp ident ( generic-params )? "=" wsn type
 static-var ::= "static" sp "var" sp ident ":" ws type "=" wsn expr
+static-let ::= "static" sp "let" sp ident ":" ws type "=" wsn expr
 
 fn-decl ::= fn-head ( block | "=" wsn expr )?
 fn-head ::= ( "static" sp | "mutating" sp )? ( "unsafe" sp )? "fun" sp ident ( generic-params )? "(" wsn ( param-list )? cont ")" ws ( "->" wsn type )? ( where-clause )?
@@ -29,10 +30,10 @@ struct-decl ::= "struct" sp ident ( generic-params )? ( ":" ws type-list )? ( wh
 class-decl ::= "class" sp ident ( generic-params )? ( ":" ws type-list )? ( where-clause )? "{" ws ( nl )* ( member ( sep ( nl )* member )* ( sep ( nl )* )? )? "}" ws
 member ::= ( attribute )* ( "public" sp )? ( field | fn-decl | property | const-decl )
 field ::= ( "let" sp )? ident ":" ws type ( "=" wsn expr )?
-property ::= "var" sp ident ":" ws type block
+property ::= ( "static" sp )? "var" sp ident ":" ws type block
 enum-decl ::= "enum" sp ident ( generic-params )? ( ":" ws type-list )? ( where-clause )? "{" ws ( nl )* ( enum-member ( sep ( nl )* enum-member )* ( sep ( nl )* )? )? "}" ws
 enum-member ::= variant | ( attribute )* ( "public" sp )? ( fn-decl | property )
-variant ::= ( ident | keyword ) ( "(" wsn ( variant-field ( "," wsn variant-field )* ( "," wsn )? )? cont ")" ws )?
+variant ::= ( ident | keyword ) ( "(" wsn ( variant-field ( "," wsn variant-field )* ( "," wsn )? )? cont ")" ws )? ( "=" wsn ( ( "-" wsn )? int | string ) )?
 variant-field ::= ( attribute )* ( ident ":" ws )? type
 protocol-decl ::= "protocol" sp ident ( generic-params )? ( ":" ws type-list )? "{" ws ( nl )* ( protocol-item ( nl ( nl )* protocol-item )* ( nl ( nl )* )? )? "}" ws
 protocol-item ::= ( attribute )* ( fn-decl | "var" sp ident ":" ws type ( block )? )
@@ -59,7 +60,7 @@ defer-stmt ::= "defer" sp ( block | expr-nolambda )
 do-stmt ::= "do" sp block
 
 expr ::= jump | coalesce-expr
-jump ::= "return" ws ( expr )? | "break" ws ( expr )? | "continue" ws
+jump ::= "return" ws ( expr )? | "break" ws ( ident | expr )? | "continue" ws ( ident )?
 if-expr ::= "if" sp cond block ( "else" sp ( if-expr | block ) )?
 cond ::= expr-nomap | "let" sp pattern "=" wsn expr-nomap | "let" sp ident
 when-expr ::= "when" sp expr-nomap "{" ws ( nl )* ( when-arm ( sep ( nl )* when-arm )* ( sep ( nl )* )? )? "}" ws | "when" sp "{" ws ( nl )* ( cond-arm ( sep ( nl )* cond-arm )* ( sep ( nl )* )? )? "}" ws
@@ -68,9 +69,10 @@ cond-arm ::= ( expr-nomap | "else" sp ) "->" wsn arm-body
 select-expr ::= "select" sp "{" ws ( nl )* ( select-arm ( sep ( nl )* select-arm )* ( sep ( nl )* )? )? "}" ws
 select-arm ::= ( ( ident | "_" ws ) "=" wsn expr-nomap cont "." wsn "receive" ws "(" wsn cont ")" ws | "else" sp ) "->" wsn arm-body
 arm-body ::= expr-nolambda ( assign-op expr )? | block
-for-expr ::= ( "par" sp )? "for" sp pattern "in" sp expr-nomap block
-while-expr ::= "while" sp cond block
-loop-expr ::= "loop" sp block
+label ::= ident ":" ws
+for-expr ::= ( label )? ( "par" sp )? "for" sp pattern "in" sp expr-nomap block
+while-expr ::= ( label )? "while" sp cond block
+loop-expr ::= ( label )? "loop" sp block
 scope-expr ::= "scope" sp block
 arena-expr ::= "arena" sp block
 unsafe-expr ::= "unsafe" sp block

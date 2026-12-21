@@ -1,0 +1,6 @@
+// expect: `@derive(MyThing)`: there is no protocol `MyThing`
+@derive(MyThing)
+struct P {
+    x: Int
+}
+fun main() { print(P(x=1).x) }

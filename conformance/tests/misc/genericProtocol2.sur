@@ -1,0 +1,49 @@
+// Generic protocols on value types: `mutating` through a bound, a generic struct bounded by
+// one, and a static function with a type argument fixed by the bound (`build[Box](3)`).
+protocol Iter[T] {
+    mutating fun next() -> T?
+}
+struct Range2: Iter[Int] {
+    at: Int
+    end: Int
+    mutating fun next() -> Int? {
+        if at >= end { return nil }
+        at += 1
+        at - 1
+    }
+}
+struct Mapped[I: Iter[Int]] {
+    inner: I
+    mutating fun twice() -> Int? {
+        let v = inner.next()?
+        some(v * 2)
+    }
+}
+fun count[I: Iter[E], E](it: I) -> Int {
+    var c = 0
+    var i = it
+    while let some(_) = i.next() { c += 1 }
+    c
+}
+protocol Make[T] {
+    static fun make(n: Int) -> Self
+    fun value() -> T
+}
+struct Box: Make[String] {
+    s: String
+    static fun make(n: Int) -> Box = Box(s="#{n}")
+    fun value() -> String = s
+}
+fun build[M: Make[V], V](n: Int) -> [V] {
+    var out: [V] = []
+    for i in 0..<n { out.append(M.make(i).value()) }
+    out
+}
+fun main() {
+    var r = Range2(at=0, end=3)
+    print(r.next(), r.next())
+    print(count(Range2(at=0, end=5)))
+    var m = Mapped(inner=Range2(at=5, end=7))
+    print(m.twice(), m.twice(), m.twice())
+    print(build[Box](3))
+}
