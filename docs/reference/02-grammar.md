@@ -41,7 +41,7 @@ static_let     = "static" "let" IDENT ":" type "=" expr ;   (* a shared value ma
 ```ebnf
 fn_decl        = fn_head [ block | "=" expr ] ;
                  (* without a body only inside a protocol and with `@extern("symbol")` *)
-fn_head        = [ "static" | "mutating" ] [ "unsafe" ] "fun" IDENT [ generic_params ]
+fn_head        = [ "static" | "mutating" ] [ "unsafe" ] "fun" ( IDENT | "take" ) [ generic_params ]
                  "(" [ param_list ] ")" [ "->" type ] [ where_clause ] ;
 
 param_list     = param { "," param } [ "," ] ;

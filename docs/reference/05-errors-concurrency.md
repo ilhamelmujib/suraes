@@ -88,7 +88,8 @@ let sizes = scope {
 - **Outside a `scope`**, `task.spawnDetached { … }` starts a task that may outlive its creator. Its closure **copies** the variables it captures, and their types must be `Sendable`. Nothing waits for a detached task unless it is joined; when `main` returns, the program ends.
 - A task may not use a variable from outside whose type is not `Sendable`, such as a `py.Object`; this is a compile error.
 - If a task in a `scope` panics, the other tasks of the scope are **cancelled**, and the panic is propagated to the owner of the scope when all of them have ended (or to the task that joins it, with `join()`).
-- Cancellation is cooperative: a cancelled task stops at `time.sleep(…)` or when it calls `task.checkCancel()`, unwinding like a panic (its `defer` blocks run). Tasks in a scope nested inside a cancelled task are cancelled too. **(planned after 0.1)** Stopping at I/O points as well.
+- `t.cancel()` asks a task to stop, and `t.isDone()` tells whether it has ended. A task stopped by `cancel()` is not a failure of its scope; `t.join()` then panics and `t.joinResult()` gives `err("cancelled")`.
+- Cancellation is cooperative: a cancelled task stops at `time.sleep(…)`, at a wait on a channel (`receive`, a `send` to a full channel, `select`), at a wait on a socket (with green tasks), or when it calls `task.checkCancel()`, unwinding like a panic (its `defer` blocks run). Tasks in a scope nested inside a cancelled task are cancelled too.
 
 ### B.3 `Sendable` and `Sync`
 
@@ -164,7 +165,7 @@ let mode = config.read { c -> c["mode"] }   // many readers at once
 config.write { inout c -> c["mode"] = "safe" }  // one writer, alone
 ```
 
-- `Channel[T]`: `.send(v)` (waits while a bounded channel is full), `.receive()` (the next item, or `nil` once the channel is closed and empty), `.close()`, and `.isClosed()`. `.receive(timeout=0.5)` waits at most that many seconds and gives `nil` if nothing came; after a `nil`, `.isClosed()` tells a closed channel from a time-out. A timed wait parks only its task, as any other wait.
+- `Channel[T]`: `.send(v)` (waits while a bounded channel is full), `.trySend(v)` (never waits: `false`, and the value dropped, when the channel is full or closed; `.trySend(v, timeout=s)` waits at most `s` seconds for room, and a negative `s` as long as it takes, still without the panic of `send` on a closed channel), `.receive()` (the next item, or `nil` once the channel is closed and empty), `.close()`, and `.isClosed()`. `.receive(timeout=0.5)` waits at most that many seconds and gives `nil` if nothing came; after a `nil`, `.isClosed()` tells a closed channel from a time-out. A timed wait parks only its task, as any other wait.
 - `Mutex[T]`: the data can be accessed only through `.with { inout v -> … }`. A lock **cannot be left held by mistake**, because there is no guard object that could leak.
 - `Atomic[Int]`, `Atomic[Bool]`: `.add(1)` (returns the previous value), `.load()`, `.store(v)`, `.compareSwap(current, new)` (whether it replaced the value).
 - `RwLock[T]`: `.read { v -> … }` for many readers at once, `.write { inout v -> … }` for one writer, and `.get()`. Waiting writers go before new readers.
@@ -184,6 +185,17 @@ config.write { inout c -> c["mode"] = "safe" }  // one writer, alone
   ```
 
   Each arm receives from one channel; its name is `T?`. The arm of a channel that has an item runs with `some(item)`; when several have one, the choice rotates so that no arm is always preferred. A name is `nil` only when every channel of the `select` is closed and empty; then the first arm runs. With `else`, `select` does not wait: `else` runs when no channel has an item (and not every channel is closed).
+
+- `std.channel` builds on channels: `channel.after(s)` and `channel.ticker(s)` are timers that `select` waits on (close a ticker to stop it), `channel.withTimeout(s) { … }` gives the result of work or `nil` (cancelling it) when it takes longer, `channel.Broadcast[T]()` gives each value to every subscriber, `channel.watch(x)` holds a value whose subscribers get it as it changes (the latest only), and `channel.stream(ch)` chains operators over a channel (`map`, `filter`, `scan`, `take`, `debounce`, `throttle`, `merge`, `zip`), each stage a task of its own:
+
+  ```suraes
+  let state = channel.watch("idle")
+  let changes = state.subscribe()
+  state.set("busy")
+  print(changes.receive())          // some("busy")
+
+  let queries = channel.stream(keys).debounce(0.3).filter { it.count >= 2 }
+  ```
 
 ### B.6 Shared state at the top level: `static let`
 

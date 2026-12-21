@@ -11,6 +11,22 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`std.iter`**: operators for every type that implements `Iterator[T]`: `map`, `filter`,
+  `take`, `skip`, `takeWhile`, `enumerate`, `zip`, `chain` (lazy), `toList`, `fold`,
+  `count`, `first`, `find` and others. `extension Iterator { … }` adds more.
+- **`self` in a protocol's default methods and extensions is the implementing type**: it
+  can go to a generic function, be stored as `Self`, and call `mutating` requirements.
+- A method may be named `take`.
+- **`t.cancel()` and `t.isDone()`** on tasks: a cancelled task stops at its next
+  cancellation point and is not a failure of its `scope`. Waits on channels and in
+  `select` are cancellation points now.
+- **`ch.trySend(x)`**: sends without waiting, or with `timeout=` waiting at most that long
+  for room; `false` when the channel is full or closed.
+- **`channel.stream(ch)`**: operators over a channel (`map`, `filter`, `scan`, `take`,
+  `debounce`, `throttle`, `merge`, `zip`), each stage a task, with back-pressure.
+- **`std.channel`**: `after` and `ticker` timers for `select`, `withTimeout`, `Broadcast`
+  (every subscriber gets each value) and `watch` (a value whose subscribers get its
+  changes, conflated).
 - **Enum raw values and `allCases`**: `enum Status: Int { ok = 200 }` gives
   `Status.ok.rawValue` and `Status.fromRaw(200)`; `String` raw values default to the case's
   name. `enum Dir: CaseIterable` gives `Dir.allCases`.
@@ -291,6 +307,14 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- Two `suraes run` (or `test`, `bench`, `build`) that started in the same microsecond used
+  the same temporary files: one failed, or ran the other's program.
+- A method of protocol `P` that takes or returns `any P` crashed the compiler when a type
+  with several fields implemented it: `any P` was read as `Self`.
+- An `any P` used directly as a receiver (`make().area()`), or made for one argument of a
+  call through `any`, leaked.
+- The leak check after `main` reported the values of detached tasks that were still
+  running; it now waits a moment for them, and checks nothing if they go on.
 - A method whose parameters or result differed from the protocol it implements was
   accepted and crashed at run time; it is a compile error now.
 - The result of an enum's static function used directly as a receiver

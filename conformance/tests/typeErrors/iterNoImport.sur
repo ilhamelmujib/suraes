@@ -1,0 +1,7 @@
+// expect: type `A` has no method `map`
+struct A: Iterator[Int] {
+    mutating fun next() -> Int? = nil
+}
+fun main() {
+    print(A().map { it }.toList())
+}

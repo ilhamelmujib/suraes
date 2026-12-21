@@ -1,0 +1,44 @@
+// A cancelled task stops while it waits on a channel: receive, a full send, select,
+// and a receive with a timeout.
+import std.time
+import std.channel
+
+fun main() {
+    let never = Channel[Int]()
+    let full = Channel[Int](capacity=1)
+    full.send(0)
+    scope {
+        let a = spawn {
+            defer {
+                print("receiver stopped")
+            }
+            never.receive()
+        }
+        let b = spawn {
+            defer {
+                print("sender stopped")
+            }
+            full.send(1)
+        }
+        let c = spawn {
+            defer {
+                print("select stopped")
+            }
+            select {
+                x = never.receive() -> print(x)
+            }
+        }
+        let d = spawn never.receive(timeout=10.0)
+        time.sleep(0.05)
+        a.cancel()
+        print(a.joinResult().isErr())
+        b.cancel()
+        print(b.joinResult().isErr())
+        c.cancel()
+        print(c.joinResult().isErr())
+        d.cancel()
+        print(d.joinResult().isErr())
+    }
+    print(channel.withTimeout(0.05) { never.receive() })
+    print(full.receive())
+}

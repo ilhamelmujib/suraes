@@ -1,0 +1,64 @@
+import std.time
+import std.task
+
+fun main() {
+    scope {
+        let t = spawn {
+            defer {
+                print("cleanup")
+            }
+            var n = 0
+            while true {
+                time.sleep(0.02)
+                n += 1
+            }
+            n
+        }
+        time.sleep(0.05)
+        print(t.isDone())
+        t.cancel()
+        print(t.joinResult().isErr())
+        print(t.isDone())
+    }
+    let d = task.spawnDetached { 5 }
+    print(d.join(), d.isDone())
+    let ch = Channel[String](capacity=1)
+    print(ch.trySend("a"), ch.trySend("b"))
+    print(ch.receive())
+    ch.close()
+    print(ch.trySend("c"))
+    nested()
+    print("end")
+}
+
+fun nested() {
+    scope {
+        let t = spawn {
+            scope {
+                spawn {
+                    defer {
+                        print("child stopped")
+                    }
+                    while true {
+                        time.sleep(0.01)
+                    }
+                }
+            }
+            1
+        }
+        time.sleep(0.05)
+        t.cancel()
+    }
+    print("scope ok")
+    let d = task.spawnDetached {
+        while true {
+            task.checkCancel()
+        }
+        2
+    }
+    d.cancel()
+    when d.joinResult() {
+        ok(v) -> print(v)
+        err(e) -> print("err: {e}")
+    }
+}
