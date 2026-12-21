@@ -26,9 +26,28 @@
 //! run it. A struct iterator is a value, so an operator works on a copy and the original
 //! does not move; a class iterator is shared, and moves.
 //!
+//! `generate` makes an iterator from a function that hands over its values one by one:
+//!
+//! ```
+//! fun fibonacci() -> Generator[Int] = iter.generate { out ->
+//!     var a = 0
+//!     var b = 1
+//!     while true {
+//!         out.yield(a)
+//!         let next = a + b
+//!         a = b
+//!         b = next
+//!     }
+//! }
+//!
+//! print(fibonacci().take(8).toList())  // [0, 1, 1, 2, 3, 5, 8, 13]
+//! ```
+//!
 //! Lists, maps, and sets have these methods already, without an import.
 //!
 //! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+
+import std.unsafe as mem
 
 extension Iterator {
     /// `f` of each value.
@@ -275,5 +294,143 @@ public struct Chained[I: Iterator[T], J: Iterator[T], T]: Iterator[T] {
             self.second = true
         }
         self.b.next()
+    }
+}
+
+// ---------- generators ----------
+
+@extern("sr_co_new")
+unsafe fun coNew(f: Int, arg: Int) -> Int
+
+@extern("sr_co_resume")
+unsafe fun coResume(c: Int) -> Bool
+
+@extern("sr_co_yield")
+unsafe fun coYield(c: Int)
+
+@extern("sr_co_free")
+unsafe fun coFree(c: Int)
+
+@extern("sr_arena_depth")
+unsafe fun arenaDepth() -> Int
+
+@extern("sr_arena_set_depth")
+unsafe fun arenaSet(d: Int)
+
+/// An iterator whose values come from `body`, which gives each one with `out.yield(x)`.
+///
+/// `body` runs only as far as the next value: it starts at the first `next()`, stops in
+/// each `yield` until the one after is asked for, and the iterator ends when it returns.
+/// It runs in the task that calls `next()`, on a stack of its own, so it may yield from
+/// any depth (a recursive walk of a tree, say), wait, and use what is around it. It costs
+/// no thread and no task; a value takes some tens of nanoseconds.
+///
+/// A generator dropped before its end stops where it is: its `defer` blocks run and what
+/// it holds is freed. A panic in `body` goes on in the code that called `next()`.
+///
+/// A generator cannot be made inside an `arena` (its body outlives the block's memory); one
+/// made outside may be read inside.
+///
+/// Generators run on macOS and Linux. On Windows and WebAssembly the first `next()` is a
+/// panic.
+public fun generate[T](take body: (Out[T]) -> ()) -> Generator[T] {
+    unsafe {
+        if arenaDepth() > 0 {
+            panic("a generator cannot be made inside an `arena`")
+        }
+    }
+    Generator(body=body, out=Out())
+}
+
+/// Where the body of a generator puts its values.
+public class Out[T] {
+    slot: T? = nil
+    co: Int = 0
+
+    /// Hands `x` to the code that asked for the next value, and waits until it asks again.
+    /// It must be called by the generator's own body (or a function it calls): not after
+    /// the body has ended, and not by a task or another generator inside it.
+    public fun yield(take x: T) {
+        self.slot = some(x)
+        unsafe {
+            coYield(self.co)
+        }
+    }
+
+    /// Yields every value of `values`, one at a time.
+    public fun yieldAll[I: Iterator[T]](values: I) {
+        var it = values
+        while let some(x) = it.next() {
+            self.yield(x)
+        }
+    }
+}
+
+typealias Bodies = [() -> ()]
+
+/// The code of a generator's stack: `l` is its body, in a list of one.
+unsafe fun runBody(l: Int) -> Int {
+    let bodies = mem.transmute[Bodies](l)
+    bodies[0]()
+    0
+}
+
+/// The iterator of `generate`. It is a class: two names for one generator share it, and
+/// each value goes to the one that asks first.
+public class Generator[T]: Iterator[T] + Drop {
+    body: (Out[T]) -> ()
+    out: Out[T]
+    done: Bool = false
+
+    /// The next value: runs the body until it yields; `nil` once it has returned.
+    public fun next() -> T? {
+        if self.done {
+            return nil
+        }
+        unsafe {
+            if self.out.co == 0 {
+                // (what the body owns is never in an arena of the reader)
+                let depth = arenaDepth()
+                arenaSet(0)
+                self.start()
+                arenaSet(depth)
+            }
+            if coResume(self.out.co) {
+                let x = self.out.slot
+                self.out.slot = nil
+                return x
+            }
+        }
+        self.finish()
+        nil
+    }
+
+    unsafe fun start() {
+        let body = self.body
+        let out = self.out
+        let l: Bodies = [{ body(out) }]
+        self.out.co = coNew(mem.fn_addr(runBody).addr(), mem.transmute[Int](l))
+    }
+
+    /// Ends the generator now, as dropping it does: its `defer` blocks run, and `next()`
+    /// gives `nil` from here on.
+    public fun stop() {
+        self.finish()
+    }
+
+    fun finish() {
+        self.done = true
+        let c = self.out.co
+        if c != 0 {
+            self.out.co = 0
+            unsafe {
+                coFree(c)
+            }
+        }
+        self.out.slot = nil
+    }
+
+    fun drop() {
+        self.finish()
     }
 }

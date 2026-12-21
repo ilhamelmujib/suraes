@@ -1,0 +1,9 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+some(2)
+body defer
+reader defer nil
+@@@ stderr
+panic: index 7 out of bounds (length 2)
+ --> tests/misc/generatorPanic.sur:14:21

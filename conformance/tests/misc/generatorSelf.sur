@@ -1,0 +1,21 @@
+// A generator cannot ask itself for a value.
+import std.iter
+import std.iter.{Generator, Out}
+
+class Hold {
+    g: Generator[Int]? = nil
+}
+
+fun main() {
+    let h = Hold()
+    h.g = some(iter.generate { out: Out[Int] ->
+        out.yield(1)
+        if let some(g) = h.g {
+            print(g.next())
+        }
+    })
+    if let some(g) = h.g {
+        print(g.next())
+        print(g.next())
+    }
+}

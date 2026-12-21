@@ -1,0 +1,53 @@
+@@@ run
+@@@ stdout
+map
+filter
+a1s1a1s1
+forEach
+flatMap
+groupBy
+fold
+temp
+mapmap
+range
+2
+shared
+2
+shared
+2
+shared
+taken
+put
+temporary
+["a1", "b2"] ["a1", "b2", "c3"]
+@@@ stderr
+panic: index 3 out of bounds (length 1)
+ --> tests/misc/panicFreesOnce.sur:17:7
+panic: index 3 out of bounds (length 1)
+ --> tests/misc/panicFreesOnce.sur:17:7
+panic: index 3 out of bounds (length 1)
+ --> tests/misc/panicFreesOnce.sur:17:7
+panic: index 3 out of bounds (length 1)
+ --> tests/misc/panicFreesOnce.sur:17:7
+panic: index 3 out of bounds (length 1)
+ --> tests/misc/panicFreesOnce.sur:17:7
+panic: index 3 out of bounds (length 1)
+ --> tests/misc/panicFreesOnce.sur:17:7
+panic: index 3 out of bounds (length 1)
+ --> tests/misc/panicFreesOnce.sur:17:7
+panic: index 3 out of bounds (length 1)
+ --> tests/misc/panicFreesOnce.sur:17:7
+panic: index 3 out of bounds (length 1)
+ --> tests/misc/panicFreesOnce.sur:17:7
+panic: index 5 out of bounds (length 2)
+ --> tests/misc/panicFreesOnce.sur:29:7
+panic: index 5 out of bounds (length 2)
+ --> tests/misc/panicFreesOnce.sur:29:7
+panic: index 5 out of bounds (length 2)
+ --> tests/misc/panicFreesOnce.sur:29:7
+panic: index 5 out of bounds (length 1)
+ --> tests/misc/panicFreesOnce.sur:22:7
+panic: index 5 out of bounds (length 3)
+ --> tests/misc/panicFreesOnce.sur:11:19
+panic: index 7 out of bounds (length 3)
+ --> tests/misc/panicFreesOnce.sur:22:7

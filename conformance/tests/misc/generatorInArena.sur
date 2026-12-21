@@ -1,0 +1,10 @@
+// A generator cannot be made inside an arena.
+import std.iter
+import std.iter.{Generator, Out}
+
+fun main() {
+    arena {
+        let g = iter.generate { out: Out[Int] -> out.yield(5) }
+        print(g.next())
+    }
+}

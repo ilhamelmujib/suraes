@@ -227,3 +227,47 @@ fun handle(name: String) {
   `const`. It may not read itself (the first use would wait for itself).
 - `static var` (low-level code, [grammar](02-grammar.md)) is a plain mutable number, bool or
   char, changed only inside `unsafe`.
+
+### B.7 Generators
+
+`iter.generate` (in `std.iter`) makes an iterator from a function that hands over its
+values one at a time with `out.yield(x)`:
+
+```suraes
+import std.iter
+import std.iter.{Generator, Out}
+
+fun fibonacci() -> Generator[Int] = iter.generate { out ->
+    var a = 0
+    var b = 1
+    while true {
+        out.yield(a)
+        let next = a + b
+        a = b
+        b = next
+    }
+}
+
+fun main() {
+    print(fibonacci().take(8).toList())     // [0, 1, 1, 2, 3, 5, 8, 13]
+}
+```
+
+- **Lazy.** The body starts at the first `next()` and stops in each `yield` until the next
+  value is asked for. The generator ends when the body returns. A `Generator[T]` is an
+  `Iterator[T]`: `for` and the operators of `std.iter` take it, and it can be stored and
+  returned.
+- **A step is a call.** The body runs in the task that calls `next()`, on a stack of its own.
+  No task or thread starts, so the body may use what is around it without the rules of
+  `spawn`, and it may yield from any depth: give `out` (an `Out[T]`) to a recursive function.
+  It may wait, on a channel for example; the task that asked waits with it.
+- **Stopping.** A generator that is dropped before its end, or on which `stop()` is called,
+  ends in the `yield` it waits in: its `defer` blocks run and what it holds is freed.
+  (On x86-64 the `defer` blocks run, but objects the body holds are not freed yet, as with
+  a panic.) `out.yield` in such a `defer` block does nothing.
+- **A panic** in the body runs its `defer` blocks and goes on in the code that called
+  `next()`.
+- **Not allowed** (each is a panic): `yield` outside the body of its own generator (in a task
+  or another generator inside it), `next()` from the generator's own body, and making a
+  generator inside an `arena` (one made outside may be read there).
+- Generators run on macOS and Linux. On Windows and WebAssembly the first `next()` is a panic.
