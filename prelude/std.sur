@@ -15,14 +15,14 @@
 /// ```suraes
 /// import std.json
 ///
-/// fn main() -> Result[(), Error] {
+/// fun main() -> Result[(), Error] {
 ///     let v = json.decode[json.Value]("{{\"name\": \"Ada\", \"scores\": [90, 85.5]}}")?
 ///     let name = v.get("name").unwrap().asStr() ?? "?"
 ///     let scores = v.get("scores").unwrap()
 ///     print(name, scores.len())              // Ada 2
 ///     print(scores.at(-1).unwrap().asInt()) // none (85.5 is not whole)
 ///     print(v)                               // {"name":"Ada","scores":[90,85.5]}
-///     match v {
+///     when v {
 ///         .obj(fields) => print(fields.count),   // 2
 ///         _ => print("not an object"),
 ///     }
@@ -115,7 +115,7 @@ enum Value {
 /// Encoding and decoding of JSON text.
 ///
 /// [encode] turns a value into JSON text and [decode] parses JSON text into a value of a
-/// type chosen by the caller. The `Json` trait marks the types that can be converted:
+/// type chosen by the caller. The `Json` protocol marks the types that can be converted:
 ///
 /// - numbers, `Bool`, `String`, `()` (written as `null`), tensors (nested arrays), and
 ///   [Value];
@@ -141,7 +141,7 @@ enum Value {
 ///     note: String? = none
 /// }
 ///
-/// fn main() -> Result[(), Error] {
+/// fun main() -> Result[(), Error] {
 ///     let s = json.decode[Sample]("{{\"text\": \"hello\", \"label\": 1}}")?
 ///     print(s.label)                      // 1
 ///     print(json.encode(s))               // {"text":"hello","label":1,"note":null}
@@ -165,7 +165,7 @@ extension std.json {
     /// ```suraes
     /// import std.json
     ///
-    /// fn main() {
+    /// fun main() {
     ///     print(json.encode([1.5, 2.0]))          // [1.5,2.0]
     ///     print(json.encode(["a": [1, 2]], indent=2))
     ///     print(json.encode(0.0 / 0.0))           // null
@@ -212,7 +212,7 @@ extension std.json {
     ///     y: Int = 0
     /// }
     ///
-    /// fn main() {
+    /// fun main() {
     ///     // ok(Point(x: 3, y: 0))
     ///     print(json.decode[Point]("{{\"x\": 3}}"))
     ///     // err(Error("$[1]: 300 out of range for u8"))
@@ -388,7 +388,7 @@ struct Request {
 /// ```suraes
 /// import std.http
 ///
-/// fn main() -> Result[(), Error] {
+/// fun main() -> Result[(), Error] {
 ///     let r = http.get("https://example.com", headers=["Accept": "text/html"])?
 ///     if r.isSuccess() {
 ///         print(r.text()?)
@@ -417,7 +417,7 @@ extension std.http {
     /// ```suraes
     /// import std.http
     ///
-    /// fn main() -> Result[(), Error] {
+    /// fun main() -> Result[(), Error] {
     ///     let body = "{{\"name\": \"Ada\"}}"
     ///     let headers = ["Content-Type": "application/json"]
     ///     let r = http.post("http://127.0.0.1:8080/users", body, headers=headers)?
@@ -457,7 +457,7 @@ extension std.http {
     /// ```suraes
     /// import std.http
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let r = http.reply("{{\"ok\": true}}", status=201, content_type="application/json")
     ///     print(r.status, r.headers)      // 201 ["content-type": "application/json"]
     /// }
@@ -480,7 +480,7 @@ extension std.http {
     /// ```suraes
     /// import std.http
     ///
-    /// fn handle(req: http.Request) -> http.Response {
+    /// fun handle(req: http.Request) -> http.Response {
     ///     if req.path == "/hello" {
     ///         let name = req.query.get("name") ?? "world"
     ///         return http.reply("hello, {name}")
@@ -488,7 +488,7 @@ extension std.http {
     ///     http.reply("not found", status=404)
     /// }
     ///
-    /// fn main() -> Result[(), Error] {
+    /// fun main() -> Result[(), Error] {
     ///     http.serve("127.0.0.1:8080", handle)?
     ///     ok(())
     /// }

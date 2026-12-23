@@ -11,6 +11,14 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`suraes doc --check` compiles the examples.** Every code block in a doc comment that
+  is a complete program (it has `fun main`) is type-checked, with the project's modules and
+  packages in reach, and one that does not compile is reported like a broken link:
+  `the example in the documentation of fn \`twice\` does not compile: …`. A block marked
+  ```` ```suraes no-run ```` is left out, as in `suraes doc --pages`. The standard library has
+  71 such programs; the check found a fourth that did not compile (`useDisk`), and the
+  examples in the prelude now use `fun` and `when`.
+
 - **`suraes lint`, and a stated layout for projects.** `suraes lint` reports the modules
   of a project (files and folders in `src/` and `tests/`) whose name is a catch-all
   (`util`, `utils`, `common`, `misc`, `helper`, `helpers`) and fails if there are any. The
@@ -387,6 +395,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
   a third larger than before, the price of the fixed codes.
 
 ### Fixed
+
+- **Reading a folder as a file on Linux gave a panic.** `fs.readBytes` of a folder on ext4 ended
+  the program with an integer overflow (the system says such a folder is as big as a number can
+  be); it is the error `Is a directory` again. A web server that serves files could be ended by it.
 
 - **Three examples in the standard library's documentation did not compile:** `std.args`
   (`Opts.parse_args()`, not `parseArgs`), `std.ai.llm` (`io.write(piece)`; `print` takes

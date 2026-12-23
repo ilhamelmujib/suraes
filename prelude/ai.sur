@@ -24,7 +24,7 @@
 /// ```suraes
 /// import std.ai.*
 ///
-/// fn main() {
+/// fun main() {
 ///     let x = randn(4, 4).to(auto)    // the GPU if there is one
 ///     print(x.to(cpu).device, gpu, gpu(1))    // cpu gpu(0) gpu(1)
 /// }
@@ -46,7 +46,7 @@ struct Device {
 /// import std.ai.*
 /// import std.ai.nn.{Linear}
 ///
-/// fn main() {
+/// fun main() {
 ///     let l1: Linear[784, 128] = Linear.init()    // sizes from the type
 ///     let l2 = Linear.init(128, 10)               // sizes as arguments
 ///     let x = zeros(32, 784)
@@ -346,7 +346,7 @@ class Sgd {
 /// import std.ai.*
 /// import std.ai.data.{Dataset, batches}
 ///
-/// fn main() {
+/// fun main() {
 ///     let ds = Dataset(x=randn(10, 4), y=arange(10))
 ///     print(ds.len())                                     // 10
 ///     for (x, y) in batches(ds, size=4) {
@@ -388,7 +388,7 @@ struct Dataset[X, Y] {
 /// ```suraes
 /// import std.ai.*
 ///
-/// fn main() {
+/// fun main() {
 ///     let x = tensor([[1.0, 2.0], [3.0, 4.0]])   // Float[2, 2]
 ///     let w = ones(2, 3)                          // Float[2, 3]
 ///     let y = x @ w + 1.0                         // Float[2, 3]
@@ -408,7 +408,7 @@ extension std.ai {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     seed(42)
     ///     let a = randn(3)
     ///     seed(42)
@@ -425,10 +425,10 @@ extension std.ai {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     useDisk("/Volumes/data")
     ///     let x = randn(1000, 1000).to(disk)
-    ///     print(x.device, x.sum().device)     // disk cpu
+    ///     print(x.device)     // disk
     /// }
     /// ```
     fun useDisk(dir: String)
@@ -470,7 +470,7 @@ extension std.ai.nn {
     /// import std.ai.*
     /// import std.ai.nn
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let logits = tensor([[2.0, 0.0], [0.0, 2.0]])
     ///     let labels = tensor([0, 1])
     ///     print(nn.crossEntropy(logits, labels))     // about 0.1269
@@ -782,7 +782,7 @@ extension std.ai.data.mnist {
     /// import std.ai.data.{batches}
     /// import std.ai.data.mnist
     ///
-    /// fn main() -> Result[(), Error] {
+    /// fun main() -> Result[(), Error] {
     ///     let (train, test) = mnist.load()?
     ///     print(train.len(), test.len())              // 60000 10000
     ///     for (x, y) in batches(train, size=64, shuffle=true) {
@@ -903,7 +903,7 @@ extension std.ai.io {
     /// import std.ai.*
     /// import std.ai.io
     ///
-    /// fn main() -> Result[(), Error] {
+    /// fun main() -> Result[(), Error] {
     ///     io.saveNpy("x.npy", tensor([[1.0, 2.0], [3.0, 4.0]]))?
     ///     let x = io.load_npy[Float[?, 2]]("x.npy")?
     ///     print(x.shape)                              // (2, 2)

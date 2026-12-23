@@ -62,6 +62,7 @@ err(Error("/does/not/exist/x.txt: No such file or directory (os error 2)"))
 ok(()) ok("content\nline") true ok(()) false err(Error("rt_edge_tmp.txt: No such file or directory (os error 2)"))
 ok(()) ok([0, 255, 128, 10, 195, 40]) err(Error("rt_edge_tmp.txt: stream did not contain valid UTF-8")) ok(())
 err(Error("/does/not/exist.bin: No such file or directory (os error 2)"))
+err(Error("/usr: Is a directory (os error 21)"))
 true nil
 err(Error("cannot run `no-such-command-xyz`: No such file or directory (os error 2)"))
 1

@@ -69,6 +69,8 @@ fun main() {
     let bin: [UInt8] = [0, 255, 128, 10, 195, 40]
     print(fs.writeBytes(p, bin), fs.readBytes(p), fs.readText(p), fs.remove(p))
     print(fs.readBytes("/does/not/exist.bin"))
+    // (a folder says it is as big as can be on ext4)
+    print(fs.readBytes("/usr"))
     print(env.var("TMPDIR") != nil, env.var("SURAES_DOES_NOT_EXIST"))
     // (exit codes of POSIX commands: tests/misc/processRun.sur)
     print(process.run("no-such-command-xyz", []))
