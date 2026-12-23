@@ -108,6 +108,27 @@ assert.deepEqual(drawn.filter((e) => e.type === 'piece'), [], 'the replay is not
 
 p.dispose();
 
+// the model chosen before the start: each session answers with it; another one in the
+// same session; one that Hermes refuses is not taken
+{
+  const q = new HermesProcess(fake, project);
+  await q.chooseModel('custom:9router:tokenrouter');
+  const opened = until(q, (e) => e.type === 'ready');
+  q.start();
+  const ready = (await opened).at(-1);
+  assert.deepEqual([ready.model, ready.modelId], ['tokenrouter', 'custom:9router:tokenrouter']);
+  assert.deepEqual(
+    q.models().map((m) => m.id),
+    ['custom:9router:hermes-combo', 'custom:9router:tokenrouter', 'openrouter:z-ai/glm-5.3'],
+  );
+  const changed = until(q, (e) => e.type === 'model');
+  assert.equal(await q.chooseModel('custom:9router:hermes-combo'), true);
+  assert.equal((await changed).at(-1).id, 'custom:9router:hermes-combo');
+  assert.equal(await q.chooseModel('refused:x'), false, 'refused by Hermes');
+  assert.equal(q.modelId, 'custom:9router:hermes-combo');
+  q.dispose();
+}
+
 // the launcher's refusal is the reason it stopped
 
 const refused = new HermesProcess('/bin/sh', project);

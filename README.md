@@ -338,7 +338,7 @@ The [Packages page](https://ilhamelmujib.github.io/suraes/packages.html) has eac
 |---|---|
 | [`std/`](std/), [`prelude/`](prelude/) | The standard library and the declarations of the built-in API |
 | [`examples/`](examples/) | Runnable example programs |
-| [`docs/`](docs/) | The language reference, coding conventions, and doc comments |
+| [`docs/`](docs/) | The language reference, coding conventions, project layout, doc comments, and what suraes took from other languages |
 | [`editors/vscode/`](editors/vscode/) | The VS Code extension |
 | [`releases/`](releases/) | The release notes |
 | [`CHANGELOG.md`](CHANGELOG.md) | The changes in each version |

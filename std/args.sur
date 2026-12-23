@@ -18,8 +18,8 @@
 //!     files: [String] = []
 //! }
 //!
-//! fn main() {
-//!     let opts = Opts.parseArgs()
+//! fun main() {
+//!     let opts = Opts.parse_args()
 //!     print(opts.data, opts.epochs, opts.lr, opts.verbose, opts.files)
 //! }
 //! ```

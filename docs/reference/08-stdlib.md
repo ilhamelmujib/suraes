@@ -24,10 +24,12 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.record` | `Record` and `RecordReader`: values of the program's structs read from records (database rows) with `@derive(Record)` (see [below](#stdrecord)) |
 | `std.args` | Command-line parsing with `@derive(Args)` (see [06 §6.2](06-modules-tooling.md#62-entry-point)) |
 | `std.http` | `get post` client and a simple server |
+| `std.httpclient` | `Client` (`get post send download`), `Call` (`cancel`), bodies (`body textBody jsonBody fileBody formBody multipartBody`, parts `field filePart dataPart`): an HTTP/1.1 client for apps that keeps its connections (see [below](#stdhttpclient)) |
 | `std.net` | TCP and unix sockets: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read readInto write writeText trySend tryReadInto wait setTimeout peerAddress shutdown close`), `text(bytes)`, `textOr(bytes, from, to, &bad)` (see [below](#stdnet)) |
 | `std.tls` | `connect(addr, Config(serverName=…))`, `client(conn, cfg)` → `TlsConn` (the methods of `net.Conn`): a TLS 1.3 and 1.2 client written in suraes (see [below](#stdtls)) |
-| `std.x509` | `parsePem parseCert verifyChain matchesHost systemRoots`: certificates (see [below](#stdtls)) |
+| `std.x509` | `parsePem parseCert verifyChain matchesHost systemRoots bundledRoots`: certificates (see [below](#stdtls)) |
 | `std.channel` | `after`, `ticker`, `withTimeout`, `Broadcast`, `watch`, and `stream` with `map filter scan take debounce throttle merge zip` over channels (see [05 §B.5](05-errors-concurrency.md)) |
+| `std.flow` | `make of from every fail` → `Flow[T]`, a cold stream: `map tryMap filter onEach scan take takeWhile distinctUntilChanged flatMap flatMapLatest merge zip combineLatest debounce throttle timeout buffer conflate retry retryWhen catch`, run by `collect forEach toList fold first stream` (see [05 §B.8](05-errors-concurrency.md)) |
 | `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
 | `std.date` | `local(t)`, `utc(t)`, `at(t, offset)` → `DateTime` (`year month dayOfMonth hour minute second weekday offset`, `day() clock() iso() toString()`); `startOfDay("yyyy-mm-dd")`, `addDays`, `parseDay`, `offsetAt(t)`, `daysFromCivil`, `civilFromDays`: calendar dates and the local time zone for `time.now()` timestamps |
 | `std.file` | `File.open(path, create=true, readOnly=false)` → `File` (`size() readAt(offset, count) readInto(&buf, offset, count) writeAt(offset, bytes) sync() truncate(size) close()`, closed by `Drop` too): reading and writing at any offset in a file that stays open, for databases, logs, and files sent in pieces; `readInto` adds to a buffer without making a list |
@@ -49,7 +51,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 
 - Functions that can fail because of the **environment** (I/O, parsing input) → `Result`.
 - Functions that fail only because of a **caller bug** (an out-of-bounds index) → panic, with a `get` alternative → `T?`.
-- Method names are consistent: `count` (not `size`/`length`), `isEmpty`, `to_*`/`as_*` for conversions, `try_*` for variants that return a `Result`.
+- Method names are consistent: `count` (not `size`/`length`), `isEmpty`, `asX` for the same data seen as another type (no copy, `nil` if it is not one), `toX` for a new value, `tryX` for variants that return a `Result`.
 - Optional arguments use **default parameters + named arguments** (`batches(data, size=64, shuffle=true)`), not builders or overloads.
 
 ## `std.collections`
@@ -245,10 +247,10 @@ conn.close()
 
 - A TLS 1.3 client (RFC 8446) written in suraes, with no C library: key exchange X25519, P-256 or P-384 (with HelloRetryRequest); `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (AES first when the processor has AES instructions); server certificates signed with ECDSA (P-256, P-384) or RSA (PKCS #1 v1.5 for the chain, PSS for the handshake).
 - TLS 1.2 (RFC 5246) for servers without 1.3: ECDHE (the same groups) with an AEAD only, `ECDHE_ECDSA` and `ECDHE_RSA` with AES-128-GCM, AES-256-GCM or ChaCha20-Poly1305 (RFC 5288, 7905); signatures RSA PKCS #1 v1.5 or PSS, or ECDSA, with SHA-256/384/512; the extended master secret (RFC 7627) when the server has it. A server that has TLS 1.3 but answers with 1.2 is refused (the downgrade check of RFC 8446). CBC and RC4 suites, RSA key exchange, SHA-1 signatures and TLS 1.1 or older are not offered: such servers refuse the handshake. `conn.suite` is the TLS 1.2 suite number (`0xc02f` …) when 1.2 was agreed.
-- `Config`: `serverName` (sent as SNI unless it is an IP address, and the name the certificate must be for), `verifyChain=true`, `verifyName=true`, `roots` (empty: the system's, from `SSL_CERT_FILE` or the usual bundle files), `alpn` (protocols offered; `conn.alpn` is the one chosen).
+- `Config`: `serverName` (sent as SNI unless it is an IP address, and the name the certificate must be for), `verifyChain=true`, `verifyName=true`, `roots` (empty: the system's, from `SSL_CERT_FILE` or the usual bundle files; on iOS, which has no such file, Mozilla's roots built into std), `alpn` (protocols offered; `conn.alpn` is the one chosen).
 - `connect(addr, cfg)` opens the TCP connection too; `client(conn, cfg)` runs the handshake on a `net.Conn` already open (after a protocol's own "start TLS" step, like PostgreSQL's). The `TlsConn` has `net.Conn`'s methods: `read readInto write trySend tryReadInto wait setTimeout shutdown close` (`close` sends close_notify first). `suite`, `group` and `peerCerts` (DER) tell what was agreed; `serverEndPoint()` is the `tls-server-end-point` channel binding (RFC 5929) for SCRAM.
 - Session tickets are ignored (no resumption, no 0-RTT), and TLS 1.2 renegotiation is refused; a client certificate is never sent (a server that asks gets an empty one).
-- `std.x509`: `parsePem(text) -> [Cert]`, `parseCert(der) -> Cert?` (`subject issuer notBefore notAfter dnsNames ips commonName isCa keyType sigAlg`), `verifyChain(chain, roots, now) -> String` (empty: trusted; otherwise why not), `matchesHost(cert, host)` (one `*` in the leftmost label; IP addresses), `systemRoots()`.
+- `std.x509`: `parsePem(text) -> [Cert]`, `parseCert(der) -> Cert?` (`subject issuer notBefore notAfter dnsNames ips commonName isCa keyType sigAlg`), `verifyChain(chain, roots, now) -> String` (empty: trusted; otherwise why not), `matchesHost(cert, host)` (one `*` in the leftmost label; IP addresses), `systemRoots()`, `bundledRoots()` (the roots Mozilla trusts for TLS servers, built in from CCADB's list by `tools/genroots.sur`, with Mozilla's limits: `distrustAfter`, a day after which a root's new certificates are refused, and the names a root may vouch for; `std.x509roots.TAKEN` is the day the list was taken; about 180 KB in a binary that uses them, which on iOS is every binary that makes HTTPS requests).
 
 ## `std.record`
 
@@ -476,6 +478,26 @@ http.serve("127.0.0.1:8080", handle)?
 - Server: `serve(addr, handler, max_requests=0)` calls `handler(Request) -> Response` for each request (`0` = unlimited). Port `0` picks a free port; the actual address is printed to stderr. `Request { method, path, query: [String: String], headers, body: [UInt8] }`; `query` is already decoded (`%21` → `!`).
 - Streamed responses: in a handler, `req.startStream(status=200, headers=[:]) -> Bool` sends the head of a response whose body comes in pieces (`Transfer-Encoding: chunked`, `Cache-Control: no-cache`), and `req.send(text) -> Bool` sends one piece at once; both return `false` when the client has gone away. The handler then returns any response (its body is ignored) and the stream ends. Server-sent events are `headers=["content-type": "text/event-stream"]` and pieces `"data: …\n\n"`; `suraes serve` streams model answers this way.
 - `reply(body, status=200, content_type="text/plain; charset=utf-8") -> Response`.
+
+## `std.httpclient`
+
+```suraes
+import std.httpclient as hc
+
+let client = hc.Client()                    // one for the whole program: it keeps connections
+let feed = client.get("https://api.example.com/feed")?
+let photo = hc.multipartBody([hc.field("caption", "hi"), hc.filePart("photo", path, contentType="image/jpeg")])
+let up = client.send("POST", "https://api.example.com/upload", body=photo, onUpload=some({ sent, total -> show(sent, total) }))?
+let call = hc.Call()                        // call.cancel() from another task stops it at once
+let r = client.download("https://cdn.example.com/a.m4a", file, call=some(call), onProgress=some({ got, total -> show(got, total) }))?
+```
+
+- A `Client` keeps each connection after a request whose answer had a length (or chunks) and no `Connection: close`, and uses it again for the next request to the same scheme, host and port: at most `maxIdlePerHost` (4) a server, for `idleSeconds` (90). A kept connection the server closed meanwhile is noticed before use, or, when a request on it gets no answer at all, the request is made again once on a new one. `connectionsOpened()`, `idleCount()`, `closeIdle()`. The client is `Sync`: share one by every task.
+- `send(method, target, body=, headers=, call=, toFile=, onUpload=, onDownload=) -> Result[Response, Error]`, and `get`, `post`, `download(target, path, onProgress=)`. `Response { status, headers, body, url, reused }` with `text()` and `isSuccess()`; header names are lowercase.
+- Bodies: bytes, text, JSON, a form (`formBody`), a file read piece by piece as it is sent (`fileBody`), or `multipart/form-data` (`multipartBody` of `field`, `filePart` and `dataPart`). The given `headers` replace the client's own `User-Agent`, `Accept`, `Accept-Encoding` and `Content-Type`.
+- Answers: by length, in chunks (`Transfer-Encoding: chunked`, trailers skipped), or to the end of the connection; 1xx answers skipped; gzip bodies unpacked (`Accept-Encoding: gzip` is sent unless the body goes to a file). Redirects are followed as `std.http` follows them (`maxRedirects`, 10). With `toFile`, a 2xx body is written to the file as it comes (the program holds one piece at a time: a 50 MB download kept the whole process under 2.2 MB); another status comes back in `body`.
+- `Call`: `cancel()` from any task wakes the request out of the read or write it waits in; it returns `err` with the message `cancelled`.
+- Errors start with the method and the URL, as `std.http`'s do. `https://` goes over `std.tls` with the system's roots, or `roots`; `verify=false` turns the checks off (tests only).
 
 ## `std.net`
 

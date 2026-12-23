@@ -10,7 +10,7 @@ struct Vec2 {
 
     fun add(other: Vec2) -> Vec2 = Vec2(x + other.x, y + other.y)
 
-    mutating fun scale(k: Double) {     // a `mut fn` may modify self
+    mutating fun scale(k: Double) {     // a `mutating fun` may modify self
         x *= k
         y *= k
     }

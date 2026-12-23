@@ -14,6 +14,7 @@ import type {
   AgentCapabilities,
   AgentEvent,
   AgentExit,
+  AgentModel,
   Choice,
   Disposable,
   Image,
@@ -95,6 +96,9 @@ export class HermesAgent implements AgentBackend {
   /** The model Hermes answers with: its name in Hermes's list, and its id. */
   model: string | undefined;
   modelId: string | undefined;
+  /** Hermes's list of models, and the one chosen for each session (none: Hermes's own). */
+  private options: AgentModel[] = [];
+  private wanted: string | undefined;
   private size: number | undefined;
   private used = 0;
   private started = 0;
@@ -224,8 +228,39 @@ export class HermesAgent implements AgentBackend {
     this.sessionId = s.sessionId;
     this.setModel(s && s.configOptions);
     await this.applyEditPolicy();
+    await this.applyModel();
     this.used = 0;
     this.size = 0;
+  }
+
+  models(): readonly AgentModel[] {
+    return this.options;
+  }
+
+  /** Hermes answers with `id` (a value of its list) in this session and the next ones. */
+  async chooseModel(id: string): Promise<boolean> {
+    this.wanted = id || undefined;
+    if (!this.sessionId) return true;
+    return this.applyModel();
+  }
+
+  /** Tells Hermes the model chosen, unless it uses it already. Hermes takes a model of
+   *  a provider of its config also when its list does not name it (a combo made in
+   *  9router after Hermes was set up); false when it refused. */
+  private async applyModel(): Promise<boolean> {
+    const id = this.wanted;
+    if (!this.sessionId || !id || id === this.modelId) return true;
+    try {
+      const r = await this.request('session/set_config_option', {
+        sessionId: this.sessionId,
+        configId: 'model',
+        value: id,
+      });
+      this.setModel(r && r.configOptions);
+      return this.modelId === id;
+    } catch {
+      return false;
+    }
   }
 
   /** Tells Hermes the edit approval policy of the session (Hermes asks by default). A
@@ -254,6 +289,14 @@ export class HermesAgent implements AgentBackend {
       ? options.find((x: AcpJson) => x && x.id === 'model')
       : undefined;
     if (!o || typeof o.currentValue !== 'string' || !o.currentValue) return;
+    if (Array.isArray(o.options)) {
+      this.options = o.options
+        .filter(
+          (x: AcpJson) =>
+            x && typeof x.value === 'string' && typeof x.name === 'string',
+        )
+        .map((x: AcpJson) => ({name: x.name as string, id: x.value as string}));
+    }
     const named = (o.options || []).find(
       (x: AcpJson) => x && x.value === o.currentValue,
     );
@@ -280,6 +323,7 @@ export class HermesAgent implements AgentBackend {
       this.sessionId = id;
       this.setModel(s && s.configOptions);
       await this.applyEditPolicy();
+      await this.applyModel();
       this.used = 0;
       return true;
     } catch {

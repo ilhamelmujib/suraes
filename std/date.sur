@@ -11,6 +11,7 @@
 //!     print(now.day(), now.weekday) // 2026-12-15 2
 //!     print(date.utc(0.0))         // 1970-01-01 00:00:00
 //!     let start = date.startOfDay("2026-12-15") ?? 0.0  // local midnight, as a timestamp
+//!     print(date.local(start))     // 2026-12-15 00:00:00
 //! }
 //! ```
 //!

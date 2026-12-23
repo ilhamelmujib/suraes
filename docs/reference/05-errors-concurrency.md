@@ -88,6 +88,7 @@ let sizes = scope {
 - **Outside a `scope`**, `task.spawnDetached { … }` starts a task that may outlive its creator. Its closure **copies** the variables it captures, and their types must be `Sendable`. Nothing waits for a detached task unless it is joined; when `main` returns, the program ends.
 - A task may not use a variable from outside whose type is not `Sendable`, such as a `py.Object`; this is a compile error.
 - If a task in a `scope` panics, the other tasks of the scope are **cancelled**, and the panic is propagated to the owner of the scope when all of them have ended (or to the task that joins it, with `join()`).
+- The same goes for a panic in the block of the `scope` itself: its tasks are cancelled and waited for before what they borrow is freed. Only a panic that ends the program (nothing further out has a `defer` or joins the task) does not wait.
 - `t.cancel()` asks a task to stop, and `t.isDone()` tells whether it has ended. A task stopped by `cancel()` is not a failure of its scope; `t.join()` then panics and `t.joinResult()` gives `err("cancelled")`.
 - Cancellation is cooperative: a cancelled task stops at `time.sleep(…)`, at a wait on a channel (`receive`, a `send` to a full channel, `select`), at a wait on a socket (with green tasks), or when it calls `task.checkCancel()`, unwinding like a panic (its `defer` blocks run). Tasks in a scope nested inside a cancelled task are cancelled too.
 
@@ -166,7 +167,7 @@ let mode = config.read { c -> c["mode"] }   // many readers at once
 config.write { inout c -> c["mode"] = "safe" }  // one writer, alone
 ```
 
-- `Channel[T]`: `.send(v)` (waits while a bounded channel is full), `.trySend(v)` (never waits: `false`, and the value dropped, when the channel is full or closed; `.trySend(v, timeout=s)` waits at most `s` seconds for room, and a negative `s` as long as it takes, still without the panic of `send` on a closed channel), `.receive()` (the next item, or `nil` once the channel is closed and empty), `.close()`, and `.isClosed()`. `.receive(timeout=0.5)` waits at most that many seconds and gives `nil` if nothing came; after a `nil`, `.isClosed()` tells a closed channel from a time-out. A timed wait parks only its task, as any other wait.
+- `Channel[T]`: `.send(v)` (waits while a bounded channel is full), `.trySend(v)` (never waits: `false`, and the value dropped, when the channel is full or closed; `.trySend(v, timeout=s)` waits at most `s` seconds for room, and a negative `s` as long as it takes, still without the panic of `send` on a closed channel), `.sendLatest(v)` (never waits either: when the channel is full, its oldest item is dropped for `v`), `.receive()` (the next item, or `nil` once the channel is closed and empty), `.close()`, and `.isClosed()`. `.receive(timeout=0.5)` waits at most that many seconds and gives `nil` if nothing came; after a `nil`, `.isClosed()` tells a closed channel from a time-out. A timed wait parks only its task, as any other wait.
 - `Mutex[T]`: the data can be accessed only through `.with { inout v -> … }`. A lock **cannot be left held by mistake**, because there is no guard object that could leak.
 - `Atomic[Int]`, `Atomic[Bool]`: `.add(1)` (returns the previous value), `.load()`, `.store(v)`, `.compareSwap(current, new)` (whether it replaced the value).
 - `RwLock[T]`: `.read { v -> … }` for many readers at once, `.write { inout v -> … }` for one writer, and `.get()`. Waiting writers go before new readers.
@@ -272,3 +273,36 @@ fun main() {
   or another generator inside it), `next()` from the generator's own body, and making a
   generator inside an `arena` (one made outside may be read there).
 - Generators run on macOS and Linux. On Windows and WebAssembly the first `next()` is a panic.
+
+### B.8 Cold streams: `std.flow`
+
+A channel is *hot*: its values come whether or not anyone listens, and each goes to one receiver. A `flow.Flow[T]` is *cold*: it describes values that come over time, does nothing until it is collected, and runs anew for each collection (Kotlin's `Flow`).
+
+```suraes
+import std.flow
+
+let ticks = flow.make { out: flow.Out[Int] ->
+    var n = 0
+    loop {
+        time.sleep(1.0)
+        out.emit(n)?        // `?`: the collector wants no more, or failed
+        n += 1
+    }
+    ok(())
+}
+print(ticks.map { it * it }.take(3).toList())   // ok([0, 1, 4]), after 3 s
+
+let results = queries                            // a Flow[String] of what is typed
+    .debounce(0.3)
+    .distinctUntilChanged()
+    .flatMapLatest { q -> search(q).retry(2, delay=0.5).catch { _ -> flow.of([]) } }
+results.collect { r ->
+    show(r)
+    ok(())
+}?
+```
+
+- **Made with** `flow.make { out -> … }`, `flow.of(list)`, `flow.from(channel)`, `flow.every(seconds)`, `flow.fail(error)`. **Run with** `collect`, `forEach`, `toList`, `fold`, `first`, or `stream()` (in a task of its own, as a hot `channel.Stream`). These return a `Result`: a flow ends well or with an `Error`.
+- **Operators**: `map`, `tryMap`, `filter`, `onEach`, `scan`, `take`, `takeWhile`, `distinctUntilChanged`, `flatMap`, `throttle`, `retry`, `retryWhen` and `catch` run in the collecting task, as plain calls of closures, one value at a time: a slow collector slows the source down. `merge`, `zip`, `combineLatest`, `flatMapLatest`, `debounce`, `timeout`, `buffer` and `conflate` run the flow before them in a task inside a `scope`, so nothing is left running when `collect` returns.
+- **Errors**: `retry` and `catch` see the errors of what comes *before* them only; an error of the collector, or of a later operator, passes through. A panic is not an error: it ends the collection.
+- The functions given to operators may run in another task, so they follow §B.3: no changing of outer variables, and only `Sync` objects. The function given to `collect`, `forEach` or `fold` runs in the caller's task and may do both.

@@ -1481,6 +1481,20 @@ extension Channel[T] {
     /// @return whether `x` was sent (otherwise it is dropped).
     fun trySend(x: T, timeout: Double = 0.0) -> Bool
 
+    /// Sends `x` without waiting: when a bounded channel is full, its oldest value is
+    /// dropped to make room (for a receiver that wants what is new, not everything).
+    ///
+    /// ```suraes
+    /// let ch = Channel[Int](capacity=2)
+    /// for i in 1..=5 {
+    ///     let _ = ch.sendLatest(i)
+    /// }
+    /// print(ch.receive(), ch.receive())  // some(4) some(5)
+    /// ```
+    ///
+    /// @return `false` when the channel is closed (`x` is then dropped).
+    fun sendLatest(x: T) -> Bool
+
     /// Closes the channel.
     ///
     /// Receivers still get the values already sent; after that, [Channel.receive] returns

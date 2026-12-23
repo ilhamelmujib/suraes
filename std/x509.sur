@@ -9,6 +9,7 @@ import std.net
 import std.crypto.{Digest, hashOf, hashLen, hmac, hkdfExtract, hkdfExpand, sha384, sha512}
 import std.crypto.rsa.*
 import std.crypto.ec.*
+import std.x509roots
 
 // ---------- DER ----------
 
@@ -167,6 +168,9 @@ public struct Cert {
     public permittedIps: [[UInt8]] = []
     /// nameConstraints: the IP ranges (address then mask) excluded below this CA
     public excludedIps: [[UInt8]] = []
+    /// for a trusted root: what it issued after this time (Unix seconds) is not trusted
+    /// (0: no limit), as Mozilla distrusts a root from a day on
+    public distrustAfter: Int = 0
     /// a critical extension this module does not check: such a certificate is refused
     public unknownCritical: Bool = false
 }
@@ -453,8 +457,48 @@ public fun parsePem(text: String) -> [Cert] {
 
 /// The system's trusted roots: $SSL_CERT_FILE, else the usual bundle files of macOS
 /// and Linux distributions, else Android's folders of one PEM file per root (the
-/// updatable set of Android 14 and later first).
+/// updatable set of Android 14 and later first). iOS has no file of them that an app can
+/// read, so there they are Mozilla's, built in (`bundledRoots`).
+@cfg("!ios")
+public fun systemRoots() -> [Cert] = fileRoots()
+
+/// On iOS: the roots of $SSL_CERT_FILE when it is set, else Mozilla's, built in (`bundledRoots`).
+@cfg("ios")
 public fun systemRoots() -> [Cert] {
+    if let some(f) = env.var("SSL_CERT_FILE") {
+        if let ok(text) = fs.readText(f) {
+            let certs = parsePem(text)
+            if !certs.isEmpty {
+                return certs
+            }
+        }
+    }
+    bundledRoots()
+}
+
+/// The roots Mozilla trusts for TLS servers, built into this module (`std.x509roots`,
+/// made by `tools/genroots.sur` from CCADB's list; its day is `x509roots.TAKEN`), with
+/// Mozilla's limits: the day after which a root's new certificates are not trusted, and
+/// the names a root may vouch for.
+public fun bundledRoots() -> [Cert] {
+    var out: [Cert] = []
+    for (_, b64, after, limit) in x509roots.mozilla() {
+        if let some(der) = fromBase64(b64.bytes()) {
+            if let some(c0) = parseCert(der) {
+                var c = c0
+                c.distrustAfter = after
+                if limit != "" {
+                    c.permittedDns = [limit]
+                }
+                out.append(c)
+            }
+        }
+    }
+    out
+}
+
+/// The roots read from the system's files (see `systemRoots`).
+fun fileRoots() -> [Cert] {
     var files: [String] = []
     if let some(f) = env.var("SSL_CERT_FILE") {
         files.append(f)
@@ -519,6 +563,8 @@ public fun verifyChain(chain: [Cert], roots: [Cert], now: Int) -> String {
         for r in roots {
             if r.der == cur.der {
                 trusted = true
+                // the root as trusted here, with its limits
+                path[path.count - 1] = r
                 break
             }
         }
@@ -562,6 +608,10 @@ public fun verifyChain(chain: [Cert], roots: [Cert], now: Int) -> String {
         }
     }
     let leaf = path[0]
+    let top = path[path.count - 1]
+    if top.distrustAfter > 0 && leaf.notBefore > top.distrustAfter {
+        return "the root certificate is no longer trusted for certificates issued after it was distrusted"
+    }
     for k in 0..<path.count {
         let c = path[k]
         if c.unknownCritical {

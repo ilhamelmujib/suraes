@@ -1,0 +1,21 @@
+@@@ run
+@@@ stdout
+err(Error("source 1"))
+err(Error("a task panicked: source 2"))
+err(Error("a task panicked: source 3"))
+err(Error("a task panicked: source 4"))
+err(Error("collector 2"))
+@@@ stderr
+panic: source 1
+ --> tests/misc/flowPanic.sur:11:10
+panic: source 2
+ --> tests/misc/flowPanic.sur:11:10
+panic: a task panicked: source 2
+panic: source 3
+ --> tests/misc/flowPanic.sur:11:10
+panic: a task panicked: source 3
+panic: source 4
+ --> tests/misc/flowPanic.sur:11:10
+panic: a task panicked: source 4
+panic: collector 2
+ --> tests/misc/flowPanic.sur:27:22

@@ -1,8 +1,8 @@
 # Doc comments
 
 Doc comments document modules and declarations. Editors show them on hover
-(`suraes lsp`), and the API reference is generated from them. Doc comments are Markdown
-plus block tags (`@param`, `@return`, …).
+(`suraes lsp`), and the API reference is generated from them. Doc comments are Markdown:
+sentences first, with a few tags for what is not a sentence.
 
 ## Generating documentation
 
@@ -31,9 +31,6 @@ declaration it documents:
 ///
 /// The mean of an empty list is `nil`, not zero, so that callers cannot mistake
 /// "no data" for a real average.
-///
-/// @param xs the values to average.
-/// @return the mean, or `nil` if `xs` is empty.
 public fun mean(xs: [Double]) -> Double? {
     if xs.isEmpty {
         return nil
@@ -66,29 +63,58 @@ Doc comments can be attached to modules, functions, methods, `struct`, `enum`, `
 2. **Details.** Further paragraphs explain behavior, edge cases, complexity, and anything
    a caller must know. Don't repeat the signature.
 3. **Examples.** Use fenced code blocks marked `suraes`. Examples must compile.
-4. **Block tags** come last, one per line, in the order listed below.
+4. **Tags** come last, one per line, in the order listed below. Most comments have
+   none.
 
 Write in English, in full sentences, using Markdown: backticks for code, `*emphasis*`
 sparingly, lists and tables where they help.
 
-## Block tags
+## Parameters and results are described in sentences
+
+Say what a parameter means and what comes back in the text itself, with the parameter's
+name in backticks. A reader sees the signature beside the comment, so a sentence only
+has to add what the names and types do not say:
+
+```suraes
+/// Returns the `count` largest values of `xs`, largest first.
+///
+/// If `xs` has fewer than `count` values, all of them are returned. Values that compare
+/// equal keep the order they had in `xs`.
+public fun largest(xs: [Double], count: Int) -> [Double] {
+    xs.sorted().reversed().take(count)
+}
+```
+
+A list of `@param` lines tends to repeat the signature ("`xs` the values") and to push
+what matters, how the parameters relate, out of the text. Sentences can say it: "fewer
+than `count`", "the order they had in `xs`".
+
+The standard library documents every parameter that is not obvious, and every `nil` and
+`err(…)` result, in this way.
+
+## Tags
+
+A tag is for a fact that tools use and that is not part of the description:
 
 | Tag | Use |
 |---|---|
-| `@param name description` | Documents a parameter. Use it when the name and type don't say everything. |
-| `@return description` | Documents the result of a function, including `nil` and `err(…)` cases. |
 | `@panics description` | When the function panics, e.g. "if `i` is out of bounds". |
 | `@see target` | Points to a related declaration or URL. |
 | `@since version` | The version that introduced the declaration. |
 | `@deprecated description` | Marks the declaration as deprecated and says what to use instead. |
 
-Tag descriptions start with a lowercase letter (they continue the sentence "`name` is …")
-and end with a period. A description may continue on the following `///` lines, indented
-by two spaces.
+A tag's description starts with a lowercase letter and ends with a period. It may
+continue on the following `///` lines, indented by two spaces.
 
-Tags are optional for simple declarations. A function whose summary already explains its
-parameters and result needs no `@param` or `@return`. Public API in the standard library
-documents every non-obvious parameter, every `nil`/`err` result, and every panic.
+`suraes doc` also reads `@param name description` and `@return description`, and many
+older comments have them. In new code they have two uses:
+
+- a function marked `@tool`, which a language model calls: its `@param` lines are what
+  the model is told about each argument, so write one for every parameter;
+- a function with so many parameters that each needs a line of its own.
+
+Otherwise write sentences, and turn the tags of an older comment into sentences when you
+change it.
 
 ## Links
 

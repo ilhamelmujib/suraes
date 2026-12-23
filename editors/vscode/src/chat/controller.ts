@@ -5,7 +5,9 @@
 
 import fs from 'node:fs';
 import {
+  STRATEGIES,
   assertNever,
+  strategyLabel,
   titleOf,
   transcript,
 } from '../../../chat-core/src/index.ts';
@@ -21,9 +23,20 @@ import type {
   Status,
   ViewMessage,
 } from '../../../chat-core/src/index.ts';
+
+/** A combo of this machine's 9router in the model picker. */
+export interface HermesRouter {
+  /** Its model id in Hermes's list: custom:<provider>:<combo>. */
+  readonly id: string;
+  readonly combo: string;
+  readonly models: number;
+  /** "9Router · Round Robin" */
+  readonly label: string;
+  readonly description: string;
+}
 import {pathsOfUriList, readImageFile} from '../services/images.ts';
 import {HERMES, nameOf, whereModelsAre} from '../services/model-catalog.ts';
-import type {Router} from '../services/router-models.ts';
+import type {Combo, Router} from '../services/router-models.ts';
 import {RouterWatch} from '../services/router-watch.ts';
 import type {SessionStore} from '../services/sessions.ts';
 import {CodeRuns} from './code-runs.ts';
@@ -82,6 +95,8 @@ export class ChatController {
   /** An agent on the open folder (`suraes agent` or Hermes), not a plain chat. */
   private agent = false;
   private router: Router | undefined;
+  /** The combos of this machine's 9router, once read. */
+  private combos: Combo[] = [];
   private routing: RouterWatch | undefined;
   private includeContext = true;
   /** The label of the file the programmer took out of the next message. */
@@ -241,6 +256,29 @@ export class ChatController {
     // edits in the project are made at once (the sandbox keeps them in it), unless set to ask
     void proc.autoEdits(s.hermesAutoEdits);
     this.router = this.d.agents.router();
+    // the chat uses this machine's 9router: the combo chosen in the model picker, else
+    // the default of Hermes's provider of it (not Hermes's own default, which may be a
+    // remote router)
+    const local = this.router?.provider ? this.router : undefined;
+    const wanted =
+      s.hermesModel ||
+      (local?.model ? `custom:${local.provider}:${local.model}` : '');
+    if (wanted) void proc.chooseModel?.(wanted);
+    this.combos = [];
+    if (local)
+      void this.d.agents.combos(local).then(c => {
+        if (this.proc !== proc) return;
+        this.combos = c;
+        // the status names the combo by its strategy, once they are known
+        if (this.status.hermes && this.status.hermesModelId)
+          this.setStatus({
+            ...this.status,
+            hermesModel: this.modelLabel(
+              this.status.hermesModelId,
+              this.status.hermesModel,
+            ),
+          });
+      });
     this.begin(proc, true, true);
     const name = 'Hermes';
     this.setStatus({state: 'loading', model: name, hermes: true});
@@ -262,7 +300,7 @@ export class ChatController {
         if (this.status.state === 'ready' && this.status.hermes) {
           this.setStatus({
             ...this.status,
-            hermesModel: e.name,
+            hermesModel: this.modelLabel(e.id, e.name),
             hermesModelId: e.id,
           });
         }
@@ -305,7 +343,7 @@ export class ChatController {
       agent: true,
       hermes: true,
       images: proc.capabilities.images,
-      hermesModel: model,
+      hermesModel: modelId ? this.modelLabel(modelId, model) : model,
       hermesModelId: modelId,
       trusted: now.trusted,
       autoEdits: now.hermesAutoEdits,
@@ -371,6 +409,48 @@ export class ChatController {
         autoEdits: s.hermesAutoEdits,
       });
     }
+  }
+
+  /** The combo of this machine's 9router that Hermes model `id` is
+   *  (custom:<provider>:<combo>), if it is one. */
+  private comboOf(id: string): Combo | undefined {
+    const provider = this.router?.provider;
+    if (!provider || !id.startsWith(`custom:${provider}:`)) return undefined;
+    const name = id.slice(provider.length + 8);
+    return this.combos.find(c => c.name === name);
+  }
+
+  /** Hermes model `id` for people: a combo of this machine's 9router by its strategy
+   *  ("9Router · Round Robin", with the combo's name when two share one), else `name`. */
+  private modelLabel(id: string, name: string | undefined): string | undefined {
+    const c = this.comboOf(id);
+    if (!c) return name;
+    const twin = this.combos.some(o => o !== c && o.strategy === c.strategy);
+    return strategyLabel(c.strategy) + (twin ? ` · ${c.name}` : '');
+  }
+
+  /** The combos of this machine's 9router, as its database has them now (also those
+   *  made after Hermes was set up: Hermes takes any model of its provider), for the
+   *  model picker: each with its id for Hermes, its name for people, and what it does. */
+  hermesRouters(): HermesRouter[] {
+    const provider = this.router?.provider;
+    if (!this.hermes || !provider) return [];
+    return this.combos
+      .map(c => ({c, id: `custom:${provider}:${c.name}`}))
+      .map(({c, id}) => ({
+        id,
+        combo: c.name,
+        models: c.models,
+        label: this.modelLabel(id, c.name) || c.name,
+        description: STRATEGIES[c.strategy].description,
+      }));
+  }
+
+  /** The model of "suraes.chat.hermesModel" changed: Hermes answers with it from the
+   *  next message, in the same session (no restart). */
+  hermesModelChanged(): void {
+    const id = this.settings.hermesModel;
+    if (this.proc && this.hermes && id) void this.proc.chooseModel?.(id);
   }
 
   /** Reads 9router's log while Hermes answers, to show which models it answers with. */

@@ -1,0 +1,32 @@
+// std.flow: a panic in a flow's body, in an operator, or in the collector ends the whole
+// flow, with the tasks it started, and frees what they held.
+import std.flow
+import std.task
+
+fun boom(n: Int) -> flow.Flow[Int] = flow.make { out: flow.Out[Int] ->
+    let held = "source {n}"
+    for i in 1..=n {
+        out.emit(i)?
+    }
+    panic(held)
+}
+
+fun outcome(take f: () -> flow.Flow[Int]) {
+    let t = task.spawnDetached { f().toList().isOk() }
+    print(t.joinResult())
+}
+
+fun main() {
+    outcome { boom(1).map { it + 1 } }
+    outcome { boom(2).merge(flow.every(5.0)) }
+    outcome { boom(3).debounce(5.0) }
+    outcome { flow.of([4]).flatMapLatest { x -> boom(x) } }
+    let t = task.spawnDetached {
+        flow.every(0.001).merge(flow.every(5.0)).forEach { x ->
+            if x == 2 {
+                panic("collector {x}")
+            }
+        }.isOk()
+    }
+    print(t.joinResult())
+}
