@@ -27,7 +27,7 @@ extension std.ai {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let a = tensor([[1.0, 2.0], [3.0, 4.0]])
     ///     print(a, a.dtype)                       // [[1, 2], [3, 4]] f32
     ///     print(tensor([1, 2, 3]).dtype)          // i64
@@ -107,7 +107,7 @@ extension std.ai {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     seed(1)
     ///     let dice = randint(1, 7, 4)
     ///     print(dice.shape, dice.dtype)           // (4,) i64
@@ -134,7 +134,7 @@ extension std.ai {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     print(arange(5))                        // [0, 1, 2, 3, 4]
     ///     print(arange(1, 4))                     // [1, 2, 3]
     ///     print(arange(0.0, 1.0, 0.25))           // [0, 0.25, 0.5, 0.75]
@@ -167,7 +167,7 @@ extension std.ai {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let a = tensor([1.0, 2.0])
     ///     print(stack([a, a * 10.0]))             // [[1, 2], [10, 20]]
     /// }
@@ -188,7 +188,7 @@ extension std.ai {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let a = zeros(2, 3)
     ///     print(concat([a, a]).shape)             // (4, 3)
     ///     print(concat([a, a], axis=1).shape)     // (2, 6)
@@ -228,9 +228,9 @@ extension std.ai {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn f(x: Double, y: Double) -> Double = x * x * y
+    /// fun f(x: Double, y: Double) -> Double = x * x * y
     ///
-    /// fn main() {
+    /// fun main() {
     ///     print(grad(f)(3.0, 2.0))                // 12.0
     ///     print(grad(f, wrt=1)(3.0, 2.0))         // 9.0
     ///     print(grad(f, wrt=(0, 1))(3.0, 2.0))    // (12.0, 9.0)
@@ -253,9 +253,9 @@ extension std.ai {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn f(x: Double) -> Double = x * x
+    /// fun f(x: Double) -> Double = x * x
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let (y, dy) = valueAndGrad(f)(3.0)
     ///     print(y, dy)                            // 9.0 6.0
     /// }
@@ -294,7 +294,7 @@ extension std.ai {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     print(softmax(tensor([[1.0, 1.0], [0.0, 0.0]])))   // [[0.5, 0.5], [0.5, 0.5]]
     /// }
     /// ```
@@ -373,7 +373,7 @@ extension std.ai.nn {
     /// import std.ai.*
     /// import std.ai.nn
     ///
-    /// fn main() {
+    /// fun main() {
     ///     print(nn.mse(tensor([1.0, 2.0]), tensor([1.0, 4.0])))  // 2.0
     /// }
     /// ```
@@ -424,7 +424,7 @@ extension std.ai.nn {
 /// ```suraes
 /// import std.ai.*
 ///
-/// fn main() {
+/// fun main() {
 ///     let x = tensor([[1.0, 2.0], [3.0, 4.0]])
 ///     print(x + tensor([10.0, 20.0]))         // [[11, 22], [13, 24]]
 ///     print(x @ x.T)                          // [[5, 11], [11, 25]]
@@ -467,7 +467,7 @@ extension Tensor {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let x = arange(6)
     ///     print(x.reshape(2, 3))                  // [[0, 1, 2], [3, 4, 5]]
     ///     print(x.reshape(-1, 2).shape)           // (3, 2)
@@ -493,7 +493,7 @@ extension Tensor {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let x = tensor([[1.0, 2.0], [3.0, 4.0]])
     ///     print(x.sum())                          // 10.0
     ///     print(x.sum(axis=0))                    // [4, 6]
@@ -547,7 +547,7 @@ extension Tensor {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let logits = tensor([[0.1, 2.0, 0.3], [5.0, 1.0, 0.0]])
     ///     print(logits.argmax(axis=1))            // [1, 0]
     ///     print(logits.argmax())                  // 3
@@ -652,7 +652,7 @@ extension Tensor {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let x = tensor([3.0, 1.0, 2.0])
     ///     print(x.argsort())                      // [1, 2, 0]
     ///     print(x.argsort(descending=true))       // [0, 2, 1]
@@ -714,7 +714,7 @@ extension Tensor {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() {
+    /// fun main() {
     ///     let x = tensor([1.7, -1.7, 0.0])
     ///     print(x.cast[Int64](), x.cast[Bool]())  // [1, -1, 0] [true, true, false]
     /// }
@@ -732,7 +732,7 @@ extension Tensor {
     /// ```suraes
     /// import std.ai.*
     ///
-    /// fn main() -> Result[(), Error] {
+    /// fun main() -> Result[(), Error] {
     ///     let n = 4
     ///     let x = zeros(n, 784)                   // Float[?, 784]
     ///     let y = x.expectShape[4, 784]()?        // Float[4, 784]

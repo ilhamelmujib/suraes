@@ -19,7 +19,7 @@ suraes doc --check             # report problems instead of writing files
 
 Only `public` declarations are documented unless `--private` is given. `--check` reports
 public declarations without documentation, unknown tags, `@param` names that are not
-parameters, and links that do not resolve.
+parameters, links that do not resolve, and examples that do not compile.
 
 ## Syntax
 
@@ -62,7 +62,13 @@ Doc comments can be attached to modules, functions, methods, `struct`, `enum`, `
    - Types and fields: a noun phrase: "A dynamic JSON value." "The number of training epochs."
 2. **Details.** Further paragraphs explain behavior, edge cases, complexity, and anything
    a caller must know. Don't repeat the signature.
-3. **Examples.** Use fenced code blocks marked `suraes`. Examples must compile.
+3. **Examples.** Use fenced code blocks marked `suraes`. An example that is a complete
+   program (it has `fun main`) is compiled by `suraes doc --check`, with the modules of
+   the project in reach, so it cannot fall behind the code. It is a program of its own:
+   it imports the module it shows, as a user would (`import geometry` in a program,
+   `import pkg.name` in a package). Mark a program that is wrong
+   on purpose ```` ```suraes no-run ````. A fragment without `main` is not checked; keep
+   it short, or make it a program.
 4. **Tags** come last, one per line, in the order listed below. Most comments have
    none.
 

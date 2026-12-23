@@ -474,7 +474,7 @@ extension String {
     ///
     /// ```suraes
     /// print(" -42 ".parseInt())        // ok(-42)
-    /// match "0x10".parseInt() {
+    /// when "0x10".parseInt() {
     ///     ok(n) => print(n),
     ///     err(e) => print(e.message()),  // "0x10" is not an integer
     /// }
@@ -1150,7 +1150,7 @@ extension Option[T] {
 /// let r = "42".parseInt()
 /// print(r.isOk(), r.unwrapOr(0))    // true 42
 /// let bad = "x".parseInt().context("reading the count")
-/// match bad {
+/// when bad {
 ///     ok(n) => print(n),
 ///     err(e) => print(e.message()),  // reading the count: "x" is not an integer
 /// }
@@ -1216,7 +1216,7 @@ extension Result[T, E] {
 
 /// Methods of `Error`, the type of any error: the default `E` in `Result[T, E]`.
 ///
-/// Any type that implements the `Error` trait converts to `Error` automatically when `?`
+/// Any type that implements the `Error` protocol converts to `Error` automatically when `?`
 /// propagates it. `print` shows an error as its message.
 ///
 /// ```suraes
@@ -1270,7 +1270,7 @@ extension Task[T] {
     ///     let t = spawn {
     ///         panic("boom")
     ///     }
-    ///     match t.joinResult() {
+    ///     when t.joinResult() {
     ///         ok(_) => print("done"),
     ///         err(e) => print("task failed: {e}"),  // task failed: boom
     ///     }
@@ -1403,7 +1403,7 @@ extension RwLock[T] {
 /// ```suraes
 /// import std.task
 ///
-/// fn main() {
+/// fun main() {
 ///     let t = task.spawnDetached { 6 * 7 }
 ///     print(t.join())  // 42
 /// }
@@ -1532,7 +1532,7 @@ extension Channel[T] {
 /// ```suraes
 /// import std.fs
 ///
-/// fn main() -> Result[(), Error] {
+/// fun main() -> Result[(), Error] {
 ///     fs.mkdir("out/logs")?
 ///     fs.writeText("out/logs/run.txt", "loss 0.25\n")?
 ///     let text = fs.readText("out/logs/run.txt")?
@@ -1626,7 +1626,7 @@ extension std.fs {
 /// ```suraes
 /// import std.env
 ///
-/// fn main() {
+/// fun main() {
 ///     let args = env.args()
 ///     let user = env.var("USER") ?? "unknown"
 ///     print("{args.count - 1} arguments, run by {user}")
@@ -1654,7 +1654,7 @@ extension std.env {
 /// ```suraes
 /// import std.io
 ///
-/// fn main() {
+/// fun main() {
 ///     io.write("name? ")
 ///     io.flush()
 ///     let name = io.readLine() ?? ""
@@ -1709,7 +1709,7 @@ extension std.io {
 /// ```suraes
 /// import std.process
 ///
-/// fn main() -> Result[(), Error] {
+/// fun main() -> Result[(), Error] {
 ///     let code = process.run("sh", ["-c", "exit 3"])?
 ///     print(code)  // 3
 ///     ok(())
@@ -1738,7 +1738,7 @@ extension std.process {
     /// ```suraes
     /// import std.process
     ///
-    /// fn main() {
+    /// fun main() {
     ///     print("done")
     ///     process.exit(3)
     /// }
@@ -1755,7 +1755,7 @@ extension std.process {
 /// ```suraes
 /// import std.math
 ///
-/// fn main() {
+/// fun main() {
 ///     print(math.sqrt(2.0), math.cos(math.PI))  // 1.4142135623730951 -1.0
 /// }
 /// ```
@@ -1783,7 +1783,7 @@ extension std.math {
 /// ```suraes
 /// import std.time
 ///
-/// fn main() {
+/// fun main() {
 ///     let start = time.now()
 ///     time.sleep(0.1)
 ///     print(time.now() - start >= 0.1)  // true
