@@ -1,0 +1,47 @@
+@@@ run
+@@@ stdout
+nothing yet
+start a
+stop a
+ok([1, 2, 3])
+start a
+stop a
+ok(["v1", "v2"])
+start a
+stop a
+ok([]) ok(some(1))
+ok([1, 2, 1])
+ok([2, 6])
+ok([1, 2])
+ok([1, 10, 2, 20])
+ok("123")
+err(Error("\"x\" is not an integer"))
+each 4
+each 5
+ok(()) 9
+ok(nil) ok([])
+ok([10, 20, 30, 31])
+err(Error("run 3 failed")) 3
+err(Error("run 2 failed"))
+ok([10, 12])
+err(Error("no 10")) 1
+ok([1, 2])
+err(Error("broken")) err(Error("broken")) ok(some((1, 2)))
+start b
+stop b
+ok([1, 2, 3, 7, 8])
+ok([(1, "a"), (2, "b")])
+ok([11, 12, 22])
+ok(5)
+ok([2, 4])
+ok([1])
+err(Error("no value within 0.1 s"))
+ok([1, 2, 3, 300])
+false
+ok([1, 4])
+ok([1, 2, 3])
+ok([1, 2])
+err(Error("end"))
+some("n4") some("n5")
+false
+true true some(("b2", 2))

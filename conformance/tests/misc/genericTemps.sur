@@ -1,0 +1,50 @@
+// A constructor written with its type arguments makes a temporary like any other; a
+// field named as a built-in method wins; `T` of an extension is in scope in its methods.
+struct Sink[T] {
+    to: (T) -> Int
+    save: (T) -> String
+
+    fun put(x: T) -> Int = self.to(x)
+    fun keep(x: T) -> String = self.save(x)
+}
+
+struct Source[T] {
+    body: (Sink[T]) -> Int
+
+    fun run(take f: (T) -> Int, take g: (T) -> String) -> Int = self.body(Sink[T](to=f, save=g))
+}
+
+struct Stack[T] {
+    items: [T]
+}
+
+class Node[T] {
+    x: T
+}
+
+extension Stack[T] where T: Equatable {
+    fun without(x: T) -> Stack[T] = Stack[T](items=self.items.filter { it != x })
+}
+
+extension Stack[T] {
+    fun twice() -> Stack[T] {
+        let l: [T] = self.items + self.items
+        Stack[T](items=l)
+    }
+}
+
+fun size[T](s: Stack[T]) -> Int = s.items.count
+
+fun show(n: Node[String]) -> String = "<{n.x}>"
+
+fun main() {
+    let k = "k{1}"
+    var seen: [Int] = []
+    let s = Source[Int](body={ out -> out.put(4) + out.keep(5).count })
+    print(s.run({ x ->
+        seen.append(x)
+        x + k.count
+    }, { x -> "{k}{x}" }), seen)
+    print(size(Stack[String](items=["a{k}", "b{k}"])), show(Node[String](x="n{k}")))
+    print(Stack[Int](items=[1, 2, 1]).without(1).twice().items)
+}

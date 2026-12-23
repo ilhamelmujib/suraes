@@ -1,0 +1,125 @@
+// std.flow: cold streams, their operators, errors, and what stops when.
+import std.channel
+import std.flow
+import std.task
+import std.time
+
+fun counted(name: String, n: Int) -> flow.Flow[Int] = flow.make { out: flow.Out[Int] ->
+    print("start {name}")
+    defer {
+        print("stop {name}")
+    }
+    for i in 1..=n {
+        out.emit(i)?
+    }
+    ok(())
+}
+
+/// Each value `(after, x)`: `x`, `after` seconds after the one before it.
+fun timed(xs: [(Double, Int)]) -> flow.Flow[Int] = flow.make { out: flow.Out[Int] ->
+    for (d, x) in xs {
+    time.sleep(d)
+    out.emit(x)?
+}
+    ok(())
+}
+
+fun flaky(runs: Atomic[Int], good: Int) -> flow.Flow[Int] = flow.make { out: flow.Out[Int] ->
+    let run = runs.add(1) + 1
+    out.emit(run * 10)?
+    if run < good {
+        return err(Error.msg("run {run} failed"))
+    }
+    out.emit(run * 10 + 1)
+}
+
+fun simple() {
+    let f = counted("a", 3)
+    print("nothing yet")
+    print(f.toList())
+    print(f.map { "v{it}" }.take(2).toList())
+    print(f.take(0).toList(), f.first())
+    print(flow.of([1, 1, 2, 2, 1]).distinctUntilChanged().toList())
+    print(flow.of([1, 2, 3, 4]).filter { it % 2 == 0 }.scan(0) { a, x -> a + x }.toList())
+    print(flow.of([1, 2, 9, 1]).takeWhile { it < 5 }.toList())
+    print(flow.of([1, 2]).flatMap { x -> flow.of([x, x * 10]) }.toList())
+    print(flow.of([1, 2, 3]).fold("") { a, x -> "{a}{x}" })
+    print(flow.of(["1", "x", "3"]).tryMap { s -> s.parseInt() }.toList())
+    var sum = 0
+    print(flow.of([4, 5]).onEach { print("each {it}") }.forEach { x -> sum += x }, sum)
+    let none: flow.Flow[Int] = flow.of([])
+    print(none.first(), none.toList())
+}
+
+fun errors() {
+    let runs = Atomic(0)
+    print(flaky(runs, 3).retry(5, delay=0.001, backoff=2.0).toList())
+    runs.store(0)
+    print(flaky(runs, 9).retry(2).toList(), runs.load())
+    runs.store(0)
+    print(flaky(runs, 9).retryWhen { e, n -> n < 2 && e.message() == "run 1 failed" }.toList())
+    runs.store(0)
+    print(flaky(runs, 9).catch { e -> flow.of([e.message().count]) }.toList())
+    // an error of the collector is neither retried nor caught
+    runs.store(0)
+    let r = flaky(runs, 1).retry(3).catch { _ -> flow.of([0]) }.collect { x -> err(Error.msg("no {x}")) }
+    print(r, runs.load())
+    print(flow.of([1, 2, 3]).retry(3).take(2).toList())
+    let bad: flow.Flow[Int] = flow.fail(Error.msg("broken"))
+    print(bad.toList(), bad.merge(flow.every(0.01)).toList(), flow.every(5.0).zip(bad.map { it }).take(1).merge(flow.of([(1, 2)])).first())
+}
+
+fun together() {
+    let m = counted("b", 3).merge(flow.of([7, 8])).toList()
+    print(m.map { l -> l.sorted() })
+    print(flow.of([1, 2, 3]).zip(flow.of(["a", "b"])).toList())
+    let a = timed([(0.0, 1), (0.2, 2)])
+    let b = timed([(0.1, 10), (0.2, 20)])
+    print(a.combineLatest(b) { x, y -> x + y }.toList())
+    print(flow.every(0.001).merge(flow.every(0.001)).take(5).toList().map { l -> l.count })
+}
+
+fun overTime() {
+    print(timed([(0.0, 1), (0.01, 2), (0.3, 3), (0.01, 4)]).debounce(0.12).toList())
+    print(timed([(0.0, 1), (0.0, 2)]).throttle(10.0).toList())
+    print(timed([(0.0, 1), (5.0, 2)]).timeout(0.1).toList())
+    let latest = timed([(0.0, 1), (0.05, 2), (0.05, 3)]).flatMapLatest { x ->
+        timed([(0.0, x), (0.25, x * 100)])
+    }
+    print(latest.toList())
+    print(flow.of([1, 2]).flatMapLatest { x -> if x == 2 { flow.fail(Error.msg("two")) } else { flow.of([x]) } }.toList().isOk())
+    let slow = timed([(0.0, 1), (0.05, 2), (0.0, 3), (0.0, 4)]).conflate().onEach { _ -> time.sleep(0.15) }
+    print(slow.toList())
+    print(flow.of([1, 2, 3]).buffer(8).toList())
+}
+
+fun hot() {
+    let ch = Channel[Int]()
+    ch.send(1)
+    ch.send(2)
+    ch.close()
+    print(flow.from(ch).toList())
+    let s = flow.of([1, 2]).merge(flow.fail(Error.msg("end"))).stream()
+    var last = ""
+    while let some(x) = s.receive() {
+        last = "{x}"
+    }
+    print(last)
+    let latest = Channel[String](capacity=2)
+    for i in 1..=5 {
+        let _ = latest.sendLatest("n{i}")
+    }
+    print(latest.receive(), latest.receive())
+    latest.close()
+    print(latest.sendLatest("late"))
+    let pairs = Channel[(String, Int)](capacity=1)
+    print(pairs.sendLatest(("a{1}", 1)), pairs.sendLatest(("b{2}", 2)), pairs.receive())
+}
+
+fun main() {
+    simple()
+    errors()
+    together()
+    overTime()
+    hot()
+}

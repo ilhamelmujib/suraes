@@ -15,6 +15,7 @@ const models = (current) => [
     currentValue: current,
     options: [
       { name: 'hermes-combo', value: 'custom:9router:hermes-combo' },
+      { name: 'tokenrouter', value: 'custom:9router:tokenrouter' },
       { name: 'OpenRouter · z-ai/glm-5.3', value: 'openrouter:z-ai/glm-5.3' },
     ],
   },
@@ -39,6 +40,15 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   else if (m.method === 'session/new') out({ id: m.id, result: { sessionId: 's' + ++sessions, cwd: m.params.cwd, configOptions: models('custom:9router:hermes-combo') } });
   else if (m.method === 'session/set_config_option') {
     if (m.params.configId === 'edit_approval_policy') policy = m.params.value;
+    // a model of the list: the session answers with it
+    if (m.params.configId === 'model') {
+      if (m.params.value.startsWith('refused:')) {
+        out({ id: m.id, error: { code: -32602, message: 'unknown provider' } });
+        return;
+      }
+      out({ id: m.id, result: { configOptions: models(m.params.value) } });
+      return;
+    }
     out({ id: m.id, result: { configOptions: [] } });
   } else if (m.method === 'session/cancel') {
     if (prompt !== undefined) out({ id: prompt, result: { stopReason: 'cancelled' } });

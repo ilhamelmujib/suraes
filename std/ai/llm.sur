@@ -3,10 +3,11 @@
 //!
 //! ```
 //! import std.ai.llm.{Llm}
+//! import std.io
 //!
 //! fun main() -> Result[(), Error] {
 //!     var model = Llm.load("qwen2.5-0.5b-instruct-q4_k_m.gguf")?
-//!     model.ask("Why is the sky blue?", maxTokens=200) { piece -> print(piece, end="") }
+//!     model.ask("Why is the sky blue?", maxTokens=200) { piece -> io.write(piece) }
 //!     print()
 //!     ok(())
 //! }
@@ -1912,8 +1913,8 @@ public struct Tool {
 ///
 /// ```
 /// var chat = Chat(model=Llm.load("qwen2.5-0.5b-instruct-q8_0.gguf")?)
-/// chat.send("My name is Ada.") { piece -> print(piece, end="") }?
-/// chat.send("What is my name?") { piece -> print(piece, end="") }?     // Ada
+/// chat.send("My name is Ada.") { piece -> io.write(piece) }?
+/// chat.send("What is my name?") { piece -> io.write(piece) }?     // Ada
 /// ```
 public struct Chat {
     /// The model, with the conversation in its cache.

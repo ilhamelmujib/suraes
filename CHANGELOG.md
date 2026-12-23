@@ -11,6 +11,61 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`suraes lint`, and a stated layout for projects.** `suraes lint` reports the modules
+  of a project (files and folders in `src/` and `tests/`) whose name is a catch-all
+  (`util`, `utils`, `common`, `misc`, `helper`, `helpers`) and fails if there are any. The
+  reference listed the command, but the compiler did not have it. `docs/project-layout.md`
+  is new: the names the tool knows, folders named for what the project does, plain names
+  for the files of a feature (`model`, `rules`, `store`, `routes`, `jobs`, `screen`),
+  decisions apart from input and output, and `@cfg` for platform differences.
+- **`suraes new --kind lib`, and an `ARCHITECTURE.md` in every new project.**
+  `suraes new money --kind lib` starts a package (`src/lib.sur` and a test that imports
+  it); `--kind cli`, the default, is the program it made before. Both now get an
+  `ARCHITECTURE.md`, a short map of the code and its rules to fill in, and their workflow
+  runs `suraes lint`.
+
+- **Crash records, for programs without a terminal.** `suraes_crash_fd(fd)` in the runtime
+  gives a program an open file for what ends it: a panic (its first line and its place), a
+  stack overflow, or a fatal signal (SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGTRAP, SIGFPE), each
+  with the return addresses that led to it, and an `exit` line when the panic ended the
+  program and not only its task. It is written as it happens, without allocating in a signal
+  handler; the handlers that were there before (Android's own crash dump) still run after
+  it. Nothing changes for a program that does not call it; on Windows and WASI it does
+  nothing. Used by the ui package's crash reports. `tests/cases/crashRecord.sur` crashes in
+  six ways on macOS; Linux on a PC is not run yet.
+
+- **`std.httpclient`: an HTTP/1.1 client for apps.** A `Client` keeps its connections and
+  uses them again for the next request to the same server (over HTTPS, ten requests to
+  example.com opened one connection: 188 ms for the first, 31 to 115 ms for the others);
+  `Call.cancel()` stops a request from another task at once; bodies are bytes, text, JSON,
+  forms, a file read as it is sent, or `multipart/form-data`; uploads and downloads report
+  progress; a download goes straight to a file (50 MB with the whole process under 2.2 MB);
+  chunked and gzip answers, 1xx answers and redirects are handled. Written in suraes over
+  `std.net` and `std.tls`. `tests/cases/httpClientKept.sur` runs it against a server of its
+  own; on the iOS simulator three HTTPS requests opened one connection. `std.http`'s
+  functions are unchanged. Not checked yet: the Android emulator, a phone, HTTP/2, proxies.
+
+- **HTTPS on iOS: Mozilla's roots built in.** iOS has no file of trusted roots that an
+  app can read, so `x509.systemRoots()` there returns `x509.bundledRoots()`: the 112
+  roots Mozilla trusts for TLS servers (CCADB's list of 22 December 2026, written into
+  `std/x509roots.sur` by `tools/genroots.sur`), checked by the TLS client's own chain
+  verification as on every other system, in suraes. Mozilla's limits come along: a root's
+  `distrustAfter` day (certificates issued after it are refused) and the names a root may
+  vouch for. `SSL_CERT_FILE` still wins when set. Checked 22 December 2026 on the iOS
+  simulator: `example.com` and `www.google.com` answer, and badssl.com's expired,
+  wrong-host, self-signed and untrusted-root hosts are refused (on the simulator
+  `systemRoots()` gave the 112 built-in roots, the Mac's file gives 128);
+  `tests/cases/x509Bundled.sur` checks a real chain offline at a fixed time, the distrust
+  day and the name limits. Not checked: a real iPhone. The list is as fresh as its last
+  run of `tools/genroots.sur`.
+
+- **`std.flow`: cold streams** (reference 05 §B.8). A `Flow[T]` does nothing until it is
+  collected and runs anew each time: `flow.make { out -> … out.emit(x)? … }`, with `map`,
+  `filter`, `scan`, `take`, `debounce`, `throttle`, `timeout`, `buffer`, `conflate`,
+  `merge`, `zip`, `combineLatest`, `flatMap`, `flatMapLatest`, `distinctUntilChanged`,
+  `retry` and `catch`. Errors travel as `Result`; the simple stages are plain calls (a few
+  ns each), and a stage that needs a task ends it before `collect` returns.
+- **`ch.sendLatest(x)`**: sends without waiting; a full channel drops its oldest item.
 - **Generators**: `iter.generate { out -> … out.yield(x) … }` in `std.iter` makes an
   iterator from a function that hands over its values one by one (reference 05 §B.7).
   The body runs on a stack of its own in the task that asks, so it may yield from a
@@ -139,6 +194,26 @@ version is `0.x`, a minor release may break code: every such change is listed un
   the doublings: 13 µs instead of 27 on an Apple M-series Mac.
 
 ### Changed
+
+- **The coding conventions are rewritten in suraes's own words, with their sources named.**
+  `docs/coding-conventions.md` now opens with what the style is for (nothing happens out of
+  sight, one spelling for one idea, plain words, shallow code), uses its own examples, and
+  ends with a *Prior art* section that links the Swift, Kotlin, Rust and Go guides and says
+  which rules came from each. The rules themselves have not changed. Two stale spellings
+  are corrected: `toX`/`asX`/`tryX` in the standard library reference, and a comment in
+  `examples/05-structs-methods.sur`.
+- **Doc comments describe parameters and results in sentences.** `docs/doc-comments.md` no
+  longer asks for `@param` and `@return`: a sentence says what a list of tags cannot (how
+  the parameters relate). `suraes doc` still reads both tags, and older comments keep
+  them until they are next changed. `@panics`, `@see`, `@since` and `@deprecated` stay.
+- **Conversion names are defined by cost.** `asX` is the same data seen as another type
+  (no copy, `nil` if it is not one) and `toX` is a new value. The names in the standard
+  library already follow this; nothing is renamed.
+- **An Influences page** (`docs/influences.md`) lists what suraes took from Swift, Kotlin,
+  Rust, Go, Python, Hylo and Zig, feature by feature, and what is its own. The website has
+  two new guides, *suraes for Swift users* and *suraes for Kotlin users*, which begin with
+  the forms that look the same and behave differently (a map's subscript, `Int`'s size,
+  lists as values, visibility without a modifier).
 
 - **The thread's state is found without a call frame on macOS and Windows** (`th()`): the
   first-use path moved into a helper of its own, so the lookup inlines into
@@ -313,6 +388,52 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **Three examples in the standard library's documentation did not compile:** `std.args`
+  (`Opts.parse_args()`, not `parseArgs`), `std.ai.llm` (`io.write(piece)`; `print` takes
+  no `end=`), and `std.date` (an unused variable).
+
+- **A field read straight off an HTTP answer leaked the rest of it.** In
+  `http.get(url).unwrap().body` (also `post` and `request` of `std.http`) nothing freed the
+  headers and the body when no variable held the answer. `tests/cases/httpClient.sur`.
+
+- **A local package reached two ways was refused** ("requested from two different sources")
+  when each way wrote its path from another folder: `../contract` in the program and
+  `../core/network/../contract` through a package. The paths are now compared without the
+  steps back, so an app can be split into local packages that share others. Tested in the
+  `project` scenario of `tests/run.sur`.
+
+- **`match` on a slice did not free it.** In `match line[0:3] { … }` the slice is a new
+  string (or list), but the `match` took it for a part of `line` and never freed it; a loop
+  that reads lines this way kept growing. Other uses of a slice were not affected.
+  `tests/misc/matchSlice.sur`.
+
+- **`suraes_thread_attach` ran the program's start-up a second time in an executable.** A
+  thread made by a package (with `pthread_create`) that attached itself started the runtime
+  again, because only a library marked itself as started; the thread then crashed or hung.
+  An executable now marks itself too, and a thread can attach once a task has run on the
+  main thread. Found by the sqlite package's Android backend, which keeps one thread of its
+  own; checked there (emulator, API 34 and 36) and with a macOS program that attaches a
+  thread.
+
+- **A task could miss that the other side of a socket closed** and wait until its timeout:
+  when the last bytes and the close came together while it waited, a read took the bytes,
+  the socket counted as emptied, and the wait after it waited for a change that had come
+  already (kqueue and epoll tell of a close once). The scheduler now keeps the close in
+  mind, and such a wait ends at once. Seen as a WebSocket whose server dropped it being
+  noticed only at the next heartbeat; `tests/cases/netEofAfterBytes.sur` (9 slow waits in
+  10 before, none now). Checked on macOS (kqueue); the epoll side is the same change, not
+  run on Linux here.
+- **A panic or `cancel()` in the block of a `scope` left its tasks running** while what
+  they borrow was freed: a use after free. The scope's tasks are now cancelled and waited
+  for first, as the reference says.
+- Two tasks that panicked at the same moment, as the first panics of a program, could
+  leave what their frames own unfreed.
+- The message of a panic in a `scope`'s task leaked when the program went on.
+- A temporary made with explicit type arguments (`size(Stack[Int](items=xs))`) leaked.
+- A field named `to`, `save` or `num_params` that holds a function was not called:
+  `self.to(x)` ran the built-in method of models instead and gave garbage.
+- `T` of `extension Stack[T]` was an unknown name in the bodies of its methods
+  (`Stack[T](items=…)`).
 - **Data races through a function's arguments are compile errors** (E0601). A closure that
   reaches an object of a class that is not `Sync`, or changes a variable, was refused in
   a `spawn` body but accepted by a function that ran it in a task (`run { c.n += 1 }`,

@@ -1,0 +1,751 @@
+//! Cold streams: a `Flow[T]` describes values that come over time, and nothing happens
+//! until someone collects it. Each collection runs it anew, from its start.
+//!
+//! ```
+//! import std.flow
+//!
+//! let numbers = flow.make { out: flow.Out[Int] ->
+//!     for i in 1..=5 {
+//!         out.emit(i)?
+//!     }
+//!     ok(())
+//! }
+//! print(numbers.map { it * it }.take(3).toList())  // ok([1, 4, 9])
+//! ```
+//!
+//! A flow ends well or with an `Error`, which [Flow.collect] returns. [Flow.retry] runs a
+//! flow that failed again, and [Flow.catch] goes on with another one:
+//!
+//! ```
+//! let feed = flow.make { out: flow.Out[String] -> readFeed(out) }
+//!     .retry(3, delay=0.5, backoff=2.0)
+//!     .catch { e -> flow.of(["offline: {e}"]) }
+//! ```
+//!
+//! Everything runs in the task that collects, one value at a time, so a slow collector
+//! slows its source down. Only the operators that need it start tasks (`merge`, `zip`,
+//! `combineLatest`, `flatMapLatest`, `debounce`, `timeout`, `buffer`, `conflate`): they
+//! run the flow before them in a task of its own, inside a `scope`, which has ended when
+//! `collect` returns. For this reason the functions given to operators may not change
+//! variables outside them or use an object that is not `Sync` (reference 05 §B.3); the
+//! function given to `collect`, `forEach` or `fold` may.
+//!
+//! This is Kotlin's `Flow`. For values that come whether or not anyone listens, use a
+//! `Channel`, or `channel.Broadcast` and `channel.watch` ([std.channel](std.channel));
+//! [from] and [Flow.stream] convert between the two.
+//!
+//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+
+import std.channel
+import std.task
+import std.time
+
+/// Where the body of a flow puts its values ([make]).
+public struct Out[T] {
+    to: (T) -> Result[(), Error]
+
+    /// Hands `x` to the collector, and returns when it has been dealt with.
+    ///
+    /// @return an error when the collector wants no more values or failed: pass it on with
+    ///   `?`, which ends the body.
+    public fun emit(x: T) -> Result[(), Error] = self.to(x)
+}
+
+/// Values that come over time, made anew for each collection.
+public struct Flow[T] {
+    body: (Out[T]) -> Result[(), Error]
+
+    /// Runs the flow and gives each value to `each`, until the flow ends or `each` returns
+    /// an error.
+    ///
+    /// @return the error of the flow or of `each`.
+    public fun collect(take each: (T) -> Result[(), Error]) -> Result[(), Error] = self.body(Out[T](to=each))
+
+    /// Runs the flow and gives each value to `f`.
+    ///
+    /// ```
+    /// flow.of([1, 2]).forEach { print(it) }?
+    /// ```
+    public fun forEach(take f: (T) -> ()) -> Result[(), Error] {
+        self.collect { x ->
+            f(x)
+            ok(())
+        }
+    }
+
+    /// Runs the flow to its end.
+    ///
+    /// @return every value, or the error of the flow.
+    public fun toList() -> Result[[T], Error] {
+        var l: [T] = []
+        self.collect { x ->
+            l.append(x)
+            ok(())
+        }?
+        ok(l)
+    }
+
+    /// Runs the flow and combines its values: `fold(0) { a, x -> a + x }` is their sum.
+    public fun fold[A](first: A, take f: (A, T) -> A) -> Result[A, Error] {
+        var acc = first
+        self.collect { x ->
+            acc = f(acc, x)
+            ok(())
+        }?
+        ok(acc)
+    }
+
+    /// Runs the flow up to its first value.
+    ///
+    /// @return `nil` when the flow ended without one.
+    public fun first() -> Result[T?, Error] {
+        var got: T? = nil
+        self.take(1).collect { x ->
+            got = some(x)
+            ok(())
+        }?
+        ok(got)
+    }
+
+    /// Runs the flow in a task of its own, now, as a hot stream: each value as `ok(x)`, and
+    /// at the end `err(e)` if it failed. At most `capacity` values wait to be received.
+    /// Closing the stream stops the flow when its next value comes.
+    public fun stream(capacity: Int = 16) -> channel.Stream[Result[T, Error]] {
+        let src = self
+        let ch = Channel[Result[T, Error]](capacity=capacity.max(1))
+        let _ = task.spawnDetached {
+            let r = src.collect { x ->
+                if ch.trySend(ok(x), timeout=-1.0) { ok(()) } else { stopped() }
+            }
+            if let err(e) = r {
+                let _ = ch.trySend(err(e), timeout=-1.0)
+            }
+            ch.close()
+        }
+        channel.stream(ch)
+    }
+
+    /// `f` of each value.
+    public fun map[U](take f: (T) -> U) -> Flow[U] {
+        shared { let _ = f }
+        let src = self
+        Flow[U](body={ out -> src.collect { x -> out.emit(f(x)) } })
+    }
+
+    /// `f` of each value; an error of `f` ends the flow with it.
+    public fun tryMap[U](take f: (T) -> Result[U, Error]) -> Flow[U] {
+        shared { let _ = f }
+        let src = self
+        Flow[U](body={ out ->
+            src.collect { x ->
+                let y = f(x)?
+                out.emit(y)
+            }
+        })
+    }
+
+    /// The values for which `keep` is true.
+    public fun filter(take keep: (T) -> Bool) -> Flow[T] {
+        shared { let _ = keep }
+        let src = self
+        Flow[T](body={ out ->
+            src.collect { x -> if keep(x) { out.emit(x) } else { ok(()) } }
+        })
+    }
+
+    /// The same values, after `f` has run with each.
+    public fun onEach(take f: (T) -> ()) -> Flow[T] {
+        shared { let _ = f }
+        let src = self
+        Flow[T](body={ out ->
+            src.collect { x ->
+                f(x)
+                out.emit(x)
+            }
+        })
+    }
+
+    /// The running result of `f`, starting from `first`: `scan(0) { a, x -> a + x }` gives
+    /// the running sum.
+    public fun scan[A](first: A, take f: (A, T) -> A) -> Flow[A] {
+        shared { let _ = f }
+        let src = self
+        Flow[A](body={ out ->
+            var acc = first
+            src.collect { x ->
+                acc = f(acc, x)
+                out.emit(acc)
+            }
+        })
+    }
+
+    /// The first `n` values; the flow before it is then stopped.
+    public fun take(n: Int) -> Flow[T] {
+        let src = self
+        Flow[T](body={ out ->
+            if n <= 0 {
+                return ok(())
+            }
+            var left = n
+            var done = false
+            let r = src.collect { x ->
+                if left <= 0 {
+                    return stopped()
+                }
+                left -= 1
+                out.emit(x)?
+                done = left == 0
+                if done { stopped() } else { ok(()) }
+            }
+            if done { ok(()) } else { r }
+        })
+    }
+
+    /// The values up to the first for which `test` is false; the flow before it is then
+    /// stopped.
+    public fun takeWhile(take test: (T) -> Bool) -> Flow[T] {
+        shared { let _ = test }
+        let src = self
+        Flow[T](body={ out ->
+            var done = false
+            let r = src.collect { x ->
+                if done || !test(x) {
+                    done = true
+                    return stopped()
+                }
+                out.emit(x)
+            }
+            if done { ok(()) } else { r }
+        })
+    }
+
+    /// Every value of the flow `f` gives for each value, one flow after the other.
+    public fun flatMap[U](take f: (T) -> Flow[U]) -> Flow[U] {
+        shared { let _ = f }
+        let src = self
+        Flow[U](body={ out ->
+            src.collect { x ->
+                let inner = f(x)
+                inner.collect { y -> out.emit(y) }
+            }
+        })
+    }
+
+    /// The values of the flow `f` gives for the newest value: when the next value comes,
+    /// the flow of the one before it is cancelled (a search that starts over with each key).
+    ///
+    /// ```
+    /// let results = queries.debounce(0.3).flatMapLatest { q -> search(q) }
+    /// ```
+    public fun flatMapLatest[U](take f: (T) -> Flow[U]) -> Flow[U] {
+        shared { let _ = f }
+        let src = self
+        Flow[U](body={ out ->
+            beside(src, 1, false) { ch ->
+                var going = true
+                var outer = true
+                var next: T? = nil
+                var res: Result[(), Error] = ok(())
+                while going {
+                    if let some(x) = next {
+                        next = nil
+                        // runs until its flow and `src` have ended, or a newer value came
+                        res = beside(flowOf(x, f), 1, false) { inner ->
+                            var r: Result[(), Error] = ok(())
+                            var live = true
+                            while live && going && next == nil {
+                                if outer {
+                                    select {
+                                        a = ch.receive() -> when a {
+                                            some(.item(v)) -> next = some(v)
+                                            some(.end) -> outer = false
+                                            some(.fail(e)) -> {
+                                                r = err(e)
+                                                going = false
+                                            }
+                                            nil -> going = false
+                                        }
+                                        b = inner.receive() -> when b {
+                                            some(.item(v)) -> {
+                                                r = out.emit(v)
+                                                going = r.isOk()
+                                            }
+                                            some(.end) -> live = false
+                                            some(.fail(e)) -> {
+                                                r = err(e)
+                                                going = false
+                                            }
+                                            nil -> going = false
+                                        }
+                                    }
+                                } else {
+                                    when inner.receive() {
+                                        some(.item(v)) -> {
+                                            r = out.emit(v)
+                                            going = r.isOk()
+                                        }
+                                        some(.end) -> live = false
+                                        some(.fail(e)) -> {
+                                            r = err(e)
+                                            going = false
+                                        }
+                                        nil -> going = false
+                                    }
+                                }
+                            }
+                            r
+                        }
+                    } else if !outer {
+                        going = false
+                    } else {
+                        when ch.receive() {
+                            some(.item(v)) -> next = some(v)
+                            some(.fail(e)) -> {
+                                res = err(e)
+                                going = false
+                            }
+                            else -> going = false
+                        }
+                    }
+                }
+                res
+            }
+        })
+    }
+
+    /// The values of this flow and of `other`, as they come; it ends when both have, or
+    /// when one fails.
+    public fun merge(other: Flow[T]) -> Flow[T] {
+        let a = self
+        Flow[T](body={ out ->
+            let ch = Channel[Msg[T]](capacity=16)
+            scope {
+                let t = spawn pump(a, ch, false)
+                let u = spawn pump(other, ch, false)
+                var res: Result[(), Error] = ok(())
+                var live = 2
+                while live > 0 {
+                    when ch.receive() {
+                        some(.item(x)) -> {
+                            res = out.emit(x)
+                            if !res.isOk() {
+                                live = 0
+                            }
+                        }
+                        some(.end) -> live -= 1
+                        some(.fail(e)) -> {
+                            res = err(e)
+                            live = 0
+                        }
+                        nil -> live = 0
+                    }
+                }
+                ch.close()
+                t.cancel()
+                u.cancel()
+                res
+            }
+        })
+    }
+
+    /// Pairs of a value of this flow and one of `other`, in order; it ends when either
+    /// does.
+    public fun zip[U](other: Flow[U]) -> Flow[(T, U)] {
+        let a = self
+        Flow[(T, U)](body={ out ->
+            beside(a, 16, false) { xs ->
+                beside(other, 16, false) { ys ->
+                    var res: Result[(), Error] = ok(())
+                    var x: T? = nil
+                    var y: U? = nil
+                    var going = true
+                    while going {
+                        // both at first: an end or an error of either is seen at once
+                        var m: Msg[T]? = nil
+                        var n: Msg[U]? = nil
+                        if x == nil && y == nil {
+                            select {
+                                a = xs.receive() -> m = a ?? .end
+                                b = ys.receive() -> n = b ?? .end
+                            }
+                        } else if x == nil {
+                            m = xs.receive() ?? .end
+                        } else {
+                            n = ys.receive() ?? .end
+                        }
+                        when m {
+                            some(.item(v)) -> x = some(v)
+                            some(.end) -> going = false
+                            some(.fail(e)) -> {
+                                res = err(e)
+                                going = false
+                            }
+                            nil -> {}
+                        }
+                        when n {
+                            some(.item(v)) -> y = some(v)
+                            some(.end) -> going = false
+                            some(.fail(e)) -> {
+                                res = err(e)
+                                going = false
+                            }
+                            nil -> {}
+                        }
+                        if let some(u) = x {
+                            if let some(v) = y {
+                                x = nil
+                                y = nil
+                                res = out.emit((u, v))
+                                going = res.isOk()
+                            }
+                        }
+                    }
+                    res
+                }
+            }
+        })
+    }
+
+    /// `f` of the latest value of this flow and the latest of `other`, each time one of
+    /// them changes, once both have given a value (a form that is valid when all its
+    /// fields are).
+    ///
+    /// ```
+    /// let ready = name.combineLatest(age) { n, a -> !n.isEmpty && a >= 18 }
+    /// ```
+    public fun combineLatest[U, V](other: Flow[U], take f: (T, U) -> V) -> Flow[V] {
+        shared { let _ = f }
+        let lefts = self.map { x ->
+            let s: Side[T, U] = .left(x)
+            s
+        }
+        let both = lefts.merge(other.map { y ->
+            let s: Side[T, U] = .right(y)
+            s
+        })
+        Flow[V](body={ out ->
+            var a: T? = nil
+            var b: U? = nil
+            both.collect { s ->
+                when s {
+                    .left(x) -> a = some(x)
+                    .right(y) -> b = some(y)
+                }
+                if let some(x) = a {
+                    if let some(y) = b {
+                        return out.emit(f(x, y))
+                    }
+                }
+                ok(())
+            }
+        })
+    }
+
+    /// A value only once no other came for `seconds` (the last of a burst: a search box
+    /// that waits until typing pauses). The end of the flow does not wait.
+    public fun debounce(seconds: Double) -> Flow[T] {
+        let src = self
+        Flow[T](body={ out ->
+            beside(src, 16, false) { ch ->
+                var pending: T? = nil
+                var res: Result[(), Error] = ok(())
+                var going = true
+                while going {
+                    let m = ch.receive(timeout=if pending == nil { -1.0 } else { seconds })
+                    if let some(.item(x)) = m {
+                        pending = some(x)
+                        continue
+                    }
+                    if let some(.fail(e)) = m {
+                        res = err(e)
+                        break
+                    }
+                    // the time is up, or the flow has ended
+                    going = m == nil && !ch.isClosed()
+                    if let some(p) = pending {
+                        pending = nil
+                        res = out.emit(p)
+                        going = going && res.isOk()
+                    }
+                }
+                res
+            }
+        })
+    }
+
+    /// At most one value every `seconds`: the first of each period, the others are
+    /// dropped (a button that ignores repeated presses).
+    public fun throttle(seconds: Double) -> Flow[T] {
+        let src = self
+        Flow[T](body={ out ->
+            var next = 0.0
+            src.collect { x ->
+                let now = time.now()
+                if now < next {
+                    return ok(())
+                }
+                next = now + seconds
+                out.emit(x)
+            }
+        })
+    }
+
+    /// Fails with an error when the next value (or the end) does not come within
+    /// `seconds`.
+    public fun timeout(seconds: Double) -> Flow[T] {
+        let src = self
+        Flow[T](body={ out ->
+            beside(src, 1, false) { ch ->
+                var res: Result[(), Error] = ok(())
+                var going = true
+                while going {
+                    going = false
+                    when ch.receive(timeout=seconds) {
+                        some(.item(x)) -> {
+                            res = out.emit(x)
+                            going = res.isOk()
+                        }
+                        some(.fail(e)) -> res = err(e)
+                        some(.end) -> {}
+                        nil -> if !ch.isClosed() {
+                            res = err(Error.msg("no value within {seconds} s"))
+                        }
+                    }
+                }
+                res
+            }
+        })
+    }
+
+    /// Lets the flow run ahead of a slow collector by up to `capacity` values. When they
+    /// are all waiting, the flow waits too, or with `dropOldest` the oldest is dropped.
+    public fun buffer(capacity: Int, dropOldest: Bool = false) -> Flow[T] {
+        let src = self
+        Flow[T](body={ out ->
+            beside(src, capacity, dropOldest) { ch ->
+                var res: Result[(), Error] = ok(())
+                var going = true
+                while going {
+                    going = false
+                    when ch.receive() {
+                        some(.item(x)) -> {
+                            res = out.emit(x)
+                            going = res.isOk()
+                        }
+                        some(.fail(e)) -> res = err(e)
+                        else -> {}
+                    }
+                }
+                res
+            }
+        })
+    }
+
+    /// Never holds the flow up: a slow collector gets the newest value and misses those
+    /// that came while it was busy.
+    public fun conflate() -> Flow[T] = self.buffer(1, dropOldest=true)
+
+    /// Runs the flow again, from its start, when it fails: at most `times` times, `delay`
+    /// seconds later, a time that grows by the factor `backoff`. Values collected before the
+    /// failure are not taken back. Errors of what comes after `retry` are not its business.
+    ///
+    /// ```
+    /// events.retry(5, delay=0.2, backoff=2.0)  // after 0.2, 0.4, 0.8, 1.6 and 3.2 s
+    /// ```
+    public fun retry(times: Int, delay: Double = 0.0, backoff: Double = 1.0) -> Flow[T] =
+        self.retryWhen { _, n ->
+        if n > times {
+            return false
+        }
+        var wait = delay
+        for _ in 1..<n {
+            wait *= backoff
+        }
+        if wait > 0.0 {
+            time.sleep(wait)
+        }
+        true
+    }
+
+    /// Runs the flow again, from its start, each time it fails and `again` is true for the
+    /// error and the number of failures so far (1 for the first). `again` may wait first.
+    public fun retryWhen(take again: (Error, Int) -> Bool) -> Flow[T] {
+        shared { let _ = again }
+        let src = self
+        Flow[T](body={ out ->
+            var failures = 0
+            var res: Result[(), Error] = ok(())
+            var going = true
+            while going {
+                going = false
+                var after = false
+                res = src.collect { x ->
+                    let r = out.emit(x)
+                    after = !r.isOk()
+                    r
+                }
+                if let err(e) = res {
+                    failures += 1
+                    going = !after && again(e, failures)
+                }
+            }
+            res
+        })
+    }
+
+    /// Goes on with the flow `f` gives for the error when this flow fails. Errors of what
+    /// comes after `catch` are not caught.
+    ///
+    /// ```
+    /// prices.catch { _ -> flow.of([0.0]) }
+    /// ```
+    public fun catch(take f: (Error) -> Flow[T]) -> Flow[T] {
+        shared { let _ = f }
+        let src = self
+        Flow[T](body={ out ->
+            var after = false
+            let r = src.collect { x ->
+                let r = out.emit(x)
+                after = !r.isOk()
+                r
+            }
+            if let err(e) = r {
+                if !after {
+                    let other = f(e)
+                    return other.collect { x -> out.emit(x) }
+                }
+            }
+            r
+        })
+    }
+}
+
+extension Flow[T] where T: Equatable {
+    /// The values that differ from the one before them.
+    public fun distinctUntilChanged() -> Flow[T] {
+        let src = self
+        Flow[T](body={ out ->
+            var last: T? = nil
+            src.collect { x ->
+                if last == some(x) {
+                    return ok(())
+                }
+                last = some(x)
+                out.emit(x)
+            }
+        })
+    }
+}
+
+/// A flow whose values `body` hands over with [Out.emit]. It runs anew for each
+/// collection; `err(…)` ends the flow with an error.
+///
+/// ```
+/// let lines = flow.make { out: flow.Out[String] ->
+///     for l in fs.readText("log.txt")?.split("\n") {
+///         out.emit(l)?
+///     }
+///     ok(())
+/// }
+/// ```
+public fun make[T](take body: (Out[T]) -> Result[(), Error]) -> Flow[T] {
+    shared { let _ = body }
+    Flow[T](body=body)
+}
+
+/// The values of a list.
+public fun of[T](values: [T]) -> Flow[T] = Flow[T](body={ out ->
+    for x in values {
+        out.emit(x)?
+    }
+    ok(())
+})
+
+/// A flow that fails with `e`.
+public fun fail[T](e: Error) -> Flow[T] = Flow[T](body={ _ -> err(e) })
+
+/// The values received from `ch`, until it is closed. The channel is shared: two
+/// collections each get a part of its values. It is not closed when a collection stops.
+public fun from[T](ch: Channel[T]) -> Flow[T] = Flow[T](body={ out ->
+    for x in ch {
+        out.emit(x)?
+    }
+    ok(())
+})
+
+/// 0, 1, 2, … without end, one every `seconds`, the first after `seconds`.
+public fun every(seconds: Double) -> Flow[Int] = Flow[Int](body={ out ->
+    var n = 0
+    loop {
+        time.sleep(seconds)
+        out.emit(n)?
+        n += 1
+    }
+    ok(())
+})
+
+// ---------- inside ----------
+
+/// What a task that runs a flow sends to the one that collects it.
+enum Msg[T] {
+    item(T)
+    end
+    fail(Error)
+}
+
+enum Side[T, U] {
+    left(T)
+    right(U)
+}
+
+/// Never runs `f`. The task in it tells the compiler that what `f` holds may be used in
+/// another task, so that a function that would race is an error where it is given.
+fun shared(take f: () -> ()) {
+    if false {
+        let _ = task.spawnDetached { f() }
+    }
+}
+
+/// What `emit` returns when no more values are wanted; it never reaches the collector.
+fun stopped() -> Result[(), Error] = err(Error.msg("the flow was stopped"))
+
+fun flowOf[T, U](x: T, take f: (T) -> Flow[U]) -> Flow[U] = Flow[U](body={ out ->
+    let inner = f(x)
+    inner.collect { y -> out.emit(y) }
+})
+
+/// Runs `src` and sends what it gives to `ch`: the body of a task. A panic closes `ch`, so
+/// that the collector does not wait for ever.
+fun pump[T](src: Flow[T], ch: Channel[Msg[T]], dropOldest: Bool) {
+    var ended = false
+    defer {
+        if !ended {
+            ch.close()
+        }
+    }
+    let r = src.collect { x ->
+        task.checkCancel()
+        let m: Msg[T] = .item(x)
+        let sent = if dropOldest { ch.sendLatest(m) } else { ch.trySend(m, timeout=-1.0) }
+        if sent { ok(()) } else { stopped() }
+    }
+    let last: Msg[T] = when r {
+        ok(_) -> .end
+        err(e) -> .fail(e)
+    }
+    let _ = ch.trySend(last, timeout=-1.0)
+    ended = true
+}
+
+/// Runs `src` in a task beside `f`, which receives what it gives; when `f` returns, the
+/// task is cancelled and waited for.
+fun beside[T](src: Flow[T], capacity: Int, dropOldest: Bool, f: (Channel[Msg[T]]) -> Result[(), Error]) -> Result[(), Error] {
+    let ch = Channel[Msg[T]](capacity=capacity.max(1))
+    scope {
+        let t = spawn pump(src, ch, dropOldest)
+        let r = f(ch)
+        ch.close()
+        t.cancel()
+        r
+    }
+}

@@ -169,10 +169,7 @@ public class Watch[T] {
         let l = self.subs.subs.get()
         for ch in l {
             // the channel holds one value: the newest replaces a value not yet received
-            if !ch.trySend(x) {
-                let _ = ch.receive(timeout=0.0)
-                let _ = ch.trySend(x)
-            }
+            let _ = ch.sendLatest(x)
         }
     }
 

@@ -58,6 +58,7 @@ export function readChatSettings(): ChatSettings {
     trusted,
     // made at once in a trusted folder, unless set to ask
     hermesAutoEdits: trusted && c.get('chat.hermesEdits') !== 'ask',
+    hermesModel: c.get<string>('chat.hermesModel') || '',
     modelFolders: c.get<string[]>('chat.modelFolders') || [],
     speech: {
       model: c.get<string>('speech.model') || '',

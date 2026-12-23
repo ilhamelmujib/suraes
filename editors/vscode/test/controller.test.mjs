@@ -24,6 +24,8 @@ class FakeAgent {
     this.sent = [];
     this.answers = [];
     this.auto = [];
+    this.chosen = [];
+    this.offered = [];
     this.listeners = [];
     this.exitListeners = [];
   }
@@ -61,10 +63,17 @@ class FakeAgent {
     this.auto.push(on);
     return Promise.resolve();
   }
+  models() {
+    return this.offered;
+  }
+  chooseModel(id) {
+    this.chosen.push(id);
+    return Promise.resolve(true);
+  }
   dispose() {}
 }
 
-function setup(over = {}) {
+function setup(over = {}, agentsOver = {}) {
   const posted = [];
   const warned = [];
   const closed = [];
@@ -83,6 +92,7 @@ function setup(over = {}) {
     agentShowDiff: false,
     trusted: true,
     hermesAutoEdits: true,
+    hermesModel: '',
     modelFolders: [],
     speech: { model: '', language: 'auto', prompt: '', autoSend: false },
     ...over,
@@ -133,6 +143,8 @@ function setup(over = {}) {
       },
       hermesReady: () => true,
       router: () => undefined,
+      combos: async () => [],
+      ...agentsOver,
     },
     platform: 'linux',
   });
@@ -245,3 +257,58 @@ function setup(over = {}) {
 }
 
 console.log('controller: ok');
+
+// Hermes in the editor: this machine's 9router, never Hermes's own default (which may
+// be a server's, through a tunnel): the combo of the setting, else the local
+// provider's default; its combos named by strategy, as on the page
+{
+  const router = { db: '/x.sqlite', key: 'k', provider: '9router', model: 'tokenrouter' };
+  const combos = [
+    { name: 'hermes-combo', models: 15, strategy: 'round-robin' },
+    { name: 'tokenrouter', models: 2, strategy: 'fallback' },
+    { name: 'made-later', models: 1, strategy: 'smart' },
+  ];
+  const t = setup({ model: 'hermes' }, { router: () => router, combos: async () => combos });
+  await t.c.onMessage({ type: 'ready' });
+  const h = t.made[0];
+  assert.deepEqual(h.chosen, ['custom:9router:tokenrouter'], "the local provider's default");
+  h.offered = [
+    { name: 'suraes-tokenrouter', id: 'custom:9router-azure:suraes-tokenrouter' },
+    { name: 'hermes-combo', id: 'custom:9router:hermes-combo' },
+    { name: 'tokenrouter', id: 'custom:9router:tokenrouter' },
+  ];
+  h.fire({ type: 'ready', device: 'hermes', model: 'tokenrouter', modelId: 'custom:9router:tokenrouter' });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(t.last('status').hermesModel, '9Router · Fallback');
+  assert.deepEqual(
+    t.c.hermesRouters().map((r) => [r.id, r.label, r.models]),
+    [
+      ['custom:9router:hermes-combo', '9Router · Round Robin', 15],
+      ['custom:9router:tokenrouter', '9Router · Fallback', 2],
+      ['custom:9router:made-later', '9Router · Smart Router', 1],
+    ],
+    "all of the local 9router's combos, also those Hermes's list does not name; not the server's",
+  );
+  assert.match(t.c.hermesRouters()[0].description, /in turn/);
+  h.fire({ type: 'model', name: 'hermes-combo', id: 'custom:9router:hermes-combo' });
+  assert.equal(t.last('status').hermesModel, '9Router · Round Robin');
+
+  // chosen in the picker: Hermes changes in its session, no restart
+  t.set({ hermesModel: 'custom:9router:hermes-combo' });
+  t.c.hermesModelChanged();
+  assert.deepEqual(h.chosen.at(-1), 'custom:9router:hermes-combo');
+  assert.equal(t.made.length, 1);
+
+  // the setting, when Hermes starts
+  const t2 = setup({ model: 'hermes', hermesModel: 'custom:9router:hermes-combo' }, { router: () => router });
+  await t2.c.onMessage({ type: 'ready' });
+  assert.deepEqual(t2.made[0].chosen, ['custom:9router:hermes-combo']);
+
+  // no 9router on this machine: Hermes as it is set up
+  const t3 = setup({ model: 'hermes' });
+  await t3.c.onMessage({ type: 'ready' });
+  assert.deepEqual(t3.made[0].chosen, []);
+  assert.deepEqual(t3.c.hermesRouters(), []);
+}
+
+console.log('controller: routers ok');

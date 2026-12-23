@@ -1,0 +1,33 @@
+// A slice as the subject of a `match` is a new value: it is freed when the `match` is left.
+fun mk(s: String) -> String = s + "!"
+
+fun kindOf(line: String) -> Int = match line[0:3] {
+    "app" -> 1
+    "end" -> 2
+    s if s.count < 3 -> 3
+    _ -> 4
+}
+
+fun early(line: String) -> String {
+    match line[0:3] {
+        "app" -> return line[4:]
+        s -> return s
+    }
+}
+
+fun main() {
+    for l in [mk("app 1"), mk("end 2"), mk("x"), mk("other")] {
+        print(kindOf(l), early(l))
+    }
+    let words = [mk("a"), mk("b"), mk("c")]
+    match words[1:3] {
+        w if w.count == 2 -> print(w)
+        _ -> print("no")
+    }
+    // a place is still the place's own
+    match words[0] {
+        "a!" -> print("first")
+        _ -> print("no")
+    }
+    print(words)
+}

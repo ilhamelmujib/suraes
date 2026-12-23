@@ -169,7 +169,7 @@ fun saves(store: Store) {
 
 | Command | Purpose |
 |---|---|
-| `suraes new <name>` | Create a new project: `suraes.toml`, `src/main.sur` and a module, a test in `tests/`, a README, `.gitignore`, and a GitHub Actions workflow (`.github/workflows/ci.yml`, with [setup-suraes](https://github.com/ilhamelmujib/setup-suraes)) that checks the formatting and runs the tests, with a token that may only read the repository (`permissions: contents: read`). The folder becomes a git repository unless it is already inside one or git is missing |
+| `suraes new <name> [--kind cli\|lib]` | Create a new project: `suraes.toml`, `src/main.sur` and a module (with `--kind lib`, a package: `src/lib.sur`), a test in `tests/`, a README, an `ARCHITECTURE.md` (a map of the code and its rules, see [Project layout](../project-layout.md)), `.gitignore`, and a GitHub Actions workflow (`.github/workflows/ci.yml`, with [setup-suraes](https://github.com/ilhamelmujib/setup-suraes)) that checks the formatting and the module names and runs the tests, with a token that may only read the repository (`permissions: contents: read`). The folder becomes a git repository unless it is already inside one or git is missing |
 | `suraes run [file.sur]` | Compile (fast backend) and run. A single file without a project also works. `--sandbox` (macOS) runs it in the system sandbox: it reads and writes only in the folders named with `--allow DIR`; it cannot read other files (the home folder, /etc, /Volumes; the system libraries stay readable), start other programs, send signals to other processes, or reach other services such as the pasteboard or ssh-agent; and it has no network unless `--net` is given (then TCP, UDP, and name lookups). For a program you did not write, or one a model wrote |
 | `suraes build [--release]` | Binary. `--release` = LLVM backend + full optimization |
 | `suraes build --target wasm32` | For the browser/edge |
@@ -183,7 +183,7 @@ fun saves(store: Store) {
 | `suraes explain [code]` | List the [error codes](../errors/README.md), or name one (`suraes explain E0301`) and link to its page, which has a wrong and a right example |
 | `suraes test` / `suraes bench` | Tests / benchmarks |
 | `suraes fmt` | The **official formatter, with no options**. One style for everyone. `--migrate` rewrites old syntax the new way (`fn` → `fun`, `match` → `when`, `and` → `&&`, `int` → `Int`, `{k: v}` → `[k: v]`, `0..n` → `0..<n`, `extend` → `extension`, library names such as `xs.len()` → `xs.count`); `--migrate --program main.sur files…` does the same for the modules of one program |
-| `suraes lint` | Linter (including `perf`, `style`, `correctness`) |
+| `suraes lint` | Reports the modules of the project (files and folders in `src/` and `tests/`) whose name is a catch-all (`util`, `utils`, `common`, `misc`, `helper`, `helpers`), and fails if there are any ([Project layout](../project-layout.md#no-catch-all-modules)). The checks that need types, such as slow code (`@allow(slow)`), are errors of `suraes check` and `suraes build` |
 | `suraes add <package>[@version]` | Add a dependency: an official package by name, or any package with `--git URL` / `--path DIR` |
 | `suraes doc` | Documentation from `///` comments |
 | `suraes repl` | Interactive REPL (since Phase 1) |

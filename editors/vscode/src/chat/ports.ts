@@ -7,7 +7,7 @@ import type {
   HostMessage,
   QuestionId,
 } from '../../../chat-core/src/index.ts';
-import type {Router} from '../services/router-models.ts';
+import type {Combo, Router} from '../services/router-models.ts';
 
 /** The view, through which the controller draws. */
 export interface ChatView {
@@ -38,6 +38,9 @@ export interface ChatSettings {
   readonly trusted: boolean;
   /** Hermes makes changes without asking: in a trusted folder, unless set to ask. */
   readonly hermesAutoEdits: boolean;
+  /** The model Hermes answers with, of its list ("custom:9router-azure:suraes");
+   *  empty: the default of its config.yaml. */
+  readonly hermesModel: string;
   /** The setting's model folders, as written. */
   readonly modelFolders: readonly string[];
   readonly speech: {
@@ -107,6 +110,8 @@ export interface Agents {
   ): AgentBackend;
   hermes(launcher: string, project: string): AgentBackend;
   hermesReady(launcher: string): boolean;
-  /** Where Hermes's requests are logged (9router), if it goes through one. */
+  /** This machine's 9router as Hermes knows it (its log, its provider), if any. */
   router(): Router | undefined;
+  /** The combos of that 9router, with their strategies. */
+  combos(router: Router): Promise<Combo[]>;
 }

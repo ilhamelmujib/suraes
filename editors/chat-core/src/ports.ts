@@ -34,6 +34,12 @@ export interface AgentExit {
 
 /** An agent or model that answers. Its answers come as `AgentEvent`s; requests return
  *  false when the agent cannot take them now (not ready, busy, no such question). */
+/** A model an agent can answer with: its name in the agent's list, and its id. */
+export interface AgentModel {
+  readonly name: string;
+  readonly id: string;
+}
+
 export interface AgentBackend {
   readonly capabilities: AgentCapabilities;
   /** It has started and takes messages. */
@@ -51,6 +57,11 @@ export interface AgentBackend {
   load(sessionId: string): Promise<boolean>;
   /** Whether the agent makes changes to the project's files without asking. */
   autoEdits(on: boolean): Promise<void>;
+  /** The models it can answer with (Hermes's list); none when it has no choice. */
+  models?(): readonly AgentModel[];
+  /** Answers with model `id` from now on, in this conversation and the next ones; false
+   *  when the agent refused it. */
+  chooseModel?(id: string): Promise<boolean>;
   onEvent(listener: (e: AgentEvent) => void): Disposable;
   onExit(listener: (x: AgentExit) => void): Disposable;
   dispose(): void;

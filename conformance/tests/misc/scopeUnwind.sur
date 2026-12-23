@@ -1,0 +1,62 @@
+// A panic or `cancel()` in the block of a `scope` ends the scope: its tasks are
+// cancelled and waited for before what they borrow is freed.
+import std.task
+import std.time
+
+class Box: Drop {
+    let name: String
+    let users: Atomic[Int]
+
+    fun drop() {
+        assert(self.users.load() == 0, "{self.name} freed while a task uses it")
+    }
+}
+
+fun child(b: Box, ch: Channel[Int]) {
+    let _ = b.users.add(1)
+    defer {
+        let _ = b.users.add(-1)
+        ch.close()
+        assert(b.name.startsWith("box-"), b.name)
+    }
+    time.sleep(3.0)
+}
+
+fun inner(i: Int, fail: Bool) {
+    let b = Box(name="box-{i}", users=Atomic(0))
+    let ch = Channel[Int](capacity=2)
+    defer {
+        assert(b.users.load() == 0, "a task still runs")
+    }
+    scope {
+        let _ = spawn child(b, ch)
+        scope {
+            let _ = spawn child(b, ch)
+            if fail {
+                panic("block {i}")
+            }
+            let _ = ch.receive()
+            time.sleep(3.0)
+        }
+    }
+}
+
+fun main() {
+    let start = time.now()
+    for i in 0..<300 {
+        scope {
+            let t = spawn inner(i, false)
+            t.cancel()
+        }
+    }
+    for i in 0..<20 {
+        scope {
+            let t = spawn inner(i, false)
+            time.sleep(0.002)
+            t.cancel()
+        }
+    }
+    let t = task.spawnDetached { inner(7, true) }
+    print(t.joinResult())
+    print(time.now() - start < 2.5)
+}

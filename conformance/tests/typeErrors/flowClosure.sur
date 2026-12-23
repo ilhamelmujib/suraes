@@ -1,0 +1,11 @@
+// expect: this closure changes a variable outside it, and `map` uses it in a task
+import std.flow
+
+fun main() {
+    var n = 0
+    let f = flow.of([1]).map { x ->
+        n += x
+        n
+    }
+    print(f.toList(), n)
+}

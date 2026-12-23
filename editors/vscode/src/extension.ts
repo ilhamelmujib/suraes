@@ -15,7 +15,7 @@ import {chooseModel, showHistory} from './platform/pickers.ts';
 import {RESTARTING, readChatSettings} from './platform/settings.ts';
 import {PROPOSED, VsWorkspace, proposedId} from './platform/workspace.ts';
 import {hermesReady} from './services/hermes-setup.ts';
-import {hermesRouter} from './services/router-models.ts';
+import {combos, hermesRouter} from './services/router-models.ts';
 import {SessionStore} from './services/sessions.ts';
 
 const agents: Agents = {
@@ -24,6 +24,7 @@ const agents: Agents = {
   hermes: (launcher, project) => new HermesAgent(launcher, project),
   hermesReady: launcher => hermesReady({launcher}),
   router: () => hermesRouter(),
+  combos: router => combos(router),
 };
 
 function memento(m: vscode.Memento): KeyValue {
@@ -124,6 +125,9 @@ function activateChat(context: vscode.ExtensionContext): void {
       // Hermes's approval of edits changes in its session, without a restart
       if (e.affectsConfiguration('suraes.chat.hermesEdits'))
         controller.editsChanged();
+      // the router of Hermes's answers changes in its session, without a restart
+      if (e.affectsConfiguration('suraes.chat.hermesModel'))
+        controller.hermesModelChanged();
       if (
         RESTARTING.some(k => e.affectsConfiguration(k)) ||
         e.affectsConfiguration('suraes.path')

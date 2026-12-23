@@ -29,7 +29,12 @@ function ago(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-type ModelItem = vscode.QuickPickItem & {action?: string; file?: string};
+type ModelItem = vscode.QuickPickItem & {
+  action?: string;
+  file?: string;
+  /** A combo of this machine's 9router: Hermes's model id of it. */
+  router?: string;
+};
 
 /** The models by short name, in their folders; also "Browse…" for a file elsewhere and
  *  "Add a folder…". Choosing one saves "suraes.chat.model", which restarts the model. */
@@ -68,6 +73,23 @@ export async function chooseModel(
         'agent with its own models (~/.hermes/config.yaml) · may write only in this folder',
       file: HERMES,
     });
+    // while Hermes runs: the combos of this machine's 9router, as the page's routers
+    const routers = controller.hermesRouters();
+    if (routers.length > 0) {
+      items.push({
+        label: '9Router on this Mac',
+        kind: vscode.QuickPickItemKind.Separator,
+      });
+      const now = controller.status.hermesModelId;
+      for (const r of routers) {
+        items.push({
+          label: (r.id === now ? '$(check) ' : '') + r.label,
+          description: `${r.combo} · ${r.models} model${r.models === 1 ? '' : 's'}`,
+          detail: r.description,
+          router: r.id,
+        });
+      }
+    }
   } else if (process.platform === 'darwin') {
     items.push({
       label: '$(cloud-download) Set up Hermes…',
@@ -120,6 +142,14 @@ export async function chooseModel(
     matchOnDescription: true,
   });
   if (!picked) return;
+  if (picked.router) {
+    await config().update(
+      'chat.hermesModel',
+      picked.router,
+      vscode.ConfigurationTarget.Global,
+    );
+    return;
+  }
   if (picked.action === 'setupHermes') return setupHermes();
   if (picked.action === 'browse') return browseModel();
   if (picked.action === 'folder')
