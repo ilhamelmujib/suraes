@@ -1,0 +1,7 @@
+import account
+import account.{Token}
+
+fun main() {
+    let Token(v) = account.token()
+    print(v)
+}

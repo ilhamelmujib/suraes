@@ -1,4 +1,7 @@
 // std.flow: cold streams, their operators, errors, and what stops when.
+//
+// Where the order of values from two tasks matters, one waits for the other through a
+// channel (`steps`): sleeps of some milliseconds gave another order on a busy machine.
 import std.channel
 import std.flow
 import std.task
@@ -20,6 +23,20 @@ fun timed(xs: [(Double, Int)]) -> flow.Flow[Int] = flow.make { out: flow.Out[Int
     for (d, x) in xs {
     time.sleep(d)
     out.emit(x)?
+}
+    ok(())
+}
+
+/// The values of each list in turn: a list only once `go` has a value for it (the first
+/// at once).
+fun steps(xs: [[Int]], go: Channel[Bool]) -> flow.Flow[Int] = flow.make { out: flow.Out[Int] ->
+    for i in 0..<xs.count {
+    if i > 0 {
+        let _ = go.receive()
+    }
+    for x in xs[i] {
+        out.emit(x)?
+    }
 }
     ok(())
 }
@@ -66,29 +83,54 @@ fun errors() {
     print(r, runs.load())
     print(flow.of([1, 2, 3]).retry(3).take(2).toList())
     let bad: flow.Flow[Int] = flow.fail(Error.msg("broken"))
-    print(bad.toList(), bad.merge(flow.every(0.01)).toList(), flow.every(5.0).zip(bad.map { it }).take(1).merge(flow.of([(1, 2)])).first())
+    print(bad.toList(), bad.merge(flow.every(0.01)).toList(), flow.every(5.0).zip(bad.map { it }).toList())
+    // the first value ends the other flow, which has none yet
+    print(flow.every(5.0).zip(flow.every(5.0)).merge(flow.of([(1, 2)])).first())
 }
 
 fun together() {
     let m = counted("b", 3).merge(flow.of([7, 8])).toList()
     print(m.map { l -> l.sorted() })
     print(flow.of([1, 2, 3]).zip(flow.of(["a", "b"])).toList())
-    let a = timed([(0.0, 1), (0.2, 2)])
-    let b = timed([(0.1, 10), (0.2, 20)])
-    print(a.combineLatest(b) { x, y -> x + y }.toList())
+    let goA = Channel[Bool](capacity=1)
+    let goB = Channel[Bool](capacity=1)
+    let sums = steps([[1], [2]], goA).combineLatest(steps([[10], [20]], goB)) { x, y -> x + y }
+    print(sums.onEach { s ->
+        if s == 11 {
+            goA.send(true)
+        } else if s == 12 {
+            goB.send(true)
+        }
+    }.toList())
     print(flow.every(0.001).merge(flow.every(0.001)).take(5).toList().map { l -> l.count })
 }
 
 fun overTime() {
-    print(timed([(0.0, 1), (0.01, 2), (0.3, 3), (0.01, 4)]).debounce(0.12).toList())
+    let quiet = Channel[Bool](capacity=2)
+    print(steps([[1, 2], [3, 4]], quiet).debounce(0.2).onEach { _ -> quiet.send(true) }.toList())
     print(timed([(0.0, 1), (0.0, 2)]).throttle(10.0).toList())
     print(timed([(0.0, 1), (5.0, 2)]).timeout(0.1).toList())
-    let latest = timed([(0.0, 1), (0.05, 2), (0.05, 3)]).flatMapLatest { x ->
-        timed([(0.0, x), (0.25, x * 100)])
+    // each value comes while the flow of the one before it sleeps
+    let next = Channel[Bool](capacity=4)
+    let latest = steps([[1], [2], [3]], next).flatMapLatest { x ->
+        timed([(0.0, x), (if x == 3 { 0.0 } else { 5.0 }, x * 100)])
     }
-    print(latest.toList())
+    print(latest.onEach { _ -> next.send(true) }.toList())
     print(flow.of([1, 2]).flatMapLatest { x -> if x == 2 { flow.fail(Error.msg("two")) } else { flow.of([x]) } }.toList().isOk())
-    let slow = timed([(0.0, 1), (0.05, 2), (0.0, 3), (0.0, 4)]).conflate().onEach { _ -> time.sleep(0.15) }
+    // 2, 3 and 4 come while the collector is busy with 1
+    let busy = Channel[Bool](capacity=1)
+    let sent = Channel[Bool](capacity=1)
+    let burst = flow.make { out: flow.Out[Int] ->
+        steps([[1], [2, 3, 4]], busy).collect { x -> out.emit(x) }?
+        sent.send(true)
+        ok(())
+    }
+    let slow = burst.conflate().onEach { x ->
+        if x == 1 {
+            busy.send(true)
+            let _ = sent.receive()
+        }
+    }
     print(slow.toList())
     print(flow.of([1, 2, 3]).buffer(8).toList())
 }

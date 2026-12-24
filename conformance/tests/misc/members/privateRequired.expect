@@ -1,0 +1,10 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `Token` cannot be made here: its field `value` is private to module `account`
+ --> tests/misc/members/privateRequired.sur:4:16
+  |
+4 |     print(Token().shown())
+  |                ^
+  = mark the field `public`, or add a function to module `account` that makes the value
+  = 1 more type errors; fix this one first

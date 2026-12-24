@@ -1,0 +1,156 @@
+// A lambda run in place (`map`, `forEach`, `filter`) that copies a struct into a
+// `var` and gives a field of the copy a new value: the field's old value is freed,
+// as in a function body. The copy is a variable of the lambda, which numbers its
+// variables from its own start: one whose number is that of the list being read
+// (`pad` moves `s` to the number of `p`) is still not the list.
+
+struct Inner {
+    xs: [Int] = []
+}
+
+struct Outer {
+    id: Int
+    inner: Inner = Inner()
+}
+
+struct Deep {
+    name: String
+    outer: Outer
+    tags: [String] = []
+}
+
+// the new value is made in the lambda
+fun fresh() {
+    let s = [Outer(id=1, inner=Inner(xs=[3]))]
+    let m = s.map { o ->
+        var p = o
+        p.inner = Inner(xs=[1, 2])
+        p
+    }
+    print("{m.count} {m[0].inner.xs} {s[0].inner.xs}")
+}
+
+// the new value comes from a captured list
+fun captured() {
+    let l = [Inner(xs=[4, 5]), Inner(xs=[6])]
+    let s = [Outer(id=1, inner=Inner(xs=[3])), Outer(id=2)]
+    let m = s.map { o ->
+        var p = o
+        p.inner = l[0]
+        p
+    }
+    print("{m[0].inner.xs} {m[1].inner.xs} {l[0].xs} {s[0].inner.xs}")
+}
+
+// the struct is read from a captured list by index
+fun ranged() {
+    let s = [Outer(id=1, inner=Inner(xs=[3])), Outer(id=2, inner=Inner(xs=[8, 9]))]
+    let m = (0..<2).map { i ->
+        var p = s[i]
+        p.inner = Inner(xs=[i, 7])
+        p
+    }
+    print("{m[0].inner.xs} {m[1].inner.xs} {s[1].inner.xs}")
+}
+
+// `s` has the number `p` has in the lambda
+fun sameNumber() {
+    let pad = 1
+    let s = [Outer(id=pad, inner=Inner(xs=[3]))]
+    let m = s.map { o ->
+        var p = o
+        p.inner = Inner(xs=[1, 2])
+        p
+    }
+    let w = s.map { o ->
+        var p = o
+        p = Outer(id=5, inner=Inner(xs=[4]))
+        p
+    }
+    print("{m[0].inner.xs} {w[0].id} {w[0].inner.xs} {s[0].inner.xs}")
+}
+
+// fields of fields, strings, and several assignments
+fun nested() {
+    let a = 1
+    let b = 2
+    let s = [Deep(name="n{a}", outer=Outer(id=1, inner=Inner(xs=[3])), tags=["t{b}"])]
+    let m = s.map { o ->
+        var p = o
+        p.outer.inner.xs = [1, 2]
+        p.tags = ["u{a}", "v"]
+        p.name = "m{b}"
+        p.outer.inner = Inner(xs=[9])
+        p.tags = p.tags + ["w"]
+        p
+    }
+    print("{m[0].name} {m[0].outer.inner.xs} {m[0].tags} {s[0].name} {s[0].tags}")
+}
+
+// assignments in loops and branches of the lambda
+fun loops() {
+    let s = [Outer(id=1, inner=Inner(xs=[3])), Outer(id=2)]
+    let m = s.map { o ->
+        var p = o
+        for k in 0..<3 {
+            p.inner = Inner(xs=[k, o.id])
+        }
+        for x in p.inner.xs {
+            p.id += x
+        }
+        if p.id > 4 {
+            p.inner.xs = []
+        }
+        p
+    }
+    print("{m[0].id} {m[0].inner.xs} {m[1].id} {m[1].inner.xs}")
+}
+
+// the copy is not the lambda's value
+fun notReturned() {
+    let s = [Outer(id=1, inner=Inner(xs=[3]))]
+    var n = 0
+    s.forEach { o ->
+        var p = o
+        p.inner = Inner(xs=[1, 2])
+        n += p.inner.xs.count
+    }
+    let t = s.filter { o ->
+        var p = o
+        p.inner.xs = [1, 2, 3]
+        p.inner.xs.count == 3
+    }
+    print("{n} {t.count}")
+}
+
+// a lambda in a lambda, and a lambda kept in a variable
+fun lambdas() {
+    let s = [[Outer(id=1, inner=Inner(xs=[3]))], [Outer(id=2)]]
+    let m = s.map { row ->
+        var r = row
+        r = r.map { o ->
+            var p = o
+            p.inner = Inner(xs=[o.id])
+            p
+        }
+        r
+    }
+    let f = { o: Outer ->
+        var p = o
+        p.inner = Inner(xs=[1, 2])
+        p
+    }
+    let one = f(s[0][0])
+    print("{m[0][0].inner.xs} {m[1][0].inner.xs} {one.inner.xs} {s[0].map(f)[0].inner.xs}")
+}
+
+fun main() {
+    fresh()
+    captured()
+    ranged()
+    sameNumber()
+    nested()
+    loops()
+    notReturned()
+    lambdas()
+}

@@ -6,7 +6,11 @@
 - **A directory = the parent module** of the files it contains. No `mod.sur` or `__init__` file is needed.
 - All items are **private** to their module by default. `public` makes an item visible from outside.
 - **`internal`** makes an item visible in every module of its package, and nowhere else (Kotlin's `internal`, Swift's `package`, Rust's `pub(crate)`): `internal fun parseHeader(…)` in `src/wire.sur` can be imported by `src/client.sur`, but not by a program that uses the package. In a program, `internal` items are visible in all of the program's own modules. `internal` is a word only before an item; it can still be used as a name.
-- Struct fields are also private by default. A struct whose fields are all `public` may be built with the automatic constructor from outside its module.
+- **Fields, methods and computed properties** follow the same rule, also those of an enum or an `extension`: private to the module that declares them, unless they are marked `public` or `internal`. Three things follow from it:
+  - The automatic constructor may be called from another module when the call gives no private field and every private field has a default value. `p.with(x=3)` may change the fields that can be seen, and keeps the others.
+  - A member that a protocol of the type declares may be used wherever the value is: `a.title()` on a `class Account: Titled`, whether or not `title` is marked `public`.
+  - The cases of an enum and their fields, and what a protocol declares, are as visible as the enum or the protocol.
+- A package's own use of its private members is checked when the package itself is built or tested, not when a program that depends on it is.
 
 ```
 myApp/
@@ -37,7 +41,7 @@ import c "math.h"                      // C header (see §6.6)
 
 - **Circular imports** between modules are not allowed. The compiler reports the cycle.
 
-> **Implementation status (Phase 3.1):** modules within a program are supported by `suraes run`, `check`, and `build`, and are resolved relative to the directory of the main file; in a `suraes` project (Phase 3b.3) they are resolved relative to `src/`. Since Phase 4.1 each module has its own namespace: the same top-level name may appear in different modules, and `import m.{x as y}` is supported. Field/method visibility is not checked yet.
+> **Implementation status (Phase 3.1):** modules within a program are supported by `suraes run`, `check`, and `build`, and are resolved relative to the directory of the main file; in a `suraes` project (Phase 3b.3) they are resolved relative to `src/`. Since Phase 4.1 each module has its own namespace: the same top-level name may appear in different modules, and `import m.{x as y}` is supported.
 - **Prelude** (official list; always imported automatically):
   - the primitive types and `List`, `Map`, `Set`, `Range`;
   - `Option`/`some`/`nil`, `Result`/`ok`/`err`, `Error`;
@@ -173,7 +177,7 @@ fun saves(store: Store) {
 | `suraes run [file.sur]` | Compile (fast backend) and run. A single file without a project also works. `--sandbox` (macOS) runs it in the system sandbox: it reads and writes only in the folders named with `--allow DIR`; it cannot read other files (the home folder, /etc, /Volumes; the system libraries stay readable), start other programs, send signals to other processes, or reach other services such as the pasteboard or ssh-agent; and it has no network unless `--net` is given (then TCP, UDP, and name lookups). For a program you did not write, or one a model wrote |
 | `suraes build [--release]` | Binary. `--release` = LLVM backend + full optimization |
 | `suraes build --target wasm32` | For the browser/edge |
-| `suraes build --target x86_64-windows` | A Windows `.exe` (x86-64), linked with MinGW-w64: `x86_64-w64-mingw32-gcc` when building on Linux or macOS, `gcc` on Windows (MSYS2), or `$CC`. The executable needs no MinGW DLLs |
+| `suraes build --target x86_64-windows` | A Windows `.exe` (x86-64), linked with MinGW-w64: `x86_64-w64-mingw32-gcc` when building on Linux or macOS, `gcc` on Windows ([suraes on Windows](#suraes-on-windows)), or `$CC`. The executable needs no MinGW DLLs |
 | `suraes build --target aarch64-ios` / `aarch64-ios-sim` | An iOS executable (iOS 15 and later, `$IPHONEOS_DEPLOYMENT_TARGET` may raise it) for an iPhone or iPad, or for the simulator on an Apple-chip Mac, linked with Xcode's `clang` (`xcrun -sdk iphoneos`/`iphonesimulator`). Runs in the simulator with `xcrun simctl spawn booted ./program`; for a device it must be signed and put in an app. iOS runs no other programs, so `std.process` returns an error there |
 | `suraes build --target aarch64-android` / `x86_64-android` | An Android executable (Android 9, API level 28, and later; `$SURAES_ANDROID_API` may raise it), linked with the `clang` of the Android NDK: `$ANDROID_NDK_HOME`, `$ANDROID_NDK_ROOT`, or the newest in the `ndk` folder of the Android SDK (`$ANDROID_HOME`, or Android Studio's usual place). Runs on a device or emulator with `adb push program /data/local/tmp/ && adb shell /data/local/tmp/program`; its pages are aligned to 16 KiB, as Google Play requires |
 | `suraes build --lib -o lib.a` / `-o lib.so` | A library of the program's `@export` functions with the suraes runtime in it, for a program written in another language: static (`.a`, every target) or shared (`.so`, Linux and Android). The runtime starts on the first call of `suraes_init()` (the library has no `main`), and a thread the runtime did not start calls `suraes_thread_attach()` before it calls a suraes function. Functions borrow their arguments; a `String` they return belongs to the caller (`suraes_str_release`) |
@@ -195,6 +199,32 @@ fun saves(store: Store) {
 | `suraes lsp` | Language server (VS Code, Neovim, JetBrains, …); the VS Code extension also has a chat panel that runs `suraes chat --json` |
 
 > **Implementation status (Phase 2.9):** `suraes build <file.sur> [-o output]` exists, with a Cranelift backend (not yet LLVM), for a subset of the language (including closures, generics, `Result`, `any` types, `class`, `std.fs`, `Set`, `defer`, `arena`, `spawn`, `par for`, `std.json`, `std.http`, tensors and `std.ai`, as well as `import c` and `import py`). Since Phase 3c the Rust compiler (interpreter and Cranelift) has been removed: `suraes build` uses suraes's own backend, `suraes run` builds and then runs, and `suraes repl` compiles each input.
+
+### suraes on Windows
+
+The Windows archive (`suraes-<version>-x86_64-windows.zip`) holds `bin\suraes.exe`, for
+Windows 10 and later on x86-64. Unpack it and put its `bin` folder on `PATH`.
+
+- **A linker:** `suraes` links with the `gcc` of [MinGW-w64](https://www.mingw-w64.org/),
+  taken from `PATH`: [WinLibs](https://winlibs.com/) (`winget install BrechtSanders.WinLibs.POSIX.UCRT`),
+  [MSYS2](https://www.msys2.org/) or [w64devkit](https://github.com/skeeto/w64devkit).
+  The environment variable `CC` names another one. The programs it makes are single
+  `.exe` files that need no DLL of MinGW.
+- **Paths** may be written with `\` or `/` (`suraes run src\main.sur`); what follows `--`
+  goes to the program unchanged.
+- **Line ends:** a source file with `\r\n`, as git checks files out on Windows, is the
+  same program as with `\n`.
+- **Packages** (`suraes add`, `suraes update`, a build with dependencies) need
+  [Git for Windows](https://git-scm.com/download/win): `git`, and the `sh` that comes
+  with it, which `suraes` finds also when it is not on `PATH`.
+- **Caches** are in `%LOCALAPPDATA%\suraes`, and packages in `%USERPROFILE%\.suraes`.
+- **Not there yet:** `suraes app` (apps are built on macOS and Linux), `suraes run --sandbox`,
+  generators (`std.iter` `generate`) and `disk` tensors, which panic with a message, and
+  unix sockets.
+- **Windows itself differs:** a file that is open cannot be removed or replaced, and a
+  connection to a port nobody listens on is refused only after about two seconds.
+
+A program for Windows can also be built on macOS or Linux with `--target x86_64-windows`.
 
 ### `suraes.toml`
 

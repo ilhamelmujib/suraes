@@ -1,0 +1,93 @@
+// Model files opened and let go of again and again: the workers read the weights of the
+// next linear ahead of its use, and must not touch a file that is not mapped any more
+// (this ended with a segmentation fault).
+import std.ai.*
+import std.ai.io
+import std.ai.nn
+import std.fs
+
+const COLS = 256
+const ROWS = 1104
+const FILES = 4
+const EACH = 4
+
+fun num(inout b: [UInt8], x: Int, k: Int) {
+    for i in 0..<k {
+        b.append(UInt8((x >> (8 * i)) & 255))
+    }
+}
+
+fun string(inout b: [UInt8], s: String) {
+    num(&b, s.byteCount(), 8)
+    b.addAll(s.bytes())
+}
+
+/// A GGUF file with `EACH` Q8_0 weights whose values are all `v`.
+fun write(path: String, v: Int) -> Result[(), Error] {
+    var b: [UInt8] = []
+    num(&b, 0x46554747, 4)
+    num(&b, 3, 4)
+    num(&b, EACH, 8)
+    num(&b, 0, 8)
+    let size = COLS * ROWS / 32 * 34
+    for i in 0..<EACH {
+        string(&b, "w{i}")
+        num(&b, 2, 4)
+        num(&b, COLS, 8)
+        num(&b, ROWS, 8)
+        num(&b, 8, 4)
+        num(&b, i * size, 8)
+    }
+    while b.count % 32 != 0 {
+        b.append(0)
+    }
+    var block: [UInt8] = []
+    // a scale of 1 (float16), then 32 values
+    num(&block, 0x3C00, 2)
+    for _ in 0..<32 {
+        num(&block, v, 1)
+    }
+    for _ in 0..<(size / 34 * EACH) {
+        b.addAll(block)
+    }
+    fs.writeBytes(path, b)
+}
+
+/// The sum of the results of every weight of one file, twice, so that what follows each
+/// weight is known the second time.
+fun use(path: String, x: Float[?, ?]) -> Result[Double, Error] {
+    let g = io.gguf(path)?
+    var s = 0.0
+    for _ in 0..<2 {
+        for i in 0..<EACH {
+            s += Double(nn.linear(x, g.tensor[Float[?, ?]]("w{i}")?).max())
+        }
+    }
+    ok(s)
+}
+
+fun main() -> Result[(), Error] {
+    for i in 0..<FILES {
+        write("reopen{i}.gguf", i + 1)?
+    }
+    let x = ones(1, COLS)
+    var right = 0
+    for round in 0..<40 {
+        let i = round % FILES
+        let want = Double(2 * EACH * COLS * (i + 1))
+        if (use("reopen{i}.gguf", x)? - want).abs() < want * 0.01 {
+            right += 1
+        }
+        // weights made in memory, freed at once
+        let w = ones(ROWS, COLS) * Double(i + 1)
+        let h = nn.linear(nn.linear(x, w)[:, :COLS], w)
+        if h.shape.1 != ROWS {
+            print("shape", h.shape)
+        }
+    }
+    print("right", right)
+    for i in 0..<FILES {
+        fs.remove("reopen{i}.gguf")?
+    }
+    ok(())
+}

@@ -1,0 +1,59 @@
+import std.unicode.*
+import std.fs
+
+/// The text of code points in hexadecimal: `0065 0301`.
+fun textOf(s: String) -> String {
+    var out = ""
+    for w in s.splitWhitespace() {
+        var x = 0
+        for c in w.chars() {
+            x = x * 16 + (c.digitToInt(16) ?? 0)
+        }
+        out += Char(x).toString()
+    }
+    out
+}
+
+fun main() -> Result[(), Error] {
+    // Unicode's own tests (a part of them: see tests/data/unicode.txt)
+    var breaks = 0
+    var forms = 0
+    var wrong = 0
+    for line in (fs.readText("unicode.txt")?).lines() {
+        if line.startsWith("#") {
+            continue
+        }
+        if line.startsWith("/") {
+            let want = line.split("/").map { textOf(it.replace("x", " ")) }.filter { !it.isEmpty }
+            let s = want.join("")
+            breaks += 1
+            if s.graphemes() != want || s.graphemeCount() != want.count {
+                wrong += 1
+                print("wrong:", line)
+            }
+            continue
+        }
+        let c = line.split(";").map { textOf(it) }
+        forms += 1
+        for (i, x) in c.enumerate() {
+            let k = i >= 3
+            if x.nfc() != c[if k { 3 } else { 1 }] || x.nfd() != c[if k { 4 } else { 2 }] || x.nfkc() != c[3] || x.nfkd() != c[4] {
+                wrong += 1
+                print("wrong:", line, i)
+            }
+        }
+    }
+    print(breaks, forms, wrong)
+
+    // what people type
+    print("👨‍👩‍👧 é 🇮🇩🇯🇵".graphemes())
+    print("नमस्ते".graphemes(), "각".nfd().graphemeCount(), "👍🏽".graphemeCount())
+    print("a\r\nb".graphemeCount(), "a\r\nb".graphemes().count, "abc".graphemeCount(), "".graphemes().count, "".graphemeCount())
+    print("👍🏽👍🏽👍🏽".firstGraphemes(2), "ab".firstGraphemes(5), "ab".firstGraphemes(0) == "")
+    print(graphemeBreaks("ae\u{301}b".chars()), graphemeBreaks([]))
+    print("e\u{301}".nfc() == "é", "é".nfd().count, "ﬁ２".nfkc(), "ﬁ".nfc(), "Å".nfkd().count, "".nfc() == "")
+    // marks in the wrong order, and more of them than anyone writes
+    print("q\u{307}\u{323}".nfc() == "q\u{323}\u{307}".nfc())
+    print(("a" + "\u{301}".repeat(1000)).graphemeCount(), ("a" + "\u{301}".repeat(1000)).nfc().count)
+    ok(())
+}

@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: field `balance` of `Account` is private to module `account`
+ --> tests/misc/members/privateField.sur:4:33
+  |
+4 |     print(Account.open("Ana", 5).balance)
+  |                                 ^
+  = mark it `public` in module `account`, or `internal` for the other modules of its package

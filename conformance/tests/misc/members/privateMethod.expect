@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: method `allowed` of `Account` is private to module `account`
+ --> tests/misc/members/privateMethod.sur:4:41
+  |
+4 |     print(Account.open("Ana", 5).allowed(3))
+  |                                         ^
+  = mark it `public` in module `account`, or `internal` for the other modules of its package

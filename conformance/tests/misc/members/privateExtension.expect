@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: method `hidden` of `Int` is private to module `account`
+ --> tests/misc/members/privateExtension.sur:4:44
+  |
+4 |     print(account.token().shown(), 3.hidden())
+  |                                            ^
+  = mark it `public` in module `account`, or `internal` for the other modules of its package

@@ -16,6 +16,8 @@ permissions: read-all
 
 jobs:
   image:
+    # not for the builds of main that suraes-packages' CI uses (tags `main-<commit>`)
+    if: ${{ !startsWith(github.event.release.tag_name, 'main-') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

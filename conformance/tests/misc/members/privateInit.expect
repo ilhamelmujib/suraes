@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `Account` cannot be made here: its field `balance` is private to module `account`
+ --> tests/misc/members/privateInit.sur:4:18
+  |
+4 |     print(Account("Ana", balance=1000).total())
+  |                  ^
+  = mark the field `public`, or add a function to module `account` that makes the value

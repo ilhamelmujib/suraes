@@ -26,7 +26,8 @@ err(Error("run 2 failed"))
 ok([10, 12])
 err(Error("no 10")) 1
 ok([1, 2])
-err(Error("broken")) err(Error("broken")) ok(some((1, 2)))
+err(Error("broken")) err(Error("broken")) err(Error("broken"))
+ok(some((1, 2)))
 start b
 stop b
 ok([1, 2, 3, 7, 8])

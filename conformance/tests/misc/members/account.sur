@@ -1,0 +1,54 @@
+//! Types with private, internal and public members, for the tests beside it.
+
+public protocol Titled {
+    fun title() -> String
+    var short: String
+}
+
+public class Account: Titled {
+    public owner: String
+    internal limit: Int = 100
+    balance: Int = 0
+    short: String = "acc"
+    // a field may still be named by the word
+    internal: Int = 7
+
+    public static fun open(owner: String, balance: Int) -> Account = Account(owner=owner, balance=balance)
+
+    public fun put(n: Int) {
+        if allowed(n) {
+            balance += n
+        }
+    }
+
+    public fun total() -> Int = balance + internal
+    fun title() -> String = "{owner}: {balance}"
+    internal fun raise(n: Int) {
+        limit += n
+    }
+    fun allowed(n: Int) -> Bool = n <= limit
+    static fun secret() -> Int = 42
+    var doubled: Int { balance * 2 }
+}
+
+public struct Point {
+    public x: Int
+    public y: Int
+    tag: String = "p"
+
+    public fun text() -> String = "{tag}({x}, {y})"
+}
+
+/// A value nobody else can make.
+public struct Token {
+    value: String
+
+    public fun shown() -> String = "{value.count} characters"
+}
+
+public fun token() -> Token = Token(value="abc")
+
+extension Int {
+    public fun euros() -> String = "{self} EUR"
+    fun hidden() -> Int = self
+}

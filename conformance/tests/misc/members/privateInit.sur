@@ -1,0 +1,5 @@
+import account.{Account}
+
+fun main() {
+    print(Account("Ana", balance=1000).total())
+}

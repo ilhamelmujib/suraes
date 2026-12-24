@@ -1,0 +1,50 @@
+// Functions and constants of the built-in modules, imported by name: called directly, under
+// another name, with written type arguments, and as values; a local name still wins.
+import std.env.{args}
+import std.fs.{readText, writeText, remove}
+import std.json.{encode, decode}
+import std.http.{reply, Response}
+import std.math.{sqrt, cos as cosine, PI}
+import std.task.{spawnDetached, checkCancel}
+import std.task.{spawnDetached as start}
+import std.time.*
+
+@derive(Json)
+struct P {
+    x: Int
+    name: String
+}
+
+const ROOT = sqrt(81.0)
+
+fun answer() -> Response = reply("a body long enough to be on the heap", status=201)
+
+fun shadowed(sqrt: (Double) -> Double) -> Double = sqrt(9.0)
+
+fun main() -> Result[(), Error] {
+    let word = "value {args().count}, too long to be anywhere but on the heap"
+    print(spawnDetached { word + "!" }.join())
+    print(start { 6 * 7 }.join())
+    let t = spawnDetached {
+        checkCancel()
+        [word]
+    }
+    print(t.join().count)
+    print("{sqrt(16.0)} {cosine(0.0)} {PI > 3.14} {ROOT}")
+    print(shadowed { it + 1.0 })
+    print([1.0, 4.0].map { sqrt(it) })
+    let text = encode(P(x=1, name=word))
+    print(text)
+    print((decode[P](text)?).name == word)
+    print(answer().status)
+    sleep(0.001)
+    print(now() > 0.0)
+    let f = "importedStd.{now()}.tmp"
+    writeText(f, word)?
+    print(readText(f)? == word)
+    remove(f)?
+    print(readText(f).isErr())
+    let encode = 5
+    print(encode)
+    ok(())
+}
