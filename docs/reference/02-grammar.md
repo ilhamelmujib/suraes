@@ -18,7 +18,7 @@ and can constrain a language model to write programs that parse.
 ```ebnf
 program        = { NL } { item { NL } } ;
 
-item           = { attribute } [ "public" ] item_body ;
+item           = { attribute } [ "public" | "internal" ] item_body ;
 item_body      = import_decl | fn_decl | struct_decl | class_decl | enum_decl
                | protocol_decl | extend_decl | const_decl | type_alias | static_var | static_let ;
 
@@ -63,14 +63,14 @@ struct_decl    = "struct" IDENT [ generic_params ] [ ":" type_list ] [ where_cla
                  "{" { NL } { member SEP { NL } } [ member ] "}" ;
 class_decl     = "class"  IDENT [ generic_params ] [ ":" type_list ] [ where_clause ]
                  "{" { NL } { member SEP { NL } } [ member ] "}" ;
-member         = { attribute } [ "public" ] ( field | fn_decl | property | const_decl ) ;
+member         = { attribute } [ "public" | "internal" ] ( field | fn_decl | property | const_decl ) ;
 field          = [ "let" ] IDENT ":" type [ "=" expr ] ;     (* `let`: never changes after the value is made *)
 property       = [ "static" ] "var" IDENT ":" type block ;  (* computed, read without `()`;
                                                              `static`: of the type, `T.name` *)
 
 enum_decl      = "enum" IDENT [ generic_params ] [ ":" type_list ] [ where_clause ]
                  "{" { NL } { enum_member SEP { NL } } [ enum_member ] "}" ;
-enum_member    = variant | { attribute } [ "public" ] ( fn_decl | property ) ;
+enum_member    = variant | { attribute } [ "public" | "internal" ] ( fn_decl | property ) ;
 variant        = ( IDENT | KEYWORD ) [ "(" [ variant_field { "," variant_field } [ "," ] ] ")" ]
                  [ "=" ( [ "-" ] INT | STRING ) ] ;
                  (* a case may be named by a keyword: `.var(Int)`, written after a dot;
@@ -84,7 +84,7 @@ protocol_item  = { attribute } ( fn_decl | "var" IDENT ":" type [ block ] ) ;
 
 extend_decl    = "extension" type [ ":" type_list ] [ where_clause ]
                  "{" { NL } { extension_item NL { NL } } [ extension_item ] "}" ;
-extension_item = { attribute } [ "public" ] ( fn_decl | property ) ;
+extension_item = { attribute } [ "public" | "internal" ] ( fn_decl | property ) ;
 
 type_list      = type { "+" type } ;
 ```

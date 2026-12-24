@@ -325,7 +325,7 @@ Add one with `suraes add postgres`:
     <td width="50%" valign="top">
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-markdown.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/markdown">markdown</a></b><br>
-      Markdown to HTML: all of CommonMark and GitHub’s extensions, with a safe mode for text from users. Ahead of goldmark on documents, with a third of its memory.
+      Markdown to HTML: all of CommonMark and GitHub’s extensions, footnotes, alerts and heading ids, with a safe mode for text from users. Ahead of goldmark and comrak, with less memory than either.
     </td>
   </tr>
 </table>

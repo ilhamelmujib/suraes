@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: field `balance` of `Account` is private to module `account`
+ --> tests/misc/members/privateFieldSet.sur:5:6
+  |
+5 |     a.balance = 1000
+  |      ^
+  = mark it `public` in module `account`, or `internal` for the other modules of its package

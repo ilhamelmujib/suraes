@@ -9,7 +9,47 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ## [Unreleased]
 
+### Breaking
+
+- **Private fields and methods are private.** The reference always said that a field or method
+  without `public` belongs to its module, but the compiler did not check it. Now reading,
+  writing or calling one from another module is an error (E0203), and so is a constructor
+  call, `with` or pattern that names a private field. To move: mark the member `public`, or
+  `internal` for the other modules of its package; the error names the member and its module.
+  A member that a protocol of the type declares stays usable. A package is checked when it is
+  built itself, so one that has not moved still compiles in the programs that use it, but its
+  members without `public` can no longer be used from outside.
+
 ### Added
+
+- **The compiler runs on Windows (x86-64).** `sh tools/release.sh x86_64-windows` makes
+  `suraes-<version>-x86_64-windows.zip` with `bin/suraes.exe`. It links with the `gcc` of
+  MinGW-w64 from `PATH` (WinLibs, MSYS2 or w64devkit; `CC` names another), and the programs
+  it makes need no DLL of MinGW. Paths may be written with `\` or `/`, and a project is
+  found from a folder inside it without `$PWD`. The compiler no longer needs the tools of
+  a Unix system there: it moves and removes its files with `cmd` (`compiler/host.sur`),
+  and `run`, `test`, `bench` and `repl` name their programs `.exe`. The package commands
+  (`add`, `update`, a build with dependencies) need Git for Windows, whose `sh` is found
+  also when it is not in `PATH`. The language server reads the `file:///c%3A/…` addresses
+  of Windows. Not there yet: `suraes app`, `run --sandbox`, and generators (as in Windows
+  programs before). Checked under Wine, where the compiler built
+  for Windows compiles itself to the same object, byte for byte, as on macOS, and with the
+  language's conformance suite and eight packages on a Windows machine
+  ([suraes on Windows](docs/reference/06-modules-tooling.md#suraes-on-windows)).
+- **A source file with the line ends of Windows is the same program.** `\r\n` is read as
+  `\n`, so a string of several lines holds no `\r` when git checked the file out on
+  Windows, and `suraes fmt --check` does not report such a file.
+- **`internal` before a field, method or property**: visible in the whole package and nowhere
+  else, as for items. `internal` items of the standard library are no longer visible to programs.
+- **`std.unicode`: text as people see it.** `"👨‍👩‍👧".graphemeCount()` is 1: `graphemes()`,
+  `graphemeCount()`, `firstGraphemes(n)` and `graphemeBreaks(chars)` split text into
+  user-perceived characters (UAX #29), and `nfc()`, `nfd()`, `nfkc()`, `nfkd()` normalize
+  it (UAX #15), for Unicode 17. All lines of Unicode's two test files pass
+  (`tools/unicodecheck.sur`); a part of them is in `tests/misc/unicode.sur`.
+- **`docs/dependencies.md`: how the parts of a program get what they use.** Dependency
+  injection with a protocol and a parameter, connected in `main`, with fakes in tests; which
+  form to pass, and why there is no container.
+- **`SURAES_TIMES=1`** prints how long each stage of a build took.
 
 - **`suraes doc --check` compiles the examples.** Every code block in a doc comment that
   is a complete program (it has `fun main`) is type-checked, with the project's modules and
@@ -203,6 +243,15 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Changed
 
+- **Builds are about three times as fast.** The compiler optimizes functions and writes
+  their machine code over all CPU cores, and parses modules so too; the fields of a class
+  are worked out once, not at every `x.name`; and the lists that may live on the stack are
+  found in one pass over a function. The programs are the same byte for byte (compared
+  for arm64 and x86-64 on macOS and Linux, and arm64 Android). On an M5 Mac with ten
+  cores: a todo app with the `ui` package (`build --lib`) 4.2 → 1.5 s, the
+  compiler itself 12.7 → 4.8 s. The peak memory is higher, since many functions are
+  worked on at once: 0.9 → 1.5 GB for the todo app, 2.8 → 3.8 GB for the compiler.
+
 - **The coding conventions are rewritten in suraes's own words, with their sources named.**
   `docs/coding-conventions.md` now opens with what the style is for (nothing happens out of
   sight, one spelling for one idea, plain words, shallow code), uses its own examples, and
@@ -395,6 +444,110 @@ version is `0.x`, a minor release may break code: every such change is listed un
   a third larger than before, the price of the fixed codes.
 
 ### Fixed
+
+- **Programs link with the current MinGW-w64 on Windows.** The runtime asked the C library
+  for `_setjmp`, which only the old `msvcrt.dll` has, so with a MinGW-w64 made for the
+  Universal C Runtime (the default of MSYS2 and WinLibs, and what GitHub's Windows runners
+  have) every program stopped at `undefined reference to _setjmp`. The compiler now makes
+  that code itself, and both C libraries work.
+- **C functions with more arguments than registers.** From the ninth integer or float
+  argument on (on x86-64 from the seventh integer), a C function called through `@extern`
+  or `mem.call_va` got garbage; on Windows, a call through a pointer with more
+  than four could overwrite the caller's variables. They now go on the stack as each
+  platform wants them, and `import c` no longer refuses such functions.
+- **A field assigned in a lambda leaked its old value.** In the lambda of `map`, `forEach`,
+  `filter` and the like, `var p = o; p.inner = v` kept what `p.inner` held before, and the
+  program ended with "memory leak"; in a function body it was freed. A `var` of such a
+  lambda also kept its old value on `p = v` when the list the method reads happened to be
+  declared at the same position in the function as `p` in the lambda.
+- **Tasks that nobody joins no longer crash programs on Windows.** winpthreads could give
+  the record of a detached thread to a new one while the old thread was still ending, and
+  the new task then started without its data. Threads are now joined, by the next task to
+  end, instead of detached.
+- **Recursion that is too deep in a task is reported on Windows too.** Only the main thread
+  kept enough of its stack for the message, so in a task the program ended without a word.
+- **Programs for Windows link, run other programs, and reach the network again.**
+  `--target x86_64-windows` had stopped linking (`posix_memalign`, which Windows does not
+  have: the buffers of streams now come from `_aligned_malloc` there). `process.run` gave
+  the program the wrong arguments (the addresses of its buffers, not of their text). Every
+  connection of `std.net` ended in `connection timed out`: Winsock numbers the events of
+  `poll` in its own way, and the wait asked for none it knows. And a wait with a time
+  limit (`receive(timeout=…)`, `channel.withTimeout`) did not end in time: the nanoseconds
+  of Windows are 4 bytes, and 8 were read.
+- **macOS: closing a socket no longer hangs when a task starts to wait for it.** A `close()`
+  (of a listener, for example) at the moment another task began its first wait in `accept` or
+  `read` could block in the kernel for ever, and the process could not even be killed. The
+  runtime no longer lets the two overlap.
+- **A model file that was closed could still be read, which ended the program.** While
+  `nn.linear` works on one weight, idle workers read the next one ahead of its use. They
+  went on doing so after the file was let go of, so a program that opened GGUF files one
+  after another (or dropped a model right after using it) could end with a segmentation
+  fault. A weight is now forgotten, and its reading stopped, before its memory goes.
+- **The state of an optimizer is freed with it.** `Adam`, `AdamW`, and `Sgd` keep two
+  numbers (float64 on the CPU) for each parameter, and none was ever freed: a program that
+  trains several models kept the state of every one. 400 small trainings took 368 MB, and
+  now 21 MB.
+- **Closing a stream ends the stages before it at once.** `close()` of a `std.channel`
+  stream only took effect before the last stage when the next value came; without one, each
+  stage stayed as a task that waits for ever (40 KB). `take(n)` left the stages before it
+  the same way. **The source channel is closed at once too**, so a `send` to it panics from
+  then on; before, the first one was still taken. `trySend` gives false.
+- A stage of a stream whose function panics ends the stream. Its receiver waited for ever.
+- A panic that a program goes on from (`joinResult`, `scope`) no longer keeps the text that
+  was printed for it, 200 bytes or more each time.
+- **A tensor taken out of a value made for the expression no longer stays.** In
+  `model(x).logits.sum()`, `layers()[0] * 2.0`, `pair().0.T`, `(a ?? b).sum()`, or a
+  branch or block used in the same way, the tensor was never freed: 3000 rounds of a small
+  test took 68 MB, and now 3 MB. The same for a model or result used where it is made
+  (`make().save(path)`, `Model.load(path)?.w`, `Model.load(path).isOk()`,
+  `io.load_npy[T](path).isErr()`, `Config.default().name`).
+- **Files that do not load no longer keep memory.** `Model.load(path)` with a missing or
+  damaged parameter, and `io.load_npy[T](path)` with another shape, kept the whole file
+  mapped, and their messages (also those of `io.gguf` and `mnist.load`) stayed. A program
+  that handled such an error could end with "memory leak". `model.save` freed no `Float`
+  parameter it had written.
+- **`process.run` frees all it uses:** 16 bytes stayed for each program, and the copies of
+  the arguments when one had a NUL byte.
+- `suraes doc` listed the private methods and properties of enums and extensions, and `--check`
+  asked for their documentation. It shows only the ones marked `public`, as for structs and
+  classes; `--private` still shows all.
+- `suraes doc` left the computed properties of types out of their pages. They have a section of
+  their own.
+- **Functions of the built-in modules can be imported by name.** After
+  `import std.task.{spawnDetached}` or `import std.math.{sqrt}`, a direct call ended with
+  "calling `sqrt` is not supported by suraes yet"; only `math.sqrt(x)` worked. Now
+  `sqrt(x)` works too, also under another name (`{sqrt as root}`), after
+  `import std.math.*`, and for constants (`PI`), in every built-in module.
+- **`http.serve` refuses a request that is cut off inside its headers.** A client that went
+  away before the empty line at their end had its request handled as if it were whole; it
+  now gets status 400 and the handler does not run, as for a body that is cut off.
+- **A response whose body is cut off no longer keeps memory.** `http.get` and the others
+  gave an error, as they should, but what had arrived of the body was never freed.
+- **`parMap` and `par for` no longer keep memory at each call.** The small objects that their
+  threads made were out of reach of the threads of the next call once they were freed, so a
+  program that calls them again and again grew without end: 400 calls that make 128,000 lists
+  each took 3.75 GB, and now 46 MB. A thread that starts goes on with the memory of one that
+  ended. The compiler had this itself: `suraes test` with six test files of a big package took
+  3.9 GB, and now 1.7 GB, as with one. `tests/native/parMapFree.sur`.
+
+- **A thread of the app that called a suraes library gives its memory back when it ends.** Its
+  runtime state (`suraes_thread_attach`) and the small objects made on it were kept for good, so
+  an app whose threads come and go grew with each one. A `.so` from `suraes build --lib` is now
+  never unloaded (`-z nodelete`), as threads that called it run its code when they end.
+
+- **A task is freed when it has ended and its `Task` is gone.** Each `spawn` and
+  `task.spawnDetached` kept 160 bytes for good, so a server with a task for each connection
+  grew without end. A `Task` is now counted like a `Channel`, and owns the task's result:
+  - `t.join()` a second time gives the same result, as documented; a text or a list came back
+    empty, read from memory that was already freed. So does `t.joinResult()` after a panic.
+  - The result of a task that nobody joins is freed; it was reported as a memory leak.
+  - A panic in a `par for` waits for its other threads, which still use the caller's values,
+    before it goes on.
+
+- **The value of an `arena`, `do` or `unsafe` block used at once is freed.**
+  `count(arena { make() })`, `"{do { name }}"` or `(unsafe { items }).count` kept the value for
+  good, which the program then reported as a memory leak when it ended. 0.6 had this too.
+  `tests/misc/blockValues.sur`.
 
 - **Reading a folder as a file on Linux gave a panic.** `fs.readBytes` of a folder on ext4 ended
   the program with an integer overflow (the system says such a folder is as big as a number can

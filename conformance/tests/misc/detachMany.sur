@@ -1,0 +1,21 @@
+// Many tasks that nobody joins, each started as soon as the last one is done: the thread
+// of an ended task may still be ending then (on Windows a new thread could get its record,
+// and the program crashed).
+import std.task
+
+fun main() {
+    var done = 0
+    for i in 0..<2000 {
+        let t = task.spawnDetached { ["a{i}", "b{i}"].map { it + "!" }.count }
+        while !t.isDone() {}
+        if t.joinResult().isOk() {
+            done += 1
+        }
+    }
+    print(done)
+    for i in 0..<2000 {
+        let t = task.spawnDetached { let _ = ["a{i}", "b{i}"].map { it + "!" } }
+        while !t.isDone() {}
+    }
+    print("ended")
+}

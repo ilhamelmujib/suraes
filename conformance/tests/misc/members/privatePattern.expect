@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: field `value` of `Token` is private to module `account`
+ --> tests/misc/members/privatePattern.sur:5:9
+  |
+5 |     let Token(v) = account.token()
+  |         ^
+  = mark it `public` in module `account`, or `internal` for the other modules of its package

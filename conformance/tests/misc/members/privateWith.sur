@@ -1,0 +1,5 @@
+import account.{Point}
+
+fun main() {
+    print(Point(x=1, y=2).with(tag="q").text())
+}

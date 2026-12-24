@@ -1,0 +1,32 @@
+// Values of `arena`, `do` and `unsafe` blocks used at once: each is freed (0.6 leaked them).
+struct F { xs: [[Int]] }
+class C { v: [Int] }
+fun mk(i: Int) -> F = F(xs=[[i, i + 1], [i]])
+fun size(f: F) -> Int = f.xs.count
+fun main() {
+    let g = mk(7)
+    let last = { f: F -> f.xs.count }
+    print(last(arena { mk(1) }), size(arena { mk(1) }), size(arena { let x = mk(2); x }), size(arena { g }))
+    print(last(do { mk(1) }), size(do { mk(1) }), size(do { let x = mk(2); x }), size(do { g }), size(unsafe { let x = mk(2); x }), size(unsafe { g }))
+    print("{arena { [1, 2, 3] }}", arena { "a{g.xs.count}" }, (arena { "b{g.xs.count}" }).count, arena { mk(3) }.xs[0][1])
+    arena {
+        print(size(arena { mk(1) }), size(arena { g }))
+    }
+    let o = C(v=[1])
+    print((do { o }).v.count, (arena { some(mk(4)) }).map { it.xs.count })
+    for x in arena { [[1], [2]] } { print(x) }
+    when arena { mk(5).xs } { xs -> print(xs.count) }
+    if let some(q) = arena { some([g.xs.count, 2]) } { print(q) }
+    print(g.xs.count, o.v)
+    more(o, g)
+}
+
+fun more(o: C, g: F) {
+    print((unsafe { o }).v.count, (unsafe { g.xs })[0].count, (unsafe { g }).xs.count, size((do { g })))
+    let s = "ab{o.v.count}"
+    print((unsafe { s }).count, (do { s }) + "x", unsafe { s } == s, "{do { s }}")
+    for x in unsafe { g.xs } { print(x) }
+    if (unsafe { g.xs }).isEmpty { print("no") }
+    let h = unsafe { do { arena { g } } }
+    print(h.xs.count, [unsafe { s }, do { s }], (unsafe { some(s) }) ?? "none")
+}

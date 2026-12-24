@@ -1,0 +1,97 @@
+// A `Task` keeps its result: it can be joined again, kept after its `scope`, copied, sent
+// to another task, or never joined at all, and its result is freed with the last copy.
+import std.task
+
+class Loud: Drop {
+    name: String
+
+    fun drop() {
+        print("freed", name)
+    }
+}
+
+fun text(n: Int) -> String = "value {n}, too long to be anywhere but on the heap"
+
+/// A task that outlives its scope.
+fun escaped() -> Task[String] {
+    scope {
+        let t = spawn { text(1) }
+        return t
+    }
+}
+
+fun failing() -> Task[Int] = task.spawnDetached {
+    if text(9).count > 0 {
+        panic("boom {text(9).count}")
+    }
+    1
+}
+
+struct Kept {
+    t: Task[[String]]
+    n: Int
+}
+
+/// Freed when the last `Task` goes, here at the end of the function (the tasks ended with
+/// their scope).
+fun objects() {
+    let o = scope { spawn { Loud(name="object") } }
+    print(o.join().name, o.join().name)
+    let p = scope { spawn { some(Loud(name="inside")) } }
+    if let some(x) = p.join() {
+        print(x.name)
+    }
+    print("still here")
+}
+
+fun main() {
+    // joined twice: the same result
+    scope {
+        let t = spawn { [text(1), text(2)] }
+        var a = t.join()
+        a.append("more")
+        print(a.count, t.join().count, t.join()[1])
+    }
+    let e = escaped()
+    print(e.join() == e.join(), e.isDone())
+    // never joined
+    scope {
+        let t = spawn { text(3) }
+        let u = spawn { (text(3), 4) }
+        spawn { text(5) }
+        print(t.isDone() || true, u.isDone() || true)
+    }
+    let _ = task.spawnDetached { text(6) }
+    // copies, in a list, a struct, and another task
+    var ts: [Task[String]] = []
+    scope {
+        for i in 0..<3 {
+            ts.append(spawn { text(i) })
+        }
+    }
+    let k = Kept(t=task.spawnDetached { [text(7)] }, n=1)
+    let k2 = k
+    print(ts.map { it.join().count }, k2.t.join() == k.t.join())
+    scope {
+        let t = ts[0]
+        let other = spawn { t.join() + "!" }
+        print(other.join())
+    }
+    ts = []
+    // a panic is given each time too
+    let f = failing()
+    print(f.joinResult(), f.joinResult())
+    scope {
+        let g = spawn {
+            if text(1).count > 0 {
+                panic("in the scope")
+            }
+            text(2)
+        }
+        print(g.joinResult(), g.joinResult())
+    }
+    // straight from a call, and an object
+    print(task.spawnDetached { text(8) }.join())
+    objects()
+    print("end")
+}

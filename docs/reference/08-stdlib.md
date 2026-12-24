@@ -37,6 +37,7 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.base64` | `encode decode encodeInto decodeBytes`: base64 (RFC 4648), standard and URL-safe, with or without padding, in lines (MIME, PEM), strict readers (see [below](#stdbase64)) |
 | `std.url` | `parse` → `Url`, `build(Parts)`, `percentEncode percentDecode parseQuery encodeQuery`: URLs (RFC 3986), percent-escapes and query strings (see [below](#stdurl)) |
 | `std.uuid` | `v4 v7 parse fromBytes fromWords` → `Uuid` (`toString simple urn bytes words version isNil time compare`): UUIDs (RFC 9562) (see [below](#stduuid)) |
+| `std.unicode` | on `String`: `graphemes graphemeCount firstGraphemes nfc nfd nfkc nfkd`; `graphemeBreaks combiningClass`: user-perceived characters (UAX #29) and normalization (UAX #15) (see [below](#stdunicode)) |
 | `std.log` | `trace debug info warn error at` → `Event` (`str int float bool msg send`), `logger()` → `Logger`, `setLevel level enabled setText setTime useStdout`: structured logging as JSON lines or logfmt (see [below](#stdlog)) |
 | `std.env` | `args()`, `var(name) -> String?` |
 | `std.process` | `run(cmd, args) -> Result[Int, Error]`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code; `exit(code)` |
@@ -437,6 +438,28 @@ fun main() {
 - The random bits are the system's (`arc4random_buf` on macOS, `getentropy` on Linux and WebAssembly, `rand_s` on Windows), taken a kilobyte at a time into a pool of each worker thread: asking for 16 bytes at a time costs 150 to 700 ns, a kilobyte about 7 ns per id. Bytes are cleared from the pool once handed out.
 - `parse` is a NEON kernel on arm64, an SSE2 kernel on x86-64 (System V and Windows) and reads eight digits at once in a word on WebAssembly (SWAR: no table, no branch per digit); `toString` writes two digits at a time into a new string. On an M-series Mac: `v4` 8 ns, `v7` 22 ns, `toString` 16 ns, `parse` 2.3 ns (36 characters; 1.7 ns for the 32 digits alone, 2.5 ns with `urn:uuid:`, 2.1 ns to reject a bad one). Rust's `uuid` crate 1.29 (with `fast-rng`): 18.5, 44.5, 22.6 and 4.3 ns (2.9 for 32 digits, 9.5–14.6 ns to reject); Go's `google/uuid` 1.6: 242 (18 with its random pool turned on), 214, 16.8 and 13.1 ns. On x86-64, the same Mac under Rosetta (so only indicative) takes 5.3 ns for the 36 characters, 3.3 ns for the 32 digits and 5.1 ns with `urn:uuid:`, loop included, where Rust's crate built for `x86_64-apple-darwin` takes 17.7, 6.3 and 17.4 ns and the SWAR path 12.3, 11.3 and 12.9 ns. On wasm32 `parse` takes the SWAR path (about 8.5 ns on the same Mac), slower than Rust's.
 - `parse` accepts exactly 32 hex digits in either case, with hyphens only at 8, 13, 18, and 23, alone, in braces, or after `urn:uuid:`, and nothing else.
+
+## `std.unicode`
+
+```suraes
+import std.unicode.*
+
+fun main() {
+    let family = "👨‍👩‍👧"
+    print(family.count, family.graphemeCount())     // 5 1
+    print("né!".graphemes())                        // ["n", "é", "!"], also when é is e and an accent
+    print("👍🏽👍🏽👍🏽".firstGraphemes(2))               // 👍🏽👍🏽
+    print("e\u{301}".nfc() == "é")                  // true
+    print("ﬁ２".nfkc())                              // fi2
+}
+```
+
+- A `String` counts, slices and iterates in code points (`Char`). A person sees *grapheme clusters*: a letter with its accents, a flag, a family joined into one picture. Use these methods where a person sees the result: a cursor, the delete key, a limit on a name.
+- `graphemes() -> [String]`, `graphemeCount() -> Int`, `firstGraphemes(n) -> String` follow the extended grapheme clusters of UAX #29, with the rules for Indic conjuncts and joined pictures. `graphemeBreaks(cs: [Char]) -> [Int]` gives the positions in code points where they start, and the length at the end (`[]` for no text).
+- `nfc()`, `nfd()`, `nfkc()` and `nfkd()` are the normalization forms of UAX #15. The same text can be written with other code points: compare, search and store it after `nfc()`. The K forms also drop differences of looks (`ﬁ`, `２`, `㎏`): for search keys and account names, not for text to show. Text that is in form C already is returned as it is.
+- `combiningClass(c: Char) -> Int` is the canonical combining class (0 for a character that starts one).
+- The data is Unicode 17.0 (`tools/genstdunicode.sur`), and all lines of Unicode's `GraphemeBreakTest.txt` and `NormalizationTest.txt` pass, with every other code point its own normal form (`tools/unicodecheck.sur`; a part of them is in the test suite). A program that does not import the module does not carry the tables.
+- On an M-series Mac, `graphemeCount` reads 235 MB/s of Hindi and 263 MB/s of mixed text with pictures, flags and accents (Swift's `String.count`: 144 and 346), and ASCII at 1.2 GB/s (Swift 1.1); `graphemes` makes 133 and 108 MB/s (Swift 63 and 99; 64 against 106 for ASCII). `nfc` of the mixed text takes 98 MB/s and `nfd` 142 (Foundation: 33 and 9); `nfd` of Hindi is slower than Foundation's (140 against 231).
 
 ## `std.log`
 

@@ -1,0 +1,21 @@
+@@@ run
+@@@ stdout
+3 2 value 2, too long to be anywhere but on the heap
+true true
+true true
+[48, 48, 48] true
+value 0, too long to be anywhere but on the heap!
+err(Error("boom 48")) err(Error("boom 48"))
+err(Error("in the scope")) err(Error("in the scope"))
+value 8, too long to be anywhere but on the heap
+object object
+inside
+still here
+freed inside
+freed object
+end
+@@@ stderr
+panic: boom 48
+ --> tests/misc/taskHandles.sur:25:14
+panic: in the scope
+ --> tests/misc/taskHandles.sur:87:22

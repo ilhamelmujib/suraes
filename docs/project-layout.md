@@ -165,6 +165,9 @@ store, asks the rule, and writes the answer. `Result` and `?` keep that code sho
 that it needs few tests of its own. This is why the rules live in `model.sur` or
 `rules.sur`, apart from `store.sur` and `service.sur`.
 
+How a service gets its database, its mailer, and its clock, and how a test replaces them,
+is described in [Passing dependencies](dependencies.md).
+
 ## Platform differences stay in the file
 
 A function that differs by platform is written once for each, side by side, with `@cfg`:

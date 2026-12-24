@@ -1,0 +1,6 @@
+import account.{Account}
+
+fun main() {
+    let a = Account.open("Ana", 5)
+    a.balance = 1000
+}
