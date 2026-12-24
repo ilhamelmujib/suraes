@@ -1,0 +1,314 @@
+/* The skin of the whole site: the look of the home page (website/assets/home.css) on
+   every page that `suraes doc --pages` builds. website/build.sh puts this file at the
+   end of site.css, so equal selectors here win. One ground, dark in both themes; brass
+   for what matters; the mono face for labels; hairlines instead of boxes. */
+
+:root {
+  color-scheme: dark;
+  --bg: #0b100e;
+  --fg: #e6e9e3;
+  --muted: #98a29c;
+  --border: #1f2a25;
+  --panel: #101815;
+  --link: #d2b06a;
+  --code-bg: #17201c;
+  --good: #7cc29b;
+  --bad: #e3907a;
+  --err: #ef8a7a;
+  --code-block: #080d0b;
+  --hair: rgba(201, 164, 92, 0.16);
+  --header: 4rem;
+}
+html { background: radial-gradient(70rem 40rem at 82% -6rem, rgba(201, 164, 92, 0.08), transparent 70%), radial-gradient(60rem 36rem at -10% 110%, rgba(143, 195, 168, 0.05), transparent 70%), #060a08; background-attachment: fixed; }
+body { background: transparent; color: var(--fg); }
+::selection { background: rgba(201, 164, 92, 0.3); }
+
+/* The header: a quiet bar, labels in the mono face, one outlined action */
+header.site { gap: 2rem; background: rgba(6, 10, 8, 0.72); border-bottom-color: rgba(201, 164, 92, 0.1); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+header.site .brand { font-size: 1.1rem; letter-spacing: 0.02em; }
+header.site .brand img { height: 1.5rem; }
+header.site nav { justify-content: flex-end; gap: 2rem; font: 0.68rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; }
+header.site nav a { padding: 0.5rem 0; color: #8b968f; }
+header.site nav a:hover { color: var(--paper); }
+header.site .repo { margin: 0; padding: 0; width: 2.2rem; justify-content: center; font-size: 0; gap: 0; background: none; border-color: transparent; box-shadow: none; }
+header.site .repo svg { fill: #8b968f; }
+header.site .repo:hover { transform: none; background: none; border-color: transparent; box-shadow: none; }
+header.site .repo:hover svg { fill: var(--paper); }
+header.site .action { margin: 0; height: 2rem; padding: 0 0.9rem 0 0.75rem; color: var(--brass); background: none; box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.45); font: 500 0.68rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; }
+header.site .action:hover { transform: none; filter: none; color: var(--ink); background: var(--brass); box-shadow: none; }
+header.site .search-open { height: 2rem; padding: 0 0.3rem 0 0.5rem; background: none; border-color: transparent; }
+header.site .search-open span { display: none; }
+header.site .search-open:hover { border-color: rgba(201, 164, 92, 0.45); }
+header.site nav a.current { color: var(--paper); box-shadow: inset 0 -1px 0 var(--brass); }
+header.site nav { gap: clamp(1.2rem, 2.2vw, 2.4rem); }
+@media (max-width: 76rem) { header.site nav { justify-content: flex-start; gap: clamp(1rem, 2vw, 1.6rem); } }
+/* a phone or a small tablet: the links are a second row of the bar, all in view */
+@media (max-width: 58rem) {
+  :root { --header: 6.2rem; }
+  header.site, html:has(#stage) header.site { flex-wrap: wrap; align-content: center; gap: 0.5rem 0.6rem; padding: 0 1rem; }
+  header.site .brand { margin-right: auto; }
+  header.site nav, html:has(#stage) header.site nav { order: 9; flex: 0 0 100%; justify-content: space-between; gap: 0.4rem; font-size: 0.62rem; letter-spacing: 0.08em; }
+  header.site nav a { padding: 0.65rem 0; }
+}
+
+/* The page: more air, a larger and lighter title, hairlines of brass */
+.page { gap: 4rem; }
+main.content { padding: 4.5rem 0 7rem; }
+.page.wide main.content { padding: 0; }
+main.content { font-size: 1.02rem; line-height: 1.75; color: #c9cfc9; }
+h1, h2, h3, h4 { color: var(--paper); }
+h1 { margin-bottom: 1.6rem; font-size: clamp(2.4rem, 4.2vw, 3.5rem); font-weight: 500; line-height: 1.04; letter-spacing: -0.035em; }
+/* the first paragraph under a title is the page's opening line */
+main.content > h1 + p { margin-bottom: 2rem; font-size: 1.2rem; line-height: 1.6; color: #c3cac5; }
+h2 { margin: 4.2rem 0 1.2rem; padding-top: 2rem; border-top: 0; font-size: 1.7rem; letter-spacing: -0.02em; background: linear-gradient(90deg, var(--brass), rgba(201, 164, 92, 0)) left top / 5rem 1px no-repeat; }
+h1 + h2 { padding-top: 0; background: none; }
+h3 { margin-top: 2.6rem; font-size: 1.18rem; font-weight: 500; }
+h4 { font: 500 0.72rem/1.4 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--brass); }
+a { color: var(--link); }
+strong, b { color: var(--paper); font-weight: 600; }
+hr { border-top-color: var(--hair); }
+
+/* Code: darker than the page, a hairline round it */
+:not(pre) > code { padding: 0.1em 0.38em; color: #dfe4dd; background: rgba(238, 240, 234, 0.07); border-radius: 4px; }
+pre.code { padding: 1.2rem 1.4rem; background: rgba(8, 13, 11, 0.78); border-color: var(--hair); border-radius: 12px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+p.run { font: 0.68rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
+
+/* Tables: mono labels over hairlines */
+th, td { padding: 0.75rem 1rem 0.75rem 0; border-bottom-color: rgba(238, 240, 234, 0.08); }
+th { font: 500 0.66rem/1.4 var(--mono); letter-spacing: 0.18em; color: var(--brass); border-bottom: 1px solid var(--hair); }
+td:first-child { color: var(--paper); }
+blockquote { padding: 1rem 1.3rem; color: #c9cfc9; background: rgba(201, 164, 92, 0.05); border-left: 1px solid var(--brass); border-radius: 0; }
+
+/* The book's chapters and the outline of the page: small, in the mono face */
+nav.book, aside.toc { padding-top: 4.9rem; font-size: 0.82rem; }
+nav.book li a { padding: 0.36rem 0 0.36rem 1rem; border-left: 1px solid rgba(238, 240, 234, 0.08); color: #8b968f; transition: color 0.2s, border-color 0.2s; }
+nav.book li a:hover { color: var(--paper); border-left-color: #8b968f; }
+nav.book li a.current { color: var(--brass); font-weight: 500; border-left-color: var(--brass); }
+aside.toc p { margin-bottom: 1rem; font: 500 0.62rem/1 var(--mono); letter-spacing: 0.2em; color: #77847c; }
+aside.toc li a { padding: 0.24rem 0; font-size: 0.8rem; color: #8b968f; }
+aside.toc li a:hover { color: var(--paper); }
+nav.pager { margin-top: 5rem; padding-top: 1.6rem; border-top-color: var(--hair); font: 500 0.72rem/1.5 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.book-contents { font: 500 0.7rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
+
+/* Landing pages (packages, benchmarks): the grounds go, the eyebrows are labels */
+.hero, .block, .dark, .block.tint, .stats-band, .racing, .final { background: none; }
+.hero::before, .hero::after { display: none; }
+@media (prefers-color-scheme: dark) { .dark, .hero, .block.tint, .stats-band { background: none; } }
+.eyebrow { display: flex; align-items: center; gap: 0.8rem; font: 500 0.7rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--brass); }
+.eyebrow::before { content: ""; flex: none; width: 2rem; height: 1px; background: currentColor; opacity: 0.7; }
+.hero.short { padding: 5.5rem 0 3.5rem; }
+.hero h1 { font-size: clamp(2.5rem, 4.6vw, 4rem); font-weight: 500; letter-spacing: -0.035em; }
+.hero .sub, .lead p { color: #b5bdb8; }
+.lead h2 { background: none; padding-top: 0; }
+.block { padding: 5rem 0; }
+.block + .block { border-top: 1px solid var(--hair); }
+
+/* Cards and charts are glass: a hairline, no fill to speak of */
+.card, .chart, .pillar { background: rgba(9, 14, 12, 0.6); border-color: var(--hair); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.card { border-radius: 14px; transition: border-color 0.25s, transform 0.25s, background 0.25s; }
+.card:hover { border-color: rgba(201, 164, 92, 0.6); background: rgba(14, 21, 18, 0.72); }
+.card h3, .chart h3 { background: none; }
+.card dt, .pkg-links, .card .more { font-family: var(--mono); letter-spacing: 0.12em; }
+.pkg-head h3 { font-size: 1.3rem; font-weight: 500; }
+.pkg-head code { font-size: 0.68rem; color: var(--brass); background: none; padding: 0; }
+.pkg-links { font-size: 0.68rem; text-transform: uppercase; }
+.checks { border-top-color: rgba(238, 240, 234, 0.08); }
+.checks li { border-bottom-color: rgba(238, 240, 234, 0.08); }
+.chart { border-radius: 14px; }
+.chart .sub, .bar-row .lang, .bar-row .val, .chart .note { color: #98a29c; }
+.bar-row .track { height: 3px; background: rgba(238, 240, 234, 0.07); border-radius: 0; }
+.bar-row .fill { border-radius: 0; background: #77847c; }
+.bar-row.us .fill { background: linear-gradient(90deg, var(--brass-dark), #e9cf8f); box-shadow: 0 0 12px rgba(201, 164, 92, 0.5); }
+.bar-row.us .lang, .bar-row.us .val { color: var(--brass); }
+.chart .note { border-top-color: rgba(238, 240, 234, 0.08); }
+.method { color: #77847c; }
+
+/* Buttons and the badge */
+.btn { height: 2.9rem; border-radius: 10px; font-weight: 500; }
+.btn.ghost, .btn.line { border-color: rgba(238, 240, 234, 0.16); color: var(--paper); background: rgba(6, 10, 8, 0.4); }
+.btn.ghost:hover, .btn.line:hover { border-color: var(--brass); }
+.badge { background: none; border-color: var(--hair); font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; }
+
+/* The search */
+.palette-box { background: rgba(9, 14, 12, 0.92); border-color: var(--hair); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.palette-kind { font-family: var(--mono); color: var(--brass); }
+
+/* The footer: links in the mono face over one hairline */
+footer.site { padding: 3rem 1.5rem 3.4rem; background: rgba(6, 10, 8, 0.6); border-top-color: var(--hair); font-size: 0.8rem; color: #77847c; }
+footer.site nav.links { gap: 0.6rem 2rem; margin-bottom: 1.4rem; font: 0.66rem/1.6 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; }
+footer.site nav.links a { color: #98a29c; }
+footer.site nav.links a:hover { color: var(--brass); }
+
+/* The Learn contents page (learn/index.md): no side columns, the chapters as numbered
+   cards in three parts. The page is Markdown, so this goes by its heading's id. */
+.page:has(> main > #learn-suraes) { display: block; max-width: 72rem; margin: 0 auto; padding: 0 2rem; }
+.page:has(> main > #learn-suraes) > nav.book, .page:has(> main > #learn-suraes) > aside.toc { display: none; }
+main:has(> #learn-suraes) { max-width: none; padding-top: 6.5rem; counter-reset: chapter; }
+#learn-suraes { margin: 0 0 1.6rem; font-size: clamp(2.6rem, 5.4vw, 4.8rem); font-weight: 500; line-height: 1.02; letter-spacing: -0.035em; }
+#learn-suraes em { font-style: normal; color: var(--brass); }
+#learn-suraes + p { max-width: 40rem; margin-bottom: 1rem; }
+main:has(> #learn-suraes) > h2 { display: flex; align-items: center; gap: 0.8rem; margin: 4.5rem 0 1.4rem; padding: 0; background: none; font: 500 0.7rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--brass); }
+main:has(> #learn-suraes) > h2::before { content: ""; flex: none; width: 2rem; height: 1px; background: currentColor; opacity: 0.7; }
+main:has(> #learn-suraes) > ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; margin: 0; padding: 0; list-style: none; }
+main:has(> #learn-suraes) > ol > li { position: relative; display: flex; flex-direction: column; min-height: 12.5rem; margin: 0; padding: 1.5rem 1.6rem 1.6rem; border: 1px solid var(--hair); border-radius: 14px; background: rgba(9, 14, 12, 0.6); counter-increment: chapter; transition: border-color 0.3s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.3s; }
+main:has(> #learn-suraes) > ol > li::before { content: counter(chapter, decimal-leading-zero); font: 500 0.66rem/1 var(--mono); letter-spacing: 0.2em; color: var(--brass); }
+main:has(> #learn-suraes) > ol > li::after { content: "→"; position: absolute; right: 1.5rem; top: 1.3rem; color: var(--brass); opacity: 0; transform: translateX(-0.4rem); transition: opacity 0.3s, transform 0.3s; }
+main:has(> #learn-suraes) > ol > li:hover { border-color: rgba(201, 164, 92, 0.6); background: linear-gradient(180deg, rgba(201, 164, 92, 0.08), rgba(9, 14, 12, 0.6)); transform: translateY(-3px); }
+main:has(> #learn-suraes) > ol > li:hover::after { opacity: 1; transform: none; }
+main:has(> #learn-suraes) > ol > li > p { margin: 0; }
+main:has(> #learn-suraes) > ol > li > p:first-child { padding-top: 2.6rem; }
+/* a part of four chapters stands in one row */
+main:has(> #learn-suraes) > ol:has(> li:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+main:has(> #learn-suraes) > ol > li > p:first-child a { font-size: 1.4rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; color: var(--paper); text-decoration: none; }
+/* the whole card is the link */
+main:has(> #learn-suraes) > ol > li > p:first-child a::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+main:has(> #learn-suraes) > ol > li > p + p { margin-top: 0.6rem; font-size: 0.9rem; line-height: 1.6; color: #98a29c; }
+main:has(> #learn-suraes) > ol > li code { font-size: 0.82em; }
+/* beside the tutorial: three large links */
+main:has(> #learn-suraes) > ul { margin: 0; padding: 0; border-top: 1px solid var(--hair); list-style: none; }
+main:has(> #learn-suraes) > ul > li { position: relative; display: grid; grid-template-columns: 1fr 1fr auto; align-items: baseline; gap: 2rem; margin: 0; padding: 1.5rem 0; border-bottom: 1px solid var(--hair); transition: padding 0.3s; }
+main:has(> #learn-suraes) > ul > li::after { content: "→"; font-size: 1.3rem; color: var(--brass); }
+main:has(> #learn-suraes) > ul > li > p { margin: 0; font-size: 0.95rem; color: #98a29c; }
+main:has(> #learn-suraes) > ul > li > p:first-child a { font-size: clamp(1.5rem, 2.8vw, 2.3rem); font-weight: 500; letter-spacing: -0.02em; color: var(--paper); text-decoration: none; transition: color 0.3s; }
+main:has(> #learn-suraes) > ul > li > p:first-child a::after { content: ""; position: absolute; inset: 0; }
+main:has(> #learn-suraes) > ul > li:hover { padding-left: 0.8rem; }
+main:has(> #learn-suraes) > ul > li:hover > p:first-child a { color: var(--brass); }
+@media (max-width: 60rem) {
+  main:has(> #learn-suraes) > ol, main:has(> #learn-suraes) > ol:has(> li:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+  main:has(> #learn-suraes) > ul > li { grid-template-columns: 1fr auto; gap: 0.3rem 1rem; }
+  main:has(> #learn-suraes) > ul > li > p + p { grid-column: 1; grid-row: 2; }
+}
+@media (max-width: 36rem) {
+  main:has(> #learn-suraes) > ol, main:has(> #learn-suraes) > ol:has(> li:nth-child(4):last-child) { grid-template-columns: minmax(0, 1fr); }
+  main:has(> #learn-suraes) > ol > li { min-height: 0; }
+  main:has(> #learn-suraes) > ol > li > p:first-child { padding-top: 1.4rem; }
+}
+
+/* The documentation index (docs/README.md): a manual's contents, not cards. Each part has
+   its name and a line about it on the left, and on the right the chapters of the
+   reference as numbered lines, the groups of error codes as tiles, and the guides as rows.
+   A part is two rows, its name in one of a fixed height (the names are one line), so the
+   list beside them gives its height to the second row only.
+   The page is Markdown, so this goes by its heading's id. */
+.page:has(> main > #suraes-documentation) { display: block; max-width: 72rem; margin: 0 auto; padding: 0 2rem; }
+.page:has(> main > #suraes-documentation) > nav.book, .page:has(> main > #suraes-documentation) > aside.toc { display: none; }
+main:has(> #suraes-documentation) { display: grid; grid-template-columns: 16rem minmax(0, 1fr); grid-template-rows: auto auto; grid-auto-rows: 6.8rem auto; grid-auto-flow: row dense; column-gap: 4.5rem; max-width: none; padding-top: 6.5rem; }
+#suraes-documentation, #suraes-documentation + p { grid-column: 1 / -1; }
+#suraes-documentation { margin: 0 0 1.6rem; font-size: clamp(2.6rem, 5.4vw, 4.8rem); font-weight: 500; line-height: 1.02; letter-spacing: -0.035em; }
+#suraes-documentation em { font-style: normal; color: var(--brass); }
+#suraes-documentation + p { max-width: 40rem; margin-bottom: 2.5rem; }
+main:has(> #suraes-documentation) > h2 { grid-column: 1; align-self: start; margin: 3rem 0 0; padding: 2rem 0 0; border-top: 1px solid var(--hair); background: none; font-size: 1.45rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; }
+main:has(> #suraes-documentation) > h2 + p { grid-column: 1; align-self: start; margin: 0.9rem 0 0; font-size: 0.92rem; line-height: 1.65; color: #98a29c; }
+main:has(> #suraes-documentation) > h2 + p code { font-size: 0.8em; }
+main:has(> #suraes-documentation) > :is(ol, ul, table) { grid-column: 2; grid-row: span 2; align-self: start; margin: 3rem 0 0; border-top: 1px solid var(--hair); }
+
+/* the reference: eight numbered lines */
+main:has(> #suraes-documentation) > ol { padding: 0; list-style: none; counter-reset: chapter; }
+main:has(> #suraes-documentation) > ol > li { position: relative; display: flex; align-items: baseline; gap: 1.6rem; margin: 0; padding: 1.05rem 0; border-bottom: 1px solid rgba(238, 240, 234, 0.07); counter-increment: chapter; transition: padding 0.3s, background 0.3s; }
+main:has(> #suraes-documentation) > ol > li::before { content: counter(chapter, decimal-leading-zero); flex: none; width: 2rem; font: 500 0.66rem/1 var(--mono); letter-spacing: 0.2em; color: var(--brass); }
+main:has(> #suraes-documentation) > ol > li::after { content: "→"; margin-left: auto; color: var(--brass); opacity: 0; transform: translateX(-0.4rem); transition: opacity 0.3s, transform 0.3s; }
+main:has(> #suraes-documentation) > ol > li a { font-size: 1.15rem; color: var(--paper); text-decoration: none; }
+main:has(> #suraes-documentation) > ol > li a::after { content: ""; position: absolute; inset: 0; }
+main:has(> #suraes-documentation) > ol > li:hover { padding-left: 0.8rem; background: linear-gradient(90deg, rgba(201, 164, 92, 0.06), rgba(201, 164, 92, 0)); }
+main:has(> #suraes-documentation) > ol > li:hover::after { opacity: 1; transform: none; }
+
+/* error codes: a tile a group, its code large */
+main:has(> #suraes-documentation) > ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.8rem; padding: 1.4rem 0 0; list-style: none; }
+main:has(> #suraes-documentation) > ul > li { position: relative; display: flex; flex-direction: column; gap: 1.4rem; min-height: 7.2rem; margin: 0; padding: 1rem 1.05rem 1.05rem; border: 1px solid rgba(239, 138, 122, 0.2); border-radius: 12px; background: rgba(9, 14, 12, 0.6); transition: border-color 0.3s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.3s; }
+main:has(> #suraes-documentation) > ul > li > code { padding: 0; font: 500 1.5rem/1 var(--mono); letter-spacing: -0.02em; color: var(--err); background: none; }
+main:has(> #suraes-documentation) > ul > li > a { margin-top: auto; font-size: 0.86rem; line-height: 1.35; color: #b5bdb8; text-decoration: none; }
+main:has(> #suraes-documentation) > ul > li > a::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+main:has(> #suraes-documentation) > ul > li:hover { border-color: rgba(239, 138, 122, 0.6); background: linear-gradient(180deg, rgba(239, 138, 122, 0.08), rgba(9, 14, 12, 0.6)); transform: translateY(-3px); }
+main:has(> #suraes-documentation) > ul > li:hover > a { color: var(--paper); }
+
+/* guides and other places: a row each */
+main:has(> #suraes-documentation) > table { display: block; width: 100%; }
+main:has(> #suraes-documentation) > table thead { display: none; }
+main:has(> #suraes-documentation) > table tbody { display: block; }
+main:has(> #suraes-documentation) > table tr { position: relative; display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) auto; align-items: baseline; gap: 2rem; padding: 1.1rem 0; border-bottom: 1px solid rgba(238, 240, 234, 0.07); background: none; transition: padding 0.3s, background 0.3s; }
+main:has(> #suraes-documentation) > table tr::after { content: "→"; color: var(--brass); opacity: 0; transform: translateX(-0.4rem); transition: opacity 0.3s, transform 0.3s; }
+main:has(> #suraes-documentation) > table td { padding: 0; border: 0; font-size: 0.92rem; line-height: 1.6; color: #98a29c; }
+main:has(> #suraes-documentation) > table td:first-child a { font-size: 1.15rem; color: var(--paper); text-decoration: none; }
+main:has(> #suraes-documentation) > table td:first-child a::after { content: ""; position: absolute; inset: 0; }
+main:has(> #suraes-documentation) > table td code { font-size: 0.8em; }
+main:has(> #suraes-documentation) > table tr:hover { padding-left: 0.8rem; background: linear-gradient(90deg, rgba(201, 164, 92, 0.06), rgba(201, 164, 92, 0)); }
+main:has(> #suraes-documentation) > table tr:hover::after { opacity: 1; transform: none; }
+
+@media (max-width: 60rem) {
+  main:has(> #suraes-documentation) { display: block; }
+  main:has(> #suraes-documentation) > :is(ol, ul, table) { margin-top: 1.6rem; }
+  main:has(> #suraes-documentation) > ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  main:has(> #suraes-documentation) > table tr { grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 1rem; }
+  main:has(> #suraes-documentation) > table td + td { grid-column: 1; grid-row: 2; }
+}
+@media (max-width: 36rem) {
+  main:has(> #suraes-documentation) > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The Compare page (compare/index.md): the languages one may come from as wide rows with
+   their names large, the table with the suraes column lit, the ranges of times, and what
+   suraes is and is not for side by side. Markdown, so this goes by its heading's id. */
+.page:has(> main > #suraes-compared) { display: block; max-width: 72rem; margin: 0 auto; padding: 0 2rem; }
+.page:has(> main > #suraes-compared) > nav.book, .page:has(> main > #suraes-compared) > aside.toc { display: none; }
+main:has(> #suraes-compared) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row dense; column-gap: 4rem; max-width: none; padding-top: 6.5rem; }
+main:has(> #suraes-compared) > * { grid-column: 1 / -1; }
+#suraes-compared { margin: 0 0 1.6rem; font-size: clamp(2.6rem, 5.4vw, 4.8rem); font-weight: 500; line-height: 1.02; letter-spacing: -0.035em; }
+#suraes-compared em { font-style: normal; color: var(--brass); }
+#suraes-compared + p { max-width: 40rem; margin-bottom: 1rem; }
+main:has(> #suraes-compared) > h2 { margin: 5.5rem 0 1.6rem; padding: 0; background: none; font-size: clamp(1.7rem, 2.8vw, 2.3rem); font-weight: 500; line-height: 1.15; letter-spacing: -0.03em; }
+main:has(> #suraes-compared) > p { max-width: 46rem; }
+/* coming from: the name large, a line about it, and the whole row is the link */
+main:has(> #suraes-compared) > #coming-from { display: flex; align-items: center; gap: 0.8rem; margin: 3.6rem 0 1.2rem; font: 500 0.7rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--brass); }
+#coming-from::before { content: ""; flex: none; width: 2rem; height: 1px; background: currentColor; opacity: 0.7; }
+#coming-from + ul { margin: 0; padding: 0; border-top: 1px solid var(--hair); list-style: none; }
+#coming-from + ul > li { position: relative; display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) auto; align-items: center; gap: 2rem; margin: 0; padding: 1.15rem 0; border-bottom: 1px solid rgba(238, 240, 234, 0.08); transition: padding 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.3s; }
+#coming-from + ul > li::after { content: "→"; font-size: 1.3rem; color: var(--brass); opacity: 0.4; transition: opacity 0.3s, transform 0.3s; }
+#coming-from + ul > li > p { margin: 0; font-size: 1rem; line-height: 1.6; color: #98a29c; }
+#coming-from + ul > li > p:first-child a { font-size: clamp(2rem, 4vw, 3.3rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.035em; color: var(--paper); text-decoration: none; transition: color 0.3s; }
+#coming-from + ul > li > p:first-child a::after { content: ""; position: absolute; inset: 0; }
+#coming-from + ul > li:hover { padding-left: 1.2rem; background: linear-gradient(90deg, rgba(201, 164, 92, 0.07), rgba(201, 164, 92, 0)); }
+#coming-from + ul > li:hover::after { opacity: 1; transform: translateX(-0.4rem); }
+#coming-from + ul > li:hover > p:first-child a { color: var(--brass); }
+/* the tables fill the width; the column of suraes is lit */
+main:has(> #suraes-compared) > table { display: table; width: 100%; margin: 0 0 1.4rem; }
+main:has(> #suraes-compared) > table :is(th, td) { padding: 0.95rem 1.2rem 0.95rem 0; font-size: 0.92rem; line-height: 1.5; vertical-align: top; }
+main:has(> #suraes-compared) > table th { font-size: 0.66rem; }
+#at-a-glance + table td { color: #98a29c; }
+#at-a-glance + table td:first-child { width: 17%; color: var(--paper); }
+#at-a-glance + table :is(th, td):last-child { width: 27%; padding-left: 1.3rem; border-left: 1px solid rgba(201, 164, 92, 0.35); border-right: 1px solid rgba(201, 164, 92, 0.35); background: rgba(201, 164, 92, 0.06); color: var(--paper); }
+#at-a-glance + table th:last-child { border-top: 1px solid rgba(201, 164, 92, 0.35); color: var(--brass); }
+#at-a-glance + table th:not(:first-child):not(:last-child) { color: #98a29c; }
+#speed + p + table td:first-child { font-size: 1.15rem; color: var(--paper); }
+#speed + p + table td:is(:nth-child(2), :nth-child(3)) { font: 500 1.15rem/1.5 var(--mono); font-variant-numeric: tabular-nums; color: var(--brass); white-space: nowrap; }
+#speed + p + table td:last-child { color: #98a29c; }
+/* for and not for: two columns */
+#when-suraes-fits, #when-suraes-fits + ul { grid-column: 1 !important; }
+#when-not-to-choose-suraes-yet, #when-not-to-choose-suraes-yet + ul { grid-column: 2 !important; }
+:is(#when-suraes-fits, #when-not-to-choose-suraes-yet) + ul { align-self: start; margin: 0 0 3rem; padding: 0; border-top: 1px solid var(--hair); list-style: none; }
+:is(#when-suraes-fits, #when-not-to-choose-suraes-yet) + ul > li { position: relative; margin: 0; padding: 1.1rem 0 1.1rem 1.9rem; border-bottom: 1px solid rgba(238, 240, 234, 0.07); font-size: 0.96rem; line-height: 1.65; color: #a3ada7; }
+:is(#when-suraes-fits, #when-not-to-choose-suraes-yet) + ul > li::before { position: absolute; left: 0; font: 500 1rem/1.65 var(--mono); }
+#when-suraes-fits + ul > li::before { content: "+"; color: var(--brass); }
+#when-not-to-choose-suraes-yet + ul > li::before { content: "–"; color: var(--err); }
+
+/* The guides of Compare: the other language and suraes as one pair, each named */
+pre.code:has(> code:is(.language-go, .language-rust, .language-python, .language-swift, .language-kotlin)) { position: relative; margin-bottom: 0; padding-top: 2.7rem; }
+pre.code:has(> code:is(.language-go, .language-rust, .language-python, .language-swift, .language-kotlin)) + pre.code:has(> code.language-suraes) { position: relative; margin-top: 0; padding-top: 2.7rem; border-top: 0; border-color: rgba(201, 164, 92, 0.4); border-radius: 0 0 12px 12px; background: linear-gradient(180deg, rgba(201, 164, 92, 0.08), rgba(8, 13, 11, 0.78) 7rem); }
+pre.code:has(> code:is(.language-go, .language-rust, .language-python, .language-swift, .language-kotlin)):has(+ pre.code > code.language-suraes) { border-radius: 12px 12px 0 0; }
+pre.code:has(> code:is(.language-go, .language-rust, .language-python, .language-swift, .language-kotlin))::before, pre.code:has(> code:is(.language-go, .language-rust, .language-python, .language-swift, .language-kotlin)) + pre.code:has(> code.language-suraes)::before { position: absolute; left: 1.4rem; top: 1.1rem; font: 500 0.62rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: #77847c; }
+pre.code:has(> .language-go)::before { content: "Go"; }
+pre.code:has(> .language-rust)::before { content: "Rust"; }
+pre.code:has(> .language-python)::before { content: "Python"; }
+pre.code:has(> .language-swift)::before { content: "Swift"; }
+pre.code:has(> .language-kotlin)::before { content: "Kotlin"; }
+pre.code:has(> code:is(.language-go, .language-rust, .language-python, .language-swift, .language-kotlin)) + pre.code:has(> code.language-suraes)::before { content: "suraes"; color: var(--brass); }
+
+@media (max-width: 60rem) {
+  main:has(> #suraes-compared) { display: block; }
+  main:has(> #suraes-compared) > h2 { margin-top: 4rem; }
+  #coming-from + ul > li { grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 1rem; }
+  #coming-from + ul > li > p + p { grid-column: 1; grid-row: 2; }
+  main:has(> #suraes-compared) > table { display: block; overflow-x: auto; }
+  #at-a-glance + table :is(th, td) { min-width: 9.5rem; }
+  #at-a-glance + table :is(th, td):last-child { min-width: 13rem; }
+  #speed + p + table td:last-child { min-width: 14rem; }
+}

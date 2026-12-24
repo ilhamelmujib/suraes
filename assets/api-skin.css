@@ -1,0 +1,118 @@
+/* The skin of the API reference: the look of the rest of the site on the pages that
+   `suraes doc --std` builds. website/build.sh puts this file at the end of api/doc.css. */
+
+:root {
+  color-scheme: dark;
+  --bg: #0b100e;
+  --fg: #e6e9e3;
+  --muted: #98a29c;
+  --border: #1f2a25;
+  --panel: #101815;
+  --link: #d2b06a;
+  --accent: #c9a45c;
+  --code-bg: #17201c;
+  --kw: #c9a45c;
+  --ty: #8fc3a8;
+  --fn: #e9d7ad;
+  --str: #a9c98f;
+  --num: #e3a079;
+  --com: #6f7c74;
+  --attr: #8fc3a8;
+  --hair: rgba(201, 164, 92, 0.16);
+}
+html { background: radial-gradient(70rem 40rem at 82% -6rem, rgba(201, 164, 92, 0.08), transparent 70%), #060a08; background-attachment: fixed; }
+body { background: transparent; color: #c9cfc9; }
+
+nav.sidebar { font-size: 0.82rem; border-right-color: rgba(238, 240, 234, 0.06); background: none; }
+nav.sidebar h2 { font: 500 0.62rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: #77847c; border: 0; margin-top: 0; padding-top: 0; background: none; }
+nav.sidebar li a { padding: 0.24rem 0.6rem; border-radius: 0; border-left: 1px solid rgba(238, 240, 234, 0.08); color: #8b968f; }
+nav.sidebar li a:hover { color: #f2f3ee; text-decoration: none; }
+nav.sidebar li a.current { background: none; color: var(--accent); font-weight: 500; border-left-color: var(--accent); }
+
+h1, h2, h3 { color: #f2f3ee; font-weight: 500; letter-spacing: -0.02em; }
+h1 { font-size: 2.4rem; line-height: 1.08; letter-spacing: -0.03em; margin-bottom: 1.4rem; }
+h1 .kind { font: 500 0.7rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
+h2 { margin-top: 3.2rem; padding: 1.6rem 0 0; border-bottom: 0; font-size: 1.45rem; background: linear-gradient(90deg, var(--accent), rgba(201, 164, 92, 0)) left top / 5rem 1px no-repeat; }
+h4 { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+
+th, td { padding: 0.6rem 1rem 0.6rem 0; border: 0; border-bottom: 1px solid rgba(238, 240, 234, 0.08); }
+th { background: none; font: 500 0.66rem/1.4 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); border-bottom-color: var(--hair); }
+pre.sig, pre.code { background: rgba(8, 13, 11, 0.78); border-color: var(--hair); border-radius: 12px; }
+.doc :not(pre) > code, td > code, dd code, li code { color: #dfe4dd; background: rgba(238, 240, 234, 0.07); }
+blockquote { color: #c9cfc9; border-left: 1px solid var(--accent); }
+dl.tags dt { font: 500 0.66rem/1.4 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: #98a29c; }
+
+/* The header, the search and the footer are the site's own (site.css, put in by
+   tools/apipage.sur), so what doc.css says of plain elements is kept to the page. */
+html { scroll-padding-top: 5.5rem; }
+body.api { font-size: 16px; line-height: 1.6; }
+.layout { max-width: 84rem; margin: 0 auto; }
+nav.sidebar { top: 4rem; height: calc(100vh - 4rem); flex-basis: 15rem; padding: 2.2rem 1rem 3rem 2rem; border-right: 0; scrollbar-width: none; }
+nav.sidebar::-webkit-scrollbar { display: none; }
+nav.sidebar h2 { margin: 1.8rem 0 0.7rem; font-size: 0.58rem; color: #77847c; }
+nav.sidebar li { margin: 0; }
+nav.sidebar li a { font-size: 0.8rem; line-height: 1.45; }
+body.api main { padding: 3rem 2.5rem 6rem; }
+body.api footer.site { margin-top: 0; }
+
+/* A page: the names as a quiet two-column list, each declaration set apart by a hairline */
+body.api h1 code { padding: 0; font-size: 1em; background: none; color: #f2f3ee; }
+body.api h1 .kind { display: block; margin-bottom: 0.9rem; }
+body.api table.summary td { font-size: 0.92rem; color: #a3ada7; }
+body.api table.summary td:first-child code { padding: 0; font-size: 0.86rem; color: #e6e9e3; background: none; }
+body.api table.summary tr:hover td:first-child code { color: var(--accent); }
+section.item { margin: 0; padding: 1.8rem 0; border-top: 1px solid rgba(238, 240, 234, 0.06); }
+section.item section.item { margin: 0 0 0 1.25rem; padding: 1.2rem 0; }
+pre.sig { padding: 0.85rem 2.4rem 0.85rem 1.1rem; border: 1px solid var(--hair); border-left: 1px solid var(--accent); border-radius: 0 10px 10px 0; font-size: 0.86rem; line-height: 1.6; }
+
+/* The first page: a wide search, the types that need no import, and a directory of the
+   modules by what they are for. */
+body.api:has(main.api-home) nav.sidebar { display: none; }
+body.api main.api-home { max-width: 72rem; margin: 0 auto; padding: 0 2rem 6rem; }
+.api-top { display: flex; flex-direction: column; align-items: center; padding: 6.5rem 0 4.6rem; text-align: center; }
+.api-top h1 { margin: 0; font-size: clamp(2.3rem, 5vw, 4.3rem); font-weight: 500; line-height: 1.05; letter-spacing: -0.04em; }
+.api-top h1 em { font-style: normal; white-space: nowrap; color: var(--accent); }
+.api-top p { margin: 1.3rem 0 2.6rem; font-size: 1.15rem; color: #b5bdb8; }
+.api-search { display: flex; align-items: center; justify-content: space-between; width: min(38rem, 100%); height: 3.7rem; padding: 0 1.1rem 0 1.6rem; border: 1px solid rgba(201, 164, 92, 0.45); border-radius: 999px; font: 0.98rem/1 var(--sans); color: #98a29c; background: linear-gradient(90deg, rgba(201, 164, 92, 0.1), rgba(9, 14, 12, 0.7) 70%); box-shadow: 0 0 6rem -2rem rgba(201, 164, 92, 0.55); cursor: text; transition: border-color 0.3s, color 0.3s; }
+.api-search:hover, .api-search:focus-visible { border-color: var(--accent); color: #e6e9e3; outline: none; }
+.api-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.api-search kbd { flex: none; padding: 0.45rem 0.6rem; border: 1px solid rgba(238, 240, 234, 0.16); border-radius: 8px; font: 0.7rem/1 var(--mono); color: #98a29c; background: none; }
+
+.api-types { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; padding: 2.4rem 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.api-types h2 { margin: 0 0 0.6rem; padding: 0; background: none; font-size: 1.5rem; letter-spacing: -0.02em; }
+.api-types-head p { margin: 0; font-size: 0.92rem; line-height: 1.6; color: #98a29c; }
+.api-types-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6rem; }
+.api-types h3 { margin: 0 0 0.8rem; font: 500 0.6rem/1.4 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: #77847c; }
+.api-types-list p { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; margin: 0; }
+.api-types-list a { font: 0.98rem/1.5 var(--mono); color: var(--accent); text-decoration: none; }
+.api-types-list a:hover { color: #f2f3ee; }
+
+.api-groups { columns: 3; column-gap: 3rem; padding-top: 3.4rem; }
+.api-group { break-inside: avoid; margin: 0 0 2.8rem; }
+.api-group h2 { display: flex; align-items: center; gap: 0.8rem; margin: 0 0 0.9rem; padding: 0; background: none; font: 500 0.66rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
+.api-group h2::after { content: ""; flex: 1; height: 1px; background: var(--hair); }
+.api-group ul { margin: 0; padding: 0; list-style: none; }
+.api-group li { margin: 0; }
+.api-group li a { display: block; padding: 0.5rem 0; text-decoration: none; transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.api-group li a:hover { transform: translateX(0.4rem); }
+.api-group li code { display: block; padding: 0; font-size: 0.95rem; line-height: 1.5; color: #e6e9e3; background: none; }
+.api-group li code i { font-style: normal; color: #5f6c65; }
+.api-group li small { margin-left: 0.7rem; padding: 0.2rem 0.45rem; border-radius: 999px; font: 500 0.52rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; vertical-align: 0.15em; color: var(--accent); box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.45); }
+.api-group li span { display: block; font-size: 0.84rem; line-height: 1.45; color: #8d9891; }
+.api-group li a:hover code { color: var(--accent); }
+
+@media (max-width: 60rem) {
+  .api-groups { columns: 2; }
+  .api-types { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; }
+  .api-types-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 52rem) { body.api main { padding: 2rem 1.4rem 4rem; } }
+@media (max-width: 36rem) {
+  .api-groups { columns: 1; }
+  .api-top { padding: 4rem 0 3rem; }
+  .api-top h1 em { white-space: normal; }
+  .api-search { padding: 0 1.4rem; font-size: 0.92rem; }
+  .api-search kbd { display: none; }
+  body.api table.summary, body.api table.summary :is(tbody, tr, td) { display: block; width: 100%; }
+  body.api table.summary td:first-child { width: 100%; padding-bottom: 0; border-bottom: 0; }
+}

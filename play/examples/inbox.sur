@@ -1,0 +1,57 @@
+import pkg.ui
+import pkg.ui.*
+
+struct Chat {
+    name: String
+    text: String
+    time: String
+    unread: Int = 0
+}
+
+fun chats() -> [Chat] = [
+    Chat("Sari Wulandari", "I still can't sign in", "09:41", unread=2),
+    Chat("Budi Santoso", "The size was wrong", "09:12", unread=1),
+    Chat("Dewi Lestari", "Thanks, that fixed it!", "Wed"),
+    Chat("Agus Pratama", "Is there a student plan?", "Tue"),
+    Chat("Rina Kusuma", "Invoice for December", "Mon"),
+]
+
+fun app() -> () -> Node {
+    useTheme(themeFromAccent("brass", "#c9a45c", greyHue=150.0, radius=14))
+    let words = signal("")
+    let only = signal(0)
+    let place = signal(1)
+    return {
+        let find = words.get().lowercased()
+        let shown = chats().filter { c ->
+            (only.get() == 0 || c.unread > 0) && c.name.lowercased().contains(find)
+        }
+        Column([
+            Column([
+                Heading("Inbox", level=1),
+                SearchField(words.get(), placeholder="Search people") { s ->
+                    words.set(s)
+                },
+                Tabs(["All", "Unread"], only.get(), style=.pill) { i ->
+                    only.set(i)
+                },
+            ], gap=14, padding=20),
+            Column([
+                if shown.isEmpty {
+                    EmptyState(.search, "Nobody here", message="Try another name.")
+                } else {
+                    ListGroup(shown.map { c ->
+                        ChatRow(c.name, c.text, c.time, unread=c.unread)
+                    })
+                },
+            ], padding=20, flex=1),
+            BottomNav([
+                (.home, "Home"), (.inbox, "Inbox"), (.bell, "Alerts"), (.user, "Me"),
+            ], place.get(), counts=[0, 3, 0, 0]) { i -> place.set(i) },
+        ], flex=1, bg=currentTheme().page)
+    }
+}
+
+fun main() {
+    ui.run(app())
+}

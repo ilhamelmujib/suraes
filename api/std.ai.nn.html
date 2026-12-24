@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.ai.nn - suraes standard library</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="stylesheet" href="doc.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+<script defer src="../assets/api.js"></script>
+</head>
+<body class="api" data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="builtins.html">Built-in functions</a></li>
+</ul>
+<h2>Collections</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+</ul>
+<h2>Values</h2>
+<ul>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+</ul>
+<h2>Absence and failure</h2>
+<ul>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+</ul>
+<h2>Tasks</h2>
+<ul>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+</ul>
+<h2>Files and the system</h2>
+<ul>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+</ul>
+<h2>Data and text</h2>
+<ul>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.unicode.html">std.unicode</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+</ul>
+<h2>The network</h2>
+<ul>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.httpclient.html">std.httpclient</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>AI</h2>
+<ul>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a class="current" href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+</ul>
+<h2>Collections and tasks</h2>
+<ul>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.iter.html">std.iter</a></li>
+<li><a href="std.flow.html">std.flow</a></li>
+<li><a href="std.channel.html">std.channel</a></li>
+</ul>
+<h2>Numbers</h2>
+<ul>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+</ul>
+<h2>Cryptography</h2>
+<ul>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+</ul>
+<h2>While you work</h2>
+<ul>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.ai.nn</code></h1>
+<div class="doc">
+<p>Neural network layers and losses: <a href="std.ai.nn.html#struct.Linear"><code>Linear</code></a>, <a href="std.ai.nn.html#fn.crossEntropy"><code>crossEntropy</code></a>, <code>mse</code>, the activation
+functions <code>relu</code>, <code>sigmoid</code>, <code>tanh</code>, <code>softmax</code>, and <code>logSoftmax</code> (the same functions
+as in <code>std.ai</code>), and the transformer kernels <a href="std.ai.nn.html#fn.linear"><code>linear</code></a>, <a href="std.ai.nn.html#fn.linears"><code>linears</code></a>, <a href="std.ai.nn.html#fn.rmsNorm"><code>rmsNorm</code></a>,
+<a href="std.ai.nn.html#fn.layerNorm"><code>layerNorm</code></a>, <a href="std.ai.nn.html#fn.rope"><code>rope</code></a>, <a href="std.ai.nn.html#fn.attention"><code>attention</code></a>, <a href="std.ai.nn.html#fn.silu"><code>silu</code></a>, and <a href="std.ai.nn.html#fn.swiglu"><code>swiglu</code></a>.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Linear"><code>Linear</code></a></td><td>A fully connected layer that computes <code>x @ w + b</code>, with <code>I</code> inputs and <code>O</code> outputs.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.crossEntropy"><code>crossEntropy</code></a></td><td>Returns the mean cross-entropy loss of <code>logits</code> against the class indices <code>labels</code>.</td></tr>
+<tr><td><a href="#fn.linear"><code>linear</code></a></td><td>Returns <code>x @ w.T</code>: the layer of a model file, whose weight is stored as <code>[outputs, inputs]</code>.</td></tr>
+<tr><td><a href="#fn.linears"><code>linears</code></a></td><td>Returns <a href="std.ai.nn.html#fn.linear"><code>linear</code></a> of <code>x</code> with each of several weights, as a list of tensors.</td></tr>
+<tr><td><a href="#fn.causalConv"><code>causalConv</code></a></td><td>Returns a causal convolution over the rows of <code>x</code>, and the state for the rows that follow: <code>[out, newState]</code>.</td></tr>
+<tr><td><a href="#fn.deltaRule"><code>deltaRule</code></a></td><td>Returns the output of the gated delta rule (the linear attention of Qwen 3.5 model files) for the rows of <code>q</code>, <code>k</code>, and <code>v</code>, and the state for the rows that follow: <code>[out, newState]</code>.</td></tr>
+<tr><td><a href="#fn.rmsNorm"><code>rmsNorm</code></a></td><td>Returns each row of <code>x</code> divided by its root mean square, times <code>weight</code>: <code>x / sqrt(mean(x * x) + eps) * weight</code>.</td></tr>
+<tr><td><a href="#fn.layerNorm"><code>layerNorm</code></a></td><td>Returns each row of <code>x</code> minus its mean, divided by its standard deviation, times <code>weight</code>, plus <code>bias</code>.</td></tr>
+<tr><td><a href="#fn.rope"><code>rope</code></a></td><td>Returns <code>x</code> with rotary position embeddings: in head <code>h</code> of row <code>t</code>, each pair of values <code>i</code> is rotated by the angle <code>(start + t) * theta ** (-2 * i / D)</code>.</td></tr>
+<tr><td><a href="#fn.attention"><code>attention</code></a></td><td>Returns causal scaled dot-product attention with grouped queries.</td></tr>
+<tr><td><a href="#fn.silu"><code>silu</code></a></td><td>Returns <code>x * sigmoid(x)</code> element by element, as <code>Float</code>.</td></tr>
+<tr><td><a href="#fn.swiglu"><code>swiglu</code></a></td><td>Returns <code>silu(gate) * up</code> element by element, as <code>Float</code>: the gated activation of Llama-style feed-forward blocks, in one pass.</td></tr>
+<tr><td><a href="#fn.half"><code>half</code></a></td><td>Returns <code>x</code> with its values kept in half precision (float16) when it is on a GPU: the <code>nn</code> functions and <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> that read the result read and write half as many bytes, and give float16 results too, as the activations of a language model usually are.</td></tr>
+<tr><td><a href="#fn.mse"><code>mse</code></a></td><td>Returns the mean squared error between <code>prediction</code> and <code>target</code>: the mean of <code>(prediction - target) ** 2</code> over all elements.</td></tr>
+<tr><td><a href="#fn.relu"><code>relu</code></a></td><td>The same function as <a href="std.ai.html#fn.relu"><code>std.ai.relu</code></a>, re-exported by <code>std.ai.nn</code>.</td></tr>
+<tr><td><a href="#fn.sigmoid"><code>sigmoid</code></a></td><td>The same function as <a href="std.ai.html#fn.sigmoid"><code>std.ai.sigmoid</code></a>, re-exported by <code>std.ai.nn</code>.</td></tr>
+<tr><td><a href="#fn.softmax"><code>softmax</code></a></td><td>The same function as <a href="std.ai.html#fn.softmax"><code>std.ai.softmax</code></a>, re-exported by <code>std.ai.nn</code>.</td></tr>
+<tr><td><a href="#fn.logSoftmax"><code>logSoftmax</code></a></td><td>The same function as <a href="std.ai.html#fn.logSoftmax"><code>std.ai.logSoftmax</code></a>, re-exported by <code>std.ai.nn</code>.</td></tr>
+<tr><td><a href="#fn.tanh"><code>tanh</code></a></td><td>The same function as <a href="std.ai.html#fn.tanh"><code>std.ai.tanh</code></a>, re-exported by <code>std.ai.nn</code>.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Linear">
+<pre class="sig"><code><span class="kw">struct</span> <span class="ty">Linear</span>[<span class="ty">I</span>: dim, <span class="ty">O</span>: dim]</code><a class="anchor" href="#struct.Linear" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A fully connected layer that computes <code>x @ w + b</code>, with <code>I</code> inputs and <code>O</code> outputs.</p>
+<p>A <code>Linear</code> is an ordinary struct of float tensors, so it is <code>Params</code>: it can be part of
+a model that is differentiated with <code>grad</code> and updated by an optimizer. Printing a layer
+shows its sizes, <code>Linear[784, 128]</code>, or <code>Linear(uninitialized)</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn.{<span class="ty">Linear</span>}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> l1: <span class="ty">Linear</span>[<span class="num">784</span>, <span class="num">128</span>] = <span class="ty">Linear</span>.init()    <span class="com">// sizes from the type</span>
+    <span class="kw">let</span> l2 = <span class="ty">Linear</span>.init(<span class="num">128</span>, <span class="num">10</span>)               <span class="com">// sizes as arguments</span>
+    <span class="kw">let</span> x = zeros(<span class="num">32</span>, <span class="num">784</span>)
+    <span class="kw">let</span> y = l2(relu(l1(x)))
+    print(y.shape)                              <span class="com">// (32, 10)</span>
+    print(l1, l1.w.shape, l1.b.shape)           <span class="com">// Linear[784, 128] (784, 128) (128,)</span>
+}</code></pre>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Linear.w"><code>w: <span class="ty">Float</span>[<span class="ty">I</span>, <span class="ty">O</span>]</code></dt>
+<dd><p>The weights, one column per output.</p>
+</dd>
+<dt id="Linear.b"><code>b: <span class="ty">Float</span>[<span class="ty">O</span>]</code></dt>
+<dd><p>The bias, added to every output row.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Linear.init">
+<pre class="sig"><code><span class="kw">static</span> <span class="kw">fun</span> <span class="fn">init</span>(inputs: <span class="ty">Int</span> = <span class="num">0</span>, outputs: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; <span class="ty">Linear</span>[<span class="ty">I</span>, <span class="ty">O</span>]</code><a class="anchor" href="#Linear.init" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Creates a layer with He-initialized weights and a zero bias.</p>
+<p>The weights are drawn from <code>randn(I, O) * sqrt(2 / I)</code> with the tensor random number
+generator (see <a href="std.ai.html#fn.seed"><code>std.ai.seed</code></a>). The sizes are taken from the arguments when both are
+given as <code>Int</code>s. Otherwise they come from the declared type of the variable or field
+the layer is stored in, <code>l: Linear[784, 128] = Linear.init()</code>, whose sizes must then
+be literals or <code>const</code>s. A layer that gets its sizes from neither stays
+uninitialized, and calling it panics.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>inputs</code>: the number of inputs, <code>I</code>.</dd>
+<dd><code>outputs</code>: the number of outputs, <code>O</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Linear.call">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">call</span>[<span class="ty">B</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">I</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">O</span>]</code><a class="anchor" href="#Linear.call" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Applies the layer to a batch of inputs: <code>layer(x)</code> computes <code>x @ w + b</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the inputs, one row per example.</dd>
+<dt>Returns</dt>
+<dd>the outputs, one row per example.</dd>
+<dt>Panics</dt>
+<dd>if the layer is uninitialized, or if the last dimension of <code>x</code> is not <code>I</code> (when the type checker cannot rule it out, for example with <code>?</code> dimensions).</dd>
+</dl>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.crossEntropy">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">crossEntropy</span>[<span class="ty">B</span>: dim, <span class="ty">C</span>: dim](logits: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">C</span>], labels: <span class="ty">Int64</span>[<span class="ty">B</span>]) -&gt; <span class="ty">Float</span></code><a class="anchor" href="#fn.crossEntropy" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the mean cross-entropy loss of <code>logits</code> against the class indices <code>labels</code>.</p>
+<p>For each row, the loss is <code>-log(softmax(logits)[label])</code>, computed stably; the result
+is the mean over the <code>B</code> rows. It is differentiable with respect to <code>logits</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> logits = tensor([[<span class="num">2.0</span>, <span class="num">0.0</span>], [<span class="num">0.0</span>, <span class="num">2.0</span>]])
+    <span class="kw">let</span> labels = tensor([<span class="num">0</span>, <span class="num">1</span>])
+    print(nn.crossEntropy(logits, labels))     <span class="com">// about 0.1269</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>logits</code>: the unnormalized scores, one row of <code>C</code> classes per example.</dd>
+<dd><code>labels</code>: the correct class of each example, in <code>0..&lt;C</code>.</dd>
+<dt>Returns</dt>
+<dd>the mean loss, a scalar.</dd>
+<dt>Panics</dt>
+<dd>if the shapes do not match at run time, or if a label is not in <code>0..&lt;C</code> (<code>label 2 out of range for classes 0..&lt;2</code>).</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.linear">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">linear</span>[<span class="ty">B</span>: dim, <span class="ty">I</span>: dim, <span class="ty">O</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">I</span>], w: <span class="ty">Float</span>[<span class="ty">O</span>, <span class="ty">I</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">O</span>]</code><a class="anchor" href="#fn.linear" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x @ w.T</code>: the layer of a model file, whose weight is stored as
+<code>[outputs, inputs]</code>.</p>
+<p>The weight is read in place, without making a transposed copy, so it can be a
+tensor mapped from a model file. The outputs are split over the threads. The result is <code>Float</code>, and each
+element is the same for any number of threads.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>]])
+    <span class="kw">let</span> w = tensor([[<span class="num">1.0</span>, <span class="num">0.0</span>], [<span class="num">1.0</span>, <span class="num">1.0</span>], [<span class="num">0.0</span>, <span class="num">2.0</span>]])
+    print(nn.linear(x, w))     <span class="com">// [[1, 3, 4]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the inputs, one row of <code>I</code> values each.</dd>
+<dd><code>w</code>: the weight, one row of <code>I</code> values for each of the <code>O</code> outputs.</dd>
+<dt>Returns</dt>
+<dd>the outputs, <code>[B, O]</code>.</dd>
+<dt>Panics</dt>
+<dd>inside <code>grad</code>: it cannot be differentiated yet.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.linears">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">linears</span>[<span class="ty">B</span>: dim, <span class="ty">I</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">I</span>], ws: [<span class="ty">Float</span>[?, <span class="ty">I</span>]]) -&gt; [<span class="ty">Float</span>[<span class="ty">B</span>, ?]]</code><a class="anchor" href="#fn.linears" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <a href="std.ai.nn.html#fn.linear"><code>linear</code></a> of <code>x</code> with each of several weights, as a list of tensors.</p>
+<p>All the outputs are computed in one pass over the threads, and each input row is
+prepared once, so this is faster than separate calls when the weights are small,
+as the queries, keys, and values of a transformer are when it generates one token
+at a time. Each output is the same as <a href="std.ai.nn.html#fn.linear"><code>linear</code></a> gives.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = tensor([[<span class="num">1.0</span>, <span class="num">2.0</span>]])
+    <span class="kw">let</span> a = tensor([[<span class="num">1.0</span>, <span class="num">0.0</span>]])
+    <span class="kw">let</span> b = tensor([[<span class="num">1.0</span>, <span class="num">1.0</span>], [<span class="num">0.0</span>, <span class="num">2.0</span>]])
+    <span class="kw">let</span> outs = nn.linears(x, [a, b])
+    print(outs[<span class="num">0</span>], outs[<span class="num">1</span>])     <span class="com">// [[1]] [[3, 4]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the inputs, one row of <code>I</code> values each.</dd>
+<dd><code>ws</code>: the weights, each with one row of <code>I</code> values per output.</dd>
+<dt>Returns</dt>
+<dd>one tensor for each weight, in order: <code>[B, O]</code> for a weight of <code>O</code> rows.</dd>
+<dt>Panics</dt>
+<dd>if a weight does not have <code>I</code> columns, and inside <code>grad</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.causalConv">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">causalConv</span>[<span class="ty">T</span>: dim, <span class="ty">C</span>: dim](x: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">C</span>], w: <span class="ty">Float</span>[<span class="ty">C</span>, ?], state: <span class="ty">Float</span>[?, <span class="ty">C</span>]) -&gt; [<span class="ty">Float</span>[?, <span class="ty">C</span>]]</code><a class="anchor" href="#fn.causalConv" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns a causal convolution over the rows of <code>x</code>, and the state for the rows that
+follow: <code>[out, newState]</code>.</p>
+<p>Row <code>t</code> of <code>out</code> is, in each column <code>c</code>, the sum of <code>w[c, i] * window[t + i, c]</code>
+over <code>i &lt; K</code>, where <code>window</code> is the rows of <code>state</code> (the <code>K - 1</code> rows before <code>x</code>)
+followed by those of <code>x</code>. <code>newState</code> is the last <code>K - 1</code> rows of <code>window</code>, so a
+long sequence can be given in parts. Qwen 3.5 model files use it before their
+linear attention (<code>deltaRule</code>).</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = tensor([[<span class="num">1.0</span>], [<span class="num">2.0</span>], [<span class="num">3.0</span>]])
+    <span class="kw">let</span> r = nn.causalConv(x, tensor([[<span class="num">1.0</span>, <span class="num">10.0</span>]]), zeros(<span class="num">1</span>, <span class="num">1</span>))
+    print(r[<span class="num">0</span>], r[<span class="num">1</span>])     <span class="com">// [[10], [21], [32]] [[3]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the rows: <code>T</code> rows of <code>C</code> columns.</dd>
+<dd><code>w</code>: the weights of each column: <code>[C, K]</code>, with <code>K</code> at most 16.</dd>
+<dd><code>state</code>: the <code>K - 1</code> rows before <code>x</code> (zeros at the start of a sequence).</dd>
+<dt>Returns</dt>
+<dd><code>out</code> (<code>[T, C]</code>) and <code>newState</code> (<code>[K - 1, C]</code>).</dd>
+<dt>Panics</dt>
+<dd>if the shapes do not fit. It is not differentiated inside <code>grad</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.deltaRule">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">deltaRule</span>[<span class="ty">T</span>: dim, <span class="ty">Hk</span>: dim, <span class="ty">Dk</span>: dim, <span class="ty">Hv</span>: dim, <span class="ty">Dv</span>: dim](q: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">Hk</span>, <span class="ty">Dk</span>], k: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">Hk</span>, <span class="ty">Dk</span>], v: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">Hv</span>, <span class="ty">Dv</span>], g: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">Hv</span>], beta: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">Hv</span>], state: <span class="ty">Float</span>[<span class="ty">Hv</span>, <span class="ty">Dv</span>, <span class="ty">Dk</span>]) -&gt; [<span class="ty">Float</span>[?, ?, ?]]</code><a class="anchor" href="#fn.deltaRule" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the output of the gated delta rule (the linear attention of Qwen 3.5 model
+files) for the rows of <code>q</code>, <code>k</code>, and <code>v</code>, and the state for the rows that follow:
+<code>[out, newState]</code>.</p>
+<p>Each value head <code>h</code> has a state <code>S</code> of <code>[Dv, Dk]</code> values, and reads the queries
+and keys of head <code>h % Hk</code>. For each row <code>t</code>, in order, <code>S</code> becomes
+<code>S * exp(g[t, h])</code>, then <code>S + beta[t, h] * (v - S k) kᵀ</code> with the row's <code>k</code> and
+<code>v</code>, and the output is <code>S q / sqrt(Dk)</code>. The queries and keys are usually
+normalized to length 1 first, <code>g</code> is negative (a decay), and <code>beta</code> is between 0
+and 1.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> q = ones(<span class="num">1</span>, <span class="num">1</span>, <span class="num">4</span>) * <span class="num">0.5</span>
+    <span class="kw">let</span> v = tensor([[[<span class="num">2.0</span>]]])
+    <span class="kw">let</span> r = nn.deltaRule(q, q, v, zeros(<span class="num">1</span>, <span class="num">1</span>), ones(<span class="num">1</span>, <span class="num">1</span>), zeros(<span class="num">1</span>, <span class="num">1</span>, <span class="num">4</span>))
+    print(r[<span class="num">0</span>], r[<span class="num">1</span>])     <span class="com">// [[[1]]] [[[1, 1, 1, 1]]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>q</code>: the queries: <code>[T, Hk, Dk]</code>.</dd>
+<dd><code>k</code>: the keys: <code>[T, Hk, Dk]</code>.</dd>
+<dd><code>v</code>: the values: <code>[T, Hv, Dv]</code>, <code>Hv</code> a multiple of <code>Hk</code>.</dd>
+<dd><code>g</code>: the log of each row's decay of the state: <code>[T, Hv]</code>.</dd>
+<dd><code>beta</code>: the strength of each row's update: <code>[T, Hv]</code>.</dd>
+<dd><code>state</code>: the state before the rows: <code>[Hv, Dv, Dk]</code> (zeros at the start).</dd>
+<dt>Returns</dt>
+<dd><code>out</code> (<code>[T, Hv, Dv]</code>) and <code>newState</code> (<code>[Hv, Dv, Dk]</code>).</dd>
+<dt>Panics</dt>
+<dd>if the shapes do not fit. It is not differentiated inside <code>grad</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.rmsNorm">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">rmsNorm</span>[<span class="ty">B</span>: dim, <span class="ty">D</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">D</span>], weight: <span class="ty">Float</span>[<span class="ty">D</span>], eps: <span class="ty">Double</span> = <span class="num">1e</span>-<span class="num">6</span>) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">D</span>]</code><a class="anchor" href="#fn.rmsNorm" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns each row of <code>x</code> divided by its root mean square, times <code>weight</code>: <code>x / sqrt(mean(x * x) + eps) * weight</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(nn.rmsNorm(tensor([[<span class="num">3.0</span>, <span class="num">4.0</span>]]), ones(<span class="num">2</span>)))     <span class="com">// about [[0.8485, 1.1314]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the rows to normalize.</dd>
+<dd><code>weight</code>: the scale of each column.</dd>
+<dd><code>eps</code>: added to the mean square, so that zero rows stay finite.</dd>
+<dt>Returns</dt>
+<dd>the normalized rows, as <code>Float</code>.</dd>
+<dt>Panics</dt>
+<dd>inside <code>grad</code>: it cannot be differentiated yet.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.layerNorm">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">layerNorm</span>[<span class="ty">B</span>: dim, <span class="ty">D</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">D</span>], weight: <span class="ty">Float</span>[<span class="ty">D</span>], bias: <span class="ty">Float</span>[<span class="ty">D</span>], eps: <span class="ty">Double</span> = <span class="num">1e</span>-<span class="num">5</span>) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">D</span>]</code><a class="anchor" href="#fn.layerNorm" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns each row of <code>x</code> minus its mean, divided by its standard deviation, times
+<code>weight</code>, plus <code>bias</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(nn.layerNorm(tensor([[<span class="num">1.0</span>, <span class="num">3.0</span>]]), ones(<span class="num">2</span>), zeros(<span class="num">2</span>)))     <span class="com">// about [[-1, 1]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the rows to normalize.</dd>
+<dd><code>weight</code>: the scale of each column.</dd>
+<dd><code>bias</code>: the shift of each column.</dd>
+<dd><code>eps</code>: added to the variance, so that constant rows stay finite.</dd>
+<dt>Returns</dt>
+<dd>the normalized rows, as <code>Float</code>.</dd>
+<dt>Panics</dt>
+<dd>inside <code>grad</code>: it cannot be differentiated yet.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.rope">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">rope</span>[<span class="ty">T</span>: dim, <span class="ty">H</span>: dim, <span class="ty">D</span>: dim](x: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">H</span>, <span class="ty">D</span>], start: <span class="ty">Int</span> = <span class="num">0</span>, theta: <span class="ty">Double</span> = <span class="num">10000.0</span>, halves: <span class="ty">Bool</span> = <span class="lit">false</span>, dims: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">H</span>, <span class="ty">D</span>]</code><a class="anchor" href="#fn.rope" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x</code> with rotary position embeddings: in head <code>h</code> of row <code>t</code>, each pair of
+values <code>i</code> is rotated by the angle <code>(start + t) * theta ** (-2 * i / D)</code>.</p>
+<p>The pairs are adjacent values (<code>2i</code>, <code>2i + 1</code>), as in Llama model files, or the
+value <code>i</code> of the first half with the value <code>i</code> of the second half when <code>halves</code>
+is true, as in Qwen and GPT-NeoX model files. With <code>dims</code>, only the first <code>dims</code>
+values of each head are rotated (as if <code>D</code> were <code>dims</code>) and the others are kept,
+as in Qwen 3.5 model files.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = ones(<span class="num">1</span>, <span class="num">1</span>, <span class="num">2</span>)
+    print(nn.rope(x, start=<span class="num">0</span>), nn.rope(x, start=<span class="num">1</span>, theta=<span class="num">1.0</span>))   <span class="com">// [[[1, 1]]] about [[[-0.3012, 1.3818]]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the queries or keys: <code>T</code> rows (positions) of <code>H</code> heads of <code>D</code> values.</dd>
+<dd><code>start</code>: the position of the first row.</dd>
+<dd><code>theta</code>: the base of the angles.</dd>
+<dd><code>halves</code>: whether pairs are split across the two halves of a head.</dd>
+<dd><code>dims</code>: the number of values of each head that are rotated (0: all of them).</dd>
+<dt>Returns</dt>
+<dd>the rotated values, as <code>Float</code>.</dd>
+<dt>Panics</dt>
+<dd>if <code>D</code> is odd, <code>start</code> is negative, or <code>dims</code> is odd or more than <code>D</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.attention">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">attention</span>[<span class="ty">T</span>: dim, <span class="ty">H</span>: dim, <span class="ty">S</span>: dim, <span class="ty">G</span>: dim, <span class="ty">D</span>: dim](q: <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">H</span>, <span class="ty">D</span>], k: <span class="ty">Float</span>[<span class="ty">S</span>, <span class="ty">G</span>, <span class="ty">D</span>], v: <span class="ty">Float</span>[<span class="ty">S</span>, <span class="ty">G</span>, <span class="ty">D</span>], start: <span class="ty">Int</span> = <span class="num">0</span>) -&gt; <span class="ty">Float</span>[<span class="ty">T</span>, <span class="ty">H</span>, <span class="ty">D</span>]</code><a class="anchor" href="#fn.attention" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns causal scaled dot-product attention with grouped queries.</p>
+<p>Row <code>t</code> of <code>q</code> is the query at position <code>start + t</code>; it attends to the keys and
+values at positions <code>0...start + t</code>, so rows of <code>k</code> and <code>v</code> after <code>start + T</code> are
+ignored. A key-value cache can therefore be passed whole. Query head <code>h</code> uses key
+head <code>h / (H / G)</code>. The scores are scaled by <code>1 / sqrt(D)</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> q = ones(<span class="num">2</span>, <span class="num">1</span>, <span class="num">2</span>)
+    <span class="kw">let</span> v = tensor([[[<span class="num">1.0</span>, <span class="num">0.0</span>]], [[<span class="num">0.0</span>, <span class="num">1.0</span>]]])
+    print(nn.attention(q, q, v))     <span class="com">// [[[1, 0]], [[0.5, 0.5]]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>q</code>: the queries: <code>T</code> rows of <code>H</code> heads of <code>D</code> values.</dd>
+<dd><code>k</code>: the keys from position 0: <code>S</code> rows of <code>G</code> heads (<code>S &gt;= start + T</code>).</dd>
+<dd><code>v</code>: the values, with the shape of <code>k</code>.</dd>
+<dd><code>start</code>: the position of the first query.</dd>
+<dt>Returns</dt>
+<dd>one row of <code>H</code> heads for each query, as <code>Float</code>.</dd>
+<dt>Panics</dt>
+<dd>if <code>H</code> is not a multiple of <code>G</code>, if there are fewer than <code>start + T</code> keys, and inside <code>grad</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.silu">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">silu</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.silu" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x * sigmoid(x)</code> element by element, as <code>Float</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(nn.silu(tensor([<span class="num">0.0</span>, <span class="num">1.0</span>])))     <span class="com">// about [0, 0.7311]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the values.</dd>
+<dt>Returns</dt>
+<dd>the activations.</dd>
+<dt>Panics</dt>
+<dd>inside <code>grad</code>: it cannot be differentiated yet.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.swiglu">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">swiglu</span>[<span class="ty">T</span>](gate: <span class="ty">T</span>, up: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.swiglu" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>silu(gate) * up</code> element by element, as <code>Float</code>: the gated activation of
+Llama-style feed-forward blocks, in one pass.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(nn.swiglu(tensor([<span class="num">0.0</span>, <span class="num">1.0</span>]), tensor([<span class="num">2.0</span>, <span class="num">2.0</span>])))     <span class="com">// about [0, 1.4621]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>gate</code>: the values passed through <code>silu</code>.</dd>
+<dd><code>up</code>: the values they multiply, with the same shape.</dd>
+<dt>Returns</dt>
+<dd>the activations.</dd>
+<dt>Panics</dt>
+<dd>if the shapes differ, and inside <code>grad</code>.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.half">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">half</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.half" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns <code>x</code> with its values kept in half precision (float16) when it is on a GPU:
+the <code>nn</code> functions and <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> that read the result read and write half
+as many bytes, and give float16 results too, as the activations of a language model
+usually are. The type stays <code>Float</code>, and the values are those of <code>x</code> rounded to
+about 3 decimal digits (at most 65504 in size). On the CPU, <code>x</code> is returned as it
+is. Inside <code>grad</code> the gradient passes through unchanged; the gradients of float16
+values are float16 too.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> x = nn.half(tensor([[<span class="num">1.0</span>, <span class="num">0.1</span>]]).to(auto))
+    print(nn.rmsNorm(x, tensor([<span class="num">1.0</span>, <span class="num">1.0</span>]).to(auto)))     <span class="com">// about [[1.407, 0.1406]]</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>x</code>: the values.</dd>
+<dt>Returns</dt>
+<dd>the same values, in half precision on a GPU.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.mse">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">mse</span>(prediction: <span class="ty">Float</span>[?], target: <span class="ty">Float</span>[?]) -&gt; <span class="ty">Float</span></code><a class="anchor" href="#fn.mse" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Returns the mean squared error between <code>prediction</code> and <code>target</code>: the mean of
+<code>(prediction - target) ** 2</code> over all elements.</p>
+<p>Both tensors must have the same shape (no broadcasting). The result is a scalar of
+the prediction's float dtype (<code>Float</code> for integer tensors), and it is differentiable.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+<span class="kw">import</span> std.ai.nn
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(nn.mse(tensor([<span class="num">1.0</span>, <span class="num">2.0</span>]), tensor([<span class="num">1.0</span>, <span class="num">4.0</span>])))  <span class="com">// 2.0</span>
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>prediction</code>: the predicted values.</dd>
+<dd><code>target</code>: the expected values, with the same shape.</dd>
+<dt>Returns</dt>
+<dd>the mean squared error, a scalar.</dd>
+<dt>Panics</dt>
+<dd>if the shapes differ at run time.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.relu">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">relu</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.relu" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The same function as <a href="std.ai.html#fn.relu"><code>std.ai.relu</code></a>, re-exported by <code>std.ai.nn</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.sigmoid">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">sigmoid</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.sigmoid" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The same function as <a href="std.ai.html#fn.sigmoid"><code>std.ai.sigmoid</code></a>, re-exported by <code>std.ai.nn</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.softmax">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">softmax</span>[<span class="ty">T</span>](x: <span class="ty">T</span>, axis: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.softmax" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The same function as <a href="std.ai.html#fn.softmax"><code>std.ai.softmax</code></a>, re-exported by <code>std.ai.nn</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.logSoftmax">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">logSoftmax</span>[<span class="ty">T</span>](x: <span class="ty">T</span>, axis: <span class="ty">Int</span> = -<span class="num">1</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.logSoftmax" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The same function as <a href="std.ai.html#fn.logSoftmax"><code>std.ai.logSoftmax</code></a>, re-exported by <code>std.ai.nn</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.tanh">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">tanh</span>[<span class="ty">T</span>](x: <span class="ty">T</span>) -&gt; <span class="ty">T</span></code><a class="anchor" href="#fn.tanh" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The same function as <a href="std.ai.html#fn.tanh"><code>std.ai.tanh</code></a>, re-exported by <code>std.ai.nn</code>.</p>
+</div>
+</section>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebAssembly: what a host provides - suraes</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<main class="content">
+<h1 id="webassembly-what-a-host-provides">WebAssembly: what a host provides</h1>
+<p>A <code>wasm32-wasi</code> program imports WASI preview 1 (<code>wasi_snapshot_preview1</code>) for files, clocks and output,
+and from the module <code>env</code> some arithmetic and the functions below: for tasks, and for the network.
+<code>tools/wasm/host.mjs</code> is the reference; <code>ui/web/loader.js</code> of the <code>ui</code> package is the host in a page.</p>
+<p>The program's exports: <code>memory</code>, <code>_start</code>, <code>sr_wasm_flush()</code> (writes the output the program has kept;
+a host calls it after a trap, before it reports the failure), and <code>sr_wasm_task_run</code> in programs that
+can start tasks. An address above 2 GiB arrives in JavaScript as a negative number: use <code>p &gt;&gt;&gt; 0</code>.</p>
+<h2 id="tasks">Tasks</h2>
+<p>WebAssembly runs one thing at a time. The tasks of a program (<code>spawn</code>, <code>par for</code>) and the bodies of its
+generators each get a stack of their own, and the host switches between the stacks with JavaScript
+Promise Integration (JSPI): a function given to <code>WebAssembly.Suspending</code> leaves the stack that calls it
+until its promise is resolved, and other stacks run meanwhile. <code>s</code> is the number of a stack.</p>
+<table>
+<thead>
+<tr><th>import</th><th>meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>task_start(s: i32) -&gt; i32</code></td><td>Suspending. <code>s</code> 0 only asks: 1 if the host can switch stacks. Otherwise it starts stack <code>s</code>: once the caller has been left (after an <code>await</code>), it calls <code>WebAssembly.promising(exports.sr_wasm_task_run)(BigInt(s &gt;&gt;&gt; 0))</code>, does not wait for its promise, and returns 1.</td></tr>
+<tr><td><code>task_wait(s: i32, ms: f64) -&gt; i32</code></td><td>Suspending. Returns 0 after <code>task_wake(s)</code>, or after <code>ms</code> milliseconds (negative: no limit). It may return early.</td></tr>
+<tr><td><code>task_wake(s: i32)</code></td><td>Ends the wait of stack <code>s</code>; nothing if it does not wait.</td></tr>
+</tbody>
+</table>
+<p>A host with stacks must:</p>
+<ol>
+<li>enter the program through <code>WebAssembly.promising(exports._start)</code>;</li>
+<li>let several stacks wait at once, in <code>task_wait</code> and in every other suspending import. (The compiler
+keeps the globals of the running stack around every call of the host.);</li>
+<li>start a task only after the caller has been left, as above. V8 keeps a piece of its own stack for
+each one started inside a call that has not returned, and overflows after about 1,500;</li>
+<li>end the program when a task exits (<code>proc_exit</code>) or traps: the promise of <code>sr_wasm_task_run</code> is
+rejected. After that no wait is resolved any more;</li>
+<li>let timers and events in: tasks that wake each other do so in microtasks, so after about 10 ms of
+these one wake has to go through a timer or a message. A page does not paint otherwise.</li>
+</ol>
+<p>A host without JSPI returns 0 from <code>task_start</code> and -1 from <code>task_wait</code>. Then a task runs to its end where
+it is started, a wait for something only another task can do is a panic, so is a generator, and a sleep
+looks at the clock until it is over.</p>
+<p>What a program notices: tasks take turns, and nothing interrupts one. Others run when a task waits
+(for a channel, a lock, another task, the time, the host), or calls <code>isDone()</code> or <code>checkCancel()</code>; a
+loop that only computes, or looks at an <code>Atomic</code> again and again, keeps everything else waiting. A task
+that has started and not ended takes 512 KiB of the module's memory for its stack (reserved, and used only as
+far as calls go, though a browser may count all of it), so a program with a thousand waiting tasks
+needs 512 MiB, and 4 GiB is the most a module can have. The stack is used again when the task ends. A
+task that recurses too deep ends the program with a panic.</p>
+<h2 id="the-network">The network</h2>
+<p>A <code>wasm32-wasi</code> program has no sockets. <code>http.get</code>, <code>http.post</code>, <code>http.request</code> (<code>std.http</code>) and
+<code>std.httpclient</code>'s <code>Client</code> ask the host to make the request instead, through seven imports of the
+module <code>env</code>. A browser page makes it with <code>fetch</code> (<code>ui/web/loader.js</code> of the <code>ui</code> package is one
+host); <code>tools/wasm/host.mjs</code> provides them so that every request fails at once with a message. A program
+that makes no request imports none of them; a host that does not provide them cannot instantiate a program
+that does (give it stubs that return -1, as <code>tools/wasm/host.mjs</code> does).</p>
+<p>All numbers are <code>i32</code> (pointers are offsets into the module's memory), the timeout is an <code>f64</code>.</p>
+<table>
+<thead>
+<tr><th>import</th><th>meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>http_start(method, ml, url, ul, headers, hl, body, bl, timeoutMs: f64, flags) -&gt; handle</code></td><td>Starts a request. Strings are UTF-8 (<code>method</code>, <code>url</code>), <code>headers</code> is lines <code>name: value</code> ended by <code>\n</code>, <code>body</code> is bytes. <code>timeoutMs</code> (0: none) limits the wait for the head and between two pieces of the body. <code>flags</code> bit 0: send credentials (cookies) to other origins. Returns a handle (&gt;0) at once, or 0 or less when the host cannot start it.</td></tr>
+<tr><td><code>http_status(h) -&gt; i32</code></td><td>0 while the head has not come; then the status (100 to 599); -1 for a failure.</td></tr>
+<tr><td><code>http_headers(h, buf, cap) -&gt; i32</code></td><td>The lowercase headers as <code>name: value</code> lines; the length (the bytes were written when it is at most <code>cap</code>).</td></tr>
+<tr><td><code>http_chunk(h, buf, cap) -&gt; i32</code></td><td>The next piece of the body, up to <code>cap</code> bytes: the length; 0 at the end; -1 for a failure; -2 when none has come yet.</td></tr>
+<tr><td><code>http_wait(h)</code></td><td>Waits until there is news of the request (the head, a piece, the end, a failure). A browser makes it wait without returning (JavaScript Promise Integration).</td></tr>
+<tr><td><code>http_close(h)</code></td><td>Ends the request (aborts it if it runs) and forgets the handle.</td></tr>
+<tr><td><code>http_error(h, buf, cap) -&gt; i32</code></td><td>The text of the failure of <code>h</code>: its length.</td></tr>
+</tbody>
+</table>
+<p>The runtime calls <code>http_wait</code> while it waits for a request; the other tasks of the program run
+meanwhile.</p>
+<p>What a browser host cannot give, and the library does not promise: redirects are followed by the
+host, cookies and headers the browser owns are not under the program's control, a server the page may
+not read from (CORS) looks like a failed connection, and a request cannot be cancelled from another task.</p>
+<h2 id="websocket">WebSocket</h2>
+<p>The <code>websocket</code> package (suraes-packages) uses the host's own WebSocket when the program is
+WebAssembly: a browser cannot open sockets, and its WebSocket does the handshake, the masking,
+the pings and the closing handshake itself. The package declares these imports of <code>env</code> with
+<code>@extern</code> under <code>@cfg(&quot;wasm32&quot;)</code>; a program that does not use the package does not import them.
+All values are <code>i32</code> but the time limit of <code>ws_wait</code> (<code>f64</code>); addresses must be read as unsigned (<code>p &gt;&gt;&gt; 0</code>).</p>
+<table>
+<thead>
+<tr><th>Import</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ws_open(url, urlLen, protocols, protocolsLen) -&gt; h</code></td><td>Starts a connection to the UTF-8 URL; <code>protocols</code> is the offered subprotocols joined by <code>,</code> (length 0: none). Returns a handle above 0, or -1 when the host refuses the URL at once. Does not wait.</td></tr>
+<tr><td><code>ws_state(h) -&gt; s</code></td><td>0 connecting, 1 open, 2 closed after it was open, -1 failed before it opened (or no such handle).</td></tr>
+<tr><td><code>ws_wait(h, ms: f64)</code></td><td>Suspending. Ends at the next news of <code>h</code> (it opened, a message came, it closed, it failed) or after <code>ms</code> milliseconds (below 0: no limit). Several handles may wait at the same time (one per task). A host must also end the wait of a socket that it closed without an event (WebKit does that for a port it blocks: look at <code>readyState</code>).</td></tr>
+<tr><td><code>ws_recv(h, buf, cap, meta) -&gt; n</code></td><td>The next whole message: copies it to <code>buf</code>, writes its kind as a <code>u32</code> at <code>meta</code> (0 text as UTF-8, 1 binary), takes it off the queue and returns its length. When it is longer than <code>cap</code>: returns its length and leaves it queued (call again with room). -2: nothing has come yet. -1: nothing has come and the socket has ended (or no such handle).</td></tr>
+<tr><td><code>ws_send(h, kind, p, n) -&gt; r</code></td><td>Sends one message (kind 0: UTF-8 text, 1: binary). 0, or -1 when the socket is not open.</td></tr>
+<tr><td><code>ws_close(h, code, reason, reasonLen)</code></td><td>Starts the closing handshake with the code (a browser takes 1000 and 3000 to 4999 only) and the UTF-8 reason. The end comes as news: <code>ws_state</code> 2.</td></tr>
+<tr><td><code>ws_code(h) -&gt; code</code></td><td>The close code the host saw (1006 when the connection ended without a close frame).</td></tr>
+<tr><td><code>ws_info(h, what, buf, cap) -&gt; n</code></td><td>A text of the socket as UTF-8, its length returned (copied only when it fits <code>cap</code>): 0 the subprotocol the server chose, 1 the close reason, 2 why it failed.</td></tr>
+<tr><td><code>ws_release(h)</code></td><td>The program is done with the handle; the host closes the socket if it is still open and forgets it.</td></tr>
+</tbody>
+</table>
+<p>What a browser cannot do, and what the package answers: headers on the handshake (an error from
+<code>connect</code>, with the text that says so), ping and pong frames (an error from <code>ping</code>), close codes
+other than 1000 and 3000 to 4999 (an error from <code>close</code>), its own certificate roots or
+<code>tlsInsecure</code> (an error from <code>connect</code>). A refused handshake, a missing server and a refused
+subprotocol all look the same to a page: one failure without a reason.</p>
+<p>After <code>proc_exit</code> or a trap no wait is ended, as for <code>http_wait</code> and <code>task_wait</code>.</p>
+<h2 id="c-code-in-the-program">C code in the program</h2>
+<p><code>suraes build --target wasm32-wasi --link x.o</code> links relocatable WebAssembly objects into the program:
+what <code>clang --target=wasm32 -c</code> writes, or <code>wasm-ld -r</code> when it joins several. A package names the
+objects it brings in its <code>suraes.toml</code>, by their paths in its folder:</p>
+<pre class="code"><code class="language-toml">[link]
+wasm32 = [&quot;wasm/sqlite3.o&quot;]</code></pre>
+<p>The program calls their functions with <code>@extern(&quot;name&quot;)</code>, or through <code>dlopen</code> (any path) and <code>dlsym</code>.
+The functions the objects need and do not define (<code>malloc</code>, <code>memcpy</code>, <code>open</code>, <code>nanosleep</code>...) are those
+of the runtime (<code>runtime/wasi.sur</code>); a name that nobody defines is an error of the build. C code runs on
+the stack of the task that calls it, 512 KiB in a task that was spawned, and only the entry is
+checked: 128 KiB must be free there. Other tasks run while C code waits in <code>nanosleep</code>, so an object must
+bear being entered again at that point.</p>
+<p>Not supported, and an error of the build: archives (<code>.a</code>), global variables of WebAssembly, start functions
+(C++ constructors), passive data segments (threads). Not checked: a C function that calls a suraes function
+through a pointer fails when it runs, because the two pass numbers differently, and a variadic
+function of the runtime (<code>open</code> with a mode) gets the address of the extra arguments in their place.</p>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#tasks">Tasks</a></li>
+<li class="h2"><a href="#the-network">The network</a></li>
+<li class="h2"><a href="#websocket">WebSocket</a></li>
+<li class="h2"><a href="#c-code-in-the-program">C code in the program</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

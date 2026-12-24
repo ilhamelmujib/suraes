@@ -1,0 +1,67 @@
+import pkg.ui
+import pkg.ui.*
+
+fun app() -> () -> Node {
+    useTheme(themeFromAccent("brass", "#c9a45c", greyHue=150.0, radius=14))
+    let email = signal("")
+    let password = signal("")
+    let shown = signal(false)
+    let done = signal(false)
+    return {
+        let bad = !email.get().isEmpty && !email.get().contains("@")
+        let ready = !email.get().isEmpty && password.get().count >= 6
+        if done.get() {
+            return Column([
+                Spacer(),
+                EmptyState(.checkCircle, "Signed in", message="Hello, {email.get()}"),
+                Button("Sign out", style=.outline, block=true) { done.set(false) },
+                Spacer(),
+            ], gap=16, padding=24, flex=1, bg=currentTheme().page)
+        }
+        Column([
+            Spacer(),
+            Heading("Welcome back", level=1, align=.center),
+            Input(
+                email.get(),
+                label="Email",
+                placeholder="you@example.com",
+                keyboard=.email,
+                error=if bad { "An address has an @" } else { "" },
+            ) { s -> email.set(s) },
+            PasswordField(
+                password.get(),
+                shown.get(),
+                strength=strengthOf(password.get()),
+                onToggle={ shown.set(!shown.get()) },
+            ) { s -> password.set(s) },
+            Button("Sign in", size=.lg, block=true, enabled=!bad && ready) {
+                done.set(true)
+            },
+            Divider(label="or"),
+            Button("Use a passkey", icon=.fingerprint, style=.outline, block=true) {
+                done.set(true)
+            },
+            Spacer(),
+        ], gap=16, padding=24, flex=1, bg=currentTheme().page)
+    }
+}
+
+/// From 0 to 4: long enough, and how many kinds of character.
+fun strengthOf(p: String) -> Int {
+    var n = 0
+    for good in [
+        p.count >= 8,
+        p.count >= 12,
+        p.chars().any { it.isUpper() },
+        p.chars().any { it.isAsciiDigit() },
+    ] {
+        if good {
+            n += 1
+        }
+    }
+    n
+}
+
+fun main() {
+    ui.run(app())
+}

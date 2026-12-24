@@ -1,0 +1,53 @@
+import pkg.ui
+import pkg.ui.*
+
+const GOODS = [
+    ("Canvas tote bag", 18),
+    ("Ceramic mug", 12),
+    ("Notebook", 9),
+]
+
+fun app() -> () -> Node {
+    useTheme(themeFromAccent("brass", "#c9a45c", greyHue=150.0, radius=14))
+    let counts = signal([1, 2, 0])
+    let paid = signal(false)
+    return {
+        var lines: [Node] = []
+        var sum = 0
+        for (i, (name, price)) in GOODS.enumerate() {
+            let n = counts.get()[i]
+            sum += n * price
+            let item = CartItem(name, "${price} each", "${n * price}", quantity=n)
+            lines.append(CartLine(item) { now ->
+                var next = counts.get()
+                next[i] = now
+                counts.set(next)
+            })
+        }
+        let post = if sum == 0 || sum >= 60 { 0 } else { 4 }
+        Scroll([
+            Heading("Your order", level=1),
+            Steps(["Cart", "Address", "Payment"], if paid.get() { 3 } else { 0 }),
+            ListGroup(lines),
+            if sum >= 60 {
+                Alert("Free shipping", message="From $60 it is on us.", tone=.success)
+            } else {
+                Paragraph("${60 - sum} more for free shipping.")
+            },
+            OrderSummary(
+                [("Subtotal", "${sum}"), ("Shipping", "${post}")],
+                ("Total", "${sum + post}"),
+            ),
+            Button(
+                if paid.get() { "Paid" } else { "Pay ${sum + post}" },
+                size=.lg,
+                block=true,
+                enabled=sum > 0 && !paid.get(),
+            ) { paid.set(true) },
+        ], gap=18, padding=20, bg=currentTheme().page)
+    }
+}
+
+fun main() {
+    ui.run(app())
+}

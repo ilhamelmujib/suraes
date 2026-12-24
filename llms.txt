@@ -1,0 +1,34 @@
+# suraes
+
+> suraes is a compiled, statically typed programming language with value semantics, no
+> garbage collector, tensors with shapes checked at compile time, and a standard library
+> that runs language models on the device. One command, `suraes`, builds, runs, checks,
+> formats, tests, and documents programs.
+
+For a model that writes suraes: read llms-full.txt (the language in one file, about 4,000
+tokens) first. Check a program with `suraes check --json main.sur`: one JSON object per
+error, with a stable code (`E0301`), the position, the message, a link to the code's
+page, and sometimes a `fix`. The grammar in GBNF constrains generation in llama.cpp and
+other local runtimes.
+
+## Language
+
+- [suraes in one file](https://ilhamelmujib.github.io/suraes/llms-full.txt): syntax, types, library, and common mistakes, with examples that compile
+- [Language reference](https://ilhamelmujib.github.io/suraes/docs/reference/): the definition of the language
+- [Grammar](https://ilhamelmujib.github.io/suraes/docs/reference/02-grammar.html): the syntax in EBNF
+- [Grammar in GBNF](https://ilhamelmujib.github.io/suraes/docs/reference/suraes.gbnf): generated from the EBNF, for constrained generation
+- [Error codes](https://ilhamelmujib.github.io/suraes/docs/errors/): every error code, each with a wrong and a right example
+
+## Learn
+
+- [Learn suraes](https://ilhamelmujib.github.io/suraes/learn/): a tutorial in thirteen chapters
+- [Local language models](https://ilhamelmujib.github.io/suraes/learn/13-local-llm.html): `std.ai.llm`, typed answers, tools, and chats
+
+## Optional
+
+- [Standard library API](https://ilhamelmujib.github.io/suraes/api/): every public declaration
+- [Coding conventions](https://ilhamelmujib.github.io/suraes/docs/coding-conventions.html): naming, formatting, and idioms
+- [Project layout](https://ilhamelmujib.github.io/suraes/docs/project-layout.html): where files go, folders by feature, `suraes new` and `suraes lint`
+- [Passing dependencies](https://ilhamelmujib.github.io/suraes/docs/dependencies.html): dependency injection with protocols and parameters, and fakes in tests
+- [Influences](https://ilhamelmujib.github.io/suraes/docs/influences.html): what suraes took from Swift, Kotlin, Rust, Go, and Python, and what is its own
+- [Examples](https://github.com/ilhamelmujib/suraes/tree/main/examples): runnable programs

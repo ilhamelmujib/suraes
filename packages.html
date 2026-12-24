@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packages - suraes</title>
+<link rel="stylesheet" href="site.css?v=999280678">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script defer src="site-index.js"></script>
+<script defer src="site.js"></script>
+</head>
+<body data-root="" data-api="api/">
+<header class="site">
+<a class="brand" href="index.html"><img src="assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="why.html">Why</a>
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/">Docs</a>
+<a class="current" href="packages.html">Packages</a>
+<a href="ui.html">UI</a>
+<a href="play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page wide">
+<main class="content">
+
+<link rel="stylesheet" href="assets/packages.css">
+
+<section class="hero short pk-top">
+<div class="wrap">
+<div class="eyebrow">Packages</div>
+<h1>Thirty packages,<br><em>written in suraes.</em></h1>
+<p class="sub">Databases, messaging, the web, AI, and a UI toolkit. The wire protocols, the logins
+and TLS are suraes too: no C library and no OpenSSL. Only SQLite loads the system’s library.</p>
+
+<div class="pk-bar">
+<div class="pills" role="group" aria-label="Kinds of package">
+<button type="button" data-kind="all" aria-pressed="true">All <span>30</span></button>
+<button type="button" data-kind="data" aria-pressed="false">Data <span>10</span></button>
+<button type="button" data-kind="messaging" aria-pressed="false">Messaging <span>5</span></button>
+<button type="button" data-kind="web" aria-pressed="false">Web <span>7</span></button>
+<button type="button" data-kind="ai" aria-pressed="false">AI <span>4</span></button>
+<button type="button" data-kind="formats" aria-pressed="false">Formats <span>3</span></button>
+<button type="button" data-kind="ui" aria-pressed="false">UI <span>1</span></button>
+<i aria-hidden="true"></i>
+</div>
+<p class="pk-hint">Open a package for what it does and how to add it.</p>
+</div>
+
+<div class="pks">
+<details class="pk" id="pkg-postgres" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/postgres.svg" width="40" height="40" alt=""><div><h3>postgres</h3><span class="from">PostgreSQL 10 and later · <code>v0.5.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Up to 1.9× faster than libpq.</b> Faster than every other client in all seven workloads on Linux.</p>
+<ul class="checks">
+<li><span>Rows straight into your structs with <code>queryAs</code> and <code>@derive(Record)</code></span></li>
+<li><span>Transactions, migrations, pipelines, binary COPY, LISTEN/NOTIFY</span></li>
+<li><span>A connection pool for tasks, with no lock</span></li>
+<li><span>TLS and SCRAM-SHA-256 with channel binding; unix sockets</span></li>
+</ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add postgres</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/postgres#readme">Guide</a><a href="#postgres-bench">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/postgres/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-redis" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/redis.svg" width="40" height="40" alt=""><div><h3>redis</h3><span class="from">Redis 2.6 and later, Valkey, KeyDB · <code>v0.3.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>At least 1.3× faster than the fastest other client</b> in each of seven workloads on Linux.</p>
+<ul class="checks">
+<li><span>Strings, hashes, lists, sets and sorted sets, with typed replies</span></li>
+<li><span>Pipelines, transactions, publish/subscribe, Lua scripts, scans</span></li>
+<li><span>A connection pool for tasks, with no lock</span></li>
+<li><span>TLS, ACL users, and unix sockets</span></li>
+</ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add redis</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/redis#readme">Guide</a><a href="#redis-bench">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/redis/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-mysql" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/mysql.svg" width="40" height="40" alt=""><div><h3>mysql</h3><span class="from">MySQL 8.0 and later · <code>v0.5.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Up to 4.6× faster than the fastest other client</b> where the client is the cost; level where the server is.</p>
+<ul class="checks">
+<li><span>Prepared statements in the binary protocol, rows straight into your structs</span></li>
+<li><span>Transactions, migrations, pipelines, <code>LOAD DATA</code></span></li>
+<li><span>A connection pool for tasks, with no lock</span></li>
+<li><span>TLS 1.2 and 1.3, <code>caching_sha2</code> and native logins; unix sockets</span></li>
+</ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add mysql</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mysql#readme">Guide</a><a href="#mysql-bench">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/mysql/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-sqlite" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/sqlite.svg" width="40" height="40" alt=""><div><h3>sqlite</h3><span class="from">The system’s SQLite 3, loaded at run time · <code>v0.4.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Level with rusqlite</b>, and 1.5–5× faster than the Go, JavaScript and Python clients on lookups, inserts and scans.</p>
+<ul class="checks">
+<li><span>Rows straight into your structs with <code>queryAs</code> and <code>@derive(Record)</code></span></li>
+<li><span>Statements prepared once and kept; transactions, migrations, <code>executeMany</code></span></li>
+<li><span>A pool for tasks: one connection that writes, several that read</span></li>
+<li><span>Functions written in suraes, backups, blobs, WAL; no header and no linking</span></li>
+</ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add sqlite</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sqlite#readme">Guide</a><a href="#sqlite-bench">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/sqlite/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-mcp" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/mcp.svg" width="40" height="40" alt=""><div><h3>mcp</h3><span class="from">Model Context Protocol 2024-11-05 to 2026-07-28 · <code>v0.3.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>More tool calls a second than the official SDKs</b> of Rust, Go, TypeScript and Python in every throughput workload measured.</p>
+<ul class="checks">
+<li><span>A server over stdio and Streamable HTTP; your <code>@tool</code> functions become MCP tools</span></li>
+<li><span>Resources, prompts, progress, cancellation, elicitation and sampling</span></li>
+<li><span>A client for stdio, HTTP and HTTPS, whose tools a <code>Chat</code> can use</span></li>
+<li><span>Both eras of the protocol on both sides, chosen request by request</span></li>
+</ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add mcp</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mcp#readme">Guide</a><a href="#mcp-bench">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/mcp/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-mongodb" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/mongodb.svg" width="40" height="40" alt=""><div><h3>mongodb</h3><span class="from">MongoDB, over TCP, TLS or a unix socket · <code>v0.4.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than the official Go and Rust drivers</b> at flat reads, many-document inserts and BSON; behind them at login and at reading nested structs.</p>
+<ul class="checks"><li><span>BSON, SCRAM-SHA-256 and SHA-1 logins, TLS</span></li><li><span>A pool, cursors, bulk writes, aggregation, indexes</span></li><li><span>Sessions, transactions, retryable writes</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add mongodb</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mongodb#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mongodb#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/mongodb/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-web" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/web.svg" width="40" height="40" alt=""><div><h3>web</h3><span class="from">Its own HTTP/1.1 server, routes and middleware · <code>v0.4.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Level with actix-web, axum and Fiber</b> in requests a second, with the smallest binary; behind actix-web and axum at the 99th percentile.</p>
+<ul class="checks"><li><span>Routes with <code>:params</code> and <code>*rest</code>, middleware, mounted apps</span></li><li><span>JSON into your structs, forms, multipart uploads, cookies</span></li><li><span>Static files with entity tags and ranges, server-sent events</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add web</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/web#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/web#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/web/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-websocket" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/websocket.svg" width="40" height="40" alt=""><div><h3>websocket</h3><span class="from">WebSocket (RFC 6455), <code>ws://</code> and <code>wss://</code> · <code>v0.2.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A client and a server</b>, with <code>wss://</code> over <code>std.tls</code> and no OpenSSL; not benchmarked yet.</p>
+<ul class="checks"><li><span>Subprotocols and extra headers on the client</span></li><li><span>The server alone, or behind <code>web</code> with <code>web.upgrade</code></span></li><li><span>Pings answered, fragments joined, UTF-8 and close codes checked</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add websocket</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/websocket#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/websocket/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-yaml" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/yaml.svg" width="40" height="40" alt=""><div><h3>yaml</h3><span class="from">YAML 1.2, into values or your own structs · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Passes 402 of 402 cases</b> of the yaml-test-suite, and stops alias bombs.</p>
+<ul class="checks"><li><span>Block and flow collections, every scalar style, anchors</span></li><li><span><code>decode[T]</code> and <code>encode[T]</code> for <code>@derive(Json)</code> types</span></li><li><span>Errors with line and column; limits on nodes and depth</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add yaml</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/yaml#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/yaml/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-s3" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/s3.svg" width="40" height="40" alt=""><div><h3>s3</h3><span class="from">AWS S3, MinIO, R2, B2, Ceph · <code>v0.2.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>1.7× the 4 KB GETs a second</b> of the fastest other SDK (Go, Rust); the Rust SDK downloads a large file to disk faster.</p>
+<ul class="checks"><li><span>Objects, buckets, listings, conditional requests</span></li><li><span>Multipart uploads and downloads in parallel parts</span></li><li><span>Presigned URLs, retries, a keep-alive pool</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add s3</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/s3#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/s3#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/s3/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-hf" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/hf.svg" width="40" height="40" alt=""><div><h3>hf</h3><span class="from">The Hugging Face Hub, in Python’s own cache · <code>v0.2.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A 61-file snapshot in 14 ms</b> from a local Hub (Python 193 ms, Rust 31–39 ms); on huggingface.co level with Python or about 14% behind.</p>
+<ul class="checks"><li><span>Resumable downloads, parallel parts for big files</span></li><li><span>SHA-256 checks of every large file</span></li><li><span>Snapshots with allow and ignore patterns</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add hf</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/hf#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/hf#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/hf/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-smtp" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/smtp.svg" width="40" height="40" alt=""><div><h3>smtp</h3><span class="from">Any SMTP server: STARTTLS or TLS · <code>v0.2.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>About twice the messages a second</b> of lettre, net/smtp, go-mail, nodemailer and smtplib; behind lettre at encoding an attachment.</p>
+<ul class="checks"><li><span>HTML, attachments, inline images, non-ASCII headers</span></li><li><span>PLAIN, LOGIN, CRAM-MD5 and XOAUTH2 logins</span></li><li><span>Pipelining, chunking, and a pool for many tasks</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add smtp</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/smtp#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/smtp#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/smtp/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-openai" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/openai.svg" width="40" height="40" alt=""><div><h3>openai</h3><span class="from">OpenAI and compatible: vLLM, llama.cpp, Ollama · <code>v0.2.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Chat, streaming, tool calls, structured output and embeddings</b> for OpenAI’s API and the servers that speak it.</p>
+<ul class="checks"><li><span>Streaming that can be cancelled</span></li><li><span>A tool-calling loop; <code>chatJson[T]</code> into your structs</span></li><li><span>Retries that follow <code>Retry-After</code>, a keep-alive pool</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add openai</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/openai#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/openai/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-mqtt" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/mqtt.svg" width="40" height="40" alt=""><div><h3>mqtt</h3><span class="from">MQTT 3.1.1 and 5.0, over TCP, TLS and WebSocket · <code>v0.2.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>QoS 0, 1 and 2</b>, sessions that resume, and a client that reconnects by itself.</p>
+<ul class="checks"><li><span>Retained messages and last will</span></li><li><span>Shared subscriptions, request/response, topic aliases</span></li><li><span>Backoff on reconnect, and an offline buffer</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add mqtt</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mqtt#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/mqtt/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-nats" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/nats.svg" width="40" height="40" alt=""><div><h3>nats</h3><span class="from">NATS, with JetStream and key-value · <code>v0.3.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than nats.go, async-nats and nats-py</b> at publishing and at request/reply; slower to connect.</p>
+<ul class="checks"><li><span>Wildcards, queue groups, headers</span></li><li><span>Request/reply that knows when no one answers</span></li><li><span>JetStream streams, pull consumers, key-value buckets</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add nats</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/nats#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/nats#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/nats/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-amqp" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/amqp.svg" width="40" height="40" alt=""><div><h3>amqp</h3><span class="from">RabbitMQ, AMQP 0-9-1, over TCP or TLS · <code>v0.1.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>The highest rate in every throughput row</b> against amqp091-go, amqprs, lapin, pika and amqplib; amqprs and amqplib use less CPU when consuming.</p>
+<ul class="checks"><li><span>Publisher confirms and returned messages</span></li><li><span>Consumers with prefetch and acknowledgements</span></li><li><span>Exchanges, queues, bindings, transactions</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add amqp</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/amqp#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/amqp#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/amqp/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-kafka" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/kafka.svg" width="40" height="40" alt=""><div><h3>kafka</h3><span class="from">Apache Kafka, over TCP or TLS · <code>v0.2.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than franz-go and librdkafka at producing small records</b>, with lower latency and less memory; franz-go consumes 1.2–1.7× faster.</p>
+<ul class="checks"><li><span>Batching producer: acks, idempotence, gzip, snappy, lz4</span></li><li><span>Consumer groups with auto and manual commit</span></li><li><span>Topic admin; TLS, SASL PLAIN and SCRAM</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add kafka</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/kafka#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/kafka#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/kafka/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-grpc" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/grpc.svg" width="40" height="40" alt=""><div><h3>grpc</h3><span class="from">gRPC over HTTP/2, with code from <code>.proto</code> files · <code>v0.1.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Servers level with tonic and ahead of grpc-go</b>; the unary client faster than both, server streams slower than tonic.</p>
+<ul class="checks"><li><span>Unary and streaming calls, deadlines, metadata</span></li><li><span>Status codes and gzip, checked against grpc-go</span></li><li><span>HTTP/2 flow control and HPACK, no C library</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add grpc</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/grpc#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/grpc#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/grpc/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-otel" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/otel.svg" width="40" height="40" alt=""><div><h3>otel</h3><span class="from">OpenTelemetry traces and metrics, OTLP over HTTP · needs suraes 0.6 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than the Go SDK</b> at spans, counters, histograms and export; the Rust SDK is faster at most of them.</p>
+<ul class="checks"><li><span>W3C trace context, samplers, a batch processor that never blocks</span></li><li><span>OTLP protobuf export with retries, and Prometheus text</span></li><li><span>Log correlation and a server span per request</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add otel</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/otel#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/otel#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/otel/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-jwt" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/jwt.svg" width="40" height="40" alt=""><div><h3>jwt</h3><span class="from">HS, RS, PS256/384/512, ES256/384 · needs suraes 0.4 · <code>v0.1.3</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>HS256 signing and RS256 verification at Go’s level</b>, behind Rust; RSA and ECDSA signing slower than the other libraries.</p>
+<ul class="checks"><li><span>An allow-list of algorithms per verifier; <code>none</code> refused</span></li><li><span><code>exp</code>, <code>nbf</code>, <code>iss</code>, <code>aud</code> and more checked by default</span></li><li><span>Keys from PEM, DER and JWK; a JWKS client that caches</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add jwt</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jwt#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jwt#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/jwt/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-oauth" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/oauth.svg" width="40" height="40" alt=""><div><h3>oauth</h3><span class="from">OAuth 2.0 and OpenID Connect clients · needs suraes 0.6 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>RS256 ID tokens checked faster than go-oidc</b> and the Rust <code>openidconnect</code> crate; ES256 is about 8× slower than go-oidc.</p>
+<ul class="checks"><li><span>Code flow with PKCE, client credentials, refresh, device flow</span></li><li><span>Discovery, a key cache that follows rotation, ID token checks</span></li><li><span>Redirects never followed; state and nonce checked in constant time</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add oauth</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/oauth#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/oauth#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/oauth/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-image" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/image.svg" width="40" height="40" alt=""><div><h3>image</h3><span class="from">PNG, JPEG, GIF, BMP, PPM · needs suraes 0.4 · <code>v0.1.3</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>The same JPEG pixels as libjpeg-turbo</b>, bit for bit, and resizes within 1 of Pillow’s.</p>
+<ul class="checks"><li><span>Every file of PngSuite read as libpng reads it</span></li><li><span>Four resize filters, crops, flips, turns</span></li><li><span><code>toTensor</code> for <code>std.ai</code>; limits for hostile files</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add image</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/image#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/image/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-anthropic" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/anthropic.svg" width="40" height="40" alt=""><div><h3>anthropic</h3><span class="from">The Claude API, streaming and tools · needs suraes 0.6 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than every official SDK at single requests and the first token</b>, with 6 MB of memory; the Rust SDK parses streams and batch results 2.5–2.7× faster.</p>
+<ul class="checks"><li><span>Messages with streaming, tools and a tool loop</span></li><li><span><code>messageJson[T]</code> into your structs; thinking, caching, citations</span></li><li><span>Token counting, models and batches; retries that follow <code>x-should-retry</code></span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add anthropic</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/anthropic#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/anthropic#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/anthropic/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-pgvector" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/pgvector.svg" width="40" height="40" alt=""><div><h3>pgvector</h3><span class="from">Vector search in PostgreSQL · needs suraes 0.6 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Ahead of pgvector-go and pgvector-rust on COPY, reads and nearest-neighbor search</b>; their vector codecs are 2.6–5× faster.</p>
+<ul class="checks"><li><span>vector, halfvec, sparsevec and bit in pgvector’s binary form</span></li><li><span>HNSW and IVFFlat indexes, distance helpers</span></li><li><span>Binary COPY for bulk loads; reciprocal rank fusion for hybrid search</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add pgvector</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pgvector#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pgvector#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/pgvector/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-jobs" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/jobs.svg" width="40" height="40" alt=""><div><h3>jobs</h3><span class="from">Background jobs in PostgreSQL · needs suraes 0.6 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than River and apalis-postgres on every workload</b>; apalis uses half the memory and less CPU on bulk inserts.</p>
+<ul class="checks"><li><span>Retries with backoff, delays, priorities, unique jobs</span></li><li><span>Periodic jobs on cron schedules</span></li><li><span>Jobs inserted in your own transaction; LISTEN/NOTIFY wakes the runner</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add jobs</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jobs#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jobs#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/jobs/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-clickhouse" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/clickhouse.svg" width="40" height="40" alt=""><div><h3>clickhouse</h3><span class="from">ClickHouse over the native TCP protocol · needs suraes 0.6 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than ch-go at round trips and at two of four scans</b>, with 30–40% of its memory; ch-go inserts 3–27% faster.</p>
+<ul class="checks"><li><span>Columnar blocks in and out, <code>Int256</code> to nested <code>Map</code></span></li><li><span>LZ4 with CityHash checksums, query parameters</span></li><li><span>A pool for tasks, and TLS</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add clickhouse</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/clickhouse#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/clickhouse#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/clickhouse/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-cache" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/cache.svg" width="40" height="40" alt=""><div><h3>cache</h3><span class="from">An in-memory cache shared by tasks · needs suraes 0.6 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Hit ratio level with quick_cache’s, above otter’s and moka’s</b>; behind quick_cache in one task and otter’s lock-free reads from 8.</p>
+<ul class="checks"><li><span>CLOCK-Pro eviction over sharded tables</span></li><li><span>A size limit, entries that expire</span></li><li><span>Any key with a hash</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add cache</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cache#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cache#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/cache/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-templates" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/templates.svg" width="40" height="40" alt=""><div><h3>templates</h3><span class="from">HTML templates compiled to suraes functions · needs suraes 0.6 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>5.5× as fast as templ and up to 27× as fast as html/template</b>, with a tenth of their memory; sailfish and askama are 2–7× faster.</p>
+<ul class="checks"><li><span>Expressions checked by the compiler</span></li><li><span>HTML escaping, layouts and includes</span></li><li><span>Loops with an empty case, whitespace control</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add templates</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/templates#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/templates#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/templates/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-markdown" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/markdown.svg" width="40" height="40" alt=""><div><h3>markdown</h3><span class="from">CommonMark and GitHub Flavored Markdown to HTML · needs suraes 0.6 · <code>v0.2.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Ahead of goldmark and comrak on documents, inline-heavy text and small texts, with less memory than either</b>; pulldown-cmark is about twice as fast.</p>
+<ul class="checks"><li><span>Every example of CommonMark 0.31.2 and of GitHub’s extensions</span></li><li><span>Tables, strikethrough, task lists, links without brackets</span></li><li><span>Footnotes, alerts, heading ids, front matter and typographic punctuation, each an option</span></li><li><span>A safe mode for text from users; no quadratic inputs</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add markdown</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/markdown#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/markdown#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/markdown/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-ui" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/ui.svg" width="40" height="40" alt=""><div><h3>ui</h3><span class="from">Declarative UI for iOS, Android and macOS · needs suraes 0.6 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Less memory than Compose, Flutter and React Native on Android, and a faster cold start than SwiftUI, CMP and React Native on iOS</b> (simulator and emulator runs); Android scrolling is still behind Compose and Flutter.</p>
+<ul class="checks"><li><span>Drawn by suraes, like Flutter: no Swift, Kotlin or Java, no platform widgets</span></li><li><span>Lists that build only the rows in view, IME text fields, navigation, PNG, JPEG, GIF, WebP and SVG, screen readers</span></li><li><span><code>suraes app</code> builds and runs the iOS app and the Android APK</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add ui</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ui#readme">Guide</a><a href="ui.html">Components</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ui#performance">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/ui/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+</div>
+</div>
+</section>
+
+<section class="block" id="benchmarks">
+<div class="wrap">
+<div class="lead">
+<div class="eyebrow">Benchmarks</div>
+<h2>Against the fastest client <em>of each language</em></h2>
+<p>The same workloads in every client, each used in its library's fastest usual way. A bar is how many times faster the suraes package is than the fastest of the others (a grey bar: another client is ahead). Each of the other packages shows in its guide where it wins and where it does not.</p>
+</div>
+<div class="charts" data-tabs="chart" data-tabs-label="h3">
+<div class="chart" id="postgres-bench">
+<h3>postgres</h3>
+<div class="sub">Speed-up over the fastest other client · Linux, PostgreSQL 17</div>
+<div class="bar-row wide us" title="point: suraes 334 ms, fastest other Python 643 ms"><span class="lang">point</span><div class="track"><div class="fill" style="width:96.3%"></div></div><span class="val">1.93×</span></div>
+<div class="bar-row wide us" title="rows: suraes 180 ms, fastest other Rust 185 ms"><span class="lang">rows</span><div class="track"><div class="fill" style="width:51.4%"></div></div><span class="val">1.03×</span></div>
+<div class="bar-row wide us" title="rows-all: suraes 178 ms, fastest other Rust 209 ms"><span class="lang">rows-all</span><div class="track"><div class="fill" style="width:58.7%"></div></div><span class="val">1.17×</span></div>
+<div class="bar-row wide us" title="rows-named: suraes 177 ms, fastest other Rust 212 ms"><span class="lang">rows-named</span><div class="track"><div class="fill" style="width:59.9%"></div></div><span class="val">1.20×</span></div>
+<div class="bar-row wide us" title="insert: suraes 172 ms, fastest other Python 334 ms"><span class="lang">insert</span><div class="track"><div class="fill" style="width:97.1%"></div></div><span class="val">1.94×</span></div>
+<div class="bar-row wide us" title="pipeline: suraes 12.3 ms, fastest other C 13.2 ms"><span class="lang">pipeline</span><div class="track"><div class="fill" style="width:53.7%"></div></div><span class="val">1.07×</span></div>
+<div class="bar-row wide us" title="copy: suraes 28.7 ms, fastest other Rust 29.1 ms"><span class="lang">copy</span><div class="track"><div class="fill" style="width:50.7%"></div></div><span class="val">1.01×</span></div>
+<p class="note">Linux (arm64) in Docker on an Apple M5, the server in a container beside the clients; median of 3 rounds of best of 5. macOS results, the pool benchmark, and how to run them: <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/postgres#benchmarks">postgres/README</a>.</p>
+<details><summary>All six clients, in milliseconds</summary>
+<table class="nums"><thead><tr><th>Workload</th><th>suraes</th><th>C<br><sub>libpq</sub></th><th>Rust<br><sub>tokio-postgres</sub></th><th>Go<br><sub>pgx</sub></th><th>JavaScript<br><sub>node-postgres</sub></th><th>Python<br><sub>psycopg 3</sub></th></tr></thead><tbody>
+<tr><td><b>point</b><br><sub>20,000 one-row queries</sub></td><td><b>334</b></td><td>654</td><td>671</td><td>820</td><td>686</td><td>643</td></tr>
+<tr><td><b>rows</b><br><sub>10 × 100,000 rows as they arrive</sub></td><td><b>180</b></td><td>255</td><td>185</td><td>188</td><td>300</td><td>563</td></tr>
+<tr><td><b>rows-all</b><br><sub>the same into structs</sub></td><td><b>178</b></td><td>—</td><td>209</td><td>241</td><td>357</td><td>372</td></tr>
+<tr><td><b>rows-named</b><br><sub>fields found by column name</sub></td><td><b>177</b></td><td>293</td><td>212</td><td>272</td><td>373</td><td>557</td></tr>
+<tr><td><b>insert</b><br><sub>10,000 in one transaction</sub></td><td><b>172</b></td><td>336</td><td>345</td><td>348</td><td>372</td><td>334</td></tr>
+<tr><td><b>pipeline</b><br><sub>10 × 1,000 inserts</sub></td><td><b>12.3</b></td><td>13.2</td><td>59.1</td><td>16.7</td><td>372</td><td>71.2</td></tr>
+<tr><td><b>copy</b><br><sub>200,000 rows</sub></td><td><b>28.7</b></td><td>38</td><td>29.1</td><td>32.5</td><td>38.7</td><td>37.9</td></tr>
+</tbody></table></details>
+</div>
+<div class="chart" id="redis-bench">
+<h3>redis</h3>
+<div class="sub">Speed-up over the fastest other client · Linux, Redis 7.0</div>
+<div class="bar-row wide us" title="set: suraes 269 ms, fastest other Rust 457 ms"><span class="lang">set</span><div class="track"><div class="fill" style="width:84.9%"></div></div><span class="val">1.70×</span></div>
+<div class="bar-row wide us" title="get: suraes 271 ms, fastest other C 454 ms"><span class="lang">get</span><div class="track"><div class="fill" style="width:83.8%"></div></div><span class="val">1.68×</span></div>
+<div class="bar-row wide us" title="mget: suraes 22.7 ms, fastest other C 29.1 ms"><span class="lang">mget</span><div class="track"><div class="fill" style="width:64.1%"></div></div><span class="val">1.28×</span></div>
+<div class="bar-row wide us" title="pipeline: suraes 17.9 ms, fastest other Go 25.4 ms"><span class="lang">pipeline</span><div class="track"><div class="fill" style="width:70.9%"></div></div><span class="val">1.42×</span></div>
+<div class="bar-row wide us" title="big: suraes 16.9 ms, fastest other C 29.1 ms"><span class="lang">big</span><div class="track"><div class="fill" style="width:86.1%"></div></div><span class="val">1.72×</span></div>
+<div class="bar-row wide us" title="hgetall: suraes 43.4 ms, fastest other C 79.7 ms"><span class="lang">hgetall</span><div class="track"><div class="fill" style="width:91.8%"></div></div><span class="val">1.84×</span></div>
+<div class="bar-row wide us" title="lrange: suraes 51.8 ms, fastest other Python 74.6 ms"><span class="lang">lrange</span><div class="track"><div class="fill" style="width:72.0%"></div></div><span class="val">1.44×</span></div>
+<p class="note">Linux in Docker on an M-series Mac, 4 CPUs, one connection, RESP2; best of 5 runs. macOS results and how to run them: <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/redis#benchmarks">redis/README</a>.</p>
+<details><summary>All six clients, in milliseconds</summary>
+<table class="nums"><thead><tr><th>Workload</th><th>suraes</th><th>C<br><sub>hiredis</sub></th><th>Rust<br><sub>redis-rs</sub></th><th>Go<br><sub>go-redis</sub></th><th>JavaScript<br><sub>ioredis</sub></th><th>Python<br><sub>redis-py</sub></th></tr></thead><tbody>
+<tr><td><b>set</b><br><sub>20,000 <code>SET</code>, one round trip each</sub></td><td><b>269</b></td><td>459</td><td>457</td><td>638</td><td>605</td><td>750</td></tr>
+<tr><td><b>get</b><br><sub>20,000 <code>GET</code>, one round trip each</sub></td><td><b>271</b></td><td>454</td><td>458</td><td>630</td><td>602</td><td>723</td></tr>
+<tr><td><b>mget</b><br><sub>200 × <code>MGET</code> of 1,000 keys</sub></td><td><b>22.7</b></td><td>29.1</td><td>42.1</td><td>32.1</td><td>38.1</td><td>76.2</td></tr>
+<tr><td><b>pipeline</b><br><sub>10 × 10,000 <code>INCR</code> in one round trip</sub></td><td><b>17.9</b></td><td>35.5</td><td>32</td><td>25.4</td><td>100.1</td><td>201.6</td></tr>
+<tr><td><b>big</b><br><sub>200 × <code>GET</code> of a 1 MB value</sub></td><td><b>16.9</b></td><td>29.1</td><td>34.9</td><td>37.4</td><td>44</td><td>32.7</td></tr>
+<tr><td><b>hgetall</b><br><sub>2,000 × <code>HGETALL</code> of 100 fields, into a map</sub></td><td><b>43.4</b></td><td>79.7</td><td>120.4</td><td>84.1</td><td>124.1</td><td>108.9</td></tr>
+<tr><td><b>lrange</b><br><sub>1,000 × <code>LRANGE</code> of a 1,000-value list</sub></td><td><b>51.8</b></td><td>85.9</td><td>153.3</td><td>76</td><td>107</td><td>74.6</td></tr>
+</tbody></table></details>
+</div>
+<div class="chart" id="mysql-bench">
+<h3>mysql</h3>
+<div class="sub">Speed-up over the fastest other client · Linux, MySQL 8.0</div>
+<div class="bar-row wide us" title="point: suraes 340 ms, fastest other C 629 ms"><span class="lang">point</span><div class="track"><div class="fill" style="width:40.2%"></div></div><span class="val">1.85×</span></div>
+<div class="bar-row wide" title="rows: suraes 103 ms, fastest other Rust 102 ms"><span class="lang">rows</span><div class="track"><div class="fill" style="width:21.5%"></div></div><span class="val">0.99×</span></div>
+<div class="bar-row wide us" title="rows-all: suraes 107 ms, fastest other Rust 110 ms"><span class="lang">rows-all</span><div class="track"><div class="fill" style="width:22.4%"></div></div><span class="val">1.03×</span></div>
+<div class="bar-row wide" title="rows-named: suraes 105 ms, fastest other Rust 102 ms"><span class="lang">rows-named</span><div class="track"><div class="fill" style="width:21.1%"></div></div><span class="val">0.97×</span></div>
+<div class="bar-row wide us" title="insert: suraes 194 ms, fastest other C 340 ms"><span class="lang">insert</span><div class="track"><div class="fill" style="width:38.1%"></div></div><span class="val">1.75×</span></div>
+<div class="bar-row wide us" title="batch: suraes 74.8 ms, fastest other C 344 ms"><span class="lang">batch</span><div class="track"><div class="fill" style="width:100.0%"></div></div><span class="val">4.60×</span></div>
+<div class="bar-row wide us" title="load: suraes 129 ms, fastest other Go 129 ms"><span class="lang">load</span><div class="track"><div class="fill" style="width:21.7%"></div></div><span class="val">1.00×</span></div>
+<p class="note">Linux (arm64) in Docker on an Apple M5, MySQL 8.0 in a container beside the clients; median of 3 rounds of best of 5. In rows, rows-named and load every client waits for the server and the fastest are within a few percent: a grey bar is another client ahead. macOS results, the pool benchmark (1.2× ahead of Go’s pool) and how to run them: <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mysql#benchmarks">mysql/README</a>.</p>
+<details><summary>All six clients, in milliseconds</summary>
+<table class="nums"><thead><tr><th>Workload</th><th>suraes</th><th>C<br><sub>MariaDB Connector/C</sub></th><th>Rust<br><sub>mysql</sub></th><th>Go<br><sub>go-sql-driver</sub></th><th>JavaScript<br><sub>mysql2</sub></th><th>Python<br><sub>mysqlclient</sub></th></tr></thead><tbody>
+<tr><td><b>point</b><br><sub>20,000 one-row queries</sub></td><td><b>340</b></td><td>629</td><td>750</td><td>659</td><td>829</td><td>738</td></tr>
+<tr><td><b>rows</b><br><sub>10 × 100,000 rows as they arrive</sub></td><td>103</td><td>104</td><td><b>102</b></td><td>106</td><td>213</td><td>404</td></tr>
+<tr><td><b>rows-all</b><br><sub>the same into structs</sub></td><td><b>107</b></td><td>127</td><td>110</td><td>110</td><td>237</td><td>383</td></tr>
+<tr><td><b>rows-named</b><br><sub>fields found by column name</sub></td><td>105</td><td>103</td><td><b>102</b></td><td>112</td><td>199</td><td>351</td></tr>
+<tr><td><b>insert</b><br><sub>10,000 in one transaction</sub></td><td><b>194</b></td><td>340</td><td>407</td><td>366</td><td>441</td><td>428</td></tr>
+<tr><td><b>batch</b><br><sub>10 × 1,000 inserts, pipelined</sub></td><td><b>74.8</b></td><td>344</td><td>415</td><td>363</td><td>428</td><td>423</td></tr>
+<tr><td><b>load</b><br><sub>200,000 rows by <code>LOAD DATA</code></sub></td><td>129</td><td>130</td><td>130</td><td><b>129</b></td><td>131</td><td>182</td></tr>
+</tbody></table></details>
+</div>
+<div class="chart" id="sqlite-bench">
+<h3>sqlite</h3>
+<div class="sub">Speed-up over the fastest other client (never the raw C API) · macOS, SQLite 3.55</div>
+<div class="bar-row wide" title="point: suraes 45.3 ms, fastest other Rust 43.8 ms"><span class="lang">point</span><div class="track"><div class="fill" style="width:48.3%"></div></div><span class="val">0.97×</span></div>
+<div class="bar-row wide" title="point-sql: suraes 47.2 ms, fastest other Rust 43.9 ms"><span class="lang">point-sql</span><div class="track"><div class="fill" style="width:46.5%"></div></div><span class="val">0.93×</span></div>
+<div class="bar-row wide us" title="insert: suraes 20.3 ms, fastest other Rust 20.2 ms"><span class="lang">insert</span><div class="track"><div class="fill" style="width:49.8%"></div></div><span class="val">1.00×</span></div>
+<div class="bar-row wide us" title="insert-sql: suraes 23.4 ms, fastest other Rust 25.7 ms"><span class="lang">insert-sql</span><div class="track"><div class="fill" style="width:54.9%"></div></div><span class="val">1.10×</span></div>
+<div class="bar-row wide us" title="scan: suraes 79.4 ms, fastest other Rust 80.1 ms"><span class="lang">scan</span><div class="track"><div class="fill" style="width:50.4%"></div></div><span class="val">1.01×</span></div>
+<div class="bar-row wide us" title="structs: suraes 114.3 ms, fastest other Rust 130.4 ms"><span class="lang">structs</span><div class="track"><div class="fill" style="width:57.0%"></div></div><span class="val">1.14×</span></div>
+<div class="bar-row wide" title="open: suraes 66.4 ms, fastest other Rust 65.9 ms"><span class="lang">open</span><div class="track"><div class="fill" style="width:49.6%"></div></div><span class="val">0.99×</span></div>
+<div class="bar-row wide" title="concurrent: suraes 545.7 ms, fastest other JavaScript 354.7 ms"><span class="lang">concurrent</span><div class="track"><div class="fill" style="width:32.5%"></div></div><span class="val">0.65×</span></div>
+<p class="note">macOS on an Apple M5, in memory except open and concurrent; median of 7 runs that took turns. Every client that can choose uses the same SQLite (Homebrew’s 3.55.0), so the differences are the bindings’; level with rusqlite, with a few percent either way from run to run. better-sqlite3 wins concurrent with its own SQLite build (a 16 MB page cache): against that build this package takes the same time. The raw C API, the system’s SQLite and how to run them: <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sqlite#benchmarks">sqlite/README</a>.</p>
+<details><summary>All seven clients, in milliseconds</summary>
+<table class="nums"><thead><tr><th>Workload</th><th>suraes</th><th>C<br><sub>raw API</sub></th><th>Rust<br><sub>rusqlite</sub></th><th>Go<br><sub>mattn</sub></th><th>JavaScript<br><sub>better-sqlite3</sub></th><th>Python<br><sub>sqlite3</sub></th><th>Go<br><sub>modernc</sub></th></tr></thead><tbody>
+<tr><td><b>point</b><br><sub>100,000 lookups, prepared</sub></td><td>45.3</td><td><b>40.0</b></td><td>43.8</td><td>104</td><td>66.6</td><td>—</td><td>130</td></tr>
+<tr><td><b>point-sql</b><br><sub>the same, SQL on each call</sub></td><td>47.2</td><td>—</td><td><b>43.9</b></td><td>—</td><td>—</td><td>105</td><td>—</td></tr>
+<tr><td><b>insert</b><br><sub>100,000 rows, prepared</sub></td><td>20.3</td><td><b>18.3</b></td><td>20.2</td><td>55.5</td><td>38.1</td><td>—</td><td>64.0</td></tr>
+<tr><td><b>insert-sql</b><br><sub>the same, SQL on each call</sub></td><td><b>23.4</b></td><td>—</td><td>25.7</td><td>—</td><td>—</td><td>51.9</td><td>—</td></tr>
+<tr><td><b>scan</b><br><sub>1,000,000 rows, every column</sub></td><td>79.4</td><td><b>41.2</b></td><td>80.1</td><td>260</td><td>355</td><td>314</td><td>171</td></tr>
+<tr><td><b>structs</b><br><sub>1,000,000 rows into structs</sub></td><td>114</td><td><b>59.6</b></td><td>130</td><td>263</td><td>421</td><td>618</td><td>173</td></tr>
+<tr><td><b>open</b><br><sub>2,000 opens, one read each</sub></td><td>66.4</td><td><b>65.4</b></td><td>65.9</td><td>97.2</td><td>73.1</td><td>74.1</td><td>93.3</td></tr>
+<tr><td><b>concurrent</b><br><sub>8 readers × 25,000 lookups</sub></td><td>546</td><td>543</td><td>550</td><td>596</td><td><b>355</b></td><td>9242</td><td>652</td></tr>
+</tbody></table></details>
+</div>
+<div class="chart" id="mcp-bench">
+<h3>mcp</h3>
+<div class="sub">Speed-up in tool calls a second over the fastest official SDK · macOS</div>
+<div class="bar-row wide us" title="stdio: suraes 44,994 calls/s, fastest other TypeScript 34,887 calls/s"><span class="lang">stdio</span><div class="track"><div class="fill" style="width:64.5%"></div></div><span class="val">1.29×</span></div>
+<div class="bar-row wide us" title="stdio ×32: suraes 132,191 calls/s, fastest other TypeScript 67,367 calls/s"><span class="lang">stdio ×32</span><div class="track"><div class="fill" style="width:98.1%"></div></div><span class="val">1.96×</span></div>
+<div class="bar-row wide us" title="stdio 10 KB: suraes 82,039 calls/s, fastest other TypeScript 42,783 calls/s"><span class="lang">stdio 10 KB</span><div class="track"><div class="fill" style="width:95.9%"></div></div><span class="val">1.92×</span></div>
+<div class="bar-row wide us" title="HTTP: suraes 23,230 calls/s, fastest other Rust 13,926 calls/s"><span class="lang">HTTP</span><div class="track"><div class="fill" style="width:83.4%"></div></div><span class="val">1.67×</span></div>
+<div class="bar-row wide us" title="HTTP ×16: suraes 96,842 calls/s, fastest other Rust 60,448 calls/s"><span class="lang">HTTP ×16</span><div class="track"><div class="fill" style="width:80.1%"></div></div><span class="val">1.60×</span></div>
+<div class="bar-row wide us" title="HTTP 10 KB: suraes 38,850 calls/s, fastest other Rust 34,655 calls/s"><span class="lang">HTTP 10 KB</span><div class="track"><div class="fill" style="width:56.1%"></div></div><span class="val">1.12×</span></div>
+<p class="note">Apple M5, macOS; the same three tools in a server written with each official SDK, driven by one program that speaks raw JSON-RPC, protocol 2026-07-28; median of 5 runs. Not ahead in memory: the Rust server stays at 5 MB, this one at 6 to 10 MB. The legacy revision and how to run them: <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mcp#benchmarks">mcp/README</a>.</p>
+<details><summary>All five servers, in calls a second</summary>
+<table class="nums"><thead><tr><th>Workload</th><th>suraes</th><th>Rust<br><sub>rmcp</sub></th><th>Go<br><sub>go-sdk</sub></th><th>TypeScript<br><sub>official SDK</sub></th><th>Python<br><sub>mcp</sub></th></tr></thead><tbody>
+<tr><td><b>stdio</b><br><sub>one call at a time</sub></td><td><b>44,994</b></td><td>31,231</td><td>26,945</td><td>34,887</td><td>2,324</td></tr>
+<tr><td><b>stdio ×32</b><br><sub>32 calls in flight</sub></td><td><b>132,191</b></td><td>37,159</td><td>53,113</td><td>67,367</td><td>3,302</td></tr>
+<tr><td><b>stdio 10 KB</b><br><sub>16 in flight, 10 KB results</sub></td><td><b>82,039</b></td><td>33,490</td><td>34,660</td><td>42,783</td><td>3,259</td></tr>
+<tr><td><b>HTTP</b><br><sub>one call at a time</sub></td><td><b>23,230</b></td><td>13,926</td><td>12,623</td><td>5,931</td><td>2,407</td></tr>
+<tr><td><b>HTTP ×16</b><br><sub>16 connections</sub></td><td><b>96,842</b></td><td>60,448</td><td>20,058</td><td>8,011</td><td>3,955</td></tr>
+<tr><td><b>HTTP 10 KB</b><br><sub>16 connections, 10 KB results</sub></td><td><b>38,850</b></td><td>34,655</td><td>13,387</td><td>6,542</td><td>3,727</td></tr>
+<tr><td><b>start</b><br><sub>to the first answer, ms</sub></td><td><b>2</b></td><td><b>2</b></td><td>4</td><td>72</td><td>231</td></tr>
+<tr><td><b>memory</b><br><sub>peak, stdio ×32, MB</sub></td><td>10</td><td><b>5</b></td><td>21</td><td>230</td><td>74</td></tr>
+</tbody></table></details>
+</div>
+</div>
+</section>
+
+<section class="block" id="start">
+<div class="wrap">
+<div class="lead">
+<div class="eyebrow">Quick start</div>
+<h2>A few lines, <em>no driver to install</em></h2>
+<p>Add the package, import it, and connect. The binary you build carries everything it needs (SQLite aside: it uses the system’s library).</p>
+</div>
+<div class="starts" data-tabs="window" data-tabs-label=".bar span">
+<div class="window">
+<div class="bar"><i></i><i></i><i></i><span>todos.sur</span></div>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> pkg.postgres
+
+<span class="attr">@derive</span>(<span class="ty">Record</span>)
+<span class="kw">struct</span> <span class="ty">Todo</span> {
+    id: <span class="ty">Int</span>
+    title: <span class="ty">String</span>
+    done: <span class="ty">Bool</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> db = postgres.connectUrl(<span class="str">&quot;postgres://app@localhost/app&quot;</span>)?
+    db.migrate(<span class="str">&quot;migrations&quot;</span>)?
+    <span class="kw">let</span> todos: [<span class="ty">Todo</span>] = db.queryAs(<span class="str">&quot;select * from todo&quot;</span>)?
+    <span class="kw">for</span> t <span class="kw">in</span> todos {
+        print(<span class="str">&quot;{t.id} {t.title} {t.done}&quot;</span>)
+    }
+    ok(())
+}</code></pre>
+</div>
+<div class="window">
+<div class="bar"><i></i><i></i><i></i><span>cache.sur</span></div>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> pkg.redis
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> db = redis.connectUrl(<span class="str">&quot;redis://localhost:6379&quot;</span>)?
+    db.set(<span class="str">&quot;greeting&quot;</span>, <span class="str">&quot;hello&quot;</span>, seconds=<span class="num">60</span>)?
+    print(db.get(<span class="str">&quot;greeting&quot;</span>)?)          <span class="com">// some(&quot;hello&quot;)</span>
+    print(db.incr(<span class="str">&quot;visits&quot;</span>)?)           <span class="com">// 1, then 2, …</span>
+    <span class="kw">let</span> _ = db.zAdd(<span class="str">&quot;board&quot;</span>, <span class="str">&quot;ana&quot;</span>, <span class="num">42.0</span>)?
+    print(db.zRangeWithScores(<span class="str">&quot;board&quot;</span>, reverse=<span class="lit">true</span>)?)
+    ok(())
+}</code></pre>
+</div>
+<div class="window">
+<div class="bar"><i></i><i></i><i></i><span>notes.sur</span></div>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> pkg.sqlite
+
+<span class="attr">@derive</span>(<span class="ty">Record</span>)
+<span class="kw">struct</span> <span class="ty">Note</span> {
+    id: <span class="ty">Int</span>
+    text: <span class="ty">String</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> db = sqlite.open(<span class="str">&quot;notes.db&quot;</span>)?
+    db.migrate(<span class="str">&quot;migrations&quot;</span>)?
+    <span class="kw">let</span> notes: [<span class="ty">Note</span>] = db.queryAs(<span class="str">&quot;select id, text from note&quot;</span>)?
+    <span class="kw">for</span> n <span class="kw">in</span> notes {
+        print(<span class="str">&quot;{n.id} {n.text}&quot;</span>)
+    }
+    ok(())
+}</code></pre>
+</div>
+<div class="window">
+<div class="bar"><i></i><i></i><i></i><span>weather.sur</span></div>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> pkg.mcp
+
+<span class="com">/// Returns the weather in a city.</span>
+<span class="com">/// @param city the city's name in English.</span>
+<span class="attr">@tool</span>
+<span class="kw">fun</span> <span class="fn">weather</span>(city: <span class="ty">String</span>) -&gt; <span class="ty">String</span> =
+    <span class="kw">if</span> city == <span class="str">&quot;Paris&quot;</span> { <span class="str">&quot;sunny, 21 °C&quot;</span> } <span class="kw">else</span> { <span class="str">&quot;rain, 12 °C&quot;</span> }
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">var</span> server = mcp.<span class="ty">Server</span>(name=<span class="str">&quot;weather&quot;</span>, version=<span class="str">&quot;0.1.0&quot;</span>)
+    server.tools([weatherTool()])
+    server.serveStdio()       <span class="com">// claude mcp add weather -- ./weather</span>
+}</code></pre>
+</div>
+</div>
+</section>
+
+<section class="block">
+<div class="wrap">
+<div class="lead">
+<div class="eyebrow">Using a package</div>
+<h2>Added by name, pinned to a tag</h2>
+<p><code>suraes add redis</code> finds the newest release that works with your suraes (or the one you name: <code>redis@0.3.2</code>) and writes it into <code>suraes.toml</code> as a git dependency pinned to its tag; <code>import pkg.redis</code> uses it. Any other package comes from git or a folder: <code>suraes add x --git URL</code> or <code>--path DIR</code>.</p>
+</div>
+<div class="using">
+<pre class="code"><code>[package]
+name = "app"
+suraes = "&gt;=0.6"
+
+[dependencies.postgres]
+git = "https://github.com/ilhamelmujib/suraes-packages.git"
+tag = "postgres-v0.5.0"
+dir = "postgres"
+
+[dependencies.redis]
+git = "https://github.com/ilhamelmujib/suraes-packages.git"
+tag = "redis-v0.3.2"
+dir = "redis"</code></pre>
+<ul class="checks">
+<li><span><b>Errors are values.</b> A network or server failure is a <code>Result</code> with the package's own error; only a caller's bug panics, and a library never prints.</span></li>
+<li><span><b>Nothing leaks.</b> Connections close themselves, every network call has a timeout, and every test ends with no leak.</span></li>
+<li><span><b>No global state.</b> A client is a value you create, and the public names follow the standard library's.</span></li>
+<li><span><b>Each package names the suraes it needs.</b> The newest need 0.6; the oldest still work with 0.4, and <code>suraes add</code> picks the newest version that works with yours.</span></li>
+</ul>
+</div>
+</div>
+</section>
+
+<script defer src="assets/packages.js"></script>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/reference/">Reference</a>
+<a href="api/">API</a>
+<a href="packages.html">Packages</a>
+<a href="ui.html">UI</a>
+<a href="play/">Playground</a>
+<a href="benchmarks.html">Benchmarks</a>
+<a href="compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

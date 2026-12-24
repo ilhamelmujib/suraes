@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.crypto - suraes standard library</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="stylesheet" href="doc.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+<script defer src="../assets/api.js"></script>
+</head>
+<body class="api" data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="builtins.html">Built-in functions</a></li>
+</ul>
+<h2>Collections</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+</ul>
+<h2>Values</h2>
+<ul>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+</ul>
+<h2>Absence and failure</h2>
+<ul>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+</ul>
+<h2>Tasks</h2>
+<ul>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+</ul>
+<h2>Files and the system</h2>
+<ul>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+</ul>
+<h2>Data and text</h2>
+<ul>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.unicode.html">std.unicode</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+</ul>
+<h2>The network</h2>
+<ul>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.httpclient.html">std.httpclient</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>AI</h2>
+<ul>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+</ul>
+<h2>Collections and tasks</h2>
+<ul>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.iter.html">std.iter</a></li>
+<li><a href="std.flow.html">std.flow</a></li>
+<li><a href="std.channel.html">std.channel</a></li>
+</ul>
+<h2>Numbers</h2>
+<ul>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+</ul>
+<h2>Cryptography</h2>
+<ul>
+<li><a class="current" href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+</ul>
+<h2>While you work</h2>
+<ul>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.crypto</code></h1>
+<div class="doc">
+<p>Hashes, message authentication, password storage, and random bytes from the
+operating system.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.crypto
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(crypto.hex(crypto.sha256(<span class="str">&quot;abc&quot;</span>.bytes())))
+    <span class="com">// ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad</span>
+    <span class="kw">let</span> stored = crypto.hashPassword(<span class="str">&quot;correct horse&quot;</span>)
+    print(crypto.checkPassword(<span class="str">&quot;correct horse&quot;</span>, stored))  <span class="com">// true</span>
+    print(crypto.checkPassword(<span class="str">&quot;wrong&quot;</span>, stored))          <span class="com">// false</span>
+}</code></pre>
+<p><code>sha256</code> and <code>hmacSha256</code> follow FIPS 180-4 and RFC 2104, <code>pbkdf2</code> RFC 8018 (with
+HMAC-SHA-256). <a href="std.crypto.html#fn.randomBytes"><code>randomBytes</code></a> reads the system's secure source (<code>getentropy</code> on
+Linux and macOS, <code>rand_s</code> on Windows, <code>random_get</code> in WebAssembly), so its bytes
+are fit for keys, salts, and session tokens; <code>std.random</code> is not.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#enum.Digest"><code>Digest</code></a></td><td>A hash function for <a href="std.crypto.html#fn.hmac"><code>hmac</code></a> and HKDF.</td></tr>
+<tr><td><a href="#struct.HmacKey"><code>HmacKey</code></a></td><td>A key prepared for HMAC (RFC 2104) over one hash: the hash's state after the first block of each pass (key ^ ipad, key ^ opad), made once.</td></tr>
+</table>
+<h2 id="constants">Constants</h2>
+<table class="summary">
+<tr><td><a href="#const.PASSWORD_ROUNDS"><code>PASSWORD_ROUNDS</code></a></td><td>The rounds of PBKDF2 that <a href="std.crypto.html#fn.hashPassword"><code>hashPassword</code></a> uses unless told otherwise: OWASP's recommendation for PBKDF2-HMAC-SHA-256 (2023).</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.sha1"><code>sha1</code></a></td><td>The SHA-1 hash of <code>data</code>: 20 bytes.</td></tr>
+<tr><td><a href="#fn.sha256"><code>sha256</code></a></td><td>The SHA-256 hash of <code>data</code>: 32 bytes.</td></tr>
+<tr><td><a href="#fn.hmacSha256"><code>hmacSha256</code></a></td><td>The HMAC-SHA-256 of <code>data</code> with <code>key</code> (RFC 2104): 32 bytes that only a holder of <code>key</code> can make, for signing tokens and cookies.</td></tr>
+<tr><td><a href="#fn.pbkdf2"><code>pbkdf2</code></a></td><td>PBKDF2 with HMAC-SHA-256 (RFC 8018): <code>length</code> bytes derived from <code>password</code> and <code>salt</code> by <code>iterations</code> rounds.</td></tr>
+<tr><td><a href="#fn.equal"><code>equal</code></a></td><td>Whether <code>a</code> and <code>b</code> are the same bytes, in a time that depends only on their lengths (not on where they differ), for comparing secrets such as signatures.</td></tr>
+<tr><td><a href="#fn.hex"><code>hex</code></a></td><td><code>bytes</code> as lowercase hexadecimal, two digits a byte.</td></tr>
+<tr><td><a href="#fn.fromHex"><code>fromHex</code></a></td><td>The bytes written in hexadecimal by <code>text</code> (either case), or <code>nil</code> if it is not an even number of hexadecimal digits.</td></tr>
+<tr><td><a href="#fn.randomBytes"><code>randomBytes</code></a></td><td><code>n</code> random bytes from the operating system's secure source.</td></tr>
+<tr><td><a href="#fn.hashPassword"><code>hashPassword</code></a></td><td>A string to store in place of <code>password</code>: <code>pbkdf2-sha256$&lt;rounds&gt;$&lt;salt&gt;$&lt;hash&gt;</code>, with a new random 16-byte salt and the hash in hexadecimal.</td></tr>
+<tr><td><a href="#fn.checkPassword"><code>checkPassword</code></a></td><td>Whether <code>password</code> is the one <code>stored</code> was made from by <a href="std.crypto.html#fn.hashPassword"><code>hashPassword</code></a>.</td></tr>
+<tr><td><a href="#fn.sha512"><code>sha512</code></a></td><td>The SHA-512 hash of <code>data</code>: 64 bytes.</td></tr>
+<tr><td><a href="#fn.sha384"><code>sha384</code></a></td><td>The SHA-384 hash of <code>data</code>: 48 bytes.</td></tr>
+<tr><td><a href="#fn.hashOf"><code>hashOf</code></a></td><td>The hash of <code>data</code> with <code>h</code>.</td></tr>
+<tr><td><a href="#fn.hashLen"><code>hashLen</code></a></td><td>The length of a hash made by <code>h</code>, in bytes.</td></tr>
+<tr><td><a href="#fn.hmacKey"><code>hmacKey</code></a></td><td>The prepared HMAC key of <code>key</code> for hash <code>h</code>.</td></tr>
+<tr><td><a href="#fn.hmacWith"><code>hmacWith</code></a></td><td>The HMAC of <code>data</code> with the prepared key <code>k</code>: the length of the hash, in bytes.</td></tr>
+<tr><td><a href="#fn.hmac"><code>hmac</code></a></td><td>HMAC of <code>data</code> with <code>key</code> over hash <code>h</code> (RFC 2104).</td></tr>
+<tr><td><a href="#fn.hkdfExtract"><code>hkdfExtract</code></a></td><td>HKDF-Extract (RFC 5869): a pseudorandom key from input keying material <code>ikm</code> and <code>salt</code> (empty: zeros).</td></tr>
+<tr><td><a href="#fn.hkdfExpand"><code>hkdfExpand</code></a></td><td>HKDF-Expand (RFC 5869): <code>length</code> bytes from pseudorandom key <code>prk</code> and <code>info</code>.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="enum.Digest">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">enum</span> <span class="ty">Digest</span></code><a class="anchor" href="#enum.Digest" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A hash function for <a href="std.crypto.html#fn.hmac"><code>hmac</code></a> and HKDF.</p>
+</div>
+<h4>Variants</h4>
+<dl class="members">
+<dt id="Digest.sha256"><code>sha256</code></dt>
+<dd><p>SHA-256: 32 bytes</p>
+</dd>
+<dt id="Digest.sha384"><code>sha384</code></dt>
+<dd><p>SHA-384: 48 bytes</p>
+</dd>
+<dt id="Digest.sha512"><code>sha512</code></dt>
+<dd><p>SHA-512: 64 bytes</p>
+</dd>
+</dl>
+</section>
+<section class="item" id="struct.HmacKey">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">HmacKey</span></code><a class="anchor" href="#struct.HmacKey" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A key prepared for HMAC (RFC 2104) over one hash: the hash's state after the first
+block of each pass (key ^ ipad, key ^ opad), made once. A message then costs its own
+blocks and two more (the outer hash), so a short message takes two compressions:
+the way to sign many tokens or messages with one key.</p>
+</div>
+</section>
+<h2>Constants in detail</h2>
+<section class="item" id="const.PASSWORD_ROUNDS">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">const</span> <span class="ty">PASSWORD_ROUNDS</span> = <span class="num">600000</span></code><a class="anchor" href="#const.PASSWORD_ROUNDS" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The rounds of PBKDF2 that <a href="std.crypto.html#fn.hashPassword"><code>hashPassword</code></a> uses unless told otherwise: OWASP's
+recommendation for PBKDF2-HMAC-SHA-256 (2023).</p>
+</div>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.sha1">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">sha1</span>(data: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.sha1" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The SHA-1 hash of <code>data</code>: 20 bytes. SHA-1 is broken for signatures and passwords;
+it is here for the protocols that name it (Redis script digests, the WebSocket
+handshake, Git object ids).</p>
+</div>
+</section>
+<section class="item" id="fn.sha256">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">sha256</span>(data: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.sha256" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The SHA-256 hash of <code>data</code>: 32 bytes.</p>
+</div>
+</section>
+<section class="item" id="fn.hmacSha256">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">hmacSha256</span>(key: [<span class="ty">UInt8</span>], data: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.hmacSha256" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The HMAC-SHA-256 of <code>data</code> with <code>key</code> (RFC 2104): 32 bytes that only a holder of
+<code>key</code> can make, for signing tokens and cookies.</p>
+</div>
+</section>
+<section class="item" id="fn.pbkdf2">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">pbkdf2</span>(password: [<span class="ty">UInt8</span>], salt: [<span class="ty">UInt8</span>], iterations: <span class="ty">Int</span>, length: <span class="ty">Int</span> = <span class="num">32</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.pbkdf2" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>PBKDF2 with HMAC-SHA-256 (RFC 8018): <code>length</code> bytes derived from <code>password</code> and
+<code>salt</code> by <code>iterations</code> rounds. More rounds make each guess of a password slower.</p>
+</div>
+</section>
+<section class="item" id="fn.equal">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">equal</span>(a: [<span class="ty">UInt8</span>], b: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.equal" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>a</code> and <code>b</code> are the same bytes, in a time that depends only on their
+lengths (not on where they differ), for comparing secrets such as signatures.</p>
+</div>
+</section>
+<section class="item" id="fn.hex">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">hex</span>(bytes: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">String</span></code><a class="anchor" href="#fn.hex" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>bytes</code> as lowercase hexadecimal, two digits a byte.</p>
+</div>
+</section>
+<section class="item" id="fn.fromHex">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">fromHex</span>(text: <span class="ty">String</span>) -&gt; [<span class="ty">UInt8</span>]?</code><a class="anchor" href="#fn.fromHex" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The bytes written in hexadecimal by <code>text</code> (either case), or <code>nil</code> if it is not an
+even number of hexadecimal digits.</p>
+</div>
+</section>
+<section class="item" id="fn.randomBytes">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">randomBytes</span>(n: <span class="ty">Int</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.randomBytes" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p><code>n</code> random bytes from the operating system's secure source. Panics if the system
+gives none (which does not happen on a working system).</p>
+</div>
+</section>
+<section class="item" id="fn.hashPassword">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">hashPassword</span>(password: <span class="ty">String</span>, rounds: <span class="ty">Int</span> = <span class="ty">PASSWORD_ROUNDS</span>) -&gt; <span class="ty">String</span></code><a class="anchor" href="#fn.hashPassword" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A string to store in place of <code>password</code>: <code>pbkdf2-sha256$&lt;rounds&gt;$&lt;salt&gt;$&lt;hash&gt;</code>,
+with a new random 16-byte salt and the hash in hexadecimal. <a href="std.crypto.html#fn.checkPassword"><code>checkPassword</code></a> tells
+whether a password matches it; the password itself cannot be read back from it.</p>
+</div>
+</section>
+<section class="item" id="fn.checkPassword">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">checkPassword</span>(password: <span class="ty">String</span>, stored: <span class="ty">String</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.checkPassword" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>password</code> is the one <code>stored</code> was made from by <a href="std.crypto.html#fn.hashPassword"><code>hashPassword</code></a>. A <code>stored</code>
+string in another format matches no password.</p>
+</div>
+</section>
+<section class="item" id="fn.sha512">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">sha512</span>(data: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.sha512" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The SHA-512 hash of <code>data</code>: 64 bytes.</p>
+</div>
+</section>
+<section class="item" id="fn.sha384">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">sha384</span>(data: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.sha384" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The SHA-384 hash of <code>data</code>: 48 bytes.</p>
+</div>
+</section>
+<section class="item" id="fn.hashOf">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">hashOf</span>(h: <span class="ty">Digest</span>, data: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.hashOf" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The hash of <code>data</code> with <code>h</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.hashLen">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">hashLen</span>(h: <span class="ty">Digest</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.hashLen" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The length of a hash made by <code>h</code>, in bytes.</p>
+</div>
+</section>
+<section class="item" id="fn.hmacKey">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">hmacKey</span>(h: <span class="ty">Digest</span>, key: [<span class="ty">UInt8</span>]) -&gt; <span class="ty">HmacKey</span></code><a class="anchor" href="#fn.hmacKey" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The prepared HMAC key of <code>key</code> for hash <code>h</code>. Any length of key is accepted (one
+longer than the hash's block is hashed first, as RFC 2104 says).</p>
+</div>
+</section>
+<section class="item" id="fn.hmacWith">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">hmacWith</span>(k: <span class="ty">HmacKey</span>, data: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.hmacWith" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The HMAC of <code>data</code> with the prepared key <code>k</code>: the length of the hash, in bytes.</p>
+</div>
+</section>
+<section class="item" id="fn.hmac">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">hmac</span>(h: <span class="ty">Digest</span>, key: [<span class="ty">UInt8</span>], data: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.hmac" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>HMAC of <code>data</code> with <code>key</code> over hash <code>h</code> (RFC 2104). To sign many messages with one
+key, make an <a href="std.crypto.html#struct.HmacKey"><code>HmacKey</code></a> once and use <a href="std.crypto.html#fn.hmacWith"><code>hmacWith</code></a>.</p>
+</div>
+</section>
+<section class="item" id="fn.hkdfExtract">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">hkdfExtract</span>(h: <span class="ty">Digest</span>, salt: [<span class="ty">UInt8</span>], ikm: [<span class="ty">UInt8</span>]) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.hkdfExtract" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>HKDF-Extract (RFC 5869): a pseudorandom key from input keying material <code>ikm</code> and
+<code>salt</code> (empty: zeros).</p>
+</div>
+</section>
+<section class="item" id="fn.hkdfExpand">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">hkdfExpand</span>(h: <span class="ty">Digest</span>, prk: [<span class="ty">UInt8</span>], info: [<span class="ty">UInt8</span>], length: <span class="ty">Int</span>) -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#fn.hkdfExpand" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>HKDF-Expand (RFC 5869): <code>length</code> bytes from pseudorandom key <code>prk</code> and <code>info</code>.</p>
+</div>
+</section>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

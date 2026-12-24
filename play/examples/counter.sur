@@ -1,0 +1,31 @@
+import pkg.ui
+import pkg.ui.*
+
+fun app() -> () -> Node {
+    useTheme(themeFromAccent("brass", "#c9a45c", greyHue=150.0, radius=14))
+    let count = signal(0)
+    return {
+        Column([
+            Spacer(),
+            Text("{count.get()}", size=96, bold=true, align=.center),
+            Paragraph("Tap a button, or change the code.", align=.center),
+            Spacer(),
+            Row([
+                Column([
+                    Button("Less", style=.outline, size=.lg, block=true) {
+                        count.set(count.get() - 1)
+                    },
+                ], flex=1),
+                Column([
+                    Button("More", size=.lg, block=true) {
+                        count.set(count.get() + 1)
+                    },
+                ], flex=1),
+            ], gap=12),
+        ], gap=16, padding=24, flex=1, bg=currentTheme().page)
+    }
+}
+
+fun main() {
+    ui.run(app())
+}

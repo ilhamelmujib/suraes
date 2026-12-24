@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.collections - suraes standard library</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="stylesheet" href="doc.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+<script defer src="../assets/api.js"></script>
+</head>
+<body class="api" data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="builtins.html">Built-in functions</a></li>
+</ul>
+<h2>Collections</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+</ul>
+<h2>Values</h2>
+<ul>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+</ul>
+<h2>Absence and failure</h2>
+<ul>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+</ul>
+<h2>Tasks</h2>
+<ul>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+</ul>
+<h2>Files and the system</h2>
+<ul>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+</ul>
+<h2>Data and text</h2>
+<ul>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.unicode.html">std.unicode</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+</ul>
+<h2>The network</h2>
+<ul>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.httpclient.html">std.httpclient</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>AI</h2>
+<ul>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+</ul>
+<h2>Collections and tasks</h2>
+<ul>
+<li><a class="current" href="std.collections.html">std.collections</a></li>
+<li><a href="std.iter.html">std.iter</a></li>
+<li><a href="std.flow.html">std.flow</a></li>
+<li><a href="std.channel.html">std.channel</a></li>
+</ul>
+<h2>Numbers</h2>
+<ul>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+</ul>
+<h2>Cryptography</h2>
+<ul>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+</ul>
+<h2>While you work</h2>
+<ul>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.collections</code></h1>
+<div class="doc">
+<p>Collections beyond <code>List</code>, <code>Map</code>, and <code>Set</code>: <code>Deque</code>, <code>Heap</code>, <code>SortedMap</code>,
+and <code>Counter</code>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.collections.{<span class="ty">Deque</span>, <span class="ty">Heap</span>, <span class="ty">SortedMap</span>, <span class="ty">Counter</span>}</code></pre>
+<p>This module is written in suraes and embedded in the compiler (see
+<code>tools/genstd.sur</code>). Like every struct, the collections are values: copying
+one is cheap (the buffers are shared copy-on-write), and changing the copy
+leaves the original alone.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Deque"><code>Deque</code></a></td><td>A double-ended queue: adding and removing at either end takes constant time (amortized).</td></tr>
+<tr><td><a href="#struct.Heap"><code>Heap</code></a></td><td>A priority queue: <code>pop</code> always returns the smallest element.</td></tr>
+<tr><td><a href="#struct.SortedMap"><code>SortedMap</code></a></td><td>A map that keeps its keys in ascending order.</td></tr>
+<tr><td><a href="#struct.Counter"><code>Counter</code></a></td><td>Counts how many times each value occurs.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Deque">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Deque</span>[<span class="ty">T</span>]</code><a class="anchor" href="#struct.Deque" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A double-ended queue: adding and removing at either end takes constant time
+(amortized).</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> q = <span class="ty">Deque</span>[<span class="ty">Int</span>]()
+q.pushBack(<span class="num">1</span>)
+q.pushFront(<span class="num">0</span>)
+print(q.popFront())   <span class="com">// some(0)</span></code></pre>
+</div>
+<h4>Properties</h4>
+<section class="item" id="Deque.count">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> count: <span class="ty">Int</span></code><a class="anchor" href="#Deque.count" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of elements.</p>
+</div>
+</section>
+<section class="item" id="Deque.isEmpty">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> isEmpty: <span class="ty">Bool</span></code><a class="anchor" href="#Deque.isEmpty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether there are no elements.</p>
+</div>
+</section>
+<h4>Methods</h4>
+<section class="item" id="Deque.len">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Deque.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of elements.</p>
+</div>
+</section>
+<section class="item" id="Deque.isEmpty">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">isEmpty</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Deque.isEmpty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the deque has no elements.</p>
+</div>
+</section>
+<section class="item" id="Deque.pushBack">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">pushBack</span>(x: <span class="ty">T</span>)</code><a class="anchor" href="#Deque.pushBack" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds <code>x</code> at the back.</p>
+</div>
+</section>
+<section class="item" id="Deque.pushFront">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">pushFront</span>(x: <span class="ty">T</span>)</code><a class="anchor" href="#Deque.pushFront" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds <code>x</code> at the front.</p>
+</div>
+</section>
+<section class="item" id="Deque.popFront">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">popFront</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#Deque.popFront" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes and returns the first element; <code>nil</code> if the deque is empty.</p>
+</div>
+</section>
+<section class="item" id="Deque.popBack">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">popBack</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#Deque.popBack" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes and returns the last element; <code>nil</code> if the deque is empty.</p>
+</div>
+</section>
+<section class="item" id="Deque.front">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">front</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#Deque.front" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The first element, without removing it.</p>
+</div>
+</section>
+<section class="item" id="Deque.back">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">back</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#Deque.back" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The last element, without removing it.</p>
+</div>
+</section>
+<section class="item" id="Deque.get">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">get</span>(i: <span class="ty">Int</span>) -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#Deque.get" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The element at position <code>i</code> from the front; <code>nil</code> if <code>i</code> is out of range.</p>
+</div>
+</section>
+<section class="item" id="Deque.toList">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">toList</span>() -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#Deque.toList" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The elements from front to back.</p>
+</div>
+</section>
+<section class="item" id="Deque.toString">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">toString</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Deque.toString" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Prints as <code>Deque([…])</code>.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Heap">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Heap</span>[<span class="ty">T</span>: <span class="ty">Comparable</span>]</code><a class="anchor" href="#struct.Heap" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A priority queue: <code>pop</code> always returns the smallest element. For the largest
+first, store negated numbers or a type whose <code>&lt;</code> is reversed.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> h = <span class="ty">Heap</span>[<span class="ty">Int</span>]()
+<span class="kw">for</span> x <span class="kw">in</span> [<span class="num">5</span>, <span class="num">1</span>, <span class="num">3</span>] {
+    h.push(x)
+}
+print(h.pop())   <span class="com">// some(1)</span></code></pre>
+</div>
+<h4>Properties</h4>
+<section class="item" id="Heap.count">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> count: <span class="ty">Int</span></code><a class="anchor" href="#Heap.count" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of elements.</p>
+</div>
+</section>
+<section class="item" id="Heap.isEmpty">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> isEmpty: <span class="ty">Bool</span></code><a class="anchor" href="#Heap.isEmpty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether there are no elements.</p>
+</div>
+</section>
+<h4>Methods</h4>
+<section class="item" id="Heap.len">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Heap.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of elements.</p>
+</div>
+</section>
+<section class="item" id="Heap.isEmpty">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">isEmpty</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Heap.isEmpty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the heap has no elements.</p>
+</div>
+</section>
+<section class="item" id="Heap.push">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">push</span>(x: <span class="ty">T</span>)</code><a class="anchor" href="#Heap.push" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds <code>x</code>, in O(log n).</p>
+</div>
+</section>
+<section class="item" id="Heap.peek">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">peek</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#Heap.peek" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The smallest element, without removing it.</p>
+</div>
+</section>
+<section class="item" id="Heap.pop">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">pop</span>() -&gt; <span class="ty">T</span>?</code><a class="anchor" href="#Heap.pop" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes and returns the smallest element, in O(log n); <code>nil</code> if the heap
+is empty.</p>
+</div>
+</section>
+<section class="item" id="Heap.toList">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">toList</span>() -&gt; [<span class="ty">T</span>]</code><a class="anchor" href="#Heap.toList" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The elements, smallest first.</p>
+</div>
+</section>
+<section class="item" id="Heap.toString">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">toString</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Heap.toString" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Prints as <code>Heap([…])</code>, smallest first.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.SortedMap">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">SortedMap</span>[<span class="ty">K</span>: <span class="ty">Comparable</span>, <span class="ty">V</span>]</code><a class="anchor" href="#struct.SortedMap" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A map that keeps its keys in ascending order. Lookups take O(log n);
+inserting and removing take O(n).</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> m = <span class="ty">SortedMap</span>[<span class="ty">String</span>, <span class="ty">Int</span>]()
+m.insert(<span class="str">&quot;b&quot;</span>, <span class="num">2</span>)
+m.insert(<span class="str">&quot;a&quot;</span>, <span class="num">1</span>)
+print(m.keys())   <span class="com">// [&quot;a&quot;, &quot;b&quot;]</span></code></pre>
+</div>
+<h4>Properties</h4>
+<section class="item" id="SortedMap.count">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> count: <span class="ty">Int</span></code><a class="anchor" href="#SortedMap.count" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of entries.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.isEmpty">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> isEmpty: <span class="ty">Bool</span></code><a class="anchor" href="#SortedMap.isEmpty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether there are no entries.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.first">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> first: (<span class="ty">K</span>, <span class="ty">V</span>)?</code><a class="anchor" href="#SortedMap.first" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The entry with the smallest key.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.last">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> last: (<span class="ty">K</span>, <span class="ty">V</span>)?</code><a class="anchor" href="#SortedMap.last" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The entry with the largest key.</p>
+</div>
+</section>
+<h4>Methods</h4>
+<section class="item" id="SortedMap.len">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#SortedMap.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of entries.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.isEmpty">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">isEmpty</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#SortedMap.isEmpty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the map has no entries.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.insert">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">insert</span>(k: <span class="ty">K</span>, v: <span class="ty">V</span>)</code><a class="anchor" href="#SortedMap.insert" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sets the value of <code>k</code>, replacing any previous value.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.get">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">get</span>(k: <span class="ty">K</span>) -&gt; <span class="ty">V</span>?</code><a class="anchor" href="#SortedMap.get" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The value of <code>k</code>; <code>nil</code> if <code>k</code> is not in the map.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.containsKey">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">containsKey</span>(k: <span class="ty">K</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#SortedMap.containsKey" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether <code>k</code> is in the map.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.remove">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">remove</span>(k: <span class="ty">K</span>) -&gt; <span class="ty">V</span>?</code><a class="anchor" href="#SortedMap.remove" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Removes <code>k</code> and returns its value; <code>nil</code> if <code>k</code> was not in the map.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.keys">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">keys</span>() -&gt; [<span class="ty">K</span>]</code><a class="anchor" href="#SortedMap.keys" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The keys, in ascending order.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.values">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">values</span>() -&gt; [<span class="ty">V</span>]</code><a class="anchor" href="#SortedMap.values" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The values, in the order of their keys.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.items">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">items</span>() -&gt; [(<span class="ty">K</span>, <span class="ty">V</span>)]</code><a class="anchor" href="#SortedMap.items" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The entries, in ascending order of keys.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.range">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">range</span>(lo: <span class="ty">K</span>, hi: <span class="ty">K</span>) -&gt; [(<span class="ty">K</span>, <span class="ty">V</span>)]</code><a class="anchor" href="#SortedMap.range" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The entries whose keys are at least <code>lo</code> and less than <code>hi</code>.</p>
+</div>
+</section>
+<section class="item" id="SortedMap.toString">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">toString</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#SortedMap.toString" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Prints as <code>SortedMap([(k, v), …])</code>.</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Counter">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Counter</span>[<span class="ty">T</span>: <span class="ty">Hashable</span>]</code><a class="anchor" href="#struct.Counter" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Counts how many times each value occurs.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">var</span> c = <span class="ty">Counter</span>[<span class="ty">String</span>]()
+<span class="kw">for</span> w <span class="kw">in</span> <span class="str">&quot;a b a&quot;</span>.split(<span class="str">&quot; &quot;</span>) {
+    c.add(w)
+}
+print(c.mostCommon(<span class="num">1</span>))   <span class="com">// [(&quot;a&quot;, 2)]</span></code></pre>
+</div>
+<h4>Properties</h4>
+<section class="item" id="Counter.count">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> count: <span class="ty">Int</span></code><a class="anchor" href="#Counter.count" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of distinct values.</p>
+</div>
+</section>
+<section class="item" id="Counter.isEmpty">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> isEmpty: <span class="ty">Bool</span></code><a class="anchor" href="#Counter.isEmpty" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether no value has been added.</p>
+</div>
+</section>
+<h4>Methods</h4>
+<section class="item" id="Counter.add">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">add</span>(x: <span class="ty">T</span>, n: <span class="ty">Int</span> = <span class="num">1</span>)</code><a class="anchor" href="#Counter.add" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds one occurrence of <code>x</code>, or <code>n</code> occurrences.</p>
+</div>
+</section>
+<section class="item" id="Counter.addAll">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">addAll</span>(xs: [<span class="ty">T</span>])</code><a class="anchor" href="#Counter.addAll" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Adds one occurrence of every element of <code>xs</code>.</p>
+</div>
+</section>
+<section class="item" id="Counter.get">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">get</span>(x: <span class="ty">T</span>) -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Counter.get" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>How many times <code>x</code> occurs (0 if never).</p>
+</div>
+</section>
+<section class="item" id="Counter.len">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">len</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Counter.len" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of distinct values.</p>
+</div>
+</section>
+<section class="item" id="Counter.total">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">total</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Counter.total" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The total of all counts.</p>
+</div>
+</section>
+<section class="item" id="Counter.mostCommon">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">mostCommon</span>(n: <span class="ty">Int</span>) -&gt; [(<span class="ty">T</span>, <span class="ty">Int</span>)]</code><a class="anchor" href="#Counter.mostCommon" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The <code>n</code> most frequent values with their counts, most frequent first.
+Values with equal counts keep the order in which they were first added.</p>
+</div>
+</section>
+<section class="item" id="Counter.items">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">items</span>() -&gt; [(<span class="ty">T</span>, <span class="ty">Int</span>)]</code><a class="anchor" href="#Counter.items" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Every value with its count, in the order in which they were first added.</p>
+</div>
+</section>
+<section class="item" id="Counter.toString">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">toString</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Counter.toString" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Prints as <code>Counter({value: count, …})</code>.</p>
+</div>
+</section>
+</section>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

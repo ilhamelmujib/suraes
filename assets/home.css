@@ -1,0 +1,198 @@
+/* The home page: two lines that stay in place above one fixed canvas (assets/home.js).
+   Loaded only by index.html, after site.css, so equal selectors here win. */
+
+html:has(#stage) {
+  color-scheme: dark;
+  background: radial-gradient(70rem 40rem at 78% 18%, rgba(201, 164, 92, 0.07), transparent 70%), #060a08;
+  /* the home page is dark in both themes */
+  --bg: #0e1512;
+  --fg: #eef0ea;
+  --muted: #98a29c;
+  --border: #26322c;
+  --link: #d2b06a;
+  --hair: rgba(201, 164, 92, 0.16);
+}
+html:has(#stage) body { background: transparent; }
+/* The page moves one part at a time, like slides: every act and every panel is a stop.
+   A panel taller than the window scrolls inside itself before the next stop. The
+   last stop is the last act together with the footer. */
+html:has(#stage) { scroll-snap-type: y mandatory; scroll-padding-top: 0; }
+.act, .panel { scroll-snap-align: start; scroll-snap-stop: always; }
+
+#stage { position: fixed; inset: 0; z-index: -1; display: block; width: 100vw; height: 100vh; height: 100lvh; pointer-events: none; }
+html.no-gl #stage { display: none; }
+
+/* The header on this page: no bar until the page moves, fewer links, quiet controls.
+   It steps aside on the way down and comes back on the way up (home.js). */
+html:has(#stage) header.site { background: transparent; border-bottom-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.4s, border-color 0.4s; }
+html:has(#stage) header.site.over { background: rgba(6, 10, 8, 0.62); border-bottom-color: rgba(201, 164, 92, 0.1); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+html:has(#stage) header.site.hide:not(:focus-within) { transform: translateY(-100%); }
+
+/* The readout: a strip in the mono face at the foot of the window */
+.hud { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 1.5rem 1.1rem; font: 0.66rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: #77847c; pointer-events: none; transition: opacity 0.4s; }
+.hud.away, html.no-gl .hud { opacity: 0; }
+.hud b { font-weight: 500; color: var(--brass); }
+.hud-left span + span { margin-left: 1.5rem; }
+/* the invitation, gone with the first scroll */
+.hud-cue { position: absolute; left: 50%; bottom: 1.1rem; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; transform: translateX(-50%); transition: opacity 0.5s; }
+.hud-cue::after { content: ""; width: 1px; height: 2.2rem; background: linear-gradient(var(--brass), transparent); transform-origin: top; animation: cue 2.2s ease-in-out infinite; }
+html.moved .hud-cue { opacity: 0; }
+@keyframes cue { 0% { transform: scaleY(0); } 55% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+.hud-right b { margin-right: 0.8rem; }
+.hud-rail { position: fixed; right: 1.5rem; top: 50%; display: flex; flex-direction: column; align-items: flex-end; gap: 0.7rem; margin: 0; padding: 0; list-style: none; transform: translateY(-50%); }
+.hud-rail li { width: 0.8rem; height: 1px; margin: 0; background: #3a4841; transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.5s; }
+.hud-rail li.on { width: 2rem; background: var(--brass); }
+
+/* The sound: off until it is asked for (sound.js). It stands where the readout begins. */
+.sound { position: fixed; left: 1.5rem; bottom: 1.1rem; z-index: 6; display: flex; align-items: center; gap: 0.6rem; padding: 0; font: 0.66rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: #98a29c; background: none; border: 0; cursor: pointer; transition: color 0.3s; }
+/* a finger needs more than a line of small text */
+.sound::before { content: ""; position: absolute; inset: -1rem -0.8rem; }
+.sound:hover, .sound:focus-visible { color: var(--paper); }
+.sound.on { color: var(--brass); }
+.sound-bars { display: flex; align-items: flex-end; gap: 2px; height: 0.8rem; }
+.sound-bars i { width: 2px; height: 100%; background: currentColor; transform: scaleY(0.18); transform-origin: bottom; }
+.hud-left { margin-left: 9.2rem; }
+
+/* The journey: one screen an act, and the two lines pinned over all of them */
+.journey { position: relative; margin-top: calc(-1 * var(--header)); }
+.act { height: 100vh; pointer-events: none; }
+.tagline { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; height: 100vh; color: var(--paper); }
+/* the first act lies under the lines; the lines leave with the last one */
+.tagline + .act { margin-top: -100vh; }
+/* a shade on the side of the lines: the blocks fade into it instead of crossing them */
+.tagline::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(6, 10, 8, 0.92), rgba(6, 10, 8, 0.78) 32%, rgba(6, 10, 8, 0) 62%); pointer-events: none; }
+.tagline .wrap { width: 100%; transform: translateY(var(--lag, 0px)); transition: transform 0.25s ease-out; }
+.lines { margin: 1.8rem 0 2.6rem; padding: 0; border: 0; font-size: clamp(2.5rem, 4.3vw, 4.1rem); font-weight: 500; line-height: 1.04; letter-spacing: -0.035em; }
+.lines span { display: block; width: fit-content; transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lines em { font-style: normal; color: var(--brass); background: linear-gradient(100deg, #9a7426 0%, #e9cf8f 35%, #c9a45c 55%, #f4e2b0 75%, #9a7426 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+/* past the opening, only the line that the scene shows is lit: the first in the
+   second act, the second from the third act on (it stays lit as the lines leave) */
+.tagline:not([data-act="0"]) .lines span { opacity: 0.16; }
+.tagline[data-act="1"] .lines span:nth-child(1), .tagline:not([data-act="0"], [data-act="1"]) .lines span:nth-child(2) { opacity: 1; transform: translateX(0.9rem); }
+.tagline .badge, .tagline .btns { transition: opacity 0.7s ease; }
+.tagline:not([data-act="0"]) :is(.badge, .btns) { opacity: 0; pointer-events: none; }
+.badge { background: none; border-color: var(--hair); font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; }
+/* the lines arrive after the mark has formed */
+.tagline .wrap > * { animation: line-in 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s both; }
+.tagline .wrap > .lines { animation-delay: 1.1s; }
+.tagline .wrap > .btns { animation-delay: 1.4s; }
+@keyframes line-in { from { opacity: 0; transform: translateY(1.2rem); filter: blur(6px); } }
+
+/* After the lines, the panels: one screen and one thing each, all on the same grid */
+.racing, .stats-band { background: none; }
+.panel { display: flex; align-items: center; min-height: 100vh; padding: 6rem 0; color: var(--paper); }
+/* a panel is an act too, but as tall as what it holds */
+.panel.act { height: auto; pointer-events: auto; }
+.panel > .wrap { width: 100%; }
+.eyebrow { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 2.6rem; font: 500 0.7rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--brass); }
+.eyebrow::before { content: ""; flex: none; width: 2rem; height: 1px; background: currentColor; opacity: 0.7; }
+/* The proof: the stream fills the window and the eye goes to its dark middle, so
+   everything stands there, in one column: which program, the time of the fastest
+   language, then the others under it */
+.panel.proof { position: relative; isolation: isolate; padding: 0; }
+.panel.proof::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(40rem 34rem at 50% 50%, rgba(6, 10, 8, 0.96), rgba(6, 10, 8, 0.82) 50%, rgba(6, 10, 8, 0) 100%); pointer-events: none; }
+.panel.proof > .wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: 31rem; min-height: 100vh; padding: 5rem 1.5rem 4.5rem; text-align: center; }
+.board { display: contents; }
+.board-pick { width: 100%; }
+.board-tabs { position: relative; display: inline-flex; padding: 3px; border: 1px solid var(--hair); border-radius: 999px; background: rgba(9, 14, 12, 0.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.board-tabs button { position: relative; z-index: 1; padding: 0.55rem 0.95rem; font: 500 0.64rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: #8b968f; background: none; border: 0; border-radius: 999px; cursor: pointer; transition: color 0.35s; }
+.board-tabs button:hover { color: var(--paper); }
+.board-tabs button[aria-pressed="true"], .board-tabs button[aria-pressed="true"]:hover { color: var(--ink); }
+/* the brass pill under the chosen program: home.js sets its place and width */
+.board-tabs > i { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 999px; background: linear-gradient(135deg, #e9cf8f, #b8913f); box-shadow: 0 0 1.4rem -0.2rem rgba(201, 164, 92, 0.7); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.5s; }
+/* what the program does: one line, even when it is wider than the column. Every part
+   of the board has its height from the start, so nothing moves when a program changes. */
+.board-about { width: max-content; max-width: 92vw; height: 1.5em; margin: 1.5rem 0 0 50%; font-size: 0.95rem; line-height: 1.5; white-space: nowrap; color: #b5bdb8; transform: translateX(-50%); }
+/* the fastest: one large figure */
+.board-first { display: flex; flex-wrap: nowrap; align-items: baseline; justify-content: center; gap: 0 0.8rem; height: clamp(4.6rem, 9.6vw, 8.7rem); margin: 2rem 0 0; white-space: nowrap; }
+.board-first b { font-size: clamp(5rem, 10.5vw, 9.5rem); font-weight: 500; line-height: 0.9; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; color: var(--brass); background: linear-gradient(100deg, #9a7426 0%, #e9cf8f 35%, #c9a45c 55%, #f4e2b0 75%, #9a7426 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.board-first i { font: 500 1.6rem/1 var(--mono); font-style: normal; color: var(--brass); }
+/* the languages, under it: a thin bar each, its time, and how many times longer it took */
+.board-rest { position: relative; width: 100%; margin-top: 2.6rem; padding-top: 2.2rem; text-align: left; }
+/* under the figure, a short line of brass that fades at both ends */
+.board-rest::before { content: ""; position: absolute; left: 50%; top: 0; width: 9rem; height: 1px; background: linear-gradient(90deg, rgba(201, 164, 92, 0), var(--brass), rgba(201, 164, 92, 0)); transform: translateX(-50%); }
+.board-row { display: grid; grid-template-columns: 4.2rem 1fr 5.2rem 3.2rem; align-items: center; gap: 1.1rem; height: 2.3rem; }
+.board-row span { font: 0.68rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: #b5bdb8; }
+.board-row u { position: relative; height: 1px; background: rgba(238, 240, 234, 0.08); text-decoration: none; }
+.board-row u i { position: absolute; left: 0; top: 0; height: 1px; width: 0; background: #8b968f; }
+.board-row u i::after { content: ""; position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 8px rgba(242, 243, 238, 0.6); transition: opacity 0.4s; }
+.board-row.done u i::after { opacity: 0; }
+.board-row em { font: 0.74rem/1 var(--mono); font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: #98a29c; }
+.board-row b { font: 500 0.86rem/1 var(--mono); text-align: right; font-variant-numeric: tabular-nums; color: var(--paper); opacity: 0; transform: translateX(-0.4rem); transition: opacity 0.4s, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.board-row.done b { opacity: 1; transform: none; }
+/* the fastest: the first row, in brass */
+.board-row.us span { color: var(--brass); }
+.board-row.us u { height: 2px; }
+.board-row.us u i { height: 2px; background: linear-gradient(90deg, var(--brass-dark), #e9cf8f); box-shadow: 0 0 12px rgba(201, 164, 92, 0.6); }
+.board-row.us u i::after { background: #f4e2b0; box-shadow: 0 0 12px 2px rgba(233, 207, 143, 0.8); }
+.board-row.us em { color: var(--brass); }
+.board-row.us b { justify-self: end; padding: 0.22rem 0.4rem; border-radius: 4px; font-size: 0.66rem; line-height: 1; color: var(--ink); background: var(--brass); }
+/* where the figures come from */
+
+
+/* The end: the mark above, and under it the two lines once more, the way in, and the
+   last line of the readout */
+.panel.last { min-height: 0; padding: 0; }
+.panel.last > .wrap { display: flex; flex-direction: column; align-items: center; min-height: calc(100vh - var(--footer, 0px)); padding: 5rem 1.5rem 2.4rem; text-align: center; }
+/* the room for the mark: all that the words under it leave */
+.mark-space { flex: 1; width: 100%; min-height: 8rem; margin-bottom: 1.6rem; }
+.panel.last .lines { margin: 0 0 2rem; font-size: clamp(1.6rem, 2.7vw, 2.4rem); line-height: 1.15; }
+.panel.last .lines span { display: inline; }
+.panel.last .btns { justify-content: center; }
+.returned { margin: 2rem 0 0; font: 0.62rem/1 var(--mono); letter-spacing: 0.22em; text-transform: uppercase; color: #6f7c74; }
+
+/* Nothing of a panel is shown before the page rests on it (home.js marks it .here):
+   then its parts come up one after the other, and they leave when the page does */
+html.staged .board > *, html.staged .panel > .wrap > * { opacity: 0; transform: translateY(1.6rem); filter: blur(8px); transition: opacity 0.5s ease, transform 0.5s ease, filter 0.5s ease; }
+html.staged .panel.here .board > *, html.staged .panel.here > .wrap > * { opacity: 1; transform: none; filter: none; transition: opacity 1s ease, transform 1.1s cubic-bezier(0.2, 0.8, 0.2, 1), filter 1s ease; }
+html.staged .panel.here > .wrap > :nth-child(2) { transition-delay: 0.12s; }
+html.staged .panel.here > .wrap > :nth-child(3) { transition-delay: 0.5s; }
+html.staged .panel.here > .wrap > :nth-child(4) { transition-delay: 0.7s; }
+.method { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; width: max-content; max-width: 92vw; margin: 2.2rem 0 0; font: 0.66rem/1.5 var(--mono); letter-spacing: 0.08em; color: #77847c; }
+/* The targets: seven names. Without the stage they are one centred row; with it each
+   is placed under its cube by home.js and is lit when its cube is */
+.panel.targets { position: relative; padding: 0; }
+/* what the scene says, above it */
+.panel.targets > .lines { position: absolute; left: 0; right: 0; top: 17vh; z-index: 1; margin: 0; padding: 0 1.5rem; font-size: clamp(1.9rem, 3.4vw, 3rem); text-align: center; }
+html.staged .panel.targets > .lines { opacity: 0; transform: translateY(1.2rem); filter: blur(8px); transition: opacity 0.5s ease, transform 0.5s ease, filter 0.5s ease; }
+html.staged .panel.targets.here > .lines { opacity: 1; transform: none; filter: none; transition: opacity 1s ease 0.2s, transform 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s, filter 1s ease 0.2s; }
+.orbit { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 1rem 2.4rem; width: 100%; min-height: 100vh; margin: 0; padding: 0 2rem; list-style: none; }
+.orbit li { margin: 0; font: 500 0.72rem/1 var(--mono); letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap; color: var(--paper); transition: color 0.6s; }
+.orbit li.lit { color: var(--brass); }
+html.staged .orbit { display: block; position: absolute; inset: 0; overflow: clip; padding: 0; opacity: 0; transition: opacity 0.6s ease; pointer-events: none; }
+html.staged .targets.here .orbit { opacity: 1; transition: opacity 1.2s ease 0.5s; }
+html.staged .orbit li { position: absolute; left: 0; top: 0; will-change: transform; }
+html.staged .orbit li::before { content: ""; display: block; width: 1px; height: 0.7rem; margin: 0 auto 0.55rem; background: currentColor; opacity: 0.5; }
+
+@media (max-width: 60rem) {
+  /* short panels on a narrow screen: stops are a suggestion there */
+  html:has(#stage) { scroll-snap-type: y proximity; }
+  /* the tabs take two rows, and the board is a little smaller */
+  .board-tabs { flex-wrap: wrap; justify-content: center; border-radius: 1.4rem; }
+  .board-tabs button { padding: 0.55rem 0.8rem; }
+  .board-first { margin: 1.6rem 0 1.8rem; }
+  .board-about { width: auto; max-width: none; margin-left: 0; white-space: normal; transform: none; }
+  .board-row { grid-template-columns: 3.6rem 1fr 4.6rem 2.4rem; gap: 0.6rem; }
+  .panel.proof > .wrap { padding: 4rem 1.25rem 4rem; }
+  .panel.last .lines span { display: block; margin: 0 auto; }
+  .panel.last > .wrap { padding: 4.5rem 1.25rem 1.6rem; }
+  .panel.last .lines { margin-bottom: 1.4rem; }
+  .returned { margin-top: 1.4rem; }
+  .orbit li { font-size: 0.6rem; letter-spacing: 0.18em; }
+  /* the scene above, the lines below it */
+  .tagline { align-items: flex-end; padding-bottom: 5.5rem; }
+  .tagline::before { background: linear-gradient(0deg, rgba(6, 10, 8, 0.94), rgba(6, 10, 8, 0.8) 38%, rgba(6, 10, 8, 0) 62%); }
+  .lines { margin: 1.2rem 0 1.6rem; }
+  .hud-rail { display: none; }
+}
+@media (max-width: 48rem) {
+  .hud { padding: 0 1rem 0.8rem; font-size: 0.58rem; }
+  .hud-right span { display: none; }
+  .sound { left: 1rem; bottom: 0.8rem; font-size: 0.58rem; }
+  /* a phone has room for one of the two */
+  .hud-left { display: none; }
+  /* the end of the footer keeps clear of the button */
+  html:has(#stage) footer.site { padding-bottom: 3.2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .hud-cue::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tagline .wrap > *, .lines span { animation: none; transition: none; } }

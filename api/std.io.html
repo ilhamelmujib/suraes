@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.io - suraes standard library</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="stylesheet" href="doc.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+<script defer src="../assets/api.js"></script>
+</head>
+<body class="api" data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="builtins.html">Built-in functions</a></li>
+</ul>
+<h2>Collections</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+</ul>
+<h2>Values</h2>
+<ul>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+</ul>
+<h2>Absence and failure</h2>
+<ul>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+</ul>
+<h2>Tasks</h2>
+<ul>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+</ul>
+<h2>Files and the system</h2>
+<ul>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a class="current" href="std.io.html">std.io</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+</ul>
+<h2>Data and text</h2>
+<ul>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.unicode.html">std.unicode</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+</ul>
+<h2>The network</h2>
+<ul>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.httpclient.html">std.httpclient</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>AI</h2>
+<ul>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+</ul>
+<h2>Collections and tasks</h2>
+<ul>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.iter.html">std.iter</a></li>
+<li><a href="std.flow.html">std.flow</a></li>
+<li><a href="std.channel.html">std.channel</a></li>
+</ul>
+<h2>Numbers</h2>
+<ul>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+</ul>
+<h2>Cryptography</h2>
+<ul>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+</ul>
+<h2>While you work</h2>
+<ul>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.io</code></h1>
+<div class="doc">
+<p>Standard input and output.</p>
+<p>Output from <code>print</code> and <a href="std.io.html#fn.write"><code>std.io.write</code></a> is buffered; the buffer is flushed when the
+program ends, before reading from stdin, and by <a href="std.io.html#fn.flush"><code>std.io.flush</code></a>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.io
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    io.write(<span class="str">&quot;name? &quot;</span>)
+    io.flush()
+    <span class="kw">let</span> name = io.readLine() ?? <span class="str">&quot;&quot;</span>
+    print(<span class="str">&quot;hello, {name}&quot;</span>)
+}</code></pre>
+</div>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.readLine"><code>readLine</code></a></td><td>Reads one line from stdin.</td></tr>
+<tr><td><a href="#fn.read"><code>read</code></a></td><td>Reads exactly <code>n</code> bytes from stdin.</td></tr>
+<tr><td><a href="#fn.write"><code>write</code></a></td><td>Writes <code>s</code> to stdout, like <code>print</code> without the newline.</td></tr>
+<tr><td><a href="#fn.writeBytes"><code>writeBytes</code></a></td><td>Writes <code>bytes</code> to stdout as they are (binary output, such as an image), through the same buffer as <a href="std.io.html#fn.write"><code>std.io.write</code></a> and <code>print</code>, so the two can be mixed.</td></tr>
+<tr><td><a href="#fn.flush"><code>flush</code></a></td><td>Flushes buffered output to stdout, for example after a prompt written with <a href="std.io.html#fn.write"><code>std.io.write</code></a>.</td></tr>
+<tr><td><a href="#fn.isTerminal"><code>isTerminal</code></a></td><td>Whether stdout is a terminal, and not a file or a pipe.</td></tr>
+<tr><td><a href="#fn.terminalWidth"><code>terminalWidth</code></a></td><td>The number of columns of the terminal on stdout, read again on every call (the window may be resized).</td></tr>
+</table>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.readLine">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">readLine</span>() -&gt; <span class="ty">String</span>?</code><a class="anchor" href="#fn.readLine" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reads one line from stdin.</p>
+<p>The line is returned without its <code>\n</code>; a <code>\r</code> before it is kept. A last line
+without <code>\n</code> is returned as well.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the line, or <code>nil</code> at the end of input or if the line is not valid UTF-8.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.read">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">read</span>(n: <span class="ty">Int</span>) -&gt; <span class="ty">String</span>?</code><a class="anchor" href="#fn.read" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reads exactly <code>n</code> bytes from stdin.</p>
+<p>The bytes are consumed even if the read fails.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the text, or <code>nil</code> if <code>n</code> is negative, the input ends before <code>n</code> bytes, or the bytes are not valid UTF-8 (for example when <code>n</code> ends in the middle of a character).</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.write">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">write</span>(s: <span class="ty">String</span>)</code><a class="anchor" href="#fn.write" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes <code>s</code> to stdout, like <code>print</code> without the newline.</p>
+</div>
+</section>
+<section class="item" id="fn.writeBytes">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">writeBytes</span>(bytes: [<span class="ty">UInt8</span>])</code><a class="anchor" href="#fn.writeBytes" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes <code>bytes</code> to stdout as they are (binary output, such as an image), through
+the same buffer as <a href="std.io.html#fn.write"><code>std.io.write</code></a> and <code>print</code>, so the two can be mixed.</p>
+</div>
+</section>
+<section class="item" id="fn.flush">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">flush</span>()</code><a class="anchor" href="#fn.flush" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Flushes buffered output to stdout, for example after a prompt written with
+<a href="std.io.html#fn.write"><code>std.io.write</code></a>.</p>
+</div>
+</section>
+<section class="item" id="fn.isTerminal">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">isTerminal</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#fn.isTerminal" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether stdout is a terminal, and not a file or a pipe.</p>
+<p>Programs use it to draw live output, such as a progress bar, only where a person
+watches it; <code>std.progress</code> does this already.</p>
+</div>
+</section>
+<section class="item" id="fn.terminalWidth">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">terminalWidth</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#fn.terminalWidth" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The number of columns of the terminal on stdout, read again on every call (the
+window may be resized).</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the columns, or 0 when stdout is not a terminal or the size is unknown (always on Windows).</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

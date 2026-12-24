@@ -1,0 +1,166 @@
+/* The Why page: loaded only by why.html, after site.css and the skin. */
+
+.why-top { padding: 6.5rem 0 5rem; }
+.why-top h1 { margin: 1.4rem 0 1.6rem; font-size: clamp(2.6rem, 5.4vw, 4.8rem); line-height: 1.02; }
+.why-top .sub { max-width: 40rem; margin: 0; font-size: 1.2rem; line-height: 1.6; }
+
+/* One product, part by part: what each is written in today, and suraes beside them all */
+.layers { margin-top: 4.5rem; }
+.layers-head { display: grid; grid-template-columns: 1fr 1fr 0.9fr; gap: 1.2rem; margin-bottom: 0.9rem; font: 500 0.64rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: #77847c; }
+.layers-head span:last-child { color: var(--brass); }
+.layers-body { display: grid; grid-template-columns: 2fr 0.9fr; gap: 1.2rem; }
+.layers-now { display: grid; gap: 5px; }
+.layers-now div { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 1.2rem; padding: 1rem 1.4rem; border: 1px solid rgba(238, 240, 234, 0.09); border-radius: 10px; background: rgba(9, 14, 12, 0.5); }
+.layers-now div + div { position: relative; }
+/* the line between two parts */
+.layers-now div + div::before { content: ""; position: absolute; left: 1.4rem; right: 1.4rem; top: -4px; height: 1px; background: linear-gradient(90deg, rgba(239, 138, 122, 0), rgba(239, 138, 122, 0.75) 30%, rgba(239, 138, 122, 0.75) 70%, rgba(239, 138, 122, 0)); }
+.layers-now b { font-size: 1.05rem; font-weight: 500; color: var(--paper); }
+.layers-now span { font: 0.82rem/1.3 var(--mono); color: #98a29c; }
+.layers-one { display: flex; flex-direction: column; justify-content: center; gap: 1.2rem; padding: 1.6rem 1.8rem; border: 1px solid rgba(201, 164, 92, 0.5); border-radius: 12px; background: linear-gradient(180deg, rgba(201, 164, 92, 0.12), rgba(201, 164, 92, 0.03)); box-shadow: 0 0 4rem -1.5rem rgba(201, 164, 92, 0.5); }
+.layers-one b { font-size: clamp(1.8rem, 3.2vw, 2.7rem); font-weight: 500; letter-spacing: -0.02em; color: var(--brass); }
+.layers-one span { font: 0.68rem/2 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: #c9b88a; }
+.layers-foot { max-width: 44rem; margin: 1.6rem 0 0; font-size: 1rem; color: #98a29c; }
+
+/* What six languages cost: the cost in words, the files it looks like today, and the
+   one file in their place */
+.swaps { border-top: 1px solid var(--hair); }
+.swap { display: grid; grid-template-columns: 0.95fr 1fr 1fr; align-items: center; gap: 2.4rem; padding: 2.2rem 0; border-bottom: 1px solid rgba(238, 240, 234, 0.07); }
+.swap-say span { font: 500 0.66rem/1 var(--mono); letter-spacing: 0.2em; color: #77847c; }
+.swap-say h3 { margin: 0.7rem 0 0.5rem; font-size: 1.3rem; font-weight: 500; letter-spacing: -0.015em; color: var(--paper); }
+.swap-say p { margin: 0 0 1rem; font-size: 0.93rem; line-height: 1.6; color: #98a29c; }
+.swap-say b { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; font-weight: 500; color: var(--brass); }
+.swap-say b::before { content: "→"; font-weight: 400; opacity: 0.8; }
+.swap-was, .swap-is { display: grid; gap: 6px; align-content: center; }
+.file { display: grid; gap: 0.5rem; padding: 0.8rem 1rem; border: 1px solid rgba(238, 240, 234, 0.1); border-radius: 9px; background: rgba(8, 13, 11, 0.7); }
+.file u { font: 500 0.6rem/1 var(--mono); letter-spacing: 0.14em; text-decoration: none; color: #77847c; }
+.file code { padding: 0; font-size: 0.76rem; color: #b5bdb8; background: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swap-was .file { border-color: rgba(239, 138, 122, 0.22); }
+.swap-was .file + .file { position: relative; }
+/* the line between two files */
+.swap-was .file + .file::before { content: ""; position: absolute; left: 0.8rem; right: 0.8rem; top: -4px; height: 1px; background: linear-gradient(90deg, rgba(239, 138, 122, 0), rgba(239, 138, 122, 0.8) 30%, rgba(239, 138, 122, 0.8) 70%, rgba(239, 138, 122, 0)); }
+.swap-is .file { padding: 1.1rem 1.2rem; border-color: rgba(201, 164, 92, 0.5); background: linear-gradient(90deg, rgba(201, 164, 92, 0.1), rgba(201, 164, 92, 0.02)); box-shadow: 0 0 3rem -1.4rem rgba(201, 164, 92, 0.55); }
+.swap-is .file u { color: var(--brass); }
+.swap-is .file code { font-size: 0.84rem; color: var(--paper); }
+.swap em { display: block; margin-top: 0.7rem; font: 0.62rem/1.6 var(--mono); font-style: normal; letter-spacing: 0.12em; text-transform: uppercase; color: #77847c; }
+.swap-was em { color: #b98075; }
+.swap-is em { color: #a3976f; }
+.swap em a { color: var(--brass); }
+/* the mark stands on a line of its own under the caption, so it never sits on the text */
+.swap em .chip { display: block; width: fit-content; margin: 0.7rem 0 0; font-size: 0.56rem; line-height: 1; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.tools i { padding: 0.55rem 0.8rem; border: 1px solid rgba(239, 138, 122, 0.22); border-radius: 8px; font: 0.76rem/1 var(--mono); font-style: normal; color: #b5bdb8; background: rgba(8, 13, 11, 0.7); }
+.tools.one i { padding: 0.9rem 1.4rem; border-color: rgba(201, 164, 92, 0.5); font-size: 1rem; color: var(--brass); background: linear-gradient(90deg, rgba(201, 164, 92, 0.1), rgba(201, 164, 92, 0.02)); box-shadow: 0 0 3rem -1.4rem rgba(201, 164, 92, 0.55); }
+
+/* Each part, what suraes has for it, one measured figure, and where it stands */
+.lead p { max-width: 42rem; margin-top: 1.2rem; }
+.parts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.2rem; }
+.part { display: flex; flex-direction: column; padding: 1.9rem 2rem; border: 1px solid var(--hair); border-radius: 14px; background: rgba(9, 14, 12, 0.6); }
+.part-name { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1rem; }
+.part-name b { font-size: 1.35rem; font-weight: 500; letter-spacing: -0.015em; color: var(--paper); }
+.chip { flex: none; padding: 0.3rem 0.6rem; border-radius: 999px; font: 500 0.6rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; }
+.chip.in { color: #0e1512; background: var(--brass); }
+.chip.next, .chip.part-mixed { color: var(--brass); box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.5); }
+.part p { margin: 0 0 1.5rem; font-size: 0.96rem; line-height: 1.65; color: #a3ada7; }
+.part-proof { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1.2rem; margin-top: auto; padding-top: 1.3rem; border-top: 1px solid rgba(238, 240, 234, 0.07); }
+.part-proof b { font-size: 2.2rem; font-weight: 500; line-height: 1; letter-spacing: -0.03em; color: var(--brass); }
+.part-proof span { font-size: 0.84rem; line-height: 1.5; color: #98a29c; }
+
+/* What the compiler refuses: the mistake, the few lines that make it, and its own words */
+.refusals { border-top: 1px solid var(--hair); }
+.refusal { display: grid; grid-template-columns: 0.72fr 1fr 1.15fr; align-items: center; gap: 2.6rem; padding: 2rem 0; border-bottom: 1px solid rgba(238, 240, 234, 0.07); transition: background 0.3s; }
+.refusal:hover { background: linear-gradient(90deg, rgba(201, 164, 92, 0.05), rgba(201, 164, 92, 0)); }
+.refusal-what span { font: 500 0.66rem/1 var(--mono); letter-spacing: 0.2em; color: var(--brass); }
+.refusal-what h3 { margin: 0.7rem 0 0.4rem; font-size: clamp(1.4rem, 2.3vw, 1.9rem); font-weight: 500; letter-spacing: -0.02em; color: var(--paper); }
+.refusal-what p { margin: 0; font: 0.64rem/1.5 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: #77847c; }
+.refusal-what p code { padding: 0; font-size: 1em; background: none; color: inherit; text-transform: none; letter-spacing: 0.04em; }
+.refusal pre.code { margin: 0; padding: 1.1rem 1.3rem; }
+.refusal pre.code code { font-size: 0.8rem; line-height: 1.7; }
+.refusal-says { position: relative; padding-left: 1.3rem; font: 0.78rem/1.7 var(--mono); color: #b5bdb8; overflow-wrap: anywhere; }
+.refusal-says::before { content: ""; position: absolute; left: 0; top: 0.2rem; bottom: 0.2rem; width: 1px; background: linear-gradient(var(--err), rgba(239, 138, 122, 0.1)); }
+.refusal-says .e { color: var(--err); font-weight: 600; }
+.refusal-says i { display: block; margin-top: 0.5rem; font-style: normal; color: var(--brass); }
+.refusal-says i::before { content: "= "; opacity: 0.6; }
+/* All the way down: the layers a program stands on, each one suraes, and what is
+   usually there in its place */
+.down { display: grid; gap: 4px; }
+.down-head, .down-layer { display: grid; grid-template-columns: 11rem 1fr 6rem 15rem; align-items: center; gap: 1.6rem; }
+.down-head { padding: 0 1.5rem 0.9rem; font: 500 0.62rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: #77847c; }
+.down-head span:first-child { grid-column: 1 / 3; }
+.down-head span:nth-child(2) { color: var(--brass); }
+.down-layer { position: relative; padding: 1.05rem 1.5rem; border: 1px solid rgba(201, 164, 92, 0.2); border-radius: 10px; background: linear-gradient(90deg, rgba(201, 164, 92, 0.09), rgba(201, 164, 92, 0.02) 55%, rgba(9, 14, 12, 0.5)); transition: border-color 0.3s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.down-layer:hover { border-color: rgba(201, 164, 92, 0.6); transform: translateX(0.4rem); }
+.down-layer b { font-size: 1.1rem; font-weight: 500; color: var(--paper); }
+.down-layer span { font-size: 0.93rem; color: #a3ada7; }
+.down-layer i { font: 500 0.68rem/1 var(--mono); font-style: normal; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); }
+.down-layer em { font: 0.74rem/1.4 var(--mono); font-style: normal; color: #6f7c74; text-decoration: line-through; text-decoration-color: rgba(239, 138, 122, 0.6); }
+.down-layer small.chip { margin-left: 0.5rem; font-size: 0.56rem; vertical-align: 0.1em; }
+.down-layer.yours { border-color: rgba(238, 240, 234, 0.14); background: rgba(9, 14, 12, 0.5); }
+.down-layer.ground { margin-top: 0.5rem; border-style: dashed; border-color: rgba(238, 240, 234, 0.12); background: none; }
+.down-layer.ground b, .down-layer.ground span { color: #77847c; }
+
+.refuses-foot { max-width: 46rem; margin: 2rem 0 0; font-size: 1rem; line-height: 1.65; color: #98a29c; }
+.costs a { color: var(--link); }
+
+/* Six things, numbered; three of them carry the compiler's own words */
+.lead h2 { max-width: 46rem; font-size: clamp(1.8rem, 3.2vw, 2.7rem); line-height: 1.1; letter-spacing: -0.03em; }
+.pillars.six { grid-template-columns: repeat(3, 1fr); gap: 1.2rem; background: none; border: 0; border-radius: 0; overflow: visible; }
+.pillars.six .pillar { display: flex; flex-direction: column; padding: 2rem 1.9rem; border: 1px solid var(--hair); border-radius: 14px; }
+.pillars.six .n { font: 500 0.7rem/1 var(--mono); letter-spacing: 0.2em; color: var(--brass); }
+.pillars.six h3 { margin: 1.1rem 0 0.8rem; font-size: 1.25rem; font-weight: 500; line-height: 1.25; letter-spacing: -0.015em; }
+.pillars.six p { margin: 0; font-size: 0.95rem; line-height: 1.65; color: #a3ada7; }
+.proof { margin-top: auto; padding-top: 1.4rem; font: 0.7rem/1.6 var(--mono); color: #98a29c; overflow-wrap: anywhere; }
+.proof::before { content: ""; display: block; width: 2rem; height: 1px; margin-bottom: 1rem; background: var(--hair); }
+.proof .e { color: var(--err); font-weight: 600; }
+
+/* Today: what is in the release, and what is only on the main branch */
+.today { display: grid; grid-template-columns: 1.35fr 1fr; gap: 4rem; }
+.today h3, .nots h3 { margin: 0 0 1.2rem; font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--brass); }
+.today .checks li { font-size: 1rem; line-height: 1.6; color: #b5bdb8; }
+.today .aside { margin: 1.3rem 0 0; font-size: 0.88rem; color: #77847c; }
+
+.proof .p { color: var(--brass); }
+
+/* Models: what the library does, beside what was measured */
+.model { display: grid; grid-template-columns: 1.15fr 1fr; gap: 4rem; align-items: start; }
+.model .checks li { font-size: 1rem; line-height: 1.6; color: #b5bdb8; }
+.versus { padding: 1.8rem 2rem 1.6rem; border: 1px solid var(--hair); border-radius: 14px; background: rgba(9, 14, 12, 0.6); }
+.versus > div { display: grid; grid-template-columns: 1fr 6.5rem 4.5rem; align-items: baseline; gap: 1rem; padding: 0.8rem 0; border-bottom: 1px solid rgba(238, 240, 234, 0.07); }
+.versus > div span:first-child { font-size: 0.95rem; color: #b5bdb8; }
+.versus > div b { font: 500 1.05rem/1 var(--mono); text-align: right; color: var(--brass); }
+.versus > div span:last-child { font: 0.86rem/1 var(--mono); text-align: right; color: #77847c; }
+.versus .versus-head { padding-top: 0; }
+.versus .versus-head b, .versus .versus-head span:last-child { font: 500 0.64rem/1 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; }
+.versus p { margin: 1.3rem 0 0; font-size: 0.84rem; line-height: 1.6; color: #77847c; }
+.nots.three { grid-template-columns: repeat(3, 1fr); }
+
+/* What it is not: four quiet columns */
+.nots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-top: 1px solid var(--hair); }
+.nots > div { padding: 2rem 1.8rem 0.4rem 0; }
+.nots > div + div { padding-left: 1.8rem; border-left: 1px solid rgba(238, 240, 234, 0.07); }
+.nots h3 { color: var(--paper); letter-spacing: 0.14em; }
+.nots p { margin: 0; font-size: 0.93rem; line-height: 1.65; color: #98a29c; }
+
+/* Onward: three large links */
+.onward { margin-top: 2rem; border-top: 1px solid var(--hair); }
+.onward a { display: grid; grid-template-columns: 1fr 1fr auto; align-items: baseline; gap: 2rem; padding: 1.5rem 0; border-bottom: 1px solid var(--hair); color: var(--paper); transition: padding 0.3s, color 0.3s; }
+.onward a b { font-size: clamp(1.5rem, 2.8vw, 2.3rem); font-weight: 500; letter-spacing: -0.02em; color: inherit; }
+.onward a span { font-size: 0.95rem; color: #98a29c; }
+.onward a i { font-style: normal; font-size: 1.3rem; color: var(--brass); }
+.onward a:hover { padding-left: 0.8rem; color: var(--brass); text-decoration: none; }
+
+@media (max-width: 60rem) {
+  .pillars.six, .today, .nots, .nots.three, .model, .layers-body, .parts, .refusal, .swap { grid-template-columns: 1fr; }
+  .swap { gap: 1.2rem; }
+  .refusal { gap: 1.2rem; }
+  .down-head { display: none; }
+  .down-layer { grid-template-columns: 1fr auto; gap: 0.3rem 1rem; margin: 0 !important; }
+  .down-layer span { grid-column: 1 / -1; grid-row: 2; }
+  .down-layer em { grid-column: 1 / -1; }
+  .layers-head span:last-child { display: none; }
+  .layers-head { grid-template-columns: 1fr 1fr; }
+  .today { gap: 2.5rem; }
+  .nots > div, .nots > div + div { padding: 1.6rem 0 0.4rem; border-left: 0; }
+  .nots > div + div { border-top: 1px solid rgba(238, 240, 234, 0.07); }
+  .onward a { grid-template-columns: 1fr auto; }
+  .onward a span { grid-column: 1; grid-row: 2; }
+}

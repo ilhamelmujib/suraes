@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>suraes documentation - suraes</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="coding-conventions.html">Coding conventions</a></li>
+<li><a href="project-layout.html">Project layout</a></li>
+<li><a href="dependencies.html">Passing dependencies</a></li>
+<li><a href="doc-comments.html">Doc comments</a></li>
+<li><a href="influences.html">Influences</a></li>
+</ul>
+</nav>
+<main class="content">
+<h1 id="suraes-documentation">suraes <em>documentation</em></h1>
+<p>What to look up while you write. To learn the language in order, start with the
+<a href="../learn/">tutorial</a>.</p>
+<h2 id="the-language-reference">The language reference</h2>
+<p>The definition of the language, in eight chapters (draft v0.1).</p>
+<ol>
+<li><a href="reference/01-lexical.html">Lexical structure</a></li>
+<li><a href="reference/02-grammar.html">Grammar</a></li>
+<li><a href="reference/03-types.html">Type system</a></li>
+<li><a href="reference/04-memory.html">Memory model</a></li>
+<li><a href="reference/05-errors-concurrency.html">Errors and concurrency</a></li>
+<li><a href="reference/06-modules-tooling.html">Modules, packages, tooling, and C interop</a></li>
+<li><a href="reference/07-ai.html">AI: tensors, autodiff, and the Python bridge</a></li>
+<li><a href="reference/08-stdlib.html">Standard library outline</a></li>
+</ol>
+<h2 id="error-codes">Error codes</h2>
+<p>Every error of the compiler has a <a href="errors/index.html">code</a> and a page with a wrong and a
+right example. <code>suraes explain E0301</code> prints one in the terminal.</p>
+<ul>
+<li><code>E01</code> <a href="errors/index.html#syntax">Syntax</a></li>
+<li><code>E02</code> <a href="errors/index.html#names-and-modules">Names and modules</a></li>
+<li><code>E03</code> <a href="errors/index.html#types">Types</a></li>
+<li><code>E04</code> <a href="errors/index.html#mutation-and-ownership">Mutation and ownership</a></li>
+<li><code>E05</code> <a href="errors/index.html#tensors">Tensors</a></li>
+<li><code>E06</code> <a href="errors/index.html#concurrency">Concurrency</a></li>
+<li><code>E07</code> <a href="errors/index.html#derive">Derive</a></li>
+<li><code>E08</code> <a href="errors/index.html#interop">Interop</a></li>
+<li><code>E09</code> <a href="errors/index.html#slow-code">Slow code</a></li>
+<li><code>E10</code> <a href="errors/index.html#unused-code">Unused code</a></li>
+</ul>
+<h2 id="guides">Guides</h2>
+<p>How suraes code is written, laid out, and documented.</p>
+<table>
+<thead>
+<tr><th>Guide</th><th>What it covers</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="coding-conventions.html">Coding conventions</a></td><td>Naming, formatting, comments, and idioms.</td></tr>
+<tr><td><a href="project-layout.html">Project layout</a></td><td>Where files go, folders by feature, and <code>ARCHITECTURE.md</code>.</td></tr>
+<tr><td><a href="dependencies.html">Passing dependencies</a></td><td>Dependency injection with protocols and parameters, and fakes in tests.</td></tr>
+<tr><td><a href="doc-comments.html">Doc comments</a></td><td>How to document modules and declarations.</td></tr>
+<tr><td><a href="influences.html">Influences</a></td><td>What suraes took from other languages, and what is its own.</td></tr>
+</tbody>
+</table>
+<h2 id="elsewhere">Elsewhere</h2>
+<p>Beside these pages.</p>
+<table>
+<thead>
+<tr><th>Place</th><th>What is there</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="../api/">Standard library API</a></td><td>Every built-in type, function, and module.</td></tr>
+<tr><td><a href="https://github.com/ilhamelmujib/suraes/tree/main/examples">Examples</a></td><td>Example programs you can run.</td></tr>
+</tbody>
+</table>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#the-language-reference">The language reference</a></li>
+<li class="h2"><a href="#error-codes">Error codes</a></li>
+<li class="h2"><a href="#guides">Guides</a></li>
+<li class="h2"><a href="#elsewhere">Elsewhere</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

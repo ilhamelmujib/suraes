@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn suraes - suraes</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="01-getting-started.html">Getting started</a></li>
+<li><a href="02-basics.html">Basics</a></li>
+<li><a href="03-functions.html">Functions</a></li>
+<li><a href="04-data-types.html">Data types</a></li>
+<li><a href="05-collections.html">Collections</a></li>
+<li><a href="06-errors.html">Errors</a></li>
+<li><a href="07-ownership.html">Ownership</a></li>
+<li><a href="08-generics-traits.html">Generics and protocols</a></li>
+<li><a href="09-modules-tooling.html">Modules and tooling</a></li>
+<li><a href="10-concurrency.html">Concurrency</a></li>
+<li><a href="11-tensors-ai.html">Tensors and AI</a></li>
+<li><a href="12-interop.html">Interop</a></li>
+<li><a href="13-local-llm.html">Local language models</a></li>
+</ul>
+</nav>
+<main class="content">
+<h1 id="learn-suraes">Learn <em>suraes</em></h1>
+<p>Thirteen chapters, from &quot;hello, world&quot; to a language model running on your own machine.
+The programs with a <strong>Run</strong> button run in your browser: change them, and break them.</p>
+<h2 id="the-language">The language</h2>
+<ol>
+<li>
+<p><a href="01-getting-started.html">Getting started</a></p>
+<p>Install the compiler, write &quot;hello, world&quot;, and meet <code>suraes run</code>, <code>build</code>, and <code>check</code>.</p>
+</li>
+<li>
+<p><a href="02-basics.html">Basics</a></p>
+<p>Variables, types, strings, and control flow: <code>if</code>, <code>while</code>, <code>for</code>, <code>loop</code>, <code>when</code>.</p>
+</li>
+<li>
+<p><a href="03-functions.html">Functions</a></p>
+<p>Default values, named arguments, tuples, closures, and functions that take functions.</p>
+</li>
+<li>
+<p><a href="04-data-types.html">Data types</a></p>
+<p>Structs and methods, enums and <code>when</code>, optionals (<code>T?</code>), and classes.</p>
+</li>
+<li>
+<p><a href="05-collections.html">Collections</a></p>
+<p>Lists, maps, sets, comprehensions, slicing, and the methods you use every day.</p>
+</li>
+<li>
+<p><a href="06-errors.html">Errors</a></p>
+<p><code>Result</code>, the <code>?</code> operator, error context, panics, and <code>defer</code>.</p>
+</li>
+</ol>
+<h2 id="larger-programs">Larger programs</h2>
+<ol start="7">
+<li>
+<p><a href="07-ownership.html">Ownership</a></p>
+<p>One owner for every value and no garbage collector: <code>inout</code>, <code>take</code>, classes, arenas.</p>
+</li>
+<li>
+<p><a href="08-generics-traits.html">Generics and protocols</a></p>
+<p>Generic functions and types, protocols, <code>extension</code>, and <code>any</code>.</p>
+</li>
+<li>
+<p><a href="09-modules-tooling.html">Modules and tooling</a></p>
+<p>Modules, packages, tests, the formatter, and documentation.</p>
+</li>
+<li>
+<p><a href="10-concurrency.html">Concurrency</a></p>
+<p><code>scope</code>, <code>spawn</code>, <code>par for</code>, channels, and why a data race does not compile.</p>
+</li>
+</ol>
+<h2 id="ai-and-other-languages">AI and other languages</h2>
+<ol start="11">
+<li>
+<p><a href="11-tensors-ai.html">Tensors and AI</a></p>
+<p>Tensors with shapes checked at compile time, autodiff, and <code>std.ai</code>.</p>
+</li>
+<li>
+<p><a href="12-interop.html">Interop</a></p>
+<p>Call C and Python libraries from suraes.</p>
+</li>
+<li>
+<p><a href="13-local-llm.html">Local language models</a></p>
+<p>Run a chat model from a GGUF file, choose tokens, and look inside the transformer.</p>
+</li>
+</ol>
+<h2 id="beside-the-tutorial">Beside the tutorial</h2>
+<ul>
+<li>
+<p><a href="../play/">The playground</a></p>
+<p>Run suraes in your browser, with nothing to install.</p>
+</li>
+<li>
+<p><a href="../ui.html">UI</a></p>
+<p>The parts of <code>pkg.ui</code> for iOS, Android and macOS apps, with pictures.</p>
+</li>
+<li>
+<p><a href="../docs/reference/index.html">The language reference</a></p>
+<p>The precise definition of the language.</p>
+</li>
+<li>
+<p><a href="../api/">The standard library API</a></p>
+<p>Every built-in type, function, and module.</p>
+</li>
+</ul>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#the-language">The language</a></li>
+<li class="h2"><a href="#larger-programs">Larger programs</a></li>
+<li class="h2"><a href="#ai-and-other-languages">AI and other languages</a></li>
+<li class="h2"><a href="#beside-the-tutorial">Beside the tutorial</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

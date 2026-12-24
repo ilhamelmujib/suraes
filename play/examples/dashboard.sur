@@ -1,0 +1,72 @@
+import pkg.ui
+import pkg.ui.*
+
+const WEEKS = [
+    [3.0, 5.0, 4.0, 7.0, 6.0, 9.0, 8.0],
+    [6.0, 4.0, 7.0, 5.0, 8.0, 6.0, 10.0],
+]
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+fun figures() -> [Node] = [
+    Stat("Answered", "1,940", change="+12%"),
+    Stat("Happy", "98%", change="+2%"),
+    Stat("Open now", "37", note="6 are yours"),
+    Stat("First reply", "4 min", note="on average"),
+]
+
+fun content(week: Signal[Int], wide: Bool) -> Node =
+    Scroll([
+        PageHeader("Overview", subtitle="All inboxes"),
+        Segmented(["This week", "Last week"], week.get()) { i -> week.set(i) },
+        DashboardCard(
+            "Tickets closed",
+            ["1,284", "1,190"][week.get()],
+            LineChart(
+                WEEKS[week.get()],
+                labels=DAYS,
+                height=if wide { 220 } else { 130 },
+            ),
+            change=["+8%", "+3%"][week.get()],
+        ),
+        GridOf(figures(), minWidth=150),
+        SectionHeader("Activity"),
+        ActivityFeed([
+            Event("Dewi", "closed the ticket", "2 min ago", icon=.check),
+            Event("Budi", "commented", "1 h ago", icon=.chat),
+            Event("System", "assigned to Sari", "3 h ago", icon=.user),
+        ]),
+    ], gap=16, padding=if wide { 32 } else { 20 }, bg=currentTheme().page)
+
+/// One screen for every size: the places are at the side where there is
+/// room, at the bottom where not. Try Phone, Tablet, and Desktop.
+fun app() -> () -> Node {
+    useTheme(themeFromAccent("brass", "#c9a45c", greyHue=150.0, radius=14))
+    let week = signal(0)
+    let place = signal(0)
+    let places: [(IconName, String)] = [
+        (.home, "Overview"),
+        (.inbox, "Inbox"),
+        (.users, "People"),
+        (.settings, "Settings"),
+    ]
+    let title = { Column([Heading("Tidewater", level=3)], padding=14) }
+    return {
+        Adaptive(flex=1) { w ->
+            if w >= 840 {
+                let side = Sidebar(places, place.get(), header=some(title())) { i ->
+                    place.set(i)
+                }
+                SidebarLayout(side, content(week, true), sideWidth=240)
+            } else {
+                Column([
+                    content(week, w >= 600),
+                    BottomNav(places, place.get()) { i -> place.set(i) },
+                ], flex=1)
+            }
+        }
+    }
+}
+
+fun main() {
+    ui.run(app())
+}

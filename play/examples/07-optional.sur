@@ -1,0 +1,39 @@
+// There is no null. A value that may be absent has type T? and MUST be checked.
+
+struct User {
+    id: Int
+    name: String
+    email: String?                          // may be absent
+}
+
+fun findUser(users: [User], id: Int) -> User? {
+    for u in users {
+        if u.id == id { return u }          // automatically wrapped as some(u)
+    }
+    nil
+}
+
+fun main() {
+    let users = [
+        User(1, "Ani", "ani@example.com"),
+        User(2, "Budi", nil),
+    ]
+
+    // 1. if let: run the block only when there is a value
+    if let u = findUser(users, 1) {
+        print("Found: {u.name}")
+    }
+
+    // 2. ?. (chaining) and ?? (default value)
+    let email = findUser(users, 2)?.email ?? "(no email)"
+    print("Budi's email: {email}")
+
+    // 3. match
+    when findUser(users, 3) {
+        some(u) -> print("Hello {u.name}")
+        nil -> print("User 3 not found")
+    }
+
+    // print(findUser(users, 1).name)
+    // ERROR: a value of type User? may be none. Use `if let`, `??`, `?.`, or `match`.
+}

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- scripts and styles of this site only; the page talks to the suraes chat server
+     (website/chat/server.txt, written in by website/build.sh) and nothing else -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://20-24-66-26.sslip.io; frame-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="suraes-chat-api" content="https://20-24-66-26.sslip.io/v1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#060a08">
+<title>suraes chat</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="chat.css?v=827160101">
+</head>
+<body class="sx-page no-chats" data-root="../" data-api="api/">
+<!-- the header of the other pages, put in by tools/chatpage.mjs -->
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action current" aria-current="page" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="sx-app">
+<aside id="side" class="sx-side" aria-label="Conversations">
+  <div class="sx-side-head">
+    <button id="new" class="sx-new" type="button">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg>
+      New chat
+    </button>
+    <button id="side-close" class="sx-icon" type="button" title="Close the list" aria-label="Close the list of conversations">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3"/><path d="M8 3.5v13"/></svg>
+    </button>
+  </div>
+  <nav id="recent" class="sx-recent" aria-label="Recent conversations"></nav>
+</aside>
+<div id="scrim" class="sx-scrim"></div>
+<div class="sx-main">
+  <div class="sx-bar">
+    <button id="side-open" class="sx-icon" type="button" title="Conversations" aria-label="Open the list of conversations">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3"/><path d="M8 3.5v13"/></svg>
+    </button>
+    <button id="new-top" class="sx-icon" type="button" title="New chat" aria-label="New chat">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3.5H5.5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9"/><path d="M14.5 3.2l2.3 2.3-6.3 6.3-3 .7.7-3z"/></svg>
+    </button>
+  </div>
+  <sx-chat mark="../assets/mark-brass.svg"></sx-chat>
+</div>
+</div>
+<script src="chat.js?v=827160101"></script>
+<script src="blocks.js?v=827160101"></script>
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</body>
+</html>

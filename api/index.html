@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>suraes standard library</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="stylesheet" href="doc.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+<script defer src="../assets/api.js"></script>
+</head>
+<body class="api" data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<ul>
+<li><a class="current" href="index.html">Overview</a></li>
+<li><a href="builtins.html">Built-in functions</a></li>
+</ul>
+<h2>Collections</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+</ul>
+<h2>Values</h2>
+<ul>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+</ul>
+<h2>Absence and failure</h2>
+<ul>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+</ul>
+<h2>Tasks</h2>
+<ul>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+</ul>
+<h2>Files and the system</h2>
+<ul>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+</ul>
+<h2>Data and text</h2>
+<ul>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.unicode.html">std.unicode</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+</ul>
+<h2>The network</h2>
+<ul>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.httpclient.html">std.httpclient</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>AI</h2>
+<ul>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+</ul>
+<h2>Collections and tasks</h2>
+<ul>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.iter.html">std.iter</a></li>
+<li><a href="std.flow.html">std.flow</a></li>
+<li><a href="std.channel.html">std.channel</a></li>
+</ul>
+<h2>Numbers</h2>
+<ul>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+</ul>
+<h2>Cryptography</h2>
+<ul>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+</ul>
+<h2>While you work</h2>
+<ul>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+</ul>
+</nav>
+<main class="api-home">
+<div class="api-top">
+<h1>The standard library, <em>in one binary.</em></h1>
+<p>49 modules that come with the compiler. Nothing to install.</p>
+<button type="button" class="api-search" id="api-search"><span>Search functions, types, and modules</span><kbd>⌘K</kbd></button>
+</div>
+<section class="api-types">
+<div class="api-types-head"><h2>Always there</h2><p>No import. <a href="builtins.html">Built-in functions</a> too.</p></div>
+<div class="api-types-list">
+<div><h3>Collections</h3><p><a href="type.List.html">List</a><a href="type.Map.html">Map</a><a href="type.Set.html">Set</a><a href="type.Range.html">Range</a><a href="type.Seq.html">Seq</a></p></div>
+<div><h3>Values</h3><p><a href="type.Int.html">Int</a><a href="type.Double.html">Double</a><a href="type.Char.html">Char</a><a href="type.String.html">String</a><a href="type.Tensor.html">Tensor</a></p></div>
+<div><h3>Absence and failure</h3><p><a href="type.Option.html">Option</a><a href="type.Result.html">Result</a><a href="type.Error.html">Error</a></p></div>
+<div><h3>Tasks</h3><p><a href="type.Task.html">Task</a><a href="type.Channel.html">Channel</a><a href="type.Mutex.html">Mutex</a><a href="type.RwLock.html">RwLock</a><a href="type.Atomic.html">Atomic</a></p></div>
+</div>
+</section>
+<div class="api-groups">
+<section class="api-group">
+<h2>Files and the system</h2>
+<ul>
+<li><a href="std.fs.html"><code><i>std.</i>fs</code><span>Read, write, and list files</span></a></li>
+<li><a href="std.file.html"><code><i>std.</i>file</code><span>Read and write at any position</span></a></li>
+<li><a href="std.io.html"><code><i>std.</i>io</code><span>Standard input and output</span></a></li>
+<li><a href="std.env.html"><code><i>std.</i>env</code><span>Arguments and environment variables</span></a></li>
+<li><a href="std.args.html"><code><i>std.</i>args</code><span>Command-line options as a struct</span></a></li>
+<li><a href="std.process.html"><code><i>std.</i>process</code><span>Run other programs</span></a></li>
+<li><a href="std.time.html"><code><i>std.</i>time</code><span>Clocks and sleeping</span></a></li>
+</ul>
+</section>
+<section class="api-group">
+<h2>Data and text</h2>
+<ul>
+<li><a href="std.json.html"><code><i>std.</i>json</code><span>JSON to values and back</span></a></li>
+<li><a href="std.csv.html"><code><i>std.</i>csv</code><span>Comma-separated files</span></a></li>
+<li><a href="std.record.html"><code><i>std.</i>record</code><span>Rows into structs</span></a></li>
+<li><a href="std.regex.html"><code><i>std.</i>regex</code><span>Search in linear time</span></a></li>
+<li><a href="std.unicode.html"><code><i>std.</i>unicode<small>on main</small></code><span>Text as people see it</span></a></li>
+<li><a href="std.date.html"><code><i>std.</i>date</code><span>Calendar dates and time zones</span></a></li>
+<li><a href="std.url.html"><code><i>std.</i>url</code><span>Take addresses apart</span></a></li>
+<li><a href="std.uuid.html"><code><i>std.</i>uuid</code><span>Random and time-ordered ids</span></a></li>
+<li><a href="std.base64.html"><code><i>std.</i>base64</code><span>Bytes as text</span></a></li>
+<li><a href="std.compress.html"><code><i>std.</i>compress</code><span>gzip, zlib, and DEFLATE</span></a></li>
+</ul>
+</section>
+<section class="api-group">
+<h2>The network</h2>
+<ul>
+<li><a href="std.http.html"><code><i>std.</i>http</code><span>A small client and server</span></a></li>
+<li><a href="std.httpclient.html"><code><i>std.</i>httpclient<small>on main</small></code><span>A client for apps: uploads, progress</span></a></li>
+<li><a href="std.net.html"><code><i>std.</i>net</code><span>TCP sockets</span></a></li>
+<li><a href="std.tls.html"><code><i>std.</i>tls</code><span>TLS 1.3 and 1.2, no C library</span></a></li>
+<li><a href="std.x509.html"><code><i>std.</i>x509</code><span>Certificates and their chains</span></a></li>
+</ul>
+</section>
+<section class="api-group">
+<h2>AI</h2>
+<ul>
+<li><a href="std.ai.html"><code><i>std.</i>ai</code><span>Tensors, devices, autodiff</span></a></li>
+<li><a href="std.ai.nn.html"><code><i>std.</i>ai.nn</code><span>Layers and losses</span></a></li>
+<li><a href="std.ai.optim.html"><code><i>std.</i>ai.optim</code><span>Optimizers</span></a></li>
+<li><a href="std.ai.llm.html"><code><i>std.</i>ai.llm</code><span>Load and run language models</span></a></li>
+<li><a href="std.ai.text.html"><code><i>std.</i>ai.text</code><span>Tokenizers and chat prompts</span></a></li>
+<li><a href="std.ai.whisper.html"><code><i>std.</i>ai.whisper</code><span>Speech to text, on this machine</span></a></li>
+<li><a href="std.ai.audio.html"><code><i>std.</i>ai.audio</code><span>WAV files and spectrograms</span></a></li>
+<li><a href="std.ai.data.html"><code><i>std.</i>ai.data</code><span>Datasets and mini-batches</span></a></li>
+<li><a href="std.ai.data.mnist.html"><code><i>std.</i>ai.data.mnist</code><span>Handwritten digits</span></a></li>
+<li><a href="std.ai.io.html"><code><i>std.</i>ai.io</code><span>NumPy and GGUF files</span></a></li>
+</ul>
+</section>
+<section class="api-group">
+<h2>Collections and tasks</h2>
+<ul>
+<li><a href="std.collections.html"><code><i>std.</i>collections</code><span>Deque, heap, sorted map, counter</span></a></li>
+<li><a href="std.iter.html"><code><i>std.</i>iter<small>on main</small></code><span>Operators for every iterator</span></a></li>
+<li><a href="std.flow.html"><code><i>std.</i>flow<small>on main</small></code><span>Values that come over time</span></a></li>
+<li><a href="std.channel.html"><code><i>std.</i>channel<small>on main</small></code><span>Timers, deadlines, broadcast</span></a></li>
+</ul>
+</section>
+<section class="api-group">
+<h2>Numbers</h2>
+<ul>
+<li><a href="std.math.html"><code><i>std.</i>math</code><span>Functions on Double</span></a></li>
+<li><a href="std.random.html"><code><i>std.</i>random</code><span>A small, fast generator</span></a></li>
+<li><a href="std.stats.html"><code><i>std.</i>stats</code><span>Better, or only noise?</span></a></li>
+</ul>
+</section>
+<section class="api-group">
+<h2>Cryptography</h2>
+<ul>
+<li><a href="std.crypto.html"><code><i>std.</i>crypto</code><span>Hashes, passwords, random bytes</span></a></li>
+<li><a href="std.crypto.aes.html"><code><i>std.</i>crypto.aes</code><span>AES-GCM</span></a></li>
+<li><a href="std.crypto.chacha.html"><code><i>std.</i>crypto.chacha</code><span>ChaCha20-Poly1305</span></a></li>
+<li><a href="std.crypto.ed25519.html"><code><i>std.</i>crypto.ed25519</code><span>Ed25519 signatures</span></a></li>
+<li><a href="std.crypto.x25519.html"><code><i>std.</i>crypto.x25519</code><span>X25519 key agreement</span></a></li>
+<li><a href="std.crypto.ec.html"><code><i>std.</i>crypto.ec</code><span>P-256 and P-384</span></a></li>
+<li><a href="std.crypto.rsa.html"><code><i>std.</i>crypto.rsa</code><span>RSA signatures</span></a></li>
+</ul>
+</section>
+<section class="api-group">
+<h2>While you work</h2>
+<ul>
+<li><a href="std.testing.html"><code><i>std.</i>testing</code><span>Snapshots and memory checks</span></a></li>
+<li><a href="std.log.html"><code><i>std.</i>log</code><span>Structured log lines</span></a></li>
+<li><a href="std.progress.html"><code><i>std.</i>progress</code><span>A live progress line</span></a></li>
+</ul>
+</section>
+</div>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

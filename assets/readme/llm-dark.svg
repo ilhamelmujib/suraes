@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 412" width="1280" height="412">
+<defs>
+<radialGradient id="glow" cx="1140" cy="30" r="700" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#c9a45c" stop-opacity="0.3"/><stop offset="1" stop-color="#c9a45c" stop-opacity="0"/></radialGradient>
+<radialGradient id="fade" cx="1140" cy="30" r="840.0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<mask id="dots"><rect width="1280" height="412" fill="url(#fade)"/></mask>
+<pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.1" fill="#c9a45c" fill-opacity="0.35"/></pattern>
+<linearGradient id="brass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e2c27f"/><stop offset="1" stop-color="#c9a45c"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a45c" stop-opacity="0.45"/><stop offset="1" stop-color="#c9a45c" stop-opacity="0.11"/></linearGradient>
+<clipPath id="card"><rect width="1280" height="412" rx="24"/></clipPath>
+</defs>
+<g clip-path="url(#card)">
+<rect width="1280" height="412" fill="#0e1512"/>
+<rect width="1280" height="412" fill="url(#grid)" mask="url(#dots)"/>
+<rect width="1280" height="412" fill="url(#glow)"/>
+</g>
+<rect x="0.5" y="0.5" width="1279" height="411" rx="24" fill="none" stroke="#233029"/>
+<text x="64" y="74" font-family="'SF Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#c9a45c">LANGUAGE MODEL · QWEN 0.5B Q4_K_M · 4 CPU THREADS</text>
+<text x="62" y="132" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="46" font-weight="500" letter-spacing="-1.2" fill="#f2f3ee"><tspan fill="url(#brass)">Faster than llama.cpp</tspan> on the CPU</text>
+<rect x="64" y="160" width="24" height="7" rx="3.5" fill="url(#brass)"/>
+<text x="98" y="168" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#c6ccc5">suraes</text>
+<rect x="172" y="160" width="24" height="7" rx="3.5" fill="#34423b"/>
+<text x="206" y="168" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#c6ccc5">llama.cpp</text>
+<text x="1216" y="168" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#8b958e">tokens per second · higher is better</text>
+<line x1="64" y1="198" x2="1216" y2="198" stroke="#233029"/>
+<line x1="64" y1="266" x2="1216" y2="266" stroke="#233029"/>
+<text x="64" y="242" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#f2f3ee">prompt</text>
+<rect x="280" y="221" width="560.0" height="8" rx="4" fill="url(#brass)"/>
+<text x="852.0" y="229" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f2f3ee">964 tok/s</text>
+<rect x="280" y="241" width="448.6" height="8" rx="4" fill="#34423b"/>
+<text x="740.6" y="249" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#8b958e">772 tok/s · llama.cpp</text>
+<text x="1216" y="246" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#c9a45c">1.25×</text>
+<line x1="64" y1="334" x2="1216" y2="334" stroke="#233029"/>
+<text x="64" y="310" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#f2f3ee">generation</text>
+<rect x="280" y="289" width="560.0" height="8" rx="4" fill="url(#brass)"/>
+<text x="852.0" y="297" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f2f3ee">182 tok/s</text>
+<rect x="280" y="309" width="524.6" height="8" rx="4" fill="#34423b"/>
+<text x="816.6" y="317" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#8b958e">170 tok/s · llama.cpp</text>
+<text x="1216" y="314" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#c9a45c">1.07×</text>
+<text x="64" y="382" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#8b958e">Median of 5 interleaved runs, Apple M5. suraes: 418 MB peak memory, llama.cpp: 735 MB.</text>
+</svg>

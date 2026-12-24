@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.ai.audio - suraes standard library</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="stylesheet" href="doc.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+<script defer src="../assets/api.js"></script>
+</head>
+<body class="api" data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="builtins.html">Built-in functions</a></li>
+</ul>
+<h2>Collections</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+</ul>
+<h2>Values</h2>
+<ul>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+</ul>
+<h2>Absence and failure</h2>
+<ul>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+</ul>
+<h2>Tasks</h2>
+<ul>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+</ul>
+<h2>Files and the system</h2>
+<ul>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.time.html">std.time</a></li>
+</ul>
+<h2>Data and text</h2>
+<ul>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.unicode.html">std.unicode</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+</ul>
+<h2>The network</h2>
+<ul>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.httpclient.html">std.httpclient</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>AI</h2>
+<ul>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a class="current" href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+</ul>
+<h2>Collections and tasks</h2>
+<ul>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.iter.html">std.iter</a></li>
+<li><a href="std.flow.html">std.flow</a></li>
+<li><a href="std.channel.html">std.channel</a></li>
+</ul>
+<h2>Numbers</h2>
+<ul>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+</ul>
+<h2>Cryptography</h2>
+<ul>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+</ul>
+<h2>While you work</h2>
+<ul>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.ai.audio</code></h1>
+<div class="doc">
+<p>Audio for speech models: WAV files, resampling, and the log-mel spectrogram that
+Whisper reads.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.audio.{<span class="ty">Audio</span>, logMel}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> a = (<span class="ty">Audio</span>.readWav(<span class="str">&quot;talk.wav&quot;</span>)?).mono().resampled(<span class="num">16000</span>)
+    print(<span class="str">&quot;{a.seconds:.1} s&quot;</span>)
+    <span class="kw">let</span> mel = logMel(a)        <span class="com">// Float[80, frames]: 100 frames a second, and 30 s of silence after</span>
+    print(mel.shape)
+    ok(())
+}</code></pre>
+<p><a href="std.ai.audio.html#fn.logMel"><code>logMel</code></a> computes what Whisper's <code>log_mel_spectrogram</code> computes: a short-time Fourier
+transform of 400 samples (25 ms at 16 kHz) every 160 samples (10 ms) with a periodic
+Hann window and reflected edges, the power of each frequency, Slaney-style mel
+filters (as <code>librosa.filters.mel</code> makes them), <code>log10</code>, values more than 8 below the
+largest raised to it, and <code>(x + 4) / 4</code>.</p>
+<p><a href="std.ai.audio.html#class.Recording"><code>Recording</code></a> records the microphone into a WAV file (macOS): one channel of 16-bit
+samples at 16 kHz, what <a href="std.ai.audio.html#fn.logMel"><code>logMel</code></a> reads.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Audio"><code>Audio</code></a></td><td>Sound: samples between -1 and 1, channel by channel interleaved, at <code>rate</code> samples a second.</td></tr>
+<tr><td><a href="#class.Recording"><code>Recording</code></a></td><td>A recording of the default microphone into a WAV file: one channel of 16-bit samples at 16 kHz, until <a href="std.ai.audio.html#Recording.stop"><code>Recording.stop</code></a>.</td></tr>
+</table>
+<h2 id="constants">Constants</h2>
+<table class="summary">
+<tr><td><a href="#const.SAMPLE_RATE"><code>SAMPLE_RATE</code></a></td><td>Samples a second that Whisper reads.</td></tr>
+<tr><td><a href="#const.FFT_SIZE"><code>FFT_SIZE</code></a></td><td>Samples in a Fourier transform (25 ms).</td></tr>
+<tr><td><a href="#const.HOP"><code>HOP</code></a></td><td>Samples between frames (10 ms).</td></tr>
+<tr><td><a href="#const.PADDING"><code>PADDING</code></a></td><td>The silence added after the audio, as Whisper adds it: 30 s.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.melFilters"><code>melFilters</code></a></td><td>The mel filters as <code>librosa.filters.mel(sr=rate, n_fft=fftSize, n_mels=mels)</code> makes them (Slaney scale and area normalization): <code>[mels, fftSize / 2 + 1]</code>.</td></tr>
+<tr><td><a href="#fn.logMel"><code>logMel</code></a></td><td>The log-mel spectrogram of <code>audio</code> (one channel at 16 kHz) with 30 s of silence after it, as Whisper computes it: <code>[mels, samples / 160 + 3000]</code>.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Audio">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Audio</span></code><a class="anchor" href="#struct.Audio" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Sound: samples between -1 and 1, channel by channel interleaved, at <code>rate</code> samples
+a second.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Audio.samples"><code>samples: [<span class="ty">Float</span>]</code></dt>
+<dd><p>The samples, interleaved when there is more than one channel.</p>
+</dd>
+<dt id="Audio.rate"><code>rate: <span class="ty">Int</span></code></dt>
+<dd><p>Samples a second (of each channel).</p>
+</dd>
+<dt id="Audio.channels"><code>channels: <span class="ty">Int</span> = <span class="num">1</span></code></dt>
+<dd><p>The number of channels.</p>
+</dd>
+</dl>
+<h4>Properties</h4>
+<section class="item" id="Audio.seconds">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> seconds: <span class="ty">Double</span></code><a class="anchor" href="#Audio.seconds" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The length in seconds.</p>
+</div>
+</section>
+<h4>Methods</h4>
+<section class="item" id="Audio.readWav">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">static</span> <span class="kw">fun</span> <span class="fn">readWav</span>(path: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Audio</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Audio.readWav" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reads a WAV file: integer PCM of 8, 16, 24, or 32 bits, or float samples of 32 or
+64 bits (<code>WAVE_FORMAT_EXTENSIBLE</code> too), any rate, any number of channels.</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the audio, or <code>err</code> if the file cannot be read or is not such a WAV file.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Audio.mono">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">mono</span>() -&gt; <span class="ty">Audio</span></code><a class="anchor" href="#Audio.mono" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The audio with its channels averaged into one.</p>
+</div>
+</section>
+<section class="item" id="Audio.resampled">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">resampled</span>(newRate: <span class="ty">Int</span>) -&gt; <span class="ty">Audio</span></code><a class="anchor" href="#Audio.resampled" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The audio at <code>newRate</code> samples a second, by band-limited interpolation (a sinc
+with a Hann window, 16 zero crossings on each side, cut below the lower of the
+two Nyquist frequencies).</p>
+<dl class="tags">
+<dt>Panics</dt>
+<dd>if the audio has more than one channel (see <a href="std.ai.audio.html#Audio.mono"><code>Audio.mono</code></a>) or <code>newRate</code> is not positive.</dd>
+</dl>
+</div>
+</section>
+</section>
+<section class="item" id="class.Recording">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">class</span> <span class="ty">Recording</span></code><a class="anchor" href="#class.Recording" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A recording of the default microphone into a WAV file: one channel of 16-bit samples
+at 16 kHz, until <a href="std.ai.audio.html#Recording.stop"><code>Recording.stop</code></a>.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> r = <span class="ty">Recording</span>.start(<span class="str">&quot;note.wav&quot;</span>)?
+io.readLine()          <span class="com">// until Enter</span>
+r.stop()
+<span class="kw">let</span> audio = <span class="ty">Audio</span>.readWav(<span class="str">&quot;note.wav&quot;</span>)?</code></pre>
+<p>macOS asks the user once whether the app that runs the program (the terminal, the
+editor) may use the microphone; until it may, the file holds silence.</p>
+</div>
+<h4>Properties</h4>
+<section class="item" id="Recording.seconds">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> seconds: <span class="ty">Double</span></code><a class="anchor" href="#Recording.seconds" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The seconds recorded so far.</p>
+</div>
+</section>
+<h4>Methods</h4>
+<section class="item" id="Recording.start">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">static</span> <span class="kw">fun</span> <span class="fn">start</span>(path: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Recording</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Recording.start" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Starts recording into <code>path</code> (replaced if it exists).</p>
+<dl class="tags">
+<dt>Returns</dt>
+<dd>the recording, or <code>err</code> where recording is not supported (other systems than macOS) or the microphone cannot be opened.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Recording.stop">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">stop</span>()</code><a class="anchor" href="#Recording.stop" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Stops recording and closes the file (once; later calls do nothing).</p>
+</div>
+</section>
+</section>
+<h2>Constants in detail</h2>
+<section class="item" id="const.SAMPLE_RATE">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">const</span> <span class="ty">SAMPLE_RATE</span> = <span class="num">16000</span></code><a class="anchor" href="#const.SAMPLE_RATE" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Samples a second that Whisper reads.</p>
+</div>
+</section>
+<section class="item" id="const.FFT_SIZE">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">const</span> <span class="ty">FFT_SIZE</span> = <span class="num">400</span></code><a class="anchor" href="#const.FFT_SIZE" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Samples in a Fourier transform (25 ms).</p>
+</div>
+</section>
+<section class="item" id="const.HOP">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">const</span> <span class="ty">HOP</span> = <span class="num">160</span></code><a class="anchor" href="#const.HOP" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Samples between frames (10 ms).</p>
+</div>
+</section>
+<section class="item" id="const.PADDING">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">const</span> <span class="ty">PADDING</span> = <span class="num">480000</span></code><a class="anchor" href="#const.PADDING" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The silence added after the audio, as Whisper adds it: 30 s.</p>
+</div>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.melFilters">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">melFilters</span>(mels: <span class="ty">Int</span> = <span class="num">80</span>, rate: <span class="ty">Int</span> = <span class="ty">SAMPLE_RATE</span>, fftSize: <span class="ty">Int</span> = <span class="ty">FFT_SIZE</span>) -&gt; <span class="ty">Float</span>[?, ?]</code><a class="anchor" href="#fn.melFilters" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The mel filters as <code>librosa.filters.mel(sr=rate, n_fft=fftSize, n_mels=mels)</code> makes
+them (Slaney scale and area normalization): <code>[mels, fftSize / 2 + 1]</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.logMel">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">logMel</span>(audio: <span class="ty">Audio</span>, filters: <span class="ty">Float</span>[?, ?] = melFilters()) -&gt; <span class="ty">Float</span>[?, ?]</code><a class="anchor" href="#fn.logMel" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The log-mel spectrogram of <code>audio</code> (one channel at 16 kHz) with 30 s of silence
+after it, as Whisper computes it: <code>[mels, samples / 160 + 3000]</code>.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>filters</code>: the mel filters, <code>[mels, 201]</code>: those of the model file when it has them, otherwise <a href="std.ai.audio.html#fn.melFilters"><code>melFilters</code></a> with the model's number of mels (80, or 128 for large-v3).</dd>
+<dt>Panics</dt>
+<dd>if the audio is not one channel at 16 kHz.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

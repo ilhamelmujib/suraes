@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmarks - suraes</title>
+<link rel="stylesheet" href="site.css?v=999280678">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script defer src="site-index.js"></script>
+<script defer src="site.js"></script>
+</head>
+<body data-root="" data-api="api/">
+<header class="site">
+<a class="brand" href="index.html"><img src="assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="why.html">Why</a>
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/">Docs</a>
+<a href="packages.html">Packages</a>
+<a href="ui.html">UI</a>
+<a href="play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page wide">
+<main class="content">
+
+<link rel="stylesheet" href="assets/benchmarks.css">
+<section class="hero short bench-top">
+<div class="wrap">
+<div class="eyebrow">Benchmarks</div>
+<h1>Nine programs, <em>eleven languages.</em></h1>
+<p class="sub">suraes has the shortest time on all nine. Small programs show where a language stands, not how fast yours will be.</p>
+<div class="board-b" id="board">
+<div class="board-list" role="tablist" aria-label="Programs" aria-orientation="vertical">
+<h3>Closer to daily work</h3>
+<button type="button" role="tab" id="tab-wordfreq" aria-controls="bench-wordfreq" aria-selected="true"><b>wordfreq</b><span>counting words</span><em>27.8 ms</em></button>
+<button type="button" role="tab" id="tab-sort" aria-controls="bench-sort" aria-selected="false"><b>sort</b><span>sorting</span><em>11.6 ms</em></button>
+<button type="button" role="tab" id="tab-nbody" aria-controls="bench-nbody" aria-selected="false"><b>nbody</b><span>physics</span><em>19.7 ms</em></button>
+<button type="button" role="tab" id="tab-matmul" aria-controls="bench-matmul" aria-selected="false"><b>matmul</b><span>a matrix product</span><em>8.67 ms</em></button>
+<h3>One part of a language</h3>
+<button type="button" role="tab" id="tab-fib" aria-controls="bench-fib" aria-selected="false"><b>fib</b><span>function calls</span><em>58.2 ms</em></button>
+<button type="button" role="tab" id="tab-mandel" aria-controls="bench-mandel" aria-selected="false"><b>mandel</b><span>floating point</span><em>58.4 ms</em></button>
+<button type="button" role="tab" id="tab-hashmap" aria-controls="bench-hashmap" aria-selected="false"><b>hashmap</b><span>a hash map</span><em>15.3 ms</em></button>
+<button type="button" role="tab" id="tab-trees" aria-controls="bench-trees" aria-selected="false"><b>trees</b><span>allocation</span><em>26.1 ms</em></button>
+<button type="button" role="tab" id="tab-noop" aria-controls="bench-noop" aria-selected="false"><b>noop</b><span>starting up</span><em>2.88 ms</em></button>
+</div>
+<div class="board-main">
+<div class="measure" role="group" aria-label="What is shown"><button type="button" data-measure="time" aria-pressed="true">Time</button><button type="button" data-measure="memory" aria-pressed="false">Memory</button></div>
+<div class="bench-pane" role="tabpanel" id="bench-wordfreq" aria-labelledby="tab-wordfreq">
+<h3>wordfreq</h3>
+<p>Text: counting the words of a 3,000,000-word text, the 10 most frequent.</p>
+<div class="plot" data-measure="time">
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:23.7%"><u>2×</u></i><i style="left:55.0%"><u>5×</u></i><i style="left:78.7%"><u>10×</u></i></div><b>time</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>27.8 ms</b><em>1.00×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:11.1%"><i style="--x:11.1%"></i></div><b>38.5 ms</b><em>1.39×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:20.4%"><i style="--x:20.4%"></i></div><b>50.4 ms</b><em>1.82×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:31.5%"><i style="--x:31.5%"></i></div><b>69.8 ms</b><em>2.5×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:32.3%"><i style="--x:32.3%"></i></div><b>71.4 ms</b><em>2.6×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:63.7%"><i style="--x:63.7%"></i></div><b>178.9 ms</b><em>6.4×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:65.7%"><i style="--x:65.7%"></i></div><b>189.8 ms</b><em>6.8×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:70.5%"><i style="--x:70.5%"></i></div><b>218.6 ms</b><em>7.9×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:80.6%"><i style="--x:80.6%"></i></div><b>293.3 ms</b><em>11×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:97.5%"><i style="--x:97.5%"></i></div><b>481.7 ms</b><em>17×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:98.7%"><i style="--x:98.7%"></i></div><b>498.2 ms</b><em>18×</em></div>
+</div>
+<div class="plot" data-measure="memory" hidden>
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:20.6%"><u>2×</u></i><i style="left:47.9%"><u>5×</u></i><i style="left:68.6%"><u>10×</u></i><i style="left:89.2%"><u>20×</u></i></div><b>peak memory</b><em>vs least</em></div>
+<div class="dot-row"><span>C</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>14.4 MB</b><em>1.00×</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.6%"><i style="--x:0.6%"></i></div><b>14.7 MB</b><em>1.02×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:1.1%"><i style="--x:1.1%"></i></div><b>15.0 MB</b><em>1.04×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:16.2%"><i style="--x:16.2%"></i></div><b>24.9 MB</b><em>1.72×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:46.0%"><i style="--x:46.0%"></i></div><b>67.6 MB</b><em>4.7×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:78.0%"><i style="--x:78.0%"></i></div><b>197.9 MB</b><em>14×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:78.9%"><i style="--x:78.9%"></i></div><b>204.6 MB</b><em>14×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:79.9%"><i style="--x:79.9%"></i></div><b>211.0 MB</b><em>15×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:95.6%"><i style="--x:95.6%"></i></div><b>357.4 MB</b><em>25×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:96.1%"><i style="--x:96.1%"></i></div><b>363.6 MB</b><em>25×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:98.8%"><i style="--x:98.8%"></i></div><b>398.9 MB</b><em>28×</em></div>
+</div>
+</div>
+<div class="bench-pane" role="tabpanel" id="bench-sort" aria-labelledby="tab-sort">
+<h3>sort</h3>
+<p>Sorting 1,000,000 integers with the standard sort.</p>
+<div class="plot" data-measure="time">
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:22.0%"><u>2×</u></i><i style="left:51.0%"><u>5×</u></i><i style="left:72.9%"><u>10×</u></i><i style="left:94.9%"><u>20×</u></i></div><b>time</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>11.6 ms</b><em>1.00×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:5.8%"><i style="--x:5.8%"></i></div><b>13.9 ms</b><em>1.20×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:17.1%"><i style="--x:17.1%"></i></div><b>19.8 ms</b><em>1.71×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:50.8%"><i style="--x:50.8%"></i></div><b>57.5 ms</b><em>5.0×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:56.7%"><i style="--x:56.7%"></i></div><b>69.3 ms</b><em>6.0×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:61.6%"><i style="--x:61.6%"></i></div><b>80.8 ms</b><em>7.0×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:71.0%"><i style="--x:71.0%"></i></div><b>108.8 ms</b><em>9.4×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:72.3%"><i style="--x:72.3%"></i></div><b>113.5 ms</b><em>9.8×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:75.5%"><i style="--x:75.5%"></i></div><b>125.6 ms</b><em>11×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:79.7%"><i style="--x:79.7%"></i></div><b>143.2 ms</b><em>12×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:98.8%"><i style="--x:98.8%"></i></div><b>261.4 ms</b><em>23×</em></div>
+</div>
+<div class="plot" data-measure="memory" hidden>
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:30.7%"><u>2×</u></i><i style="left:71.2%"><u>5×</u></i></div><b>peak memory</b><em>vs least</em></div>
+<div class="dot-row"><span>C</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>8.98 MB</b><em>1.00×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:0.1%"><i style="--x:0.1%"></i></div><b>9.00 MB</b><em>1.00×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:1.2%"><i style="--x:1.2%"></i></div><b>9.23 MB</b><em>1.03×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:13.5%"><i style="--x:13.5%"></i></div><b>12.2 MB</b><em>1.36×</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:27.9%"><i style="--x:27.9%"></i></div><b>16.9 MB</b><em>1.88×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:28.2%"><i style="--x:28.2%"></i></div><b>17.0 MB</b><em>1.89×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:82.7%"><i style="--x:82.7%"></i></div><b>58.2 MB</b><em>6.5×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:83.3%"><i style="--x:83.3%"></i></div><b>59.0 MB</b><em>6.6×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:90.8%"><i style="--x:90.8%"></i></div><b>69.9 MB</b><em>7.8×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:94.0%"><i style="--x:94.0%"></i></div><b>75.2 MB</b><em>8.4×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:98.3%"><i style="--x:98.3%"></i></div><b>82.8 MB</b><em>9.2×</em></div>
+</div>
+</div>
+<div class="bench-pane" role="tabpanel" id="bench-nbody" aria-labelledby="tab-nbody">
+<h3>nbody</h3>
+<p>Physics: 1,000,000 steps of a five-body simulation (floats in structs).</p>
+<div class="plot" data-measure="time">
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:14.9%"><u>2×</u></i><i style="left:34.6%"><u>5×</u></i><i style="left:49.5%"><u>10×</u></i><i style="left:64.4%"><u>20×</u></i><i style="left:84.1%"><u>50×</u></i><i style="left:99.0%"><u>100×</u></i></div><b>time</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>19.7 ms</b><em>1.00×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:1.4%"><i style="--x:1.4%"></i></div><b>21.0 ms</b><em>1.07×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:10.0%"><i style="--x:10.0%"></i></div><b>31.4 ms</b><em>1.59×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:10.1%"><i style="--x:10.1%"></i></div><b>31.5 ms</b><em>1.60×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:11.2%"><i style="--x:11.2%"></i></div><b>33.1 ms</b><em>1.68×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:15.6%"><i style="--x:15.6%"></i></div><b>40.6 ms</b><em>2.1×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:24.9%"><i style="--x:24.9%"></i></div><b>62.7 ms</b><em>3.2×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:32.0%"><i style="--x:32.0%"></i></div><b>87.1 ms</b><em>4.4×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:35.1%"><i style="--x:35.1%"></i></div><b>100.4 ms</b><em>5.1×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:92.1%"><i style="--x:92.1%"></i></div><b>1.42 s</b><em>72×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:99.2%"><i style="--x:99.2%"></i></div><b>1.98 s</b><em>101×</em></div>
+</div>
+<div class="plot" data-measure="memory" hidden>
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:17.7%"><u>2×</u></i><i style="left:41.1%"><u>5×</u></i><i style="left:58.8%"><u>10×</u></i><i style="left:76.6%"><u>20×</u></i></div><b>peak memory</b><em>vs least</em></div>
+<div class="dot-row"><span>C</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>1.31 MB</b><em>1.00×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:0.4%"><i style="--x:0.4%"></i></div><b>1.33 MB</b><em>1.02×</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:1.0%"><i style="--x:1.0%"></i></div><b>1.36 MB</b><em>1.04×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:4.5%"><i style="--x:4.5%"></i></div><b>1.56 MB</b><em>1.19×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:28.2%"><i style="--x:28.2%"></i></div><b>3.95 MB</b><em>3.0×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:37.1%"><i style="--x:37.1%"></i></div><b>5.59 MB</b><em>4.3×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:62.1%"><i style="--x:62.1%"></i></div><b>14.9 MB</b><em>11×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:76.4%"><i style="--x:76.4%"></i></div><b>26.0 MB</b><em>20×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:94.7%"><i style="--x:94.7%"></i></div><b>53.2 MB</b><em>41×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:98.0%"><i style="--x:98.0%"></i></div><b>60.8 MB</b><em>46×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:99.0%"><i style="--x:99.0%"></i></div><b>63.1 MB</b><em>48×</em></div>
+</div>
+</div>
+<div class="bench-pane" role="tabpanel" id="bench-matmul" aria-labelledby="tab-matmul">
+<h3>matmul</h3>
+<p>A 500 × 500 matrix product of doubles (the core of machine learning).</p>
+<div class="plot" data-measure="time">
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:11.7%"><u>2×</u></i><i style="left:27.2%"><u>5×</u></i><i style="left:38.9%"><u>10×</u></i><i style="left:50.6%"><u>20×</u></i><i style="left:66.0%"><u>50×</u></i><i style="left:77.7%"><u>100×</u></i><i style="left:89.4%"><u>200×</u></i></div><b>time</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>8.67 ms</b><em>1.00×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:12.3%"><i style="--x:12.3%"></i></div><b>17.9 ms</b><em>2.1×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:12.4%"><i style="--x:12.4%"></i></div><b>18.1 ms</b><em>2.1×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:12.6%"><i style="--x:12.6%"></i></div><b>18.3 ms</b><em>2.1×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:24.1%"><i style="--x:24.1%"></i></div><b>36.2 ms</b><em>4.2×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:30.7%"><i style="--x:30.7%"></i></div><b>53.3 ms</b><em>6.1×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:34.1%"><i style="--x:34.1%"></i></div><b>65.2 ms</b><em>7.5×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:36.4%"><i style="--x:36.4%"></i></div><b>74.9 ms</b><em>8.6×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:41.7%"><i style="--x:41.7%"></i></div><b>102.6 ms</b><em>12×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:83.7%"><i style="--x:83.7%"></i></div><b>1.24 s</b><em>143×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:99.3%"><i style="--x:99.3%"></i></div><b>3.11 s</b><em>359×</em></div>
+</div>
+<div class="plot" data-measure="memory" hidden>
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:30.4%"><u>2×</u></i><i style="left:70.6%"><u>5×</u></i></div><b>peak memory</b><em>vs least</em></div>
+<div class="dot-row"><span>C</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>7.12 MB</b><em>1.00×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:0.1%"><i style="--x:0.1%"></i></div><b>7.14 MB</b><em>1.00×</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:1.1%"><i style="--x:1.1%"></i></div><b>7.30 MB</b><em>1.03×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:1.5%"><i style="--x:1.5%"></i></div><b>7.36 MB</b><em>1.03×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:16.1%"><i style="--x:16.1%"></i></div><b>10.3 MB</b><em>1.44×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:20.5%"><i style="--x:20.5%"></i></div><b>11.4 MB</b><em>1.60×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:75.8%"><i style="--x:75.8%"></i></div><b>40.1 MB</b><em>5.6×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:80.4%"><i style="--x:80.4%"></i></div><b>44.5 MB</b><em>6.3×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:92.1%"><i style="--x:92.1%"></i></div><b>58.2 MB</b><em>8.2×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:97.2%"><i style="--x:97.2%"></i></div><b>65.3 MB</b><em>9.2×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:98.3%"><i style="--x:98.3%"></i></div><b>67.0 MB</b><em>9.4×</em></div>
+</div>
+</div>
+<div class="bench-pane" role="tabpanel" id="bench-fib" aria-labelledby="tab-fib">
+<h3>fib</h3>
+<p>Function calls: naive recursive Fibonacci of 38.</p>
+<div class="plot" data-measure="time">
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:19.1%"><u>2×</u></i><i style="left:44.4%"><u>5×</u></i><i style="left:63.5%"><u>10×</u></i><i style="left:82.6%"><u>20×</u></i></div><b>time</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>58.2 ms</b><em>1.00×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:0.5%"><i style="--x:0.5%"></i></div><b>59.4 ms</b><em>1.02×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:0.9%"><i style="--x:0.9%"></i></div><b>60.3 ms</b><em>1.03×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:0.9%"><i style="--x:0.9%"></i></div><b>60.3 ms</b><em>1.03×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:8.9%"><i style="--x:8.9%"></i></div><b>80.4 ms</b><em>1.38×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:11.4%"><i style="--x:11.4%"></i></div><b>87.9 ms</b><em>1.51×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:12.7%"><i style="--x:12.7%"></i></div><b>92.4 ms</b><em>1.59×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:13.7%"><i style="--x:13.7%"></i></div><b>95.6 ms</b><em>1.64×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:34.2%"><i style="--x:34.2%"></i></div><b>201.3 ms</b><em>3.5×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:92.4%"><i style="--x:92.4%"></i></div><b>1.66 s</b><em>29×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:98.9%"><i style="--x:98.9%"></i></div><b>2.10 s</b><em>36×</em></div>
+</div>
+<div class="plot" data-measure="memory" hidden>
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:17.9%"><u>2×</u></i><i style="left:41.6%"><u>5×</u></i><i style="left:59.5%"><u>10×</u></i><i style="left:77.4%"><u>20×</u></i></div><b>peak memory</b><em>vs least</em></div>
+<div class="dot-row"><span>C</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>1.31 MB</b><em>1.00×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:0.6%"><i style="--x:0.6%"></i></div><b>1.34 MB</b><em>1.02×</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:1.0%"><i style="--x:1.0%"></i></div><b>1.36 MB</b><em>1.04×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:4.3%"><i style="--x:4.3%"></i></div><b>1.55 MB</b><em>1.18×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:28.4%"><i style="--x:28.4%"></i></div><b>3.94 MB</b><em>3.0×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:37.3%"><i style="--x:37.3%"></i></div><b>5.55 MB</b><em>4.2×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:62.8%"><i style="--x:62.8%"></i></div><b>14.9 MB</b><em>11×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:77.0%"><i style="--x:77.0%"></i></div><b>25.9 MB</b><em>20×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:93.9%"><i style="--x:93.9%"></i></div><b>49.7 MB</b><em>38×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:97.4%"><i style="--x:97.4%"></i></div><b>57.0 MB</b><em>43×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:99.0%"><i style="--x:99.0%"></i></div><b>60.5 MB</b><em>46×</em></div>
+</div>
+</div>
+<div class="bench-pane" role="tabpanel" id="bench-mandel" aria-labelledby="tab-mandel">
+<h3>mandel</h3>
+<p>Floating-point loops: a 1000 × 1000 Mandelbrot set.</p>
+<div class="plot" data-measure="time">
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:19.1%"><u>2×</u></i><i style="left:44.3%"><u>5×</u></i><i style="left:63.3%"><u>10×</u></i><i style="left:82.4%"><u>20×</u></i></div><b>time</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>58.4 ms</b><em>1.00×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:4.1%"><i style="--x:4.1%"></i></div><b>67.8 ms</b><em>1.16×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:5.4%"><i style="--x:5.4%"></i></div><b>71.2 ms</b><em>1.22×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:5.5%"><i style="--x:5.5%"></i></div><b>71.5 ms</b><em>1.22×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:5.6%"><i style="--x:5.6%"></i></div><b>71.5 ms</b><em>1.22×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:6.0%"><i style="--x:6.0%"></i></div><b>72.7 ms</b><em>1.24×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:12.4%"><i style="--x:12.4%"></i></div><b>91.6 ms</b><em>1.57×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:14.3%"><i style="--x:14.3%"></i></div><b>98.4 ms</b><em>1.68×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:16.1%"><i style="--x:16.1%"></i></div><b>104.8 ms</b><em>1.79×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:79.3%"><i style="--x:79.3%"></i></div><b>1.04 s</b><em>18×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:98.9%"><i style="--x:98.9%"></i></div><b>2.13 s</b><em>36×</em></div>
+</div>
+<div class="plot" data-measure="memory" hidden>
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:17.9%"><u>2×</u></i><i style="left:41.5%"><u>5×</u></i><i style="left:59.4%"><u>10×</u></i><i style="left:77.3%"><u>20×</u></i></div><b>peak memory</b><em>vs least</em></div>
+<div class="dot-row"><span>C</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>1.31 MB</b><em>1.00×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:0.6%"><i style="--x:0.6%"></i></div><b>1.34 MB</b><em>1.02×</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:1.0%"><i style="--x:1.0%"></i></div><b>1.36 MB</b><em>1.04×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:4.3%"><i style="--x:4.3%"></i></div><b>1.55 MB</b><em>1.18×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:28.5%"><i style="--x:28.5%"></i></div><b>3.95 MB</b><em>3.0×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:37.3%"><i style="--x:37.3%"></i></div><b>5.55 MB</b><em>4.2×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:62.8%"><i style="--x:62.8%"></i></div><b>14.9 MB</b><em>11×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:77.0%"><i style="--x:77.0%"></i></div><b>25.9 MB</b><em>20×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:95.1%"><i style="--x:95.1%"></i></div><b>52.1 MB</b><em>40×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:97.6%"><i style="--x:97.6%"></i></div><b>57.4 MB</b><em>44×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:99.0%"><i style="--x:99.0%"></i></div><b>60.7 MB</b><em>46×</em></div>
+</div>
+</div>
+<div class="bench-pane" role="tabpanel" id="bench-hashmap" aria-labelledby="tab-hashmap">
+<h3>hashmap</h3>
+<p>A hash map with integer keys: a million inserts and lookups.</p>
+<div class="plot" data-measure="time">
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:26.2%"><u>2×</u></i><i style="left:60.8%"><u>5×</u></i><i style="left:87.0%"><u>10×</u></i></div><b>time</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>15.3 ms</b><em>1.00×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:6.0%"><i style="--x:6.0%"></i></div><b>17.9 ms</b><em>1.17×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:33.4%"><i style="--x:33.4%"></i></div><b>37.0 ms</b><em>2.4×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:47.6%"><i style="--x:47.6%"></i></div><b>53.9 ms</b><em>3.5×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:52.8%"><i style="--x:52.8%"></i></div><b>61.9 ms</b><em>4.0×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:53.2%"><i style="--x:53.2%"></i></div><b>62.5 ms</b><em>4.1×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:54.9%"><i style="--x:54.9%"></i></div><b>65.4 ms</b><em>4.3×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:67.3%"><i style="--x:67.3%"></i></div><b>90.7 ms</b><em>5.9×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:67.9%"><i style="--x:67.9%"></i></div><b>92.1 ms</b><em>6.0×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:68.5%"><i style="--x:68.5%"></i></div><b>93.7 ms</b><em>6.1×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:98.5%"><i style="--x:98.5%"></i></div><b>207.4 ms</b><em>14×</em></div>
+</div>
+<div class="plot" data-measure="memory" hidden>
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:33.3%"><u>2×</u></i><i style="left:77.4%"><u>5×</u></i></div><b>peak memory</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>20.6 MB</b><em>1.00×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:10.0%"><i style="--x:10.0%"></i></div><b>25.4 MB</b><em>1.23×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:39.5%"><i style="--x:39.5%"></i></div><b>46.8 MB</b><em>2.3×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:49.2%"><i style="--x:49.2%"></i></div><b>57.3 MB</b><em>2.8×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:56.6%"><i style="--x:56.6%"></i></div><b>66.8 MB</b><em>3.2×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:58.8%"><i style="--x:58.8%"></i></div><b>69.9 MB</b><em>3.4×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:59.1%"><i style="--x:59.1%"></i></div><b>70.4 MB</b><em>3.4×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:87.3%"><i style="--x:87.3%"></i></div><b>126.4 MB</b><em>6.1×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:97.4%"><i style="--x:97.4%"></i></div><b>156.0 MB</b><em>7.6×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:97.9%"><i style="--x:97.9%"></i></div><b>157.7 MB</b><em>7.7×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:98.1%"><i style="--x:98.1%"></i></div><b>158.4 MB</b><em>7.7×</em></div>
+</div>
+</div>
+<div class="bench-pane" role="tabpanel" id="bench-trees" aria-labelledby="tab-trees">
+<h3>trees</h3>
+<p>Allocation: building and walking 20 binary trees of depth 18. suraes builds each tree in an <code>arena</code>; the others allocate one node at a time.</p>
+<div class="plot" data-measure="time">
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:17.0%"><u>2×</u></i><i style="left:39.6%"><u>5×</u></i><i style="left:56.6%"><u>10×</u></i><i style="left:73.6%"><u>20×</u></i><i style="left:96.2%"><u>50×</u></i></div><b>time</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>26.1 ms</b><em>1.00×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:27.1%"><i style="--x:27.1%"></i></div><b>78.4 ms</b><em>3.0×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:29.9%"><i style="--x:29.9%"></i></div><b>87.9 ms</b><em>3.4×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:33.1%"><i style="--x:33.1%"></i></div><b>100.4 ms</b><em>3.9×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:33.3%"><i style="--x:33.3%"></i></div><b>100.8 ms</b><em>3.9×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:43.8%"><i style="--x:43.8%"></i></div><b>154.9 ms</b><em>5.9×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:46.2%"><i style="--x:46.2%"></i></div><b>170.8 ms</b><em>6.6×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:47.9%"><i style="--x:47.9%"></i></div><b>182.6 ms</b><em>7.0×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:56.3%"><i style="--x:56.3%"></i></div><b>257.1 ms</b><em>9.9×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:91.7%"><i style="--x:91.7%"></i></div><b>1.09 s</b><em>42×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:99.0%"><i style="--x:99.0%"></i></div><b>1.46 s</b><em>56×</em></div>
+</div>
+<div class="plot" data-measure="memory" hidden>
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:20.1%"><u>2×</u></i><i style="left:46.7%"><u>5×</u></i><i style="left:66.8%"><u>10×</u></i><i style="left:86.9%"><u>20×</u></i></div><b>peak memory</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>7.41 MB</b><em>1.00×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:6.8%"><i style="--x:6.8%"></i></div><b>9.36 MB</b><em>1.26×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:6.9%"><i style="--x:6.9%"></i></div><b>9.41 MB</b><em>1.27×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:7.6%"><i style="--x:7.6%"></i></div><b>9.64 MB</b><em>1.30×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:31.1%"><i style="--x:31.1%"></i></div><b>21.7 MB</b><em>2.9×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:32.4%"><i style="--x:32.4%"></i></div><b>22.6 MB</b><em>3.1×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:48.1%"><i style="--x:48.1%"></i></div><b>38.9 MB</b><em>5.2×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:67.6%"><i style="--x:67.6%"></i></div><b>76.2 MB</b><em>10×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:94.9%"><i style="--x:94.9%"></i></div><b>195.3 MB</b><em>26×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:96.7%"><i style="--x:96.7%"></i></div><b>207.9 MB</b><em>28×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:98.9%"><i style="--x:98.9%"></i></div><b>223.7 MB</b><em>30×</em></div>
+</div>
+</div>
+<div class="bench-pane" role="tabpanel" id="bench-noop" aria-labelledby="tab-noop">
+<h3>noop</h3>
+<p>Process start-up and runtime initialization.</p>
+<div class="plot" data-measure="time">
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:24.4%"><u>2×</u></i><i style="left:56.7%"><u>5×</u></i><i style="left:81.1%"><u>10×</u></i></div><b>time</b><em>vs least</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>2.88 ms</b><em>1.00×</em></div>
+<div class="dot-row"><span>C</span><div style="--at:0.9%"><i style="--x:0.9%"></i></div><b>2.96 ms</b><em>1.03×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:2.1%"><i style="--x:2.1%"></i></div><b>3.06 ms</b><em>1.06×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:3.5%"><i style="--x:3.5%"></i></div><b>3.19 ms</b><em>1.11×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:6.1%"><i style="--x:6.1%"></i></div><b>3.43 ms</b><em>1.19×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:10.0%"><i style="--x:10.0%"></i></div><b>3.83 ms</b><em>1.33×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:56.9%"><i style="--x:56.9%"></i></div><b>14.5 ms</b><em>5.0×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:69.3%"><i style="--x:69.3%"></i></div><b>20.6 ms</b><em>7.2×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:73.8%"><i style="--x:73.8%"></i></div><b>23.4 ms</b><em>8.1×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:80.2%"><i style="--x:80.2%"></i></div><b>28.1 ms</b><em>9.7×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:98.6%"><i style="--x:98.6%"></i></div><b>47.4 ms</b><em>16×</em></div>
+</div>
+<div class="plot" data-measure="memory" hidden>
+<div class="plot-axis"><span></span><div><i style="left:0.0%"><u>1×</u></i><i style="left:17.9%"><u>2×</u></i><i style="left:41.6%"><u>5×</u></i><i style="left:59.5%"><u>10×</u></i><i style="left:77.4%"><u>20×</u></i></div><b>peak memory</b><em>vs least</em></div>
+<div class="dot-row"><span>C</span><div style="--at:0.0%"><i style="--x:0.0%"></i></div><b>1.31 MB</b><em>1.00×</em></div>
+<div class="dot-row"><span>C++</span><div style="--at:0.4%"><i style="--x:0.4%"></i></div><b>1.33 MB</b><em>1.02×</em></div>
+<div class="dot-row us"><span>suraes</span><div style="--at:0.6%"><i style="--x:0.6%"></i></div><b>1.34 MB</b><em>1.02×</em></div>
+<div class="dot-row"><span>Rust</span><div style="--at:4.3%"><i style="--x:4.3%"></i></div><b>1.55 MB</b><em>1.18×</em></div>
+<div class="dot-row"><span>Go</span><div style="--at:28.3%"><i style="--x:28.3%"></i></div><b>3.92 MB</b><em>3.0×</em></div>
+<div class="dot-row"><span>Swift</span><div style="--at:37.2%"><i style="--x:37.2%"></i></div><b>5.53 MB</b><em>4.2×</em></div>
+<div class="dot-row"><span>Python</span><div style="--at:62.8%"><i style="--x:62.8%"></i></div><b>14.9 MB</b><em>11×</em></div>
+<div class="dot-row"><span>PHP</span><div style="--at:77.1%"><i style="--x:77.1%"></i></div><b>25.8 MB</b><em>20×</em></div>
+<div class="dot-row"><span>JavaScript</span><div style="--at:91.7%"><i style="--x:91.7%"></i></div><b>45.5 MB</b><em>35×</em></div>
+<div class="dot-row"><span>Java</span><div style="--at:97.4%"><i style="--x:97.4%"></i></div><b>56.6 MB</b><em>43×</em></div>
+<div class="dot-row"><span>Kotlin</span><div style="--at:99.0%"><i style="--x:99.0%"></i></div><b>60.3 MB</b><em>46×</em></div>
+</div>
+</div>
+</div>
+</div>
+<p class="bench-machine">Apple M5, 16 GB · median of 21 runs · log scale · start-up included</p>
+</div>
+</section>
+<section class="block" id="all">
+<div class="wrap">
+<div class="lead">
+<div class="eyebrow">All of it</div>
+<h2>How many times as long as the fastest.</h2>
+</div>
+<div class="matrix"><table>
+<thead><tr><th></th><th scope="col">noop</th><th scope="col">fib</th><th scope="col">mandel</th><th scope="col">hashmap</th><th scope="col">trees</th><th scope="col">nbody</th><th scope="col">wordfreq</th><th scope="col">sort</th><th scope="col">matmul</th></tr></thead>
+<tbody>
+<tr class="us"><th scope="row">suraes</th><td style="--a:0.000" title="suraes, noop: 2.88 ms">1.00×</td><td style="--a:0.000" title="suraes, fib: 58.2 ms">1.00×</td><td style="--a:0.000" title="suraes, mandel: 58.4 ms">1.00×</td><td style="--a:0.000" title="suraes, hashmap: 15.3 ms">1.00×</td><td style="--a:0.000" title="suraes, trees: 26.1 ms">1.00×</td><td style="--a:0.000" title="suraes, nbody: 19.7 ms">1.00×</td><td style="--a:0.000" title="suraes, wordfreq: 27.8 ms">1.00×</td><td style="--a:0.000" title="suraes, sort: 11.6 ms">1.00×</td><td style="--a:0.000" title="suraes, matmul: 8.67 ms">1.00×</td></tr>
+<tr><th scope="row">C</th><td style="--a:0.001" title="C, noop: 2.96 ms">1.03×</td><td style="--a:0.002" title="C, fib: 60.3 ms">1.03×</td><td style="--a:0.010" title="C, mandel: 71.2 ms">1.22×</td><td style="--a:0.008" title="C, hashmap: 17.9 ms">1.17×</td><td style="--a:0.091" title="C, trees: 154.9 ms">5.9×</td><td style="--a:0.024" title="C, nbody: 31.4 ms">1.59×</td><td style="--a:0.017" title="C, wordfreq: 38.5 ms">1.39×</td><td style="--a:0.091" title="C, sort: 69.3 ms">6.0×</td><td style="--a:0.037" title="C, matmul: 17.9 ms">2.1×</td></tr>
+<tr><th scope="row">C++</th><td style="--a:0.005" title="C++, noop: 3.19 ms">1.11×</td><td style="--a:0.002" title="C++, fib: 60.3 ms">1.03×</td><td style="--a:0.010" title="C++, mandel: 71.5 ms">1.22×</td><td style="--a:0.045" title="C++, hashmap: 37.0 ms">2.4×</td><td style="--a:0.099" title="C++, trees: 182.6 ms">7.0×</td><td style="--a:0.024" title="C++, nbody: 31.5 ms">1.60×</td><td style="--a:0.047" title="C++, wordfreq: 69.8 ms">2.5×</td><td style="--a:0.027" title="C++, sort: 19.8 ms">1.71×</td><td style="--a:0.038" title="C++, matmul: 18.3 ms">2.1×</td></tr>
+<tr><th scope="row">Rust</th><td style="--a:0.003" title="Rust, noop: 3.06 ms">1.06×</td><td style="--a:0.001" title="Rust, fib: 59.4 ms">1.02×</td><td style="--a:0.010" title="Rust, mandel: 71.5 ms">1.22×</td><td style="--a:0.071" title="Rust, hashmap: 61.9 ms">4.0×</td><td style="--a:0.096" title="Rust, trees: 170.8 ms">6.6×</td><td style="--a:0.003" title="Rust, nbody: 21.0 ms">1.07×</td><td style="--a:0.030" title="Rust, wordfreq: 50.4 ms">1.82×</td><td style="--a:0.009" title="Rust, sort: 13.9 ms">1.20×</td><td style="--a:0.037" title="Rust, matmul: 18.1 ms">2.1×</td></tr>
+<tr><th scope="row">Go</th><td style="--a:0.009" title="Go, noop: 3.43 ms">1.19×</td><td style="--a:0.024" title="Go, fib: 92.4 ms">1.59×</td><td style="--a:0.008" title="Go, mandel: 67.8 ms">1.16×</td><td style="--a:0.072" title="Go, hashmap: 62.5 ms">4.1×</td><td style="--a:0.069" title="Go, trees: 100.8 ms">3.9×</td><td style="--a:0.026" title="Go, nbody: 33.1 ms">1.68×</td><td style="--a:0.048" title="Go, wordfreq: 71.4 ms">2.6×</td><td style="--a:0.082" title="Go, sort: 57.5 ms">5.0×</td><td style="--a:0.073" title="Go, matmul: 36.2 ms">4.2×</td></tr>
+<tr><th scope="row">Swift</th><td style="--a:0.014" title="Swift, noop: 3.83 ms">1.33×</td><td style="--a:0.025" title="Swift, fib: 95.6 ms">1.64×</td><td style="--a:0.011" title="Swift, mandel: 72.7 ms">1.24×</td><td style="--a:0.064" title="Swift, hashmap: 53.9 ms">3.5×</td><td style="--a:0.117" title="Swift, trees: 257.1 ms">9.9×</td><td style="--a:0.037" title="Swift, nbody: 40.6 ms">2.1×</td><td style="--a:0.120" title="Swift, wordfreq: 293.3 ms">11×</td><td style="--a:0.099" title="Swift, sort: 80.8 ms">7.0×</td><td style="--a:0.092" title="Swift, matmul: 53.3 ms">6.1×</td></tr>
+<tr><th scope="row">Kotlin</th><td style="--a:0.142" title="Kotlin, noop: 47.4 ms">16×</td><td style="--a:0.021" title="Kotlin, fib: 87.9 ms">1.51×</td><td style="--a:0.030" title="Kotlin, mandel: 104.8 ms">1.79×</td><td style="--a:0.091" title="Kotlin, hashmap: 92.1 ms">6.0×</td><td style="--a:0.062" title="Kotlin, trees: 87.9 ms">3.4×</td><td style="--a:0.083" title="Kotlin, nbody: 100.4 ms">5.1×</td><td style="--a:0.105" title="Kotlin, wordfreq: 218.6 ms">7.9×</td><td style="--a:0.116" title="Kotlin, sort: 113.5 ms">9.8×</td><td style="--a:0.103" title="Kotlin, matmul: 65.2 ms">7.5×</td></tr>
+<tr><th scope="row">Java</th><td style="--a:0.116" title="Java, noop: 28.1 ms">9.7×</td><td style="--a:0.016" title="Java, fib: 80.4 ms">1.38×</td><td style="--a:0.027" title="Java, mandel: 98.4 ms">1.68×</td><td style="--a:0.091" title="Java, hashmap: 90.7 ms">5.9×</td><td style="--a:0.056" title="Java, trees: 78.4 ms">3.0×</td><td style="--a:0.076" title="Java, nbody: 87.1 ms">4.4×</td><td style="--a:0.098" title="Java, wordfreq: 189.8 ms">6.8×</td><td style="--a:0.114" title="Java, sort: 108.8 ms">9.4×</td><td style="--a:0.110" title="Java, matmul: 74.9 ms">8.6×</td></tr>
+<tr><th scope="row">JavaScript</th><td style="--a:0.100" title="JavaScript, noop: 20.6 ms">7.2×</td><td style="--a:0.063" title="JavaScript, fib: 201.3 ms">3.5×</td><td style="--a:0.023" title="JavaScript, mandel: 91.6 ms">1.57×</td><td style="--a:0.092" title="JavaScript, hashmap: 93.7 ms">6.1×</td><td style="--a:0.069" title="JavaScript, trees: 100.4 ms">3.9×</td><td style="--a:0.059" title="JavaScript, nbody: 62.7 ms">3.2×</td><td style="--a:0.145" title="JavaScript, wordfreq: 481.7 ms">17×</td><td style="--a:0.128" title="JavaScript, sort: 143.2 ms">12×</td><td style="--a:0.126" title="JavaScript, matmul: 102.6 ms">12×</td></tr>
+<tr><th scope="row">PHP</th><td style="--a:0.107" title="PHP, noop: 23.4 ms">8.1×</td><td style="--a:0.170" title="PHP, fib: 1.66 s">29×</td><td style="--a:0.147" title="PHP, mandel: 1.04 s">18×</td><td style="--a:0.074" title="PHP, hashmap: 65.4 ms">4.3×</td><td style="--a:0.190" title="PHP, trees: 1.09 s">42×</td><td style="--a:0.218" title="PHP, nbody: 1.42 s">72×</td><td style="--a:0.095" title="PHP, wordfreq: 178.9 ms">6.4×</td><td style="--a:0.121" title="PHP, sort: 125.6 ms">11×</td><td style="--a:0.252" title="PHP, matmul: 1.24 s">143×</td></tr>
+<tr><th scope="row">Python</th><td style="--a:0.082" title="Python, noop: 14.5 ms">5.0×</td><td style="--a:0.182" title="Python, fib: 2.10 s">36×</td><td style="--a:0.183" title="Python, mandel: 2.13 s">36×</td><td style="--a:0.133" title="Python, hashmap: 207.4 ms">14×</td><td style="--a:0.205" title="Python, trees: 1.46 s">56×</td><td style="--a:0.235" title="Python, nbody: 1.98 s">101×</td><td style="--a:0.147" title="Python, wordfreq: 498.2 ms">18×</td><td style="--a:0.159" title="Python, sort: 261.4 ms">23×</td><td style="--a:0.299" title="Python, matmul: 3.11 s">359×</td></tr>
+</tbody>
+</table></div>
+</div>
+</section>
+<section class="block" id="tools">
+<div class="wrap">
+<div class="lead">
+<div class="eyebrow">Whole programs</div>
+<h2>Against the tools people use.</h2>
+</div>
+<article class="contest" id="llm">
+<div class="contest-say"><h3>Running a model</h3>
+<p>A few lines with <code>std.ai.llm</code>, on the CPU, with the same model file.</p>
+<p class="key"><span class="us">suraes</span><span>llama.cpp</span></p>
+<details><summary>How it was measured</summary><p>Apple M5, CPU only, 4 threads, model <code>qwen05-q4_k_m.gguf</code> (Qwen2.5 0.5B, Q4_K_M), median of 5 interleaved runs. Prompt: 64 tokens at once; writing: 64 tokens one at a time, as <code>llama-bench</code> measures them. llama.cpp is its CPU build with its default backends. Reproduce with <code>python3 benchmarks/llm/run.py</code>.</p></details></div>
+<div class="contest-rows">
+<div class="contest-row"><div><b>Reading a prompt</b><span>more is better</span></div>
+<div class="pair"><p class="us"><i style="width:100.0%"></i><b>964 tokens/s<small>ahead</small></b></p><p><i style="width:80.1%"></i><b>772 tokens/s</b></p></div></div>
+<div class="contest-row"><div><b>Writing</b><span>more is better</span></div>
+<div class="pair"><p class="us"><i style="width:100.0%"></i><b>182 tokens/s<small>ahead</small></b></p><p><i style="width:93.6%"></i><b>170 tokens/s</b></p></div></div>
+<div class="contest-row"><div><b>First token</b><span>less is better</span></div>
+<div class="pair"><p class="us"><i style="width:74.8%"></i><b>66 ms<small>ahead</small></b></p><p><i style="width:100.0%"></i><b>89 ms</b></p></div></div>
+<div class="contest-row"><div><b>Peak memory</b><span>less is better</span></div>
+<div class="pair"><p class="us"><i style="width:56.9%"></i><b>418 MB<small>ahead</small></b></p><p><i style="width:100.0%"></i><b>735 MB</b></p></div></div>
+<div class="contest-row"><div><b>Program size</b><span>less is better</span></div>
+<div class="pair"><p class="us"><i style="width:2.3%"></i><b>0.5 MB<small>ahead</small></b></p><p><i style="width:100.0%"></i><b>21.6 MB</b></p></div></div>
+</div>
+</article>
+<article class="contest" id="serve">
+<div class="contest-say"><h3>Serving a model</h3>
+<p><code>suraes serve</code> answers the OpenAI chat API, here on the GPU.</p>
+<p class="key"><span class="us">suraes</span><span>llama-server</span></p>
+<details><summary>How it was measured</summary><p>Apple M5, GPU (Metal), model <code>qwen2.5-coder-1.5b-instruct-q8_0.gguf</code>, a 4096-token context, temperature 0, at most 128 tokens per answer; median of 3 rounds of 4 streamed requests. The memory counts the GPU buffers and not the pages of the model file, which both servers map. Reproduce with <code>python3 benchmarks/serve/run.py model.gguf --llama-server=PATH</code>.</p></details></div>
+<div class="contest-rows">
+<div class="contest-row"><div><b>Until it answers</b><span>less is better</span></div>
+<div class="pair"><p class="us"><i style="width:33.9%"></i><b>102 ms<small>ahead</small></b></p><p><i style="width:100.0%"></i><b>302 ms</b></p></div></div>
+<div class="contest-row"><div><b>First token</b><span>less is better</span></div>
+<div class="pair"><p class="us"><i style="width:69.6%"></i><b>28.2 ms<small>ahead</small></b></p><p><i style="width:100.0%"></i><b>40.5 ms</b></p></div></div>
+<div class="contest-row"><div><b>Writing</b><span>more is better</span></div>
+<div class="pair"><p class="us"><i style="width:96.5%"></i><b>70.7 tokens/s</b></p><p><i style="width:100.0%"></i><b>73.2 tokens/s<small>ahead</small></b></p></div></div>
+<div class="contest-row"><div><b>Peak memory</b><span>less is better</span></div>
+<div class="pair"><p class="us"><i style="width:83.2%"></i><b>196 MB<small>ahead</small></b></p><p><i style="width:100.0%"></i><b>236 MB</b></p></div></div>
+<div class="contest-row"><div><b>Program size</b><span>less is better</span></div>
+<div class="pair"><p class="us"><i style="width:4.5%"></i><b>1.3 MB<small>ahead</small></b></p><p><i style="width:100.0%"></i><b>27.9 MB</b></p></div></div>
+</div>
+</article>
+<article class="contest" id="redis">
+<div class="contest-say"><h3>A Redis-protocol server</h3>
+<p>A sample server on <code>std.net</code>. Redis is faster and takes less memory; this shows how far a first version gets.</p>
+<p class="key"><span class="us">suraes</span><span>Redis</span></p>
+<details><summary>How it was measured</summary><p>Apple M5, 50 clients, 200000 requests per test, median of 3 interleaved rounds of <code>redis-benchmark</code>; Redis in memory only (no saving). The harness is <code>benchmarks/redis/run.py</code>; the server is a sample program whose source is not public yet.</p></details></div>
+<div class="contest-rows">
+<div class="contest-row"><div><b>SET, one at a time</b><span>more is better</span></div>
+<div class="pair"><p class="us"><i style="width:87.3%"></i><b>107k/s</b></p><p><i style="width:100.0%"></i><b>123k/s<small>ahead</small></b></p></div></div>
+<div class="contest-row"><div><b>GET, one at a time</b><span>more is better</span></div>
+<div class="pair"><p class="us"><i style="width:62.3%"></i><b>111k/s</b></p><p><i style="width:100.0%"></i><b>179k/s<small>ahead</small></b></p></div></div>
+<div class="contest-row"><div><b>INCR, one at a time</b><span>more is better</span></div>
+<div class="pair"><p class="us"><i style="width:76.3%"></i><b>109k/s</b></p><p><i style="width:100.0%"></i><b>143k/s<small>ahead</small></b></p></div></div>
+<div class="contest-row"><div><b>SET, 16 at a time</b><span>more is better</span></div>
+<div class="pair"><p class="us"><i style="width:59.0%"></i><b>873k/s</b></p><p><i style="width:100.0%"></i><b>1481k/s<small>ahead</small></b></p></div></div>
+<div class="contest-row"><div><b>GET, 16 at a time</b><span>more is better</span></div>
+<div class="pair"><p class="us"><i style="width:50.7%"></i><b>930k/s</b></p><p><i style="width:100.0%"></i><b>1835k/s<small>ahead</small></b></p></div></div>
+<div class="contest-row"><div><b>INCR, 16 at a time</b><span>more is better</span></div>
+<div class="pair"><p class="us"><i style="width:43.7%"></i><b>766k/s</b></p><p><i style="width:100.0%"></i><b>1754k/s<small>ahead</small></b></p></div></div>
+<div class="contest-row"><div><b>Peak memory</b><span>less is better</span></div>
+<div class="pair"><p class="us"><i style="width:100.0%"></i><b>19.4 MB</b></p><p><i style="width:30.8%"></i><b>6.0 MB<small>ahead</small></b></p></div></div>
+<div class="contest-row"><div><b>Program size</b><span>less is better</span></div>
+<div class="pair"><p class="us"><i style="width:39.2%"></i><b>1.4 MB<small>ahead</small></b></p><p><i style="width:100.0%"></i><b>3.5 MB</b></p></div></div>
+</div>
+</article>
+</div>
+</section>
+<section class="block" id="method">
+<div class="wrap method-b">
+<div class="lead">
+<div class="eyebrow">Method</div>
+<h2>Measure it yourself.</h2>
+<p>With <code>suraes</code> from a release and the other compilers installed. The sources are in <a href="https://github.com/ilhamelmujib/suraes/tree/main/benchmarks/src"><code>benchmarks/src/</code></a>; better versions of any language's programs are welcome, as long as they keep the algorithm.</p>
+<pre class="code"><code>python3 benchmarks/run.py
+python3 benchmarks/run.py --only=suraes,Go</code></pre>
+</div>
+<ul class="rules">
+<li><b>Same answer</b>Every program gives the same result in every language, and the harness checks it.</li>
+<li><b>Shuffled rounds</b>Each round runs every language once, in a new order; the time is the median of 21 runs.</li>
+<li><b>Checks stay on</b>suraes keeps its overflow and bounds checks. The languages with a garbage collector use its default settings.</li>
+<li><b>Memory</b>The median of the runs' peak resident set size.</li>
+</ul>
+<details class="versions"><summary>Versions, commands, and build times</summary>
+<div class="scroll-x"><table>
+<thead><tr><th>Language</th><th>Version</th><th>Command</th><th>Build</th><th>Lines</th></tr></thead>
+<tbody>
+<tr><td>suraes</td><td>suraes (self-hosted)</td><td><code>suraes build bench.sur -o suraes_bench</code></td><td>0.07 s</td><td>215</td></tr>
+<tr><td>C</td><td>Apple clang version 21.0.0 (clang-2100.4.1.1)</td><td><code>clang -O2 -ffp-contract=off -o c_bench bench.c</code></td><td>0.07 s</td><td>236</td></tr>
+<tr><td>C++</td><td>Apple clang version 21.0.0 (clang-2100.4.1.1)</td><td><code>clang++ -O2 -std=c++20 -ffp-contract=off -o cpp_bench bench.cpp</code></td><td>0.50 s</td><td>181</td></tr>
+<tr><td>Rust</td><td>rustc 1.98.1 (48a229cea 2026-09-01) (Homebrew)</td><td><code>rustc -C opt-level=3 -o rust_bench bench.rs</code></td><td>0.26 s</td><td>223</td></tr>
+<tr><td>Go</td><td>go version go1.27.5 darwin/arm64</td><td><code>go build -o go_bench bench.go</code></td><td>0.04 s</td><td>250</td></tr>
+<tr><td>Swift</td><td>Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)</td><td><code>swiftc -O -o swift_bench bench.swift</code></td><td>0.71 s</td><td>158</td></tr>
+<tr><td>Kotlin</td><td>kotlinc-jvm 2.5.0 (JRE 27.0.1.1)</td><td><code>kotlinc -include-runtime -d kotlin_bench.jar bench.kt</code></td><td>2.31 s</td><td>164</td></tr>
+<tr><td>Java</td><td>openjdk version "21.0.11" 2026-04-21</td><td><code>javac -d java Bench.java</code></td><td>0.27 s</td><td>169</td></tr>
+<tr><td>JavaScript</td><td>v24.22.1</td><td><code>node bench.js</code></td><td>–</td><td>150</td></tr>
+<tr><td>PHP</td><td>PHP 8.5.12 (cli) (built: Oct 21 2026 15:02:38) (NTS clang 15.0.0)</td><td><code>php -d memory_limit=-1 bench.php</code></td><td>–</td><td>179</td></tr>
+<tr><td>Python</td><td>Python 3.15.3</td><td><code>python3 bench.py</code></td><td>–</td><td>156</td></tr>
+</tbody>
+</table></div>
+<p>macOS-26.6.2-arm64-arm-64bit-Mach-O</p></details>
+</div>
+</section>
+<script defer src="assets/benchmarks.js"></script>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/reference/">Reference</a>
+<a href="api/">API</a>
+<a href="packages.html">Packages</a>
+<a href="ui.html">UI</a>
+<a href="play/">Playground</a>
+<a href="benchmarks.html">Benchmarks</a>
+<a href="compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

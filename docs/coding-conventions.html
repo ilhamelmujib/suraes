@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coding conventions - suraes</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a class="current" href="coding-conventions.html">Coding conventions</a></li>
+<li><a href="project-layout.html">Project layout</a></li>
+<li><a href="dependencies.html">Passing dependencies</a></li>
+<li><a href="doc-comments.html">Doc comments</a></li>
+<li><a href="influences.html">Influences</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="coding-conventions">Coding conventions</h1>
+<p>This page describes the standard style for suraes code. The compiler, the runtime, the
+standard library, and the examples in this repository follow it, and new code should too.
+<code>suraes fmt</code> enforces the layout, and <code>suraes fmt --migrate</code> rewrites code written in the
+older syntax.</p>
+<h2 id="what-the-style-is-for">What the style is for</h2>
+<p>suraes code is read far more often than it is written, and often by someone who did not
+write it: a reviewer, a teammate a year later, or a language model that has seen little
+suraes. The conventions serve that reader, in this order:</p>
+<ol>
+<li><strong>Nothing happens out of sight.</strong> A reader should find every early exit, every change
+to a caller's variable, and every transfer of ownership on the line where it happens:
+<code>?</code>, <code>&amp;x</code>, <code>take</code>, <code>mutating</code>. Don't hide them behind helpers that look harmless.</li>
+<li><strong>One spelling for one idea.</strong> The standard library uses one word for one concept
+(<code>count</code>, never <code>size</code> or <code>length</code>), and the formatter has no options. Code from two
+projects should look as if one person wrote it.</li>
+<li><strong>Plain words before short words.</strong> A name is a full English word that says what the
+value is for. Brevity comes after clarity.</li>
+<li><strong>Shallow code.</strong> Deal with the unusual cases first and leave; the main path stays at
+the left margin.</li>
+</ol>
+<p>Where a rule below seems to conflict with these four, follow the four.</p>
+<p>Many of the rules are not inventions of suraes. They were worked out by the style guides of
+other languages, which are named in <a href="#prior-art">Prior art</a> at the end of this page.</p>
+<h2 id="source-organization">Source organization</h2>
+<ul>
+<li><strong>One module per file.</strong> <code>geometry.sur</code> is the module <code>geometry</code>. File names follow the
+naming rule for modules below.</li>
+<li><strong>Projects</strong> keep sources in <code>src/</code> (<code>src/main.sur</code> for a program, <code>src/lib.sur</code> for a
+library) and tests in <code>tests/</code>. <code>suraes new</code> creates this layout.
+<a href="project-layout.html">Project layout</a> says how to arrange what is inside <code>src/</code>.</li>
+<li><strong>Order inside a file:</strong> the module doc comment (<code>//!</code>, see
+<a href="doc-comments.html">Doc comments</a>); imports, with the standard library first, then
+packages, then the project's own modules; constants; types; their extensions; functions,
+each public function before the private helpers it calls. A module that has grown past
+about 1,000 lines usually holds more than one subject and should be split.</li>
+<li><strong>One extension per protocol.</strong> Put each protocol a type implements in its own
+<code>extension Type: Protocol</code> block, next to the type, so that a search for the protocol's
+name finds the implementation. Other helpers of the type go in a plain <code>extension Type</code>
+block.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Overdraft</span> {
+    account: <span class="ty">String</span>
+    cents: <span class="ty">Int</span>
+}
+
+<span class="kw">extension</span> <span class="ty">Overdraft</span>: <span class="ty">Error</span> {
+    <span class="kw">fun</span> <span class="fn">message</span>() -&gt; <span class="ty">String</span> = <span class="str">&quot;account `{account}` is short by {cents} cents&quot;</span>
+}</code></pre>
+<h2 id="naming">Naming</h2>
+<p>Types and protocols are written in <code>UpperCamelCase</code>. Nearly everything else is
+<code>lowerCamelCase</code>.</p>
+<table>
+<thead>
+<tr><th>Kind</th><th>Style</th><th>Example</th></tr>
+</thead>
+<tbody>
+<tr><td>Types, protocols, built-in types</td><td><code>UpperCamelCase</code></td><td><code>struct TokenStream</code>, <code>protocol Comparable</code>, <code>Int</code>, <code>String</code></td></tr>
+<tr><td>Functions, methods, properties, variables, parameters, fields</td><td><code>lowerCamelCase</code></td><td><code>fun trainStep</code>, <code>learningRate</code>, <code>xs.isEmpty</code></td></tr>
+<tr><td>Enum cases</td><td><code>lowerCamelCase</code></td><td><code>.circle</code>, <code>.notFound(key)</code></td></tr>
+<tr><td><code>const</code></td><td><code>SCREAMING_SNAKE_CASE</code></td><td><code>const MAX_EPOCHS = 100</code></td></tr>
+<tr><td><code>static var</code>, <code>static let</code></td><td><code>lowerCamelCase</code></td><td><code>static var requestCount = 0</code>, <code>static let registry: Registry = …</code></td></tr>
+<tr><td>Modules and files</td><td>lowercase, words joined or <code>lowerCamelCase</code></td><td><code>std.json</code>, <code>dataLoader.sur</code></td></tr>
+<tr><td>Type parameters, tensor dimensions</td><td>short <code>UpperCamelCase</code></td><td><code>T</code>, <code>K</code>, <code>V</code>, <code>B</code>, <code>Seq</code></td></tr>
+<tr><td>Tests (<code>@test</code>)</td><td>a <code>lowerCamelCase</code> sentence</td><td><code>fun parsesNegativeNumbers()</code></td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Enum cases</strong> are lowercase because the cases that the language itself provides are:
+<code>some</code>, <code>nil</code>, <code>ok</code>, <code>err</code>. A case may be named by a keyword (<code>Tok.if</code>).</li>
+<li><strong>Constants.</strong> Only a <code>const</code>, which the compiler evaluates, is written in capitals, so
+a value that can never change is visible as one wherever it is used. A <code>static var</code> or
+<code>static let</code> is an ordinary variable with a longer life and is named like one.</li>
+<li><strong>Acronyms</strong> follow a rule that needs no judgment: an acronym of two letters keeps both
+in the same case (<code>DBPool</code>, <code>dbPool</code>), and a longer one is treated as a word (<code>Url</code>,
+<code>Uuid</code>, <code>HttpClient</code>, <code>hmacSha256</code>).</li>
+<li><strong>Modules and files</strong> are lowercase, because a module's name appears in code as a
+prefix: <code>json.parse(…)</code>. The numbered example programs are run but never imported, so
+they are named like the tutorial pages that teach them: <code>examples/04-control-flow.sur</code>.</li>
+<li><strong>Underscores</strong> appear in three places only: <code>SCREAMING_SNAKE_CASE</code> constants, the <code>_</code>
+prefix of a variable that is unused on purpose, and names that belong to something else
+(C and Python functions, the methods made by <code>@derive</code> such as <code>parse_args</code>, and
+<code>std.unsafe</code>; see the <a href="reference/08-stdlib.html">standard library reference</a>).</li>
+</ul>
+<h3 id="choosing-names">Choosing names</h3>
+<ul>
+<li>
+<p><strong>A name is read where it is used, not where it is declared.</strong> Leave out any word that
+the call already makes clear: <code>queue.push(job)</code>, not <code>queue.pushJob(job)</code>.</p>
+</li>
+<li>
+<p><strong>Say what a value is for.</strong> Its type is already known to the compiler and the editor:
+<code>deadline</code>, not <code>seconds</code> or <code>double</code>.</p>
+</li>
+<li>
+<p><strong>Things are nouns and actions are verbs.</strong> A type names a thing (<code>TokenStream</code>); a
+function names what it does (<code>nextToken</code>, <code>flush</code>). A name such as <code>DataHelper</code> or
+<code>InfoManager</code> says where the code was put, not what it does; find the noun.</p>
+</li>
+<li>
+<p><strong>A <code>Bool</code> is a statement that is true or false:</strong> <code>isEmpty</code>, <code>hasKey</code>, <code>canRetry</code>,
+<code>window.contains(point)</code>.</p>
+</li>
+<li>
+<p><strong>In place, or a new value.</strong> The plain verb changes the value it is called on; the
+past form leaves it alone and returns a changed copy: <code>sort()</code> and <code>sorted()</code>,
+<code>reverse()</code> and <code>reversed()</code>. Where the past form reads badly because the verb takes an
+object, use the <code>-ing</code> form: <code>mesh.addNormals()</code> and <code>mesh.addingNormals()</code>.</p>
+</li>
+<li>
+<p><strong>Protocols.</strong> A protocol for what a value <em>is</em> has a noun for a name (<code>Iterator</code>,
+<code>Error</code>). A protocol for what a value <em>can do</em> ends in <code>-able</code>, <code>-ible</code>, or <code>-ing</code>
+(<code>Comparable</code>, <code>Sendable</code>, <code>Logging</code>).</p>
+</li>
+<li>
+<p><strong>Conversions say what they cost and how they can go wrong.</strong></p>
+<ul>
+<li><code>asX</code> gives the same data seen as another type. It copies nothing, so it is safe in
+a loop, and it answers <code>nil</code> when the value is not an <code>X</code>: <code>value.asInt()</code>,
+<code>value.asList()</code>.</li>
+<li><code>toX</code> makes a new value and does work in proportion to its size: <code>toString()</code>,
+<code>toList()</code>, <code>toBytes()</code>. It always succeeds.</li>
+<li><code>parseX</code> reads text and returns a <code>Result</code> or an optional: <code>parseInt()</code>.</li>
+<li><code>tryX</code> is the variant of <code>x</code> that reports failure instead of panicking or waiting:
+<code>trySend()</code>.</li>
+</ul>
+<p>There is no prefix for a conversion that uses up its argument. A function that keeps a
+value says so in its signature with <code>take</code>.</p>
+</li>
+<li>
+<p><strong>Functions that build a value.</strong> A static function is named for where the value comes
+from, not after the type: <code>Color.fromHex(&quot;#c9a45c&quot;)</code>, <code>Uuid.fromBytes(b)</code>. A method that
+creates a separate object to work with starts with <code>make</code>: <code>table.makeCursor()</code>.</p>
+</li>
+<li>
+<p><strong>Write words out.</strong> Abbreviate only what is a term in its own right: <code>sin</code>, <code>min</code>,
+<code>max</code>, <code>url</code>.</p>
+</li>
+<li>
+<p><strong>The standard library is the vocabulary.</strong> Before naming a method, look at how the
+library names the same idea, and use that word: <code>count</code> (a property), <code>isEmpty</code>,
+<code>contains</code>, <code>containsKey</code>, <code>sortedBy { … }</code>, <code>toString()</code>. <code>suraes fmt --migrate</code>
+renames the older calls.</p>
+</li>
+<li>
+<p><strong>Arguments.</strong> Give an argument its name at the call when it is a <code>Bool</code> or when its
+meaning is not obvious from the value: <code>save(path, overwrite=true)</code>. Parameters that
+have a default come last.</p>
+</li>
+</ul>
+<h2 id="types">Types</h2>
+<ul>
+<li>Use the built-in names: <code>Int</code> (always 64 bits), <code>Double</code>, <code>Float</code> (always 32 bits),
+<code>Bool</code>, <code>String</code>, <code>Char</code>, and the sized types <code>Int8</code>…<code>Int64</code>, <code>UInt8</code>…<code>UInt64</code>,
+<code>Float16</code>, <code>BFloat16</code>.</li>
+<li>Lists and maps are written with brackets: <code>[Int]</code>, <code>[String: Int]</code>. The empty map is
+<code>[:]</code>.</li>
+<li>Type arguments go in square brackets too: <code>Result[Config, Error]</code>, <code>Stack[Int]()</code>. With
+angle brackets the parser would have to guess whether <code>&lt;</code> starts a type or compares two
+values.</li>
+</ul>
+<h2 id="self"><code>self</code></h2>
+<ul>
+<li><strong>Leave <code>self.</code> out</strong> in methods.</li>
+<li>Write it only where a parameter or local variable has the name of a field, which is
+common when a method stores its arguments:</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Timer</span> {
+    seconds: <span class="ty">Double</span>
+    label: <span class="ty">String</span>
+
+    <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">reset</span>(seconds: <span class="ty">Double</span>) {
+        <span class="kw">self</span>.seconds = seconds     <span class="com">// the parameter hides the field</span>
+        label = <span class="str">&quot;reset&quot;</span>            <span class="com">// no `self.` needed</span>
+    }
+}</code></pre>
+<h2 id="properties-or-methods">Properties or methods</h2>
+<p>A reader assumes that <code>x.name</code> costs nothing and can be read twice with the same answer.
+Write a <strong>computed property</strong> only when that is true, that is, when the value:</p>
+<ul>
+<li>is cheap: constant time, or computed once and kept;</li>
+<li>always exists: no <code>Result</code>, and no <code>?</code> inside;</li>
+<li>is only read: computing it changes nothing; and</li>
+<li>stays the same for as long as the value it belongs to does.</li>
+</ul>
+<p>Anything else is a method. If a property is not constant time, its doc comment says so.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Temperature</span> {
+    celsius: <span class="ty">Double</span>
+
+    <span class="kw">var</span> fahrenheit: <span class="ty">Double</span> { celsius * <span class="num">9.0</span> / <span class="num">5.0</span> + <span class="num">32.0</span> }      <span class="com">// cheap, cannot fail</span>
+
+    <span class="kw">fun</span> <span class="fn">rounded</span>(step: <span class="ty">Double</span>) -&gt; <span class="ty">Temperature</span> =                 <span class="com">// takes an argument</span>
+        <span class="ty">Temperature</span>(celsius=(celsius / step).round() * step)
+}</code></pre>
+<h2 id="lambdas">Lambdas</h2>
+<ul>
+<li><strong>A function that is the last argument is written after the call:</strong>
+<code>xs.map { it * 2 }</code>, <code>items.sortedBy { it.name }</code>.</li>
+<li><strong><code>it</code> is for one-line lambdas that stand alone.</strong> Once a lambda takes more than one
+line, or sits inside another lambda, name its parameter, because the reader can no
+longer see at a glance what <code>it</code> is.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> names = users.filter { it.active }.map { it.name }       <span class="com">// one line each: `it`</span>
+
+<span class="kw">let</span> report = teams.map { team -&gt;                              <span class="com">// nested: named</span>
+    team.members.filter { member -&gt; member.score &gt; team.average }.count
+}</code></pre>
+<ul>
+<li>A lambda's value is its last expression. Don't write <code>return</code> in it.</li>
+<li>A lambda directly after a call in the condition of an <code>if</code> or <code>while</code> would be read as
+the statement's block. Put the call in parentheses: <code>if (xs.any { it &lt; 0 }) { … }</code>.</li>
+</ul>
+<h2 id="optionals-and-early-exit">Optionals and early exit</h2>
+<ul>
+<li><strong>Handle what is missing first, with <code>let … else</code>,</strong> and keep the main path unindented.
+The <code>else</code> block must leave: <code>return</code>, <code>break</code>, <code>continue</code>, or <code>panic</code>.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">shippingLabel</span>(orders: [<span class="ty">Order</span>], id: <span class="ty">Int</span>) -&gt; <span class="ty">String</span> {
+    <span class="kw">let</span> order = find(orders, id) <span class="kw">else</span> { <span class="kw">return</span> <span class="str">&quot;no such order&quot;</span> }
+    <span class="kw">let</span> address = order.address <span class="kw">else</span> { <span class="kw">return</span> <span class="str">&quot;{order.customer}: no address&quot;</span> }
+    <span class="str">&quot;{order.customer}, {address}&quot;</span>
+}</code></pre>
+<ul>
+<li><code>if let x { … }</code> is for a value that is needed only inside the block.</li>
+<li><code>??</code> gives a default, and <code>?.</code> continues a chain only while there is a value.</li>
+<li>Two nested <code>if let</code> are the limit. Turn the outer ones into <code>let … else</code>.</li>
+</ul>
+<h2 id="branching">Branching</h2>
+<ul>
+<li><strong><code>when</code> without a subject</strong> replaces a chain of <code>if</code> and <code>else if</code> with three or more
+branches.</li>
+</ul>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> tier = <span class="kw">when</span> {
+    orders &gt;= <span class="num">100</span> -&gt; <span class="str">&quot;wholesale&quot;</span>
+    orders &gt;= <span class="num">10</span> -&gt; <span class="str">&quot;regular&quot;</span>
+    <span class="kw">else</span> -&gt; <span class="str">&quot;new&quot;</span>
+}</code></pre>
+<ul>
+<li>A <code>when</code> on a value must cover every case. List the cases instead of writing <code>else</code>, so
+that the compiler points at this <code>when</code> on the day a case is added.</li>
+</ul>
+<h2 id="ranges">Ranges</h2>
+<ul>
+<li><code>0..&lt;n</code> stops before <code>n</code>, and <code>1..=n</code> includes <code>n</code>. Both ends are written out, so no
+one has to remember which a bare <code>..</code> would mean.</li>
+</ul>
+<h2 id="errors">Errors</h2>
+<ul>
+<li>A failure that the caller can do something about is a <code>Result[T, E]</code>, passed on with
+<code>?</code>. Each <code>?</code> marks a place where the function may return early.</li>
+<li><code>T?</code> is for a value that may simply not be there. A panic is for a bug.</li>
+<li>An error message starts with a lowercase letter, has no period at the end, and puts
+code in backticks, so that it reads well after a file name and a colon.</li>
+</ul>
+<h2 id="extensions">Extensions</h2>
+<ul>
+<li>Extend your own types freely. Keep extensions of another module's types small, and make
+them <code>public</code> only when they are part of what your module offers.</li>
+<li>A protocol extension (<code>extension Describable { fun shout() … }</code>) gives a method to
+every type that implements the protocol. A type may not declare a method of the same
+name: the compiler reports it, so that a call never means two things depending on the
+type the variable was declared with.</li>
+</ul>
+<h2 id="values-and-ownership">Values and ownership</h2>
+<ul>
+<li>Declare with <code>let</code>. Use <code>var</code> for what really changes.</li>
+<li>A parameter is borrowed unless it says otherwise. Write <code>take</code> only when the function
+keeps the value (it stores it or returns it), and <code>inout</code> only when the caller must see
+the change.</li>
+<li>Assigning a list, map, or set, or passing one, gives the receiver its own value (see
+<a href="reference/04-memory.html">Memory</a>); the buffer is copied only if one side changes it.
+Don't add <code>.clone()</code> calls for this.</li>
+<li>In a hot loop that makes many short-lived values, wrap the work in <code>arena { … }</code>. Only
+values that leave the block are copied out.</li>
+</ul>
+<h2 id="functions">Functions</h2>
+<ul>
+<li>A function that is one expression is written as one:
+<code>fun area(r: Double) -&gt; Double = math.PI * r * r</code>.</li>
+<li>A function does one thing and is short enough to read without scrolling. When a
+function needs comments to mark its sections, the sections are functions; give them
+names.</li>
+</ul>
+<h2 id="concurrency">Concurrency</h2>
+<ul>
+<li>Start tasks with <code>spawn</code> inside a <code>scope</code> block, which ends only when they have
+finished. Use <code>par for</code> for a loop whose iterations do not depend on each other.</li>
+<li>Share state that changes through a <code>Mutex</code> or a <code>Channel</code>. The compiler rejects a data
+race.</li>
+</ul>
+<h2 id="unsafe-code-and-interop">Unsafe code and interop</h2>
+<ul>
+<li>An <code>unsafe</code> block is as small as it can be, with a comment that says why the code is
+sound.</li>
+<li>Wrap calls to C and Python in a safe suraes function at the edge of the module. Their
+names stay as they are in C and Python (<code>np.array_equal</code>, <code>c.strlen</code>).</li>
+</ul>
+<h2 id="formatting">Formatting</h2>
+<p>Run <code>suraes fmt</code> before you commit. <code>suraes fmt --check</code> fails if a file needs
+formatting. The formatter has no options, so there is nothing to configure and nothing to
+argue about. It sets indentation to 4 spaces (no tabs), removes trailing spaces, allows at
+most one blank line in a row, and ends the file with one newline. It keeps your line
+breaks, so these rules are yours to follow:</p>
+<ul>
+<li>one space on each side of a binary operator, and one after a comma and after the <code>:</code> of
+a type;</li>
+<li>the opening brace on the line of the declaration or statement;</li>
+<li>no semicolons;</li>
+<li>lines of at most about 100 columns; break a long argument list after a comma and indent
+the rest by one level.</li>
+</ul>
+<h2 id="comments">Comments</h2>
+<ul>
+<li>Comments are in English and are full sentences: a capital letter at the start and a
+period at the end.</li>
+<li>Write <code>//</code> and one space. A comment goes on its own line above the code it is about; a
+short remark about one line may follow that line.</li>
+<li>A comment gives the reason. The code already says what it does.</li>
+<li>Every public declaration has a <code>///</code> doc comment, and so does a private one that is
+not obvious. See <a href="doc-comments.html">Doc comments</a>.</li>
+<li>A known gap is marked <code>// TODO: …</code> with an explanation of what is missing.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<ul>
+<li>Unit tests are <code>@test</code> functions without parameters that return <code>()</code> or
+<code>Result[(), Error]</code>. They live next to the code they test, or in <code>tests/</code>.</li>
+<li>A test's name says what must be true: <code>parsesNegativeNumbers</code>, not <code>test1</code>.</li>
+<li>Compare with <code>assertEq(actual, expected)</code>, which prints both values when they differ.</li>
+</ul>
+<h2 id="prior-art">Prior art</h2>
+<p>Good naming and layout rules have been written before, and suraes uses them where they
+fit. These are the guides this page owes the most to, with the rules that came from each.
+If you know one of them, you know most of this page already.</p>
+<ul>
+<li><a href="https://www.swift.org/documentation/api-design-guidelines/">Swift API Design Guidelines</a>:
+judging a name where it is used, naming a value by its role, <code>Bool</code> names that read as
+statements, the verb and past-form pair for methods that change a value or return a new
+one, the <code>-able</code> and <code>-ing</code> protocol names, and <code>make</code> for methods that create an
+object.</li>
+<li><a href="https://kotlinlang.org/docs/coding-conventions.html">Kotlin coding conventions</a>: when
+to write a property instead of a function, when <code>it</code> is clear enough, a lambda after
+the call, expression bodies, factory functions with a name of their own, the acronym
+rule, the warning against names such as <code>Manager</code>, and describing parameters in
+sentences instead of tags.</li>
+<li><a href="https://rust-lang.github.io/api-guidelines/">Rust API Guidelines</a> and the Rust
+compiler's diagnostics: <code>///</code> and <code>//!</code> doc comments in Markdown, <code>Result</code> with <code>?</code>,
+capitals for constants, the form of error messages, and conversion names that tell a
+free view (<code>as</code>) from a new value (<code>to</code>).</li>
+<li><a href="https://go.dev/doc/effective_go">Effective Go</a> and <code>gofmt</code>: a formatter without
+options, and one tool for the whole workflow.</li>
+</ul>
+<p>The rules about <code>take</code>, <code>inout</code>, <code>arena</code>, <code>scope</code>, and <code>par for</code>, and the four priorities
+at the top, are suraes's own. <a href="influences.html">Influences</a> lists what the language itself
+took from other languages.</p>
+<nav class="pager">
+<a class="next" href="project-layout.html">Project layout →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#what-the-style-is-for">What the style is for</a></li>
+<li class="h2"><a href="#source-organization">Source organization</a></li>
+<li class="h2"><a href="#naming">Naming</a></li>
+<li class="h3"><a href="#choosing-names">Choosing names</a></li>
+<li class="h2"><a href="#types">Types</a></li>
+<li class="h2"><a href="#self">self</a></li>
+<li class="h2"><a href="#properties-or-methods">Properties or methods</a></li>
+<li class="h2"><a href="#lambdas">Lambdas</a></li>
+<li class="h2"><a href="#optionals-and-early-exit">Optionals and early exit</a></li>
+<li class="h2"><a href="#branching">Branching</a></li>
+<li class="h2"><a href="#ranges">Ranges</a></li>
+<li class="h2"><a href="#errors">Errors</a></li>
+<li class="h2"><a href="#extensions">Extensions</a></li>
+<li class="h2"><a href="#values-and-ownership">Values and ownership</a></li>
+<li class="h2"><a href="#functions">Functions</a></li>
+<li class="h2"><a href="#concurrency">Concurrency</a></li>
+<li class="h2"><a href="#unsafe-code-and-interop">Unsafe code and interop</a></li>
+<li class="h2"><a href="#formatting">Formatting</a></li>
+<li class="h2"><a href="#comments">Comments</a></li>
+<li class="h2"><a href="#tests">Tests</a></li>
+<li class="h2"><a href="#prior-art">Prior art</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

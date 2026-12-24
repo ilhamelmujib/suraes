@@ -1,0 +1,459 @@
+# suraes in one file
+
+> suraes is a compiled, statically typed language with value semantics, no garbage
+> collector, tensors with checked shapes, and a standard library that runs language
+> models on the device. This file is the language for a model that writes suraes: the
+> syntax, the types, the library, and the errors to avoid. The complete reference is at
+> https://ilhamelmujib.github.io/suraes/docs/reference/ and the error codes at
+> https://ilhamelmujib.github.io/suraes/docs/errors/.
+
+Every example below compiles. Check a program with `suraes check --json main.sur`: it
+prints one JSON object per error with its code, position, message, and, for some errors,
+a `fix`. `suraes run main.sur` builds and runs a program.
+
+## Programs and variables
+
+```suraes
+// a line comment; `///` documents the declaration below it
+const LIMIT = 100                       // constants are SCREAMING_SNAKE_CASE
+
+fun main() {
+    let name = "suraes"                 // let: cannot change
+    var count = 0                       // var: can change
+    count += 1
+    let ratio: Double = 3.5             // optional type annotation
+    let small: Int32 = 42
+    let wide = Double(small) * ratio    // conversions are explicit
+    print("{name}: {count}, {wide:.2}, {LIMIT}")
+}
+```
+
+- A newline ends a statement; no semicolons. Indent with 4 spaces.
+- Names: `lowerCamelCase` for variables, functions, methods, enum cases, and modules;
+  `UpperCamelCase` for types and protocols.
+- A variable that is never read is an error (E1001). Remove it or name it `_`.
+- `print(a, b)` prints its arguments separated by spaces. Strings interpolate
+  `{expr}` and `{expr:spec}` (`.2`, `>8`, `x`, `e`, `%`); write `{{` and `}}` for braces.
+
+## Types
+
+| Type | Example |
+|---|---|
+| `Int` (64-bit), `Int8`…`Int64`, `UInt8`…`UInt64` | `42`, `1_000`, `0xFF` |
+| `Double` (64-bit), `Float` (32-bit) | `3.14`, `1e-3` (digits on both sides of the point) |
+| `Bool`, `Char`, `String` | `true`, `'a'`, `"text"` |
+| list `[T]` | `[1, 2, 3]`, empty: `let xs: [Int] = []` |
+| map `[K: V]` | `["a": 1]`, empty: `[:]` with an annotation |
+| `Set[T]` | `Set([1, 2])`, `Set[Int]()` |
+| tuple `(A, B)` | `(1, "a")`, `t.0` |
+| optional `T?` | `nil`, `some(3)`, or a plain `3` where `Int?` is expected |
+| `Result[T, E = Error]` | `ok(v)`, `err(Error.msg("why"))` |
+| function `(A) -> B` | `{ x -> x * 2 }` |
+
+There are no implicit conversions: `Int` + `Double` is an error (E0311); write
+`Double(n)`, `Int(x)`, `"{n}"`, or `s.parseInt()` (returns a `Result`).
+
+## Functions and lambdas
+
+```suraes
+fun area(w: Double, h: Double = 1.0) -> Double {
+    w * h                               // the last expression is the result
+}
+
+fun square(x: Int) -> Int = x * x       // one expression
+
+fun apply(f: (Int) -> Int, x: Int) -> Int = f(x)
+
+fun main() {
+    print(area(2.0), area(2.0, h=3.0))  // default and named arguments
+    print(apply({ x -> x + 1 }, 2))
+    let xs = [3, 1, 2]
+    let doubled = xs.map { it * 2 }     // trailing lambda; `it` is the one parameter
+    let total = xs.fold(0) { acc, x -> acc + x }
+    print(doubled, total, square(4))
+}
+```
+
+- `return` is only needed to leave early. A function without `->` returns nothing.
+- A lambda is `{ a, b -> body }`, or `{ body }` using `it`.
+- In `if`, `while`, `for`, and `when` conditions, a trailing lambda needs parentheses:
+  `if (xs.any { it > 2 }) { … }`.
+
+## Control flow
+
+```suraes
+fun sign(n: Int) -> String {
+    if n < 0 {
+        return "negative"
+    } else if n == 0 {
+        return "zero"
+    }
+    "positive"
+}
+
+fun main() {
+    for i in 0..<3 {                    // 0, 1, 2; `0..=3` includes 3
+        print(i, sign(i - 1))
+    }
+    var n = 10
+    while n > 1 {
+        n /= 2
+    }
+    let kind = if n == 1 { "one" } else { "other" }
+    let size = when {
+        n < 10 -> "small"
+        else -> "big"
+    }
+    for (i, x) in ["a", "b"].enumerate() {
+        print(i, x)
+    }
+    print(kind, size)
+}
+```
+
+- `if` is an expression; both branches must have the same type (E0301).
+- Comparisons do not chain: write `0 < x && x < 10` (E0103).
+- Ranges are `a..<b` (excludes `b`) and `a..=b`. `0..n` is an error.
+- `loop { … break }` repeats; `break` and `continue` work in every loop.
+
+## Structs, enums, classes
+
+```suraes
+struct Point {
+    x: Double
+    y: Double = 0.0                     // a default value
+
+    fun length() -> Double = (x * x + y * y).sqrt()   // fields without `self.`
+
+    mutating fun scale(k: Double) {     // a method that changes the struct
+        x *= k
+        y *= k
+    }
+
+    static fun origin() -> Point = Point(x=0.0)
+}
+
+enum Shape {
+    circle(r: Double)
+    rect(w: Double, h: Double)
+
+    fun area() -> Double = when self {
+        .circle(r) -> 3.14159 * r * r
+        .rect(w, h) -> w * h
+    }
+}
+
+class Counter {                         // a class is shared by reference (refcounted)
+    n: Int = 0
+
+    fun next() -> Int {
+        n += 1
+        n
+    }
+}
+
+fun main() {
+    var p = Point(x=3.0, y=4.0)         // the constructor takes named fields
+    p.scale(2.0)
+    print(p.length(), Point.origin().x)
+    let shapes = [Shape.circle(r=1.0), Shape.rect(w=2.0, h=3.0)]
+    for s in shapes {
+        print(s.area())
+    }
+    let c = Counter()
+    c.next()
+    print(c.next())
+}
+```
+
+- Structs and enums are values: assignment copies (cheap, copy-on-write).
+- A `when` over an enum must cover every case or have `else` (E0306). Patterns:
+  `.circle(r)`, `.rect(w, _)`, `.rect(..)`, `1 | 2`, `1..=9`, `(a, b)`, `[first, ..rest]`,
+  and a guard `.circle(r) if r > 1.0 -> …`.
+- Changing a value needs `var` (E0401); a method that changes a struct is `mutating fun`.
+- `@derive(Json)`, `@derive(Comparable)`, `@derive(Default)`, `@derive(Csv)`,
+  `@derive(Args)` before a struct generate code for its fields.
+
+## Protocols and generics
+
+```suraes
+protocol Describe {
+    fun describe() -> String
+}
+
+struct Dog: Describe {
+    name: String
+
+    fun describe() -> String = "dog {name}"
+}
+
+fun largest[T: Comparable](xs: [T]) -> T {
+    var best = xs[0]
+    for x in xs {
+        if x > best {
+            best = x
+        }
+    }
+    best
+}
+
+extension Int {
+    fun isEven() -> Bool = self % 2 == 0
+}
+
+fun main() {
+    print(Dog(name="rex").describe(), largest([3, 7, 2]), 4.isEven())
+    let all: [any Describe] = [Dog(name="a")]
+    print(all.count)
+}
+```
+
+Generic parameters use square brackets: `fun f[T](x: T)`, `Box[Int]`, and a call can
+name them: `json.decode[Point](text)`.
+
+## Optionals and errors
+
+```suraes
+import std.fs
+
+struct User {
+    name: String
+}
+
+fun find(id: Int) -> User? = if id == 1 { User(name="ana") } else { nil }
+
+fun firstLine(path: String) -> Result[String, Error] {
+    let text = fs.readText(path)?       // `?` returns the error to the caller
+    let lines = text.split("\n")
+    if lines.isEmpty {
+        return err(Error.msg("empty file"))
+    }
+    ok(lines[0])
+}
+
+fun main() {
+    if let u = find(1) {
+        print(u.name)
+    }
+    let name = find(2)?.name ?? "nobody"   // optional chaining and a default
+    print(name)
+    when firstLine("notes.txt") {
+        ok(line) -> print(line)
+        err(e) -> print("error: {e.message()}")
+    }
+    let n = "42".parseInt().unwrapOr(0)    // a Result's value, or a default
+    print(n)
+}
+```
+
+- A `T?` must be unwrapped before use (E0307): `if let`, `?? default`, `?.`, or
+  `let v = x else { return }` (the `else` block must leave the scope, E0312).
+- A function that uses `?` returns a `Result` (or an optional) (E0308). `main` may return
+  `Result[(), Error]` and end with `ok(())`.
+- A `Result` that is not used is an error (E0309): handle it, use `?`, or `let _ = f()`.
+- `panic("message")` stops the program; `assert(cond)` checks a condition.
+
+## Collections
+
+```suraes
+fun main() {
+    var xs = [5, 3, 8]
+    xs.append(1)
+    xs.sort()
+    print(xs, xs.count, xs[0], xs.last(), xs.contains(3))
+    let evens = xs.filter { it % 2 == 0 }
+    let squares = [x * x for x in xs if x > 2]      // comprehension
+    print(evens, squares, xs.sum(), xs.max())
+
+    var ages: [String: Int] = [:]
+    ages["ana"] = 31
+    ages["bo"] = 25
+    if let a = ages.get("ana") {
+        print(a)
+    }
+    for (name, age) in ages {
+        print(name, age)
+    }
+    print(ages.containsKey("bo"), ages.keys().count)
+
+    var seen = Set[Int]()
+    seen.insert(3)
+    print(seen.contains(3))
+
+    let words = "a b  c".splitWhitespace()
+    print(words.join(","), "Hello".uppercased(), "abc".chars().count)
+}
+```
+
+- `xs[i]` panics when out of range; `xs.get(i)` returns an optional.
+- Lists, maps, and sets have `count` and `isEmpty` (properties, no parentheses).
+- Inside loops, use a `Set` or a map for lookups, not `list.contains` on a list that
+  grows (E0901); do not call `s.chars()` again in every iteration (E0903).
+
+## Mutation and ownership
+
+- Values are copied on assignment, so there are no shared mutable values except class
+  objects. There is no garbage collector: memory is freed when its last owner goes away.
+- An `inout` parameter changes the caller's variable; the argument is written with `&`:
+
+```suraes
+fun addOne(inout xs: [Int]) {
+    xs.append(1)
+}
+
+fun main() {
+    var a = [0]
+    addOne(&a)
+    print(a)
+}
+```
+
+- A closure that is stored or returned gets a copy of the variables it uses and cannot
+  change them (E0403); keep shared state in a class.
+- A leak is an error: everything the program made must be freed when `main` returns
+  (also with `err`), or it prints `error: memory leak: …` and exits with code 1. Two
+  class objects that point at each other leak; make the back pointer weak
+  (`parent: weak Node? = nil`).
+
+## Concurrency
+
+```suraes
+fun work(n: Int) -> Int = n * n
+
+fun main() {
+    let results = scope {
+        let tasks = [spawn work(i) for i in 0..<4]
+        [t.join() for t in tasks]
+    }
+    print(results)
+    var squares = List.filled(8, 0)
+    par for i in 0..<8 {
+        squares[i] = i * i               // each iteration writes its own element
+    }
+    let total = Atomic(0)
+    par for i in 0..<10 {
+        total.add(i)
+    }
+    print(squares, total.load())
+}
+```
+
+`spawn` only inside `scope` (E0602); a variable from outside that many tasks change is a
+data race (E0601): use `Atomic`, `Mutex`, or return the results.
+
+## Modules
+
+- One file is one module: `geometry.sur` next to `main.sur` is imported with
+  `import geometry` and used as `geometry.area(…)`, or `import geometry.{area}`.
+  `public import geometry.*` in another module passes the names on to whoever imports it.
+- Declarations are private unless marked `public`.
+- Standard library: `import std.fs`, `import std.json`, `import std.math`,
+  `import std.ai.*`, `import std.collections.{Deque, Heap}`.
+
+## Standard library
+
+```suraes
+import std.json
+import std.math
+import std.fs
+
+@derive(Json)
+struct Item {
+    name: String
+    price: Double
+}
+
+fun main() -> Result[(), Error] {
+    let text = json.encode(Item(name="tea", price=2.5))
+    let back = json.decode[Item](text)?
+    print(text, back.price, math.sqrt(2.0), math.PI)
+    fs.writeText("out.txt", "hello\n")?
+    let saved = fs.readText("out.txt")?
+    print(saved.trim())
+    ok(())
+}
+```
+
+| Module | Contents |
+|---|---|
+| `std.fs` | `readText readBytes writeText writeBytes exists remove listDir mkdir` |
+| `std.json` | `encode`, `decode[T]`, `schema[T]()`, `Value` |
+| `std.math` | `sqrt exp log sin cos`, `PI E INF NAN`; `abs min max clamp` are number methods: `x.abs()`, `a.min(b)`, `x.clamp(lo, hi)` |
+| `std.random` | `Rng(seed=…)` (from the clock without one): `next nextInt(lo, hi) uniform normal choice shuffle(&xs)` |
+| `std.stats` | `compare(a, b)` (paired scores: `mean low high wins losses verdict`, a 95% paired-bootstrap interval; verdict better, worse, or same within the noise), `mean(xs)` |
+| `std.time` | `now()`, `sleep` |
+| `std.env` | `args()`, `var(name)` |
+| `std.progress` | `var bar = progress.start(total=, label=)`, `bar.advance(note=)`, `say(note) tick() log(line) finish(note)`; live line on a terminal, plain lines in a log |
+| `std.io` | `readLine() -> String?`, `write`, `flush`, `isTerminal()`, `terminalWidth()` |
+| `std.http` | `get`, `post`, a small server; `req.startStream()` + `req.send(text)` stream a response |
+| `std.net` | TCP: `net.listen(addr)?.accept()?`, `net.connect(addr)?`; `conn.read()` (bytes, empty = closed), `conn.write(bytes)`, `conn.writeText(s)`, `conn.shutdown()`; `net.text(bytes)` → `String?`; one task per connection |
+| `std.task` | `Channel`, `Mutex`, `Atomic` |
+| `std.collections` | `Deque`, `Heap`, `SortedMap`, `Counter` |
+| `std.ai` | tensors, `nn`, `optim`, `grad`, `std.ai.llm` |
+
+String methods: `count split splitWhitespace lines trim uppercased lowercased reversed
+replace find contains startsWith endsWith parseInt parseDouble chars`. Char methods:
+`isAsciiDigit isLetter isWhitespace uppercased lowercased`. List methods besides
+those above: `distinct flatMap flatten`. Number methods: `x.sqrt()`, `x.abs()`,
+`n.toString()`; limits `Int.MAX`, `Int.MIN`.
+
+## Tensors
+
+```suraes
+import std.ai.*
+
+fun main() {
+    let a = tensor([[1.0, 2.0], [3.0, 4.0]])   // Float[2, 2]
+    let b = ones(2, 3)
+    let c = a @ b                              // matrix product: Float[2, 3]
+    print(c.shape, c.sum(), (a * 2).mean())
+    let v = zeros(3) + arange(3).cast[Float]()
+    print(v)
+}
+```
+
+A tensor type names its shape: `Float[B, 784]`, with dimension parameters declared as
+`[B: dim]`. Shapes are checked when the program is compiled (E0501–E0505).
+
+## Local language models
+
+```suraes
+import std.ai.llm.{Llm}
+import std.io
+
+@derive(Json)
+struct City {
+    name: String
+    country: String
+}
+
+fun main() -> Result[(), Error] {
+    var model = Llm.load("model.gguf")?
+    let answer = model.ask("Name a color.", maxTokens=16) { piece -> io.write(piece) }
+    let city = model.askAs[City]("Which city is the capital of France?")?
+    print(answer, city.name)
+    ok(())
+}
+```
+
+`std.ai.llm` runs GGUF models: `ask` and `generate` (with a lambda that receives each
+piece of text), `generateBatch(prompts, samplers=[…], rows=, drafts=)` (several answers at once, checking guessed tokens), `remember(path)` (earlier answers as guesses), `chat(messages)`, `askAs[T]` (an answer as a typed value), tools
+(`@tool` on a function), and `Chat`.
+
+## Common mistakes
+
+| Wrong | Right |
+|---|---|
+| `fn f(x: int) -> str` | `fun f(x: Int) -> String` |
+| `\|x\| x + 1` | `{ x -> x + 1 }` |
+| `{"a": 1}`, `{}` for maps | `["a": 1]`, `[:]` |
+| `for i in 0..n` | `for i in 0..<n` |
+| `match x { … => … }` | `when x { … -> … }` |
+| `xs.len()`, `xs.length` | `xs.count` |
+| `self.x` everywhere | `x` (inside methods, `self.` is optional) |
+| `None`, `null` | `nil` |
+| `x?.f()` on a `Result` | `(x?).f()` or a `let` first |
+| `x as Double` | `Double(x)` |
+| `let x; x = 1` | `let x = 1` |
+| `Vec<Int>`, `List<Int>` | `[Int]` |
+| `"" + 1` | `"{1}"` |

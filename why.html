@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why suraes - suraes</title>
+<link rel="stylesheet" href="site.css?v=999280678">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script defer src="site-index.js"></script>
+<script defer src="site.js"></script>
+</head>
+<body data-root="" data-api="api/">
+<header class="site">
+<a class="brand" href="index.html"><img src="assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a class="current" href="why.html">Why</a>
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/">Docs</a>
+<a href="packages.html">Packages</a>
+<a href="ui.html">UI</a>
+<a href="play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page wide">
+<main class="content">
+
+<link rel="stylesheet" href="assets/why.css">
+
+<section class="hero short why-top">
+  <div class="wrap">
+    <div class="eyebrow">Why suraes</div>
+    <h1>One product should not take<br><em>six languages.</em></h1>
+    <p class="sub">Today it does. The model is in Python, the server in Go or Java, the iPhone app in
+      Swift, the Android app in Kotlin, the web in TypeScript, and whatever must be fast in C++
+      or Rust. suraes is one language for all of it.</p>
+
+    <div class="layers" aria-label="The parts of one product, the language each is written in today, and suraes in their place">
+      <div class="layers-head"><span>one product</span><span>today</span><span>with suraes</span></div>
+      <div class="layers-body">
+        <div class="layers-now">
+          <div><b>The model</b><span>Python</span></div>
+          <div><b>The fast parts</b><span>C++ · CUDA · Rust</span></div>
+          <div><b>The server</b><span>Go · Java · Node</span></div>
+          <div><b>The iPhone app</b><span>Swift</span></div>
+          <div><b>The Android app</b><span>Kotlin</span></div>
+          <div><b>The web</b><span>TypeScript</span></div>
+        </div>
+        <div class="layers-one"><b>suraes</b><span>one language<br>one tool<br>one set of types</span></div>
+      </div>
+      <p class="layers-foot">Every line between two of them is another build system, another set of bugs,
+        and a type that is checked on one side only.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="lead">
+      <div class="eyebrow">What six languages cost</div>
+      <h2>Four things every such project pays for.</h2>
+    </div>
+    <div class="swaps">
+      <div class="swap">
+        <div class="swap-say"><span>01</span><h3>Types stop at the line</h3><p>The server sends JSON and the app hopes it has the fields it expects.</p><b>The same type on both sides</b></div>
+        <div class="swap-was">
+          <div class="file"><u>server.go</u><code>Subject string `json:"subject"`</code></div>
+          <div class="file"><u>Ticket.swift</u><code>let title: String</code></div>
+          <em>checked on one side only</em>
+        </div>
+        <div class="swap-is">
+          <div class="file"><u>ticket.sur</u><code>struct Ticket { subject: String }</code></div>
+          <em>used by the server and the app, as in the <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/examples/helpdesk-api">helpdesk example</a></em>
+        </div>
+      </div>
+      <div class="swap">
+        <div class="swap-say"><span>02</span><h3>The same thing is written twice</h3><p>One screen for the iPhone and again for Android, and they drift apart.</p><b>Written once</b></div>
+        <div class="swap-was">
+          <div class="file"><u>InboxScreen.swift</u><code>struct InboxScreen: View</code></div>
+          <div class="file"><u>InboxScreen.kt</u><code>@Composable fun InboxScreen()</code></div>
+          <em>two screens to keep alike</em>
+        </div>
+        <div class="swap-is">
+          <div class="file"><u>inbox.sur</u><code>fun InboxScreen() -&gt; Node</code></div>
+          <em>one codebase for iOS, Android, and macOS <small class="chip next">on main</small></em>
+        </div>
+      </div>
+      <div class="swap">
+        <div class="swap-say"><span>03</span><h3>The hot path is rewritten</h3><p>The pleasant language is slow, so the part that matters is written again and bound back.</p><b>Nothing to rewrite</b></div>
+        <div class="swap-was">
+          <div class="file"><u>train.py</u><code>import _kernel</code></div>
+          <div class="file"><u>kernel.cpp</u><code>PYBIND11_MODULE(_kernel, m)</code></div>
+          <em>a second build, a second kind of bug</em>
+        </div>
+        <div class="swap-is">
+          <div class="file"><u>train.sur</u><code>let y = x @ w</code></div>
+          <em>the shortest time of eleven languages on all nine <a href="benchmarks.html">benchmarks</a></em>
+        </div>
+      </div>
+      <div class="swap">
+        <div class="swap-say"><span>04</span><h3>Six sets of tools</h3><p>Six ways to build, test, format, and ship, and people who can work on one side only.</p><b>One command</b></div>
+        <div class="swap-was">
+          <div class="tools"><i>pip</i><i>cargo</i><i>go</i><i>npm</i><i>gradle</i><i>xcodebuild</i></div>
+          <em>one toolchain a language</em>
+        </div>
+        <div class="swap-is">
+          <div class="tools one"><i>suraes</i></div>
+          <em>build · run · test · bench · fmt · doc · add</em>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="lead">
+      <div class="eyebrow">One language, each part</div>
+      <h2>It is only worth it if it is good at every one of them.</h2>
+      <p>So each part is measured against the tool people use for it today. Each card says whether it is
+        in release 0.6.2 or still on the main branch, and where suraes does not replace that tool yet.</p>
+    </div>
+    <div class="parts">
+      <div class="part">
+        <div class="part-name"><b>The model</b><span class="chip in">in 0.6.2</span></div>
+        <p><code>std.ai.llm</code> loads a GGUF file and runs it on the CPU or an Apple GPU. Answers come back as typed values, functions are tools, LoRA adapters train on the GPU, and <code>suraes serve</code> is an OpenAI-compatible server.</p>
+        <div class="part-proof"><b>107%</b><span>of llama.cpp's speed generating text, in 418 MB instead of 735, from a 0.5 MB program instead of 21.6. There is no CUDA backend, so training a large model still means Python</span></div>
+      </div>
+      <div class="part">
+        <div class="part-name"><b>The fast parts</b><span class="chip in">in 0.6.2</span></div>
+        <p>There is no second language to drop into. Tensors with their shapes in the type, autodiff, <code>arena</code> blocks, and real threads are in the language, compiled by its own backend.</p>
+        <div class="part-proof"><b>9 of 9</b><span>benchmark programs where suraes is fastest of eleven languages; about twice C and Rust on a matrix product</span></div>
+      </div>
+      <div class="part">
+        <div class="part-name"><b>The server</b><span class="chip in">in 0.6.2</span></div>
+        <p><a href="packages.html">Thirty packages</a> written in suraes: PostgreSQL, MySQL, Redis, SQLite, MongoDB, Kafka, NATS, S3, gRPC, MCP, a web framework, WebSocket. TLS and the cryptography under them are suraes too; there is no OpenSSL.</p>
+        <div class="part-proof"><b>1.9×</b><span>libpq at most, for the PostgreSQL client; each package's guide shows the whole benchmark, with the workloads it loses</span></div>
+      </div>
+      <div class="part">
+        <div class="part-name"><b>The iPhone and Android app</b><span class="chip next">on main</span></div>
+        <p>A UI toolkit that lays out and paints every pixel itself, like Flutter, with no Swift, Kotlin, or Java in the app: about 145 parts, 336 icons, Arabic and Devanagari shaped as HarfBuzz shapes them.</p>
+        <div class="part-proof"><b>1.8 s</b><span>to hot-reload a change. Tested on an iOS simulator and an Android emulator; it has not run on a real phone yet</span></div>
+      </div>
+      <div class="part">
+        <div class="part-name"><b>The desktop</b><span class="chip part-mixed">in 0.6.2 · on main</span></div>
+        <p>Command-line tools and services on macOS and Linux are in the release, and Windows programs are built from those. The compiler on Windows itself, and windows drawn by the toolkit, are on the main branch.</p>
+        <div class="part-proof"><b>2.9 ms</b><span>for a program to start, and 0.07 s to build a small one</span></div>
+      </div>
+      <div class="part">
+        <div class="part-name"><b>The web</b><span class="chip part-mixed">in 0.6.2 · on main</span></div>
+        <p>Programs compile to WebAssembly: the <a href="play/">playground</a> is the compiler itself, running in your browser. Tasks, HTTP, and the toolkit's canvas in a page are on the main branch, a first step.</p>
+        <div class="part-proof"><b>0</b><span>servers behind the playground: the compiler runs on your machine. It does not replace JavaScript for an ordinary web page</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="lead">
+      <div class="eyebrow">One compiler for all of it</div>
+      <h2>And it refuses the mistakes that used to wait for production.</h2>
+    </div>
+    <div class="refusals">
+      <div class="refusal">
+        <div class="refusal-what"><span>01</span><h3>A wrong shape</h3><p>before the program exists</p></div>
+        <pre class="code"><code class="language-suraes"><span class="kw">let</span> x = randn(<span class="num">32</span>, <span class="num">784</span>)
+<span class="kw">let</span> w = randn(<span class="num">100</span>, <span class="num">10</span>)
+<span class="kw">let</span> y = x @ w</code></pre>
+        <div class="refusal-says"><span class="e">error:</span> matmul expects [N, K] @ [K, M], but found Float[32, 784] @ Float[100, 10] (K: 784 ≠ 100)</div>
+      </div>
+      <div class="refusal">
+        <div class="refusal-what"><span>02</span><h3>A data race</h3><p>before the program exists</p></div>
+        <pre class="code"><code class="language-suraes"><span class="kw">var</span> total = <span class="num">0</span>
+<span class="kw">par</span> <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">1000</span> {
+    total += i
+}</code></pre>
+        <div class="refusal-says"><span class="e">error:</span> `total` is mutated by many parallel iterations (data race)<i>to sum, use `xs.parSum()`</i></div>
+      </div>
+      <div class="refusal">
+        <div class="refusal-what"><span>03</span><h3>Slow code</h3><p>before the program exists</p></div>
+        <pre class="code"><code class="language-suraes"><span class="kw">for</span> w <span class="kw">in</span> words {
+    <span class="kw">if</span> counts.keys().contains(w) {
+        counts[w] += <span class="num">1</span>
+    }
+}</code></pre>
+        <div class="refusal-says"><span class="e">error:</span> `counts.keys().contains(…)` builds a list of every key and then searches it<i>use `counts.containsKey(k)`</i></div>
+      </div>
+      <div class="refusal">
+        <div class="refusal-what"><span>04</span><h3>A leak</h3><p>when <code>main</code> returns</p></div>
+        <pre class="code"><code class="language-suraes">a.next = some(b)
+b.next = some(a)</code></pre>
+        <div class="refusal-says"><span class="e">error:</span> memory leak: 2 block(s) of program values were not freed when `main` returned<i>`next: weak Node?` fixes it</i></div>
+      </div>
+    </div>
+    <p class="refuses-foot">Memory is freed without a garbage collector and without lifetime annotations: every value has
+      one owner, and a block left behind when <code>main</code> returns fails the program. The check cannot be turned off.</p>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="lead">
+      <div class="eyebrow">Written in suraes</div>
+      <h2>One language only holds if nothing underneath is another.</h2>
+    </div>
+    <div class="down" aria-label="What a suraes program stands on, layer by layer, and what is usually there instead">
+      <div class="down-head"><span>what a program stands on</span><span>written in</span><span>usually there instead</span></div>
+      <div class="down-layer yours"><b>Your program</b><span>the model, the server, the app</span><i>suraes</i><em></em></div>
+      <div class="down-layer"><b>Packages</b><span>database, queue, and protocol clients</span><i>suraes</i><em>libpq · hiredis · librdkafka</em></div>
+      <div class="down-layer"><b>Models</b><span>tensors, autodiff, the GGUF runtime</span><i>suraes</i><em>llama.cpp · PyTorch</em></div>
+      <div class="down-layer"><b>Pixels</b><span>fonts, text shaping, images, drawing <small class="chip next">on main</small></span><i>suraes</i><em>Skia · HarfBuzz · FreeType</em></div>
+      <div class="down-layer"><b>Network</b><span>TCP, HTTP, TLS 1.3 and 1.2, cryptography</span><i>suraes</i><em>OpenSSL · libcurl</em></div>
+      <div class="down-layer"><b>Runtime</b><span>memory, lightweight tasks, channels</span><i>suraes</i><em>a garbage collector</em></div>
+      <div class="down-layer"><b>Compiler</b><span>AArch64, x86-64, and WebAssembly backends</span><i>suraes</i><em>LLVM</em></div>
+      <div class="down-layer ground"><b>The operating system</b><span>reached only through its C interfaces</span><i></i><em></em></div>
+    </div>
+    <p class="refuses-foot">The compiler builds itself, and its second and third builds must be the same file, byte for
+      byte. One package is the exception: <code>sqlite</code> loads the system's library.</p>
+    <p class="refuses-foot">When you do need what exists already, <code>import c "header.h"</code> calls C and
+      <code>import py "module"</code> reaches Python.</p>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="lead">
+      <div class="eyebrow">What suraes is not, yet</div>
+      <h2>The latest release is 0.6.2. Four things to know before you start.</h2>
+    </div>
+    <div class="nots">
+      <div><h3>Not on your phone yet</h3><p>The app side is on the main branch and is tested on a simulator, an emulator, and macOS. It has not run on a real phone, a real Windows machine, or a Linux desktop.</p></div>
+      <div><h3>Not faster than C on everything</h3><p>It has the shortest time on all nine of our <a href="benchmarks.html">benchmarks</a>, start-up included. They are small programs on one machine, an Apple M5; elsewhere C can still win.</p></div>
+      <div><h3>Not for low-level control</h3><p>References cannot be stored, layouts are the compiler's choice, and there are no macros. <code>std.unsafe</code> exists for the few places that need raw memory.</p></div>
+      <div><h3>Not finished</h3><p>There is no package registry and no debugger, the editor support has no completion yet, the only GPU backend is Metal, and the compiler's source is not public. The language may still change before 1.0.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="eyebrow">Where to go next</div>
+    <div class="onward">
+      <a href="learn/"><b>Learn suraes</b><span>a tutorial in thirteen chapters</span><i>→</i></a>
+      <a href="play/"><b>Try it in your browser</b><span>the compiler runs there, as WebAssembly</span><i>→</i></a>
+      <a href="compare/"><b>Compare it</b><span>with Python, Rust, Go, Swift, and Kotlin</span><i>→</i></a>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/reference/">Reference</a>
+<a href="api/">API</a>
+<a href="packages.html">Packages</a>
+<a href="ui.html">UI</a>
+<a href="play/">Playground</a>
+<a href="benchmarks.html">Benchmarks</a>
+<a href="compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

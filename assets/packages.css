@@ -1,0 +1,77 @@
+/* The Packages page: loaded only by packages.html, after site.css and the skin. */
+
+.pk-top { padding: 6.5rem 0 5rem; }
+.pk-top h1 { margin: 1.4rem 0 1.4rem; font-size: clamp(2.6rem, 5.4vw, 4.8rem); line-height: 1.02; }
+.pk-top .sub { max-width: 42rem; margin: 0; font-size: 1.2rem; line-height: 1.6; }
+
+/* A row of pills: the kinds of package here, and the tabs further down */
+.pk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; margin: 3.4rem 0 1.6rem; }
+.pills { position: relative; display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border: 1px solid rgba(238, 240, 234, 0.1); border-radius: 999px; background: rgba(9, 14, 12, 0.6); }
+.pills button { position: relative; z-index: 1; padding: 0.7rem 1.1rem; border: 0; border-radius: 999px; font: 500 0.66rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: #98a29c; background: none; cursor: pointer; transition: color 0.3s; }
+.pills button span { margin-left: 0.35rem; opacity: 0.55; }
+.pills button:hover { color: var(--paper); }
+.pills button[aria-pressed="true"], .pills button[aria-selected="true"] { color: #0e1512; }
+.pills button:focus-visible { outline: 1px solid var(--brass); outline-offset: 2px; }
+.pills > i { position: absolute; left: 0; top: 0; border-radius: 999px; background: var(--brass); }
+.pills.ready > i { transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.pk-hint { margin: 0; font: 0.64rem/1.5 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: #77847c; }
+
+/* The directory: a tile a package; an open one takes the whole row */
+.pks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 0.8rem; }
+.pk { border: 1px solid var(--hair); border-radius: 14px; background: rgba(9, 14, 12, 0.6); transition: border-color 0.3s, background 0.3s, opacity 0.3s; }
+.pk[hidden] { display: none; }
+.pk summary { display: block; height: 100%; padding: 1.1rem 1.1rem 1.15rem; border-radius: 14px; cursor: pointer; list-style: none; }
+.pk summary::-webkit-details-marker { display: none; }
+.pk summary:focus-visible { outline: 1px solid var(--brass); outline-offset: 2px; }
+.pk:not([open]):hover { border-color: rgba(201, 164, 92, 0.6); background: linear-gradient(180deg, rgba(201, 164, 92, 0.08), rgba(9, 14, 12, 0.6)); }
+.pk .pkg-head { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1.1rem; margin: 0; }
+.pk[open] .pkg-head { grid-template-columns: auto minmax(0, 1fr); }
+.pk .pkg-head img { width: 40px; height: 40px; border-radius: 11px; }
+.pk .pkg-head h3 { margin: 0 0 0.45rem; font: 500 1.05rem/1.1 var(--mono); letter-spacing: -0.01em; color: var(--paper); }
+.pk .from { display: block; font-size: 0.78rem; line-height: 1.45; color: #8d9891; }
+.pk .from code { display: inline-block; padding: 0; font-size: 0.66rem; letter-spacing: 0.06em; color: var(--brass); background: none; }
+.pk .from a { color: inherit; }
+
+.pk[open] { grid-column: 1 / -1; border-color: rgba(201, 164, 92, 0.5); background: linear-gradient(180deg, rgba(201, 164, 92, 0.07), rgba(9, 14, 12, 0.6) 9rem); box-shadow: 0 0 5rem -2.5rem rgba(201, 164, 92, 0.5); }
+.pk[open] summary { height: auto; padding: 1.6rem 1.8rem 0; }
+.pk[open] .pkg-head { position: relative; padding-right: 2.5rem; }
+.pk[open] .pkg-head::after { content: "×"; position: absolute; right: 0; top: -0.2rem; font-size: 1.5rem; line-height: 1; color: #77847c; }
+.pk[open] .pkg-head img { width: 52px; height: 52px; border-radius: 14px; }
+.pk[open] .pkg-head h3 { margin-top: 0.3rem; font-size: 1.5rem; }
+.pk[open] .from { font-size: 0.86rem; }
+.pk-body { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 0.8fr); align-items: start; gap: 2.4rem; padding: 1.6rem 1.8rem 1.8rem; animation: pk-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes pk-in { from { opacity: 0; transform: translateY(0.5rem); } }
+.pk-body .pkg-claim { margin: 0; font-size: 0.98rem; line-height: 1.6; color: #a3ada7; }
+.pk-body .pkg-claim b { display: block; margin-bottom: 0.6rem; font-size: 1.2rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.015em; color: var(--brass); }
+.pk-body .checks { margin: 0; }
+.pk-body .checks li { padding: 0.5rem 0; font-size: 0.9rem; line-height: 1.55; color: #b5bdb8; }
+.pk-body .checks li:first-child { padding-top: 0; }
+.pk-get pre.code.pkg-add { margin: 0 0 1.2rem; padding: 0.9rem 1.1rem; border-color: rgba(201, 164, 92, 0.4); }
+.pk-get pre.code.pkg-add code { font-size: 0.8rem; color: var(--paper); }
+.pk-get pre.code.pkg-add code::before { content: "$ "; color: var(--brass); }
+.pk-get .pkg-links { display: flex; flex-wrap: wrap; gap: 0.6rem 1.4rem; font: 500 0.64rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; }
+
+/* Benchmarks and the quick start: one at a time, under a row of pills */
+.lead { margin-bottom: 2.4rem; }
+.lead h2 { max-width: 46rem; margin: 1.2rem 0 0; padding: 0; background: none; font-size: clamp(1.8rem, 3.2vw, 2.7rem); line-height: 1.1; letter-spacing: -0.03em; }
+.lead p { max-width: 46rem; margin: 1.2rem 0 0; font-size: 1rem; line-height: 1.65; color: #a3ada7; }
+.tabbed { display: block; }
+.tabbed > .pills { margin-bottom: 1.4rem; }
+.tabbed > [hidden] { display: none; }
+.tabbed > .chart, .tabbed > .window { animation: pk-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tabbed > .chart { padding: 2.2rem 2.4rem 2rem; background: rgba(9, 14, 12, 0.6); border-color: var(--hair); }
+.tabbed > .chart > h3 { display: none; }
+.tabbed > .chart .sub { margin-bottom: 1.6rem; font: 0.64rem/1.5 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; }
+.tabbed > .window { max-width: 52rem; }
+.using { margin-top: 0; }
+
+@media (max-width: 68rem) { .pks { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 60rem) {
+  .pks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pk-body { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; padding: 1.2rem 1.2rem 1.4rem; }
+  .pk[open] summary { padding: 1.2rem 1.2rem 0; }
+  .pills { border-radius: 22px; }
+  .pills button { padding: 0.65rem 0.85rem; }
+  .tabbed > .chart { padding: 1.4rem 1.2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .pk-body, .tabbed > .chart, .tabbed > .window { animation: none; } }

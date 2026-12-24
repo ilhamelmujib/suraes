@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>suraes for Swift users - suraes</title>
+<link rel="stylesheet" href="../site.css?v=999280678">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-brass.svg" alt="">suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="python.html">Python</a></li>
+<li><a href="go.html">Go</a></li>
+<li><a href="rust.html">Rust</a></li>
+<li><a class="current" href="swift.html">Swift</a></li>
+<li><a href="kotlin.html">Kotlin</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="suraes-for-swift-users">suraes for Swift users</h1>
+<p>Much of suraes will look familiar to you, and that is on purpose. suraes took its value
+types, protocols, extensions, optionals, and collection syntax from Swift, and says so on
+its <a href="../docs/influences.html">Influences</a> page. It is still a different language. Errors,
+concurrency, and memory work in other ways, and a few forms that look like Swift do not
+behave like Swift.</p>
+<p>This page starts with those forms, because they are where your habits will mislead you.
+Then it shows the same code in both languages, topic by topic, and ends with what you
+gain and what you give up.</p>
+<h2 id="looks-the-same-behaves-differently">Looks the same, behaves differently</h2>
+<table>
+<thead>
+<tr><th></th><th>Swift</th><th>suraes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ages[&quot;bob&quot;]</code> on a dictionary</td><td>an optional</td><td>the value; a missing key panics. <code>ages.get(&quot;bob&quot;)</code> gives the optional</td></tr>
+<tr><td>Arguments</td><td>labels are part of the function's name: <code>move(to: p)</code></td><td>no labels. <code>move(p)</code>, or by name with <code>=</code>: <code>move(to=p)</code></td></tr>
+<tr><td>A declaration without a modifier</td><td><code>internal</code>: visible in the whole module</td><td>private to its file. <code>public</code> and <code>internal</code> are written out</td></tr>
+<tr><td>An unused variable</td><td>a warning</td><td>a compile error</td></tr>
+<tr><td><code>x!</code></td><td>unwraps or traps</td><td>not in the language. <code>x.unwrap()</code> does this, and the linter suggests <code>??</code> or <code>if let</code></td></tr>
+<tr><td><code>try</code>, <code>throws</code>, <code>catch</code></td><td>exceptions in the signature</td><td>not in the language. A function returns <code>Result[T, E]</code>, and <code>?</code> passes an error on</td></tr>
+<tr><td><code>async</code>, <code>await</code>, <code>actor</code></td><td>the concurrency model</td><td>not in the language. Tasks are ordinary code in a <code>scope</code></td></tr>
+<tr><td><code>class</code></td><td>needs an <code>init</code></td><td>has a memberwise constructor, like a <code>struct</code></td></tr>
+</tbody>
+</table>
+<p><code>Int</code> is 64 bits and <code>Float</code> is 32 bits, as in Swift on today's devices, and integer
+overflow stops the program in both.</p>
+<h2 id="spelling">Spelling</h2>
+<table>
+<thead>
+<tr><th>Swift</th><th>suraes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>func area() -&gt; Double</code></td><td><code>fun area() -&gt; Double</code></td></tr>
+<tr><td><code>switch shape { case .circle(let r): … }</code></td><td><code>when shape { .circle(r) -&gt; … }</code></td></tr>
+<tr><td><code>{ x in x * 2 }</code>, <code>$0</code></td><td><code>{ x -&gt; x * 2 }</code>, <code>it</code></td></tr>
+<tr><td><code>&quot;total: \(n)&quot;</code></td><td><code>&quot;total: {n}&quot;</code>, with a format if you want one: <code>&quot;{loss:.4}&quot;</code></td></tr>
+<tr><td><code>Array&lt;Int&gt;</code>, <code>Result&lt;Int, Error&gt;</code>, <code>func f&lt;T: Comparable&gt;</code></td><td><code>[Int]</code>, <code>Result[Int, Error]</code>, <code>fun f[T: Comparable]</code></td></tr>
+<tr><td><code>guard let x = find() else { return }</code></td><td><code>let x = find() else { return }</code></td></tr>
+<tr><td><code>1...n</code></td><td><code>1..=n</code></td></tr>
+<tr><td><code>/// - Parameter x:</code></td><td>a sentence in the comment that names <code>`x`</code></td></tr>
+</tbody>
+</table>
+<p><code>let</code>, <code>var</code>, <code>struct</code>, <code>enum</code>, <code>protocol</code>, <code>extension</code>, <code>mutating</code>, <code>inout</code>, <code>nil</code>,
+<code>??</code>, <code>?.</code>, <code>if let</code>, <code>[K: V]</code>, and <code>0..&lt;n</code> are written as you know them.</p>
+<h2 id="values-and-methods">Values and methods</h2>
+<pre class="code"><code class="language-swift">struct Temperature {
+    var celsius: Double
+
+    var fahrenheit: Double { celsius * 9 / 5 + 32 }
+
+    mutating func warm(by degrees: Double) {
+        celsius += degrees
+    }
+}
+
+var t = Temperature(celsius: 20)
+t.warm(by: 1.5)
+print(t.fahrenheit)</code></pre>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Temperature</span> {
+    celsius: <span class="ty">Double</span>
+
+    <span class="kw">var</span> fahrenheit: <span class="ty">Double</span> { celsius * <span class="num">9.0</span> / <span class="num">5.0</span> + <span class="num">32.0</span> }
+
+    <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">warm</span>(degrees: <span class="ty">Double</span>) {
+        celsius += degrees
+    }
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> t = <span class="ty">Temperature</span>(celsius=<span class="num">20.0</span>)
+    t.warm(<span class="num">1.5</span>)
+    print(t.fahrenheit)        <span class="com">// 70.7</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IFRlbXBlcmF0dXJlIHsKICAgIGNlbHNpdXM6IERvdWJsZQoKICAgIHZhciBmYWhyZW5oZWl0OiBEb3VibGUgeyBjZWxzaXVzICogOS4wIC8gNS4wICsgMzIuMCB9CgogICAgbXV0YXRpbmcgZnVuIHdhcm0oZGVncmVlczogRG91YmxlKSB7CiAgICAgICAgY2Vsc2l1cyArPSBkZWdyZWVzCiAgICB9Cn0KCmZ1biBtYWluKCkgewogICAgdmFyIHQgPSBUZW1wZXJhdHVyZShjZWxzaXVzPTIwLjApCiAgICB0Lndhcm0oMS41KQogICAgcHJpbnQodC5mYWhyZW5oZWl0KSAgICAgICAgLy8gNzAuNwp9">Run in the playground</a></p>
+<p>A field needs no <code>var</code>: whether it can change follows from the variable that holds the
+struct, as it does in Swift. Structs, lists, maps, sets, and strings are values with
+copy-on-write buffers, so this part of your intuition carries over unchanged.</p>
+<h2 id="enums-and-when">Enums and <code>when</code></h2>
+<pre class="code"><code class="language-swift">enum Shape {
+    case circle(radius: Double)
+    case square(side: Double)
+}
+
+func area(_ s: Shape) -&gt; Double {
+    switch s {
+    case .circle(let r): return .pi * r * r
+    case .square(let a): return a * a
+    }
+}</code></pre>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.math
+
+<span class="kw">enum</span> <span class="ty">Shape</span> {
+    circle(radius: <span class="ty">Double</span>)
+    square(side: <span class="ty">Double</span>)
+}
+
+<span class="kw">fun</span> <span class="fn">area</span>(s: <span class="ty">Shape</span>) -&gt; <span class="ty">Double</span> = <span class="kw">when</span> s {
+    .circle(r) -&gt; math.<span class="ty">PI</span> * r * r
+    .square(a) -&gt; a * a
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(area(.circle(<span class="num">2.0</span>)), area(.square(<span class="num">3.0</span>)))
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5tYXRoCgplbnVtIFNoYXBlIHsKICAgIGNpcmNsZShyYWRpdXM6IERvdWJsZSkKICAgIHNxdWFyZShzaWRlOiBEb3VibGUpCn0KCmZ1biBhcmVhKHM6IFNoYXBlKSAtPiBEb3VibGUgPSB3aGVuIHMgewogICAgLmNpcmNsZShyKSAtPiBtYXRoLlBJICogciAqIHIKICAgIC5zcXVhcmUoYSkgLT4gYSAqIGEKfQoKZnVuIG1haW4oKSB7CiAgICBwcmludChhcmVhKC5jaXJjbGUoMi4wKSksIGFyZWEoLnNxdWFyZSgzLjApKSkKfQ">Run in the playground</a></p>
+<p><code>when</code> is an expression and must cover every case, like <code>switch</code>. Without a subject it
+replaces a chain of <code>if</code> and <code>else if</code>.</p>
+<h2 id="errors">Errors</h2>
+<pre class="code"><code class="language-swift">enum PortError: Error { case outOfRange(Int) }
+
+func parsePort(_ text: String) throws -&gt; Int {
+    guard let port = Int(text) else { throw PortError.outOfRange(0) }
+    guard (1...65535).contains(port) else { throw PortError.outOfRange(port) }
+    return port
+}
+
+do {
+    print(try parsePort(&quot;8080&quot;))
+} catch {
+    print(error)
+}</code></pre>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">parsePort</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>] {
+    <span class="kw">let</span> port = text.parseInt()?
+    <span class="kw">if</span> port &lt; <span class="num">1</span> || port &gt; <span class="num">65535</span> {
+        <span class="kw">return</span> err(<span class="ty">Error</span>.msg(<span class="str">&quot;port out of range: {port}&quot;</span>))
+    }
+    ok(port)
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(parsePort(<span class="str">&quot;8080&quot;</span>), parsePort(<span class="str">&quot;99999&quot;</span>))
+    <span class="com">// ok(8080) err(Error(&quot;port out of range: 99999&quot;))</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIHBhcnNlUG9ydCh0ZXh0OiBTdHJpbmcpIC0-IFJlc3VsdFtJbnQsIEVycm9yXSB7CiAgICBsZXQgcG9ydCA9IHRleHQucGFyc2VJbnQoKT8KICAgIGlmIHBvcnQgPCAxIHx8IHBvcnQgPiA2NTUzNSB7CiAgICAgICAgcmV0dXJuIGVycihFcnJvci5tc2coInBvcnQgb3V0IG9mIHJhbmdlOiB7cG9ydH0iKSkKICAgIH0KICAgIG9rKHBvcnQpCn0KCmZ1biBtYWluKCkgewogICAgcHJpbnQocGFyc2VQb3J0KCI4MDgwIiksIHBhcnNlUG9ydCgiOTk5OTkiKSkKICAgIC8vIG9rKDgwODApIGVycihFcnJvcigicG9ydCBvdXQgb2YgcmFuZ2U6IDk5OTk5IikpCn0">Run in the playground</a></p>
+<p>An error is a value. <code>?</code> after a call returns the error to the caller, which is what
+<code>try</code> does, but the result is an ordinary <code>Result</code> that you can store, pass on, or match
+with <code>when</code>. There is no <code>throws</code> in a signature and no <code>do</code>/<code>catch</code>.</p>
+<h2 id="optionals">Optionals</h2>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">firstWord</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">String</span>? {
+    <span class="kw">let</span> words = text.splitWhitespace()
+    <span class="kw">if</span> words.isEmpty {
+        <span class="kw">return</span> <span class="lit">nil</span>
+    }
+    words[<span class="num">0</span>]
+}
+
+<span class="kw">fun</span> <span class="fn">describe</span>(text: <span class="ty">String</span>) -&gt; <span class="ty">String</span> {
+    <span class="kw">let</span> word = firstWord(text) <span class="kw">else</span> { <span class="kw">return</span> <span class="str">&quot;empty&quot;</span> }
+    <span class="str">&quot;starts with {word}&quot;</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(describe(<span class="str">&quot;hello world&quot;</span>), describe(<span class="str">&quot;&quot;</span>))     <span class="com">// starts with hello empty</span>
+    <span class="kw">let</span> ages = [<span class="str">&quot;ada&quot;</span>: <span class="num">36</span>]
+    print(ages[<span class="str">&quot;ada&quot;</span>], ages.get(<span class="str">&quot;bob&quot;</span>) ?? <span class="num">0</span>)         <span class="com">// 36 0</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGZpcnN0V29yZCh0ZXh0OiBTdHJpbmcpIC0-IFN0cmluZz8gewogICAgbGV0IHdvcmRzID0gdGV4dC5zcGxpdFdoaXRlc3BhY2UoKQogICAgaWYgd29yZHMuaXNFbXB0eSB7CiAgICAgICAgcmV0dXJuIG5pbAogICAgfQogICAgd29yZHNbMF0KfQoKZnVuIGRlc2NyaWJlKHRleHQ6IFN0cmluZykgLT4gU3RyaW5nIHsKICAgIGxldCB3b3JkID0gZmlyc3RXb3JkKHRleHQpIGVsc2UgeyByZXR1cm4gImVtcHR5IiB9CiAgICAic3RhcnRzIHdpdGgge3dvcmR9Igp9CgpmdW4gbWFpbigpIHsKICAgIHByaW50KGRlc2NyaWJlKCJoZWxsbyB3b3JsZCIpLCBkZXNjcmliZSgiIikpICAgICAvLyBzdGFydHMgd2l0aCBoZWxsbyBlbXB0eQogICAgbGV0IGFnZXMgPSBbImFkYSI6IDM2XQogICAgcHJpbnQoYWdlc1siYWRhIl0sIGFnZXMuZ2V0KCJib2IiKSA_PyAwKSAgICAgICAgIC8vIDM2IDAKfQ">Run in the playground</a></p>
+<p><code>T?</code>, <code>nil</code>, <code>??</code>, <code>?.</code>, and <code>if let</code> are Swift's. <code>let … else</code> does the work of <code>guard</code>
+without a keyword of its own. The one trap is the subscript of a map, shown in the last
+line.</p>
+<h2 id="concurrency">Concurrency</h2>
+<pre class="code"><code class="language-swift">func count(_ lo: Int, _ hi: Int) -&gt; Int {
+    (lo..&lt;hi).filter { $0 % 7 == 0 }.count
+}
+
+async let a = count(0, 50_000)
+async let b = count(50_000, 100_000)
+let total = await a + b</code></pre>
+<pre class="code"><code class="language-suraes"><span class="kw">fun</span> <span class="fn">count</span>(lo: <span class="ty">Int</span>, hi: <span class="ty">Int</span>) -&gt; <span class="ty">Int</span> = (lo..&lt;hi).filter { it % <span class="num">7</span> == <span class="num">0</span> }.count
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> total = <span class="kw">scope</span> {
+        <span class="kw">let</span> a = <span class="kw">spawn</span> count(<span class="num">0</span>, <span class="num">50000</span>)
+        <span class="kw">let</span> b = <span class="kw">spawn</span> count(<span class="num">50000</span>, <span class="num">100000</span>)
+        a.join() + b.join()
+    }
+    print(total)                                     <span class="com">// 14286</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=ZnVuIGNvdW50KGxvOiBJbnQsIGhpOiBJbnQpIC0-IEludCA9IChsby4uPGhpKS5maWx0ZXIgeyBpdCAlIDcgPT0gMCB9LmNvdW50CgpmdW4gbWFpbigpIHsKICAgIGxldCB0b3RhbCA9IHNjb3BlIHsKICAgICAgICBsZXQgYSA9IHNwYXduIGNvdW50KDAsIDUwMDAwKQogICAgICAgIGxldCBiID0gc3Bhd24gY291bnQoNTAwMDAsIDEwMDAwMCkKICAgICAgICBhLmpvaW4oKSArIGIuam9pbigpCiAgICB9CiAgICBwcmludCh0b3RhbCkgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgLy8gMTQyODYKfQ">Run in the playground</a></p>
+<p>There is no <code>async</code> and no <code>await</code>, so a function does not have to be marked to be
+called from a task, and a library does not come in two versions. <code>spawn</code> works only
+inside a <code>scope</code>, which waits for its tasks. <code>Sendable</code> exists and is inferred. A data
+race is a compile error; shared state that changes goes through a <code>Mutex</code> or a <code>Channel</code>
+instead of an <code>actor</code>.</p>
+<h2 id="what-swift-does-not-have">What Swift does not have</h2>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.ai.*
+
+<span class="kw">fun</span> <span class="fn">linear</span>[<span class="ty">B</span>: dim, <span class="ty">I</span>: dim, <span class="ty">O</span>: dim](x: <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">I</span>], w: <span class="ty">Float</span>[<span class="ty">I</span>, <span class="ty">O</span>], b: <span class="ty">Float</span>[<span class="ty">O</span>]) -&gt; <span class="ty">Float</span>[<span class="ty">B</span>, <span class="ty">O</span>] {
+    x @ w + b
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> squares = [<span class="num">0</span>, <span class="num">0</span>, <span class="num">0</span>, <span class="num">0</span>]
+    <span class="kw">par</span> <span class="kw">for</span> i <span class="kw">in</span> <span class="num">0</span>..&lt;<span class="num">4</span> {
+        squares[i] = i * i       <span class="com">// compiles only because each turn writes its own element</span>
+    }
+    print(squares)
+
+    <span class="kw">let</span> logits = <span class="kw">arena</span> { linear(randn(<span class="num">32</span>, <span class="num">784</span>), randn(<span class="num">784</span>, <span class="num">10</span>), zeros(<span class="num">10</span>)) }
+    print(logits.shape)          <span class="com">// (32, 10); everything else made in the block is freed</span>
+}</code></pre>
+<p class="run"><a href="../play/#code=aW1wb3J0IHN0ZC5haS4qCgpmdW4gbGluZWFyW0I6IGRpbSwgSTogZGltLCBPOiBkaW1dKHg6IEZsb2F0W0IsIEldLCB3OiBGbG9hdFtJLCBPXSwgYjogRmxvYXRbT10pIC0-IEZsb2F0W0IsIE9dIHsKICAgIHggQCB3ICsgYgp9CgpmdW4gbWFpbigpIHsKICAgIHZhciBzcXVhcmVzID0gWzAsIDAsIDAsIDBdCiAgICBwYXIgZm9yIGkgaW4gMC4uPDQgewogICAgICAgIHNxdWFyZXNbaV0gPSBpICogaSAgICAgICAvLyBjb21waWxlcyBvbmx5IGJlY2F1c2UgZWFjaCB0dXJuIHdyaXRlcyBpdHMgb3duIGVsZW1lbnQKICAgIH0KICAgIHByaW50KHNxdWFyZXMpCgogICAgbGV0IGxvZ2l0cyA9IGFyZW5hIHsgbGluZWFyKHJhbmRuKDMyLCA3ODQpLCByYW5kbig3ODQsIDEwKSwgemVyb3MoMTApKSB9CiAgICBwcmludChsb2dpdHMuc2hhcGUpICAgICAgICAgIC8vICgzMiwgMTApOyBldmVyeXRoaW5nIGVsc2UgbWFkZSBpbiB0aGUgYmxvY2sgaXMgZnJlZWQKfQ">Run in the playground</a></p>
+<p>Tensor shapes are part of the type, <code>par for</code> is checked for independent writes, and an
+<code>arena</code> frees a whole region at once.</p>
+<h2 id="what-you-gain">What you gain</h2>
+<ul>
+<li><strong>Speed.</strong> On our <a href="../benchmarks.html">benchmarks</a> suraes has the shortest time of
+eleven languages, Swift among them, on all nine programs.</li>
+<li><strong>Errors as values,</strong> with one mechanism (<code>Result</code> and <code>?</code>) instead of <code>throws</code>,
+optionals, and <code>Result</code> side by side.</li>
+<li><strong>Concurrency without <code>async</code>:</strong> no function coloring, and tasks that cannot outlive
+their scope.</li>
+<li><strong>Tensors and autodiff in the language,</strong> with shapes checked at compile time.</li>
+<li><strong>Arenas in the language.</strong></li>
+<li><strong>One tool on every platform:</strong> the same <code>suraes</code> command on macOS and Linux builds,
+tests, formats, and documents.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<ul>
+<li><strong>Apple's frameworks and tools.</strong> SwiftUI, UIKit, Foundation, Xcode, and Instruments
+are Swift's. suraes calls C directly, not Objective-C or Swift.</li>
+<li><strong>Maturity.</strong> Swift has had a stable ABI on Apple's platforms since 2019, and a large
+community. suraes is at
+0.6.2, may still change, and its compiler is not open source.</li>
+<li><strong>Argument labels.</strong> Calls are shorter, and they do not read as phrases.</li>
+<li><strong><code>async</code>/<code>await</code> and actors,</strong> and the libraries built on them.</li>
+<li><strong>Language features:</strong> property wrappers, result builders, macros, key paths, and
+opaque <code>some</code> types have no counterpart.</li>
+</ul>
+<nav class="pager">
+<a class="prev" href="rust.html">← Rust</a>
+<a class="next" href="kotlin.html">Kotlin →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#looks-the-same-behaves-differently">Looks the same, behaves differently</a></li>
+<li class="h2"><a href="#spelling">Spelling</a></li>
+<li class="h2"><a href="#values-and-methods">Values and methods</a></li>
+<li class="h2"><a href="#enums-and-when">Enums and when</a></li>
+<li class="h2"><a href="#errors">Errors</a></li>
+<li class="h2"><a href="#optionals">Optionals</a></li>
+<li class="h2"><a href="#concurrency">Concurrency</a></li>
+<li class="h2"><a href="#what-swift-does-not-have">What Swift does not have</a></li>
+<li class="h2"><a href="#what-you-gain">What you gain</a></li>
+<li class="h2"><a href="#what-you-give-up">What you give up</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>
