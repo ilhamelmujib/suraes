@@ -36,6 +36,7 @@ export interface HermesRouter {
 }
 import {pathsOfUriList, readImageFile} from '../services/images.ts';
 import {HERMES, nameOf, whereModelsAre} from '../services/model-catalog.ts';
+import {canSetUpHermes} from '../services/hermes-setup.ts';
 import type {Combo, Router} from '../services/router-models.ts';
 import {RouterWatch} from '../services/router-watch.ts';
 import type {SessionStore} from '../services/sessions.ts';
@@ -174,12 +175,12 @@ export class ChatController {
     // only a model that was chosen: none is picked for you
     const model = s.model;
     this.model = model;
-    const mac = this.platform === 'darwin';
+    const canSetUp = canSetUpHermes(this.platform);
     if (!model) {
       this.setStatus({
         state: 'nomodel',
         message: whereModelsAre(),
-        setup: mac && !agents.hermesReady(s.hermesPath),
+        setup: canSetUp && !agents.hermesReady(s.hermesPath),
       });
       return;
     }
@@ -188,7 +189,7 @@ export class ChatController {
         this.setStatus({
           state: 'nomodel',
           message: 'Hermes is not set up on this machine yet',
-          setup: mac,
+          setup: canSetUp,
         });
         return;
       }

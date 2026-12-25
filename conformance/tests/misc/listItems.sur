@@ -1,0 +1,130 @@
+// `if`, `for` and `when` among the elements of a list, and a list after a call.
+class N {
+    public k: String
+    public c: [N] = []
+}
+
+enum State {
+    idle
+    busy
+    failed(String)
+}
+
+fun T(s: String) -> N = N(k=s)
+
+fun Col(children: [N], gap: Int = 0) -> N = N(k="col{gap}", c=children)
+
+fun Sec(title: String, children: [N], key: String = "") -> N = N(k="{title}/{key}", c=children)
+
+fun Tap(children: [N], take f: () -> String) -> N = N(k=f(), c=children)
+
+extension N {
+    fun key(s: String) -> N {
+        self.k = self.k + "#" + s
+        self
+    }
+}
+
+fun show(n: N) -> String = if n.c.isEmpty { n.k } else { "{n.k}({n.c.map { show(it) }.join(" ")})" }
+
+fun page(on: Bool, names: [String], s: State, extra: String?) -> N {
+    Col(gap=4) [
+        T("title")
+        if on { T("banner") }
+        // a comment between
+        if let some(x) = extra {
+            T("extra")
+            T(x)
+        } else if on {
+            T("none")
+        }
+        for (i, n) in names.enumerate() {
+            let k = "{i}{n}"
+            if i == 1 {
+                continue
+            }
+            T(k)
+                .key("row")
+        }
+        when s {
+            .idle -> {}
+            .busy -> T("spinner")
+            .failed(why) -> {
+                T("oops")
+                T(why)
+            }
+        }
+        Sec("More", key="m") [
+            T("a"), T("b")
+            if !on { T("off") }
+        ]
+        Tap() [
+            T("in")
+        ] { "tapped" }.key("t")
+    ].key("page")
+}
+
+fun evens(n: Int) -> [Int] = [0, for i in 1..=n { if i % 2 == 0 { i } }, if n > 3 { 100 }]
+
+fun first(xs: [Int]) -> [Int]? {
+    some([for x in xs { if x < 0 { return nil }; x * 2 }])
+}
+
+fun main() {
+    print(show(page(true, ["x", "y", "z"], .failed("why"), nil)))
+    print(show(page(false, [], .idle, some("e"))))
+    print(show(page(false, ["q"], .busy, nil)))
+    print("{evens(7)} {evens(2)}")
+    print("{first([1, 2]) ?? []} {first([1, -2]) == nil}")
+    let l: [Int?] = [1, nil, if evens(1).isEmpty { 5 } else { 6 }, for x in [7] { x }]
+    print("{l}")
+    let d: [Double] = [1, if l.isEmpty { 2 }, for _ in 0..<2 { 0.5 }]
+    print("{d}")
+    let states: [State] = [.idle, if d.count > 2 { .busy }]
+    print("{states.count} {([if false { 1 }]).count}")
+    let nested = [[1, if true { 2 }], if true { [for x in 0..<3 { x }] }]
+    print("{nested}")
+    print(parse(["1", "2"]))
+    print(parse(["1", "x", "3"]))
+    print(pairs())
+    let table = Table(rows=[
+        for r in 0..<2 {
+            [for c in 0..<3 { if c != r { "{r}{c}" } }]
+        },
+    ])
+    print(table.rows)
+    print(grid(2, extra="x") [
+        for i in 0..<2 { "cell {i}" }
+    ])
+    print(f(1) [0] + f(3)[1])
+}
+
+struct Table {
+    rows: [[String]]
+}
+
+fun f(n: Int) -> [Int] = [n, n + 1]
+
+fun grid(columns: Int, cells: [String], extra: String) -> String = "{columns} {cells} {extra}"
+
+fun read(s: String) -> Result[String, String] =
+    if s == "x" { err("not a number: {s}") } else { ok("<{s}>") }
+
+/// An element that fails ends the function; what was added is freed.
+fun parse(xs: [String]) -> Result[[String], String] =
+    ok(["{xs.count}", for x in xs { read(x)? }])
+
+fun pairs() -> String = grid(1, extra="") [
+    outer: for a in 1..=3 {
+        for b in 1..=3 {
+            if b == a {
+                continue outer
+            }
+            if a == 3 {
+                break outer
+            }
+            "{a}{b}"
+        }
+    }
+    "end"
+]

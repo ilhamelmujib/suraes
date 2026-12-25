@@ -66,6 +66,7 @@ export class Recording {
     });
     proc.stderr.on('data', (d: Buffer) => (err += String(d)));
     proc.on('error', e => (err += e.message));
+    proc.stdin.on('error', () => {});
     proc.on('close', code => {
       this.ended = true;
       if (rest) line(rest);

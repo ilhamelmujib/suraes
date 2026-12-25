@@ -82,6 +82,8 @@ export class SuraesAgent implements AgentBackend {
       return;
     }
     this.child = child;
+    // it may end just before a write: its exit says so, not the broken pipe
+    child.stdin.on('error', () => {});
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (data: string) => this.onData(data));
     child.stderr.setEncoding('utf8');

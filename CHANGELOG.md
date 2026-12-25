@@ -22,6 +22,16 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`if` and `for` among the elements of a list.** `[a, if on { b }, for x in xs { f(x) }]`
+  adds `b` when `on` holds and `f(x)` for every `x`; an `if` or `when` branch may give several
+  elements or, with `{}`, none. It works in every list and compiles to a loop that adds to one
+  list.
+- **A list after a call, with a line for each element.** `Column(gap=8) [`, the elements on
+  lines of their own without commas, `]` is `Column([…], gap=8)`: the list is the argument after
+  those given by position. The `[` follows the `)` and a space and ends its line. Code that
+  took an element of a call's result that way (`f(x) [` and the index on the next line) has
+  to put it on one line: none was found in suraes, its packages and its samples. `suraes fmt`,
+  the grammar of the reference and the Tree-sitter grammar know the form.
 - **`@derive(Record)` reads structs and lists inside a record.** A field may now be another
   struct with `@derive(Record)`, a list of numbers, booleans, strings or such structs, or an
   optional of one. `RecordReader` gains `fieldRecord`, `fieldList` and `itemCount`, with
@@ -538,6 +548,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **Windows: `Conn.shutdown` wakes a task that is already reading.** The read went on until the
+  other side closed or the connection's timeout ran out; the web package's `server.stop(grace=)`
+  took a minute because of it. A read after `shutdown` now reads the end there too, instead of
+  failing.
 - **A variable named like a module.** With `import address`, a parameter `address: String` could not be
   used as `address.startsWith(…)`: the error said that the module has no `startsWith`. The variable is
   meant now when the module has no such name.

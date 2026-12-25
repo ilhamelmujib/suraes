@@ -10,6 +10,7 @@ import {
   modelFolders,
   nameOf,
 } from '../services/model-catalog.ts';
+import {canSetUpHermes} from '../services/hermes-setup.ts';
 import type {CatalogModel} from '../services/model-catalog.ts';
 import type {SessionStore} from '../services/sessions.ts';
 import {chosenModel, config, hermesPath} from './settings.ts';
@@ -54,7 +55,8 @@ export async function chooseModel(
     const notes = [m.bits ? `${m.bits}-bit` : '', gigabytes(m.size)].filter(
       Boolean,
     );
-    if (m.size > memory * 0.75) notes.push("too big for this Mac's memory");
+    if (m.size > memory * 0.75)
+      notes.push("too big for this computer's memory");
     else if (m.params !== undefined && m.params < 1.5) {
       notes.push('small: quick, simple answers');
     }
@@ -77,7 +79,7 @@ export async function chooseModel(
     const routers = controller.hermesRouters();
     if (routers.length > 0) {
       items.push({
-        label: '9Router on this Mac',
+        label: '9Router on this computer',
         kind: vscode.QuickPickItemKind.Separator,
       });
       const now = controller.status.hermesModelId;
@@ -90,7 +92,7 @@ export async function chooseModel(
         });
       }
     }
-  } else if (process.platform === 'darwin') {
+  } else if (canSetUpHermes()) {
     items.push({
       label: '$(cloud-download) Set up Hermes…',
       description:

@@ -1,4 +1,4 @@
-// Sets up Hermes Agent for the chat on a Mac, from nothing: 9router (a router on this
+// Sets up Hermes Agent for the chat on macOS and Linux, from nothing: 9router (a router on this
 // machine) with a key and a combo of free models that need no account, Hermes itself,
 // its settings pointed at 9router, and the sandbox that keeps it in the open folder.
 // What is there already is kept: each step looks first. No VS Code API here: the
@@ -87,7 +87,23 @@ export interface SetupOptions {
   readonly askRouter?: (key: string, model: string) => Promise<RouterAnswer>;
   readonly findNode?: (where?: Where) => string | undefined;
   readonly platform?: string;
+  readonly linux?: LinuxSystem;
+  /** Starts a program that stays; gives what stops it. */
+  readonly background?: (
+    command: readonly string[],
+    env: NodeJS.ProcessEnv,
+  ) => () => void;
 }
+
+/** What router-setup.js answers. */
+interface RouterSetup {
+  readonly ok: boolean;
+  readonly error?: string;
+  readonly key: string;
+  readonly models: readonly string[];
+  readonly created: {readonly key: boolean; readonly combo: boolean};
+}
+const NOTHING = {key: '', models: [], created: {key: false, combo: false}};
 
 /** What the set-up did. */
 export interface SetupResult {
@@ -97,12 +113,171 @@ export interface SetupResult {
   readonly launcher: string;
 }
 
-/** The files of the sandbox, from the extension's hermes/ folder, and where they go. */
-const SANDBOX_FILES = [
-  {from: 'sandbox.sb', to: ['.hermes', 'sandbox.sb'], mode: 0o644},
-  {from: 'launchctl', to: ['.hermes', 'sandbox-bin', 'launchctl'], mode: 0o755},
-  {from: 'hermes-here.sh', to: ['.hermes', 'hermes-here.sh'], mode: 0o755},
-];
+interface SandboxFile {
+  readonly from: string;
+  readonly to: readonly string[];
+  readonly mode: number;
+}
+
+/** The files of the sandbox, from the extension's hermes/ folder, and where they go: a
+ *  profile of sandbox-exec on macOS, bubblewrap on Linux. */
+const SANDBOX_FILES: Record<'darwin' | 'linux', readonly SandboxFile[]> = {
+  darwin: [
+    {from: 'sandbox.sb', to: ['.hermes', 'sandbox.sb'], mode: 0o644},
+    {
+      from: 'launchctl',
+      to: ['.hermes', 'sandbox-bin', 'launchctl'],
+      mode: 0o755,
+    },
+    {from: 'hermes-here.sh', to: ['.hermes', 'hermes-here.sh'], mode: 0o755},
+  ],
+  linux: [
+    {
+      from: 'hermes-here-linux.sh',
+      to: ['.hermes', 'hermes-here.sh'],
+      mode: 0o755,
+    },
+  ],
+};
+
+/** Whether the set-up works on this system (its sandbox exists there). */
+export function canSetUpHermes(platform: string = process.platform): boolean {
+  return platform === 'darwin' || platform === 'linux';
+}
+
+/** A Linux system: its package manager, and whether AppArmor keeps programs without a
+ *  profile from making a sandbox (Ubuntu from 23.10). */
+export interface LinuxSystem {
+  readonly manager: 'apt-get' | 'dnf' | 'pacman' | 'zypper' | undefined;
+  readonly restricted: boolean;
+}
+
+function linuxSystem(): LinuxSystem {
+  const managers = ['apt-get', 'dnf', 'pacman', 'zypper'] as const;
+  let restricted = false;
+  try {
+    restricted =
+      fs
+        .readFileSync(
+          '/proc/sys/kernel/apparmor_restrict_unprivileged_userns',
+          'utf8',
+        )
+        .trim() === '1';
+  } catch {
+    // (no such restriction)
+  }
+  return {
+    manager: managers.find(m => executable(path.join('/usr/bin', m))),
+    restricted,
+  };
+}
+
+/** The command that installs `packages`; undefined when the package manager is not known. */
+export function packagesCommand(
+  {manager, restricted}: LinuxSystem,
+  packages: readonly string[],
+): string | undefined {
+  const names = packages.join(' ');
+  switch (manager) {
+    case 'apt-get': {
+      const install = `sudo apt-get update && sudo apt-get install -y ${names}`;
+      // Ubuntu's own profile for bubblewrap, which it ships but does not turn on
+      const profile = 'bwrap-userns-restrict';
+      return restricted
+        ? `${install} apparmor-profiles && sudo cp /usr/share/apparmor/extra-profiles/${profile} /etc/apparmor.d/ && sudo apparmor_parser -r /etc/apparmor.d/${profile}`
+        : install;
+    }
+    case 'dnf':
+      return `sudo dnf install -y ${names}`;
+    case 'pacman':
+      return `sudo pacman -S --needed --noconfirm ${names}`;
+    case 'zypper':
+      return `sudo zypper install -y ${names}`;
+    default:
+      return undefined;
+  }
+}
+
+/** The packages Linux lacks for Hermes and its sandbox. bubblewrap is also named when it
+ *  is there but may not make a sandbox. */
+export async function missingOnLinux(
+  run: NonNullable<SetupOptions['run']>,
+  env: NodeJS.ProcessEnv,
+): Promise<string[]> {
+  const works = async (command: string, ...args: string[]) =>
+    (await run(command, args, {env})).code === 0;
+  const missing: string[] = [];
+  const probe = ['--ro-bind', '/', '/', '--unshare-pid', '--proc', '/proc'];
+  if (!(await works('bwrap', ...probe, 'true'))) missing.push('bubblewrap');
+  if (!(await works('git', '--version'))) missing.push('git');
+  if (!(await works('curl', '--version'))) missing.push('curl');
+  return missing;
+}
+
+/** Starts `command` in the background, on its own; gives what stops it and its children. */
+function startBackground(
+  [program = '', ...args]: readonly string[],
+  env: NodeJS.ProcessEnv,
+): () => void {
+  const child = spawn(program, args, {env, detached: true, stdio: 'ignore'});
+  child.on('error', () => {});
+  child.unref();
+  return () => {
+    try {
+      if (child.pid) process.kill(-child.pid, 'SIGTERM');
+    } catch {
+      // already gone
+    }
+  };
+}
+
+/** 9router as a service of the user (systemd), started now and at each login; whether
+ *  systemd took it. */
+async function startWithSystemd(
+  run: NonNullable<SetupOptions['run']>,
+  home: string,
+  env: NodeJS.ProcessEnv,
+  command: readonly string[],
+): Promise<boolean> {
+  const quote = (s: string) =>
+    `"${s.replace(/[\\"]/g, '\\$&').replace(/%/g, '%%').replace(/\$/g, '$$$$')}"`;
+  const unit = path.join(home, '.config', 'systemd', 'user', '9router.service');
+  if (!fs.existsSync(unit)) {
+    fs.mkdirSync(path.dirname(unit), {recursive: true});
+    fs.writeFileSync(
+      unit,
+      `[Unit]
+Description=9router, a router of AI models on this machine
+After=network-online.target
+
+[Service]
+ExecStart=${command.map(quote).join(' ')}
+Environment=${quote(`PATH=${path.dirname(command[0] ?? '')}:/usr/local/bin:/usr/bin:/bin`)}
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+`,
+    );
+  }
+  await run('systemctl', ['--user', 'daemon-reload'], {env});
+  const enable = ['--user', 'enable', '--now', '9router.service'];
+  return (await run('systemctl', enable, {env})).code === 0;
+}
+
+/** Whether new files may be made in `dir`, or in the nearest folder above it that exists. */
+function writable(dir: string): boolean {
+  for (let d = dir; ; d = path.dirname(d)) {
+    if (fs.existsSync(d) || d === path.dirname(d)) {
+      try {
+        fs.accessSync(d, fs.constants.W_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  }
+}
 
 /** A version folder's name (v24.2.1) as numbers, to sort by. */
 function versionOf(name: string): number[] {
@@ -267,10 +442,13 @@ function askRouter(
 /** An error the programmer can act on (`action`: what the view offers to do). */
 export class SetupError extends Error {
   readonly action: string | undefined;
+  /** With the action 'packages': the command that installs them. */
+  readonly command: string | undefined;
 
-  constructor(message: string, action?: string) {
+  constructor(message: string, action?: string, command?: string) {
     super(message);
     this.action = action;
+    this.command = command;
   }
 }
 
@@ -303,10 +481,26 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
     ? async (port: number, _ms: number) => listen(port)
     : waitListening;
   const changed: string[] = [];
-  if ((o.platform || process.platform) !== 'darwin') {
+  const platform = o.platform || process.platform;
+  if (platform !== 'darwin' && platform !== 'linux') {
     throw new SetupError(
-      'Setting up Hermes here needs macOS (its sandbox is a macOS one). On other systems, install Hermes yourself and set "suraes.chat.hermesPath".',
+      'Setting up Hermes here needs macOS or Linux (its sandbox uses theirs). On other systems, install Hermes yourself and set "suraes.chat.hermesPath".',
     );
+  }
+
+  // 0. on Linux: the sandbox and what Hermes's installer needs, from the system's packages
+  if (platform === 'linux') {
+    step('Looking for the sandbox (bubblewrap)');
+    const missing = await missingOnLinux(run, env);
+    if (missing.length > 0) {
+      const system = o.linux || linuxSystem();
+      const names = missing.join(', ');
+      throw new SetupError(
+        `Hermes needs ${names} from your system${system.restricted && missing.includes('bubblewrap') ? ', and permission for its sandbox' : ''}.`,
+        'packages',
+        packagesCommand(system, missing),
+      );
+    }
   }
 
   // 1. node, for 9router
@@ -327,90 +521,121 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
   // 2. 9router
   cancelled();
   step('Installing 9router');
-  const root = await run(npm, ['root', '-g'], {env: withNode});
-  let pkg = path.join(root.out.trim(), '9router');
+  const globalRoot = async (...where: string[]) =>
+    (await run(npm, ['root', '-g', ...where], {env: withNode})).out.trim();
+  let pkg = path.join(await globalRoot(), '9router');
+  // a Node.js of the system keeps its packages where only root may write
+  const own = ['--prefix', path.join(home, '.local')];
+  let where: string[] = [];
+  if (
+    !fs.existsSync(path.join(pkg, 'cli.js')) &&
+    !writable(path.dirname(pkg))
+  ) {
+    where = own;
+    pkg = path.join(await globalRoot(...where), '9router');
+  }
   if (!fs.existsSync(path.join(pkg, 'cli.js'))) {
-    log('$ npm install -g 9router\n');
-    const r = await run(npm, ['install', '-g', '9router'], {env: withNode});
+    log(`$ npm install -g ${[...where, '9router'].join(' ')}\n`);
+    const r = await run(npm, ['install', '-g', ...where, '9router'], {
+      env: withNode,
+    });
     if (r.code !== 0)
       throw new SetupError(
         'npm could not install 9router (see the output).',
         'log',
       );
-    pkg = path.join(
-      (await run(npm, ['root', '-g'], {env: withNode})).out.trim(),
-      '9router',
-    );
+    pkg = path.join(await globalRoot(...where), '9router');
     if (!fs.existsSync(path.join(pkg, 'cli.js')))
       throw new SetupError(`9router is not where npm puts it (${pkg}).`, 'log');
     changed.push('installed 9router');
   }
 
-  // 3. 9router running, and at each login (its own launch agent)
+  // 3. 9router running, and at each login (its own launch agent; on Linux a systemd unit),
+  // 4. with a key for Hermes and the combo of free models
   cancelled();
   step('Starting 9router');
-  if (!(await isListening(ROUTER_PORT))) {
-    const autostart = path.join(pkg, 'src', 'cli', 'tray', 'autostart.js');
-    const script = `require(${JSON.stringify(autostart)}).enableAutoStart(${JSON.stringify(path.join(pkg, 'cli.js'))})`;
-    await run(node, ['-e', script], {env: withNode});
-    if (!(await waitFor(ROUTER_PORT, 30000))) {
-      // not through launchd: started here, in the background
-      const child = spawn(
-        node,
-        [path.join(pkg, 'cli.js'), '--tray', '--skip-update', '--no-browser'],
-        {env: withNode, detached: true, stdio: 'ignore'},
+  const models = async (): Promise<RouterSetup> => {
+    const options = {
+      keyName: KEY_NAME,
+      comboName: COMBO,
+      prefer: PREFERRED,
+      port: ROUTER_PORT,
+    };
+    const r = await run(
+      node,
+      [path.join(o.bundle, 'router-setup.js'), pkg, JSON.stringify(options)],
+      {env: withNode, quiet: true},
+    );
+    let router: RouterSetup;
+    try {
+      router = JSON.parse(r.out.trim().split('\n').pop() || '');
+    } catch {
+      router = {ok: false, error: 'no answer', ...NOTHING};
+    }
+    if (!router.ok) throw new SetupError(`9router: ${router.error}`, 'log');
+    if (router.created.key)
+      changed.push(`made the key "${KEY_NAME}" in 9router`);
+    if (router.created.combo)
+      changed.push(
+        `made the combo "${COMBO}" (${router.models.length} free models)`,
       );
-      child.unref();
+    return router;
+  };
+  const ask = o.askRouter || askRouter;
+  if (!(await isListening(ROUTER_PORT))) {
+    const command = [
+      node,
+      path.join(pkg, 'cli.js'),
+      '--tray',
+      '--skip-update',
+      '--no-browser',
+      // (its default is every network of this machine)
+      '--host',
+      '127.0.0.1',
+    ];
+    const background = o.background || startBackground;
+    // Its first request to a free model fetches a module that only a new start finds: one
+    // run for that, before the one that stays.
+    const fetched = path.join(
+      ...[home, '.9router', 'runtime', 'node_modules', 'wreq-js'],
+    );
+    if (!fs.existsSync(fetched)) {
+      const stop = background(command, withNode);
+      try {
+        if (await waitFor(ROUTER_PORT, 60000))
+          await ask((await models()).key, COMBO);
+      } finally {
+        stop();
+      }
+      for (let i = 0; i < 40 && (await isListening(ROUTER_PORT)); i++)
+        await new Promise(r => setTimeout(r, 250));
+      cancelled();
+    }
+    let atLogin = true;
+    if (platform === 'linux') {
+      atLogin = await startWithSystemd(run, home, withNode, command);
+    } else {
+      const autostart = path.join(pkg, 'src', 'cli', 'tray', 'autostart.js');
+      const script = `require(${JSON.stringify(autostart)}).enableAutoStart(${JSON.stringify(path.join(pkg, 'cli.js'))})`;
+      await run(node, ['-e', script], {env: withNode});
+    }
+    if (!atLogin || !(await waitFor(ROUTER_PORT, 30000))) {
+      // not through launchd or systemd: started here, in the background
+      atLogin = false;
+      background(command, withNode);
       if (!(await waitFor(ROUTER_PORT, 30000)))
         throw new SetupError(
           `9router did not start (nothing on port ${ROUTER_PORT}).`,
           'log',
         );
     }
-    changed.push('started 9router (and at each login)');
+    changed.push(
+      atLogin ? 'started 9router (and at each login)' : 'started 9router',
+    );
   }
-
-  // 4. a key for Hermes and the combo of free models
   cancelled();
   step('Preparing the free models');
-  const r = await run(
-    node,
-    [
-      path.join(o.bundle, 'router-setup.js'),
-      pkg,
-      JSON.stringify({
-        keyName: KEY_NAME,
-        comboName: COMBO,
-        prefer: PREFERRED,
-        port: ROUTER_PORT,
-      }),
-    ],
-    {env: withNode, quiet: true},
-  );
-  let router: {
-    ok: boolean;
-    error?: string;
-    key: string;
-    models: string[];
-    created: {key: boolean; combo: boolean};
-  };
-  try {
-    router = JSON.parse(r.out.trim().split('\n').pop() || '');
-  } catch {
-    router = {
-      ok: false,
-      error: 'no answer',
-      key: '',
-      models: [],
-      created: {key: false, combo: false},
-    };
-  }
-  if (!router.ok) throw new SetupError(`9router: ${router.error}`, 'log');
-  if (router.created.key) changed.push(`made the key "${KEY_NAME}" in 9router`);
-  if (router.created.combo)
-    changed.push(
-      `made the combo "${COMBO}" (${router.models.length} free models)`,
-    );
+  const router = await models();
 
   // 5. Hermes
   cancelled();
@@ -420,14 +645,23 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
     log(
       `$ curl -fsSL ${HERMES_INSTALL} | bash -s -- ${HERMES_INSTALL_FLAGS}\n`,
     );
-    const i = await run(
-      '/bin/bash',
-      [
-        '-c',
-        `set -o pipefail; curl -fsSL ${HERMES_INSTALL} | bash -s -- ${HERMES_INSTALL_FLAGS}`,
-      ],
-      {env: withNode, cwd: home},
-    );
+    const install = () =>
+      run(
+        '/bin/bash',
+        [
+          '-c',
+          `set -o pipefail; curl -fsSL ${HERMES_INSTALL} | bash -s -- ${HERMES_INSTALL_FLAGS}`,
+        ],
+        {env: withNode, cwd: home},
+      );
+    let i = await install();
+    if (i.code !== 0) {
+      // it downloads a lot: one broken connection must not end the set-up, and it keeps
+      // what it has
+      cancelled();
+      log('— the installer stopped; once more\n');
+      i = await install();
+    }
     if (i.code !== 0 || !executable(hermes))
       throw new SetupError(
         'The Hermes installer did not finish (see the output).',
@@ -503,7 +737,7 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
   // 7. the sandbox (a file of ours that is older is replaced; one changed by hand is kept aside)
   cancelled();
   step('Installing the sandbox');
-  for (const f of SANDBOX_FILES) {
+  for (const f of SANDBOX_FILES[platform]) {
     const want = fs.readFileSync(path.join(o.bundle, f.from), 'utf8');
     const to = path.join(home, ...f.to);
     let have: string | undefined;
@@ -538,7 +772,7 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
   // 8. one short question to the free models
   cancelled();
   step('Checking the free models');
-  const answer = await (o.askRouter || askRouter)(router.key, COMBO);
+  const answer = await ask(router.key, COMBO);
   if (!answer.ok) log(`9router answered ${answer.status}: ${answer.text}\n`);
   return {changed, model: COMBO, routerOk: answer.ok, launcher: link};
 }

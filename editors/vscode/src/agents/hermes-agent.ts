@@ -1,5 +1,5 @@
 // The agent of Hermes Agent (`hermes acp`, the Agent Client Protocol: JSON-RPC lines on
-// stdin/stdout), started through `hermes-here`, which runs it in a macOS sandbox that
+// stdin/stdout), started through `hermes-here`, which runs it in a sandbox that
 // lets it write only in the project folder. ACP's message and thought chunks become
 // `piece` and `thinking`, its tool calls `tool` and `result`, a permission request with
 // a diff an `edit` (Accept/Reject), any other permission request a `permission`.
@@ -154,6 +154,8 @@ export class HermesAgent implements AgentBackend {
       return;
     }
     this.child = child;
+    // it may end just before a write: its exit says so, not the broken pipe
+    child.stdin.on('error', () => {});
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (data: string) => this.onData(data));
     child.stderr.setEncoding('utf8');

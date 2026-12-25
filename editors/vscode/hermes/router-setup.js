@@ -33,9 +33,14 @@ async function main() {
   // the free models that call tools and hold Hermes's 64K context, those preferred first
   const listed = check(await api.getAvailableModels(), 'models');
   const all = (listed.models || listed.data || (Array.isArray(listed) ? listed : [])).filter((m) => m && m.id);
-  const fit = (m) => m.capabilities && m.capabilities.tools === true && (m.context_length || 0) >= 64000;
+  // (9router 0.6.5 moved the context length into the capabilities)
+  const context = (m) => m.context_length || (m.capabilities && m.capabilities.contextWindow) || 0;
+  const fit = (m) => m.capabilities && m.capabilities.tools === true && context(m) >= 64000;
   const free = all.filter((m) => m.id.startsWith('oc/') && fit(m)).map((m) => m.id);
-  const models = [...o.prefer.filter((id) => free.includes(id)), ...free.filter((id) => !o.prefer.includes(id))];
+  // A 9router that was just installed lists a few models of its own instead of the ones
+  // there are now: then the preferred ones go in unseen (a combo skips one that fails).
+  const known = o.prefer.filter((id) => free.includes(id));
+  const models = [...(known.length > 0 ? known : o.prefer), ...free.filter((id) => !o.prefer.includes(id))];
 
   const combos = check(await api.getCombos(), 'combos').combos || [];
   let combo = combos.find((c) => c.name === o.comboName);
