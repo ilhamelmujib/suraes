@@ -55,6 +55,7 @@ module.exports = grammar({
     $._lambda_open,
     $._head_open,
     $._body_open,
+    $._list_open,
     $._string_content,
     $._tstring_content,
     $.block_comment,
@@ -574,12 +575,28 @@ module.exports = grammar({
       prec.left(
         PREC.call,
         choice(
-          seq(field('function', $._expression), field('arguments', $.arguments), optional(field('trailing', $.trailing_lambda))),
+          seq(
+            field('function', $._expression),
+            field('arguments', $.arguments),
+            optional(field('items', $.list_block)),
+            optional(field('trailing', $.trailing_lambda)),
+          ),
           seq(field('function', choice($.identifier, $.member_expression, $.call_expression)), field('trailing', $.trailing_lambda)),
         ),
       ),
 
     trailing_lambda: ($) => $.lambda_expression,
+
+    // `Column(gap=8) [`, a line for each element, `]`
+    list_block: ($) =>
+      seq(
+        alias($._list_open, '['),
+        optional($._terms),
+        optional(seq($._block_item, repeat(seq($._list_sep, $._block_item)), optional($._list_sep))),
+        ']',
+      ),
+
+    _list_sep: ($) => choice(seq(',', optional($._terms)), $._terms),
 
     parenthesized_expression: ($) => seq('(', $._expression, ')'),
     unit_expression: (_) => seq('(', ')'),

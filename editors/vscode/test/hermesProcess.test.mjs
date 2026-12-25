@@ -4,7 +4,7 @@
 // cancels the turn, and a new conversation opens a new session.
 
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, realpathSync } from 'node:fs';
+import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -137,5 +137,18 @@ const why = new Promise((resolve) => refused.onExit(resolve));
 refused.start();
 const x = await why;
 assert.ok(x.stderr.length > 0);
+
+// a Hermes that no longer reads when it is written to: its exit is the news, and the
+// broken pipe is no error of its own (it would end this test)
+const deaf = path.join(mkdtempSync(path.join(tmpdir(), 'deaf-')), 'hermes-here');
+writeFileSync(deaf, '#!/bin/sh\nexec <&-\nsleep 0.6\nexit 3\n', { mode: 0o755 });
+const gone = new HermesProcess(deaf, project);
+const ended = new Promise((resolve) => gone.onExit(resolve));
+gone.start();
+// it closes its stdin while this program is busy, so that nothing has noticed it yet
+await new Promise((resolve) => setImmediate(resolve));
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+gone.write({ jsonrpc: '2.0', method: 'late' });
+assert.equal((await ended).code, 3);
 
 console.log('hermesProcess: ok');

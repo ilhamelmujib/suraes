@@ -1,11 +1,12 @@
 // hermesSetup: the set-up of Hermes from nothing, with the commands faked in a home made here.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { setupHermes, hermesReady, findNode, withEnvValue, SetupError, KEY_ENV } from '../src/services/hermes-setup.ts';
+import { setupHermes, canSetUpHermes, packagesCommand, hermesReady, findNode, withEnvValue, SetupError, KEY_ENV } from '../src/services/hermes-setup.ts';
 const bundle = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'hermes');
 
 assert.equal(withEnvValue('', 'K', 'v'), 'K=v\n');
@@ -21,7 +22,7 @@ const exe = (file, text = '#!/bin/sh\n') => {
 
 /** A fake machine: commands recorded and answered; npm, 9router, and the Hermes installer
  *  make their files as the real ones would. */
-function machine(home, { hermesModel = '', routerUp = false } = {}) {
+function machine(home, { hermesModel = '', routerUp = false, breaks = 0 } = {}) {
   const calls = [];
   const globalRoot = path.join(home, 'npm-global');
   const state = { routerUp, base: hermesModel, asked: [] };
@@ -44,7 +45,9 @@ function machine(home, { hermesModel = '', routerUp = false } = {}) {
       assert.equal(o.keyName, 'hermes-key');
       return { code: 0, out: JSON.stringify({ ok: true, key: 'sk-test', combo: o.comboName, models: o.prefer.slice(0, 3), created: { key: true, combo: true } }) + '\n' };
     }
+    if (name === 'curl') return { code: 0, out: '' };
     if (name === 'bash') {
+      if (breaks-- > 0) return { code: 1, out: '' };
       exe(path.join(home, '.local', 'bin', 'hermes'));
       return { code: 0, out: '' };
     }
@@ -55,7 +58,17 @@ function machine(home, { hermesModel = '', routerUp = false } = {}) {
     if (name === 'hermes' && args[1] === 'set') return { code: 0, out: '' };
     return { code: 127, out: '' };
   };
-  return { calls, state, run };
+  // 9router started for its first request, then stopped
+  const background = (command) => {
+    assert.ok(command.includes('127.0.0.1'), 'it listens on this machine only');
+    state.routerUp = true;
+    calls.push('background start');
+    return () => {
+      state.routerUp = false;
+      calls.push('background stop');
+    };
+  };
+  return { calls, state, run, background };
 }
 
 try {
@@ -71,6 +84,7 @@ try {
     platform: 'darwin',
     bundle,
     run: m.run,
+    background: m.background,
     step: (s) => steps.push(s),
     listening: async () => m.state.routerUp,
     askRouter: async (key, model) => ({ ok: key === 'sk-test' && model === 'hermes-combo', status: 200, text: '' }),
@@ -82,7 +96,9 @@ try {
   assert.equal(result.routerOk, true);
   assert.deepEqual(m.state.asked, [], 'no question: Hermes had no model');
   assert.ok(m.calls.includes('npm install -g 9router'));
-  assert.ok(m.calls.some((c) => c.startsWith('bash -c set -o pipefail; curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive') && c.includes('--no-gateway-service')));
+  assert.ok(m.calls.indexOf('background stop') < m.calls.findIndex((c) => c.startsWith('node -e')), 'the one that stays starts after the first run');
+  assert.ok(m.calls.some((c) => c.startsWith('curl -fsSL https://hermes-agent.nousresearch.com/install.sh -o ')));
+  assert.ok(m.calls.some((c) => /^bash \S+install\.sh --non-interactive .*--no-gateway-service$/.test(c)));
   assert.ok(m.calls.includes('hermes config set model.default hermes-combo'));
   assert.ok(m.calls.includes(`hermes config set model.api_key \${${KEY_ENV}}`), 'the key by its name, not its value');
   assert.ok(m.calls.includes('hermes config set model.context_length 65536'));
@@ -134,8 +150,82 @@ try {
     setupHermes({ home: bare, env: { PATH: '' }, platform: 'darwin', bundle, run: machine(bare).run, listening: async () => false, findNode: () => undefined }),
     (err) => err instanceof SetupError && err.action === 'node',
   );
-  // not a Mac
-  await assert.rejects(setupHermes({ home: bare, env: {}, platform: 'linux', bundle }), /needs macOS/);
+  // router-setup.js with a fake 9router: the models of a new install (0.6.5), and of one
+  // that knows the free models of now
+  const fakeRouter = (models) => {
+    const pkg = fs.mkdtempSync(path.join(dir, '9router-'));
+    fs.mkdirSync(path.join(pkg, 'src/cli/api'), { recursive: true });
+    fs.writeFileSync(path.join(pkg, 'src/cli/api/client.js'), `const ok = (data) => async () => ({ success: true, data });
+module.exports = { configure() {}, getSettings: ok({ requireApiKey: true }), getApiKeys: ok({ keys: [] }), getCombos: ok({ combos: [] }),
+  createApiKey: ok({ key: 'k' }), createCombo: async (c) => ({ success: true, data: c }), getAvailableModels: ok({ data: ${JSON.stringify(models)} }) };`);
+    const out = execFileSync(process.execPath, [path.join(bundle, 'router-setup.js'), pkg, JSON.stringify({ keyName: 'k', comboName: 'c', prefer: ['oc/a', 'oc/b'] })], { encoding: 'utf8' });
+    return JSON.parse(out).models;
+  };
+  const tools = (contextWindow) => ({ tools: true, contextWindow });
+  assert.deepEqual(fakeRouter([{ id: 'oc/new', capabilities: tools(1e6) }]), ['oc/a', 'oc/b', 'oc/new'], 'the preferred ones, though not listed');
+  assert.deepEqual(fakeRouter([{ id: 'oc/z', capabilities: tools(1e6) }, { id: 'oc/b', context_length: 2e5, capabilities: { tools: true } }, { id: 'oc/small', capabilities: tools(8000) }, { id: 'x/y', capabilities: tools(1e6) }]), ['oc/b', 'oc/z']);
+
+  // Windows: no sandbox there yet
+  await assert.rejects(setupHermes({ home: bare, env: {}, platform: 'win32', bundle }), /macOS or Linux/);
+  assert.deepEqual(['darwin', 'linux', 'win32'].map((p) => canSetUpHermes(p)), [true, true, false]);
+
+  // Linux: what the system lacks is named, with the command that installs it
+  const ubuntu = { manager: 'apt-get', restricted: true };
+  const lacking = (names) => async (cmd) => ({ code: names.includes(cmd) ? -1 : 0, out: '' });
+  await assert.rejects(
+    setupHermes({ home: bare, env: {}, platform: 'linux', linux: ubuntu, bundle, run: lacking(['bwrap', 'git']) }),
+    (err) => {
+      assert.equal(err.action, 'packages');
+      assert.match(err.message, /bubblewrap, git/);
+      assert.match(err.command, /apt-get install -y bubblewrap git apparmor-profiles && .*apparmor_parser -r/);
+      return true;
+    },
+  );
+  assert.equal(packagesCommand({ manager: 'dnf', restricted: false }, ['git']), 'sudo dnf install -y git');
+  assert.equal(packagesCommand({ manager: undefined, restricted: false }, ['git']), undefined);
+
+  // Linux from nothing: packages under ~/.local when the system's folder is root's, a
+  // service of systemd, and the bubblewrap sandbox
+  const tux = path.join(dir, 'tux');
+  exe(path.join(tux, 'nodebin', 'node'));
+  exe(path.join(tux, 'nodebin', 'npm'));
+  // (the first download of Hermes breaks off)
+  const l = machine(tux, { breaks: 1 });
+  const rootOnly = path.join(dir, 'usr-lib');
+  fs.mkdirSync(rootOnly, { mode: 0o555 });
+  const linuxRun = async (cmd, args, opts) => {
+    if (['bwrap', 'git', 'curl'].includes(cmd)) return { code: 0, out: '' };
+    if (cmd === 'systemctl') {
+      l.calls.push(['systemctl', ...args].join(' '));
+      l.state.routerUp = args.includes('--now');
+      return { code: 0, out: '' };
+    }
+    if (path.basename(cmd) === 'npm' && args[0] === 'root' && !args.includes('--prefix'))
+      return { code: 0, out: path.join(rootOnly, 'node_modules') + '\n' };
+    return l.run(cmd, args, opts);
+  };
+  await setupHermes({
+    home: tux,
+    env: { PATH: path.join(tux, 'nodebin') },
+    platform: 'linux',
+    linux: ubuntu,
+    bundle,
+    run: linuxRun,
+    background: l.background,
+    listening: async () => l.state.routerUp,
+    askRouter: async () => ({ ok: true }),
+  });
+  if (process.getuid() !== 0) assert.ok(l.calls.includes(`npm install -g --prefix ${path.join(tux, '.local')} 9router`));
+  assert.equal(l.calls.filter((c) => c.startsWith('bash ')).length, 2, 'the installer is tried again');
+  assert.ok(l.calls.includes('systemctl --user enable --now 9router.service'));
+  const unit = fs.readFileSync(path.join(tux, '.config/systemd/user/9router.service'), 'utf8');
+  assert.match(unit, /^ExecStart="[^"]*\/nodebin\/node" "[^"]*\/9router\/cli\.js" "--tray"/m);
+  assert.equal(
+    fs.readFileSync(path.join(tux, '.hermes/hermes-here.sh'), 'utf8'),
+    fs.readFileSync(path.join(bundle, 'hermes-here-linux.sh'), 'utf8'),
+  );
+  assert.ok(!fs.existsSync(path.join(tux, '.hermes/sandbox.sb')), 'nothing of the macOS sandbox');
+  assert.ok(hermesReady({ home: tux }));
 
   // cancelled
   const ctl = new AbortController();

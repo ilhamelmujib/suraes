@@ -217,7 +217,10 @@ postfix_expr   = primary { call_suffix | index_suffix | "." member_name | "?." m
                  (* a trailing lambda: after a name, a field, or a call, on the same line, a lambda
                     is the call's last argument: `xs.map { it * 2 }`, `xs.fold(0) { a, x -> a + x }` *)
 member_name    = IDENT | KEYWORD | INT_LIT ;                           (* t.0 = tuple element; it.take(3) *)
-call_suffix    = [ type_args ] "(" [ arg_list ] ")" ;
+call_suffix    = [ type_args ] "(" [ arg_list ] ")" [ list_block ] ;
+list_block     = "[" NL { NL } { list_line ( "," | NL ) { NL } } [ list_line ] "]" ;
+                 (* a list with a line for each element, after a call and a space: `Column(gap=8) [` *)
+list_line      = stmt ;
 arg_list       = arg { "," arg } [ "," ] ;
 arg            = [ IDENT "=" ] [ "&" ] expr ;                          (* named argument, inout *)
 index_suffix   = "[" index_item { "," index_item } [ "," ] "]" ;
@@ -297,7 +300,8 @@ Notable differences from other languages:
 1. **Braces in conditions.** In `if`, `while`, `for … in`, and `when`, a `{` after the condition is a trailing lambda when the condition goes on after its `}` to another `{` on the same line, and the start of the block otherwise: `if xs.any { it > 3 } {`, `if xs.filter { it > 0 }.isEmpty {`, `when pool.with { c -> load(c) } {` take a lambda; `if xs.isEmpty { return }` and `if ok { a } else { b }` are blocks. (Go and Rust always read the first `{` as the block; suraes looks one line further, since its lambdas are written in braces.)
 2. **`{` as a body = block.** In body position (after `->` in a `when` arm, after `spawn`, `defer`, `fun …`, `if`, `for`, `scope`, `arena`, `unsafe`, `do`), `{` always opens a **block**. In any other expression position, `{` opens a **lambda**. Maps are always written with square brackets, `[k: v]` and `[:]`, so a `{` never starts a map.
 3. **Generics vs. indexing.** `name[...]` is interpreted as **type arguments** if `name` refers to a type or a generic function, and as an **index** if it refers to a value. This is decided during name resolution, not by the parser (as in Go). The parser builds a neutral `Subscript` node whose elements may be **expressions, types, or dimensions** (`?`, `Float[?, 784]`). Name resolution then determines which are valid: `x.expectShape[?, 784]()`, `io.loadNpy[Float[?, 784]](…)`.
-4. **Dtype + square brackets = tensor type.** `Float[B, 784]` in type position is a tensor. In expression position, `Float(x)` is a conversion.
+4. **A `[` that ends its line after a call = a list.** `f(x) [` with a space before the `[` and nothing after it on the line (but a comment) opens a list with a line for each element, which becomes an argument of the call (03 §3.10). In any other place `f(x)[i]` and `f(x) [i]` take an element.
+5. **Dtype + square brackets = tensor type.** `Float[B, 784]` in type position is a tensor. In expression position, `Float(x)` is a conversion.
 5. **An implicit member `.name`** is valid only when the expected type is already known from context (return type, parameter type, annotation, or a preceding list element).
 6. **Old syntax.** Code written before the current syntax (`|x| x + 1`, `{k: v}`, `int`, `0..n`, `extend`) is an error that names the new spelling; `suraes fmt --migrate` rewrites a file.
 7. **Named arguments.** `f(lr=0.1)`: inside an argument list, `IDENT "="` always denotes a named argument. Assignment is not an expression, so there is no ambiguity.

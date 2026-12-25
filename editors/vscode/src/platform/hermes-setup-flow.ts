@@ -7,7 +7,12 @@ import path from 'node:path';
 import * as vscode from 'vscode';
 import type {HostMessage} from '../../../chat-core/src/index.ts';
 import {HERMES} from '../services/model-catalog.ts';
-import {SetupError, setupHermes} from '../services/hermes-setup.ts';
+import {
+  SetupError,
+  missingOnLinux,
+  runCommand,
+  setupHermes,
+} from '../services/hermes-setup.ts';
 import {expandHome} from '../services/suraes-bin.ts';
 import {chosenModel, config} from './settings.ts';
 
@@ -41,6 +46,7 @@ export class HermesSetupFlow {
     ));
     out.appendLine(`— set-up of Hermes, ${new Date().toLocaleString()}`);
     const ctl = new AbortController();
+    let again = false;
     try {
       const result = await vscode.window.withProgress(
         {
@@ -112,6 +118,11 @@ export class HermesSetupFlow {
     } catch (err) {
       const e = err as Error;
       out.appendLine(`— stopped: ${e.message}`);
+      if (err instanceof SetupError && err.action === 'packages') {
+        this.post({type: 'setupStep', title: undefined});
+        again = await this.installPackages(e.message, err.command);
+        return;
+      }
       const actions =
         err instanceof SetupError && err.action === 'node'
           ? ['Get Node.js']
@@ -128,6 +139,52 @@ export class HermesSetupFlow {
       } else if (pick) out.show(true);
     } finally {
       this.running = false;
+      if (again) void this.run();
     }
+  }
+
+  /** Runs `command` (sudo) in a terminal, where the password is typed; whether everything
+   *  is there afterwards. */
+  private async installPackages(
+    message: string,
+    command: string | undefined,
+  ): Promise<boolean> {
+    const install = 'Install';
+    if (!command) {
+      void vscode.window.showErrorMessage(
+        `Hermes set-up: ${message} Install them with your package manager, then set up Hermes again.`,
+      );
+      return false;
+    }
+    const pick = await vscode.window.showInformationMessage(
+      message,
+      {
+        modal: true,
+        detail: `This runs in a terminal and asks for your password:\n\n${command}`,
+      },
+      install,
+    );
+    if (pick !== install) return false;
+    const terminal = vscode.window.createTerminal({name: 'suraes: Hermes'});
+    terminal.show();
+    terminal.sendText(command);
+    return vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: 'Setting up Hermes: waiting for the terminal',
+        cancellable: true,
+      },
+      async (_progress, token) => {
+        while (
+          !token.isCancellationRequested &&
+          terminal.exitStatus === undefined
+        ) {
+          if ((await missingOnLinux(runCommand, process.env)).length === 0)
+            return true;
+          await new Promise(r => setTimeout(r, 2000));
+        }
+        return false;
+      },
+    );
   }
 }

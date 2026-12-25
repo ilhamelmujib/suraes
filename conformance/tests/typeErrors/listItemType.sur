@@ -1,0 +1,6 @@
+// expect: mismatched types in list element: expected `Int`, found `String`
+fun main() {
+    let on = [1].isEmpty
+    let l: [Int] = [1, if on { "x" }]
+    print(l)
+}

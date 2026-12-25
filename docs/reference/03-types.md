@@ -433,6 +433,7 @@ Protocols that **must be implemented by hand**: `Error`, `Into` (how `?` convert
 
 - Functions are values: `let f: (Int) -> Int = square`.
 - Closures: `{ x -> x * 2 }`, `{ a, b -> a + b }`, or `{ it * 2 }` (one parameter named `it`). Parameter types are inferred from context; if the context is insufficient, annotate them: `{ x: Int -> … }`. A closure has no return type annotation; use a named `fun` for that.
+- **Lists after a call.** `f(gap=8) [`, a line for each element, and `]` is the call with that list as the argument after those given by position: `f([…], gap=8)`. The `[` follows the `)` and a space, and ends its line. In it, as in a block, each line that is an expression is an element, `let` and `var` name things for the lines after them, and a comma may end an element. A trailing lambda may follow the `]`. See [Elements that depend on something](#elements-that-depend-on-something).
 - **Trailing lambdas.** A closure written in braces right after a call (on the same line) is its last argument; with no other arguments the parentheses can go. Parameters come before `->`; without parameters, a closure that uses `it` takes one parameter named `it` (an `it` only used in closures inside it does not count). A closure with an implicit `it` inside another one is an error (E0112): name one of the parameters. Its body is a block, so the last expression is its value.
 
 ```suraes
@@ -444,6 +445,28 @@ pairs.map { (n, s) -> "{s}{n}" }
 
   Use `it` only in short closures that are not nested in another closure, and inside an `if`, `while`, `for`, or `when` header put the call in parentheses: `if (xs.any { it > 3 }) { … }`.
 - The rules for how closures capture variables are described in [04 §4.6](04-memory.md#46-closures).
+
+### Elements that depend on something
+
+In a list, an `if` without an `else` gives its elements or none, and a `for` those of every
+turn. In their blocks each line that is an expression is an element, `let`, `var` and
+assignments work as usual, and `continue` and `break` leave the loop. An `if` with an
+`else`, or a `when`, whose branches each end in one value and hold no other is one element,
+as anywhere; else each branch gives the elements on its lines (`{}` gives none).
+
+```suraes
+fun menu(isAdmin: Bool, names: [String]) -> [String] = [
+    "Home",
+    if isAdmin {
+        "Users"
+        "Settings"
+    },
+    for (i, n) in names.enumerate() { "{i + 1}. {n}" },
+]
+```
+
+All elements have one type, which the place of the list gives or else its first element. A
+fixed array and a map take no such elements.
 
 ## 3.11 Type inference
 

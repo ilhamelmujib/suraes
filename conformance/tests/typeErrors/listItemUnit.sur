@@ -1,0 +1,4 @@
+// expect: mismatched types in list element: expected `Int`, found `()`
+fun main() {
+    print([1, for x in [1, 2] { print(x) }])
+}
