@@ -15,10 +15,12 @@ The chat of the VS Code extension is not in this plugin.
 
 ## Requirements
 
-- The `suraes` command: download a release or build it from source (see the
-  [installation guide](https://ilhamelmujib.github.io/suraes/install.html)). The plugin
-  looks for it on the `PATH`, then in `~/.suraes/bin`, `~/.local/bin`, Homebrew and Nix.
-  For any other place, set **Settings | Tools | suraes**.
+- The `suraes` command. When there is none, a bar over the `.sur` file offers **Install
+  suraes** (macOS and Linux): it downloads the newest release from GitHub, checks it against
+  the release's SHA256SUMS, and puts it in `~/.suraes/bin`. One that is there already is
+  found on the `PATH`, in `~/.suraes/bin`, `~/.local/bin`, Homebrew and Nix; for any other
+  place, set **Settings | Tools | suraes**. Other ways to install:
+  [installation guide](https://ilhamelmujib.github.io/suraes/install.html).
 - The plugin [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij), which connects
   the IDE to the language server. The IDE installs it together with this plugin. It is
   used, and not the IDE's own LSP support, because that one is missing from Android

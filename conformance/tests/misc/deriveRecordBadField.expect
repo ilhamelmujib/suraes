@@ -1,7 +1,7 @@
 @@@ check
 @@@ code 1
 @@@ stderr
-error: `Bad` uses @derive(Record), but field `xs` is not a number, `Bool`, `String`, or an optional of one
+error: `Bad` uses @derive(Record), but field `c` is not a number, `Bool`, `String`, a struct with @derive(Record), a list of these, or an optional of one
  --> tests/misc/deriveRecordBadField.sur:2:1
   |
 2 | struct Bad {

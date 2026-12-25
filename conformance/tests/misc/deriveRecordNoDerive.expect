@@ -1,0 +1,10 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `Outer` uses @derive(Record), but field `p` of type `Plain` cannot be read from a record
+ --> tests/misc/deriveRecordNoDerive.sur:9:1
+  |
+9 | struct Outer {
+  | ^
+  = add `@derive(Record)` to `Plain` as well
+  = 1 more type errors; fix this one first

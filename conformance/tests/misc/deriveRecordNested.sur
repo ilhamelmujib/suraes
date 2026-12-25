@@ -1,0 +1,142 @@
+// `@derive(Record)` with structs and lists inside: a reader of documents gives a reader
+// for the record or the list of a field (`fieldRecord`, `fieldList`, `itemCount`), and a
+// reader of flat rows, which keeps the defaults, says that it has none.
+
+import std.record
+
+@derive(Record)
+struct Address {
+    city: String
+    zip: String?
+}
+
+@derive(Record)
+struct Order {
+    id: Int
+    qty: [Int32]
+}
+
+@derive(Record)
+struct User {
+    name: String
+    tags: [String]
+    scores: [Double]
+    flags: [Bool]
+    address: Address
+    work: Address?
+    orders: [Order]
+    old: [Order]?
+    level: Int = 1
+}
+
+/// A document: named values, each a scalar as text, a document, or a list.
+enum Doc {
+    text(String)
+    doc([(String, Doc)])
+    list([Doc])
+    null
+}
+
+struct DocReader {
+    fields: [(String, Doc)] = []
+    items: [Doc] = []
+    isList: Bool = false
+}
+
+extension DocReader: record.RecordReader {
+    fun at(k: Int, name: String) -> Doc {
+        if self.isList {
+            return self.items[k]
+        }
+        for (n, v) in self.fields {
+            if n == name {
+                return v
+            }
+        }
+        Doc.null
+    }
+
+    fun text(k: Int, name: String) -> Result[String, Error] = when self.at(k, name) {
+        .text(s) -> ok(s)
+        else -> err(Error.msg("field {name} is not a value"))
+    }
+
+    fun fieldInt(at: Int, name: String) -> Result[Int, Error] = ok((self.text(at, name)?).parseInt()?)
+    fun fieldDouble(at: Int, name: String) -> Result[Double, Error] = ok((self.text(at, name)?).parseDouble()?)
+    fun fieldBool(at: Int, name: String) -> Result[Bool, Error] = ok(self.text(at, name)? == "t")
+    fun fieldText(at: Int, name: String) -> Result[String, Error] = self.text(at, name)
+    fun fieldIsNull(at: Int, name: String) -> Result[Bool, Error] = ok(self.at(at, name) == Doc.null)
+
+    fun hasField(at: Int, name: String) -> Bool = self.isList || self.fields.any { it.0 == name }
+
+    fun fieldRecord(at: Int, name: String) -> Result[DocReader, Error] = when self.at(at, name) {
+        .doc(fs) -> ok(DocReader(fields=fs))
+        else -> err(Error.msg("field {name} is not a document"))
+    }
+
+    fun fieldList(at: Int, name: String) -> Result[DocReader, Error] = when self.at(at, name) {
+        .list(xs) -> ok(DocReader(items=xs, isList=true))
+        else -> err(Error.msg("field {name} is not a list"))
+    }
+
+    fun itemCount() -> Int = self.items.count
+}
+
+/// A row of a table: the defaults for records and lists.
+struct Row {
+    vals: [String]
+}
+
+extension Row: record.RecordReader {
+    fun fieldInt(at: Int, name: String) -> Result[Int, Error] = ok(self.vals[at].parseInt()?)
+    fun fieldDouble(at: Int, name: String) -> Result[Double, Error] = ok(self.vals[at].parseDouble()?)
+    fun fieldBool(at: Int, name: String) -> Result[Bool, Error] = ok(self.vals[at] == "t")
+    fun fieldText(at: Int, name: String) -> Result[String, Error] = ok(self.vals[at])
+    fun fieldIsNull(at: Int, name: String) -> Result[Bool, Error] = ok(self.vals[at] == "")
+}
+
+fun t(s: String) -> Doc = Doc.text(s)
+
+fun order(id: Int, qty: [Int]) -> Doc = Doc.doc([("id", t("{id}")), ("qty", Doc.list(qty.map { t("{it}") }))])
+
+fun main() {
+    let home = Doc.doc([("city", t("Bandung")), ("zip", t("40111"))])
+    let full = DocReader(fields=[
+        ("name", t("Ada")),
+        ("tags", Doc.list([t("a"), t("b")])),
+        ("scores", Doc.list([t("1.5"), t("2")])),
+        ("flags", Doc.list([t("t"), t("f"), t("t")])),
+        ("address", home),
+        ("work", Doc.doc([("city", t("Jakarta"))])),
+        ("orders", Doc.list([order(1, [2, 3]), order(2, [])])),
+        ("old", Doc.list([order(9, [1])])),
+        ("level", t("7")),
+    ])
+    when User.fromRecord(full) {
+        ok(u) -> print(u)
+        err(e) -> print("error: {e.message()}")
+    }
+    // empty lists, no optional record or list, the default kept
+    let bare = DocReader(fields=[
+        ("name", t("Bo")),
+        ("tags", Doc.list([])),
+        ("scores", Doc.list([])),
+        ("flags", Doc.list([])),
+        ("address", Doc.doc([("city", t("Solo"))])),
+        ("orders", Doc.list([])),
+    ])
+    when User.fromRecord(bare) {
+        ok(u) -> print(u)
+        err(e) -> print("error: {e.message()}")
+    }
+    // a record where a list is expected, an item of the wrong kind, a missing record
+    let wrong = DocReader(fields=[("name", t("Cy")), ("tags", home)])
+    print(User.fromRecord(wrong).err()?.message() ?? "read")
+    let item = DocReader(fields=[("name", t("Di")), ("tags", Doc.list([home]))])
+    print(User.fromRecord(item).err()?.message() ?? "read")
+    let none = DocReader(fields=[("name", t("Ed")), ("tags", Doc.list([])), ("scores", Doc.list([])), ("flags", Doc.list([]))])
+    print(User.fromRecord(none).err()?.message() ?? "read")
+    // a flat row has no lists
+    print(Order.fromRecord(Row(vals=["1", "2"])).err()?.message() ?? "read")
+    print(Address.fromRecord(Row(vals=["Medan", ""])).ok())
+}

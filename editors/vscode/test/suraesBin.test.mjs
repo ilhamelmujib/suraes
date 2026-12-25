@@ -23,6 +23,7 @@ try {
 
   const installed = make(path.join(home, '.suraes/bin/suraes'));
   assert.equal(findSuraes('', none), installed);
+  assert.equal(findSuraes('suraes', none), installed, "the setting's default is not a choice");
   const built = make(path.join(repo, 'build/suraes'));
   assert.equal(findSuraes('', { ...none, folders: [path.join(dir, 'other'), repo] }), built, 'a build in an open folder');
   const onPath = make(path.join(dir, 'pathbin/suraes'));

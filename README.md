@@ -267,7 +267,7 @@ Add one with `suraes add postgres`:
     <td width="50%" valign="top">
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-kafka.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/kafka">kafka</a></b><br>
-      Apache Kafka: batching, idempotent producer, consumer groups, TLS and SASL. Ahead of franz-go and librdkafka at producing small records; franz-go consumes faster.
+      Apache Kafka: batching, idempotent producer with gzip, snappy, lz4 and zstd, consumer groups, TLS and SASL. Ahead of franz-go and librdkafka at producing small records; franz-go consumes faster.
     </td>
   </tr>
   <tr>
@@ -303,7 +303,7 @@ Add one with `suraes add postgres`:
     <td width="50%" valign="top">
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-clickhouse.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/clickhouse">clickhouse</a></b><br>
-      ClickHouse over the native protocol: columnar blocks, LZ4, a pool, TLS. Faster than ch-go at round trips; ch-go inserts faster.
+      ClickHouse over the native protocol: columnar blocks, LZ4 and ZSTD, a pool, TLS. Faster than ch-go at round trips; ch-go inserts faster.
     </td>
   </tr>
   <tr>
@@ -334,7 +334,7 @@ Add one with `suraes add postgres`:
     <td width="50%" valign="top">
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-zstd.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/zstd">zstd</a></b><br>
-      Zstandard without a C library: reads every frame the <code>zstd</code> program writes and writes levels 1 to 4, at the sizes of libzstd. Two to three times as fast as ruzstd; libzstd and klauspost/compress are faster.
+      Zstandard without a C library: reads every frame the <code>zstd</code> program writes and writes levels 1 to 12, within about 2% of its sizes, with dictionaries and streaming. Two to three times as fast as ruzstd; libzstd and klauspost/compress are faster.
     </td>
     <td width="50%" valign="top"></td>
   </tr>

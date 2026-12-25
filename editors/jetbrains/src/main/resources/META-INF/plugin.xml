@@ -15,9 +15,10 @@
         Project view's context menu.</li>
       <li>Comment toggling and bracket matching.</li>
     </ul>
-    <p>The <code>suraes</code> command must be installed: see the
-    <a href="https://ilhamelmujib.github.io/suraes/install.html">installation guide</a>.
-    If it is not found, set its path in <b>Settings | Tools | suraes</b>.</p>
+    <p>If suraes is not on your machine yet, open a <code>.sur</code> file and press
+    <b>Install suraes</b> (macOS and Linux): the plugin downloads the newest release from
+    GitHub into <code>~/.suraes</code>. A suraes that you have already is found by itself, or
+    set its path in <b>Settings | Tools | suraes</b>.</p>
   ]]></description>
 
   <depends>com.intellij.modules.platform</depends>
@@ -30,6 +31,7 @@
     <applicationConfigurable parentId="tools" id="io.github.ilhamelmujib.suraes.settings"
                              displayName="suraes"
                              instance="io.github.ilhamelmujib.suraes.SuraesConfigurable"/>
+    <editorNotificationProvider implementation="io.github.ilhamelmujib.suraes.SuraesMissingBanner"/>
     <notificationGroup id="suraes" displayType="BALLOON"/>
   </extensions>
 

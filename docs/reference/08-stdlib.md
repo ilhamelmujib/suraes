@@ -269,7 +269,23 @@ struct Todo {
 let todos: [Todo] = db.queryAs("select id, title, note from todo")?
 ```
 
-A field may be an integer of any width, `Double`, `Bool`, or `String`, or an optional of one of them; other fields are a compile error.
+A field may be an integer of any width, `Double`, `Bool`, or `String`, another struct with `@derive(Record)`, a list of any of these, or an optional of one of them; other fields are a compile error. A struct or a list inside a record is read from a reader of the same kind that the reader gives for the field: `r.fieldRecord(k, "address")` for a record in a record, and `r.fieldList(k, "tags")` for a list, whose `itemCount()` items are read by position with the name `""`. The readers of document databases have them (the `mongodb` package's `findAllRecords`); a reader of the rows of a table keeps the defaults, which are errors.
+
+```suraes
+@derive(Record)
+struct Address {
+    city: String
+    zip: String?
+}
+
+@derive(Record)
+struct User {
+    name: String
+    tags: [String]
+    address: Address
+    past: [Address]
+}
+```
 
 A field with a default is read only when the record has it (`r.hasField(k, name)`), and keeps its default otherwise, so a query may leave its column out: with `done: Bool = false`, `select id, title from todo` fills a `Todo`. A field without a default must be there. `hasField` is a method of `RecordReader` with a default (yes, the field is there) that a reader of columns by name overrides.
 

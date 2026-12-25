@@ -19,6 +19,7 @@ fun main() {
     /* a /* nested */ comment */
     let s = "sum {add(1, 2):>4} {{literal}} \n"
     let raw = r"C:\dir{x}"
+    let json = "\{\"key\": {a}\}"
     let c = '\n'
     if p.x > 2 and not false {
         print(s)

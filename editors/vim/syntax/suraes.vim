@@ -56,7 +56,7 @@ syn match   suraesOperator    '->\|=>'
 syn match   suraesAttribute   '\%([[:alnum:]_)\]}]\)\@1<!@\h\w*'
 
 " Strings: escapes, {{ and }}, and {interpolation} with an optional format
-syn match   suraesEscape      '\\\%([ntr0\\"']\|u{\x\{1,6}}\)' contained
+syn match   suraesEscape      '\\\%([ntr0\\"'{}]\|u{\x\{1,6}}\)' contained
 syn region  suraesInterpolation matchgroup=suraesInterpolationDelimiter start='{' end='}' contained contains=TOP
 syn region  suraesInterpolationBraces start='{' end='}' contained containedin=suraesInterpolation,suraesInterpolationBraces transparent contains=TOP
 syn match   suraesFormat      ':\%(.\=[<^>]\)\=\d*\%(\.\d\+\)\=[exb%]\=\ze}' contained containedin=suraesInterpolation

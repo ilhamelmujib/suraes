@@ -24,6 +24,8 @@ If the command is missing, Zed shows an error that says so.
 ## Try it locally
 
 1. Install Rust with rustup (Zed then adds the `wasm32-wasip2` target itself).
+   The `cargo` of rustup must be the first one on the `PATH` of your shell: with the
+   Rust of Homebrew before it, the build fails with "can't find crate for `core`".
 2. In Zed, run `zed: install dev extension` and choose this folder.
 
 Zed needs a grammar commit to fetch. To try a grammar that is not in the public repository

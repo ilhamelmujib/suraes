@@ -1,0 +1,9 @@
+@@@ run
+@@@ stdout
+User(name: "Ada", tags: ["a", "b"], scores: [1.5, 2.0], flags: [true, false, true], address: Address(city: "Bandung", zip: some("40111")), work: some(Address(city: "Jakarta", zip: nil)), orders: [Order(id: 1, qty: [2, 3]), Order(id: 2, qty: [])], old: some([Order(id: 9, qty: [1])]), level: 7)
+User(name: "Bo", tags: [], scores: [], flags: [], address: Address(city: "Solo", zip: nil), work: nil, orders: [], old: nil, level: 1)
+field tags is not a list
+field  is not a value
+field address is not a document
+field qty: this kind of record has no lists
+some(Address(city: "Medan", zip: nil))

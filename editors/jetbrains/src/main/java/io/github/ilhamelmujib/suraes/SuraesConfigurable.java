@@ -2,11 +2,8 @@ package io.github.ilhamelmujib.suraes;
 
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
 import com.intellij.openapi.options.Configurable;
-import com.intellij.openapi.project.Project;
-import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.ui.TextFieldWithBrowseButton;
 import com.intellij.util.ui.FormBuilder;
-import com.redhat.devtools.lsp4ij.LanguageServerManager;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,12 +40,7 @@ public final class SuraesConfigurable implements Configurable {
     @Override
     public void apply() {
         SuraesSettings.getInstance().setPath(path.getText());
-        // the server of each open project starts again, with the new command
-        for (Project project : ProjectManager.getInstance().getOpenProjects()) {
-            LanguageServerManager manager = LanguageServerManager.getInstance(project);
-            manager.stop(SuraesServerFactory.SERVER_ID);
-            manager.start(SuraesServerFactory.SERVER_ID);
-        }
+        SuraesSetup.commandChanged();
     }
 
     @Override

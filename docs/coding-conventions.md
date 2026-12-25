@@ -304,7 +304,8 @@ breaks, so these rules are yours to follow:
 - the opening brace on the line of the declaration or statement;
 - no semicolons;
 - lines of at most about 100 columns; break a long argument list after a comma and indent
-  the rest by one level.
+  the rest by one level. `suraes fmt --wrap` does this for you: it breaks the lines that
+  are wider, and `suraes fmt` accepts what it wrote.
 
 ## Comments
 

@@ -62,9 +62,11 @@ sent it to.
 
 ## Requirements
 
-The `suraes` command must be installed: download a release or build it from source
-(see the [installation guide](https://ilhamelmujib.github.io/suraes/install.html)).
-If it is not on `PATH`, set `suraes.path`.
+The `suraes` command. When there is none, the extension offers **Install suraes** (macOS
+and Linux): it downloads the newest release from GitHub, checks it against the release's
+SHA256SUMS, and puts it in `~/.suraes/bin`. One that is on the `PATH` or in `~/.suraes/bin`
+is found by itself; for any other place, set `suraes.path`. Other ways to install:
+[installation guide](https://ilhamelmujib.github.io/suraes/install.html).
 
 ## Settings
 

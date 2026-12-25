@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.8
+
+- Without suraes on the machine, the extension offers **Install suraes**: it downloads the
+  newest release into `~/.suraes`, checks it, and starts the language server (macOS and
+  Linux). Before, there was only an error that asked for the path of the command.
+- A suraes in `~/.suraes/bin` is found without setting `suraes.path`.
+
 ## 0.6.7
 
 - Trailing whitespace in voice input and the workspace prompt is trimmed in linear time;

@@ -2,7 +2,7 @@
   "name": "suraes",
   "displayName": "suraes",
   "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server, and a chat with a local model.",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "publisher": "suraes",
   "icon": "icon.png",
   "license": "Apache-2.0",
@@ -182,7 +182,7 @@
           "type": "string",
           "default": "suraes",
           "scope": "machine-overridable",
-          "markdownDescription": "Path of the `suraes` command. The default finds it on `PATH`."
+          "markdownDescription": "Path of the `suraes` command. The default finds it on `PATH`, in an open suraes repository, and in `~/.suraes/bin`."
         },
         "suraes.server.enable": {
           "type": "boolean",
@@ -332,7 +332,7 @@
     "typecheck": "tsc -p . && tsc -p ../chat-core && tsc -p ../chat-core/test && tsc -p ../chat-ui && tsc -p ../chat-ui/test && tsc -p ../web && tsc -p ../web/gate && tsc -p ../web/test",
     "lint": "cd .. && eslint chat-core chat-ui web vscode",
     "test:core": "node --test ../chat-core/test/*.test.ts ../chat-ui/test/*.test.ts ../web/test/*.test.ts",
-    "test": "node test/grammar.test.mjs && node test/models.test.mjs && node test/controller.test.mjs && node test/chatProcess.test.mjs && node test/runner.test.mjs && node test/hermesProcess.test.mjs && node test/sessions.test.mjs && node test/routerModels.test.mjs && node test/images.test.mjs && node test/suraesBin.test.mjs && node test/hermesSetup.test.mjs",
+    "test": "node test/grammar.test.mjs && node test/models.test.mjs && node test/controller.test.mjs && node test/chatProcess.test.mjs && node test/runner.test.mjs && node test/hermesProcess.test.mjs && node test/sessions.test.mjs && node test/routerModels.test.mjs && node test/images.test.mjs && node test/suraesBin.test.mjs && node test/suraesInstall.test.mjs && node test/hermesSetup.test.mjs",
     "package": "vsce package"
   },
   "dependencies": {
