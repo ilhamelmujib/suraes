@@ -14,8 +14,10 @@
 //! `@derive(Record)` on a struct gives it `fromRecord(r)`, which reads each field
 //! from a [RecordReader]: field `k` (0 for the first) with its name, so that a reader
 //! can match fields to its columns by position or by name. A field may be an
-//! integer, `Double`, `Bool`, or `String`, or an optional of one of them (a missing
-//! value is `nil`). A field with a default keeps it when the record does not have
+//! integer, `Double`, `Bool`, or `String`, another struct with `@derive(Record)`, a list
+//! of any of these, or an optional of one of them (a missing value is `nil`). Structs and
+//! lists inside a record need a reader that has them ([RecordReader.fieldRecord],
+//! [RecordReader.fieldList]): a document database's, not a table's rows. A field with a default keeps it when the record does not have
 //! the field ([RecordReader.hasField]): `SELECT id, title` fills a `Todo` whose
 //! `done: Bool = false`. A library that reads records (the `postgres` package's rows)
 //! implements [RecordReader] and calls `T.fromRecord(reader)` for a `T: Record`, so
@@ -40,6 +42,19 @@ public protocol RecordReader {
     /// Whether the value is missing (SQL `NULL`, an empty cell), for an optional field.
     fun fieldIsNull(at: Int, name: String) -> Result[Bool, Error]
 
+    /// The record inside this one at field `at` (a document in a document), as a reader
+    /// of the same kind: a field whose type is a struct with `@derive(Record)` is read from
+    /// it. A reader of flat records (the rows of a table) keeps this default, an error.
+    fun fieldRecord(at: Int, name: String) -> Result[Self, Error] = err(Error.msg("field {name}: this kind of record has no records inside it"))
+
+    /// The list at field `at`, as a reader of the same kind whose fields are the list's
+    /// items: [RecordReader.itemCount] of them, read by position with the name "", in
+    /// order from 0. A reader of flat records keeps this default, an error.
+    fun fieldList(at: Int, name: String) -> Result[Self, Error] = err(Error.msg("field {name}: this kind of record has no lists"))
+
+    /// How many items the list has that this reader reads ([RecordReader.fieldList]).
+    fun itemCount() -> Int = 0
+
     /// Whether the record has the field at all (a query may leave out a column). A field
     /// the struct gives a default is read only when it is there, and keeps its default
     /// otherwise. A reader that cannot tell says yes, and the field is read.
@@ -50,4 +65,65 @@ public protocol RecordReader {
 public protocol Record {
     /// A value read from the fields of `r`.
     static fun fromRecord[R: RecordReader](r: R) -> Result[Self, Error]
+}
+
+/// The integers of the list at field `at` of `r` (what `@derive(Record)` calls for a
+/// field `[Int]`).
+public fun readInts[R: RecordReader](r: R, at: Int, name: String) -> Result[[Int], Error] {
+    let l = r.fieldList(at, name)?
+    let n = l.itemCount()
+    var out: [Int] = []
+    out.reserveCapacity(n)
+    for i in 0..<n {
+        out.append(l.fieldInt(i, "")?)
+    }
+    ok(out)
+}
+
+/// The numbers of the list at field `at` of `r`.
+public fun readDoubles[R: RecordReader](r: R, at: Int, name: String) -> Result[[Double], Error] {
+    let l = r.fieldList(at, name)?
+    let n = l.itemCount()
+    var out: [Double] = []
+    out.reserveCapacity(n)
+    for i in 0..<n {
+        out.append(l.fieldDouble(i, "")?)
+    }
+    ok(out)
+}
+
+/// The booleans of the list at field `at` of `r`.
+public fun readBools[R: RecordReader](r: R, at: Int, name: String) -> Result[[Bool], Error] {
+    let l = r.fieldList(at, name)?
+    let n = l.itemCount()
+    var out: [Bool] = []
+    out.reserveCapacity(n)
+    for i in 0..<n {
+        out.append(l.fieldBool(i, "")?)
+    }
+    ok(out)
+}
+
+/// The texts of the list at field `at` of `r`.
+public fun readTexts[R: RecordReader](r: R, at: Int, name: String) -> Result[[String], Error] {
+    let l = r.fieldList(at, name)?
+    let n = l.itemCount()
+    var out: [String] = []
+    out.reserveCapacity(n)
+    for i in 0..<n {
+        out.append(l.fieldText(i, "")?)
+    }
+    ok(out)
+}
+
+/// The records of the list at field `at` of `r`, each a `T`.
+public fun readRecords[R: RecordReader, T: Record](r: R, at: Int, name: String) -> Result[[T], Error] {
+    let l = r.fieldList(at, name)?
+    let n = l.itemCount()
+    var out: [T] = []
+    out.reserveCapacity(n)
+    for i in 0..<n {
+        out.append(T.fromRecord(l.fieldRecord(i, "")?)?)
+    }
+    ok(out)
 }

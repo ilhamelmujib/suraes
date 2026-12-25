@@ -30,7 +30,8 @@ export function findSuraes(
   setting: string | undefined,
   {folders = [], env = process.env, home = os.homedir()}: SuraesWhere = {},
 ): string {
-  if (setting) {
+  // the setting's default is the bare name: that is not a choice
+  if (setting && setting !== 'suraes') {
     return setting.startsWith('~/')
       ? path.join(home, setting.slice(2))
       : setting;

@@ -22,6 +22,22 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`@derive(Record)` reads structs and lists inside a record.** A field may now be another
+  struct with `@derive(Record)`, a list of numbers, booleans, strings or such structs, or an
+  optional of one. `RecordReader` gains `fieldRecord`, `fieldList` and `itemCount`, with
+  defaults that are errors, so a reader of flat rows needs no change; a reader of documents
+  (the `mongodb` package) gives a reader for the record or the list of a field. A struct
+  inside that lacks the derive is named in the error.
+- **`suraes fmt --wrap` breaks long lines.** The formatter keeps the line breaks of the author; with
+  `--wrap` it also breaks every line wider than 100 columns, from the outside in: the body of
+  `fun f(…) = …` goes on its own line, a chain of calls gets a line for each call, a block written on
+  one line is opened, a condition is broken after `||` or `&&`, and the arguments of a call, the
+  parameters of a function or the elements of a list go one a line with a comma after the last (a table
+  of numbers is filled line by line; `Column([…], gap=8)` keeps its other arguments on the closing
+  line). It adds only line breaks and those commas. A line with a comment, a long text or an import is
+  left as it is, and `suraes fmt` and `fmt --check` without the flag do what they did. Checked by
+  wrapping the compiler, the `ui` package and an app of 500 files and comparing what the compiler
+  makes of them before and after: the same but for line numbers.
 - **`?` converts errors with `Into`.** `extension StoreError: Into[ServiceError] { fun into() -> … }` says once how
   one error type becomes another, and `?` applies it. The reference described this; the compiler did not know it.
 - **`std.process` gets what a program prints.** `process.output(cmd, args, input=, env=, dir=, timeout=, maxOutput=)`
@@ -301,7 +317,8 @@ version is `0.x`, a minor release may break code: every such change is listed un
   time in: a row takes four limbs at a time with two carry chains that do not wait for each
   other.
 - **RSA is about 30% faster** with the multiplication above and the two changes here: a
-  2048-bit signature in 0.93 ms from 1.35 ms, a verification in 23 µs from 31 µs.
+  2048-bit signature in 0.93 ms from 1.35 ms, a verification in 20 µs from 31 µs (from 24 limbs a square has a kernel of its own, `bn_montsqr`,
+  with three quarters of the multiplications).
   The exponentiation of a signature reads its 16-entry window table four limbs at a time (97 ns instead of 345 ns per window at 1024
   bits) and starts from the table entry of the first window; a verification with the public
   exponent 65537 saves one product. Signatures are byte for byte the same, and the check of a

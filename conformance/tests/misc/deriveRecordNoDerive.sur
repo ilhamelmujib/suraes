@@ -1,0 +1,14 @@
+// A struct inside a `@derive(Record)` struct needs the derive too.
+import std.record
+
+struct Plain {
+    x: Int
+}
+
+@derive(Record)
+struct Outer {
+    p: Plain
+}
+
+fun main() {
+}

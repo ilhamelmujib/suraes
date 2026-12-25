@@ -4,6 +4,7 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
 import {LanguageClient, TransportKind} from 'vscode-languageclient/node.js';
+import {offerInstall} from '../platform/install-flow.ts';
 import {suraesPath} from '../platform/settings.ts';
 
 let client: LanguageClient | undefined;
@@ -20,6 +21,13 @@ export async function startClient(
   context: vscode.ExtensionContext,
 ): Promise<void> {
   if (!vscode.workspace.getConfiguration('suraes').get('server.enable')) return;
+  // the bare name: there is none on this machine
+  if (suraesPath() === 'suraes') {
+    const installed = await offerInstall(
+      'Errors, documentation and formatting need suraes, which is not installed.',
+    );
+    if (!installed) return;
+  }
   const run = {
     command: suraesPath(),
     args: ['lsp'],
@@ -78,6 +86,13 @@ export async function runInTerminal(command: string): Promise<void> {
     return;
   }
   await doc.save();
+  if (suraesPath() === 'suraes') {
+    const installed = await offerInstall(
+      `suraes is not installed: it is needed to ${command} the file.`,
+    );
+    if (!installed) return;
+    void vscode.commands.executeCommand('suraes.restartServer');
+  }
   let terminal = vscode.window.terminals.find(t => t.name === 'suraes');
   if (!terminal) terminal = vscode.window.createTerminal({name: 'suraes'});
   terminal.show(true);

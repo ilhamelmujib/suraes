@@ -2,12 +2,24 @@
 
 ;; Copyright (C) 2026 the suraes project
 
-;; Author: the suraes project
-;; URL: https://github.com/ilhamelmujib/suraes
+;; Author: Muhamad Ilham <ilhamelmujib@users.noreply.github.com>
+;; Assisted-by: Claude:claude-fable-5-2
+;; URL: https://github.com/ilhamelmujib/suraes-mode
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: languages
 ;; SPDX-License-Identifier: Apache-2.0
+
+;; Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+;; this file except in compliance with the License.  You may obtain a copy of the
+;; License at
+;;
+;;     http://www.apache.org/licenses/LICENSE-2.0
+;;
+;; Unless required by applicable law or agreed to in writing, software distributed
+;; under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+;; CONDITIONS OF ANY KIND, either express or implied.  See the License for the
+;; specific language governing permissions and limitations under the License.
 
 ;;; Commentary:
 
@@ -21,6 +33,7 @@
 
 ;;; Code:
 
+(require 'compile)
 (require 'rx)
 
 (defgroup suraes nil
@@ -29,7 +42,8 @@
   :prefix "suraes-")
 
 (defcustom suraes-command "suraes"
-  "The suraes command: its name on the `exec-path', or its path."
+  "The suraes command.
+Its name, looked up in the variable `exec-path', or its path."
   :type 'string)
 
 (defcustom suraes-indent-offset 4
@@ -50,7 +64,7 @@
   '("Int" "Int8" "Int16" "Int32" "Int64" "UInt8" "UInt16" "UInt32" "UInt64"
     "Double" "Float" "Float16" "BFloat16" "String" "Bool" "Char" "dim"))
 
-(defconst suraes--name (rx (any "A-Za-z_") (* (any "A-Za-z0-9_"))))
+(defconst suraes--name (rx (in "A-Za-z_") (* (in "A-Za-z0-9_"))))
 
 (defun suraes--in-code-p ()
   "Whether point is outside strings and comments."
@@ -65,6 +79,8 @@
             (start (1- (point))))
         (cond
          ((not (nth 3 state)))
+         ;; \{ is an escape
+         ((nth 5 (save-excursion (syntax-ppss start))))
          ((eq (char-before (nth 8 state)) ?r))
          ((eq (char-after) ?{) (forward-char))
          (t
@@ -94,7 +110,7 @@
     ("\\_<[A-Z][A-Z0-9_]+\\_>" . font-lock-constant-face)
     ("\\_<[A-Z][A-Za-z0-9_]*\\_>" . font-lock-type-face)
     ;; escapes and interpolation inside strings, over the string face
-    ("\\\\\\(?:[ntr0\\\\\"']\\|u{[[:xdigit:]]\\{1,6\\}}\\)"
+    ("\\\\\\(?:[ntr0\\\\\"'{}]\\|u{[[:xdigit:]]\\{1,6\\}}\\)"
      (0 (when (nth 3 (syntax-ppss)) 'font-lock-escape-face) t))
     (suraes--match-interpolation (0 'font-lock-variable-name-face t)))
   "Highlighting for `suraes-mode'.")
@@ -118,8 +134,8 @@
 (defconst suraes--syntax-propertize
   (syntax-propertize-rules
    ;; 'c' and '\n' are character literals: the quotes are string delimiters there only
-   ((rx (group "'") (or (seq "\\" (or (any "ntr0\\\"'") (seq "u{" (** 1 6 hex) "}")))
-                        (not (any "'\\\n")))
+   ((rx (group "'") (or (seq "\\" (or (in "ntr0\\\"'") (seq "u{" (** 1 6 hex) "}")))
+                        (not (in "'\\\n")))
         (group "'"))
     (1 "\"") (2 "\""))
    ;; """ … """ is one string, which may span lines
@@ -205,12 +221,9 @@
                 ("Types" ,(concat "^\\s-*\\(?:\\(?:public\\|pub\\)\\s-+\\)?\\(?:struct\\|enum\\|protocol\\|trait\\|class\\|typealias\\|type\\)\\s-+\\(" suraes--name "\\)") 1))))
 
 ;; error: message, then  --> file.sur:3:5
-(defvar compilation-error-regexp-alist)
-(defvar compilation-error-regexp-alist-alist)
-(with-eval-after-load 'compile
-  (add-to-list 'compilation-error-regexp-alist-alist
-               '(suraes "^ *--> \\([^:\n]+\\):\\([0-9]+\\):\\([0-9]+\\)$" 1 2 3))
-  (add-to-list 'compilation-error-regexp-alist 'suraes))
+(add-to-list 'compilation-error-regexp-alist-alist
+             '(suraes "^ *--> \\([^:\n]+\\):\\([0-9]+\\):\\([0-9]+\\)$" 1 2 3))
+(add-to-list 'compilation-error-regexp-alist 'suraes)
 
 (defvar eglot-server-programs)
 (with-eval-after-load 'eglot

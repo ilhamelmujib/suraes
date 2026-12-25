@@ -5,6 +5,7 @@ import com.intellij.execution.RunContentExecutor;
 import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.execution.process.ColoredProcessHandler;
 import com.intellij.execution.process.ProcessTerminatedListener;
+import com.intellij.notification.NotificationAction;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
@@ -69,6 +70,13 @@ public abstract class SuraesRunAction extends AnAction {
     private void run(@NotNull Project project, @NotNull VirtualFile file) {
         FileDocumentManager.getInstance().saveAllDocuments();
         String suraes = SuraesBinary.find();
+        if (!SuraesBinary.isFound()) {
+            NotificationGroupManager.getInstance().getNotificationGroup("suraes")
+                    .createNotification("suraes is not installed", NotificationType.WARNING)
+                    .addAction(NotificationAction.createSimpleExpiring("Install suraes", () -> SuraesSetup.install(project)))
+                    .notify(project);
+            return;
+        }
         GeneralCommandLine line = new GeneralCommandLine(suraes, command, file.getPath())
                 .withCharset(StandardCharsets.UTF_8)
                 .withWorkDirectory(project.getBasePath() != null ? project.getBasePath() : file.getParent().getPath());

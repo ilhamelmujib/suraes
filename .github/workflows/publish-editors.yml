@@ -1,0 +1,146 @@
+# Publishes the editor plugins of main to their marketplaces. Started by hand, or with
+#
+#     gh workflow run publish-editors.yml -R ilhamelmujib/suraes
+#
+# A version that a marketplace already has is skipped, so running it twice is harmless.
+# The Visual Studio Marketplace and Open VSX trust this workflow itself (trusted
+# publishing: no token is stored); JetBrains needs JETBRAINS_MARKETPLACE_TOKEN, a secret
+# of the environment `marketplaces`.
+name: Publish editors
+
+on:
+  workflow_dispatch:
+    inputs:
+      vscode:
+        description: Visual Studio Marketplace
+        type: boolean
+        default: true
+      jetbrains:
+        description: JetBrains Marketplace
+        type: boolean
+        default: true
+      openvsx:
+        description: Open VSX (needs the verified namespace `suraes`)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-editors
+  cancel-in-progress: false
+
+jobs:
+  build-vscode:
+    name: Build the VS Code extension
+    if: github.ref == 'refs/heads/main' && (inputs.vscode || inputs.openvsx)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: ilhamelmujib/setup-suraes@3b24cea2b8104b5795e4884b228ef40c78026752 # v1.0.0
+      - name: Check and package
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          npm run check
+          npx vsce package -o "$RUNNER_TEMP/suraes.vsix"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vscode
+          path: ${{ runner.temp }}/suraes.vsix
+          if-no-files-found: error
+
+  vscode:
+    name: Visual Studio Marketplace
+    needs: build-vscode
+    if: inputs.vscode
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: marketplaces
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vscode
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npx --yes @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath suraes.vsix
+
+  openvsx:
+    name: Open VSX
+    needs: build-vscode
+    if: inputs.openvsx
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: marketplaces
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vscode
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npx --yes ovsx@1.5.0 publish --trusted-publishing --skip-duplicate suraes.vsix
+
+  build-jetbrains:
+    name: Build the JetBrains plugin
+    if: github.ref == 'refs/heads/main' && inputs.jetbrains
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Test and package
+        working-directory: editors/jetbrains
+        run: ./gradlew test buildPlugin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jetbrains
+          path: editors/jetbrains/build/distributions/suraes-jetbrains-*.zip
+          if-no-files-found: error
+
+  jetbrains:
+    name: JetBrains Marketplace
+    needs: build-jetbrains
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: marketplaces
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jetbrains
+      - name: Upload
+        env:
+          TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "::error::JETBRAINS_MARKETPLACE_TOKEN is not set"; exit 1; }
+          zip=$(ls suraes-jetbrains-*.zip)
+          version=${zip#suraes-jetbrains-}
+          version=${version%.zip}
+          # 37762 is the plugin's number
+          if curl -fsS "https://plugins.jetbrains.com/api/plugins/37762/updates?size=100" |
+              jq -e --arg v "$version" 'any(.[]; .version == $v)' > /dev/null; then
+            echo "$version is already there"
+            exit 0
+          fi
+          # the token goes through a file, not the command line
+          printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" > "$RUNNER_TEMP/auth"
+          curl -sS --fail-with-body --config "$RUNNER_TEMP/auth" -F pluginId=37762 -F "file=@$zip" \
+            https://plugins.jetbrains.com/api/updates/upload

@@ -139,9 +139,7 @@ function activateChat(context: vscode.ExtensionContext): void {
   );
 }
 
-export async function activate(
-  context: vscode.ExtensionContext,
-): Promise<void> {
+export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('suraes.run', () => runInTerminal('run')),
     vscode.commands.registerCommand('suraes.test', () => runInTerminal('test')),
@@ -160,7 +158,8 @@ export async function activate(
     }),
   );
   activateChat(context);
-  await startClient(context);
+  // not awaited: it may wait for the answer to "Install suraes"
+  void startClient(context);
 }
 
 export function deactivate(): Promise<void> {

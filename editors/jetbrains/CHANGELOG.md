@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+- Without suraes on the machine, a bar over the file offers **Install suraes**: it
+  downloads the newest release, checks it, and starts the language server (macOS and
+  Linux). Before, there was only an error of a program that could not run.
+- The command is found on the `PATH` of your shell, also when the IDE was started from the
+  Dock.
+
 ## 0.1.0
 
 The first version.
