@@ -1,5 +1,5 @@
 #!/bin/sh
-# suraes-sandbox 1 (written by the suraes extension; a newer one replaces it)
+# suraes-sandbox 2 (written by the suraes extension; a newer one replaces it)
 # Run Hermes locked to one folder (HERMES_PROJECT, else the current one) with a
 # macOS sandbox: it writes only there (and in its own state, caches, temp).
 # Usage: hermes-here [hermes args...]

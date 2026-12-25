@@ -741,6 +741,16 @@
           }
         ]
       },
+      "items": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "list_block",
+            "named": true
+          }
+        ]
+      },
       "trailing": {
         "multiple": false,
         "required": false,
@@ -1994,6 +2004,49 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "list_block",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "_declaration",
+          "named": true
+        },
+        {
+          "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "assignment",
+          "named": true
+        },
+        {
+          "type": "defer_statement",
+          "named": true
+        },
+        {
+          "type": "do_statement",
+          "named": true
+        },
+        {
+          "type": "labeled_loop",
+          "named": true
+        },
+        {
+          "type": "let_statement",
+          "named": true
+        },
+        {
+          "type": "var_statement",
+          "named": true
+        }
+      ]
     }
   },
   {

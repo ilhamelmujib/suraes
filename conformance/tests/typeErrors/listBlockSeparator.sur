@@ -1,0 +1,7 @@
+// expect: expected a new line, `,` or `]` after an element, found number `2`
+fun f(xs: [Int]) -> Int = xs.count
+fun main() {
+    print(f() [
+        1 2
+    ])
+}

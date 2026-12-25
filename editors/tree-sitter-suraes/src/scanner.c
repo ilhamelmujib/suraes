@@ -8,6 +8,8 @@
 //   * the `{` that opens a lambda, a block after a condition and a block after
 //     `->` / `defer` / `spawn`. In the head of `if`, `while`, `for` and `when` the
 //     parser looks one line further, as the compiler does (`head_closure`);
+//   * the `[` after a call and a space that ends its line: a list with a line for each
+//     element (`Column(gap=8) [`);
 //   * nested block comments;
 //   * the text between the quotes of a string, with its `{expr}` holes.
 
@@ -19,6 +21,7 @@ enum TokenType {
   LAMBDA_OPEN,
   HEAD_OPEN,
   BODY_OPEN,
+  LIST_OPEN,
   STRING_CONTENT,
   TSTRING_CONTENT,
   BLOCK_COMMENT,
@@ -237,9 +240,10 @@ bool tree_sitter_suraes_external_scanner_scan(void *payload, TSLexer *l, const b
     return scan_string(l, triple);
   }
 
+  bool spaced = false; // a space on this line before the token
   for (;;) {
     int32_t c = l->lookahead;
-    if (c == ' ' || c == '\t' || c == '\r' || c == '\f') { skip(l); continue; }
+    if (c == ' ' || c == '\t' || c == '\r' || c == '\f') { spaced = true; skip(l); continue; }
     if (c == '\n') {
       if (valid[ARM_NEWLINE]) {
         adv(l);
@@ -294,6 +298,7 @@ bool tree_sitter_suraes_external_scanner_scan(void *payload, TSLexer *l, const b
         l->result_symbol = NEWLINE;
         return true;
       }
+      spaced = false;
       skip(l);
       continue;
     }
@@ -321,6 +326,20 @@ bool tree_sitter_suraes_external_scanner_scan(void *payload, TSLexer *l, const b
       return true;
     }
     return false;
+  }
+
+  if (c == '[' && valid[LIST_OPEN] && spaced) {
+    adv(l);
+    l->mark_end(l);
+    while (l->lookahead == ' ' || l->lookahead == '\t' || l->lookahead == '\r') adv(l);
+    if (l->lookahead == '/') {
+      adv(l);
+      if (l->lookahead != '/') return false;
+    } else if (l->lookahead != '\n') {
+      return false;
+    }
+    l->result_symbol = LIST_OPEN;
+    return true;
   }
 
   if (c == '{' && (valid[LAMBDA_OPEN] || valid[HEAD_OPEN] || valid[BODY_OPEN])) {

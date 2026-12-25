@@ -35,10 +35,10 @@ The model remembers the conversation until a new chat, up to `suraes.chat.contex
 tokens. With `suraes.chat.languageReference` the model gets the suraes language
 reference; it is read once for each model (a few seconds) and then kept in a cache file.
 
-## Hermes Agent, with free models (macOS)
+## Hermes Agent, with free models (macOS and Linux)
 
-**Hermes** is an agent that reads, writes, and runs commands in the open folder. On a
-Mac it is set up for you: choose **Set up Hermes** in the empty chat (or in the model
+**Hermes** is an agent that reads, writes, and runs commands in the open folder. It is set
+up for you: choose **Set up Hermes** in the empty chat (or in the model
 list, or run **suraes: Set Up Hermes**). It needs Node.js, and then, in a few minutes:
 
 - installs [9router](https://www.npmjs.com/package/9router), a router on this machine,
@@ -46,8 +46,15 @@ list, or run **suraes: Set Up Hermes**). It needs Node.js, and then, in a few mi
   models that need no account;
 - installs [Hermes Agent](https://github.com/NousResearch/hermes-agent) (without its
   background service), its model set to that combo;
-- installs a macOS sandbox (`~/.local/bin/hermes-here`): Hermes may write only in the
-  open folder.
+- installs a sandbox (`~/.local/bin/hermes-here`): Hermes may write only in the open
+  folder, and sees of your home folder only that and the tools it needs. It is
+  `sandbox-exec` on macOS and [bubblewrap](https://github.com/containers/bubblewrap) on
+  Linux.
+
+On Linux, when bubblewrap, git or curl is missing, the set-up shows the command that
+installs it and runs it in a terminal, where you type your password. On Ubuntu 23.10 and
+later that includes Ubuntu's own AppArmor profile for bubblewrap. Windows has no such
+sandbox yet, so Hermes is not set up there; WSL counts as Linux.
 
 What is there already is kept: a Hermes with a model of its own is asked about first,
 and a file of the sandbox changed by hand is kept next to the new one

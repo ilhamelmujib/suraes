@@ -86,7 +86,9 @@ unary-expr ::= ( "-" wsn | "~" ws | "!" ws ) unary-expr | pow-expr
 pow-expr ::= postfix-expr ( "**" wsn unary-expr )?
 postfix-expr ::= primary ( call-suffix | index-suffix | cont "." wsn member-name | cont "?." wsn member-name | "?" ws | lambda )*
 member-name ::= ident | keyword | int-lit
-call-suffix ::= ( type-args )? "(" wsn ( arg-list )? cont ")" ws
+call-suffix ::= ( type-args )? "(" wsn ( arg-list )? cont ")" ws ( list-block )?
+list-block ::= "[" wsn nl ( nl )* ( list-line ( "," wsn | nl ) ( nl )* )* ( list-line )? cont "]" ws
+list-line ::= stmt
 arg-list ::= arg ( "," wsn arg )* ( "," wsn )?
 arg ::= ( ident "=" wsn )? ( "&" wsn )? expr
 index-suffix ::= "[" wsn index-item ( "," wsn index-item )* ( "," wsn )? cont "]" ws

@@ -1,0 +1,38 @@
+// std.net: `shutdown` on this side wakes the task that waits in a read in another task,
+// which reads the end, although the other side keeps its connection open (on Windows the
+// read once went on until its timeout ran out); a read after it ends at once too.
+import std.net
+import std.time
+
+fun main() -> Result[(), Error] {
+    let server = net.listen("127.0.0.1:0")?
+    var ended = 0
+    let t0 = time.now()
+    for i in 0..<60 {
+        let c = net.connect(server.address)?
+        let s = server.accept()?
+        s.setTimeout(20.0)
+        scope {
+            let reading = spawn {
+                var buf: [UInt8] = []
+                (s.readInto(&buf).ok() ?? -1) + (s.readInto(&buf).ok() ?? -1)
+            }
+            if i % 3 == 1 {
+                time.sleep(0.0002)
+            } else if i % 3 == 2 {
+                time.sleep(0.02)
+            }
+            s.shutdown()
+            if reading.join() == 0 {
+                ended += 1
+            }
+        }
+        // the other side sees the connection closed
+        assert((c.read()?).isEmpty)
+        c.close()
+        s.close()
+    }
+    print("reads ended:", ended)
+    print("in time:", time.now() - t0 < 15.0)
+    ok(())
+}
