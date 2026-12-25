@@ -1,7 +1,7 @@
 // The page's sidebar: the conversations kept in this browser, newest first and grouped
 // by day (Today, Yesterday, Previous 7 days, Older), each one opened with a click and
 // deleted with its × button. On a narrow screen it slides over the chat; on a wide one
-// it can be closed, and stays so on the next visit.
+// it can be closed, and stays so on the next visit. Without conversations it is not there.
 
 import type {SessionSummary} from '../../chat-core/src/index.ts';
 
@@ -109,6 +109,11 @@ export class Sidebar {
     if (n !== this.drawing) return;
     const list = this.p.list;
     list.textContent = '';
+    // with no conversations there is no list, and the first one does not push the chat
+    // aside while it is read: the list is then a button away
+    const page = document.body.classList;
+    page.toggle('no-chats', rows.length === 0);
+    if (rows.length === 0) page.add('side-closed');
     if (rows.length === 0) {
       const p = document.createElement('p');
       p.className = 'sx-recent-none';

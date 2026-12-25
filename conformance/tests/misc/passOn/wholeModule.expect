@@ -1,0 +1,8 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `public import` passes on names, not a module: write `public import m.*` or `public import m.{x}`
+ --> tests/misc/passOn/wholeModule.sur:1:8
+  |
+1 | public import parts.base
+  |        ^

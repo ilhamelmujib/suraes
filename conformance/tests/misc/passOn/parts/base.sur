@@ -1,0 +1,36 @@
+public struct Plan {
+    public name: String
+}
+
+public class Box {
+    public n: Int = 0
+}
+
+public enum Kind {
+    small
+    big(size: Int)
+}
+
+public protocol Named {
+    fun label() -> String
+}
+
+extension Plan: Named {
+    public fun label() -> String = "plan {name}"
+}
+
+public typealias Names = [String]
+
+public const LIMIT = 7
+
+public fun mk(name: String = "x") -> Plan = Plan(name=name)
+
+public fun same[T](v: T) -> T = v
+
+public fun twice(take f: () -> Int) -> Int = f() + f()
+
+public fun clash() -> String = "base"
+
+public fun run() -> String = "base"
+
+internal fun onlyHere() -> Int = 1

@@ -5,7 +5,7 @@
 import type {HostMessage, Session} from '../../chat-core/src/index.ts';
 import {LocalChannel, SxChat, defineElements} from '../../chat-ui/src/index.ts';
 import {PageRuns} from './code-runs.ts';
-import {showSettings} from './dialogs.ts';
+import {showPlayground, showSettings} from './dialogs.ts';
 import {ChatAgent} from './chat-agent.ts';
 import {fetchModels} from './models.ts';
 import {openIndexedStore} from './session-store.ts';
@@ -60,7 +60,9 @@ async function main(): Promise<void> {
       api
         ? fetchModels(api)
         : Promise.reject(new Error('The chat server is not set up yet')),
-    runs: new PageRuns(new URL('play/worker.mjs', SITE), post),
+    runs: new PageRuns(new URL('play/worker.mjs', SITE), post, (hash, closed) =>
+      showPlayground(new URL(`play/${hash}`, SITE).href, closed),
+    ),
     openSettings,
     copy: text => navigator.clipboard.writeText(text),
     openLink: url => void window.open(url, '_blank', 'noopener'),

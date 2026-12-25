@@ -346,8 +346,9 @@ public class Conn: Drop {
 /// @param addr `host:port`, for example `"127.0.0.1:6379"` (this machine only),
 ///   `"0.0.0.0:6379"` (every network), or `"[::1]:6379"`. Port 0 picks a free port:
 ///   [Listener.address] shows which. A path (`"/tmp/app.sock"`, or `"unix:app.sock"`
-///   for a relative one) makes a unix socket (not on Windows); the file must not exist
-///   yet, and [Listener.close] removes it.
+///   for a relative one; on Windows also `"C:\\tmp\\app.sock"`) makes a unix socket (Windows
+///   10 version 1803 and later); the file must not exist yet, and [Listener.close]
+///   removes it.
 /// @return the listener, or `err(…)` with a message like
 ///   `cannot listen on 127.0.0.1:80: Permission denied (os error 13)`.
 public fun listen(addr: String) -> Result[Listener, Error] {
@@ -361,6 +362,12 @@ public fun listen(addr: String) -> Result[Listener, Error] {
         ok(Listener(fd=Atomic(fd), address=srLocal(fd)))
     }
 }
+
+/// A connection over a stream socket that is already open: one that a C library made, or
+/// that the system handed to the program.
+///
+/// @param fd the socket's descriptor. The connection owns it, and closes it.
+public fun adopt(fd: Int) -> Conn = Conn(fd=Atomic(fd))
 
 /// Opens a TCP connection to `addr`, or a connection to a unix-domain socket.
 ///

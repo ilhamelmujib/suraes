@@ -1,0 +1,58 @@
+<idea-plugin>
+  <id>io.github.ilhamelmujib.suraes</id>
+  <name>suraes</name>
+  <vendor url="https://github.com/ilhamelmujib/suraes">suraes</vendor>
+
+  <description><![CDATA[
+    <p>Language support for <a href="https://ilhamelmujib.github.io/suraes/">suraes</a>, a
+    statically typed, compiled language, in IntelliJ IDEA, Android Studio and the other
+    JetBrains IDEs.</p>
+    <ul>
+      <li>Syntax highlighting for <code>.sur</code> files.</li>
+      <li>Diagnostics, hover with types and documentation, go to definition, and
+        formatting from the suraes language server (<code>suraes lsp</code>).</li>
+      <li><b>Run suraes File</b> and <b>Test suraes File</b> in the editor's and the
+        Project view's context menu.</li>
+      <li>Comment toggling and bracket matching.</li>
+    </ul>
+    <p>The <code>suraes</code> command must be installed: see the
+    <a href="https://ilhamelmujib.github.io/suraes/install.html">installation guide</a>.
+    If it is not found, set its path in <b>Settings | Tools | suraes</b>.</p>
+  ]]></description>
+
+  <depends>com.intellij.modules.platform</depends>
+  <depends>org.jetbrains.plugins.textmate</depends>
+  <depends>com.redhat.devtools.lsp4ij</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <textmate.bundleProvider implementation="io.github.ilhamelmujib.suraes.SuraesBundleProvider"/>
+    <fileIconProvider implementation="io.github.ilhamelmujib.suraes.SuraesIconProvider" order="first"/>
+    <applicationConfigurable parentId="tools" id="io.github.ilhamelmujib.suraes.settings"
+                             displayName="suraes"
+                             instance="io.github.ilhamelmujib.suraes.SuraesConfigurable"/>
+    <notificationGroup id="suraes" displayType="BALLOON"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">
+    <server id="suraes" name="suraes"
+            factoryClass="io.github.ilhamelmujib.suraes.SuraesServerFactory">
+      <description><![CDATA[The suraes language server, <code>suraes lsp</code>.]]></description>
+    </server>
+    <fileNamePatternMapping patterns="*.sur" serverId="suraes" languageId="suraes"/>
+  </extensions>
+
+  <actions>
+    <group id="io.github.ilhamelmujib.suraes.actions">
+      <action id="io.github.ilhamelmujib.suraes.run"
+              class="io.github.ilhamelmujib.suraes.SuraesRunAction$Run"
+              text="Run suraes File" description="Run the file with suraes run"
+              icon="AllIcons.Actions.Execute"/>
+      <action id="io.github.ilhamelmujib.suraes.test"
+              class="io.github.ilhamelmujib.suraes.SuraesRunAction$Test"
+              text="Test suraes File" description="Run the tests of the file with suraes test"
+              icon="AllIcons.RunConfigurations.TestState.Run"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="first"/>
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="first"/>
+    </group>
+  </actions>
+</idea-plugin>

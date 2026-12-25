@@ -46,6 +46,16 @@ void test('programs: whole suraes programs of the standard library only', () => 
     },
     {index: 4, code: 'fn main() {\n    print(2)\n}\n'},
   ]);
+  const screen = 'import pkg.ui\nimport pkg.ui.*\nfun main() {\n}';
+  assert.equal(
+    programs(`\`\`\`suraes\n${screen}\n\`\`\``).length,
+    1,
+    'the page has the ui package',
+  );
+  assert.deepEqual(
+    programs('```suraes\nimport pkg.uikit\nfun main() {\n}\n```'),
+    [],
+  );
   assert.deepEqual(programs('no code'), []);
   assert.deepEqual(programs('```suraes\nfun main() {\n'), [], 'unclosed');
 });

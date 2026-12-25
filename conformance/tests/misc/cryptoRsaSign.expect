@@ -112,4 +112,12 @@ ok   rsa3072 sha512 pss prepared wrong digest
 ok   rsa3072 pss random verifies
 ok   rsa3072 pss random differs
 ok   rsa3072 pss random wrong digest
+ok   e=65537 verifies
+ok   e=65537 refuses each single-byte change
+ok   e=65537 refuses sig = n
+ok   e=65537 refuses sig = 0
+ok   e=65537 with leading zeros verifies
+ok   e=3 refuses a signature for 65537
+ok   pkcs1 signatures repeat
+ok   e that does not match d is refused
 ok   short key verifies nothing

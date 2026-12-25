@@ -83,6 +83,27 @@ fun encryptWith(v: RsaVerifier, sig: [UInt8]) -> [UInt8]? {
     if !lessThan(s, v.m) {
         return nil
     }
+    if v.e.count == 1 && v.e[0] == 65537 {
+        // s^(2^16 + 1): s in Montgomery form, 16 squarings, then the product with the plain
+        // s takes the factor R out (one product fewer than a power and fromMont)
+        let sm = toMont(c, s)
+        let n = c.n
+        var w = List.filled(scratchLimbs(c) + 2 * n, 0)
+        for j in 0..<n {
+            w[j] = sm[j]
+            w[n + j] = s[j]
+        }
+        let sc = 2 * n
+        for _ in 0..<16 {
+            sqrAt(c, &w, 0, 0, sc)
+        }
+        mulAt(c, &w, 0, 0, n, sc)
+        var r = List.filled(n, 0)
+        for j in 0..<n {
+            r[j] = w[j]
+        }
+        return some(toBytes(r, v.len))
+    }
     some(toBytes(fromMont(c, powMont(c, toMont(c, s), v.e)), v.len))
 }
 

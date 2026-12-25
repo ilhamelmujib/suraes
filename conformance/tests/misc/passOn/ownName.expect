@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `mk` is already declared in this module
+ --> tests/misc/passOn/ownName.sur:1:8
+  |
+1 | public import parts.base.{mk}
+  |        ^
+  = pass it on with another name: `public import parts.base.{mk as other_name}`

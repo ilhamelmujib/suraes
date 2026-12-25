@@ -1,0 +1,7 @@
+// by name wins over `*`
+public import parts.base.*
+public import parts.more.{clash}
+
+fun main() {
+    print(clash())
+}

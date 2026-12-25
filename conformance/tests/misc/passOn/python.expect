@@ -1,0 +1,8 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: only names of suraes modules can be passed on with `public import`
+ --> tests/misc/passOn/python.sur:1:8
+  |
+1 | public import py "math" as m
+  |        ^

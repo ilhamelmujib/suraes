@@ -21,9 +21,26 @@ fun readConfig(path: String) -> Result[Config, Error] {
 }
 ```
 
-- `expr?` on a `Result[T, E]`: if `ok(v)` → the result is `v`. If `err(e)` → the function immediately executes `return err(e)`. If needed, `e` is converted to the function's error type through the `Into` protocol.
+- `expr?` on a `Result[T, E]`: if `ok(v)` → the result is `v`. If `err(e)` → the function immediately executes `return err(e)`. If the function returns another error type, `e` is converted to it: to `Error` from any type that implements `Error`, and to any other type through the `Into` protocol (below).
 - `expr?` on a `T?` (in a function returning an optional): if `nil` → `return nil`.
 - Using `?` on a `Result` in a function that does not return a `Result` is a **compile error**, with a suggestion to change the return type.
+- **The built-in `protocol Into[T] { fun into() -> T }`** says how one type becomes another. A layer of a program that has its own errors writes the conversion once, and `?` applies it:
+
+  ```suraes
+  extension StoreError: Into[ServiceError] {
+      fun into() -> ServiceError = when self {
+          .notFound(id) -> .missing("post {id}")
+          .offline(_) -> .unavailable
+      }
+  }
+
+  fun title(id: Int) -> Result[String, ServiceError] {
+      let post = store.load(id)?          // a StoreError becomes a ServiceError
+      ok(post.title)
+  }
+  ```
+
+  A type converts to one other type this way, as it implements any generic protocol once; where another is needed, `mapErr` says so in place. The program may also call `into()` itself.
 - **`Result` values must be used.** Ignoring one is a compile error. Use `let _ = f()` to discard it deliberately.
 
 ### A.2 The `Error` protocol and the `Error` type
@@ -272,7 +289,7 @@ fun main() {
 - **Not allowed** (each is a panic): `yield` outside the body of its own generator (in a task
   or another generator inside it), `next()` from the generator's own body, and making a
   generator inside an `arena` (one made outside may be read there).
-- Generators run on macOS and Linux. On Windows and WebAssembly the first `next()` is a panic.
+- Generators run on macOS, Linux and Windows, and in WebAssembly on a host with JavaScript Promise Integration ([the contract](../web-host.md#tasks)); on a host without it the first `next()` is a panic.
 
 ### B.8 Cold streams: `std.flow`
 

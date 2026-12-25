@@ -18,9 +18,11 @@ fun rows() -> Float[?, ?] {
     x.reshape(2, 6)
 }
 
-fun main() -> Result[(), Error] {
-    useDisk(".")
-    let n0 = live()
+/// The files of the disk tier left in the folder. Windows keeps a file that is mapped until
+/// its last view goes, so they are counted after the tensors are freed, on every system.
+fun files() -> Result[Int, Error] = ok((fs.listDir(".")?).filter { n -> n.startsWith(".suraes-") }.count)
+
+fun use(n0: Int) -> Result[(), Error] {
     let x = tensor([[1.0, 2.0], [3.0, 4.0]])
     let d = x.to(disk)
     print(d.device, d, unsafe { sr_t_mapped(d) })
@@ -33,7 +35,6 @@ fun main() -> Result[(), Error] {
     print(i.device, i.sum())
     let e = zeros(0, 3).to(disk)
     print(e.device, e.shape)
-    print("files left", (fs.listDir(".")?).filter { n -> n.startsWith(".suraes-") }.count)
     for k in 0..<200 {
         let y = randn(64, 64).to(disk)
         if k == 199 {
@@ -41,5 +42,14 @@ fun main() -> Result[(), Error] {
         }
     }
     print("live", live() - n0)
+    ok(())
+}
+
+fun main() -> Result[(), Error] {
+    useDisk(".")
+    let n0 = live()
+    use(n0)?
+    print("live after", live() - n0)
+    print("files left", files()?)
     ok(())
 }

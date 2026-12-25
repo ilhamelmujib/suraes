@@ -40,6 +40,26 @@ import c "math.h"                      // C header (see §6.6)
 ```
 
 - **Circular imports** between modules are not allowed. The compiler reports the cycle.
+- **Passing names on.** An `import` is for the file it is in: whoever imports that module does not get the names. `public import` passes them on, so a package can keep its parts in many modules and give its users one:
+
+  ```suraes
+  // ui/src/lib.sur
+  public import foundation.*               // all public names of `foundation`
+  public import parts.actions.{Button}     // only this one
+  public import parts.dates.{Plan as Trip} // under another name
+  ```
+
+  ```suraes
+  import pkg.ui.{Node, Button}             // or `import pkg.ui.*`, or `ui.Button(…)`
+  ```
+
+  - A name that is passed on is the same thing as the original: `ui.Node` and `foundation.Node` are one type, and a call goes to the original function.
+  - Only `public` names can be passed on. `*` leaves out the others; naming an `internal` or a private one is an error.
+  - The module's own declarations win over the names of `*`, and so do names passed on by name. If two modules give the same name with `*`, the error is in the module that passes them on, not where it is used.
+  - A module can pass on what another one passes on to it.
+  - `public import` needs names or `*`: `public import foundation` is an error. Names of Python modules, C headers and modules built into the compiler (such as `std.fs`) cannot be passed on.
+  - `suraes doc` lists the names on the page of the module that passes them on, with a link to the declaration.
+- A variable, parameter or field may have the name of an imported module. `m.x` is then the module's `x` if it has one that this code may use, and the variable's otherwise.
 
 > **Implementation status (Phase 3.1):** modules within a program are supported by `suraes run`, `check`, and `build`, and are resolved relative to the directory of the main file; in a `suraes` project (Phase 3b.3) they are resolved relative to `src/`. Since Phase 4.1 each module has its own namespace: the same top-level name may appear in different modules, and `import m.{x as y}` is supported.
 - **Prelude** (official list; always imported automatically):
@@ -173,8 +193,8 @@ fun saves(store: Store) {
 
 | Command | Purpose |
 |---|---|
-| `suraes new <name> [--kind cli\|lib]` | Create a new project: `suraes.toml`, `src/main.sur` and a module (with `--kind lib`, a package: `src/lib.sur`), a test in `tests/`, a README, an `ARCHITECTURE.md` (a map of the code and its rules, see [Project layout](../project-layout.md)), `.gitignore`, and a GitHub Actions workflow (`.github/workflows/ci.yml`, with [setup-suraes](https://github.com/ilhamelmujib/setup-suraes)) that checks the formatting and the module names and runs the tests, with a token that may only read the repository (`permissions: contents: read`). The folder becomes a git repository unless it is already inside one or git is missing |
-| `suraes run [file.sur]` | Compile (fast backend) and run. A single file without a project also works. `--sandbox` (macOS) runs it in the system sandbox: it reads and writes only in the folders named with `--allow DIR`; it cannot read other files (the home folder, /etc, /Volumes; the system libraries stay readable), start other programs, send signals to other processes, or reach other services such as the pasteboard or ssh-agent; and it has no network unless `--net` is given (then TCP, UDP, and name lookups). For a program you did not write, or one a model wrote |
+| `suraes new <name> [--kind cli\|lib\|app\|server]` | Create a new project: `suraes.toml`, `src/main.sur` and a module (with `--kind lib`, a package: `src/lib.sur`; with `--kind app`, an app with the `ui` package, and with `--kind server`, an HTTP API with `web` and `sqlite`, each with one screen or feature laid out as every other is to be), a test in `tests/`, a README, an `ARCHITECTURE.md` (a map of the code and its rules, see [Project layout](../project-layout.md)), `.gitignore`, and a GitHub Actions workflow (`.github/workflows/ci.yml`, with [setup-suraes](https://github.com/ilhamelmujib/setup-suraes)) that checks the formatting and the module names and runs the tests, with a token that may only read the repository (`permissions: contents: read`). The folder becomes a git repository unless it is already inside one or git is missing |
+| `suraes run [file.sur]` | Compile (fast backend) and run. A single file without a project also works. `--sandbox` (macOS, and [Windows](#suraes-on-windows)) runs it in the system sandbox: it reads and writes only in the folders named with `--allow DIR`; it cannot read other files (the home folder, /etc, /Volumes; the system libraries stay readable), start other programs, send signals to other processes, or reach other services such as the pasteboard or ssh-agent; and it has no network unless `--net` is given (then TCP, UDP, and name lookups). For a program you did not write, or one a model wrote |
 | `suraes build [--release]` | Binary. `--release` = LLVM backend + full optimization |
 | `suraes build --target wasm32` | For the browser/edge |
 | `suraes build --target x86_64-windows` | A Windows `.exe` (x86-64), linked with MinGW-w64: `x86_64-w64-mingw32-gcc` when building on Linux or macOS, `gcc` on Windows ([suraes on Windows](#suraes-on-windows)), or `$CC`. The executable needs no MinGW DLLs |
@@ -218,9 +238,12 @@ Windows 10 and later on x86-64. Unpack it and put its `bin` folder on `PATH`.
   [Git for Windows](https://git-scm.com/download/win): `git`, and the `sh` that comes
   with it, which `suraes` finds also when it is not on `PATH`.
 - **Caches** are in `%LOCALAPPDATA%\suraes`, and packages in `%USERPROFILE%\.suraes`.
-- **Not there yet:** `suraes app` (apps are built on macOS and Linux), `suraes run --sandbox`,
-  generators (`std.iter` `generate`) and `disk` tensors, which panic with a message, and
-  unix sockets.
+- **Apps:** `suraes app` makes the web and Windows builds of an app there, and `suraes app run` starts
+  it; it needs Git for Windows, like packages. The other kinds of app are built on macOS or Linux.
+- **`suraes run --sandbox`** runs the program in an AppContainer: it writes only in the folders of
+  `--allow`, does not see your other files, starts no programs, and has no network without
+  `--net` (and then none to `127.0.0.1`). It can read what Windows lets every AppContainer read,
+  such as the Windows folder and `Program Files`.
 - **Windows itself differs:** a file that is open cannot be removed or replaced, and a
   connection to a port nobody listens on is refused only after about two seconds.
 

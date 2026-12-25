@@ -1,0 +1,23 @@
+// declarations named like something of the language stand for it only where they are visible
+import parts
+import parts.{Task}
+import plain.{plain, fails}
+
+struct Error {
+    code: Int
+}
+
+fun print2(s: String) {
+    print(s)
+}
+
+fun Map(n: Int) -> Int = n * 2
+
+fun main() {
+    print(plain())
+    print(parts.parts(), parts.List(4), Task(id=5), Map(6), List.filled(1, 7))
+    print2("{Error(code=8)}")
+    if let err(e) = fails() {
+        print(e.message())
+    }
+}

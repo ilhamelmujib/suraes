@@ -1,0 +1,220 @@
+================================================================================
+when with patterns
+================================================================================
+fun f(v: Shape) -> String = when v {
+    0 | 1 -> "a"
+    -5..=-1 -> "b"
+    'a'..<'z' -> "c"
+    Shape.circle(r: x, ..) if x > 0 -> "d"
+    .rect(w, h) -> "e"
+    [first, .., last] -> "f"
+    (a, _) -> "g"
+    some(var n) -> "h"
+    nil -> "i"
+    else -> "j"
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (when_expression
+      (identifier)
+      (when_arm
+        (or_pattern
+          (literal_pattern
+            (integer_literal))
+          (literal_pattern
+            (integer_literal)))
+        (string_literal
+          (string_content)))
+      (when_arm
+        (range_pattern
+          (negative_pattern
+            (integer_literal))
+          (negative_pattern
+            (integer_literal)))
+        (string_literal
+          (string_content)))
+      (when_arm
+        (range_pattern
+          (character_literal)
+          (character_literal))
+        (string_literal
+          (string_content)))
+      (when_arm
+        (path_pattern
+          (identifier)
+          (identifier)
+          (pattern_fields
+            (field_pattern
+              (identifier)
+              (identifier))))
+        (binary_expression
+          (identifier)
+          (integer_literal))
+        (string_literal
+          (string_content)))
+      (when_arm
+        (variant_pattern
+          (identifier)
+          (pattern_fields
+            (field_pattern
+              (identifier))
+            (field_pattern
+              (identifier))))
+        (string_literal
+          (string_content)))
+      (when_arm
+        (list_pattern
+          (pattern_list
+            (identifier))
+          (pattern_list
+            (rest_pattern))
+          (pattern_list
+            (identifier)))
+        (string_literal
+          (string_content)))
+      (when_arm
+        (tuple_pattern
+          (identifier)
+          (identifier))
+        (string_literal
+          (string_content)))
+      (when_arm
+        (path_pattern
+          (identifier)
+          (pattern_fields
+            (field_pattern
+              (var_pattern
+                (identifier)))))
+        (string_literal
+          (string_content)))
+      (when_arm
+        (identifier)
+        (string_literal
+          (string_content)))
+      (when_arm
+        (string_literal
+          (string_content))))))
+
+================================================================================
+when without a subject, block arms and assignments
+================================================================================
+fun classify(n: Int) -> String = when {
+    n < 0 -> "negative"
+    n == 0 -> {
+        log("zero")
+        "zero"
+    }
+    else -> "positive"
+}
+
+fun g() {
+    when ev {
+        .add -> total += 1
+        .reset -> total = 0
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (when_expression
+      (condition_arm
+        (binary_expression
+          (identifier)
+          (integer_literal))
+        (string_literal
+          (string_content)))
+      (condition_arm
+        (binary_expression
+          (identifier)
+          (integer_literal))
+        (block
+          (call_expression
+            (identifier)
+            (arguments
+              (argument
+                (string_literal
+                  (string_content)))))
+          (string_literal
+            (string_content))))
+      (condition_arm
+        (string_literal
+          (string_content)))))
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (when_expression
+        (identifier)
+        (when_arm
+          (variant_pattern
+            (identifier))
+          (assignment
+            (identifier)
+            (integer_literal)))
+        (when_arm
+          (variant_pattern
+            (identifier))
+          (assignment
+            (identifier)
+            (integer_literal)))))))
+
+================================================================================
+select
+================================================================================
+fun f() {
+    select {
+        v = ch.receive() -> print(v)
+        _ = done.receive() -> return
+        else -> idle()
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (select_expression
+        (select_arm
+          (identifier)
+          (call_expression
+            (member_expression
+              (identifier)
+              (identifier))
+            (arguments))
+          (call_expression
+            (identifier)
+            (arguments
+              (argument
+                (identifier)))))
+        (select_arm
+          (identifier)
+          (call_expression
+            (member_expression
+              (identifier)
+              (identifier))
+            (arguments))
+          (return_expression))
+        (select_arm
+          (call_expression
+            (identifier)
+            (arguments)))))))

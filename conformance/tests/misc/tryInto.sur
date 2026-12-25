@@ -1,0 +1,66 @@
+// `?` converts an error to the function's error type with the `Into` protocol.
+class Noted: Drop {
+    name: String
+    fun drop() { print("freed {name}") }
+}
+
+enum StoreError {
+    notFound(id: Int)
+    offline(reason: String)
+}
+
+enum ServiceError: Error {
+    missing(what: String)
+    down
+    fun message() -> String = when self {
+        .missing(w) -> "no {w}"
+        .down -> "try again later"
+    }
+}
+
+extension StoreError: Into[ServiceError] {
+    fun into() -> ServiceError = when self {
+        .notFound(id) -> .missing("post {id}")
+        .offline(_) -> .down
+    }
+}
+
+fun load(id: Int) -> Result[String, StoreError] = when id {
+    1 -> ok("hello")
+    2 -> err(.offline("the disk {id}"))
+    else -> err(.notFound(id))
+}
+
+fun title(id: Int) -> Result[String, ServiceError] {
+    let text = load(id)?
+    ok(text.uppercased())
+}
+
+// the same type, and `Error`, as before
+fun again(id: Int) -> Result[Int, ServiceError] = ok((title(id)?).count)
+fun any(id: Int) -> Result[Int, Error] = ok((title(id)?).count)
+
+// a generic error, and one that holds an object
+struct Wrapped[E] { inner: E, by: Noted }
+struct Plain { text: String }
+extension Wrapped[E]: Into[Plain] {
+    fun into() -> Plain = Plain(text="wrapped by {by.name}")
+}
+fun wrap() -> Result[Int, Wrapped[Int]] = err(Wrapped(inner=3, by=Noted(name="w")))
+fun plain() -> Result[Int, Plain] {
+    let n = wrap()?
+    ok(n + 1)
+}
+
+fun main() {
+    for id in [1, 2, 3] {
+        print(title(id))
+    }
+    print(again(3), any(9))
+    when plain() {
+        ok(n) -> print(n)
+        err(e) -> print(e.text)
+    }
+    // by hand
+    print(StoreError.notFound(7).into())
+}

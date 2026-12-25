@@ -27,7 +27,7 @@
 //! and one value per record, and `to_csv(rows)`. The header names the fields; the
 //! order of the columns does not matter, and extra columns are ignored. A field
 //! may be a number, `Bool`, `Char`, or `String`, or an optional of one of them (an
-//! empty cell is `none`). A missing column is an error unless the field is optional
+//! empty cell is `nil`). A missing column is an error unless the field is optional
 //! or has a default value.
 //!
 //! Without a struct, [parse] and [format] work on records of strings, and [Reader] and
@@ -1646,7 +1646,7 @@ public fun cell_char(t: Table, row: Int, col: Int) -> Result[Char, Error] {
     ok(cs[0])
 }
 
-/// Whether the cell is absent (`col` is -1) or empty: `none` for an optional field.
+/// Whether the cell is absent (`col` is -1) or empty: `nil` for an optional field.
 public fun cell_empty(t: Table, row: Int, col: Int) -> Bool = col < 0 || t.rows[row][col].trim().isEmpty
 
 // ---------- memory ----------

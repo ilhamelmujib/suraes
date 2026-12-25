@@ -26,6 +26,7 @@ attribute      = "@" IDENT [ "(" [ arg_list ] ")" ] { NL } ;
 
 import_decl    = "import" module_path [ "." ( "*" | "{" import_list "}" ) ] [ "as" IDENT ]
                | "import" ( "py" | "c" ) STRING [ "as" IDENT ] ;
+                 (* "public" before an import passes the names on; it needs "*" or a list of names *)
 module_path    = IDENT { "." name_after_dot } ;
 name_after_dot = IDENT | KEYWORD ;                       (* keywords allowed after a dot: std.unsafe *)
 import_list    = IDENT [ "as" IDENT ] { "," IDENT [ "as" IDENT ] } [ "," ] ;

@@ -32,7 +32,15 @@ export async function fetchModels(
   api: string,
   fetchFn: typeof fetch = (...a) => fetch(...a),
 ): Promise<RouterModel[]> {
-  const res = await fetchFn(`${api.replace(/\/+$/, '')}/models`);
+  let res: Response;
+  try {
+    res = await fetchFn(`${api.replace(/\/+$/, '')}/models`);
+  } catch {
+    // the browser says only "Failed to fetch"
+    throw new Error(
+      'The chat server cannot be reached. Check your connection, or try again in a moment.',
+    );
+  }
   if (!res.ok)
     throw new Error(
       `The chat server's list of models did not load (${res.status})`,

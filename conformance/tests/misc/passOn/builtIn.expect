@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: names of `std.fs` cannot be passed on
+ --> tests/misc/passOn/builtIn.sur:1:8
+  |
+1 | public import std.fs.{readText}
+  |        ^
+  = `public import` passes on names of the program's and packages' modules; whoever needs `std.fs` imports it

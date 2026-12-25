@@ -106,6 +106,44 @@ fun main() {
     pkcs1(k3, "rsa3072 sha512", Digest.sha512, "message for rsa3072", "7916d6abe81a6e336dfea754a79d54c587d776709f68dbfd00981bc0caa166469fedea5ca18bdb6cf96c551d72a27b35b975a5691427b5aec77a0bd4bb73710a1e130b100862882214227c696542054c3d8bfc73c81949d697fc85d5eb9b3fc732402352db0bc553ff640ef4f18a450ce15688a0f7edbc08d358127523bcac89b07a971b7f80650733148929d84df290566f3b7f6b105b28a157105923455794131f64909695f331eb435c5d5db0860cc99c5a0cea3bb2d463746cf38ad87ce905f6fa62f48a5a93ae54247e1f56f93aca71d524260fb39e1834705e94f823a1d2a9a785d5b8d6435a8d9efba6fc6f456d456af6dad3dadc11f6bd7deab339d0011afba144f29f1ef5c25e502e70500235c82d7fde00b40e0b40a70339d2e8b52dae3167668297730469eb03c8a446d24c2336044a0492d630fe470364d9847f78f5b1f60b3b2c8253b99d742f26ee049cb8d85822467a1298d0ea16eeab47bbc103f2d6229cdc0fe2a19256057393d847c98cf83804ebd9c95262eee5c47a33")
     pssFixed(k3, "rsa3072 sha512", Digest.sha512, "message for rsa3072", "011e649958bbaaacdc0d272a7f362fc04e606ed20d1e5369c1ef3851b8b1111a31482d085ba94f533d3bd70a353b030495b37e0fbee04b2c2e4922cb85d281ba", "0a4b094022e36796adbe6ba75651c13b30e54dd792c642ea56e7a9ee341cd0ab9bfc5dce2f01679d510d7959fa0b6d16683468b789861cd41a71a1a5b5200e7579518a45dccd95ac69b07627ed0b89a86de84c9c9728d3ea56bdb7053ade64998dd3cb451f40d55f785c1289c3476a95e29eb67c96618def801cbc589dabdd51361c5cc22d12f5d070399be96c887dd81a24ff87763e985b2fd1182f42c138fb20f28220cce039d0fdab3154d64991953a34a998f617e89ff29b583359686c06f7713471bacba37d2d1f5c3a408727978ae60ad0798fe58cccf1bcf9980a182250df5905f625d0b775490916b9ae63faed99bfaf5cfd731d9c11f10d878bf849f6419a081c2afbeb8e3842c0704c434cd6b1d059239a9f14a33b8a3ebd32f9de29ae15502398e07b52a7f12a8ceccd710bfd045858ea20267f8d3cc699da9d3ed528c91eda344169dde6eab8513475f31fff242a8909a3620fc32037f699c28bf1e40196c1a24db0dcbbc32e06dd07dae196b0ad0439fdae7e7c847d32f7c424")
     pssRandom(k3, "rsa3072", Digest.sha256)
+    // the public exponent 65537 takes its own short path (16 squarings, one product): a
+    // signature must verify there and a changed one, or one not below n, must not
+    let pubk = publicKeyOf(k1)
+    let pv = verifier(pubk)
+    let dgx = digestOf(Digest.sha256, "fast path")
+    let sg = signPkcs1(k1, Digest.sha256, dgx) ?? []
+    yes("e=65537 verifies", verifyPkcs1With(pv, Digest.sha256, dgx, sg))
+    var bad = true
+    for i in 0..<sg.count {
+        var t = sg
+        t[i] = t[i] ^ 1
+        if verifyPkcs1With(pv, Digest.sha256, dgx, t) {
+            bad = false
+        }
+    }
+    yes("e=65537 refuses each single-byte change", bad)
+    yes("e=65537 refuses sig = n", !verifyPkcs1With(pv, Digest.sha256, dgx, k1.n))
+    var zero = sg
+    for i in 0..<zero.count {
+        zero[i] = 0
+    }
+    yes("e=65537 refuses sig = 0", !verifyPkcs1With(pv, Digest.sha256, dgx, zero))
+    // the same key with e written with leading zero bytes, and with a different exponent
+    let pv2 = verifier(RsaKey(n=k1.n, e=[0, 0, 1, 0, 1]))
+    yes("e=65537 with leading zeros verifies", verifyPkcs1With(pv2, Digest.sha256, dgx, sg))
+    yes("e=3 refuses a signature for 65537", !verifyPkcs1With(verifier(RsaKey(n=k1.n, e=[3])), Digest.sha256, dgx, sg))
+    // signatures are the same every time (PKCS #1 v1.5 is deterministic) while the exponent blinding changes
+    var same = true
+    for _ in 0..<5 {
+        if crypto.hex(signPkcs1(k1, Digest.sha256, dgx) ?? []) != crypto.hex(sg) {
+            same = false
+        }
+    }
+    yes("pkcs1 signatures repeat", same)
+    // a fault in the result is caught modulo p and modulo q: a key whose e does not match d
+    var odd = k1
+    odd.e = [3]
+    yes("e that does not match d is refused", signPkcs1(odd, Digest.sha256, dgx) == nil)
     // a key not to trust (under 1024 bits) verifies nothing, prepared or not
     let short = RsaKey(n=h("c5"), e=h("03"))
     yes("short key verifies nothing", !verifyPkcs1With(verifier(short), Digest.sha256, digestOf(Digest.sha256, "x"), [1]) && !verifyPss(short, Digest.sha256, digestOf(Digest.sha256, "x"), [1]))

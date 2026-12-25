@@ -72,9 +72,8 @@ fun write(path: String, n: Int, rows: Int, cols: Int) -> Result[(), Error] {
 /// Whether two tensors hold the same values.
 fun equal(a: Float[?, ?], b: Float[?, ?]) -> Bool = Double((a - b).abs().max()) == 0.0
 
-fun main() -> Result[(), Error] {
-    let path = "stream.gguf"
-    write(path, 4, 48, 64)?
+/// (Windows cannot remove a file that tensors still map: `main` removes it after this.)
+fun check(path: String) -> Result[(), Error] {
     let g = io.gguf(path)?
     var ws: [Float[?, ?]] = []
     var ds: [Float[?, ?]] = []
@@ -109,6 +108,15 @@ fun main() -> Result[(), Error] {
     let c = ds[3].to(cpu)
     print("cpu", c.device, equal(nn.linear(x, c), nn.linear(x, ws[3])))
     print(diskStats().contains("bytes in"))
+    // the bytes came from the file, not from a copy
+    print("streamed", !diskStats().contains("read 0 bytes"))
+    ok(())
+}
+
+fun main() -> Result[(), Error] {
+    let path = "stream.gguf"
+    write(path, 4, 48, 64)?
+    check(path)?
     fs.remove(path)?
     ok(())
 }

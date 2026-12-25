@@ -133,12 +133,12 @@ extension Int {
 
     /// Returns `self - n`, wrapping around instead of panicking on overflow.
     ///
-    /// Like [Int.wrapping_add], the result wraps at the width of `Self`.
+    /// Like [Int.wrappingAdd], the result wraps at the width of `Self`.
     fun wrapping_sub(n: Self) -> Self
 
     /// Returns `self * n`, wrapping around instead of panicking on overflow.
     ///
-    /// Like [Int.wrapping_add], the result wraps at the width of `Self`.
+    /// Like [Int.wrappingAdd], the result wraps at the width of `Self`.
     fun wrapping_mul(n: Self) -> Self
 
     /// Returns `self + n`, or the largest or smallest value of `Self` if the sum overflows:
@@ -285,7 +285,7 @@ extension Char {
     /// Whether the character is a letter, in any of the scripts the runtime knows.
     fun is_letter() -> Bool
 
-    /// Whether the character is a letter or numeric (see [Char.is_numeric]).
+    /// Whether the character is a letter or numeric (see [Char.isNumeric]).
     ///
     /// `_` is not alphanumeric.
     fun is_alphanumeric() -> Bool
@@ -319,14 +319,14 @@ extension Char {
     /// Returns the value of the character as a digit in base `radix`.
     ///
     /// Digits are `0`–`9` followed by the letters `a`–`z` (in either case), so base 36
-    /// is the largest. Only ASCII digits count: `'٣'.digitToInt(10)` is `none`.
+    /// is the largest. Only ASCII digits count: `'٣'.digitToInt(10)` is `nil`.
     ///
     /// ```suraes
     /// print('7'.digitToInt(10), 'F'.digitToInt(16), '9'.digitToInt(8))  // some(7) some(15) none
     /// ```
     ///
     /// @param radix the base, from 2 to 36.
-    /// @return the digit value, or `none` if the character is not a digit in that base.
+    /// @return the digit value, or `nil` if the character is not a digit in that base.
     /// @panics if `radix` is outside `2..=36`, with the message `radix 37 is outside 2..=36`.
     fun digit_to_int(radix: Int) -> Int?
 
@@ -381,7 +381,7 @@ extension String {
     fun reversed() -> String
 
     /// Returns the string without leading and trailing whitespace (Unicode whitespace,
-    /// as in [Char.is_whitespace]).
+    /// as in [Char.isWhitespace]).
     fun trim() -> String
 
     /// Returns the string without leading whitespace.
@@ -410,7 +410,7 @@ extension String {
     /// print("key=a=b".splitOnce("="))   // some(("key", "a=b"))
     /// ```
     ///
-    /// @return the parts before and after the separator, or `none` if `sep` does not occur.
+    /// @return the parts before and after the separator, or `nil` if `sep` does not occur.
     fun split_once(sep: String) -> (String, String)?
 
     /// Splits the string at runs of whitespace, dropping empty parts.
@@ -464,7 +464,7 @@ extension String {
     /// ```
     ///
     /// @return the character index where `s` starts, `some(0)` for an empty `s`, or
-    ///   `none` if `s` does not occur.
+    ///   `nil` if `s` does not occur.
     fun find(s: String) -> Int?
 
     /// Parses the string as a decimal `Int`.
@@ -512,7 +512,7 @@ extension String {
 /// never shared by accident. Methods declared `mut` change the list in place and need a
 /// `var`; the others return a new value. Indices may be negative to count from the end
 /// (`xs[-1]` is the last element). Indexing out of bounds panics with
-/// `index 5 out of bounds (length 3)`; [List.get] returns `none` instead.
+/// `index 5 out of bounds (length 3)`; [List.get] returns `nil` instead.
 ///
 /// ```suraes
 /// var xs = [3, 1, 2]
@@ -531,7 +531,7 @@ extension List[T] {
 
     /// Removes the last element and returns it.
     ///
-    /// @return the removed element, or `none` if the list is empty.
+    /// @return the removed element, or `nil` if the list is empty.
     mutating fun remove_last() -> T?
 
     /// Inserts `x` before the element at index `i`, shifting the following elements.
@@ -601,7 +601,7 @@ extension List[T] {
     ///
     /// The sort is stable (equal elements keep their order) and takes O(n log n) time.
     /// Elements must be `Int`, `Double`, `String`, or `Bool`; sorting other element types is a
-    /// compile error, so use [List.sort_by] for them. Strings are ordered by code
+    /// compile error, so use [List.sortBy] for them. Strings are ordered by code
     /// point, and `false` comes before `true`. NaN compares equal to every float, so the
     /// position of NaN values is unspecified.
     ///
@@ -637,21 +637,21 @@ extension List[T] {
     ///
     /// A negative `i` counts from the end: `xs.get(-1)` is the last element.
     ///
-    /// @return the element, or `none` if `i` is out of bounds.
+    /// @return the element, or `nil` if `i` is out of bounds.
     fun get(i: Int) -> T?
 
-    /// Returns the first element, or `none` if the list is empty. Read it as the
+    /// Returns the first element, or `nil` if the list is empty. Read it as the
     /// property `xs.first`.
     fun first() -> T?
 
-    /// Returns the last element, or `none` if the list is empty. Read it as the
+    /// Returns the last element, or `nil` if the list is empty. Read it as the
     /// property `xs.last`.
     fun last() -> T?
 
     /// Whether some element equals `x`, comparing with `==` from the start.
     fun contains(x: T) -> Bool
 
-    /// Returns the index of the first element equal to `x`, or `none` if there is none.
+    /// Returns the index of the first element equal to `x`, or `nil` if there is none.
     fun index_of(x: T) -> Int?
 
     /// Returns the sum of the elements, `0` for an empty list.
@@ -671,13 +671,13 @@ extension List[T] {
     /// @panics if an integer sum overflows the element type.
     fun par_sum() -> T
 
-    /// Returns the smallest element, or `none` if the list is empty.
+    /// Returns the smallest element, or `nil` if the list is empty.
     ///
     /// Elements must be `Int`, `Double`, or `String`. Of several equal smallest elements, the
     /// first is returned. The result is unspecified if the list contains NaN.
     fun min() -> T?
 
-    /// Returns the largest element, or `none` if the list is empty.
+    /// Returns the largest element, or `nil` if the list is empty.
     ///
     /// Elements must be `Int`, `Double`, or `String`. Of several equal largest elements, the
     /// first is returned. The result is unspecified if the list contains NaN.
@@ -719,7 +719,7 @@ extension List[T] {
     /// @param f the condition; without it, every element is counted, like [List.len].
     fun count(f: (T) -> Bool = nil) -> Int
 
-    /// Returns the first element for which `f` returns `true`, or `none` if there is none.
+    /// Returns the first element for which `f` returns `true`, or `nil` if there is none.
     fun find(f: (T) -> Bool) -> T?
 
     /// Groups the elements by the key `key` returns for each.
@@ -794,7 +794,7 @@ extension List[T] {
     /// Returns a copy of the list sorted by the key that `key` computes, leaving the list
     /// unchanged.
     ///
-    /// The same rules as for [List.sort_by] apply.
+    /// The same rules as for [List.sortBy] apply.
     fun sorted_by[O: Comparable](key: (T) -> O) -> [T]
 
     /// Returns a copy of the list in reverse order, leaving the list unchanged.
@@ -871,7 +871,7 @@ extension List[T] {
 /// Iterating a map, and [Map.keys], [Map.values], and [Map.items], go through the entries
 /// in the order in which their keys were first inserted. Lookup and insertion take
 /// constant time on average. Indexing with a missing key, `m[k]`, panics with
-/// `key "x" not found in map (use .get(k) for a safe version)`; [Map.get] returns `none`
+/// `key "x" not found in map (use .get(k) for a safe version)`; [Map.get] returns `nil`
 /// instead. Like lists, maps are copied when assigned.
 ///
 /// ```suraes
@@ -897,10 +897,10 @@ extension Map[K, V] {
     /// Whether the map has no entries.
     fun is_empty() -> Bool
 
-    /// Returns the value for key `k`, or `none` if the key is absent.
+    /// Returns the value for key `k`, or `nil` if the key is absent.
     fun get(k: K) -> V?
 
-    /// Whether the map has an entry for key `k`; the same as [Map.contains_key].
+    /// Whether the map has an entry for key `k`; the same as [Map.containsKey].
     fun contains(k: K) -> Bool
 
     /// Whether the map has an entry for key `k`.
@@ -926,7 +926,7 @@ extension Map[K, V] {
     /// The other entries keep their order. Removal takes time proportional to the size of
     /// the map.
     ///
-    /// @return the removed value, or `none` if the key was absent.
+    /// @return the removed value, or `nil` if the key was absent.
     mutating fun remove(k: K) -> V?
 
     /// Removes all entries.
@@ -1060,10 +1060,10 @@ extension Seq[T] {
     /// The number of elements for which `f` returns `true`; every element without `f`.
     fun count(f: (T) -> Bool = nil) -> Int
 
-    /// The first element, or `none` if there is none.
+    /// The first element, or `nil` if there is none.
     fun first() -> T?
 
-    /// The first element for which `f` returns `true`, or `none`.
+    /// The first element for which `f` returns `true`, or `nil`.
     fun find(f: (T) -> Bool) -> T?
 
     /// Whether `f` returns `true` for an element; stops at the first.
@@ -1078,17 +1078,17 @@ extension Seq[T] {
     /// The same as [Seq.reduce].
     fun fold[A](init: A, f: (A, T) -> A) -> A
 
-    /// The smallest element (`Int`, `Double`, or `String`), or `none` if there is none.
+    /// The smallest element (`Int`, `Double`, or `String`), or `nil` if there is none.
     fun min() -> T?
 
-    /// The largest element (`Int`, `Double`, or `String`), or `none` if there is none.
+    /// The largest element (`Int`, `Double`, or `String`), or `nil` if there is none.
     fun max() -> T?
 }
 
 /// Methods of `Option[T]`, written `T?`: a value that may be absent.
 ///
-/// A `T?` is either `some(x)` or `none`. Besides these methods, `x ?? d` gives the value
-/// or a default, `x?` returns `none` early from a function, and `if let v = x { … }` runs
+/// A `T?` is either `some(x)` or `nil`. Besides these methods, `x ?? d` gives the value
+/// or a default, `x?` returns `nil` early from a function, and `if let v = x { … }` runs
 /// code only when there is a value.
 ///
 /// ```suraes
@@ -1103,26 +1103,26 @@ extension Option[T] {
     /// Whether the optional holds a value.
     fun is_some() -> Bool
 
-    /// Whether the optional is `none`.
+    /// Whether the optional is `nil`.
     fun is_none() -> Bool
 
     /// Returns the value.
     ///
-    /// @panics if the optional is `none`, with the message `` `unwrap()` on none ``.
+    /// @panics if the optional is `nil`, with the message `` `unwrap()` on none ``.
     fun unwrap() -> T
 
     /// Returns the value, or panics with `msg`.
     ///
-    /// @panics if the optional is `none`, with `msg` as the message.
+    /// @panics if the optional is `nil`, with `msg` as the message.
     fun expect(msg: String) -> T
 
-    /// Returns the value, or `default` if the optional is `none`.
+    /// Returns the value, or `default` if the optional is `nil`.
     ///
     /// `default` is evaluated even when there is a value; the `??` operator is the
     /// shorter form.
     fun unwrap_or(default: T) -> T
 
-    /// Converts the optional to a [Result]: `some(x)` becomes `ok(x)` and `none` becomes
+    /// Converts the optional to a [Result]: `some(x)` becomes `ok(x)` and `nil` becomes
     /// `err(e)`.
     ///
     /// ```suraes
@@ -1131,12 +1131,12 @@ extension Option[T] {
     /// ```
     fun or_err[E](e: E) -> Result[T, E]
 
-    /// Converts the optional to a [Result], the same as [Option.or_err].
+    /// Converts the optional to a [Result], the same as [Option.orErr].
     fun ok_or[E](e: E) -> Result[T, E]
 
     /// Applies `f` to the value, if there is one.
     ///
-    /// @return `some(f(x))` for `some(x)`, or `none`; `f` is not called for `none`.
+    /// @return `some(f(x))` for `some(x)`, or `nil`; `f` is not called for `nil`.
     fun map[U](f: (T) -> U) -> U?
 }
 
@@ -1179,12 +1179,12 @@ extension Result[T, E] {
 
     /// Returns the value as an optional, discarding any error.
     ///
-    /// @return `some(x)` for `ok(x)`, or `none` for `err`.
+    /// @return `some(x)` for `ok(x)`, or `nil` for `err`.
     fun ok() -> T?
 
     /// Returns the error as an optional.
     ///
-    /// @return `some(e)` for `err(e)`, or `none` for `ok`.
+    /// @return `some(e)` for `err(e)`, or `nil` for `ok`.
     fun err() -> E?
 
     /// Applies `f` to the value of an `ok` result; an `err` is passed through unchanged.
@@ -1284,7 +1284,7 @@ extension Task[T] {
     /// (`task.checkCancel()`, `time.sleep(…)`, a wait on a channel or a socket), unwinding like a panic
     /// and running its `defer` blocks; the tasks it started stop with it. A cancelled
     /// task is not a failure of its `scope`, but [Task.join] panics and
-    /// [Task.join_result] returns `err("cancelled")`. Cancelling a task that already
+    /// [Task.joinResult] returns `err("cancelled")`. Cancelling a task that already
     /// ended does nothing.
     ///
     /// ```suraes
@@ -1414,7 +1414,7 @@ extension std.task {
     ///
     /// `f` copies the variables it uses when it is created, so they must be `Send`. When
     /// `main` returns, the program ends without waiting for detached tasks. A panic in a
-    /// detached task is reported by [Task.join] and [Task.join_result]; if the task is
+    /// detached task is reported by [Task.join] and [Task.joinResult]; if the task is
     /// never joined, it is lost.
     ///
     /// @return the task, to join if its result is needed.
@@ -1498,7 +1498,7 @@ extension Channel[T] {
     /// Closes the channel.
     ///
     /// Receivers still get the values already sent; after that, [Channel.receive] returns
-    /// `none` and `for` loops over the channel end. Closing a closed channel does nothing.
+    /// `nil` and `for` loops over the channel end. Closing a closed channel does nothing.
     fun close()
 
     /// Receives the next value, waiting until one is available, or with `timeout` at
@@ -1563,7 +1563,7 @@ extension std.fs {
 
     /// Writes bytes to a file, creating it or replacing its contents.
     ///
-    /// The same rules as for [std.fs.write_text] apply.
+    /// The same rules as for [std.fs.writeText] apply.
     fun write_bytes(path: String, data: [UInt8]) -> Result[(), Error]
 
     /// Adds `text` to the end of a file, creating it if it does not exist.
@@ -1575,7 +1575,7 @@ extension std.fs {
 
     /// Adds bytes to the end of a file, creating it if it does not exist.
     ///
-    /// The same rules as for [std.fs.append_text] apply.
+    /// The same rules as for [std.fs.appendText] apply.
     fun append_bytes(path: String, data: [UInt8]) -> Result[(), Error]
 
     /// Moves a file or directory from `from` to `to` in one step, replacing a file at `to`.
@@ -1641,7 +1641,7 @@ extension std.env {
 
     /// Returns the value of the environment variable `name`, written `env.var(name)`.
     ///
-    /// @return the value, or `none` if the variable is not set, its value is not valid
+    /// @return the value, or `nil` if the variable is not set, its value is not valid
     ///   UTF-8, or `name` contains a NUL byte.
     fun var_(name: String) -> String?
 }
@@ -1667,14 +1667,14 @@ extension std.io {
     /// The line is returned without its `\n`; a `\r` before it is kept. A last line
     /// without `\n` is returned as well.
     ///
-    /// @return the line, or `none` at the end of input or if the line is not valid UTF-8.
+    /// @return the line, or `nil` at the end of input or if the line is not valid UTF-8.
     fun read_line() -> String?
 
     /// Reads exactly `n` bytes from stdin.
     ///
     /// The bytes are consumed even if the read fails.
     ///
-    /// @return the text, or `none` if `n` is negative, the input ends before `n` bytes, or
+    /// @return the text, or `nil` if `n` is negative, the input ends before `n` bytes, or
     ///   the bytes are not valid UTF-8 (for example when `n` ends in the middle of a
     ///   character).
     fun read(n: Int) -> String?
@@ -1702,50 +1702,6 @@ extension std.io {
     /// @return the columns, or 0 when stdout is not a terminal or the size is unknown
     ///   (always on Windows).
     fun terminal_width() -> Int
-}
-
-/// Running other programs.
-///
-/// ```suraes
-/// import std.process
-///
-/// fun main() -> Result[(), Error] {
-///     let code = process.run("sh", ["-c", "exit 3"])?
-///     print(code)  // 3
-///     ok(())
-/// }
-/// ```
-extension std.process {
-    /// Runs a program and waits for it to finish.
-    ///
-    /// A `cmd` without `/` is looked up in the directories of `PATH`. The program shares
-    /// stdin, stdout, and stderr with this process; buffered output is flushed before it
-    /// starts. The arguments are passed as they are, without a shell.
-    ///
-    /// @param cmd the program name or path.
-    /// @param args the arguments, not including the program name.
-    /// @return the exit code (also when it is not zero), or `err` if the program cannot be
-    ///   started (`` cannot run `cmd`: … ``) or was killed by a signal
-    ///   (`` `cmd` was terminated by signal 9 ``).
-    fun run(cmd: String, args: [String]) -> Result[Int, Error]
-
-    /// Ends the program immediately with exit code `code`.
-    ///
-    /// Buffered standard output is flushed first. `defer` blocks do not run, and other
-    /// tasks are stopped. Use it when the exit code matters, for example in a command-line
-    /// tool; returning `err` from `main` exits with code 1.
-    ///
-    /// ```suraes
-    /// import std.process
-    ///
-    /// fun main() {
-    ///     print("done")
-    ///     process.exit(3)
-    /// }
-    /// ```
-    ///
-    /// @param code the exit code; only the lowest 8 bits are seen by the parent process.
-    fun exit(code: Int) -> Never
 }
 
 /// Mathematical functions on `Double`, plus the constants `PI`, `E`, `INF`, and `NAN`.

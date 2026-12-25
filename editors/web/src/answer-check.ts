@@ -18,7 +18,8 @@ export interface Program {
 }
 
 /** The suraes blocks of `text` that are whole programs (a `main`) and import only the
- *  standard library: the page has no packages, and a fragment is not a program. */
+ *  standard library and `ui`: the page has no other package, and a fragment is not a
+ *  program. */
 export function programs(text: string): Program[] {
   const out: Program[] = [];
   /** The block being read: its fence, and its lines if it is suraes. */
@@ -57,7 +58,7 @@ export function programs(text: string): Program[] {
 function wholeProgram(code: string): boolean {
   if (!/\b(fun|fn)\s+main\s*\(/.test(code)) return false;
   for (const m of code.matchAll(/^\s*import\s+([\w.]+)/gm))
-    if (!/^std(\.|$)/.test(m[1]!)) return false;
+    if (!/^(std|pkg\.ui)(\.|$)/.test(m[1]!)) return false;
   return true;
 }
 

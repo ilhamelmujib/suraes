@@ -22,6 +22,7 @@ import std.net
 import std.time
 import std.tls
 import std.url
+import std.unsafe as mem
 import std.uuid
 import std.x509.{Cert}
 
@@ -193,6 +194,12 @@ public class Call {
     }
 }
 
+/// Whether a body goes to a function as it arrives.
+fun streams(f: (([UInt8]) -> ())?) -> Bool = when f {
+    some(_) -> true
+    nil -> false
+}
+
 fun cancelledNow(call: Call?) -> Bool = when call {
     some(c) -> c.isCancelled()
     nil -> false
@@ -284,6 +291,10 @@ public class Client {
     public let roots: [Cert] = []
     /// whether `https://` servers are checked (their chain and their name)
     public let verify: Bool = true
+    /// In a browser (WebAssembly in a page): whether cookies and sign-in headers of the page's
+    /// site go with a request to another site (`fetch`'s `credentials: "include"`). The server must
+    /// allow it. Everywhere else a client has no cookies, and this does nothing.
+    public let credentials: Bool = false
     idle: Mutex[[String: [Link]]] = Mutex([:])
     opened: Atomic[Int] = Atomic(0)
 
@@ -334,16 +345,19 @@ public class Client {
     /// @param toFile a file a 2xx answer's body is written to instead of memory.
     /// @param onUpload told the bytes sent so far and the body's whole length.
     /// @param onDownload told the bytes received so far and the whole length (-1: not known).
+    /// @param onData given each piece of a 2xx answer's body as it arrives (an event stream, a
+    ///   long download), and then not kept: the response's `body` stays empty. The body is not
+    ///   asked for gzipped, so the pieces are the server's bytes. `toFile` is not written then.
     /// @return the answer, whatever its status; `err` when the request could not be made,
     ///   was cancelled (`cancelled`), or the answer was malformed. Messages start with the
     ///   method and the URL.
-    public fun send(method: String, target: String, body: Body = Body(), headers: [String: String] = [:], call: Call? = nil, toFile: String = "", onUpload: ((Int, Int) -> ())? = nil, onDownload: ((Int, Int) -> ())? = nil) -> Result[Response, Error] {
+    public fun send(method: String, target: String, body: Body = Body(), headers: [String: String] = [:], call: Call? = nil, toFile: String = "", onUpload: ((Int, Int) -> ())? = nil, onDownload: ((Int, Int) -> ())? = nil, onData: (([UInt8]) -> ())? = nil) -> Result[Response, Error] {
         var m = method.uppercased()
         var at = target
         var b = body
         var hops = 0
         loop {
-            let r = self.once(m, at, b, headers, call, toFile, onUpload, onDownload).mapErr { e -> Error.msg("{m} {at}: {e.message()}") }?
+            let r = self.once(m, at, b, headers, call, toFile, onUpload, onDownload, onData).mapErr { e -> Error.msg("{m} {at}: {e.message()}") }?
             let loc = r.headers.get("location") ?? ""
             let moved = r.status == 301 || r.status == 302 || r.status == 303 || r.status == 307 || r.status == 308
             if !moved || loc == "" {
@@ -366,9 +380,16 @@ public class Client {
     }
 
     /// One request without redirects, over a kept connection when there is one.
-    fun once(m: String, target: String, b: Body, headers: [String: String], call: Call?, toFile: String, onUpload: ((Int, Int) -> ())?, onDownload: ((Int, Int) -> ())?) -> Result[Response, Error] {
+    fun once(m: String, target: String, b: Body, headers: [String: String], call: Call?, toFile: String, onUpload: ((Int, Int) -> ())?, onDownload: ((Int, Int) -> ())?, onData: (([UInt8]) -> ())?) -> Result[Response, Error] {
         if cancelledNow(call) {
             return err(Error.msg("cancelled"))
+        }
+        if browserHost() {
+            if !target.startsWith("http://") && !target.startsWith("https://") {
+                return err(Error.msg("only http:// and https:// URLs can be fetched"))
+            }
+            let (pieces, ctype) = piecesOf(b)
+            return browserOnce(m, target, pieces, ctype, headers, call, toFile, onUpload, onDownload, onData, self.timeout, self.credentials)
         }
         let u = url.parse(target).mapErr { e -> Error.msg("not a URL: {e}") }?
         let scheme = u.scheme()
@@ -386,7 +407,7 @@ public class Client {
         for p in pieces {
             total += sizeOf(p)?
         }
-        let head = self.headOf(m, u, host, port, scheme, headers, ctype, total, toFile)?
+        let head = self.headOf(m, u, host, port, scheme, headers, ctype, total, toFile, streams(onData))?
         var tries = 0
         loop {
             var reused = true
@@ -400,7 +421,7 @@ public class Client {
             if let some(c) = call {
                 c.attach(some(link.raw))
             }
-            let res = self.exchange(link, m, head, pieces, total, call, toFile, onUpload, onDownload)
+            let res = self.exchange(link, m, head, pieces, total, call, toFile, onUpload, onDownload, onData)
             if let some(c) = call {
                 c.attach(nil)
             }
@@ -431,7 +452,7 @@ public class Client {
     }
 
     /// The request line and headers.
-    fun headOf(m: String, u: url.Url, host: String, port: Int, scheme: String, headers: [String: String], ctype: String, total: Int, toFile: String) -> Result[[UInt8], Error] {
+    fun headOf(m: String, u: url.Url, host: String, port: Int, scheme: String, headers: [String: String], ctype: String, total: Int, toFile: String, stream: Bool) -> Result[[UInt8], Error] {
         var path = u.escapedPath()
         if path == "" {
             path = "/"
@@ -464,7 +485,7 @@ public class Client {
         if !given.containsKey("accept") {
             h += "Accept: */*\r\n"
         }
-        if !given.containsKey("accept-encoding") && toFile == "" {
+        if !given.containsKey("accept-encoding") && toFile == "" && !stream {
             h += "Accept-Encoding: gzip\r\n"
         }
         if ctype != "" && !given.containsKey("content-type") {
@@ -528,7 +549,7 @@ public class Client {
 
     /// Sends the request on `link` and reads the answer: the response, and whether the
     /// connection can be kept.
-    fun exchange(link: Link, m: String, head: [UInt8], pieces: [Piece], total: Int, call: Call?, toFile: String, onUpload: ((Int, Int) -> ())?, onDownload: ((Int, Int) -> ())?) -> Result[(Response, Bool), Fail] {
+    fun exchange(link: Link, m: String, head: [UInt8], pieces: [Piece], total: Int, call: Call?, toFile: String, onUpload: ((Int, Int) -> ())?, onDownload: ((Int, Int) -> ())?, onData: (([UInt8]) -> ())?) -> Result[(Response, Bool), Fail] {
         if let err(e) = link.write(head) {
             return err(Fail(error=e, early=true))
         }
@@ -581,8 +602,253 @@ public class Client {
                 file.close()
             }
         }
-        readAnswer(link, m, call, toFile, onDownload)
+        readAnswer(link, m, call, toFile, onDownload, onData)
     }
+}
+
+// ---------- in a browser ----------
+//
+// A WebAssembly program in a page has no sockets. The page makes the request with `fetch` and the
+// program asks for it through the host functions `http_start`, `http_status`, `http_headers`,
+// `http_chunk`, `http_wait`, `http_close` and `http_error` (the contract is in docs/web-host.md;
+// runtime/net.sur uses the same for `std.http`). What a browser decides and a program cannot:
+// redirects are followed, cookies go only with `credentials`, headers the browser owns (`Host`,
+// `Cookie`, `Content-Length`...) are dropped, a page can only read what the server allows it to
+// read (CORS, which looks like a network error), and a request cannot be told apart from a
+// failed one by anything but the message. A `Call` is looked at while the program waits.
+
+@cfg("wasm32")
+@extern("http_start")
+unsafe fun hostStart(method: UInt32, ml: UInt32, url: UInt32, ul: UInt32, headers: UInt32, hl: UInt32, body: UInt32, bl: UInt32, timeoutMs: Double, flags: Int32) -> Int32
+
+@cfg("wasm32")
+@extern("http_status")
+unsafe fun hostStatus(h: Int32) -> Int32
+
+@cfg("wasm32")
+@extern("http_headers")
+unsafe fun hostHeaders(h: Int32, buf: UInt32, cap: UInt32) -> Int32
+
+@cfg("wasm32")
+@extern("http_chunk")
+unsafe fun hostChunk(h: Int32, buf: UInt32, cap: UInt32) -> Int32
+
+@cfg("wasm32")
+@extern("http_close")
+unsafe fun hostClose(h: Int32)
+
+@cfg("wasm32")
+@extern("http_error")
+unsafe fun hostError(h: Int32, buf: UInt32, cap: UInt32) -> Int32
+
+@cfg("wasm32")
+@extern("http_wait")
+unsafe fun hostWait(h: Int32)
+
+@cfg("wasm32")
+@extern("malloc")
+unsafe fun hostMalloc(n: Int) -> *UInt8
+
+@cfg("wasm32")
+@extern("free")
+unsafe fun hostFree(p: *UInt8)
+
+@cfg("wasm32")
+fun browserHost() -> Bool = true
+
+@cfg("aarch64", "x86_64")
+fun browserHost() -> Bool = false
+
+@cfg("aarch64", "x86_64")
+fun browserOnce(m: String, target: String, pieces: [Piece], ctype: String, headers: [String: String], call: Call?, toFile: String, onUpload: ((Int, Int) -> ())?, onDownload: ((Int, Int) -> ())?, onData: (([UInt8]) -> ())?, timeout: Double, credentials: Bool) -> Result[Response, Error] = err(Error.msg("no browser"))
+
+@cfg("wasm32")
+fun browserOnce(m: String, target: String, pieces: [Piece], ctype: String, headers: [String: String], call: Call?, toFile: String, onUpload: ((Int, Int) -> ())?, onDownload: ((Int, Int) -> ())?, onData: (([UInt8]) -> ())?, timeout: Double, credentials: Bool) -> Result[Response, Error] {
+    if cancelledNow(call) {
+        return err(Error.msg("cancelled"))
+    }
+    var body: [UInt8] = []
+    for p in pieces {
+        if p.path == "" {
+            body.addAll(p.data)
+            continue
+        }
+        let file = File.open(p.path, create=false, readOnly=true).mapErr { e -> Error.msg("cannot read {p.path}: {e.message()}") }?
+        var off = 0
+        loop {
+            let chunk = when file.readAt(off, 65536) {
+                ok(x) -> x
+                err(e) -> {
+                    file.close()
+                    return err(Error.msg("cannot read {p.path}: {e.message()}"))
+                }
+            }
+            if chunk.isEmpty {
+                break
+            }
+            body.addAll(chunk)
+            off += chunk.count
+        }
+        file.close()
+    }
+    var hs = ""
+    var typed = false
+    for (k, v) in headers {
+        if k.contains("\r") || k.contains("\n") || v.contains("\r") || v.contains("\n") {
+            return err(Error.msg("a header holds a line break"))
+        }
+        if k.lowercased() == "content-type" {
+            typed = true
+        }
+        hs += "{k}: {v}\n"
+    }
+    if ctype != "" && !typed {
+        hs += "Content-Type: {ctype}\n"
+    }
+    unsafe { browserExchange(m, target, hs, body, call, toFile, onUpload, onDownload, onData, timeout, credentials) }
+}
+
+/// A copy of `bytes` in malloc'd memory, and its length.
+@cfg("wasm32")
+unsafe fun copyOut(bytes: [UInt8]) -> (*UInt8, Int) {
+    let p = hostMalloc(bytes.count + 1)
+    var i = 0
+    for b in bytes {
+        p.offset(i).write(b)
+        i += 1
+    }
+    (p, bytes.count)
+}
+
+/// The `n` bytes at `p` as a list.
+@cfg("wasm32")
+unsafe fun bytesIn(p: *UInt8, n: Int) -> [UInt8] {
+    var out: [UInt8] = []
+    var i = 0
+    while i < n {
+        out.push(p.offset(i).read())
+        i += 1
+    }
+    out
+}
+
+/// The text the page keeps of why request `h` failed.
+@cfg("wasm32")
+unsafe fun hostErrorText(h: Int) -> String {
+    let p = hostMalloc(512)
+    let n = Int(hostError(Int32(h), UInt32(mem.transmute[Int](p)), UInt32(512)))
+    let t = if n > 0 { net.text(bytesIn(p, n.min(512))) ?? "network error" } else { "network error" }
+    hostFree(p)
+    t
+}
+
+@cfg("wasm32")
+unsafe fun browserExchange(m: String, target: String, hs: String, body: [UInt8], call: Call?, toFile: String, onUpload: ((Int, Int) -> ())?, onDownload: ((Int, Int) -> ())?, onData: (([UInt8]) -> ())?, timeout: Double, credentials: Bool) -> Result[Response, Error] {
+    let (mp, ml) = copyOut(m.bytes())
+    let (up, ul) = copyOut(target.bytes())
+    let (hp, hl) = copyOut(hs.bytes())
+    let (bp, bl) = copyOut(body)
+    let h = Int(hostStart(UInt32(mem.transmute[Int](mp)), UInt32(ml), UInt32(mem.transmute[Int](up)), UInt32(ul), UInt32(mem.transmute[Int](hp)), UInt32(hl), UInt32(mem.transmute[Int](bp)), UInt32(bl), timeout * 1000.0, Int32(if credentials { 1 } else { 0 })))
+    hostFree(mp)
+    hostFree(up)
+    hostFree(hp)
+    hostFree(bp)
+    if h <= 0 {
+        return err(Error.msg("the browser could not start the request"))
+    }
+    if let some(f) = onUpload {
+        f(bl, bl)
+    }
+    var st = Int(hostStatus(Int32(h)))
+    while st == 0 {
+        if cancelledNow(call) {
+            hostClose(Int32(h))
+            return err(Error.msg("cancelled"))
+        }
+        hostWait(Int32(h))
+        st = Int(hostStatus(Int32(h)))
+    }
+    if st < 0 {
+        let e = hostErrorText(h)
+        hostClose(Int32(h))
+        return err(Error.msg(e))
+    }
+    var cap = 4096
+    var hb = hostMalloc(cap)
+    var hn = Int(hostHeaders(Int32(h), UInt32(mem.transmute[Int](hb)), UInt32(cap)))
+    if hn > cap {
+        hostFree(hb)
+        cap = hn
+        hb = hostMalloc(cap)
+        hn = Int(hostHeaders(Int32(h), UInt32(mem.transmute[Int](hb)), UInt32(cap)))
+    }
+    var headers: [String: String] = [:]
+    if hn > 0 {
+        for line in (net.text(bytesIn(hb, hn)) ?? "").split("\n") {
+            if let some((name, value)) = line.splitOnce(":") {
+                let n = name.trim().lowercased()
+                let v = value.trim()
+                headers[n] = if let some(old) = headers.get(n) { "{old}, {v}" } else { v }
+            }
+        }
+    }
+    hostFree(hb)
+    let sink = Sink(progress=onDownload)
+    sink.total = (headers.get("content-length") ?? "").parseInt().ok() ?? -1
+    if st >= 200 && st < 300 {
+        sink.stream = onData
+        if toFile != "" && !streams(onData) {
+            let f = when File.open(toFile, create=true) {
+                ok(x) -> x
+                err(e) -> {
+                    hostClose(Int32(h))
+                    return err(Error.msg("cannot write {toFile}: {e.message()}"))
+                }
+            }
+            let _ = f.truncate(0)
+            sink.file = some(f)
+        }
+    }
+    let tmp = hostMalloc(65536)
+    var failure: Error? = nil
+    loop {
+        if cancelledNow(call) {
+            failure = some(Error.msg("cancelled"))
+            break
+        }
+        let n = Int(hostChunk(Int32(h), UInt32(mem.transmute[Int](tmp)), UInt32(65536)))
+        if n == -2 {
+            hostWait(Int32(h))
+            continue
+        }
+        if n < 0 {
+            failure = some(Error.msg(hostErrorText(h)))
+            break
+        }
+        if n == 0 {
+            break
+        }
+        let piece = bytesIn(tmp, n)
+        if let err(f) = sink.put(piece, 0, piece.count) {
+            failure = some(f.error)
+            break
+        }
+    }
+    hostFree(tmp)
+    hostClose(Int32(h))
+    if let some(f) = sink.file {
+        f.close()
+    }
+    if let some(e) = failure {
+        return err(e)
+    }
+    // the browser unpacks what came gzipped
+    var out = headers
+    out.remove("content-encoding")
+    if headers.containsKey("content-encoding") {
+        out.remove("content-length")
+    }
+    ok(Response(status=st, headers=out, body=sink.data))
 }
 
 // ---------- reading an answer ----------
@@ -640,9 +906,18 @@ class Sink {
     written: Int = 0
     total: Int = -1
     progress: ((Int, Int) -> ())? = nil
+    stream: (([UInt8]) -> ())? = nil
 
     fun put(b: [UInt8], from: Int, to: Int) -> Result[(), Fail] {
         if to <= from {
+            return ok(())
+        }
+        if let some(f) = self.stream {
+            f(b[from:to])
+            self.written += to - from
+            if let some(p) = self.progress {
+                p(self.written, self.total)
+            }
             return ok(())
         }
         when self.file {
@@ -678,7 +953,7 @@ fun more(link: Link, inout buf: [UInt8], call: Call?) -> Result[Int, Fail] {
 
 /// Reads an answer: its head (past any 1xx), then its body by its length, in chunks, or to
 /// the end of the connection.
-fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: ((Int, Int) -> ())?) -> Result[(Response, Bool), Fail] {
+fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: ((Int, Int) -> ())?, onData: (([UInt8]) -> ())?) -> Result[(Response, Bool), Fail] {
     var buf: [UInt8] = []
     var got = 0
     var end = -1
@@ -730,7 +1005,10 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
         break
     }
     let sink = Sink(progress=onDownload)
-    if toFile != "" && status >= 200 && status < 300 {
+    if status >= 200 && status < 300 {
+        sink.stream = onData
+    }
+    if toFile != "" && !streams(onData) && status >= 200 && status < 300 {
         let f = when File.open(toFile, create=true) {
             ok(x) -> x
             err(e) -> return err(failed("cannot write {toFile}: {e.message()}"))

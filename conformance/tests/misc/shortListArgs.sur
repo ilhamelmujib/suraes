@@ -1,0 +1,42 @@
+// A short list of plain values is kept in variables and made into a list where it is given
+// to a function: that list is freed once, wherever the call is (beside a value that leaves
+// early, or on the right of `&&`, `||` and `??`, where it may not be made at all).
+
+struct P {
+    x: Int
+    y: Int
+}
+
+enum M {
+    list([P])
+    none
+}
+
+fun total(ps: [P]) -> Int = ps.map { it.x + it.y }.sum()
+fun opt(x: Int, b: Bool) -> Int? = if b { some(x) } else { nil }
+fun res(x: Int, b: Bool) -> Result[Int, Error] = if b { ok(x) } else { err(Error.msg("no {x}")) }
+
+fun plain() {
+    let ps = [P(x=1, y=2), P(x=3, y=4)]
+    print(total(ps), [total(ps) + x for x in [1, 2]], ps == [P(x=1, y=2)], (ps + ps).count)
+    print(M.list(ps), M.none)
+}
+
+fun either(b: Bool) {
+    let ps = [P(x=1, y=2), P(x=3, y=4)]
+    print(b && total(ps) > 1, b || total(ps) > 100, opt(1, b) ?? total(ps))
+}
+
+fun early(b: Bool) -> Result[Int, Error] {
+    let ps = [P(x=1, y=2), P(x=3, y=4)]
+    let n = total(ps) + res(total(ps), b)?
+    let q = b && (res(total(ps), !b)? > 1 || total(ps) > 7)
+    ok(if q { n } else { 0 })
+}
+
+fun main() {
+    plain()
+    either(true)
+    either(false)
+    print(early(true), early(false))
+}

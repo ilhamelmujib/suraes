@@ -1,0 +1,45 @@
+// A generator runs on a stack of its own: floating-point values survive the switches (on
+// Windows xmm6-xmm15 are saved), and many generators can be alive at once.
+import std.iter
+import std.iter.{Generator, Out}
+
+fun depth(n: Int) -> Int = if n == 0 { 0 } else { 1 + depth(n - 1) }
+
+fun main() {
+    // floats live across a `yield` and across the reader's own work
+    let g = iter.generate { out: Out[Double] ->
+        var x = 0.5
+        var y = 1.25
+        var z = 2.0
+        for _ in 0..<5 {
+            out.yield(x + y + z)
+            x = x * 1.5
+            y = y + 0.25
+            z = z - 0.125
+        }
+    }
+    var a = 0.75
+    var b = 3.5
+    while let some(v) = g.next() {
+        a = a * 1.25
+        b = b - 0.5
+        print("{v} {a} {b}")
+    }
+
+    // a few hundred generators waiting at once
+    var gens: [Generator[Int]] = []
+    for i in 0..<300 {
+        gens.append(iter.generate { out: Out[Int] ->
+            out.yield(i)
+            out.yield(depth(1000) + i)
+        })
+    }
+    var sum = 0
+    for g in gens {
+        sum += g.next() ?? 0
+    }
+    for g in gens {
+        sum += g.next() ?? 0
+    }
+    print(sum)
+}

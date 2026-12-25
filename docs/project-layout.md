@@ -34,6 +34,8 @@ that runs the checks:
 ```sh
 suraes new shop               # a program: src/main.sur and one module
 suraes new money --kind lib   # a package: src/lib.sur
+suraes new cashier --kind app    # an app with screens: src/notes/ is a first one
+suraes new till --kind server    # an HTTP API: src/notes/ is a first feature
 ```
 
 ## Name folders for what the project does
@@ -47,12 +49,12 @@ src/
 ├── app.sur               puts the features together: routes, jobs, shared connections
 ├── accounts/
 │   ├── model.sur         the types and the rules about them: what a valid name is
-│   ├── store.sur         the queries
+│   ├── repository.sur    the queries
 │   ├── service.sur       what the feature does: sign up, sign in, add an agent
 │   └── routes.sur        the HTTP handlers
 ├── conversations/
 │   ├── model.sur
-│   ├── store.sur
+│   ├── repository.sur
 │   ├── service.sur
 │   ├── routes.sur
 │   └── jobs.sur          work done later: emails, thumbnails
@@ -83,15 +85,16 @@ words in every feature, so that the second feature you open reads like the first
 |---|---|
 | `model.sur` | The types of the feature and the rules about them: functions from values to values, and nothing that waits |
 | `rules.sur` | The same rules in a file of their own, once there are enough of them |
-| `store.sur` | Reading and writing the database |
-| `service.sur` | What the feature does, as the rest of the program calls it: it checks who may, asks the rules, and uses the store |
+| `repository.sur` | Reading and writing the database |
+| `service.sur` | What the feature does, as the rest of the program calls it: it checks who may, asks the rules, and uses the repository |
 | `routes.sur` | HTTP handlers: read the request, call the service, answer |
 | `jobs.sur` | Work that runs later or on a timer |
-| `screen.sur` | A screen of an app made with `ui` |
 
-A feature has only the files it needs. Use these words in place of `repository`,
-`usecase`, `controller`, `viewmodel`, and `manager`: they name the same things with
-words that need no book to explain them.
+A feature has only the files it needs. Use these words in place of `dao`, `usecase`,
+`controller`, and `manager`: one word for each thing, the same in every project.
+[How to structure a server](server-structure.md) is the whole pattern: what each file may
+know, where a transaction begins, and how features talk to each other. An app with screens
+has a pattern of its own: see [Apps](#apps).
 
 ### Layers as packages
 
@@ -101,7 +104,8 @@ own `suraes.toml`:
 ```text
 app/              puts everything together, once
 feature/          the screens
-data/             what the screens ask for: the server first, a local database behind it
+domain/           the types and rules, and what the screens may ask for, as protocols
+data/             answers those protocols: the server first, a local database behind it
 core/contract/    what the app and the server say to each other
 core/network/     the HTTP client
 server/
@@ -119,8 +123,8 @@ A small program needs none of this. A tool with five modules keeps them flat in 
 and a service that does one thing can name its folders for its steps. Feature folders
 earn their place when a project has grown a second thing that it does. The
 [examples](https://github.com/ilhamelmujib/suraes-packages/tree/main/examples) show
-all of these: most are flat, `helpdesk` is laid out by feature, `notes-service`, which
-has one feature, by layer, and `voice-feed` as packages.
+all of these: most are flat, `helpdesk` and `notes-service` are laid out by feature, and
+`voice-feed` as packages.
 
 ## No catch-all modules
 
@@ -161,9 +165,9 @@ public fun lateFee(daysLate: Int, priceCents: Int) -> Int {
 
 A test of `lateFee` needs no database, no clock, and no server, so there can be many of
 them and they run in milliseconds. The service that calls it reads the order from the
-store, asks the rule, and writes the answer. `Result` and `?` keep that code short enough
+repository, asks the rule, and writes the answer. `Result` and `?` keep that code short enough
 that it needs few tests of its own. This is why the rules live in `model.sur` or
-`rules.sur`, apart from `store.sur` and `service.sur`.
+`rules.sur`, apart from `repository.sur` and `service.sur`.
 
 How a service gets its database, its mailer, and its clock, and how a test replaces them,
 is described in [Passing dependencies](dependencies.md).
@@ -194,9 +198,21 @@ and if a change that makes it untrue changes it in the same commit.
 
 ## Apps
 
-An app made with the `ui` package follows the same layout, with a `screen.sur` in each
-feature and one store for the state that screens share. How state is kept is described
-in [State in a ui app](https://github.com/ilhamelmujib/suraes-packages/blob/main/ui/STATE.md).
+Every app made with the `ui` package, and every example and template of one, follows one
+pattern:
+
+- **Each screen is MVI:** `Intent` → `reduce` → `State`, and work as an `Effect`. A screen with
+  a few values needs only signals.
+- **A screen with a store is a folder:** `contract.sur`, `reducer.sur`, `store.sur`, `view.sur`
+  and `components/`.
+- **The layers follow Clean Architecture:** `app → feature → domain ← data → core`, as packages
+  once the app is large.
+- **Data that screens share has one source,** the repository, which tells every screen when
+  something changed.
+
+The [chapter of the tutorial](../learn/14-app-structure.md) introduces it, and
+[State in a ui app](https://github.com/ilhamelmujib/suraes-packages/blob/main/ui/STATE.md) is
+the whole standard.
 
 ## Prior art
 

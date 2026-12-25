@@ -1,0 +1,54 @@
+// Tasks that take turns: sleeps that overlap, a channel both ways, a panic, a cancelled sleep, and a
+// generator that waits. (In WebAssembly each is on a stack that the host switches.)
+import std.iter
+import std.task
+import std.time
+
+fun numbers(n: Int) -> iter.Generator[Int] = iter.generate { out ->
+    for i in 0..<n {
+        time.sleep(0.001)
+        out.yield(i)
+    }
+}
+
+fun main() {
+    let t0 = time.now()
+    let woke = Atomic(0)
+    scope {
+        for _ in 0..<200 {
+            spawn {
+                time.sleep(0.2)
+                let _ = woke.add(1)
+            }
+        }
+    }
+    print("sleepers {woke.load()}, together {time.now() - t0 < 1.5}")
+    let a = Channel[Int]()
+    let b = Channel[Int]()
+    var sum = 0
+    scope {
+        spawn {
+            for v in a {
+                b.send(v * 2)
+            }
+            b.close()
+        }
+        for i in 0..<5000 {
+            a.send(i)
+            sum += b.receive() ?? 0
+        }
+        a.close()
+    }
+    print("ping-pong {sum}")
+    let t = task.spawnDetached { if woke.load() == 200 { panic("boom") } }
+    print("panic {t.joinResult().isErr()}")
+    let long = task.spawnDetached { time.sleep(30.0) }
+    time.sleep(0.02)
+    long.cancel()
+    print("cancelled {long.joinResult().isErr()}, quickly {time.now() - t0 < 5.0}")
+    var total = 0
+    for v in numbers(20) {
+        total += v
+    }
+    print("generator {total}")
+}

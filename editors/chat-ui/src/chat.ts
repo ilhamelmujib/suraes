@@ -34,6 +34,9 @@ export class SxChat extends HTMLElement {
   /** The status line when nothing is being written. */
   private readyText = '';
   private restoring = false;
+  /** The messages follow what is written at their end. */
+  private following = true;
+  private lastTop = 0;
   /** The answer being written. */
   private current: SxAnswer | null = null;
   /** The answers drawn since the conversation was last cleared (their questions can
@@ -87,6 +90,9 @@ export class SxChat extends HTMLElement {
         b.click();
       }
     });
+    this.messages.addEventListener('scroll', () => this.onMessagesScroll(), {
+      passive: true,
+    });
     // links of answers open outside (the host decides how)
     this.messages.addEventListener('click', ev => {
       const a =
@@ -100,14 +106,28 @@ export class SxChat extends HTMLElement {
 
   // ---------- helpers ----------
 
+  /** Whether the messages follow the answer: from being at their end until the
+      reader scrolls up. (Measuring after a large piece was drawn is too late: the end
+      has moved by then.) */
   private nearBottom(): boolean {
+    // the scroll event of a reader who has just scrolled up may still be on its way
+    this.onMessagesScroll();
+    return this.following;
+  }
+
+  private onMessagesScroll(): void {
     const m = this.messages;
-    return m.scrollHeight - m.scrollTop - m.clientHeight < 60;
+    const left = m.scrollHeight - m.scrollTop - m.clientHeight;
+    if (m.scrollTop < this.lastTop) this.following = left < 2;
+    else if (left < 60) this.following = true;
+    this.lastTop = m.scrollTop;
   }
 
   private scrollDown(force: boolean): void {
-    if (force || this.nearBottom())
-      this.messages.scrollTop = this.messages.scrollHeight;
+    if (!force && !this.nearBottom()) return;
+    this.following = true;
+    this.messages.scrollTop = this.messages.scrollHeight;
+    this.lastTop = this.messages.scrollTop;
   }
 
   private showEmpty(): void {
@@ -226,7 +246,9 @@ export class SxChat extends HTMLElement {
               'Ask about suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.');
         break;
       case 'error':
-        c.setStatusText(s.hermes ? 'Hermes stopped' : 'The model stopped');
+        c.setStatusText(
+          host.stopped ?? (s.hermes ? 'Hermes stopped' : 'The model stopped'),
+        );
         this.emptyText.textContent = s.message || 'The model could not start.';
         actions.append(
           this.button('Try again', () => channel.post({type: 'retry'})),
@@ -250,7 +272,7 @@ export class SxChat extends HTMLElement {
     c.setPlaceholder(
       s.hermes
         ? 'Ask Hermes… (Enter to send, Shift+Enter for a new line)'
-        : PLACEHOLDER,
+        : (host.placeholder ?? PLACEHOLDER),
     );
     c.updateSend();
   }

@@ -1,0 +1,175 @@
+================================================================================
+strings
+================================================================================
+fun f() {
+    "plain"
+    "Hello, {name}!"
+    "{loss:.4} {n:>8} {n:*>8} {x:e} {-7:05}"
+    "{{ not interpolated }}"
+    "{greet("Ani")} {xs[-3:]}"
+    "tab\there \u{1F600} \"quoted\""
+    r"C:\path\{not interpolated}"
+    'a'
+    '\n'
+    '\u{1F600}'
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (string_literal
+        (string_content))
+      (string_literal
+        (string_content)
+        (interpolation
+          (identifier))
+        (string_content))
+      (string_literal
+        (interpolation
+          (identifier)
+          (format_spec))
+        (string_content)
+        (interpolation
+          (identifier)
+          (format_spec))
+        (string_content)
+        (interpolation
+          (identifier)
+          (format_spec))
+        (string_content)
+        (interpolation
+          (identifier)
+          (format_spec))
+        (string_content)
+        (interpolation
+          (unary_expression
+            (integer_literal))
+          (format_spec)))
+      (string_literal
+        (brace_escape)
+        (string_content)
+        (brace_escape))
+      (string_literal
+        (interpolation
+          (call_expression
+            (identifier)
+            (arguments
+              (argument
+                (string_literal
+                  (string_content))))))
+        (string_content)
+        (interpolation
+          (subscript_expression
+            (identifier)
+            (slice
+              (unary_expression
+                (integer_literal))))))
+      (string_literal
+        (string_content)
+        (escape_sequence)
+        (string_content)
+        (escape_sequence)
+        (string_content)
+        (escape_sequence)
+        (string_content)
+        (escape_sequence))
+      (raw_string_literal)
+      (character_literal)
+      (character_literal)
+      (character_literal))))
+
+================================================================================
+triple-quoted strings
+================================================================================
+fun f() {
+    let s = """
+        Name: {name}
+        He said "hi" and left.
+        """
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (let_statement
+        (identifier)
+        (triple_string_literal
+          (string_content)
+          (interpolation
+            (identifier))
+          (string_content))))))
+
+================================================================================
+numbers
+================================================================================
+fun f() {
+    42
+    1_000_000
+    0xFF
+    0o755
+    0b1010_1010
+    3.14
+    1e-3
+    2.5E+10
+    1_000.5
+    t.0.1
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (integer_literal)
+      (integer_literal)
+      (integer_literal)
+      (integer_literal)
+      (integer_literal)
+      (float_literal)
+      (float_literal)
+      (float_literal)
+      (float_literal)
+      (member_expression
+        (member_expression
+          (identifier)
+          (integer_literal))
+        (integer_literal)))))
+
+================================================================================
+comments
+================================================================================
+//! Module doc.
+/// Item doc.
+fun f() {
+    // line
+    let a = 1 // trailing
+    /* block /* nested */ still a comment */
+    a
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (doc_comment)
+  (doc_comment)
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (line_comment)
+      (let_statement
+        (identifier)
+        (integer_literal))
+      (line_comment)
+      (block_comment)
+      (identifier))))

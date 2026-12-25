@@ -1,0 +1,11 @@
+public fun plain() -> String {
+    let xs = List.filled(2, 0)
+    let r: Range = 0..<3
+    let m: Map[String, Int] = [:]
+    let x: Int? = some(4)
+    let e: Error = Error.msg("bad")
+    print("printed")
+    "{xs} {r.count} {m.count} {x ?? 0} {e.message()}"
+}
+
+public fun fails() -> Result[Int, Error] = err(Error.msg("no"))

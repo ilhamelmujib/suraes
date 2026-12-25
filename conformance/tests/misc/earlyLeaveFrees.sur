@@ -1,0 +1,136 @@
+// A value that is only half made when the code around it leaves early (`?`, `return`,
+// `break`, `continue`) is freed, also inside a `scope` with tasks: the leak check at the
+// end of `main` passes. So is a map value that a repeated key replaces.
+
+enum Tree {
+    leaf(String)
+    node(Tree, Tree)
+}
+
+class Hold[T] {
+    v: T
+
+    mutating fun swap(take x: T) -> T {
+        let o = v
+        v = x
+        o
+    }
+}
+
+protocol Named {
+    fun label() -> String
+}
+
+struct Tag: Named {
+    t: String
+    fun label() -> String = t
+}
+
+fun s(i: Int) -> String = "text {i}"
+fun l(i: Int) -> [String] = [s(i), s(i + 1)]
+fun name(i: Int) -> any Named = Tag(t=s(i))
+
+fun res[T](x: T, good: Bool) -> Result[T, Error] = if good { ok(x) } else { err(Error.msg("no {1}")) }
+fun opt[T](x: T, good: Bool) -> T? = if good { some(x) } else { nil }
+fun count2(a: [String], b: [String]) -> Int = a.count + b.count
+
+// one operation each, of which the last part may leave
+fun made(k: Int, good: Bool) -> Result[Int, Error] {
+    when k {
+        0 -> ok((l(1), res(l(2), good)?).1.count)
+        1 -> ok([s(1): l(1), s(2): res(l(2), good)?].count)
+        2 -> ok([res(s(3), good)?: l(1), s(2): l(2)].count)
+        3 -> ok(Set([s(1), res(s(2), good)?]).count)
+        4 -> ok(count2(l(1), res(l(2), good)?))
+        5 -> ok((l(1) + res(l(2), good)?).count)
+        6 -> ok(if l(1) == res(l(1), good)? { 1 } else { 0 })
+        7 -> ok("{l(1)} {res(l(2), good)?}".count)
+        8 -> ok(l(1)[res(1, good)?].count)
+        9 -> ok(l(1)[res(1, good)?:].count)
+        10 -> ok(opt(l(1), good).unwrapOr(res(l(2), good)?).count)
+        11 -> ok([res([x], good)? for x in l(1)].count)
+        12 -> ok([x: res([x], good)? for x in l(1)].count)
+        13 -> ok([[res(x + y, good)? for x in l(1)] for y in l(2)].count)
+        14 -> ok(l(1).lazy().zip(res(l(2), good)?).map({ p -> [p.0, p.1] }).toList().count)
+        15 -> ok(Hold(v=l(1)).swap(res(l(2), good)?).count)
+        16 -> {
+            let t = Tree.node(.leaf(s(1)), .node(.leaf(s(2)), res(Tree.leaf(s(3)), good)?))
+            ok(if let .node(_, _) = t { 2 } else { 0 })
+        }
+        17 -> ok(s(1).replace(res(s(1), good)?, s(2)).count)
+        else -> ok(l(1).join(res(",", good)?).count)
+    }
+}
+
+// the same with a task running: the scope frees what the task might still read
+fun inScope(k: Int, good: Bool) -> Result[Int, Error] {
+    let n = scope {
+        let t = spawn { s(3).count }
+        let m = Set(["{l(1)}", "{res(l(2), good)?}"]).count
+        let z = [l(1), res(l(2), good)?].lazy().map({ x -> [x] }).toList().count
+        let c = [[x] for x in [l(1), res(l(k), good)?]].count
+        t.join() + m + z + c
+    }
+    ok(n)
+}
+
+// a temporary collection gone over by a loop that starts tasks
+fun loops() -> Int = scope {
+    var n = 0
+    for x in [l(1), l(2)].lazy().map({ x -> [x] }) {
+        spawn { [x].count }
+        n += x.count
+    }
+    let ts = [spawn { [x].count } for x in [l(1), l(2)]]
+    for t in ts {
+        n += t.join()
+    }
+    n
+}
+
+fun jumps() -> Int {
+    var n = 0
+    for i in 0..<4 {
+        let a = (l(i), (opt(l(i), i != 1) ?? continue))
+        let b = [s(i): l(1), s(9): (opt(l(2), i != 3) ?? break)]
+        n += a.0.count + b.count
+    }
+    let c = l(1) + (opt(l(2), n < 0) ?? return n)
+    c.count
+}
+
+fun main() {
+    var good = 0
+    var bad = 0
+    for k in 0..=18 {
+        for b in [true, false] {
+            when made(k, b) {
+                ok(_) -> good += 1
+                err(_) -> bad += 1
+            }
+            when inScope(k, b) {
+                ok(_) -> good += 1
+                err(_) -> bad += 1
+            }
+        }
+    }
+    print("{good} made, {bad} left early")
+    print(jumps(), loops())
+
+    // a repeated key replaces the value
+    let twice = [s(1): l(1), s(1): l(2)]
+    let one = ["{x.count}": [x] for x in l(1)]
+    print(twice, one)
+    var names = ["a": name(1)]
+    names["a"] = name(2)
+    print(names["a"].label(), Hold(v=name(1)).swap(name(2)).label())
+
+    // the message of `expect` when it is not needed
+    print(opt(l(1), true).expect("no value for {s(1)}").count)
+
+    // `par for` over a list made for it
+    par for x in [l(1), l(2)] {
+        let y = [x, x]
+        assert(y.count == 2)
+    }
+}

@@ -1,0 +1,27 @@
+// `public import`: names passed on by a module are the same things as the originals
+import front
+import front.{Paket, Kind, Names, Named, LIMIT, same, mk, twice}
+import parts.base as base
+import starred.{viaStar}
+
+fun show(p: Paket, k: Kind) -> String {
+    let size = when k {
+        .small -> 0
+        .big(n) -> n
+    }
+    "{p.name} {size}"
+}
+
+fun label[T: Named](x: T) -> String = x.label()
+
+fun main() {
+    let p: front.Plan = base.mk()
+    let q: base.Plan = front.Plan(name="q")
+    let names: Names = [p.name, q.name]
+    print(show(p, .big(size=3)), show(q, base.Kind.small), names, LIMIT, front.LIMIT)
+    print(same(4), front.same("s"), mk("z").label(), label(front.viaDoor()))
+    print(front.clash(), front.otherClash(), front.over(), front.run(), base.run())
+    let box = front.Box(n=2)
+    print(twice({ box.n + 1 }), front.twice { 5 })
+    print(viaStar())
+}

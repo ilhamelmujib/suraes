@@ -1,0 +1,28 @@
+// Deep recursion in the body of a generator grows its stack (on Windows the stack is
+// committed page by page, and the generator's stack bounds are the thread's while it runs).
+import std.iter
+import std.iter.{Generator, Out}
+
+fun depth(n: Int) -> Int = if n == 0 { 0 } else { 1 + depth(n - 1) }
+
+fun first() {
+    let deep = iter.generate { out: Out[Int] ->
+        out.yield(depth(100))
+        out.yield(depth(50000))
+        out.yield(depth(200000))
+        out.yield(depth(10))
+    }
+    var total = 0
+    while let some(v) = deep.next() {
+        print(v)
+        total += v
+    }
+    print(total)
+}
+
+fun main() {
+    first()
+    // the stack that grew is used again by the next generator
+    let again = iter.generate { out: Out[Int] -> out.yield(depth(150000)) }
+    print(again.next())
+}

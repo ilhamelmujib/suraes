@@ -1,0 +1,25 @@
+/// Adds two numbers.
+// <- comment.documentation
+fun add(a: Int, b: Int) -> Int {
+// <- keyword.function
+//  ^ function
+//      ^ variable.parameter
+//         ^ type.builtin
+    let total = a + b
+//  ^ keyword
+//                ^ operator
+    print("sum: {total:>4}\n")
+//  ^ function.builtin
+//         ^ string
+//              ^ punctuation.special
+//                    ^ string.special
+//                        ^ string.escape
+    total
+}
+
+@cfg("linux")
+// <- attribute
+struct Point { x: Float }
+// <- keyword.type
+//     ^ type
+//             ^ property

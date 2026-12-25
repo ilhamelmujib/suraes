@@ -41,11 +41,6 @@ unsafe fun listRelease(l: Int) -> Bool
 unsafe fun strRelease(s: Int)
 
 /// The address of a byte list's first byte, when its elements are bytes.
-@cfg("wasm32")
-unsafe fun bytesAt(l: [UInt8]) -> Int? = nil
-
-/// The address of a byte list's first byte, when its elements are bytes.
-@cfg("aarch64", "x86_64")
 unsafe fun bytesAt(l: [UInt8]) -> Int? {
     let p = mem.transmute[Int](l)
     let flags = mem.ptr[Int](p + 24).read()
@@ -58,11 +53,6 @@ unsafe fun bytesAt(l: [UInt8]) -> Int? {
 }
 
 /// The address of the bytes of a string (after its length), when the memory can be read.
-@cfg("wasm32")
-unsafe fun strAt(s: String) -> Int? = nil
-
-/// The address of the bytes of a string (after its length), when the memory can be read.
-@cfg("aarch64", "x86_64")
 unsafe fun strAt(s: String) -> Int? {
     // (the cast counts a reference, which is given back at once: `s` stays alive)
     let p = mem.transmute[Int](s)

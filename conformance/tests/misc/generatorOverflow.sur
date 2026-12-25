@@ -1,0 +1,14 @@
+// Unbounded recursion in the body of a generator is a panic (exit code 101), not a crash.
+import std.iter
+import std.iter.{Generator, Out}
+
+fun deep(n: Int) -> Int = if n == 0 { 0 } else { 1 + deep(n - 1) }
+
+fun main() {
+    let g = iter.generate { out: Out[Int] ->
+        out.yield(deep(1000))
+        out.yield(deep(100000000))
+    }
+    print(g.next())
+    print(g.next())
+}

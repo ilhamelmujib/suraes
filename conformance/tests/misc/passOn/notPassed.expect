@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: module `plainOnly` has no `mk`
+ --> tests/misc/passOn/notPassed.sur:1:1
+  |
+1 | import plainOnly.{mk}
+  | ^
+  = it imports `mk` for itself; `public import` there would pass it on

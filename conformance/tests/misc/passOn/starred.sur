@@ -1,0 +1,11 @@
+import front.*
+
+public fun viaStar() -> String {
+    let b: Box = Box()
+    let k: Kind = .small
+    let size = when k {
+        .small -> "small"
+        .big(_) -> "big"
+    }
+    "{mk().label()} {b.n} {size} {run()} {otherClash()}"
+}

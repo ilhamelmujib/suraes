@@ -1,0 +1,68 @@
+// `process.output` and `process.start`: what a program prints, its input, folder,
+// environment and limits (POSIX commands).
+import std.env
+import std.net
+import std.process
+import std.time
+
+fun main() -> Result[(), Error] {
+    let r = process.output("sh", ["-c", "echo out; echo bad >&2; exit 3"])?
+    print(r.code, r.text().trim(), r.errorText().trim())
+
+    // more than a socket holds, in both directions at once
+    let big = "x".repeat(3_000_000).bytes()
+    let back = process.output("cat", [], input=big)?
+    print(back.code, back.out.count)
+
+    // a program that does not read its input
+    print((process.output("true", [], input=big)?).code)
+
+    // arguments as they are; the folder; variables on top of the program's own
+    print((process.output("printf", ["%s|", "a b", "\"$HOME\"", "*"])?).text())
+    print((process.output("pwd", [], dir="/")?).text().trim())
+    let v = (process.output("sh", ["-c", "printf \"%s \" \"$SURAES_T1\"; printf %s \"$PATH\" | wc -c | tr -d \" \""], env=["SURAES_T1": "one two"])?).text().trim()
+    print(v == "one two {env.var("PATH")?.count ?? 0}")
+
+    // limits: neither leaves the program behind
+    let from = time.now()
+    print(process.output("sleep", ["30"], timeout=0.2))
+    // (a program of the program's own that holds the stream)
+    print(process.output("sh", ["-c", "sleep 3 & sleep 30"], timeout=0.2))
+    print(process.output("yes", [], maxOutput=100_000))
+    print(time.now() - from < 3.0)
+
+    // what cannot start
+    print(process.output("suraes-no-such-program", []))
+    print(process.output("pwd", [], dir="/no/such/folder"))
+    print(process.output("echo", ["a\0b"]))
+
+    // talking to it
+    let p = process.start("cat", [])?
+    for w in ["one", "two"] {
+        p.input.writeText(w)?
+        print(net.text(p.out.read()?) ?? "?", p.isRunning())
+    }
+    p.input.close()
+    print((p.out.read()?).count, p.wait()?, p.wait()?, p.isRunning())
+
+    let s = process.start("sleep", ["30"])?
+    print(s.wait(timeout=0.05))
+    s.stop()
+    print(s.wait())
+    s.kill()
+
+    // many at once: each gets its own arguments, variables and output (the texts are this
+    // program's, and stay so)
+    var good = 0
+    for _ in 0..<20 {
+        scope {
+            let all = (0..<12).map { i -> spawn {
+                let r = process.output("sh", ["-c", "echo \"$V\"; echo {i} >&2; exit {i}"], env=["V": "value {i}"]).unwrap()
+                r.code == i && r.text() == "value {i}\n" && r.errorText() == "{i}\n"
+            } }
+            good += all.map({ if it.join() { 1 } else { 0 } }).sum()
+        }
+    }
+    print(good)
+    ok(())
+}

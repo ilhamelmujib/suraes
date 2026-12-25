@@ -1,0 +1,66 @@
+// Values that a pattern takes out of a result, an optional or a channel inside a `scope`, for a
+// task: the scope frees them after its tasks (each run of a test looks for leaks).
+import std.task.{Channel}
+
+struct Item {
+    xs: [Int]
+}
+
+fun next(n: Int) -> Result[[Int], Error] = if n < 10 { ok([n, 1]) } else { err(Error.msg("the end, at {n}")) }
+
+fun pair(n: Int) -> ([Int], [Int]?)? =
+    if n < 6 { some(([n], if n % 2 == 0 { some([n, n]) } else { nil })) } else { nil }
+
+fun work(c: [Int]) -> Int = c.sum()
+
+fun main() {
+    var total = 0
+    var n = 0
+    scope {
+        while let ok(c) = next(n) {
+            n += 1
+            spawn work(c)
+        }
+        if let ok(c) = next(3) {
+            let t = spawn work(c)
+            total += t.join()
+        }
+        if let ok(c) = next(30) {
+            spawn work(c)
+        } else {
+            total += 100
+        }
+    }
+    print(n, total)
+    let ch = Channel[Item](capacity=8)
+    scope {
+        for i in 0..<4 {
+            ch.send(Item(xs=[i, i]))
+        }
+        ch.close()
+        for x in ch {
+            spawn work(x.xs)
+        }
+        for i in 0..<8 {
+            when pair(i) {
+                some((a, some(b))) -> {
+                    spawn work(b)
+                    total += a.count
+                }
+                some((a, nil)) -> {
+                    let t = spawn work(a)
+                    total += t.join()
+                }
+                nil -> {}
+            }
+            if let some((a, some(b))) = pair(i) {
+                spawn work(a)
+                total += b.count
+                if i == 4 {
+                    break
+                }
+            }
+        }
+    }
+    print(total)
+}

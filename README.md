@@ -119,7 +119,9 @@ On GitHub, [suraes-template](https://github.com/ilhamelmujib/suraes-template) is
 project as a repository template, and [setup-suraes](https://github.com/ilhamelmujib/setup-suraes)
 installs suraes in a workflow.
 
-The VS Code extension (`suraes-<version>.vsix`) is attached to each release.
+The VS Code extension (`suraes-<version>.vsix`) and the plugin for JetBrains IDEs and
+Android Studio (`suraes-jetbrains-<version>.zip`) are attached to each release. Vim and
+Neovim, Emacs and Sublime Text install from this repository: [editors/](editors/README.md).
 
 ## What you get
 
@@ -143,7 +145,7 @@ The VS Code extension (`suraes-<version>.vsix`) is attached to each release.
 
 ## Packages
 
-Thirty packages for databases, messaging, storage, the web, AI and apps, written in suraes with
+Thirty-one packages for databases, messaging, storage, the web, AI and apps, written in suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -327,6 +329,14 @@ Add one with `suraes add postgres`:
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/markdown">markdown</a></b><br>
       Markdown to HTML: all of CommonMark and GitHub’s extensions, footnotes, alerts and heading ids, with a safe mode for text from users. Ahead of goldmark and comrak, with less memory than either.
     </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-zstd.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/zstd">zstd</a></b><br>
+      Zstandard without a C library: reads every frame the <code>zstd</code> program writes and writes levels 1 to 4, at the sizes of libzstd. Two to three times as fast as ruzstd; libzstd and klauspost/compress are faster.
+    </td>
+    <td width="50%" valign="top"></td>
   </tr>
 </table>
 
