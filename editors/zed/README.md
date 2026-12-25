@@ -26,15 +26,16 @@ If the command is missing, Zed shows an error that says so.
 1. Install Rust with rustup (Zed then adds the `wasm32-wasip2` target itself).
 2. In Zed, run `zed: install dev extension` and choose this folder.
 
-Zed needs a grammar commit to fetch. Before the grammar is published, point `extension.toml` at
-a local clone instead: `repository = "file:///path/to/suraes"` and a commit that contains
+Zed needs a grammar commit to fetch. To try a grammar that is not in the public repository
+yet, point `extension.toml` at a local clone instead: `repository = "file:///path/to/suraes"` and a commit that contains
 `editors/tree-sitter-suraes`.
 
 ## Publish
 
-1. Push the grammar and this extension to the public repository, and note the commit.
-2. In `extension.toml`, replace `FILL-AT-RELEASE-COMMIT-SHA` with that commit. This value is a
-   placeholder today because the grammar is not in the public repository yet.
+1. After a change of the grammar, sync the public repository and note the commit of its
+   `main` that contains the change.
+2. In `extension.toml`, set `rev` to that commit. Zed fetches the grammar at exactly this
+   commit, so an older `rev` gives the older grammar.
 3. Make sure the repository has a license file (Apache-2.0, as in `LICENSE`), and that the
    `version` in `extension.toml` is the one you publish.
 4. Open a pull request to [zed-industries/extensions](https://github.com/zed-industries/extensions)
