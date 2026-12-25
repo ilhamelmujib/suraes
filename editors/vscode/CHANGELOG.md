@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.9
+
+- **Hermes on Linux**: "Set Up Hermes" works there too, with a sandbox of bubblewrap that
+  lets Hermes write only in the open folder, and 9router as a service of the user.
+- The set-up works with 9router 0.6.5, which lists its free models in another way and needs
+  a second start before they answer; a new set-up failed with it on every system.
+- On Linux 9router listens on this computer only, not on its networks.
+- Hermes cannot change the files of its own sandbox. Run "Set Up Hermes" again to get this
+  on a Mac that has it already.
+
 ## 0.6.8
 
 - Without suraes on the machine, the extension offers **Install suraes**: it downloads the

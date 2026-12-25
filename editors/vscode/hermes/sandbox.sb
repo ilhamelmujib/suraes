@@ -1,4 +1,4 @@
-;; suraes-sandbox 1 (written by the suraes extension; a newer one replaces it)
+;; suraes-sandbox 2 (written by the suraes extension; a newer one replaces it)
 ;; macOS sandbox for Hermes: it may write only in the project folder (and its own
 ;; state, caches, temp) and read only the project plus the tools it needs to run.
 ;; Parameters: HOME, PROJECT (absolute, resolved paths). Later rules win.
@@ -19,6 +19,12 @@
   (subpath "/private/tmp")
   (subpath "/private/var/folders")
   (subpath "/dev"))
+
+;; What runs outside the sandbox, or makes it, cannot be changed from inside.
+(deny file-write*
+  (literal (string-append (param "HOME") "/.hermes/hermes-here.sh"))
+  (literal (string-append (param "HOME") "/.hermes/sandbox.sb"))
+  (subpath (string-append (param "HOME") "/.hermes/sandbox-bin")))
 
 ;; ---- Reads inside HOME: nothing, except these ----
 (deny file-read-data

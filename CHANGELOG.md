@@ -538,6 +538,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **Windows: `Conn.shutdown` wakes a task that is already reading.** The read went on until the
+  other side closed or the connection's timeout ran out; the web package's `server.stop(grace=)`
+  took a minute because of it. A read after `shutdown` now reads the end there too, instead of
+  failing.
 - **A variable named like a module.** With `import address`, a parameter `address: String` could not be
   used as `address.startsWith(…)`: the error said that the module has no `startsWith`. The variable is
   meant now when the module has no such name.
