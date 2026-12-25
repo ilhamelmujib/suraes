@@ -292,6 +292,13 @@ fun reference(w: Weights, ids: [Int], arch: String, ad: Adapter? = nil) -> Float
 fun check(arch: String) -> Result[(), Error] {
     let path = "llm-{arch}.gguf"
     let w = model(path, arch)?
+    checkModel(path, arch, w)?
+    // (after the model is freed: Windows cannot remove a file that tensors still map)
+    fs.remove(path)?
+    ok(())
+}
+
+fun checkModel(path: String, arch: String, w: Weights) -> Result[(), Error] {
     var m = Llm.load(path, contextLength=16)?
     print(arch, m.architecture, m.contextLength, m.vocabulary)
     let ids = m.tokenizer.encode("hello, hello")
@@ -354,7 +361,6 @@ fun check(arch: String) -> Result[(), Error] {
     print("remember", first == second, kept.count == 3, kept.get("hello") == some([first[0]]))
     fs.remove(memoryPath)?
     checkAdapter(&m, w, ids, arch)?
-    fs.remove(path)?
     ok(())
 }
 
@@ -367,6 +373,28 @@ fun randomB(x: Adapter) -> Adapter {
 }
 
 /// Low-rank adapters: the logits with one, training, the cache, and files.
+/// The token file, made and read back (like `checkSaved`: a scope of its own).
+fun checkTokens(train: Adapter, m: Llm, tp: String) -> Result[(), Error] {
+    let data = TokenData.build(m.tokenizer, ["hello hello hello", "hello"], tp)?
+    let again = TokenData.cached(tp, m.tokenizer) { ["not read"] }?
+    let (head, tail) = data.split(0.25)
+    let ws = data.windows(2, shuffle=false)
+    let shuffled = data.windows(2)
+    print("tokens", again.count == data.count, head.count + tail.count == data.count, tail.count == data.count / 4,
+        ws.count == data.count / 2, shuffled.count == ws.count, ws[0] == m.tokenizer.encode("hello hello hello")[0:2],
+        meanLoss(train, m, ws[0:1]) == Double(adapterLoss(train, m, ws[0])))
+    ok(())
+}
+
+/// Loads the adapter file back (a scope of its own: Windows cannot remove a file that tensors
+/// loaded from it still map, so the caller removes it after this returns).
+fun checkSaved(train: Adapter, m: Llm, text: [Int], path: String) -> Result[(), Error] {
+    let back = Adapter.load(path)?
+    print("saved", back.layers.count, back.layers[0].q.count, back.layers[0].k.count,
+        Double(adapterLoss(back, m, text)) == Double(adapterLoss(train, m, text)))
+    ok(())
+}
+
 fun checkAdapter(inout m: Llm, w: Weights, ids: [Int], arch: String) -> Result[(), Error] {
     let want = reference(w, ids, arch)
     let t = ids.count
@@ -418,20 +446,11 @@ fun checkAdapter(inout m: Llm, w: Weights, ids: [Int], arch: String) -> Result[(
     print("answer", ans > 0.0, ans != full)
     // files
     train.save("llm-{arch}.safetensors")?
-    let back = Adapter.load("llm-{arch}.safetensors")?
-    print("saved", back.layers.count, back.layers[0].q.count, back.layers[0].k.count,
-        Double(adapterLoss(back, m, text)) == Double(adapterLoss(train, m, text)))
+    checkSaved(train, m, text, "llm-{arch}.safetensors")?
     fs.remove("llm-{arch}.safetensors")?
     // tokens made once and read back, split, cut into windows
     let tp = "llm-{arch}.tokens.npy"
-    let data = TokenData.build(m.tokenizer, ["hello hello hello", "hello"], tp)?
-    let again = TokenData.cached(tp, m.tokenizer) { ["not read"] }?
-    let (head, tail) = data.split(0.25)
-    let ws = data.windows(2, shuffle=false)
-    let shuffled = data.windows(2)
-    print("tokens", again.count == data.count, head.count + tail.count == data.count, tail.count == data.count / 4,
-        ws.count == data.count / 2, shuffled.count == ws.count, ws[0] == m.tokenizer.encode("hello hello hello")[0:2],
-        meanLoss(train, m, ws[0:1]) == Double(adapterLoss(train, m, ws[0])))
+    checkTokens(train, m, tp)?
     fs.remove(tp)?
     ok(())
 }

@@ -51,15 +51,18 @@ export function agentLabel(
 export const PAGE_HOST: HostInfo = {
   editor: false,
   mic: false,
-  heading: 'What shall we build in suraes?',
+  heading: 'What shall we build?',
   runTitle:
-    'Run in this browser, with the playground’s WebAssembly build of suraes',
+    'Run it in this browser; a program with a screen opens in the playground',
   welcome:
-    'Hermes has read the whole language (llms-full.txt). Ask it anything about suraes, and press Run on a code block to run it here, in your browser.',
+    'Say it in plain words. The answer is suraes code you can run right here.',
+  placeholder: 'Ask anything about suraes',
+  stopped: 'Not connected',
   suggestions: [
-    'Write a program that counts the words in a text',
+    'Build a sign-in screen for a phone',
+    'Count the words in a text',
+    'Write a small HTTP server',
     'How do errors work in suraes?',
-    'Show me a tensor example',
   ],
 };
 

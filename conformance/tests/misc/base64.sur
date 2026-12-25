@@ -98,4 +98,29 @@ fun main() {
         }
     }
     print("misses", misses)
+
+    // lines of every kind against the text in one line cut by hand: lines of 48 bytes
+    // and more go through the NEON kernel on arm64, with a last line full, short or none
+    var wrong = 0
+    for n in [0, 1, 2, 3, 47, 48, 49, 56, 57, 58, 96, 113, 114, 115, 171, 500, 10000] {
+        let bytes = sample(n, 5)
+        let plain = base64.encode(bytes).bytes()
+        for per in [4, 60, 64, 76, 80, 128, 200] {
+            var want: [UInt8] = [1, 2]
+            var i = 0
+            while i < plain.count {
+                let j = (i + per).min(plain.count)
+                want.extend(plain[i:j])
+                want.append(13)
+                want.append(10)
+                i = j
+            }
+            var got: [UInt8] = [1, 2]
+            base64.encodeInto(&got, bytes, lineLen=per)
+            if got != want {
+                wrong += 1
+            }
+        }
+    }
+    print("lines wrong", wrong)
 }

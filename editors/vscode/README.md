@@ -63,7 +63,7 @@ sent it to.
 ## Requirements
 
 The `suraes` command must be installed: download a release or build it from source
-(see the [installation guide](https://github.com/ilhamelmujib/suraes/blob/main/website/install.md)).
+(see the [installation guide](https://ilhamelmujib.github.io/suraes/install.html)).
 If it is not on `PATH`, set `suraes.path`.
 
 ## Settings

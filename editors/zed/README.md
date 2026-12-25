@@ -1,0 +1,66 @@
+# suraes for Zed
+
+A [Zed](https://zed.dev) extension for suraes: syntax highlighting, brackets, indentation, an
+outline, text objects and the suraes language server (`suraes lsp`: diagnostics, hover, go to
+definition and formatting).
+
+The syntax comes from the Tree-sitter grammar in `../tree-sitter-suraes`. The queries in
+`languages/suraes/` use Zed's capture names; the ones in the grammar folder use the common names.
+
+## Install the language server
+
+Install suraes so that `suraes` is on your `PATH`, or set the path in Zed's settings:
+
+```json
+{
+  "lsp": {
+    "suraes": { "binary": { "path": "/path/to/suraes" } }
+  }
+}
+```
+
+If the command is missing, Zed shows an error that says so.
+
+## Try it locally
+
+1. Install Rust with rustup (Zed then adds the `wasm32-wasip2` target itself).
+2. In Zed, run `zed: install dev extension` and choose this folder.
+
+Zed needs a grammar commit to fetch. Before the grammar is published, point `extension.toml` at
+a local clone instead: `repository = "file:///path/to/suraes"` and a commit that contains
+`editors/tree-sitter-suraes`.
+
+## Publish
+
+1. Push the grammar and this extension to the public repository, and note the commit.
+2. In `extension.toml`, replace `FILL-AT-RELEASE-COMMIT-SHA` with that commit. This value is a
+   placeholder today because the grammar is not in the public repository yet.
+3. Make sure the repository has a license file (Apache-2.0, as in `LICENSE`), and that the
+   `version` in `extension.toml` is the one you publish.
+4. Open a pull request to [zed-industries/extensions](https://github.com/zed-industries/extensions)
+   that adds `https://github.com/ilhamelmujib/suraes` as a submodule at `extensions/suraes`
+   (an HTTPS URL, not SSH), and adds an entry to its `extensions.toml`:
+
+   ```toml
+   [suraes]
+   submodule = "extensions/suraes"
+   path = "editors/zed"
+   version = "0.1.0"
+   ```
+
+5. Run `pnpm sort-extensions` in that repository, and test the extension at the submodule commit.
+
+For an update, move the submodule to the new commit and raise `version` in both files.
+
+## Files
+
+- `extension.toml`: manifest, grammar and language server.
+- `src/lib.rs`, `Cargo.toml`: the extension, which starts `suraes lsp`.
+- `languages/suraes/config.toml`: language settings (`.sur`, comments, brackets).
+- `languages/suraes/*.scm`: `highlights`, `brackets`, `indents`, `outline`, `overrides`, `textobjects`.
+  There is no `injections.scm`: doc comments are Markdown, but Zed cannot skip the `///` prefix.
+
+## Checks
+
+`cargo check` passes for the host target. The wasm build and the extension inside Zed have not been
+run on this machine.

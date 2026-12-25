@@ -22,6 +22,45 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`?` converts errors with `Into`.** `extension StoreError: Into[ServiceError] { fun into() -> … }` says once how
+  one error type becomes another, and `?` applies it. The reference described this; the compiler did not know it.
+- **`std.process` gets what a program prints.** `process.output(cmd, args, input=, env=, dir=, timeout=, maxOutput=)`
+  runs a program to its end, killing it when it takes too long or writes too much, and `process.start` runs one
+  alongside, with its three streams as connections. Only the task that waits is held up. Not on Windows yet.
+- **`std.signal`.** `signal.wait()` returns at Ctrl-C or `kill`, so that a program can finish what it is doing;
+  `signal.listen` for more than one. Not on Windows yet. (This and `std.process` were run on macOS only so far.)
+- **`net.adopt(fd)`**: a `Conn` over a stream socket made elsewhere.
+- **`suraes new --kind app` and `--kind server`.** An app with the `ui` package, and an HTTP API with `web` and
+  `sqlite`, each with one screen or feature laid out as every other is to be: `contract`, `reducer`, `store` and
+  `view`, or `routes`, `service`, `repository` and `model`. With tests, a README and an `ARCHITECTURE.md`. Until the
+  packages are released for this version they start from a commit of the packages' repository, and `web` asks for
+  `SURAES_ALLOW_NEWER=1`.
+- **C code in a WebAssembly program.** `suraes build --target wasm32-wasi --link x.o` links relocatable
+  WebAssembly objects (`clang --target=wasm32 -c`), without a system linker, and a package can bring
+  its own in `suraes.toml`: `[link]` with `wasm32 = ["wasm/x.o"]`. Its functions are called with
+  `@extern`, or by the address `dlsym` gives. What it can and cannot do:
+  [WebAssembly: what a host provides](docs/web-host.md#c-code-in-the-program).
+- **`suraes app` on Windows**, for the web and Windows builds of an app and for running it (with a
+  version of the `ui` package that knows Windows).
+- **Concurrent tasks and generators in a WebAssembly program.** Tasks now run side by side on a
+  host that can switch stacks (JavaScript Promise Integration: tried in Chromium 161, Firefox 162, WebKit 27.2 and Node.js 24):
+  a task that sleeps, waits for a channel, a lock, another task or the host lets the others run.
+  Before, each task ran to its end where it was started, and waiting for one that came later was a panic.
+  Generators run too. The host gives three functions ([the contract](docs/web-host.md#tasks)), so
+  a host written for an older version needs them for programs that sleep or start tasks.
+- **HTTP in a WebAssembly program.** `std.http` and `std.httpclient` ask the host to make the
+  request, which a browser page does with `fetch`; before, every request failed there. The host
+  gives seven functions ([the contract](docs/web-host.md)), and `Client(credentials=true)`
+  sends cookies to another site that allows it.
+- **`Client.send(…, onData=)`** gives the body of an answer to a function piece by piece as it
+  comes, on every platform: event streams and long downloads need no memory for the whole.
+- **`public import` passes names on.** `public import foundation.*` or
+  `public import parts.actions.{Button}` gives whoever imports the module these names too, so
+  a package can keep its parts in many modules and offer one. A name passed on is the same
+  thing as the original (one type, no wrapper function), also through a chain of modules and
+  packages. Only `public` names can be passed on, and a clash between two modules is an error
+  in the module that passes them on. `suraes doc` lists the names there, with a link to their
+  declaration. Until now the compiler accepted `public` before an `import` and ignored it.
 - **The compiler runs on Windows (x86-64).** `sh tools/release.sh x86_64-windows` makes
   `suraes-<version>-x86_64-windows.zip` with `bin/suraes.exe`. It links with the `gcc` of
   MinGW-w64 from `PATH` (WinLibs, MSYS2 or w64devkit; `CC` names another), and the programs
@@ -31,8 +70,12 @@ version is `0.x`, a minor release may break code: every such change is listed un
   and `run`, `test`, `bench` and `repl` name their programs `.exe`. The package commands
   (`add`, `update`, a build with dependencies) need Git for Windows, whose `sh` is found
   also when it is not in `PATH`. The language server reads the `file:///c%3A/…` addresses
-  of Windows. Not there yet: `suraes app`, `run --sandbox`, and generators (as in Windows
-  programs before). Checked under Wine, where the compiler built
+  of Windows. Generators switch stacks there too (the registers, `xmm6`–`xmm15` and the stack bounds
+  in the thread's TEB; a stack is reserved, committed page by page), `disk` tensors and
+  tensors streamed from a model file work (`CreateFileMapping`, `ReadFile` at an offset),
+  and so do unix-domain sockets (Windows 10 version 1803 and later; paths like
+  `C:\tmp\app.sock`). `run --sandbox`
+  runs a program in an AppContainer. Checked under Wine, where the compiler built
   for Windows compiles itself to the same object, byte for byte, as on macOS, and with the
   language's conformance suite and eight packages on a Windows machine
   ([suraes on Windows](docs/reference/06-modules-tooling.md#suraes-on-windows)).
@@ -243,6 +286,39 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Changed
 
+- **Base64 with line breaks is about three times as fast on arm64.** `std.base64` with a line
+  length (the 76 characters of mail, the 64 of PEM) now goes through a NEON kernel line by line,
+  as the text in one line already did: 10 KB in 2.0 µs instead of 5.7 µs.
+- **Fewer checks in compiled code.** A new pass of the optimizer keeps the interval an integer
+  can be in (from branches, loads of small types, remainders and conversions) and removes the
+  overflow checks, the range checks of conversions such as `UInt8(x)` and the comparisons that
+  can only go one way. The fasta port goes from 5% behind its C original to 2%.
+- **A free `Mutex` is taken and given back in about 4.7 ns, from 6.5 ns:** the way without
+  waiting saves no registers, and on arm64 the atomic operations are in line where they are
+  used, not calls.
+- **Montgomery multiplication is about a quarter faster on arm64** (16 limbs: 295 ns from
+  383 ns), which RSA, Diffie-Hellman and the curves without a kernel of their own spend their
+  time in: a row takes four limbs at a time with two carry chains that do not wait for each
+  other.
+- **RSA is about 30% faster** with the multiplication above and the two changes here: a
+  2048-bit signature in 0.93 ms from 1.35 ms, a verification in 23 µs from 31 µs.
+  The exponentiation of a signature reads its 16-entry window table four limbs at a time (97 ns instead of 345 ns per window at 1024
+  bits) and starts from the table entry of the first window; a verification with the public
+  exponent 65537 saves one product. Signatures are byte for byte the same, and the check of a
+  signature against faults is unchanged (the public operation modulo n).
+- **`crypto.sha256` is about a third faster for short messages** on processors with SHA
+  instructions (250 bytes: 280 ns from 440 ns): the blocks are hashed where they lie, with one
+  scratch list instead of six.
+- **`List.filled(n, 0)` fills with the C library's `memset`** (also `0.0`, `false` and `-1`)
+  instead of one element at a time.
+- **Kernels for lists of 32-bit floats on the wire** (`vec_f32be_f64`, `vec_f64_f32be`,
+  `vec_f32le_f64`: NEON on arm64). The `pgvector` package reads and writes a vector with them
+  (1,536 numbers in about 1 µs each way, from about 3 µs), and the `openai` package reads
+  embeddings in the base64 form.
+- **Building for WebAssembly is about three to six times faster for a small program.** Only the parts of
+  the runtime that the program reaches are compiled; before, all of it was, and then left out
+  of the module. Run in the playground and the chat gains most: in Firefox a small program
+  compiles in about 2 s instead of 14 s.
 - **Builds are about three times as fast.** The compiler optimizes functions and writes
   their machine code over all CPU cores, and parses modules so too; the fields of a class
   are worked out once, not at every `x.name`; and the lists that may live on the stack are
@@ -445,6 +521,47 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **A variable named like a module.** With `import address`, a parameter `address: String` could not be
+  used as `address.startsWith(…)`: the error said that the module has no `startsWith`. The variable is
+  meant now when the module has no such name.
+- **Several tasks can wait for one socket.** With several tasks in `accept` on one listener, all but
+  one tried again and again instead of sleeping, and a connection could be left waiting for ever.
+- **`mem.call` with a small result.** `mem.call[Int32]` of a C function that returned a negative number
+  could give it plus 2³² (C leaves anything above a result of 8, 16 or 32 bits).
+- **`suraes app web` always failed** with "the ui package's page is not there": the tool it runs was not
+  told where the `ui` package is.
+- **WebAssembly: a panic crashed the program after its message** ("null function or function
+  signature mismatch", exit code 134) when more than one `defer`, scope or task was on its
+  way, so `joinResult()` never gave the panic of a task. It unwinds as on the other platforms now.
+- **WebAssembly: `url.parse` failed on every address**, and what a program had printed was lost
+  when it recursed too deep.
+- **Values that were only half made leaked when the code left early.** `?`, `return`,
+  `break` or `continue` in the last part of a tuple, a map or set literal, an enum value, a
+  comprehension, the arguments of a call, `a + b`, `a == b`, `"{a} {b}"`, `xs[i]` or
+  `x.unwrapOr(…)` kept the parts made before it, and the program ended with "memory leak".
+  They are freed now, also in a `scope` with tasks and when the last part panics.
+- **More places that kept a value:** the one a repeated key replaces in a map literal or a map
+  comprehension; the message of `expect("… {x}")` when it was not needed; a list made for
+  `par for x in make()`, with the copies of its elements; in a `scope` with tasks, the list
+  that `Set([…])` or a lazy chain goes over.
+- **A panic in the function given to `sortedBy`, `map` of an optional or a result, `mapErr`,
+  `parMap`, `parReduce` or a lazy chain** frees what the method had made, and so does one
+  while a short list of enum values with texts or lists in them is alive (AArch64, as for
+  the rest of what a panic frees).
+- **`b && total(ps)`, `b || total(ps)` and `x ?? total(ps)` could crash** when `ps` is a short
+  list of plain values in a `let` and the right side did not run: the program freed a list
+  that was never made.
+- **The compiler ran out of stack on `m[key] = value`** when the values are `any Protocol`, and
+  on a method that replaces a field of such a type in a generic class.
+- **A declaration named like something of the language stands for it only where it is
+  visible.** `fun List` or `fun print` in one module made `List.filled(…)` or `print(…)` an
+  error in every module that did not import it, also in packages, and a `struct Error` in the
+  main file did the same to `Error.msg(…)`. The other modules now get the language's.
+- An error about a name of the main file used in another module says so, instead of naming a
+  module `` and advising to mark it `public`.
+- **Types of a module in a folder of a package.** In a package, `import inner.one` and then
+  `one.T` was an `unknown type` for whoever used the package; functions of the module, and
+  `import inner.one.{T}`, worked. The path of the import is now followed for types too.
 - **Programs link with the current MinGW-w64 on Windows.** The runtime asked the C library
   for `_setjmp`, which only the old `msvcrt.dll` has, so with a MinGW-w64 made for the
   Universal C Runtime (the default of MSYS2 and WinLibs, and what GitHub's Windows runners

@@ -55,6 +55,10 @@ export interface HostInfo {
   /** When ready: what the empty chat says, and things to ask. */
   readonly welcome?: string;
   readonly suggestions?: readonly string[];
+  /** The input's placeholder (else one with the keys). */
+  readonly placeholder?: string;
+  /** What the status line says after an error (else that the model stopped). */
+  readonly stopped?: string;
 }
 
 export type HostMessage =

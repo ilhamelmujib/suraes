@@ -1,0 +1,499 @@
+================================================================================
+operator precedence
+================================================================================
+fun f() {
+    a + b * c ** 2
+    x & MASK == 0
+    a ?? b ?? c
+    -x ** 2
+    n + if c { 1 } else { 0 }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (binary_expression
+        (identifier)
+        (binary_expression
+          (identifier)
+          (binary_expression
+            (identifier)
+            (integer_literal))))
+      (binary_expression
+        (binary_expression
+          (identifier)
+          (identifier))
+        (integer_literal))
+      (coalesce_expression
+        (identifier)
+        (coalesce_expression
+          (identifier)
+          (identifier)))
+      (unary_expression
+        (binary_expression
+          (identifier)
+          (integer_literal)))
+      (binary_expression
+        (identifier)
+        (if_expression
+          (condition
+            (identifier))
+          (head_block
+            (integer_literal))
+          (block
+            (integer_literal)))))))
+
+================================================================================
+ranges, slices and indexes
+================================================================================
+fun f() {
+    let r = 0..<n
+    let q = 1..=9
+    let s = xs[2..]
+    let t = xs[-3:]
+    let u = xs[::2]
+    let v = x.expectShape[?, 784]()
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (let_statement
+        (identifier)
+        (range_expression
+          (integer_literal)
+          (identifier)))
+      (let_statement
+        (identifier)
+        (range_expression
+          (integer_literal)
+          (integer_literal)))
+      (let_statement
+        (identifier)
+        (subscript_expression
+          (identifier)
+          (range_expression
+            (integer_literal))))
+      (let_statement
+        (identifier)
+        (subscript_expression
+          (identifier)
+          (slice
+            (unary_expression
+              (integer_literal)))))
+      (let_statement
+        (identifier)
+        (subscript_expression
+          (identifier)
+          (slice
+            (integer_literal))))
+      (let_statement
+        (identifier)
+        (call_expression
+          (subscript_expression
+            (member_expression
+              (identifier)
+              (identifier))
+            (wildcard_dim)
+            (integer_literal))
+          (arguments))))))
+
+================================================================================
+calls, named arguments and trailing lambdas
+================================================================================
+fun f() {
+    Point(x=1.0, y=2.0)
+    swap(&a, &b)
+    xs.map { it * 2 }
+    xs.fold(0) { acc, x -> acc + x }
+    pool.each { (k, v) -> use(k, v) }
+    io.loadNpy[Float[?, 784]]("a.npy")
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (call_expression
+        (identifier)
+        (arguments
+          (argument
+            (identifier)
+            (float_literal))
+          (argument
+            (identifier)
+            (float_literal))))
+      (call_expression
+        (identifier)
+        (arguments
+          (argument
+            (identifier))
+          (argument
+            (identifier))))
+      (call_expression
+        (member_expression
+          (identifier)
+          (identifier))
+        (trailing_lambda
+          (lambda_expression
+            (binary_expression
+              (identifier)
+              (integer_literal)))))
+      (call_expression
+        (call_expression
+          (member_expression
+            (identifier)
+            (identifier))
+          (arguments
+            (argument
+              (integer_literal))))
+        (trailing_lambda
+          (lambda_expression
+            (lambda_parameter
+              (identifier))
+            (lambda_parameter
+              (identifier))
+            (binary_expression
+              (identifier)
+              (identifier)))))
+      (call_expression
+        (member_expression
+          (identifier)
+          (identifier))
+        (trailing_lambda
+          (lambda_expression
+            (lambda_parameter
+              (lambda_tuple
+                (identifier)
+                (identifier)))
+            (call_expression
+              (identifier)
+              (arguments
+                (argument
+                  (identifier))
+                (argument
+                  (identifier)))))))
+      (call_expression
+        (subscript_expression
+          (member_expression
+            (identifier)
+            (identifier))
+          (subscript_expression
+            (identifier)
+            (wildcard_dim)
+            (integer_literal)))
+        (arguments
+          (argument
+            (string_literal
+              (string_content))))))))
+
+================================================================================
+method chains over several lines
+================================================================================
+fun f() {
+    let result = data
+        .filter { it > 0 }
+        .map { it * 2 }
+        .sum()
+    let name = user?.profile?.name ?? "anonymous"
+    let v = parse(s)?
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (let_statement
+        (identifier)
+        (call_expression
+          (member_expression
+            (call_expression
+              (member_expression
+                (call_expression
+                  (member_expression
+                    (identifier)
+                    (identifier))
+                  (trailing_lambda
+                    (lambda_expression
+                      (binary_expression
+                        (identifier)
+                        (integer_literal)))))
+                (identifier))
+              (trailing_lambda
+                (lambda_expression
+                  (binary_expression
+                    (identifier)
+                    (integer_literal)))))
+            (identifier))
+          (arguments)))
+      (let_statement
+        (identifier)
+        (coalesce_expression
+          (member_expression
+            (member_expression
+              (identifier)
+              (identifier))
+            (identifier))
+          (string_literal
+            (string_content))))
+      (let_statement
+        (identifier)
+        (propagate_expression
+          (call_expression
+            (identifier)
+            (arguments
+              (argument
+                (identifier)))))))))
+
+================================================================================
+braces in conditions
+================================================================================
+fun f() {
+    if xs.any { it > 3 } { go() }
+    if xs.isEmpty { return }
+    if ok { a } else { b }
+    if xs.filter { ok(it) }.isEmpty { skip() }
+    for x in xs.filter { it > 0 } { use(x) }
+    when pool.with { c -> load(c) } {
+        ok(v) -> v
+        else -> 0
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (if_expression
+        (condition
+          (call_expression
+            (member_expression
+              (identifier)
+              (identifier))
+            (trailing_lambda
+              (lambda_expression
+                (binary_expression
+                  (identifier)
+                  (integer_literal))))))
+        (head_block
+          (call_expression
+            (identifier)
+            (arguments))))
+      (if_expression
+        (condition
+          (member_expression
+            (identifier)
+            (identifier)))
+        (head_block
+          (return_expression)))
+      (if_expression
+        (condition
+          (identifier))
+        (head_block
+          (identifier))
+        (block
+          (identifier)))
+      (if_expression
+        (condition
+          (member_expression
+            (call_expression
+              (member_expression
+                (identifier)
+                (identifier))
+              (trailing_lambda
+                (lambda_expression
+                  (call_expression
+                    (identifier)
+                    (arguments
+                      (argument
+                        (identifier)))))))
+            (identifier)))
+        (head_block
+          (call_expression
+            (identifier)
+            (arguments))))
+      (for_expression
+        (identifier)
+        (call_expression
+          (member_expression
+            (identifier)
+            (identifier))
+          (trailing_lambda
+            (lambda_expression
+              (binary_expression
+                (identifier)
+                (integer_literal)))))
+        (head_block
+          (call_expression
+            (identifier)
+            (arguments
+              (argument
+                (identifier))))))
+      (when_expression
+        (call_expression
+          (member_expression
+            (identifier)
+            (identifier))
+          (trailing_lambda
+            (lambda_expression
+              (lambda_parameter
+                (identifier))
+              (call_expression
+                (identifier)
+                (arguments
+                  (argument
+                    (identifier)))))))
+        (when_arm
+          (path_pattern
+            (identifier)
+            (pattern_fields
+              (field_pattern
+                (identifier))))
+          (identifier))
+        (when_arm
+          (integer_literal))))))
+
+================================================================================
+if, else if and else on the next line
+================================================================================
+fun f() {
+    if a { 1 } else if b { 2 }
+    else { 3 }
+    if let some(v) = o { v }
+    if let x { x }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (if_expression
+        (condition
+          (identifier))
+        (head_block
+          (integer_literal))
+        (if_expression
+          (condition
+            (identifier))
+          (head_block
+            (integer_literal))
+          (block
+            (integer_literal))))
+      (if_expression
+        (condition
+          (path_pattern
+            (identifier)
+            (pattern_fields
+              (field_pattern
+                (identifier))))
+          (identifier))
+        (head_block
+          (identifier)))
+      (if_expression
+        (condition
+          (identifier))
+        (head_block
+          (identifier))))))
+
+================================================================================
+collections
+================================================================================
+fun f() {
+    let a = [1, 2, 3]
+    let b = [0.0; 16]
+    let m = ["a": 1, "b": 2]
+    let e = [:]
+    let sq = [x * x for x in xs if x > 0]
+    let inv = [v: k for (k, v) in pairs]
+    let t = (1, "a")
+    let u = ()
+    let w = (5,)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (let_statement
+        (identifier)
+        (list_expression
+          (integer_literal)
+          (integer_literal)
+          (integer_literal)))
+      (let_statement
+        (identifier)
+        (array_expression
+          (float_literal)
+          (integer_literal)))
+      (let_statement
+        (identifier)
+        (map_expression
+          (pair
+            (string_literal
+              (string_content))
+            (integer_literal))
+          (pair
+            (string_literal
+              (string_content))
+            (integer_literal))))
+      (let_statement
+        (identifier)
+        (map_expression))
+      (let_statement
+        (identifier)
+        (list_comprehension
+          (binary_expression
+            (identifier)
+            (identifier))
+          (comprehension_clause
+            (identifier)
+            (identifier)
+            (binary_expression
+              (identifier)
+              (integer_literal)))))
+      (let_statement
+        (identifier)
+        (map_comprehension
+          (identifier)
+          (identifier)
+          (comprehension_clause
+            (tuple_pattern
+              (identifier)
+              (identifier))
+            (identifier))))
+      (let_statement
+        (identifier)
+        (tuple_expression
+          (integer_literal)
+          (string_literal
+            (string_content))))
+      (let_statement
+        (identifier)
+        (unit_expression))
+      (let_statement
+        (identifier)
+        (tuple_expression
+          (integer_literal))))))

@@ -1,0 +1,49 @@
+# Editor support
+
+Every editor gets the same two things: highlighting for `.sur` files, and the language
+server that is part of the compiler, `suraes lsp` (diagnostics, hover with types and
+documentation, go to definition, formatting).
+
+| Editor | Folder | Installs from |
+|---|---|---|
+| VS Code, and its forks (VSCodium, Cursor, Windsurf, Kiro) | [`vscode/`](vscode/) | Visual Studio Marketplace, Open VSX |
+| IntelliJ IDEA, Android Studio and the other JetBrains IDEs | [`jetbrains/`](jetbrains/) | JetBrains Marketplace |
+| Vim and Neovim | [`vim/`](vim/) | a plugin manager, from this repository |
+| Emacs | [`emacs/`](emacs/) | `use-package` with `:vc`, from this repository |
+| Sublime Text | [`sublime/`](sublime/) | a copy of the folder |
+| Zed | [`zed/`](zed/) | not yet: a dev extension, until it is in Zed's registry |
+
+Where each one is published, and what is still to do before it installs from inside the
+editor: [docs/editor-marketplaces.md](../docs/editor-marketplaces.md).
+
+The TextMate grammar of the VS Code extension
+([`vscode/syntaxes/suraes.tmLanguage.json`](vscode/syntaxes/suraes.tmLanguage.json)) is
+the source of the highlighting: the JetBrains plugin and the Sublime Text package use
+the file itself, and the Vim and Emacs modes follow its token classes by hand. A change
+of the language's syntax is made there first, then in `vim/syntax/suraes.vim` and
+`emacs/suraes-mode.el`.
+
+[`tree-sitter-suraes/`](tree-sitter-suraes/) is a Tree-sitter grammar of the language,
+written from the reference and checked against the compiler's own sources. The Zed
+extension uses it, and Neovim, Helix and Emacs can. It does not parse the older
+spellings yet (`match`, `type X =`, `trait`, `fn`), which two modules of `std/` still use.
+
+The other folders are parts of the VS Code extension's chat (`chat-core/`, `chat-ui/`,
+`web/`), and [`linguist/`](linguist/README.md) is the pull request that will make GitHub
+know the language.
+
+## Tests
+
+```sh
+(cd vscode && npm ci && npm test)
+(cd jetbrains && ./gradlew test verifyPlugin)
+(cd vim && vim -Nu NONE -n -es -S test/run.vim)
+(cd vim && nvim --headless -u NONE -S test/run.vim && nvim --headless -u NONE -l test/lsp.lua)
+(cd emacs && emacs -Q --batch -L . -l test/suraes-mode-test.el -f ert-run-tests-batch-and-exit)
+(cd emacs && emacs -Q --batch -L . -l test/eglot-test.el)
+(cd sublime && python3 build.py --check)
+(cd tree-sitter-suraes && npm ci && npx tree-sitter test)
+(cd zed && cargo check)
+```
+
+The Neovim and Eglot tests start `suraes lsp`, so `suraes` must be on the `PATH`.

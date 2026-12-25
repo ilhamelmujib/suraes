@@ -1,0 +1,201 @@
+================================================================================
+let, var and destructuring
+================================================================================
+fun f() {
+    let a = 1
+    var b: Int = 2
+    var c: Int
+    let (x, y) = pair
+    let [first, ..rest] = xs
+    let some(v) = o else { return }
+    a = 3; b += 1
+    total **= 2
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (let_statement
+        (identifier)
+        (integer_literal))
+      (var_statement
+        (identifier)
+        (type_identifier)
+        (integer_literal))
+      (var_statement
+        (identifier)
+        (type_identifier))
+      (let_statement
+        (tuple_pattern
+          (identifier)
+          (identifier))
+        (identifier))
+      (let_statement
+        (list_pattern
+          (pattern_list
+            (identifier))
+          (pattern_list
+            (rest_pattern
+              (identifier))))
+        (identifier))
+      (let_statement
+        (path_pattern
+          (identifier)
+          (pattern_fields
+            (field_pattern
+              (identifier))))
+        (identifier)
+        (block
+          (return_expression)))
+      (assignment
+        (identifier)
+        (integer_literal))
+      (assignment
+        (identifier)
+        (integer_literal))
+      (assignment
+        (identifier)
+        (integer_literal)))))
+
+================================================================================
+loops and labels
+================================================================================
+fun f() {
+    for i in 0..<10 { print(i) }
+    par for x in xs { work(x) }
+    outer: for row in grid {
+        for cell in row {
+            if cell == target { break outer }
+            continue
+        }
+    }
+    while let some(x) = it.next() { use(x) }
+    loop { break }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (for_expression
+        (identifier)
+        (range_expression
+          (integer_literal)
+          (integer_literal))
+        (head_block
+          (call_expression
+            (identifier)
+            (arguments
+              (argument
+                (identifier))))))
+      (for_expression
+        (identifier)
+        (identifier)
+        (head_block
+          (call_expression
+            (identifier)
+            (arguments
+              (argument
+                (identifier))))))
+      (labeled_loop
+        (identifier)
+        (for_expression
+          (identifier)
+          (identifier)
+          (head_block
+            (for_expression
+              (identifier)
+              (identifier)
+              (head_block
+                (if_expression
+                  (condition
+                    (binary_expression
+                      (identifier)
+                      (identifier)))
+                  (head_block
+                    (break_expression
+                      (identifier))))
+                (continue_expression))))))
+      (while_expression
+        (condition
+          (path_pattern
+            (identifier)
+            (pattern_fields
+              (field_pattern
+                (identifier))))
+          (call_expression
+            (member_expression
+              (identifier)
+              (identifier))
+            (arguments)))
+        (head_block
+          (call_expression
+            (identifier)
+            (arguments
+              (argument
+                (identifier))))))
+      (loop_expression
+        (block
+          (break_expression))))))
+
+================================================================================
+defer, scope, spawn, arena, unsafe
+================================================================================
+fun f() {
+    defer { close(fd) }
+    defer cleanup()
+    scope { spawn { work() } }
+    arena { build() }
+    unsafe { poke(p) }
+    do { let t = 1 }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (defer_statement
+        (block
+          (call_expression
+            (identifier)
+            (arguments
+              (argument
+                (identifier))))))
+      (defer_statement
+        (call_expression
+          (identifier)
+          (arguments)))
+      (scope_expression
+        (block
+          (spawn_expression
+            (block
+              (call_expression
+                (identifier)
+                (arguments))))))
+      (arena_expression
+        (block
+          (call_expression
+            (identifier)
+            (arguments))))
+      (unsafe_expression
+        (block
+          (call_expression
+            (identifier)
+            (arguments
+              (argument
+                (identifier))))))
+      (do_statement
+        (block
+          (let_statement
+            (identifier)
+            (integer_literal)))))))

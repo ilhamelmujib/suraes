@@ -576,7 +576,7 @@ extension Tensor {
     /// @panics if `axis` is not the last dimension.
     fun softmax(axis: Int = -1) -> Tensor
 
-    /// Returns the log-softmax along the last dimension; see [std.ai.log_softmax].
+    /// Returns the log-softmax along the last dimension; see [std.ai.logSoftmax].
     ///
     /// @param axis the dimension to normalize; only the last one is supported yet.
     /// @panics if `axis` is not the last dimension.
@@ -606,7 +606,7 @@ extension Tensor {
     /// Returns the tensor; the same as [clone].
     fun copy() -> Tensor
 
-    /// Returns the tensor, cut off from gradient tracking; see [std.ai.stop_grad].
+    /// Returns the tensor, cut off from gradient tracking; see [std.ai.stopGrad].
     fun detach() -> Tensor
 
     /// Returns *e* raised to the power of every element; see [std.ai.exp].
@@ -671,7 +671,7 @@ extension Tensor {
     /// ```
     fun to_list() -> [Double]
 
-    /// The same as [to_list].
+    /// The same as [toList].
     fun tolist() -> [Double]
 
     /// Returns `x == other` element by element, as a `Bool` tensor; see the operators.

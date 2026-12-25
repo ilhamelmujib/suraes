@@ -57,7 +57,7 @@ public struct Deque[T] {
         size += 1
     }
 
-    /// Removes and returns the first element; `none` if the deque is empty.
+    /// Removes and returns the first element; `nil` if the deque is empty.
     public mutating fun pop_front() -> T? {
         if size == 0 {
             return nil
@@ -69,7 +69,7 @@ public struct Deque[T] {
         x
     }
 
-    /// Removes and returns the last element; `none` if the deque is empty.
+    /// Removes and returns the last element; `nil` if the deque is empty.
     public mutating fun pop_back() -> T? {
         if size == 0 {
             return nil
@@ -87,7 +87,7 @@ public struct Deque[T] {
     /// The last element, without removing it.
     public fun back() -> T? = if size == 0 { nil } else { buf[(head + size - 1) % buf.count] }
 
-    /// The element at position `i` from the front; `none` if `i` is out of range.
+    /// The element at position `i` from the front; `nil` if `i` is out of range.
     public fun get(i: Int) -> T? = if i < 0 || i >= size { nil } else { buf[(head + i) % buf.count] }
 
     /// The elements from front to back.
@@ -169,7 +169,7 @@ public struct Heap[T: Comparable] {
     /// The smallest element, without removing it.
     public fun peek() -> T? = items.first
 
-    /// Removes and returns the smallest element, in O(log n); `none` if the heap
+    /// Removes and returns the smallest element, in O(log n); `nil` if the heap
     /// is empty.
     public mutating fun pop() -> T? {
         let n = items.count
@@ -258,7 +258,7 @@ public struct SortedMap[K: Comparable, V] {
         vs.insert(i, v)
     }
 
-    /// The value of `k`; `none` if `k` is not in the map.
+    /// The value of `k`; `nil` if `k` is not in the map.
     public fun get(k: K) -> V? {
         let i = lower_bound(k)
         if i < ks.count && ks[i] == k { some(vs[i]) } else { nil }
@@ -270,7 +270,7 @@ public struct SortedMap[K: Comparable, V] {
         i < ks.count && ks[i] == k
     }
 
-    /// Removes `k` and returns its value; `none` if `k` was not in the map.
+    /// Removes `k` and returns its value; `nil` if `k` was not in the map.
     public mutating fun remove(k: K) -> V? {
         let i = lower_bound(k)
         if i >= ks.count || ks[i] != k {

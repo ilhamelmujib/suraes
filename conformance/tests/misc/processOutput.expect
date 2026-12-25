@@ -1,0 +1,22 @@
+@@@ needs native posix processes
+@@@ run
+@@@ stdout
+3 out bad
+0 3000000
+0
+a b|"$HOME"|*|
+/
+true
+err(Error("`sleep` was stopped: it took longer than 0.2 s"))
+err(Error("`sh` was stopped: it took longer than 0.2 s"))
+err(Error("`yes` was stopped: it wrote more than 100000 bytes"))
+true
+err(Error("cannot run `suraes-no-such-program`: No such file or directory (os error 2)"))
+err(Error("cannot run `pwd`: there is no folder /no/such/folder"))
+err(Error("cannot run `echo`: its name or an argument has a NUL byte"))
+one true
+two true
+0 0 0 false
+err(Error("`sleep` still runs after 0.05 s"))
+err(Error("`sleep` was terminated by signal 15"))
+240

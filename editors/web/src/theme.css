@@ -353,7 +353,6 @@ body:not(.side-closed) #new-top {
 .sx-page #messages {
   padding: 12px var(--pg-pad) 24px;
   scrollbar-width: thin;
-  scroll-behavior: smooth;
 }
 
 .sx-page .msg {
@@ -626,10 +625,6 @@ body:not(.side-closed) #new-top {
 @media (prefers-reduced-motion: reduce) {
   .sx-side {
     transition: none;
-  }
-
-  .sx-page #messages {
-    scroll-behavior: auto;
   }
 }
 

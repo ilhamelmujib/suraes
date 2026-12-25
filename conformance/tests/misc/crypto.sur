@@ -25,4 +25,12 @@ fun main() {
     print(r.count, r != crypto.randomBytes(300))
     print(crypto.fromHex("0aFF"), crypto.fromHex("abc"), crypto.fromHex("zz"))
     print(crypto.equal([1, 2], [1, 2]), crypto.equal([1, 2], [1, 3]), crypto.equal([1], [1, 1]))
+    // SHA-256 of every length from 0 to 300 (all the places of the padding), folded into one
+    var fold: [UInt8] = []
+    var data: [UInt8] = []
+    for n in 0..<301 {
+        fold = crypto.sha256(fold + crypto.sha256(data))
+        data.append(UInt8((n * 37 + 11) % 256))
+    }
+    print(crypto.hex(fold))
 }

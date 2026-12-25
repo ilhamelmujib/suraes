@@ -31,7 +31,7 @@
 //! - a field without a default value, and not optional, is a required option;
 //! - a `Bool` field is a switch (`--verbose`), `false` unless given;
 //! - a `[String]` field receives the positional arguments (at most one such field);
-//! - other fields are optional and keep their default value, or `none`.
+//! - other fields are optional and keep their default value, or `nil`.
 //!
 //! `--help` (or `-h`) prints the usage, built from the doc comments; `--` ends the
 //! options. Fields may be numbers, `Bool`, `Char`, `String`, or optionals of them.

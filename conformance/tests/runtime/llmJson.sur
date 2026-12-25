@@ -281,10 +281,9 @@ fun many[T: Json](model: Llm, n: Int, sampler: Sampler) -> (Int, Int) {
     (good, long)
 }
 
-fun main() -> Result[(), Error] {
-    seed(3)
-    let path = "llm-json.gguf"
-    let _ = model(path, "llama")?
+/// (The models are loaded here: Windows cannot remove a file that tensors still map, so
+/// `main` removes it after this returns.)
+fun check(path: String) -> Result[(), Error] {
     var m = Llm.load(path, contextLength=512)?
 
     // 100 prompts, sampled: every value decodes or runs out of tokens
@@ -350,6 +349,14 @@ fun main() -> Result[(), Error] {
         let results = agent.messages.filter { it.role == "tool" }.map { it.content }
         print("policy", allow, asked.n, results)
     }
+    ok(())
+}
+
+fun main() -> Result[(), Error] {
+    seed(3)
+    let path = "llm-json.gguf"
+    let _ = model(path, "llama")?
+    check(path)?
     fs.remove(path)?
     ok(())
 }

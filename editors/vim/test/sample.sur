@@ -1,0 +1,29 @@
+//! A module.
+import std.io
+
+/// Adds two numbers.
+@inline
+public fun add(a: Int, b: Int): Int {
+    return a + b
+}
+
+struct Point {
+    var x: Double
+    let name: String
+}
+
+const MAX_SIZE = 0xFF_FF
+
+fun main() {
+    let p = Point(x: 1.5e3, name: "sur")
+    /* a /* nested */ comment */
+    let s = "sum {add(1, 2):>4} {{literal}} \n"
+    let raw = r"C:\dir{x}"
+    let c = '\n'
+    if p.x > 2 and not false {
+        print(s)
+    }
+    for i in 0..=3 {
+        let m = a @ b
+    }
+}

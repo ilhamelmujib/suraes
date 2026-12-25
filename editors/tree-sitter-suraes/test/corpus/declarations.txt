@@ -1,0 +1,401 @@
+================================================================================
+imports
+================================================================================
+import std.json
+import std.json.*
+import std.json.{decode, encode as enc}
+import std.unsafe as mem
+public import std.fs.*
+import py "numpy" as np
+import c "stdio.h"
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_declaration
+    (module_path
+      (identifier)
+      (identifier)))
+  (import_declaration
+    (module_path
+      (identifier)
+      (identifier)))
+  (import_declaration
+    (module_path
+      (identifier)
+      (identifier))
+    (import_item
+      (identifier))
+    (import_item
+      (identifier)
+      (identifier)))
+  (import_declaration
+    (module_path
+      (identifier)
+      (identifier))
+    (identifier))
+  (import_declaration
+    (visibility_modifier)
+    (module_path
+      (identifier)
+      (identifier)))
+  (import_declaration
+    (string_literal
+      (string_content))
+    (identifier))
+  (import_declaration
+    (string_literal
+      (string_content))))
+
+================================================================================
+functions
+================================================================================
+fun add(a: Int, b: Int) -> Int {
+    a + b
+}
+
+public fun double(x: Int) -> Int = x * 2
+
+@extern("malloc")
+unsafe fun malloc(n: Int) -> *UInt8
+
+fun first[T: Eq + Show](xs: [T]) -> T? where T: Show {
+    xs.first()
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier))
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (binary_expression
+        (identifier)
+        (identifier))))
+  (function_declaration
+    (visibility_modifier)
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (binary_expression
+      (identifier)
+      (integer_literal)))
+  (function_declaration
+    (attribute
+      (identifier)
+      (arguments
+        (argument
+          (string_literal
+            (string_content)))))
+    (function_modifier)
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (pointer_type
+      (type_identifier)))
+  (function_declaration
+    (identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)
+        (bound_list
+          (type_identifier)
+          (type_identifier))))
+    (parameters
+      (parameter
+        (identifier)
+        (list_type
+          (type_identifier))))
+    (optional_type
+      (type_identifier))
+    (where_clause
+      (where_bound
+        (type_identifier)
+        (bound_list
+          (type_identifier))))
+    (block
+      (call_expression
+        (member_expression
+          (identifier)
+          (identifier))
+        (arguments)))))
+
+================================================================================
+structs, classes and protocols
+================================================================================
+/// A point.
+struct Point: Show + Eq {
+    x: Float
+    let y: Float = 0.0
+    pub: Int
+    var norm: Float { (x * x + y * y).sqrt() }
+
+    mutating fun move(dx: Float) { x += dx }
+    static fun origin() -> Point = Point(x=0.0, y=0.0)
+}
+
+class Node {
+    parent: weak Node?
+    children: [Node]
+}
+
+protocol Shape {
+    fun area() -> Float
+    var name: String
+    fun describe() -> String { "shape" }
+}
+
+extension Point: Hashable {
+    fun hash() -> Int = 1
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (doc_comment)
+  (struct_declaration
+    (type_identifier)
+    (bound_list
+      (type_identifier)
+      (type_identifier))
+    (member_list
+      (field_declaration
+        (identifier)
+        (type_identifier))
+      (field_declaration
+        (identifier)
+        (type_identifier)
+        (float_literal))
+      (field_declaration
+        (identifier)
+        (type_identifier))
+      (property_declaration
+        (identifier)
+        (type_identifier)
+        (block
+          (call_expression
+            (member_expression
+              (parenthesized_expression
+                (binary_expression
+                  (binary_expression
+                    (identifier)
+                    (identifier))
+                  (binary_expression
+                    (identifier)
+                    (identifier))))
+              (identifier))
+            (arguments))))
+      (function_declaration
+        (function_modifier)
+        (identifier)
+        (parameters
+          (parameter
+            (identifier)
+            (type_identifier)))
+        (block
+          (assignment
+            (identifier)
+            (identifier))))
+      (function_declaration
+        (function_modifier)
+        (identifier)
+        (parameters)
+        (type_identifier)
+        (call_expression
+          (identifier)
+          (arguments
+            (argument
+              (identifier)
+              (float_literal))
+            (argument
+              (identifier)
+              (float_literal)))))))
+  (class_declaration
+    (type_identifier)
+    (member_list
+      (field_declaration
+        (identifier)
+        (optional_type
+          (weak_type
+            (type_identifier))))
+      (field_declaration
+        (identifier)
+        (list_type
+          (type_identifier)))))
+  (protocol_declaration
+    (type_identifier)
+    (protocol_body
+      (function_declaration
+        (identifier)
+        (parameters)
+        (type_identifier))
+      (property_declaration
+        (identifier)
+        (type_identifier))
+      (function_declaration
+        (identifier)
+        (parameters)
+        (type_identifier)
+        (block
+          (string_literal
+            (string_content))))))
+  (extension_declaration
+    (type_identifier)
+    (bound_list
+      (type_identifier))
+    (extension_body
+      (function_declaration
+        (identifier)
+        (parameters)
+        (type_identifier)
+        (integer_literal)))))
+
+================================================================================
+enums
+================================================================================
+enum Shape {
+    circle(radius: Float)
+    rect(w: Float, h: Float)
+    empty
+
+    fun area() -> Float = when self {
+        .circle(r) -> 3.14 * r * r
+        .rect(w, h) -> w * h
+        .empty -> 0.0
+    }
+}
+
+enum Status: Int {
+    ok = 200
+    notFound = 404
+}
+
+enum Token { if, for, ident(String), var(Int) }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (enum_declaration
+    (type_identifier)
+    (enum_body
+      (enum_variant
+        (identifier)
+        (variant_fields
+          (variant_field
+            (identifier)
+            (type_identifier))))
+      (enum_variant
+        (identifier)
+        (variant_fields
+          (variant_field
+            (identifier)
+            (type_identifier))
+          (variant_field
+            (identifier)
+            (type_identifier))))
+      (enum_variant
+        (identifier))
+      (function_declaration
+        (identifier)
+        (parameters)
+        (type_identifier)
+        (when_expression
+          (self)
+          (when_arm
+            (variant_pattern
+              (identifier)
+              (pattern_fields
+                (field_pattern
+                  (identifier))))
+            (binary_expression
+              (binary_expression
+                (float_literal)
+                (identifier))
+              (identifier)))
+          (when_arm
+            (variant_pattern
+              (identifier)
+              (pattern_fields
+                (field_pattern
+                  (identifier))
+                (field_pattern
+                  (identifier))))
+            (binary_expression
+              (identifier)
+              (identifier)))
+          (when_arm
+            (variant_pattern
+              (identifier))
+            (float_literal))))))
+  (enum_declaration
+    (type_identifier)
+    (bound_list
+      (type_identifier))
+    (enum_body
+      (enum_variant
+        (identifier)
+        (integer_literal))
+      (enum_variant
+        (identifier)
+        (integer_literal))))
+  (enum_declaration
+    (type_identifier)
+    (enum_body
+      (enum_variant
+        (identifier))
+      (enum_variant
+        (identifier))
+      (enum_variant
+        (identifier)
+        (variant_fields
+          (variant_field
+            (type_identifier))))
+      (enum_variant
+        (identifier)
+        (variant_fields
+          (variant_field
+            (type_identifier)))))))
+
+================================================================================
+constants and aliases
+================================================================================
+const MAX_EPOCHS: Int = 10
+typealias Bytes = [UInt8]
+static var counter: Int = 0
+static let table: [Int] = [1, 2]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_declaration
+    (identifier)
+    (type_identifier)
+    (integer_literal))
+  (type_alias_declaration
+    (type_identifier)
+    (list_type
+      (type_identifier)))
+  (static_declaration
+    (identifier)
+    (type_identifier)
+    (integer_literal))
+  (static_declaration
+    (identifier)
+    (list_type
+      (type_identifier))
+    (list_expression
+      (integer_literal)
+      (integer_literal))))

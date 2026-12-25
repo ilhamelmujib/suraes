@@ -1,0 +1,54 @@
+// A variable, parameter or member may be named like an imported module: `place.x` is the module's
+// `x` if it has one that this code may use, and the variable's otherwise.
+import place
+import place as spot
+
+struct Box {
+    place: String
+
+    fun size() -> Int = place.count
+}
+
+struct Point {
+    x: Int
+    hidden: Int
+    xs: [Int]
+}
+
+fun starts(place: String, by: String) -> Bool = place == by || place.startsWith("{by}!") || place.endsWith(by)
+
+fun shown(spot: String) -> String = "{spot.count} {spot.uppercased()}"
+
+fun moved() -> Point {
+    var place = Point(x=1, hidden=2, xs=[1, 2])
+    place.x = 5
+    place.x += 2
+    // (private to the module)
+    place.hidden = 4
+    place.xs[0] = 9
+    place.xs.append(3)
+    place
+}
+
+fun counted() -> Int {
+    let before = place.total()
+    let place = [1, 2, 3]
+    let last = place[place.count - 1]
+    let inner = [4].map { n -> n + place.count }
+    // the module has this one, whatever the variable is
+    before + last + inner[0] + place.total()
+}
+
+fun main() {
+    print(starts("ab!", "ab"), shown("abc"), Box(place="four").size())
+    print(moved(), counted())
+    print(["a", "bb"].map { place -> place.count }, ["a", "bb"].map { spot -> spot.count })
+    for place in ["x"] {
+        print(place.count)
+    }
+    if let some(place) = some("yz") {
+        print(place.count)
+    }
+    // the module again
+    print(place.name(), spot.name(), place.total(), place.Spot(count=3).count)
+}

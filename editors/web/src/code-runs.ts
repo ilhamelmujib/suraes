@@ -1,7 +1,9 @@
 // Code blocks' Run on the page: the playground's worker (website/play/worker.mjs)
 // compiles the program with the WebAssembly build of suraes and runs it, in this
 // browser. Stop ends the worker. The programs of the answers are checked (compiled,
-// not run) in a worker of their own, kept for the next check.
+// not run) in a worker of their own, kept for the next check. A program with a screen
+// (it imports `pkg.ui`) opens in the playground itself, in a dialog over the chat, where
+// it is seen on a phone, a tablet, and a desktop.
 
 import type {HostMessage} from '../../chat-core/src/index.ts';
 
@@ -22,20 +24,48 @@ interface WorkerMessage {
   code?: number;
 }
 
+/** Whether `code` draws a screen, as the playground tells it. */
+export function hasScreen(code: string): boolean {
+  return /^\s*import\s+pkg\.ui\b/m.test(code);
+}
+
+/** The address part that opens `code` in the playground (playground.mjs). */
+export function playgroundHash(code: string): string {
+  let bytes = '';
+  for (const b of new TextEncoder().encode(code))
+    bytes += String.fromCharCode(b);
+  const text = btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_');
+  return `#code=${text.replace(/=+$/, '')}`;
+}
+
 export class PageRuns {
   private readonly workerUrl: URL;
   private readonly post: (m: HostMessage) => void;
   private readonly runs = new Map<string, () => void>();
   private checker: Worker | undefined;
   private checks: Promise<unknown> = Promise.resolve();
+  /** Shows a program in the playground until it is closed; returns what closes it. */
+  private readonly showScreen: (hash: string, closed: () => void) => () => void;
 
-  constructor(workerUrl: URL, post: (m: HostMessage) => void) {
+  constructor(
+    workerUrl: URL,
+    post: (m: HostMessage) => void,
+    showScreen: (hash: string, closed: () => void) => () => void,
+  ) {
     this.workerUrl = workerUrl;
     this.post = post;
+    this.showScreen = showScreen;
   }
 
   run(id: string, code: string): void {
     if (this.runs.has(id)) return;
+    if (hasScreen(code)) {
+      const close = this.showScreen(playgroundHash(code), () => {
+        if (this.runs.delete(id)) this.post({type: 'runDone', id, code: 0});
+      });
+      this.runs.set(id, close);
+      return;
+    }
     const worker = new Worker(this.workerUrl, {type: 'module'});
     let timedOut = false;
     const finish = (r: {code: number | null; stopped?: boolean}) => {

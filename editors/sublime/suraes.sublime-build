@@ -1,0 +1,12 @@
+{
+	"selector": "source.suraes",
+	"cmd": ["suraes", "run", "$file"],
+	"working_dir": "$file_path",
+	// error: message, then  --> file.sur:3:5
+	"file_regex": "^\\s*--> (.+?):(\\d+):(\\d+)$",
+	"variants": [
+		{ "name": "Test", "cmd": ["suraes", "test", "$file"] },
+		{ "name": "Check", "cmd": ["suraes", "check", "$file"] },
+		{ "name": "Format", "cmd": ["suraes", "fmt", "$file"] }
+	]
+}

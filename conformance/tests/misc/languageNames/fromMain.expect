@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `helper` is declared in the main file, which other modules cannot use
+ --> tests/misc/languageNames/usesMain.sur:1:25
+  |
+1 | public fun f() -> Int = helper()
+  |                         ^
+  = move it to a module that both import, or declare it here

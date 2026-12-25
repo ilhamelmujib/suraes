@@ -1,0 +1,87 @@
+// Several tasks that accept from one listener, or wait for one connection, all get their turn: an
+// event wakes every task that waits, and one that came while a task was about to wait is not lost.
+import std.net
+import std.task.{Task}
+import std.time
+
+/// Accepts until the listener closes; each connection gets one byte. How many there were.
+fun acceptor(l: net.Listener) -> Int {
+    var n = 0
+    while let ok(c) = l.accept() {
+        c.setTimeout(20.0)
+        if c.write([7]).isOk() {
+            n += 1
+        }
+    }
+    n
+}
+
+/// How many of `n` connections got no answer.
+fun clients(addr: String, n: Int) -> Int {
+    var failed = 0
+    for _ in 0..<n {
+        let r = net.connect(addr, timeout=10.0)
+        when r {
+            ok(c) -> {
+                c.setTimeout(10.0)
+                var b: [UInt8] = []
+                if c.readInto(&b, max=4).unwrapOr(0) != 1 {
+                    failed += 1
+                }
+            }
+            err(_) -> {
+                failed += 1
+            }
+        }
+    }
+    failed
+}
+
+fun round(acceptors: Int, dialers: Int, each: Int) -> Result[(Int, Int), Error] {
+    let l = net.listen("127.0.0.1:0")?
+    let addr = l.address
+    scope {
+        var a: [Task[Int]] = []
+        for _ in 0..<acceptors {
+            a.append(spawn acceptor(l))
+        }
+        var d: [Task[Int]] = []
+        for _ in 0..<dialers {
+            d.append(spawn clients(addr, each))
+        }
+        let failed = d.map { t -> t.join() }.sum()
+        l.close()
+        ok((a.map { t -> t.join() }.sum(), failed))
+    }
+}
+
+/// How many of four tasks that wait for the same connection see its one byte.
+fun waiters() -> Result[Int, Error] {
+    let l = net.listen("127.0.0.1:0")?
+    let c = net.connect(l.address)?
+    let s = l.accept()?
+    scope {
+        var ts: [Task[Bool]] = []
+        for _ in 0..<4 {
+            ts.append(spawn { c.wait(read=true, seconds=10.0).unwrap().0 })
+        }
+        // one that gives up while the others wait on
+        let short = spawn { c.wait(read=true, seconds=0.02).unwrap().0 }
+        time.sleep(0.1)
+        s.write([1])?
+        ok(ts.map { t -> if t.join() { 1 } else { 0 } }.sum() + (if short.join() { 100 } else { 0 }))
+    }
+}
+
+fun main() -> Result[(), Error] {
+    print("served, failed:", round(4, 4, 200)?)
+    var (served, failed) = (0, 0)
+    for _ in 0..<60 {
+        let (s, f) = round(4, 4, 1)?
+        served += s
+        failed += f
+    }
+    print("served, failed:", (served, failed))
+    print("waiters:", waiters()?)
+    ok(())
+}

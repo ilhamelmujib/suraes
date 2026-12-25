@@ -1,0 +1,17 @@
+{
+  "name": "tree-sitter-suraes",
+  "version": "0.1.0",
+  "description": "Tree-sitter grammar for the suraes programming language",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/ilhamelmujib/suraes",
+  "keywords": ["parser", "tree-sitter", "suraes"],
+  "files": ["grammar.js", "tree-sitter.json", "src", "queries"],
+  "scripts": {
+    "generate": "tree-sitter generate",
+    "test": "tree-sitter test"
+  },
+  "devDependencies": {
+    "tree-sitter-cli": "^0.25.0"
+  },
+  "tree-sitter": [{"scope": "source.suraes", "file-types": ["sur"], "highlights": "queries/highlights.scm"}]
+}

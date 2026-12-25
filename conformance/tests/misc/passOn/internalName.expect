@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `onlyHere` is internal to the program and cannot be passed on
+ --> tests/misc/passOn/internalName.sur:1:8
+  |
+1 | public import parts.base.{onlyHere}
+  |        ^
+  = mark it `public` in module `parts.base`, or import it without `public`

@@ -1,0 +1,129 @@
+//! Signals that ask the program to stop, or to do something else: Ctrl-C in a terminal,
+//! `kill`, and what a service manager or a container sends before it takes the program
+//! away.
+//!
+//! ```suraes
+//! import std.signal
+//!
+//! fun main() -> Result[(), Error] {
+//!     let got = signal.wait()?        // until Ctrl-C or `kill`
+//!     print("stopping ({got})")
+//!     // finish the work at hand here; a second Ctrl-C ends the program at once
+//!     ok(())
+//! }
+//! ```
+//!
+//! A signal that nobody listens for does what it always did: it ends the program. Waiting
+//! holds up only the task that waits. Not available on Windows and in WebAssembly yet
+//! (`err(…)`).
+
+import std.net
+
+@extern("sr_signal_listen")
+unsafe fun srListen(mask: Int) -> Int
+
+@extern("sr_signal_socket")
+unsafe fun srSocket(i: Int) -> Int
+
+@extern("sr_signal_close")
+unsafe fun srClose(i: Int)
+
+@extern("sr_net_read_into")
+unsafe fun srReadInto(fd: Int, into: [UInt8], max: Int) -> Int
+
+/// A signal a program can listen for.
+public enum Signal {
+    /// Ctrl-C in the terminal (SIGINT).
+    interrupt
+    /// `kill`, `docker stop`, systemd, Kubernetes: please end (SIGTERM).
+    terminate
+    /// The terminal was closed; for a service, by custom: read the configuration again (SIGHUP).
+    hangup
+    /// Whatever the program makes of it (SIGUSR1).
+    user1
+    /// Whatever the program makes of it (SIGUSR2).
+    user2
+
+    fun number() -> Int = when self {
+        .interrupt -> 2
+        .terminate -> 15
+        .hangup -> 1
+        .user1 -> userSignal(false)
+        .user2 -> userSignal(true)
+    }
+}
+
+// SIGUSR1 and SIGUSR2 have other numbers on Linux than on macOS
+@cfg("linux")
+fun userSignal(second: Bool) -> Int = if second { 12 } else { 10 }
+
+@cfg("!linux")
+fun userSignal(second: Bool) -> Int = if second { 31 } else { 30 }
+
+// listeners come and go one at a time
+static let CHANGES: Mutex[Int] = Mutex(0)
+
+/// Gets the signals it was made for, from [listen], until it is closed or its last
+/// reference goes away.
+public class Listener: Drop {
+    let slot: Int
+    let signals: [Signal]
+    let open: Atomic[Bool]
+
+    /// Waits for the next signal. Signals that came since [listen] are not lost, but the
+    /// same one sent several times quickly may count once.
+    public fun next() -> Signal {
+        loop {
+            var got: [UInt8] = [0]
+            let _ = got.removeLast()
+            let n = unsafe { srReadInto(srSocket(slot), got, 1) }
+            if n > 0 {
+                if let some(s) = signals.find { it.number() == Int(got[0]) } {
+                    return s
+                }
+            }
+        }
+    }
+
+    /// Stops listening: a signal that no other listener is for does again what it did
+    /// before.
+    public fun close() {
+        if open.compareSwap(true, false) {
+            CHANGES.with { _ -> unsafe { srClose(slot) } }
+        }
+    }
+
+    fun drop() {
+        close()
+    }
+}
+
+/// Listens for `signals` from now on: they no longer end the program.
+///
+/// @return the listener, or `err` where signals are not available, or when 16 listeners
+///   are open.
+public fun listen(signals: [Signal] = [.interrupt, .terminate]) -> Result[Listener, Error] {
+    var mask = 0
+    for s in signals {
+        mask = mask | (1 << s.number())
+    }
+    let i = CHANGES.with { _ -> unsafe { srListen(mask) } }
+    if i == -2 {
+        return err(Error.msg("signals are not available on this system yet"))
+    }
+    if i < 0 {
+        return err(Error.msg("cannot listen for signals: too many listeners"))
+    }
+    ok(Listener(slot=i, signals=signals, open=Atomic(true)))
+}
+
+/// Waits for one of `signals`, then lets them do again what they did before: a second
+/// Ctrl-C ends a program that takes too long to stop.
+///
+/// @return the signal that came.
+public fun wait(signals: [Signal] = [.interrupt, .terminate]) -> Result[Signal, Error] {
+    let l = listen(signals)?
+    let s = l.next()
+    l.close()
+    ok(s)
+}

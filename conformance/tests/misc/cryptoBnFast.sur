@@ -76,6 +76,141 @@ fun run(name: String, n: Int, m: String, a: String, b: String, e: String, x: Str
     }
 }
 
+/// a pseudo-random limb stream (fixed seed): the same values on every run
+fun lcg(s: Int) -> Int = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407)
+
+fun yes(name: String, cond: Bool) {
+    print("{if cond { "ok  " } else { "FAIL" }} {name}")
+}
+
+/// `selectIn` against a plain scan, every index, odd and even sizes, and a destination
+/// that starts out full of other values
+fun selects() {
+    var seed = 12345
+    for n in [1, 2, 3, 4, 5, 7, 8, 9, 16, 17] {
+        var w = List.filled(20 * n, 0)
+        for i in 0..<(20 * n) {
+            seed = lcg(seed)
+            w[i] = seed
+        }
+        var good = true
+        for idx in 0..<16 {
+            selectIn(&w, 0, 3 * n, idx, 16, n)
+            for j in 0..<n {
+                if w[j] != w[3 * n + idx * n + j] {
+                    good = false
+                }
+            }
+            // the table must be left as it was
+            selectIn(&w, n, 3 * n, 15 - idx, 16, n)
+            for j in 0..<n {
+                if w[n + j] != w[3 * n + (15 - idx) * n + j] {
+                    good = false
+                }
+            }
+        }
+        yes("selectIn n={n}", good)
+    }
+}
+
+/// `sqrAt` and `mulAt(a, a)` agree, and both agree with `mul`, for zero, one, m - 1,
+/// all-ones limbs and random values, under odd moduli of several sizes
+fun squares() {
+    var seed = 777
+    for n in [1, 2, 4, 8, 12, 16, 32] {
+        var m = List.filled(n, 0)
+        for i in 0..<n {
+            seed = lcg(seed)
+            m[i] = seed
+        }
+        m[0] = m[0] | 1
+        m[n - 1] = m[n - 1] | (1 << 63)
+        let c = mont(m)
+        var vals: [[Int]] = []
+        vals.append(List.filled(n, 0))
+        var one = List.filled(n, 0)
+        one[0] = 1
+        vals.append(one)
+        var mm1 = m
+        mm1[0] = mm1[0] ^ 1
+        vals.append(mm1)
+        var mm2 = m
+        let _ = subTo(&mm2, m, one, n)
+        vals.append(mm2)
+        // all-ones limbs (below R, not below m: a product takes any input below R)
+        vals.append(List.filled(n, -1))
+        vals.append(c.one)
+        vals.append(c.rr)
+        for _ in 0..<6 {
+            var r = List.filled(n, 0)
+            for i in 0..<n {
+                seed = lcg(seed)
+                r[i] = seed
+            }
+            r[n - 1] = r[n - 1] & ((1 << 62) - 1)
+            vals.append(r)
+        }
+        var good = true
+        for a in vals {
+            var w = List.filled(5 * n + 2, 0)
+            for j in 0..<n {
+                w[j] = a[j]
+            }
+            sqrAt(c, &w, n, 0, 2 * n)
+            mulAt(c, &w, 2 * n, 0, 0, 3 * n)
+            let viaMul = mul(c, a, a)
+            for j in 0..<n {
+                if w[n + j] != w[2 * n + j] || w[n + j] != viaMul[j] {
+                    good = false
+                }
+            }
+            // in place
+            sqrAt(c, &w, 0, 0, 2 * n)
+            for j in 0..<n {
+                if w[j] != viaMul[j] {
+                    good = false
+                }
+            }
+        }
+        yes("square = product n={n}", good)
+    }
+}
+
+/// `powSecret` against `powMont` for exponents of 1 to 3 limbs, with zero nibbles at the
+/// top and in the middle
+fun secretPowers() {
+    var seed = 4242
+    for n in [2, 8, 16] {
+        var m = List.filled(n, 0)
+        for i in 0..<n {
+            seed = lcg(seed)
+            m[i] = seed
+        }
+        m[0] = m[0] | 1
+        m[n - 1] = m[n - 1] | (1 << 63)
+        let c = mont(m)
+        var a = List.filled(n, 0)
+        for i in 0..<n {
+            seed = lcg(seed)
+            a[i] = seed
+        }
+        a[n - 1] = a[n - 1] & ((1 << 62) - 1)
+        let am = toMont(c, a)
+        var good = true
+        let exps: [[Int]] = [[1], [0, 1], [0xf0f0, 0, 3], [-1], [-1, -1], [0x10, 0x1000000000000000, 5], [0, 0]]
+        for e in exps {
+            let x = powSecret(c, am, e)
+            let y = powMont(c, am, e)
+            for j in 0..<n {
+                if x[j] != y[j] {
+                    good = false
+                }
+            }
+        }
+        yes("powSecret = powMont n={n}", good)
+    }
+}
+
 fun main() {
     run("n=1 full", 1, "ae84496e7857dd87", "940eee3cba6f875d", "33406bc44dc2a627", "000000000000000143e58844c2354e2bb7740a63c1d8fac1", "7f90ade7bc38d756d0055979a2da95a8", "7adad4ff91011629", "18cb10928fda4ffd", "60ce82786cace136", "5b2e76613b2d0fc6", "5d08eab572b97b35", "71a0720c35535fcd", "1da43b856e4dad55c4120294463ded2b", "")
     run("n=1 short top", 1, "0000000006d55851", "000000000353b4c1", "000000000437f86f", "00000000009e7a9d", "ddfa7fa4ffe9ec11c63d5f77bb3a6a06131db61884f42b4b", "000000000302ef49", "0000000000b654df", "0000000005f114a3", "000000000671f8e5", "000000000071088f", "00000000045ba4a9", "0000000000000000000e090961dd57af", "")
@@ -130,4 +265,7 @@ fun main() {
     run("n=16 prime", 16, "ee69c32cdda53f727bd1300170faf2faf3cc9cde767c26aed869674910eac3e8c423ebe08c23e424fe05bfe5237e53162de3ec40b8933621e1416c5cfbee73ce268520d63f8de651372293bc43ffc6e536e1af145606de3da2c2f04f354423f0077d19916f226820e28cf2ebb653a7f983163fdb2024bb2d5be97e426cc42b97", "1264d6321868b7e950b6636cc56a93d6cf8ce45885f86eca17928a571c53d31755ed470bcdc9c9ebba1c6a357de2fbe89305358c37634f085ede8aff55dd1ce92f4183dcd70e7c91de7ac3ca16681e63c1ffc8c540bdb6e2ebc7a4e6eed9b6fb24187995a88109ddd5bb3d24efdd418f97995c8e21490fd9e11575870c2cdddc", "8a45ba9e923efa7afeeff323f2108e66f4a6c3dff037c9fb047f1a98750115cc1549cf8de4e958f5d3682bd633acd28130284f28569362a0fe79c7ed30e3475aa8bf9a33a847fe099352c5c671f35f12d0229462be8630e531554b4dedfb01a9d32af15e80d596503cce7dff332ca59404f5f4f7bc31adc52f73cae27786d889", "000000000000001d", "04c0b4f0306ae72d4870f61923efc5cc30ed16d21507853820efeee1abdfc659da0571a79a813a18d55ec0ef0be81862df0abbdcc2f79994cfaa1cfe1303ef052cdbaad466b4c1a09ca9d1f33fdc7f902f8792c62b1268d12a398a77e8bab14f0771d2b60f1357238f2c5f8ffcd2f0a3ef9fe51533103a07533d3c5143a20f656eb05bd4c43759027b89fdc5e6216dc347122c328f5791bc73381d5e8d55c760390a65a9115d0960010f7e565d6affcded647157369c0ba9bb5fb46158fc86f596d88a1cdba2871fa98f78e71f4c1e6c70d121a4f89d29a7", "2e7e1f57f2185919b6175d1d0e18a3e2968abd36bb4185ffd1cf0c26a42d378c233a1d7975bf6733f57ea8141819dac7a08b01ddb4d5137ce52459a7d950b9a83967c870927f69da828a8a09c3eada9f5dac8a04b0ff3759199bf80102a4b59ab68ca35adee6610c8a87105978d840542593996c5215de33c86d21fce8f0f5c7", "9caa90d0aaa7b2644fa65690b77b223dc433a838763038c51c11a4ef9154e8e36b371699b2b322e18d84960bb18fce69c32d84b48df6b1a95d5852ec86c06443d8011e107f567a9b71cd8990885b7d7692225d27ff43e7c81d1cf034dcd4b8a4f7436af42956a02e1289bb242309e7239c8f5185dd7abd9f1089406983b3b665", "7688dec063cefce0cd97a04a4454f86aceb2bd570c3ccb7deb7cd707b83d813404c7635e7504551ae4b9fe446db47c7d90c0d2a49963228941a62f6f20e8495cad070a7f6e5464d9824a91bfe874863628bee376d83e643b5d3549e83622d941586aa1c896cddbae7b79b211730443f515b9a771853c1d420d8b28e7016a30ea", "a926c4e1298bdb0dc897680bc98cd5baa3b765587a3152534c6af3d0c73fc3d1789b866d60b768863f886def7573f82ad9a60fb21fae579c860365daab98ca0d87b6aed51b8f22a830ca403c01f118e2cda928a99f8c339be783d9644dfc6aef8459d51f526411dd7331c3f278eb8f6bad18e7fb5a4800a23871e809871c211b", "1088c4ad065e7144c3eb6a270ac1aaa1edc3113cce92a3970bd666491083c041ed6f5a77893542aa3a3dd42cfaa2c1da7b685fea343492d6cdf3935968ee75f9591e6557bc6fbaa1d45a75d808663b254d7e36e8a3b5ea29fada585c03a24334ba595da17bdf858c10dfcc4ad4c0663da7c78cec9fa8eacecb905c32aeac2c3c", "4ef14117ccd4cd423df819626102a75059ca96268a2081a5fdce81952a8a6922f72f3034e50477a1ebf9447eaec37679311118bbaae034b5bb5970d05f3a1eb293f48e1f9cba8b6b19185489be6ab862685cf088121a8e5087d30924dd5a13f57b07ffad873df912cfb889251c125aff75e53697a59654bbfdbf2eb01afdf3cf", "09ef5e0d6507a8983f40057d3d1226259d7c132582db1909ce243d4307cb07865fa2419d835c969455cfe1487637df0560f66b4fbbd789eff9b88eb919baeaaa6451c95d9e4f53b4893fd4e9229ac6375de97c9e0a58a3dedc158a8740837b8542f00c1d1eb635c65a08de0c06d58f4fefa498061a515627d286fd01187ef5c2ee2979f66b6be638c6127c6fe44d13cfbbded6e71c7d76a93865d4723d492647b8306fc317705e3ee381937a69c0c919404aad072fd8eb38961c6c2d097de03aebc10571afa41c493ed1b5164ea10c7f625df74f618bd44ab60a7165c749cfea12bf62f36a3adf8a98b72b4dc992e935db4388dbfb4b88640f7e8660c45c5abc", "5ead8375fcbff7204733f7223fc167c2a7ea75edab72c49d1732aa345605f86c0bec1688124ea72b3636b09680d38185c88d4e8082934b6dfeacdaacf884892780862607b790f719fa066658771651020a5f4795338645afa6d7fba828125fc5b6781b5abe37929e90ac426474a31209c65c5471319b18adbb8e481929182799")
     run("p256", 4, "ffffffff00000001000000000000000000000000ffffffffffffffffffffffff", "c7aa3a41c2886a692df9ca939dba2567dce55e6ddf3d0735a808100241d32ead", "f7116aae8e43105cb4174bfb4a4c2e0cf85acc7dee2274c9a5be6b882312185d", "00000000007a208f", "a0948947c691abe15bcb799e43238a17c3f900d3d44c2da7c9395d0ad7ce981c9d077b9755d37590d57b2ce1a2325ebc2a58d4fe8f3ff4b8a580d4f7426948c6", "ef8a37f8b58ab2b33c60b0e11c1f2568ec660b45b3ad8d51d926816376ab5d96", "bebba4f150cb7ac4e211168ee8065374d5402aeacd5f7bff4dc67b8a64e5470b", "d098cf9234455a0d79e27e98536df75ae48a91f0f11a926c0249a47a1ec1164f", "cae804924adfa1a909b399d06e686a817ad816fbec6372e0a9edf478f934d687", "9de20aa60c216b7125c254aeb5a40e6f32e916d48d35be4171a16e987382a053", "1f5f7d5ca575103a2284d2ad091c875652c0e6026493746c3cf126cab9f78d84", "c0b2d3b7f1d71799eb846d9a84f4b1583b3255510aee8b90538b5df71b605ea248ab5dffe20713750717b3a1a7cfb971b03220ac0b9b055d9dafa220a5422cd9", "ddfc6567c042c89debf63a3f9313ff2f6458694b5e3c38e17c8ee474b4041e93")
     run("p384", 6, "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff", "07878846105652d74f35caad1ef55665deb63ca293a92ca921106a2fd587badfb05143790cfb0316f64506d5477cd38f", "802b748da0c55f8f8cb12a0756a1fccbc5538bb71960e6ebe78704b1720cb43ec377b9264184811c967813f1cd15ca0d", "0000000000000001", "de24277d02d25cd446ee5028ac2a5cc47d30095b880ee60c541fd5e4a858915d", "e323dd3221141fe34f608032440b0aaa317a5cfb3ef2129d2b24249bee8dfaae55b2f8ebe1c27efb7e30ee9d584fea3c", "87b2fcd3b11bb266dbe6f4b475975331a409c859ad0a139508976ee147946f1e73c8fc9f4e7f84338cbd1ac714929d9c", "875c13b86f90f347c284a0a5c853599a1962b0eb7a4845bd3989657e637b069fecd98a51cb7681fa5fccf2e47a670981", "68185989f7c5d8c55e0d8bb1fb004a1e56d8545ddfab3722e0471701c458dc5315ca707e65bd38d63a4175ef49778250", "07878846105652d74f35caad1ef55665deb63ca293a92ca921106a2fd587badfb05143790cfb0316f64506d5477cd38f", "00000000000000000000000000000000de24277d02d25cd446ee5028ac2a5cc47d30095b880ee60c541fd5e4a858915d", "03c50b5480103930db655dba122ab68e52aeb8876ff51bd007945e9bffe407d076163a7cc1ec65b6a528712870844d05fa959bf8b9c570150e9c5e9a7d16a636d50172a216f4655bdd141b810d97daa2c74a075d9c9edcd2d7e23c82fe009443", "aeaee2734a2c78e87741bcc1f6eac41a2ba80bf0f459097fba6099020374b77fa9ce88408da9d45fe87df9e40785325c")
+    selects()
+    squares()
+    secretPowers()
 }

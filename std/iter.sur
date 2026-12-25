@@ -331,7 +331,7 @@ unsafe fun arenaSet(d: Int)
 /// A generator cannot be made inside an `arena` (its body outlives the block's memory); one
 /// made outside may be read inside.
 ///
-/// Generators run on macOS and Linux. On Windows and WebAssembly the first `next()` is a
+/// Generators run on macOS, Linux and Windows. On WebAssembly the first `next()` is a
 /// panic.
 public fun generate[T](take body: (Out[T]) -> ()) -> Generator[T] {
     unsafe {

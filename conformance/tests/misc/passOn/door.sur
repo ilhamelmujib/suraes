@@ -1,0 +1,7 @@
+//! Passes on the names of its parts; its own `run` wins over the one of `parts.base`.
+public import parts.base.*
+public import parts.more.{clash as otherClash, over}
+
+public fun run() -> String = "door"
+
+public fun viaDoor() -> Plan = mk("door")

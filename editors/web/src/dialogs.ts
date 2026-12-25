@@ -52,6 +52,19 @@ function dialog(title: string): {d: HTMLDialogElement; body: HTMLElement} {
   return {d, body};
 }
 
+/** The playground with a program of an answer, over the chat; returns what closes it. */
+export function showPlayground(url: string, closed: () => void): () => void {
+  const {d, body} = dialog('Preview');
+  d.classList.add('sx-screen');
+  const frame = el('iframe');
+  frame.title = 'The program in the playground';
+  frame.src = url;
+  body.append(frame);
+  d.addEventListener('close', closed);
+  d.showModal();
+  return () => d.close();
+}
+
 export interface SettingsState {
   readonly models: readonly RouterModel[];
   readonly model: string;

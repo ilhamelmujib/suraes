@@ -424,7 +424,7 @@ Protocols that **must be requested explicitly** with `@derive(…)` (non-exhaust
 - `Default` gives `T.default()`: each field's default value, or the default of its type (`0`, `""`, `false`, empty collections, `nil`).
 - `Csv` gives `T.from_csv(text)` and `T.to_csv(rows)` ([08](08-stdlib.md#stdcsv)); `Args` gives `T.parse_args()`, `T.from_args(argv)`, and `T.usage()` ([06 §6.2](06-modules-tooling.md#62-entry-point)). Both work on structs without type parameters whose fields are numbers, `Bool`, `Char`, `String`, or optionals of them (and, for `Args`, one `[String]` field).
 - `Record` gives `T.fromRecord(r)` ([08](08-stdlib.md#stdrecord)), which reads each field from a `record.RecordReader` (a database row, for one) by position and name; fields are numbers, `Bool`, `String`, or optionals of them.
-Protocols that **must be implemented by hand**: `Error`, `Drop`, and the operator protocols (`Add`, `Mul`, `MatMul`, `Index`, `Call`, …).
+Protocols that **must be implemented by hand**: `Error`, `Into` (how `?` converts an error, [05 §A.1](05-errors-concurrency.md#a1-result-and-the--operator)), `Drop`, and the operator protocols (`Add`, `Mul`, `MatMul`, `Index`, `Call`, …).
 
 ### Operators are protocols
 `a + b` → `Add.add`, `a @ b` → `MatMul.matmul`, `a[i]` → `Index.index`, `f(x)` on a non-function value → `Call.call`. This is how `nn.Linear` can be called like a function.

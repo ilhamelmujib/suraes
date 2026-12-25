@@ -1,0 +1,18 @@
+id = "suraes"
+name = "suraes"
+version = "0.1.0"
+schema_version = 1
+authors = ["suraes contributors"]
+description = "suraes language support: syntax highlighting, outline and the suraes language server."
+repository = "https://github.com/ilhamelmujib/suraes"
+
+[language_servers.suraes]
+name = "suraes"
+languages = ["suraes"]
+
+[grammars.suraes]
+repository = "https://github.com/ilhamelmujib/suraes"
+# FILL AT RELEASE: the commit of the repository that contains editors/tree-sitter-suraes
+# (see README.md). The grammar is not in the public repository yet, so this is a placeholder.
+rev = "FILL-AT-RELEASE-COMMIT-SHA"
+path = "editors/tree-sitter-suraes"

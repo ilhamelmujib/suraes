@@ -1,0 +1,23 @@
+{
+  "name": "suraes",
+  "displayName": "suraes",
+  "description": "The suraes grammar, as the TextMate plugin of JetBrains IDEs reads it. The grammar and the language configuration are copied from ../../vscode by the build.",
+  "version": "0.0.0",
+  "contributes": {
+    "languages": [
+      {
+        "id": "suraes",
+        "aliases": ["suraes"],
+        "extensions": [".sur"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "suraes",
+        "scopeName": "source.suraes",
+        "path": "./syntaxes/suraes.tmLanguage.json"
+      }
+    ]
+  }
+}

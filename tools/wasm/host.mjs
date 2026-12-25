@@ -162,7 +162,9 @@ function formatFloat(mode, prec, v) {
  * @param {object} opts `args` (including the program name), `env` (an object),
  *   `fs` (a file system, default an empty `MemFS`), `cwd` (default `/`),
  *   `stdout`/`stderr` (callbacks receiving `Uint8Array`s), and `stdin`
- *   (a function returning the next `Uint8Array`, or `null` at the end).
+ *   (a function returning the next `Uint8Array`, or `null` at the end; with `waits` it
+ *   may return a promise of it, and the program waits on its stack, which needs JavaScript
+ *   Promise Integration).
  * @returns {Promise<number>} the exit code.
  */
 export async function runWasi(wasm, opts = {}) {
@@ -208,7 +210,7 @@ export async function runWasi(wasm, opts = {}) {
     args_get: (ptrs, buf) => putStrings(args, ptrs, buf),
     environ_sizes_get: (c, s) => sizes(env, c, s),
     environ_get: (ptrs, buf) => putStrings(env, ptrs, buf),
-    proc_exit: (code) => { throw new Exit(code); },
+    proc_exit: (code) => { const e = new Exit(code); end(e); throw e; },
     clock_time_get: (id, _precision, outp) => {
       const ns = id === 0 ? BigInt(Date.now()) * 1000000n
         : BigInt(Math.round((globalThis.performance?.now() ?? Date.now()) * 1e6));
@@ -354,19 +356,82 @@ export async function runWasi(wasm, opts = {}) {
     },
   };
 
+  // Tasks (docs/web-host.md): each runs on a stack of its own, which JavaScript Promise Integration
+  // leaves at a wait and comes back to. Without it, tasks run one after the other.
+  const jspi = typeof WebAssembly.promising === 'function' && typeof WebAssembly.Suspending === 'function';
+  let runTask;
+  let inTask = false; // whether a task ended the program with an error
+  let ended = null; // what ended the program: nothing runs any more
+  let fail;
+  const failed = new Promise((_, no) => { fail = no; });
+  failed.catch(() => {});
+  const end = (e) => { if (!ended) { ended = e; fail(e); } };
+  const waits = new Map(); // stack → what ends its wait
+  let turn = performance.now(); // when timers and events last had a chance
+  const later = (f, ms) => setTimeout(() => { turn = performance.now(); f(); }, ms);
+  const wait = (s, ms) => new Promise((ok) => {
+    let timer;
+    const go = () => { if (!ended) ok(0); };
+    waits.set(s, () => {
+      waits.delete(s);
+      clearTimeout(timer);
+      // tasks that wake each other all the time must not keep timers from running
+      if (performance.now() - turn > 10) later(go, 0); else go();
+    });
+    if (ms >= 0) timer = later(() => { waits.delete(s); go(); }, Math.min(ms, 2 ** 31 - 1));
+  });
+
   const envImports = {
+    // (the task starts when the caller's stack has been left: V8 keeps a piece of its own stack for
+    // every one started from a call that has not returned)
+    task_start: jspi
+      ? new WebAssembly.Suspending(async (s) => {
+        if (s === 0) return 1;
+        await null;
+        if (ended) return new Promise(() => {});
+        runTask(BigInt(s >>> 0)).catch((e) => { inTask = !ended; end(e); });
+        return ended ? new Promise(() => {}) : 1;
+      })
+      : () => 0,
+    task_wait: jspi ? new WebAssembly.Suspending(wait) : () => -1,
+    task_wake: (s) => waits.get(s)?.(),
+    // no network here: a request fails at once with the message `http_error` gives (docs/web-host.md)
+    http_start: () => -1,
+    http_status: () => -1,
+    http_headers: () => 0,
+    http_chunk: () => -1,
+    http_wait: () => {},
+    http_close: () => {},
+    http_error: (_h, buf, cap) => {
+      const b = enc.encode('no network in this host');
+      u8().set(b.subarray(0, Math.min(b.length, cap)), buf >>> 0);
+      return b.length;
+    },
+    // no WebSocket here: a connection of the `websocket` package fails at once
+    ws_open: () => -1,
+    ws_state: () => -1,
+    ws_wait: () => {},
+    ws_recv: () => -1,
+    ws_send: () => -1,
+    ws_close: () => {},
+    ws_code: () => 0,
+    ws_info: () => 0,
+    ws_release: () => {},
+    // one program, one file system: a file lock of the `sqlite` package is always free
+    web_lock_try: () => 1,
+    web_lock_release: () => {},
     fmt_f64: (mode, prec, v, buf, cap) => {
       const b = enc.encode(formatFloat(mode, prec, v));
       if (cap > 0) {
         const n = Math.min(b.length, cap - 1);
-        u8().set(b.subarray(0, n), buf);
-        u8()[buf + n] = 0;
+        u8().set(b.subarray(0, n), buf >>> 0);
+        u8()[(buf >>> 0) + n] = 0;
       }
       return b.length;
     },
     parse_f64: (p, n) => {
       // like C strtod: also `inf`, `infinity`, and `nan` in any case
-      const s = str(p, n).trim();
+      const s = str(p >>> 0, n).trim();
       const m = /^([+-]?)(inf|infinity|nan)$/i.exec(s);
       if (m) return m[2].toLowerCase() === 'nan' ? NaN : m[1] === '-' ? -Infinity : Infinity;
       const v = Number(s);
@@ -379,27 +444,47 @@ export async function runWasi(wasm, opts = {}) {
     fmax: (a, b) => (Number.isNaN(a) ? b : Number.isNaN(b) ? a : Math.max(a, b)),
   };
 
+  // an address above 2 GiB comes as a negative number (no function of WASI has a negative argument)
+  const unsigned = (f) => (...a) => f(...a.map((x) => (typeof x === 'number' ? x >>> 0 : x)));
   const module = wasm instanceof WebAssembly.Module ? wasm : await WebAssembly.compile(wasm);
   const imports = { wasi_snapshot_preview1: {}, env: {} };
   for (const imp of WebAssembly.Module.imports(module)) {
     const table = imp.module === 'env' ? envImports : wasi;
     const f = table[imp.name] ?? (imp.module === 'env' ? Math[imp.name] : undefined);
     imports[imp.module] ??= {};
-    imports[imp.module][imp.name] = f ?? (() => {
+    imports[imp.module][imp.name] = (f && imp.module !== 'env' ? unsigned(f) : f) ?? (() => {
       throw new Error(`the host does not provide ${imp.module}.${imp.name}`);
+    });
+  }
+  // a program that waits for its input: the read leaves the stack until there is some
+  const reads = opts.waits && jspi;
+  if (reads && imports.wasi_snapshot_preview1.fd_read) {
+    const readNow = imports.wasi_snapshot_preview1.fd_read;
+    imports.wasi_snapshot_preview1.fd_read = new WebAssembly.Suspending(async (fd, ...rest) => {
+      if (fd === 0 && (!pendingIn || pendingIn.length === 0)) pendingIn = await stdin();
+      return fd === 0 && !pendingIn ? readNow(fd, 0, 0, rest[2]) : readNow(fd, ...rest);
     });
   }
   const instance = await WebAssembly.instantiate(module, imports);
   memory = instance.exports.memory;
   try {
-    instance.exports._start();
+    if (reads || (jspi && imports.env.task_wait)) {
+      if (instance.exports.sr_wasm_task_run) runTask = WebAssembly.promising(instance.exports.sr_wasm_task_run);
+      const main = WebAssembly.promising(instance.exports._start)();
+      await Promise.race([main, failed]);
+      ended ??= new Exit(0);
+    } else {
+      instance.exports._start();
+    }
     return 0;
   } catch (e) {
     if (e instanceof Exit) return e.code;
+    // what it printed before
+    try { instance.exports.sr_wasm_flush?.(); } catch { /* it died while it wrote */ }
     const err = (s) => out[2](enc.encode(s));
     if (opts.trace) err(`${e.stack}\n`);
     if (e instanceof RangeError) {
-      err('panic: recursion too deep (stack overflow)\n');
+      err(`panic: recursion too deep ${inTask ? 'in a task ' : ''}(stack overflow)\n`);
       return 101;
     }
     err(`error: the program stopped: ${e.message}\n`);

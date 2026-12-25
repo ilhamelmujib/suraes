@@ -1,0 +1,29 @@
+// `map` of a `Result[(), E]` with a closure that calls something: a value without words between
+// the ones to free (the arm64 back end stopped with an index out of bounds).
+class Seen {
+    ids: [String] = []
+
+    fun add(id: String) {
+        self.ids.append(id)
+    }
+}
+
+enum Bad: Error {
+    no(String)
+
+    public fun message() -> String = "bad"
+}
+
+fun ask(id: String) -> Result[(), Bad] = if id == "x" { err(Bad.no(id)) } else { ok(()) }
+
+class Repo {
+    let seen: Seen
+
+    fun go(id: String) -> Result[(), Bad] = ask(id).map { _ -> self.seen.add(id) }
+}
+
+fun main() {
+    let s = Seen()
+    let r = Repo(seen=s)
+    print(r.go("a").isOk(), r.go("x").isErr(), s.ids)
+}

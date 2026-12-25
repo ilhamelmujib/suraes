@@ -10,7 +10,7 @@
 /// Decode any JSON text into a `Value` with `json.decode[json.Value](text)`, then inspect
 /// it with the accessor methods or with `match`. A `Value` is itself `Json`, so it can be
 /// a field of a `@derive(Json)` type and can be passed to [std.json.encode]. Printing a
-/// `Value` prints its compact JSON text, like [Value.to_str].
+/// `Value` prints its compact JSON text, like [Value.toString].
 ///
 /// ```suraes
 /// import std.json
@@ -53,47 +53,47 @@ enum Value {
 
     /// Returns the field `key` of an object.
     ///
-    /// @return the field's value, or `none` if this is not an object or has no such field.
+    /// @return the field's value, or `nil` if this is not an object or has no such field.
     fun get(key: String) -> Value?
 
     /// Returns the element at `index` of an array.
     ///
     /// A negative index counts from the end: `at(-1)` is the last element.
     ///
-    /// @return the element, or `none` if this is not an array or `index` is out of range.
+    /// @return the element, or `nil` if this is not an array or `index` is out of range.
     fun at(index: Int) -> Value?
 
     /// Returns the text of a string value.
     ///
-    /// @return the string, or `none` if this is not [Value.str].
+    /// @return the string, or `nil` if this is not [Value.str].
     fun as_str() -> String?
 
     /// Returns the number of a number value.
     ///
-    /// @return the number, or `none` if this is not [Value.num].
+    /// @return the number, or `nil` if this is not [Value.num].
     fun as_double() -> Double?
 
     /// Returns a number value as an `Int`, if it is a whole number.
     ///
-    /// `2` and `2.0` both give `some(2)`; `2.5` gives `none`. Only whole numbers whose
+    /// `2` and `2.0` both give `some(2)`; `2.5` gives `nil`. Only whole numbers whose
     /// magnitude is below 2^53 (where `Double` is exact) are accepted.
     ///
-    /// @return the integer, or `none` if this is not a whole [Value.num].
+    /// @return the integer, or `nil` if this is not a whole [Value.num].
     fun as_int() -> Int?
 
     /// Returns the value of a boolean value.
     ///
-    /// @return the boolean, or `none` if this is not [Value.bool].
+    /// @return the boolean, or `nil` if this is not [Value.bool].
     fun as_bool() -> Bool?
 
     /// Returns the elements of an array value.
     ///
-    /// @return the elements, or `none` if this is not [Value.arr].
+    /// @return the elements, or `nil` if this is not [Value.arr].
     fun as_list() -> [Value]?
 
     /// Returns the fields of an object value.
     ///
-    /// @return the fields, or `none` if this is not [Value.obj].
+    /// @return the fields, or `nil` if this is not [Value.obj].
     fun as_map() -> [String: Value]?
 
     /// Whether this is [Value.null].
@@ -119,7 +119,7 @@ enum Value {
 ///
 /// - numbers, `Bool`, `String`, `()` (written as `null`), tensors (nested arrays), and
 ///   [Value];
-/// - `[T]`, `Set[T]` (arrays), `T?` (`none` is `null`), tuples (arrays), and `[K: V]`
+/// - `[T]`, `Set[T]` (arrays), `T?` (`nil` is `null`), tuples (arrays), and `[K: V]`
 ///   with `String` or integer keys (objects), when their parts are `Json`;
 /// - a `struct`, `class`, or `enum` declared with `@derive(Json)`, when all its fields are
 ///   `Json`. `Json` is never derived automatically.
@@ -196,7 +196,7 @@ extension std.json {
     ///
     /// - Unknown object keys are ignored.
     /// - A missing field takes its default value; a `T?` field without a default becomes
-    ///   `none`; any other missing field is an error.
+    ///   `nil`; any other missing field is an error.
     /// - Integer types accept only numbers written without a fraction or exponent, and
     ///   check their range (`300` into `UInt8` is an error). `Double` accepts any number.
     /// - Map keys that are not strings must be written as integers (`{"1": "a"}`).
@@ -276,7 +276,7 @@ extension std.json {
 /// returns.
 ///
 /// Every status, including `404` and `500`, is a normal response; check
-/// [Response.is_success] or [Response.status] to tell success from failure. In a server,
+/// [Response.isSuccess] or [Response.status] to tell success from failure. In a server,
 /// build responses with [std.http.reply].
 struct Response {
     /// The status code, such as `200` or `404`.
@@ -321,7 +321,7 @@ struct Request {
     /// The raw body bytes (empty if the request has no `Content-Length`).
     body: [UInt8]
 
-    /// The connection the request came on, for [Request.start_stream] and [Request.send];
+    /// The connection the request came on, for [Request.startStream] and [Request.send];
     /// `0` in a request made by the program itself.
     connection: Int = 0
 
@@ -359,7 +359,7 @@ struct Request {
     ///   was started already, or if the client went away.
     fun start_stream(status: Int = 200, headers: [String: String] = [:]) -> Bool
 
-    /// Sends one piece of a response started with [Request.start_stream].
+    /// Sends one piece of a response started with [Request.startStream].
     ///
     /// @param text the piece, sent as UTF-8 right away.
     /// @return false if no stream was started, or if the client went away (then stop

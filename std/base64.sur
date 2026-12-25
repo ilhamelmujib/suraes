@@ -362,6 +362,13 @@ const DEC7_URL: [UInt8] = [
 @kernel("b64_enc")
 unsafe fun encK(src: Int, n: Int, dst: Int, tab: Int) -> Int = 0
 
+/// The base64 of whole lines of the `n` bytes at `src` into `dst`: each line is `step`
+/// bytes (a multiple of 3, 48 or more) followed by CR LF, written only while more than
+/// `step` bytes are left (the caller writes the last line). Returns the bytes it read (a
+/// multiple of `step`). NEON code on arm64 (tools/kernels/b64.c); the body here reads none.
+@kernel("b64_enc_lines")
+unsafe fun encLinesK(src: Int, n: Int, dst: Int, tab: Int, step: Int) -> Int = 0
+
 /// The bytes of the `m` characters at `src` into `dst`, 64 characters at a time, with
 /// `dec` (`DEC7`): the characters it read (a multiple of 64), stopping before a block with
 /// a character outside the alphabet (the caller then finds it). NEON code on arm64
@@ -498,11 +505,18 @@ unsafe fun encCore(data: [UInt8], from: Int, n: Int, d: Int, pt: Int, pad: Bool)
     sub(o, d)
 }
 
-/// The same as `encCore` with a CRLF after every `per` characters and at the end.
-unsafe fun encLines(data: [UInt8], from: Int, n: Int, d: Int, pt: Int, pad: Bool, per: Int) -> Int {
+/// The same as `encCore` with a CRLF after every `per` characters and at the end. Lines
+/// of 48 bytes or more (the 76 characters of MIME are 57) are written by the NEON kernel;
+/// `src` is the address of the bytes of `data` (0: not readable) and `tab` that of the
+/// alphabet.
+unsafe fun encLines(data: [UInt8], from: Int, n: Int, d: Int, pt: Int, pad: Bool, per: Int, src: Int, tab: Int) -> Int {
     let step = per / 4 * 3
     var i = 0
     var o = 0
+    if step >= 48 && src != 0 && tab != 0 {
+        i = encLinesK(add(src, from), n, d, tab, step)
+        o = i / step * (per + 2)
+    }
     while n - i > step {
         o = add(o, encCore(data, add(from, i), step, add(d, o), pt, false))
         w8(add(d, o), 13)
@@ -569,7 +583,8 @@ fun encPut(inout out: [UInt8], at: Int, data: [UInt8], from: Int, to: Int, url: 
     }
     unsafe {
         if per > 0 {
-            let _ = encLines(data, from, to - from, add(d, at), pt, pad, per)
+            let tab = strAt(if url { ALPHABET_URL } else { ALPHABET }) ?? 0
+            let _ = encLines(data, from, to - from, add(d, at), pt, pad, per, bytesAt(data) ?? 0, tab)
         } else {
             encTo(add(d, at), data, from, to, url, pad, pt)
         }

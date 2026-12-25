@@ -1,0 +1,33 @@
+// `std.signal`: listening for signals the program sends itself (POSIX).
+import std.process
+import std.signal
+import std.time
+
+fun main() -> Result[(), Error] {
+    let me = (process.output("sh", ["-c", "echo $PPID"])?).text().trim()
+    let l = signal.listen([.user1, .hangup])?
+    let other = signal.listen([.user1])?
+    process.run("kill", ["-USR1", me])?
+    print(l.next(), other.next())
+    process.run("kill", ["-HUP", me])?
+    print(l.next())
+    l.close()
+    l.close()
+    other.close()
+
+    // a task that waits, while others work
+    scope {
+        let got = spawn { signal.wait().unwrap() }
+        time.sleep(0.1)
+        process.run("kill", ["-TERM", me]).unwrap()
+        print(got.join())
+    }
+
+    // a program started from here has the usual handling
+    let _ = signal.listen()?
+    let p = process.start("sleep", ["30"])?
+    p.stop()
+    print(p.wait())
+
+    ok(())
+}

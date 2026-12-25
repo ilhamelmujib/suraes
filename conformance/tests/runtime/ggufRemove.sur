@@ -1,0 +1,59 @@
+// A model file is removed while its tensors are in use: they keep their values, also when they are
+// read from the file (`to(disk)`).
+import std.ai.*
+import std.ai.io
+import std.ai.nn
+import std.fs
+
+fun num(inout b: [UInt8], x: Int, k: Int) {
+    for i in 0..<k {
+        b.append(UInt8((x >> (8 * i)) & 255))
+    }
+}
+
+/// A GGUF file with one Q8_0 weight of 64 × 64 whose values are all `v`.
+fun write(path: String, v: Int) -> Result[(), Error] {
+    var b: [UInt8] = []
+    num(&b, 0x46554747, 4)
+    num(&b, 3, 4)
+    num(&b, 1, 8)
+    num(&b, 0, 8)
+    num(&b, 1, 8)
+    b.addAll("w".bytes())
+    num(&b, 2, 4)
+    num(&b, 64, 8)
+    num(&b, 64, 8)
+    num(&b, 8, 4)
+    num(&b, 0, 8)
+    while b.count % 32 != 0 {
+        b.append(0)
+    }
+    for _ in 0..<128 {
+        // a scale of 1 (float16), then 32 values
+        num(&b, 0x3C00, 2)
+        for _ in 0..<32 {
+            num(&b, v, 1)
+        }
+    }
+    fs.writeBytes(path, b)
+}
+
+fun sum(w: Float[?, ?]) -> Double = Double(nn.linear(ones(1, 64), w).sum())
+
+/// (Products with a Q8 matrix round a little, on each processor in its own way.)
+fun near(a: Double, b: Double) -> Bool = (a - b).abs() < b / 100.0
+
+fun main() -> Result[(), Error] {
+    let path = "ggufRemove.gguf"
+    write(path, 2)?
+    let w = (io.gguf(path)?).tensor[Float[?, ?]]("w")?
+    let d = w.to(disk)
+    fs.remove(path)?
+    // (Windows may keep the name until the tensors are gone: another file has another name)
+    let other = "ggufRemove2.gguf"
+    write(other, 5)?
+    let w2 = (io.gguf(other)?).tensor[Float[?, ?]]("w")?
+    print(near(sum(w), 8192.0), near(sum(d), 8192.0), near(sum(w2), 20480.0))
+    fs.remove(other)?
+    ok(())
+}

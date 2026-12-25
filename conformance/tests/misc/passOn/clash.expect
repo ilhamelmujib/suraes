@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `clash` is passed on from two modules: `parts.base` and `parts.more`
+ --> tests/misc/passOn/clash.sur:3:8
+  |
+3 | public import parts.more.*
+  |        ^
+  = say which one: `public import parts.more.{clash}`, or give one another name with `as`

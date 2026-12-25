@@ -1,0 +1,47 @@
+import std.unsafe as mem
+
+// The runtime's str builder (`sr_str_new_cap`, `sr_str_grow_cap`): a str written in
+// place, as a package that renders text does, outside and inside an arena.
+
+@extern("sr_str_new_cap")
+unsafe fun strNewCap(cap: Int) -> Int
+
+@extern("sr_str_grow_cap")
+unsafe fun strGrowCap(s: Int, n: Int, cap: Int) -> Int
+
+/// `word` `times` times, from a str that starts with room for `room` bytes.
+fun repeated(word: String, times: Int, room: Int) -> String {
+    let w = word.bytes()
+    unsafe {
+        var s = strNewCap(room)
+        var cap = room
+        var n = 0
+        for _ in 0..<times {
+            if n + w.count > cap {
+                cap = (n + w.count) * 2
+                s = strGrowCap(s, n, cap)
+            }
+            for b in w {
+                mem.ptr[UInt8](s + 8 + n).write(b)
+                n += 1
+            }
+        }
+        mem.ptr[Int](s).write(n)
+        mem.transmute[String](s)
+    }
+}
+
+fun main() {
+    let a = repeated("ab", 3, 16)
+    print(a, a.count)
+    let b = repeated("héllo ", 1000, 4)
+    print(b.count, b.byteCount(), b[0:6])
+    var c = repeated("x", 5, 0)
+    c += "yz"
+    print(c)
+    print(repeated("", 3, 0) == "")
+    let d = arena { repeated("in an arena, ", 40, 8).count }
+    print(d)
+    let e = arena { repeated("kept", 2, 100) }
+    print(e)
+}

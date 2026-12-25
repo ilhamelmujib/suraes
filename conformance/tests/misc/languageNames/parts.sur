@@ -1,0 +1,11 @@
+public fun List(n: Int) -> String = "list {n}"
+
+public fun Range(n: Int) -> String = "range {n}"
+
+public fun some(n: Int) -> String = "some {n}"
+
+public struct Task {
+    public id: Int
+}
+
+public fun parts() -> String = List(1) + ", " + Range(2) + ", " + some(3)

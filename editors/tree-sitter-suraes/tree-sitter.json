@@ -1,0 +1,24 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "suraes",
+      "camelcase": "Suraes",
+      "title": "suraes",
+      "scope": "source.suraes",
+      "file-types": ["sur"],
+      "injection-regex": "^suraes$",
+      "highlights": "queries/highlights.scm",
+      "locals": "queries/locals.scm",
+      "injections": "queries/injections.scm",
+      "tags": "queries/tags.scm",
+      "external-files": ["src/scanner.c"]
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "Apache-2.0",
+    "description": "Tree-sitter grammar for the suraes programming language",
+    "links": { "repository": "https://github.com/ilhamelmujib/suraes" }
+  }
+}

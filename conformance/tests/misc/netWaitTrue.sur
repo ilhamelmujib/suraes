@@ -1,0 +1,98 @@
+// `conn.wait` says a socket is ready only when it is: bytes that came in two pieces and were read
+// together leave nothing behind (a read after a false "ready" would wait for ever). And sockets
+// opened and closed all the time, whose numbers are used again at once, all get their answers.
+import std.net
+import std.sync
+import std.task.{Task}
+
+fun serve(c: net.Conn) -> Result[(), Error] {
+    c.setTimeout(20.0)
+    var b: [UInt8] = []
+    loop {
+        b = []
+        if c.readInto(&b, max=16)? == 0 {
+            return ok(())
+        }
+        // two pieces, often read as one
+        c.write([1])?
+        c.write([2])?
+        if b[0] == 0 {
+            return ok(())
+        }
+    }
+    ok(())
+}
+
+/// One request: the two bytes of its answer.
+fun ask(c: net.Conn, last: Bool) -> Result[(), Error] {
+    c.write([if last { 0 } else { 1 }])?
+    var b: [UInt8] = []
+    while b.count < 2 {
+        if c.readInto(&b, max=16)? == 0 {
+            return err(Error.msg("closed"))
+        }
+    }
+    ok(())
+}
+
+/// How many waits said "ready" with nothing to read.
+fun quiet(addr: String) -> Result[Int, Error] {
+    let c = net.connect(addr)?
+    c.setTimeout(5.0)
+    var wrong = 0
+    for _ in 0..<300 {
+        ask(c, false)?
+        let (ready, _) = c.wait(read=true, seconds=0.001)?
+        if ready {
+            wrong += 1
+        }
+    }
+    ok(wrong)
+}
+
+/// How many of `n` short connections failed.
+fun short(addr: String, n: Int) -> Int {
+    var failed = 0
+    for _ in 0..<n {
+        let r = net.connect(addr, timeout=5.0)
+        when r {
+            ok(c) -> {
+                c.setTimeout(5.0)
+                if ask(c, false).isErr() || ask(c, true).isErr() {
+                    failed += 1
+                }
+            }
+            err(_) -> {
+                failed += 1
+            }
+        }
+    }
+    failed
+}
+
+fun acceptAll(l: net.Listener) {
+    scope {
+        while let ok(c) = l.accept() {
+            spawn serve(c)
+        }
+    }
+}
+
+fun main() -> Result[(), Error] {
+    let l = net.listen("127.0.0.1:0")?
+    let addr = l.address
+    scope {
+        let server = spawn acceptAll(l)
+        var qs: [Task[Int]] = []
+        var ss: [Task[Int]] = []
+        for _ in 0..<4 {
+            qs.append(spawn { quiet(addr).unwrap() })
+            ss.append(spawn short(addr, 300))
+        }
+        print("false ready:", qs.map { t -> t.join() }.sum())
+        print("failed:", ss.map { t -> t.join() }.sum())
+        l.close()
+        server.join()
+    }
+    ok(())
+}

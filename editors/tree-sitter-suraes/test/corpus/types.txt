@@ -1,0 +1,89 @@
+================================================================================
+types
+================================================================================
+let t: (Int, [Int32[?, B*2+1]], any Show[T], *UInt8, Self, [Int; 4], Tensor[Float, 3]) = ()
+let f: (Int, Int) -> Int = add
+let g: () -> () = noop
+let m: [String: [Int]] = [:]
+let o: Map[String, Int?]? = nil
+let w: weak Node? = nil
+let q: a.b.Model = x
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (let_statement
+    (identifier)
+    (tuple_type
+      (type_identifier)
+      (list_type
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (wildcard_dim)
+            (dim_expression
+              (dim_term
+                (dim_identifier))
+              (dim_term
+                (integer_literal))
+              (dim_term
+                (integer_literal))))))
+      (existential_type
+        (type_identifier)
+        (type_arguments
+          (type_identifier)))
+      (pointer_type
+        (type_identifier))
+      (self_type)
+      (array_type
+        (type_identifier)
+        (integer_literal))
+      (generic_type
+        (type_identifier)
+        (type_arguments
+          (type_identifier)
+          (integer_literal))))
+    (unit_expression))
+  (let_statement
+    (identifier)
+    (function_type
+      (type_identifier)
+      (type_identifier)
+      (type_identifier))
+    (identifier))
+  (let_statement
+    (identifier)
+    (function_type
+      (unit_type))
+    (identifier))
+  (let_statement
+    (identifier)
+    (map_type
+      (type_identifier)
+      (list_type
+        (type_identifier)))
+    (map_expression))
+  (let_statement
+    (identifier)
+    (optional_type
+      (generic_type
+        (type_identifier)
+        (type_arguments
+          (type_identifier)
+          (optional_type
+            (type_identifier)))))
+    (identifier))
+  (let_statement
+    (identifier)
+    (optional_type
+      (weak_type
+        (type_identifier)))
+    (identifier))
+  (let_statement
+    (identifier)
+    (scoped_type_identifier
+      (scoped_type_identifier
+        (type_identifier)
+        (type_identifier))
+      (type_identifier))
+    (identifier)))

@@ -1,0 +1,64 @@
+// A panic in a function given to a method, and beside a value that is half made, frees
+// what was made so far (as `panicFrees` does for whole variables): the leak check at the
+// end of `main` passes.
+import std.task
+
+enum Msg {
+    text(String)
+    num(Int)
+}
+
+fun s(i: Int) -> String = "text {i}"
+fun l(i: Int) -> [String] = [s(i), s(i + 1)]
+
+fun boom[T](x: T, b: Bool) -> T {
+    if b {
+        panic("boom {1}")
+    }
+    x
+}
+
+fun opt[T](x: T) -> T? = some(x)
+fun res[T](x: T, good: Bool) -> Result[T, Error] = if good { ok(x) } else { err(Error.msg("no {1}")) }
+fun size(xs: [Msg]) -> Int = xs.count
+
+fun run(k: Int, b: Bool) -> Int {
+    when k {
+        0 -> [l(1), l(2)].sortedBy({ x -> boom(x, b)[0] }).count
+        1 -> [l(1), l(2)].lazy().fold(l(3)) { a, x -> boom(a + x, b) }.count
+        2 -> [l(1), l(2)].lazy().map({ x -> [x] }).filter({ x -> boom(x, b).count == 1 }).toList().count
+        3 -> [l(1), l(2)].lazy().zip([l(3), l(4)]).map({ p -> boom(p.0, b) }).toList().count
+        4 -> opt(l(1)).map({ x -> [x, boom(l(2), b)] }).unwrapOr([]).count
+        5 -> res(l(1), true).map({ x -> [x, boom(l(2), b)] }).unwrapOr([]).count
+        6 -> if let err(e) = res(1, false).mapErr({ e -> boom("{e.message()}!", b) }) { e.count } else { 0 }
+        // (the slots of the results that are not made yet are empty; one panics)
+        7 -> [l(1), l(2), l(3)].parMap({ x -> [x, boom(l(4), b && x[0] == s(1))] }).count
+        8 -> {
+            par for x in [l(1), l(2)] {
+                let y = [x, boom(l(3), b && x[0] == s(1))]
+                assert(y.count == 2)
+            }
+            2
+        }
+        9 -> [[x, boom(l(3), b)] for x in [l(1), l(2)]].count
+        10 -> (l(1), boom(l(2), b)).1.count
+        // a short list of enum values is kept on the stack, their texts are not
+        11 -> {
+            let m = [Msg.text(s(1)), .text(s(2)), .num(3)]
+            boom(1, b) + size(m)
+        }
+        else -> size([Msg.text(s(1)), .text(boom(s(2), b))])
+    }
+}
+
+fun main() {
+    var caught = 0
+    for k in 0..=12 {
+        let t = task.spawnDetached { run(k, true) }
+        if let err(_) = t.joinResult() {
+            caught += 1
+        }
+        print(k, run(k, false))
+    }
+    print("{caught} caught")
+}

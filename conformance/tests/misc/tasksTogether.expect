@@ -1,0 +1,10 @@
+@@@ run
+@@@ stdout
+sleepers 200, together true
+ping-pong 24995000
+panic true
+cancelled true, quickly true
+generator 190
+@@@ stderr
+panic: boom
+ --> tests/misc/tasksTogether.sur:43:63

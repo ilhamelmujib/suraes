@@ -1,0 +1,400 @@
+//! Running other programs: with this program's own streams ([run]), to get what they
+//! print ([output]), or talking to them while they run ([start]).
+//!
+//! ```suraes
+//! import std.process
+//!
+//! fun main() -> Result[(), Error] {
+//!     let code = process.run("sh", ["-c", "exit 3"])?
+//!     print(code)                                         // 3
+//!
+//!     let sorted = process.output("sort", [], input="b\na\n".bytes(), timeout=5.0)?
+//!     print(sorted.code, sorted.text())                   // 0 a\nb\n
+//!     ok(())
+//! }
+//! ```
+//!
+//! A program is named by its path, or by a name without `/` that is looked up in the
+//! folders of `PATH`. Its arguments are passed as they are, without a shell: a file name
+//! with spaces or quotes needs no care.
+//!
+//! [output] and [start] do not work on Windows yet, and nothing here does in WebAssembly:
+//! they return `err(…)`.
+
+import std.fs
+import std.net
+import std.time
+import std.unsafe as mem
+
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> *UInt8
+
+@extern("free")
+unsafe fun cFree(p: *UInt8)
+
+@extern("sr_process_run")
+unsafe fun srRun(cmd: String, args: [String], out: *Int) -> Bool
+
+@extern("sr_process_exit")
+unsafe fun srExit(code: Int)
+
+@extern("sr_process_start")
+unsafe fun srStart(cmd: String, args: [String], env: [String], out: *Int) -> Int
+
+@extern("sr_process_ended")
+unsafe fun srEnded(pid: Int) -> Int
+
+@extern("sr_process_signal")
+unsafe fun srSignal(pid: Int, sig: Int)
+
+@extern("sr_process_error")
+unsafe fun srError(code: Int) -> String
+
+/// Runs a program and waits for it to finish.
+///
+/// The program shares stdin, stdout, and stderr with this process; buffered output is
+/// flushed before it starts.
+///
+/// @param cmd the program name or path.
+/// @param args the arguments, not including the program name.
+/// @return the exit code (also when it is not zero), or `err` if the program cannot be
+///   started (`` cannot run `cmd`: … ``) or was killed by a signal
+///   (`` `cmd` was terminated by signal 9 ``).
+public fun run(cmd: String, args: [String]) -> Result[Int, Error] {
+    unsafe {
+        let p = cMalloc(8).cast[Int]()
+        p.write(0)
+        let started = srRun(cmd, args, p)
+        let r = p.read()
+        cFree(p.cast[UInt8]())
+        if !started {
+            let msg = mem.transmute[String](r)
+            return err(Error.msg(msg))
+        }
+        ok(r)
+    }
+}
+
+/// Ends the program immediately with exit code `code`.
+///
+/// Buffered standard output is flushed first. `defer` blocks do not run, and other
+/// tasks are stopped. Use it when the exit code matters, for example in a command-line
+/// tool; returning `err` from `main` exits with code 1.
+///
+/// ```suraes
+/// import std.process
+///
+/// fun main() {
+///     print("done")
+///     process.exit(3)
+/// }
+/// ```
+///
+/// @param code the exit code; only the lowest 8 bits are seen by the parent process.
+public fun exit(code: Int) -> Never {
+    unsafe { srExit(code) }
+    panic("the program did not end")
+}
+
+/// What a program that has ended left behind, from [output].
+public struct Output {
+    /// The exit code: 0 when all went well, by custom.
+    public code: Int
+    /// What it wrote to its standard output.
+    public out: [UInt8]
+    /// What it wrote to its standard error.
+    public errors: [UInt8]
+
+    /// The standard output as text; `""` when it is not UTF-8.
+    public fun text() -> String = net.text(out) ?? ""
+
+    /// The standard error as text; `""` when it is not UTF-8.
+    public fun errorText() -> String = net.text(errors) ?? ""
+}
+
+/// Runs a program to its end and gives what it printed.
+///
+/// ```suraes
+/// import std.process
+///
+/// /// The length of a video in seconds.
+/// fun seconds(path: String) -> Result[Double, Error] {
+///     let r = process.output("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], timeout=10.0)?
+///     if r.code != 0 {
+///         return err(Error.msg("ffprobe: {r.errorText().trim()}"))
+///     }
+///     r.text().trim().parseFloat()
+/// }
+/// ```
+///
+/// Only the task that calls it waits. The program is killed when it takes too long, writes
+/// too much, or the task is cancelled.
+///
+/// @param cmd the program name or path.
+/// @param args the arguments, not including the program name.
+/// @param input what the program reads from its standard input.
+/// @param env variables set for the program on top of this program's own.
+/// @param dir the folder it runs in; `""` for this program's own.
+/// @param timeout the most seconds it may take; 0 for no limit.
+/// @param maxOutput the most bytes it may write to both streams together.
+/// @return its exit code (also when it is not zero) and what it wrote, or `err` if it could
+///   not be started, was killed, or went over a limit.
+public fun output(cmd: String, args: [String], input: [UInt8] = [], env: [String: String] = [:], dir: String = "",
+    timeout: Double = 0.0, maxOutput: Int = 67_108_864) -> Result[Output, Error] {
+    let p = start(cmd, args, env=env, dir=dir)?
+    defer { p.end() }
+    let until = if timeout > 0.0 { time.now() + timeout } else { 0.0 }
+    let limits = Limits(until=until, room=Atomic(maxOutput), why=Atomic(0))
+    var out: [UInt8] = []
+    var errors: [UInt8] = []
+    scope {
+        let e = spawn { collect(p, p.errors, limits) }
+        spawn { feed(p, input, limits) }
+        out = collect(p, p.out, limits)
+        errors = e.join()
+    }
+    let why = limits.why.load()
+    if why == TOO_LONG {
+        return err(tooLong(cmd, timeout))
+    }
+    if why == TOO_MUCH {
+        return err(Error.msg("`{cmd}` was stopped: it wrote more than {maxOutput} bytes"))
+    }
+    // it closed its streams, so it ends now (or goes on without them)
+    let some(code) = p.waitUntil(until)? else {
+        return err(tooLong(cmd, timeout))
+    }
+    ok(Output(code=code, out=out, errors=errors))
+}
+
+const TOO_LONG = 1
+const TOO_MUCH = 2
+// how often a wait looks whether another task has given up, in seconds
+const SLICE = 0.25
+
+/// What the three tasks of an [output] share.
+class Limits {
+    /// when it is too late (0: never)
+    let until: Double
+    /// how many bytes may still come
+    let room: Atomic[Int]
+    /// why it was given up: 0, `TOO_LONG` or `TOO_MUCH`
+    let why: Atomic[Int]
+
+    /// The seconds to wait now, or `nil` when it is over.
+    fun left() -> Double? {
+        if why.load() != 0 {
+            return nil
+        }
+        if until == 0.0 {
+            return some(SLICE)
+        }
+        let s = until - time.now()
+        if s <= 0.0 {
+            let _ = why.compareSwap(0, TOO_LONG)
+            return nil
+        }
+        some(s.min(SLICE))
+    }
+}
+
+fun tooLong(cmd: String, timeout: Double) -> Error = Error.msg("`{cmd}` was stopped: it took longer than {timeout} s")
+
+/// Everything that comes from `stream`, until its end or a limit.
+fun collect(p: Process, stream: net.Conn, limits: Limits) -> [UInt8] {
+    var all: [UInt8] = []
+    loop {
+        let s = limits.left() ?? break
+        let got = stream.tryReadInto(&all).ok() ?? break
+        let some(n) = got else {
+            if stream.wait(seconds=s).isErr() {
+                break
+            }
+            continue
+        }
+        if n == 0 {
+            break
+        }
+        if limits.room.add(-n) < n {
+            let _ = limits.why.compareSwap(0, TOO_MUCH)
+            p.kill()
+            break
+        }
+    }
+    all
+}
+
+/// Writes `input` to the program and closes its standard input. A program that stops
+/// reading before the end is not an error.
+fun feed(p: Process, input: [UInt8], limits: Limits) {
+    var from = 0
+    while from < input.count {
+        let s = limits.left() ?? break
+        let n = p.input.trySend(input, from=from).ok() ?? break
+        from += n
+        if n == 0 && p.input.wait(read=false, write=true, seconds=s).isErr() {
+            break
+        }
+    }
+    p.input.close()
+}
+
+/// A program that runs beside this one, from [start]. Tasks may share it.
+///
+/// Read [Process.out] and [Process.errors] while it runs: a program waits when what it
+/// wrote is not read. Call [Process.wait] at the end: until then the system keeps a record
+/// of a program that has ended.
+public class Process {
+    /// The program's name, as given to [start].
+    public let name: String
+    /// The system's number for it.
+    public let id: Int
+    /// Its standard input: `write` to it, and `close` it when there is no more.
+    public let input: net.Conn
+    /// What it writes to its standard output: `read` gives an empty list at the end.
+    public let out: net.Conn
+    /// What it writes to its standard error.
+    public let errors: net.Conn
+    // how it ended (as `sr_process_ended` says it), or -1 while it runs
+    let ended: Mutex[Int]
+
+    /// How it ended: asked of the system once (its number is another program's later).
+    fun look() -> Int {
+        ended.with { inout e ->
+            if e == -1 {
+                e = unsafe { srEnded(id) }
+            }
+            e
+        }
+    }
+
+    /// Whether it has not ended yet.
+    public fun isRunning() -> Bool = look() == -1
+
+    /// Waits until it ends.
+    ///
+    /// @param timeout the most seconds to wait; 0 for no limit. The program goes on when
+    ///   they are over: [Process.stop] or [Process.kill] ends it.
+    /// @return the exit code, or `err` if a signal ended it or the time ran out.
+    public fun wait(timeout: Double = 0.0) -> Result[Int, Error] {
+        when waitUntil(if timeout > 0.0 { time.now() + timeout } else { 0.0 })? {
+            some(code) -> ok(code)
+            nil -> err(Error.msg("`{name}` still runs after {timeout} s"))
+        }
+    }
+
+    /// The exit code, or `nil` when it still runs at `until` (0: wait for ever).
+    fun waitUntil(until: Double) -> Result[Int?, Error] {
+        // most programs end at once after their last output; a long one is asked less often
+        var pause = 0.0005
+        loop {
+            let e = look()
+            if e == -2 {
+                return err(Error.msg("`{name}` was waited for by another part of the program"))
+            }
+            if e >= 256 {
+                return err(Error.msg("`{name}` was terminated by signal {e - 256}"))
+            }
+            if e >= 0 {
+                return ok(some(e))
+            }
+            if until > 0.0 && time.now() >= until {
+                return ok(nil)
+            }
+            time.sleep(pause)
+            pause = (pause * 2.0).min(0.05)
+        }
+    }
+
+    /// Asks it to end (SIGTERM): it may finish what it does, or not listen at all.
+    public fun stop() {
+        signal(15)
+    }
+
+    /// Ends it at once (SIGKILL).
+    public fun kill() {
+        signal(9)
+    }
+
+    fun signal(sig: Int) {
+        ended.with { inout e ->
+            // (looked at under the lock: a number is not reused before that)
+            if e == -1 {
+                e = unsafe { srEnded(id) }
+            }
+            if e == -1 {
+                unsafe { srSignal(id, sig) }
+            }
+        }
+    }
+
+    /// Kills it if it still runs, and waits for the end, which then comes at once.
+    fun end() {
+        if isRunning() {
+            kill()
+            while isRunning() {
+                time.sleep(0.001)
+            }
+        }
+    }
+}
+
+/// Starts a program and returns while it runs, with its three streams.
+///
+/// ```suraes
+/// import std.net
+/// import std.process
+///
+/// fun main() -> Result[(), Error] {
+///     let p = process.start("bc", ["-q"])?
+///     p.input.writeText("6 * 7\n")?
+///     print(net.text(p.out.read()?) ?? "")     // 42
+///     p.input.close()
+///     print(p.wait()?)                         // 0
+///     ok(())
+/// }
+/// ```
+///
+/// @param cmd the program name or path.
+/// @param args the arguments, not including the program name.
+/// @param env variables set for the program on top of this program's own.
+/// @param dir the folder it runs in; `""` for this program's own.
+/// @return the running program, or `err` if it cannot be started.
+public fun start(cmd: String, args: [String], env: [String: String] = [:], dir: String = "") -> Result[Process, Error] {
+    if cmd.contains("\0") || args.any { it.contains("\0") } {
+        return err(Error.msg("cannot run `{cmd}`: its name or an argument has a NUL byte"))
+    }
+    var extra: [String] = []
+    for (k, v) in env {
+        if k.isEmpty || k.contains("=") || k.contains("\0") || v.contains("\0") {
+            return err(Error.msg("cannot run `{cmd}`: a bad environment variable `{k}`"))
+        }
+        extra.append("{k}={v}")
+    }
+    if dir.isEmpty {
+        return begin(cmd, cmd, args, extra)
+    }
+    if !fs.exists(dir) || dir.contains("\0") {
+        return err(Error.msg("cannot run `{cmd}`: there is no folder {dir}"))
+    }
+    // the shell changes the folder and then becomes the program
+    begin(cmd, "/bin/sh", ["-c", "CDPATH= cd -- \"$0\" && exec \"$@\"", if dir.startsWith("-") { "./{dir}" } else { dir }, cmd] + args, extra)
+}
+
+fun begin(name: String, cmd: String, args: [String], extra: [String]) -> Result[Process, Error] {
+    unsafe {
+        let p = cMalloc(32).cast[Int]()
+        let code = srStart(cmd, args, extra, p)
+        let (id, i, o, e) = (p.read(), p.offset(1).read(), p.offset(2).read(), p.offset(3).read())
+        cFree(p.cast[UInt8]())
+        if code < 0 {
+            return err(Error.msg("cannot run `{name}`: not available on this system yet"))
+        }
+        if code > 0 {
+            // (a name of its own: only then is the runtime's text freed)
+            let why = srError(code)
+            return err(Error.msg("cannot run `{name}`: {why}"))
+        }
+        ok(Process(name=name, id=id, input=net.adopt(i), out=net.adopt(o), errors=net.adopt(e), ended=Mutex(-1)))
+    }
+}
