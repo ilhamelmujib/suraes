@@ -1,0 +1,59 @@
+// `x == nil` works for an optional of any type, also one whose values have no `==`: a
+// function, an `any P`, a struct or a list that holds them. What was made for the
+// comparison is freed.
+import std.time.{
+    now,
+    sleep as rest,
+}
+
+protocol Pet {
+    fun name() -> String
+}
+
+class Cat: Pet {
+    fun name() -> String = "cat"
+}
+
+struct Job {
+    run: () -> Int
+}
+
+class Button {
+    public onTap: (() -> ())? = nil
+    public pet: (any Pet)? = nil
+    public job: Job? = nil
+    public jobs: [() -> Int]? = nil
+}
+
+fun kind(f: ((Int) -> Int)? = nil) -> String = if f == nil { "none" } else { "some" }
+
+fun maker(on: Bool) -> (() -> Int)? {
+    if !on {
+        return nil
+    }
+    let text = "a text " + "on the heap"
+    { text.count }
+}
+
+fun pet(on: Bool) -> (any Pet)? = if on { Cat() }
+
+fun isMissing[T](x: T?) -> Bool = x == nil
+
+fun main() {
+    let b = Button()
+    print(b.onTap == nil, b.pet == nil, b.job == nil, b.jobs == nil, nil == b.onTap)
+    b.onTap = { print("tap") }
+    b.pet = Cat()
+    b.job = Job(run={ 1 })
+    b.jobs = [{ 2 }]
+    print(b.onTap != nil, b.pet != nil, b.job != nil, b.jobs != nil, nil != b.onTap)
+    print(kind(), kind(f={ it + 1 }))
+    // made for the comparison
+    print(maker(true) == nil, maker(false) == nil, pet(true) != nil, pet(false) != nil)
+    print(isMissing(maker(true)), isMissing(maker(false)), isMissing(3), isMissing("a"))
+    let n: Int? = 0
+    let t: String? = ""
+    print(n == nil, t == nil, n == 0, t == "")
+    rest(0.0)
+    print(now() > 0.0)
+}

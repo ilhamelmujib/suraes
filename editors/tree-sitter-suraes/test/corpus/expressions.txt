@@ -507,6 +507,9 @@ fun main() {
         Text("a")
         if on { Text("b") }
         Text("c"), Text("d")
+        ui.Row [
+            Text("e")
+        ]
     ].flex()
     let x = f(1) [0]
 }
@@ -554,7 +557,18 @@ fun main() {
                 (arguments
                   (argument
                     (string_literal
-                      (string_content)))))))
+                      (string_content)))))
+              (call_expression
+                (member_expression
+                  (identifier)
+                  (identifier))
+                (list_block
+                  (call_expression
+                    (identifier)
+                    (arguments
+                      (argument
+                        (string_literal
+                          (string_content)))))))))
           (identifier))
         (arguments))
       (let_statement

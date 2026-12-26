@@ -26,10 +26,21 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **An import over several lines.** The names in `import pkg.ui.{ … }` may stand on lines of their own, with a
+  comma after the last; `suraes fmt --wrap` breaks imports wider than 100 columns, and the editors complete names
+  there. A project that also takes a suraes before 0.7 keeps them on one line.
+- **`x == nil` for every optional.** Functions (`if onTap == nil`), `(any P)?`, and structs and lists that hold
+  them were refused, since their values have no `==`; now only whether there is a value is asked.
+- **An `if` without an `else` where a value may be missing.** `Button("Send", onTap=if canSend { send })` is
+  `onTap=if canSend { send } else { nil }`: where a `T?` is asked for, such an `if` gives `nil` when its
+  condition does not hold, also after `else if`. An `if` whose block gives no value is an error there, as before.
+- **`Row [` for `Row() [`**: a list with a line for each element may follow the name of the function when there
+  are no other arguments. `suraes fix` writes both.
 - **`suraes fix` writes code shorter.** `store.send(CartIntent.clear)` becomes `store.send(.clear)`,
   `onTap=some({ … })` becomes `onTap={ … }`, `(self.onPick)(x)` becomes `self.onPick(x)`, and `let me = self`,
   which closures in a class no longer need, goes. It uses the types, checks each program again and takes back
   what does not fit; `--check` only counts the places.
+  A project that also takes a suraes before 0.7 (`suraes = ">=0.6, <0.8"`) gets nothing that needs 0.7.
 - **Hot reload keeps variables.** A `var` that holds a component's state (declared in a function that
   ends with the closure that draws, and used in it) keeps its value when `suraes app dev` loads new
   code, as a signal does. The packager asks for it with `SURAES_KEEP`; no other build changes.
@@ -586,10 +597,16 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **A value given for `(any P)?`, or to a function value that takes `any P`.** `hub(bus=ear)` leaked the object
+  made round `ear`, and what the callee kept could be freed under it; `f(ear)` for a `f: (any P) -> ()` too.
+  Both now make an object that owns the value and is freed after the call, as `f(x: any P)` did.
 - **Official packages that need the same package can be used together.** `push` and `jwt`, `push`
   and `oauth`, or `kafka` and `zstd` in one project were refused, as each release names the
   others at its own commit ("requested from two different sources"). Now one version serves all:
   the newest of those that work together (the same minor version before 1.0).
+- **A `for` over an iterator and a variable that a closure changes, in one program,** could stop with an error in
+  code that has neither ("operator `/` on `__Cell[Int]` is not supported"): the compiler numbered what it added
+  for the one over what it had for the other.
 - **A closure given to an optional or generic parameter outlives the call.** `Button(onTap={ save(draft) })` with
   `onTap: (() -> ())?`, and `keep({ … })` with `x: T`, freed what the closure had captured when the function
   around it returned; run later, the closure read memory that was used for something else. Only a parameter

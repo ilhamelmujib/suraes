@@ -1,0 +1,50 @@
+// An `if` without an `else` for an optional value, and a `for` over an iterator, in programs whose
+// closures change variables: the nodes that the compiler adds for each must not be mixed up.
+
+class Btn {
+    public label: String? = nil
+    public onTap: (() -> ())? = nil
+}
+
+fun button(label: String? = nil, onTap: (() -> ())? = nil) -> Btn = Btn(label=label, onTap=onTap)
+
+fun clock(seconds: Int) -> String = "{seconds / 60}:{if seconds % 60 < 10 { "0" } else { "" }}{seconds % 60}"
+
+fun pairs() -> [(String, String)] = [("add", "plus"), ("close", "x"), ("check", "ok")]
+
+fun counter(on: Bool) -> (() -> Int, Btn) {
+    var count = 0
+    var last = 0.5
+    let b = button(label=if on { "add" }, onTap=if on { { count += 1; last *= 2.0 } })
+    ({ count + Int(last) }, b)
+}
+
+class UpTo: Iterator[Int] {
+    last: Int
+    at: Int = 0
+
+    mutating fun next() -> Int? {
+        at += 1
+        if at <= last { some(at) } else { nil }
+    }
+}
+
+fun total() -> Int {
+    var sum = 0
+    let add = { n: Int -> sum += n }
+    for n in UpTo(last=4) {
+        add(n)
+    }
+    sum
+}
+
+fun main() {
+    let (now, b) = counter(true)
+    if let some(f) = b.onTap {
+        f()
+        f()
+    }
+    print(now(), b.label ?? "-", clock(65), pairs().map({ it.1 }).join(" "))
+    let (_, bare) = counter(false)
+    print(bare.label ?? "-", total())
+}

@@ -1,0 +1,60 @@
+// An `if` without an `else` where a value may be missing, and `Row [` for `Row() [`.
+class N {
+    public onTap: (() -> ())? = nil
+    public label: String? = nil
+    public kids: [N] = []
+    public gap: Int = 0
+}
+
+fun Row(kids: [N], gap: Int = 0) -> N = N(kids=kids, gap=gap)
+
+fun Btn(label: String? = nil, onTap: (() -> ())? = nil) -> N = N(onTap=onTap, label=label)
+
+fun go() {
+    print("gone")
+}
+
+fun find(xs: [Int], x: Int) -> Int? {
+    if xs.contains(x) {
+        x * 10
+    }
+}
+
+fun kind(n: Int) -> String? = if n == 0 { "none" } else if n == 1 { "one" }
+
+fun size(s: String?) -> Int? = if let some(t) = s { t.count }
+
+fun main() {
+    for on in [true, false] {
+        let b = Btn(label=if on { "on" }, onTap=if on { go })
+        print(b.label ?? "-")
+        if let some(f) = b.onTap {
+            f()
+        }
+        let c = Btn(onTap=if !on { { print("closure {on}") } })
+        if let some(f) = c.onTap {
+            f()
+        }
+    }
+    print(find([1, 2], 2) ?? 0, find([1, 2], 3) ?? 0)
+    print(kind(0) ?? "?", kind(1) ?? "?", kind(2) ?? "?")
+    print(size("abc") ?? -1, size(nil) ?? -1)
+    let v: [Int?] = [if v0() { 1 } else { nil }, nil]
+    print(v)
+    let r = Row [
+        Btn(label="a")
+        Row [
+            Btn(label="b")
+            if v0() { Btn(label="c") }
+        ]
+        Row(gap=2) [
+            Btn(label="d")
+        ]
+    ]
+    print(r.kids.count, r.kids[1].kids.count, r.kids[2].gap)
+    let xs = [7, 8]
+    let i = xs [1]
+    print(i)
+}
+
+fun v0() -> Bool = [1].count == 1

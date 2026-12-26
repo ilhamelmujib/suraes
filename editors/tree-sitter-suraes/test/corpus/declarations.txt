@@ -4,6 +4,10 @@ imports
 import std.json
 import std.json.*
 import std.json.{decode, encode as enc}
+import std.json.{
+    decode,
+    encode as enc,
+}
 import std.unsafe as mem
 public import std.fs.*
 import py "numpy" as np
@@ -18,6 +22,15 @@ import c "stdio.h"
       (identifier)))
   (import_declaration
     (module_path
+      (identifier)
+      (identifier)))
+  (import_declaration
+    (module_path
+      (identifier)
+      (identifier))
+    (import_item
+      (identifier))
+    (import_item
       (identifier)
       (identifier)))
   (import_declaration
