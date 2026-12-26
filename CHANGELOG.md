@@ -339,6 +339,16 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Changed
 
+- **A build at a save is two to three times faster.** A library built with `SURAES_KEEP` (what
+  `suraes app dev`, `suraes app preview` and `app mcp` ask for) keeps the machine code of each function
+  in the user's cache folder, and the next build makes only the functions that changed: 4 of 2,808
+  after an edit of a small app of the `ui` package. The object is byte for byte the one a build
+  without the cache makes; a damaged file, or one of another compiler, is not used. For macOS and the
+  iOS simulator on arm64; other targets build as before. A reload of the todo example went from 5.0
+  to 2.0 s on a busy machine.
+- **The type checker runs once less for programs that need it for two reasons.** Loops over iterators,
+  `with`, an `if` without an `else`, and variables that closures share are now rewritten together,
+  after one check of the program instead of one for each kind. It holds for every build and target.
 - **The language server answers an edit many times faster in a large program.** `suraes lsp`
   parses only the files whose text changed and checks only the functions that changed; what it
   knows of the others stays good until a declaration changes, and then all of the program is
