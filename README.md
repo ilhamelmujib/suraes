@@ -145,7 +145,7 @@ Neovim, Emacs and Sublime Text install from this repository: [editors/](editors/
 
 ## Packages
 
-Thirty-five packages for databases, messaging, storage, the web, AI and apps, written in suraes with
+Thirty-six packages for databases, messaging, storage, the web, AI and apps, written in suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -360,7 +360,11 @@ Add one with `suraes add postgres`:
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/embed">embed</a></b><br>
       Vectors for sentences, made in your own program: search by meaning, topics and duplicates, across about 100 languages. Runs multilingual E5, MiniLM and BGE from the Hugging Face Hub, without Python or ONNX Runtime.
     </td>
-    <td width="50%" valign="top"></td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-lease.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/lease">lease</a></b><br>
+      Locks, a number of seats, or a leader for all servers together, in Redis, PostgreSQL or memory. Who waits gets its turn in order, and a holder that dies is followed by the next.
+    </td>
   </tr>
 </table>
 
