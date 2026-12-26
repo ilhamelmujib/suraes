@@ -22,6 +22,13 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`suraes fix` writes code shorter.** `store.send(CartIntent.clear)` becomes `store.send(.clear)`,
+  `onTap=some({ … })` becomes `onTap={ … }`, `(self.onPick)(x)` becomes `self.onPick(x)`, and `let me = self`,
+  which closures in a class no longer need, goes. It uses the types, checks each program again and takes back
+  what does not fit; `--check` only counts the places.
+- **Hot reload keeps variables.** A `var` that holds a component's state (declared in a function that
+  ends with the closure that draws, and used in it) keeps its value when `suraes app dev` loads new
+  code, as a signal does. The packager asks for it with `SURAES_KEEP`; no other build changes.
 - **`if` and `for` among the elements of a list.** `[a, if on { b }, for x in xs { f(x) }]`
   adds `b` when `on` holds and `f(x)` for every `x`; an `if` or `when` branch may give several
   elements or, with `{}`, none. It works in every list and compiles to a loop that adds to one
@@ -55,6 +62,11 @@ version is `0.x`, a minor release may break code: every such change is listed un
   alongside, with its three streams as connections. Only the task that waits is held up. Not on Windows yet.
 - **`std.signal`.** `signal.wait()` returns at Ctrl-C or `kill`, so that a program can finish what it is doing;
   `signal.listen` for more than one. Not on Windows yet. (This and `std.process` were run on macOS only so far.)
+- **`std.httpclient`: for servers that open addresses people send.** `Client(allows=)` is asked before a new
+  connection is used, with the server's name and the address the connection was really made to, so that a link
+  cannot lead a server into its own network, by a redirect or a name that changes either; `isPublicAddress` tells
+  which addresses are of the public internet. `Client(maxBody=)` keeps that much of an answer and reads no further
+  (`Response.isCut`).
 - **`net.adopt(fd)`**: a `Conn` over a stream socket made elsewhere.
 - **`suraes new --kind app` and `--kind server`.** An app with the `ui` package, and an HTTP API with `web` and
   `sqlite`, each with one screen or feature laid out as every other is to be: `contract`, `reducer`, `store` and
@@ -321,6 +333,19 @@ version is `0.x`, a minor release may break code: every such change is listed un
   checking the functions that do parse, and hover and go to definition keep working while a line
   is half typed. A missing `)`, `]` or `}` is reported where it is missing, not at the end of
   the file. `suraes check` and `suraes build` still stop at the first syntax error.
+- **Completion in editors.** `suraes lsp` offers the members of a value, type or module after a
+  `.`, the cases of the enum that is meant after a leading `.`, the parameters of a call, what is
+  in scope, types, and the modules and names of an `import`, each with its signature and
+  documentation. It works while the line is half typed.
+- **Find references and rename in editors.** `suraes lsp` goes by what a name means, not by its
+  text: named arguments, patterns, imports, text in `{…}`, the methods of a protocol and the types
+  that conform, the tests and examples of the project, and functions `@cfg` leaves out here. A new
+  name is tried first: if it would give an error, or any name of the program would then mean
+  something else, the rename is refused and the editor says why. The key of a field in JSON
+  follows its name, unless `@json("…")` gives it.
+- **No false errors in editors** for a closure that is stored and changes a `var` of its function,
+  and for a package's examples that import the package by its name: the language server now agrees
+  with `suraes check` on both.
 - **Base64 with line breaks is about three times as fast on arm64.** `std.base64` with a line
   length (the 76 characters of mail, the 64 of PEM) now goes through a NEON kernel line by line,
   as the text in one line already did: 10 KB in 2.0 µs instead of 5.7 µs.
@@ -557,6 +582,18 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **A closure given to an optional or generic parameter outlives the call.** `Button(onTap={ save(draft) })` with
+  `onTap: (() -> ())?`, and `keep({ … })` with `x: T`, freed what the closure had captured when the function
+  around it returned; run later, the closure read memory that was used for something else. Only a parameter
+  declared with a function type (`f: () -> ()`) can promise not to store it. `some({ … })` was right before, too.
+- **Keys chosen to collide no longer make a map slow.** The hash of a `String` key has no secret,
+  so the sender of a request could choose keys that all share a slot, and a `[String: T]` or a
+  `Set[String]` made of them took a time that grew with the square of their number (32,000 keys:
+  0.4 s). A map that sees keys collide far beyond chance now goes over to SipHash with a
+  secret of its own (3 ms); other maps keep the fast hash, and the order of the keys stays. The
+  same holds for maps with `Int`, struct and tuple keys.
+- **Sets of structs and tuples no longer leak their keys.** `Set(list)`, and `insert`, `contains`
+  and `remove` with a key read from a list, left a copy of the key behind.
 - **A JSON object with many keys no longer takes quadratic time.** The reader compared every key
   with all before it to find duplicates: 40,000 keys (0.5 MB) took seconds, so a small request could
   keep a processor of a web server busy, also without a login. From 32 keys on it uses a hash table

@@ -60,6 +60,9 @@ Windows has no such sandbox. There Hermes gets a profile of its own for this cha
 the open folder; changes of files are asked about too, and only in the open folder. A
 command that you allow may do anything that you may do. Your other Hermes stays as it is.
 
+Hermes works in one project at a time: use it in one window, not in two with different
+projects.
+
 What is there already is kept: a Hermes with a model of its own is asked about first,
 and a file of the sandbox changed by hand is kept next to the new one
 (`….before-suraes`). The steps and their output are in the **suraes: Hermes set-up**

@@ -76,6 +76,23 @@ val grammar = copySpec {
     }
 }
 
+// The set-up of Hermes, one file built from the VS Code extension's sources. Needs Node.js.
+val vscode = layout.projectDirectory.dir("../vscode")
+val npm = if (System.getProperty("os.name").startsWith("Windows")) listOf("cmd", "/c", "npm") else listOf("npm")
+val vscodePackages by tasks.registering(Exec::class) {
+    workingDir = vscode.asFile
+    commandLine(npm + "ci")
+    val esbuild = vscode.dir("node_modules/esbuild").asFile
+    onlyIf("they are not there yet") { !esbuild.exists() }
+}
+val hermesSetup by tasks.registering(Exec::class) {
+    dependsOn(vscodePackages)
+    workingDir = vscode.asFile
+    commandLine("node", "build-hermes-setup.mjs")
+    inputs.files(vscode.dir("src"), vscode.dir("hermes"), vscode.file("build-hermes-setup.mjs"))
+    outputs.file(vscode.file("dist/hermes-setup.cjs"))
+}
+
 tasks {
     buildPlugin {
         // next to the compiler's archives in a release: suraes-jetbrains-<version>.zip
@@ -85,6 +102,9 @@ tasks {
     withType<PrepareSandboxTask> {
         into("${rootProject.name}/textmate") {
             with(grammar)
+        }
+        into("${rootProject.name}/hermes") {
+            from(hermesSetup)
         }
     }
 }

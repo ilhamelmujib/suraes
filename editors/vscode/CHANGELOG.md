@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.11
+
+- On Windows, Hermes now works in the project that is open. After a change of the project it
+  kept the folder of the one before for some minutes, and refused to change files in the new
+  one. Run "Set Up Hermes" once more: the chat offers it.
+- The free models know the folder of the project. 9router told them its own, and they
+  sometimes looked for files there.
+- On Windows "Set Up Hermes" works a second time too; it stopped with an error.
+
 ## 0.6.10
 
 - **Hermes on Windows**: "Set Up Hermes" works there too. Windows has no sandbox for it, so

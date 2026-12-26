@@ -1,0 +1,150 @@
+// Str maps whose keys were chosen to share slots of the index table (the hash of a key has
+// no secret): the map goes over to a secret hash (`guardOn`, runtime/coll.sur) and does all
+// that a map does, in the same order. The hashes here are those of the runtime.
+const MUL = -7046029254386353131
+
+fun text(x0: Int, n: Int) -> String {
+    var x = x0
+    var s = ""
+    for _ in 0..<n {
+        s += Char(97 + x % 26).toString()
+        x = x / 26
+    }
+    s
+}
+
+/// The hash of a key, as the runtime makes it (coll.sur `shortHash`, base.sur `fnv`).
+fun slotHash(s: String) -> Int {
+    let b = s.bytes()
+    let n = b.count
+    if n <= 7 {
+        var w = n << 56
+        for i in 0..<n {
+            w = w | (Int(b[i]) << (8 * i))
+        }
+        let h = (w ^ w.shrU(29)).wrappingMul(MUL)
+        return h ^ h.shrU(32)
+    }
+    var h = n.wrappingMul(MUL) ^ -3750763034362895579
+    var i = 0
+    var w = 0
+    while i + 8 <= n {
+        w = 0
+        for j in 0..<8 {
+            w = w | (Int(b[i + j]) << (8 * j))
+        }
+        h = (h ^ w).wrappingMul(MUL)
+        h = h ^ h.shrU(29)
+        i += 8
+    }
+    w = 0
+    for j in i..<n {
+        w = w | (Int(b[j]) << (8 * (j - i)))
+    }
+    h = (h ^ w).wrappingMul(MUL)
+    h = h ^ h.shrU(32)
+    h = h.wrappingMul(-4658895280553007687)
+    h ^ h.shrU(29)
+}
+
+/// `count` keys of `len` letters that all want the same slot of a table of 1024.
+fun sameSlot(count: Int, len: Int) -> [String] {
+    var out: [String] = []
+    var x = 0
+    while out.count < count {
+        let s = text(x, len)
+        if slotHash(s) & 1023 == 5 {
+            out.append(s)
+        }
+        x += 1
+    }
+    out
+}
+
+/// Keys that each have a slot of their own, side by side: one run of full slots.
+fun sideBySide(count: Int) -> [String] {
+    var found: [String] = List.filled(count, "")
+    var missing = count
+    var x = 0
+    while missing > 0 {
+        let s = text(x, 6)
+        let i = slotHash(s) & 4095
+        if i < count && found[i] == "" {
+            found[i] = s
+            missing -= 1
+        }
+        x += 1
+    }
+    found
+}
+
+/// Does the same to a map and to two lists, and compares them.
+fun check(name: String, keys: [String], other: [String]) {
+    var m: [String: Int] = [:]
+    for (i, k) in keys.enumerate() {
+        m[k] = i
+    }
+    assert(m.count == keys.count, "{name}: count")
+    for (i, k) in keys.enumerate() {
+        assert(m.get(k) == some(i), "{name}: {k}")
+    }
+    for k in other {
+        assert(!m.containsKey(k) && m.get(k) == nil, "{name}: {k} is not there")
+    }
+    // keys that are parts of a text (found without making a string)
+    let line = keys.join(" ")
+    let len = keys[0].count
+    for i in 0..<keys.count {
+        let from = i * (len + 1)
+        assert(m.get(line[from:from + len]) == some(i), "{name}: part {i}")
+        m[line[from:from + len]] = (m.get(line[from:from + len]) ?? 0) + 1000
+    }
+    // the order is that of adding; a copy is a map of its own
+    var copy = m
+    copy["one more"] = 1
+    copy[keys[0]] = -1
+    assert(m.keys() == keys && m.get(keys[0]) == some(1000) && m.count == keys.count, "{name}: order, copy")
+    assert(copy.count == keys.count + 1 && copy.get("one more") == some(1) && copy.get(keys[0]) == some(-1), "{name}: the copy")
+    // taking every third key out, and putting other ones in
+    var left: [String] = []
+    for (i, k) in keys.enumerate() {
+        if i % 3 == 0 {
+            m.remove(k)
+        } else {
+            left.append(k)
+        }
+    }
+    for k in other {
+        m[k] = 7
+        left.append(k)
+    }
+    m.reserveCapacity(5000)
+    assert(m.keys() == left, "{name}: after removing")
+    for (i, k) in keys.enumerate() {
+        assert(m.get(k) == (if i % 3 == 0 { nil } else { some(i + 1000) }), "{name}: {k} after removing")
+    }
+    m.clear()
+    assert(m.count == 0 && m.get(keys[1]) == nil, "{name}: cleared")
+    m[keys[1]] = 3
+    assert(m.get(keys[1]) == some(3) && m.count == 1, "{name}: used again")
+    let set: Set[String] = Set(keys)
+    assert(set.count == keys.count && set.contains(keys[9]) && !set.contains(other[0]), "{name}: a set")
+    print("{name}: ok")
+}
+
+fun main() {
+    let short = sameSlot(600, 6)
+    let long = sameSlot(600, 11)
+    check("short keys", short[:300], short[300:])
+    check("long keys", long[:300], long[300:])
+    let run = sideBySide(1900)
+    check("side by side", run, long[:50])
+    var plain: [String] = []
+    for i in 0..<3000 {
+        plain.append(text(i * 7919 + 17576 * 26, 5))
+    }
+    check("plain keys", plain[:2500], plain[2500:])
+    arena {
+        check("in an arena", long[:300], long[300:])
+    }
+}

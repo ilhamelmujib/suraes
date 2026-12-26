@@ -14,6 +14,8 @@
       <li><b>Run suraes File</b> and <b>Test suraes File</b> in the editor's and the
         Project view's context menu.</li>
       <li>Comment toggling and bracket matching.</li>
+      <li><b>Tools | Set Up Hermes (Free AI Agent)</b>: an AI agent with free models in the AI
+        Chat of JetBrains AI Assistant. No account and no subscription is needed.</li>
     </ul>
     <p>If suraes is not on your machine yet, open a <code>.sur</code> file and press
     <b>Install suraes</b> (macOS and Linux): the plugin downloads the newest release from
@@ -44,6 +46,12 @@
   </extensions>
 
   <actions>
+    <action id="io.github.ilhamelmujib.suraes.hermes"
+            class="io.github.ilhamelmujib.suraes.SuraesHermes"
+            text="Set Up Hermes (Free AI Agent)…"
+            description="Install the Hermes agent with free models and add it to AI Assistant">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </action>
     <group id="io.github.ilhamelmujib.suraes.actions">
       <action id="io.github.ilhamelmujib.suraes.run"
               class="io.github.ilhamelmujib.suraes.SuraesRunAction$Run"

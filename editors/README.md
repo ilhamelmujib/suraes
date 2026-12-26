@@ -1,8 +1,8 @@
 # Editor support
 
 Every editor gets the same two things: highlighting for `.sur` files, and the language
-server that is part of the compiler, `suraes lsp` (diagnostics, hover with types and
-documentation, go to definition, formatting).
+server that is part of the compiler, `suraes lsp` (diagnostics, completion, hover with
+types and documentation, go to definition, find references, rename, formatting).
 
 | Editor | Folder | Installs from |
 |---|---|---|
@@ -31,6 +31,31 @@ spellings yet (`match`, `type X =`, `trait`, `fn`), which two modules of `std/` 
 The other folders are parts of the VS Code extension's chat (`chat-core/`, `chat-ui/`,
 `web/`), and [`linguist/`](linguist/README.md) is the pull request that will make GitHub
 know the language.
+
+## Hermes, an AI agent with free models
+
+The chat of the VS Code extension sets up [Hermes](vscode/README.md#hermes-agent-with-free-models).
+The agent panels of other editors can use it too, through the Agent Client Protocol. It needs
+Node.js, but no account.
+
+- **JetBrains IDEs and Android Studio**: **Tools | Set Up Hermes (Free AI Agent)** of the
+  suraes plugin, then **Hermes (suraes)** in the AI Chat of the plugin JetBrains AI Assistant.
+- **Zed**: build the set-up and run it, then choose **Hermes (suraes)** in the agent panel:
+
+  ```sh
+  (cd vscode && npm ci && npm run build:hermes && node dist/hermes-setup.cjs --editor zed)
+  ```
+
+The set-up adds one entry to the editor's settings (`agent_servers` in Zed's `settings.json`
+or in `~/.jetbrains/acp.json`) and leaves the rest as it is. The entry starts a small program,
+`~/.suraes/hermes/hermes-acp.cjs`, that runs Hermes in the folder of the open project: in its
+sandbox on macOS and Linux; on Windows, where there is none, Hermes asks before each command.
+
+- Hermes works in one project at a time. Opening a conversation in another project ends the
+  ones before it, and is refused while Hermes is still working there.
+- The home folder, or a folder around it, is refused.
+- The editor's own terminals and MCP servers are not given to Hermes: they are outside its
+  sandbox.
 
 ## Tests
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2
+
+- **Tools | Set Up Hermes (Free AI Agent)**: installs the Hermes agent with free models and
+  adds it to the AI Chat of JetBrains AI Assistant. No account and no subscription is needed.
+  On macOS and Linux it runs in a sandbox that lets it write only in the open project; on
+  Windows it asks before each command.
+- "Install suraes" is ready for Windows, from the first release of suraes that has it.
+
 ## 0.1.1
 
 - Without suraes on the machine, a bar over the file offers **Install suraes**: it

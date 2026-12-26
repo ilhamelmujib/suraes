@@ -2,7 +2,7 @@
   "name": "suraes",
   "displayName": "suraes",
   "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server, and a chat with a local model.",
-  "version": "0.6.10",
+  "version": "0.6.11",
   "publisher": "suraes",
   "icon": "icon.png",
   "license": "Apache-2.0",
@@ -328,11 +328,12 @@
   "scripts": {
     "vscode:prepublish": "npm run build",
     "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify && esbuild ../chat-ui/src/vscode.ts --bundle --outfile=dist/chat-ui.js --format=iife --platform=browser --target=es2022 --minify && esbuild ../chat-ui/src/chat.css --bundle --outfile=dist/chat-ui.css --minify",
+    "build:hermes": "node build-hermes-setup.mjs",
     "check": "npm run typecheck && npm run lint && npm run test:core && npm test",
     "typecheck": "tsc -p . && tsc -p ../chat-core && tsc -p ../chat-core/test && tsc -p ../chat-ui && tsc -p ../chat-ui/test && tsc -p ../web && tsc -p ../web/gate && tsc -p ../web/test",
     "lint": "cd .. && eslint chat-core chat-ui web vscode",
     "test:core": "node --test ../chat-core/test/*.test.ts ../chat-ui/test/*.test.ts ../web/test/*.test.ts",
-    "test": "node test/grammar.test.mjs && node test/models.test.mjs && node test/controller.test.mjs && node test/chatProcess.test.mjs && node test/runner.test.mjs && node test/hermesProcess.test.mjs && node test/sessions.test.mjs && node test/routerModels.test.mjs && node test/images.test.mjs && node test/suraesBin.test.mjs && node test/suraesInstall.test.mjs && node test/hermesSetup.test.mjs && node test/hermesSandbox.test.mjs",
+    "test": "node test/grammar.test.mjs && node test/models.test.mjs && node test/controller.test.mjs && node test/chatProcess.test.mjs && node test/runner.test.mjs && node test/hermesProcess.test.mjs && node test/sessions.test.mjs && node test/routerModels.test.mjs && node test/images.test.mjs && node test/suraesBin.test.mjs && node test/suraesInstall.test.mjs && node test/hermesSetup.test.mjs && node test/hermesSandbox.test.mjs && node test/hermesBridge.test.mjs && node test/hermesEditors.test.mjs",
     "package": "vsce package"
   },
   "dependencies": {
@@ -344,6 +345,7 @@
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "gts": "^7.0.0",
+    "jsonc-parser": "^3.3.1",
     "typescript": "^5.9.3",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.1.0"
