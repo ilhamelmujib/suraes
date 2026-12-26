@@ -145,7 +145,7 @@ Neovim, Emacs and Sublime Text install from this repository: [editors/](editors/
 
 ## Packages
 
-Thirty-three packages for databases, messaging, storage, the web, AI and apps, written in suraes with
+Thirty-five packages for databases, messaging, storage, the web, AI and apps, written in suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -347,6 +347,18 @@ Add one with `suraes add postgres`:
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-ratelimit.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ratelimit">ratelimit</a></b><br>
       Rate limits for each caller, or for the calls a program makes: in memory, in Redis for all servers together, and as middleware for <code>web</code>. No window whose edge lets twice as much through.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-live.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/live">live</a></b><br>
+      Live events for apps that keep a WebSocket open: the sockets of a server by topic, and at every server when they share Redis. An app that may have missed something is made to read again.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-embed.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/embed">embed</a></b><br>
+      Vectors for sentences, made in your own program: search by meaning, topics and duplicates, across about 100 languages. Runs multilingual E5, MiniLM and BGE from the Hugging Face Hub, without Python or ONNX Runtime.
     </td>
     <td width="50%" valign="top"></td>
   </tr>

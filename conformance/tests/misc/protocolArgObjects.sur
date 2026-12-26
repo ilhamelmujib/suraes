@@ -1,0 +1,72 @@
+// A value given for `(any P)?`, or to a function value that takes `any P`, is wrapped in an
+// object that owns it, as for a parameter `any P`: nothing leaks, and what the callee keeps
+// stays alive.
+protocol Bus {
+    fun go() -> Int
+}
+
+class Ear: Bus {
+    public n: Int = 1
+
+    fun go() -> Int = self.n
+}
+
+struct Pod: Bus {
+    n: Int
+
+    fun go() -> Int = self.n
+}
+
+class Keeper {
+    public kept: (any Bus)? = nil
+    public f: (any Bus) -> Int = { b -> b.go() }
+    public g: ((any Bus)?) -> Int = { b -> hub(bus=b) }
+
+    fun keep(bus: (any Bus)?) {
+        self.kept = bus
+    }
+
+    fun go() -> Int = hub(bus=self.kept)
+}
+
+protocol Place {
+    fun put(bus: (any Bus)?) -> Int
+}
+
+class Shelf: Place {
+    fun put(bus: (any Bus)?) -> Int = hub(bus=bus)
+}
+
+fun hub(bus: (any Bus)? = nil) -> Int {
+    if let some(b) = bus {
+        return b.go()
+    }
+    0
+}
+
+fun main() {
+    let e = Ear()
+    print(hub(), hub(bus=e), hub(bus=Ear()), hub(bus=some(e)), hub(bus=Pod(n=4)))
+    // kept by the callee
+    let k = Keeper()
+    k.keep(Ear())
+    print(k.go())
+    k.keep(e)
+    e.n = 5
+    print(k.go())
+    k.keep(Pod(n=7))
+    print(k.go())
+    k.keep(nil)
+    print(k.go())
+    // through a protocol
+    let s: any Place = Shelf()
+    print(s.put(e), s.put(Ear()), s.put(nil))
+    // through a function in a field, and in a variable
+    print(k.f(e), k.f(Ear()), k.g(e), k.g(Ear()), k.g(nil))
+    let put: (any Bus) -> () = { b -> k.kept = b }
+    put(Ear(n=9))
+    print(k.go())
+    let already: any Bus = Pod(n=3)
+    put(already)
+    print(k.go())
+}

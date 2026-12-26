@@ -39,6 +39,14 @@ import py "numpy" as np                // Python module (see 07)
 import c "math.h"                      // C header (see §6.6)
 ```
 
+- **A long list of names** may go over several lines, with a comma after the last one if you like. `suraes fmt --wrap` writes it so when the line is wider than 100 columns:
+
+  ```suraes
+  import std.ai.{
+      Tensor, ones, randn, zeros,
+  }
+  ```
+
 - **Circular imports** between modules are not allowed. The compiler reports the cycle.
 - **Passing names on.** An `import` is for the file it is in: whoever imports that module does not get the names. `public import` passes them on, so a package can keep its parts in many modules and give its users one:
 
@@ -206,8 +214,8 @@ fun saves(store: Store) {
 | `suraes check [--json]` | Check a program without building it. With `--json`, every error is one JSON object per line: `file`, `line`, `col`, `endLine`, `endCol`, `severity`, `code`, `title`, `message`, `notes`, `docs` (the code's page), and `fix` (`line`, `col`, `endCol`, `text`: a replacement) when the compiler knows one, such as the new spelling of old syntax. The exit code is 1 if there are errors |
 | `suraes explain [code]` | List the [error codes](../errors/README.md), or name one (`suraes explain E0301`) and link to its page, which has a wrong and a right example |
 | `suraes test` / `suraes bench` | Tests / benchmarks |
-| `suraes fmt` | The **official formatter, with no options**. One style for everyone. `--migrate` rewrites old syntax the new way (`fn` → `fun`, `match` → `when`, `and` → `&&`, `int` → `Int`, `{k: v}` → `[k: v]`, `0..n` → `0..<n`, `extend` → `extension`, library names such as `xs.len()` → `xs.count`); `--migrate --program main.sur files…` does the same for the modules of one program. `--wrap` also breaks the lines wider than 100 columns (a long call, list, chain or one-line block); it has no settings, and `suraes fmt` without it accepts what it wrote |
-| `suraes fix [--check] [file.sur…]` | Writes shorter what the language lets be shorter, in the project's files or those given: `Enum.case` → `.case` where the enum is known, `some(x)` → `x` as an argument for an optional parameter, `(a.f)(x)` → `a.f(x)`, and `let me = self` in a class → `self`. Each program is checked again afterwards, and a change that does not fit is taken back; a file with errors stays as it is. `--check` changes nothing, counts the places and fails if there are any |
+| `suraes fmt` | The **official formatter, with no options**. One style for everyone. `--migrate` rewrites old syntax the new way (`fn` → `fun`, `match` → `when`, `and` → `&&`, `int` → `Int`, `{k: v}` → `[k: v]`, `0..n` → `0..<n`, `extend` → `extension`, library names such as `xs.len()` → `xs.count`); `--migrate --program main.sur files…` does the same for the modules of one program. `--wrap` also breaks the lines wider than 100 columns (a long call, list, chain, import or one-line block; imports not in a project whose `suraes = ` bound also takes a version before 0.7); it has no settings, and `suraes fmt` without it accepts what it wrote |
+| `suraes fix [--check] [file.sur…]` | Writes shorter what the language lets be shorter, in the project's files or those given: `Enum.case` → `.case` where the enum is known, `some(x)` → `x` as an argument for an optional parameter, `(a.f)(x)` → `a.f(x)`, and `let me = self` in a class → `self`. Each program is checked again afterwards, and a change that does not fit is taken back; a file with errors stays as it is. In a project whose `suraes = ` bound also takes a version before 0.7, nothing is written that needs 0.7. `--check` changes nothing, counts the places and fails if there are any |
 | `suraes lint` | Reports the modules of the project (files and folders in `src/` and `tests/`) whose name is a catch-all (`util`, `utils`, `common`, `misc`, `helper`, `helpers`), and fails if there are any ([Project layout](../project-layout.md#no-catch-all-modules)). The checks that need types, such as slow code (`@allow(slow)`), are errors of `suraes check` and `suraes build` |
 | `suraes add <package>[@version]` | Add a dependency: an official package by name, or any package with `--git URL` / `--path DIR` |
 | `suraes doc` | Documentation from `///` comments. `--check` writes nothing and reports what is missing or wrong, and compiles the complete programs in the comments ([Doc comments](../doc-comments.md)) |

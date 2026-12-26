@@ -582,12 +582,17 @@ module.exports = grammar({
             optional(field('trailing', $.trailing_lambda)),
           ),
           seq(field('function', choice($.identifier, $.member_expression, $.call_expression)), field('trailing', $.trailing_lambda)),
+          seq(
+            field('function', choice($.identifier, $.member_expression)),
+            field('items', $.list_block),
+            optional(field('trailing', $.trailing_lambda)),
+          ),
         ),
       ),
 
     trailing_lambda: ($) => $.lambda_expression,
 
-    // `Column(gap=8) [`, a line for each element, `]`
+    // `Column(gap=8) [` or `Row [`, a line for each element, `]`
     list_block: ($) =>
       seq(
         alias($._list_open, '['),
