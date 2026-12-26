@@ -43,7 +43,7 @@ function chosen(): Editor[] {
     const editor = EDITORS.find(e => arg === '--editor' && e === args[i + 1]);
     if (!editor)
       throw new SetupError(
-        `Unknown option ${arg}. Usage: [--editor ${EDITORS.join('|')}] [--yes] [--json]`,
+        `Unknown option ${args.slice(i, i + 2).join(' ')}. Usage: [--editor ${EDITORS.join('|')}] [--yes] [--json]`,
       );
     editors.push(editor);
     i++;

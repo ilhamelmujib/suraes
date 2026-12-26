@@ -11,6 +11,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Breaking
 
+- **A borrowed closure cannot be given to an optional or generic parameter.** In `fun each(f: (Row) -> ())`, a
+  call `read(st, f)` where `read` takes `((Row) -> ())?` is an error now ("parameter `f` is only borrowed"): such
+  a parameter may store what it gets, and `f` may be gone by then. Let `read` take a plain `(Row) -> ()`, or
+  declare `take f`.
 - **Private fields and methods are private.** The reference always said that a field or method
   without `public` belongs to its module, but the compiler did not check it. Now reading,
   writing or calling one from another module is an error (E0203), and so is a constructor
@@ -582,10 +586,16 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **Official packages that need the same package can be used together.** `push` and `jwt`, `push`
+  and `oauth`, or `kafka` and `zstd` in one project were refused, as each release names the
+  others at its own commit ("requested from two different sources"). Now one version serves all:
+  the newest of those that work together (the same minor version before 1.0).
 - **A closure given to an optional or generic parameter outlives the call.** `Button(onTap={ save(draft) })` with
   `onTap: (() -> ())?`, and `keep({ … })` with `x: T`, freed what the closure had captured when the function
   around it returned; run later, the closure read memory that was used for something else. Only a parameter
   declared with a function type (`f: () -> ()`) can promise not to store it. `some({ … })` was right before, too.
+- **`onPick={ i -> … }` for an optional function parameter knows the type of `i`.** It had to be written
+  `{ i: Int -> … }` or `some({ i -> … })`.
 - **Keys chosen to collide no longer make a map slow.** The hash of a `String` key has no secret,
   so the sender of a request could choose keys that all share a slot, and a `[String: T]` or a
   `Set[String]` made of them took a time that grew with the square of their number (32,000 keys:

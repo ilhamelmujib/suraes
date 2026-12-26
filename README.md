@@ -145,7 +145,7 @@ Neovim, Emacs and Sublime Text install from this repository: [editors/](editors/
 
 ## Packages
 
-Thirty-two packages for databases, messaging, storage, the web, AI and apps, written in suraes with
+Thirty-three packages for databases, messaging, storage, the web, AI and apps, written in suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -341,6 +341,14 @@ Add one with `suraes add postgres`:
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/push">push</a></b><br>
       Push notifications to phones: Apple’s service directly over HTTP/2, and Firebase with its topics. One message for both, and errors that say whether to delete the token, wait, or look at the settings.
     </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-ratelimit.svg?v=5" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ratelimit">ratelimit</a></b><br>
+      Rate limits for each caller, or for the calls a program makes: in memory, in Redis for all servers together, and as middleware for <code>web</code>. No window whose edge lets twice as much through.
+    </td>
+    <td width="50%" valign="top"></td>
   </tr>
 </table>
 
