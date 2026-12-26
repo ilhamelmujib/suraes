@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - run: npm ci
+        working-directory: editors/vscode
       # bubblewrap with Ubuntu's own AppArmor profile for it, as the set-up tells users
       - if: runner.os == 'Linux'
         working-directory: editors/vscode
@@ -39,4 +41,7 @@ jobs:
         continue-on-error: true
         working-directory: editors/vscode
       - run: node test/e2e/hermes.mjs
+        working-directory: editors/vscode
+      # and the way Zed and the JetBrains IDEs get it
+      - run: npm run build:hermes && node test/e2e/hermes.mjs editors
         working-directory: editors/vscode

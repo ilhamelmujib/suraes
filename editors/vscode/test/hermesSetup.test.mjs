@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { setupHermes, canSetUpHermes, hermesCommand, packagesCommand, hermesReady, findNode, withEnvValue, SetupError, KEY_ENV } from '../src/services/hermes-setup.ts';
+import { setupHermes, canSetUpHermes, freeHermes, hermesCommand, packagesCommand, hermesReady, findNode, withEnvValue, SetupError, KEY_ENV } from '../src/services/hermes-setup.ts';
 const bundle = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'hermes');
 
 assert.equal(withEnvValue('', 'K', 'v'), 'K=v\n');
@@ -214,7 +214,7 @@ module.exports = { configure() {}, getSettings: ok({ requireApiKey: true }), get
   assert.ok(w.calls.some((c) => /^powershell\.exe .*-File \S+install\.ps1 -NonInteractive .*-NoGatewayService$/.test(c)));
   assert.equal(set['model.default'], 'hermes-combo');
   assert.equal(set['approvals.mode'], 'manual');
-  const [ask] = JSON.parse(set.hooks).pre_tool_call;
+  const [ask] = JSON.parse(set['hooks.pre_tool_call']);
   assert.equal(ask.fail_closed, true, 'a hook that fails stops the command');
   assert.equal(ask.matcher, undefined, 'it sees every tool');
   assert.ok(fs.existsSync(ask.command.replaceAll('"', '')), 'the hook is where the settings say');
@@ -222,10 +222,26 @@ module.exports = { configure() {}, getSettings: ok({ requireApiKey: true }), get
   const vbs = fs.readFileSync(path.join(startup, '9router.vbs'), 'utf16le');
   assert.ok(vbs.includes('""--host"" ""127.0.0.1""", 0, False'), vbs);
   assert.ok(hermesReady({ home: win, env: winEnv, platform: 'win32' }));
+  // another folder: the gateway that keeps the first one ends; not while it works
+  const stops = [];
+  let code = 0;
+  const free = (folder, platform = 'win32') =>
+    freeHermes('hermes.exe', folder, platform, winEnv, async (c, a) => (stops.push([c, ...a].join(' ')), { code, out: '' }));
+  for (const folder of ['/p', '/p', '/q']) await free(folder);
+  const stop = 'hermes.exe -p suraes gateway stop';
+  const set1 = 'hermes.exe -p suraes config set terminal.cwd ';
+  assert.deepEqual(stops, [stop, `${set1}/p`, stop, `${set1}/q`]);
+  code = 1;
+  await assert.rejects(free('/p'), /still working in \/q/);
+  await free('/q');
+  await free('/p', 'linux');
+  assert.equal(stops.length, 5);
   const how = hermesCommand('hermes.exe', '/p', 'win32', winEnv);
   assert.deepEqual(how.args, ['-p', 'suraes', 'acp']);
   assert.equal(how.env.HERMES_WRITE_SAFE_ROOT.split(path.delimiter)[0], '/p', 'the open folder first: ask.py reads it');
-  assert.deepEqual(hermesCommand('hermes-here', '/p', 'linux', { A: '1' }), { args: ['acp'], env: { A: '1' } });
+  const linux = hermesCommand('hermes-here', '/p', 'linux', { A: '1', HERMES_ENVIRONMENT_HINT: 'mine' });
+  assert.deepEqual([linux.args, linux.env.A], [['acp'], '1']);
+  assert.match(linux.env.HERMES_ENVIRONMENT_HINT, /^mine\n\n<env>\n {2}Working directory: \/p\n/, 'the model knows the folder');
   await assert.rejects(
     setupHermes({ home: bare, env: {}, platform: 'win32', bundle, findNode: () => undefined }),
     (err) => err.action === 'packages' && /^winget install .*OpenJS\.NodeJS/.test(err.command),

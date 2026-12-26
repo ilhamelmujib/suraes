@@ -14,7 +14,11 @@ import {HermesSetupFlow} from './platform/hermes-setup-flow.ts';
 import {chooseModel, showHistory} from './platform/pickers.ts';
 import {RESTARTING, readChatSettings} from './platform/settings.ts';
 import {PROPOSED, VsWorkspace, proposedId} from './platform/workspace.ts';
-import {hermesCommand, hermesReady} from './services/hermes-setup.ts';
+import {
+  freeHermes,
+  hermesCommand,
+  hermesReady,
+} from './services/hermes-setup.ts';
 import {combos, hermesRouter} from './services/router-models.ts';
 import {SessionStore} from './services/sessions.ts';
 
@@ -23,7 +27,9 @@ const agents: Agents = {
     new SuraesAgent(command, args, process.env, head),
   hermes: (launcher, project) => {
     const {args, env} = hermesCommand(launcher, project);
-    return new HermesAgent(launcher, project, env, args);
+    return new HermesAgent(launcher, project, env, args, () =>
+      freeHermes(launcher, project),
+    );
   },
   hermesReady: launcher => hermesReady({launcher}),
   router: () => hermesRouter(),

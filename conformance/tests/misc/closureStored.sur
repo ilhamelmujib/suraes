@@ -1,0 +1,104 @@
+// A closure written as an argument lasts as long as what it is stored in, whatever the type of
+// the parameter: optional, a type parameter, a function type of a field, an element of a list.
+class Box {
+    public name: String
+}
+
+class N {
+    public onTap: (() -> ())? = nil
+}
+
+class Held[T] {
+    public v: T
+}
+
+struct Bag {
+    public f: () -> ()
+}
+
+fun optional(onTap: (() -> ())? = nil) -> N = N(onTap=onTap)
+
+fun generic[T](x: T) -> Held[T] = Held(v=x)
+
+fun two[T](a: T, b: T) -> [T] = [a, b]
+
+fun say(b: Box) {
+    print(b.name)
+}
+
+fun viaOptional(k: Int) -> N {
+    let b = Box(name="optional {k}")
+    optional(onTap={ say(b) })
+}
+
+fun viaGeneric(k: Int) -> Held[() -> ()] {
+    let b = Box(name="generic {k}")
+    generic({ say(b) })
+}
+
+fun viaTwo(k: Int) -> [() -> ()] {
+    let b = Box(name="two {k}")
+    two({ say(b) }, { say(b) })
+}
+
+fun viaList(k: Int) -> [() -> ()] {
+    let b = Box(name="list {k}")
+    var l: [() -> ()] = []
+    l.append({ say(b) })
+    l.insert(0, { say(b) })
+    l
+}
+
+fun viaMap(k: Int) -> [Int: () -> ()] {
+    let b = Box(name="map {k}")
+    var m: [Int: () -> ()] = [:]
+    m[1] = { say(b) }
+    m[2] = { say(b) }
+    m
+}
+
+fun viaStruct(k: Int) -> Bag {
+    let b = Box(name="struct {k}")
+    Bag(f={ say(b) })
+}
+
+fun viaField(k: Int) -> N {
+    let b = Box(name="field {k}")
+    let n = N()
+    n.onTap = { say(b) }
+    n
+}
+
+fun viaValue(k: Int) -> N {
+    let b = Box(name="value {k}")
+    let make: ((() -> ())?) -> N = { f -> N(onTap=f) }
+    make({ say(b) })
+}
+
+fun others() -> [Box] = [Box(name="wrong a"), Box(name="wrong b"), Box(name="wrong c"), Box(name="wrong d")]
+
+fun main() {
+    let a = viaOptional(1)
+    let g = viaGeneric(1)
+    let t = viaTwo(1)
+    let l = viaList(1)
+    let m = viaMap(1)
+    let s = viaStruct(1)
+    let f = viaField(1)
+    let v = viaValue(1)
+    let keep = others()
+    for n in [a, f, v] {
+        if let some(x) = n.onTap {
+            x()
+        }
+    }
+    (g.v)()
+    for x in t + l {
+        x()
+    }
+    for (_, x) in m {
+        x()
+    }
+    (s.f)()
+    print(keep.count)
+}

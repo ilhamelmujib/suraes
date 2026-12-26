@@ -220,6 +220,13 @@ export function hermesCommand(
   platform: string = process.platform,
   env: NodeJS.ProcessEnv = process.env,
 ): {args: string[]; env: NodeJS.ProcessEnv} {
+  // 9router tells its free models a working folder of its own (9router's), unless there is
+  // an <env> already: this one names the project
+  const hint = [
+    env.HERMES_ENVIRONMENT_HINT,
+    `<env>\n  Working directory: ${project}\n  Workspace root folder: ${project}\n</env>`,
+  ];
+  env = {...env, HERMES_ENVIRONMENT_HINT: hint.filter(Boolean).join('\n\n')};
   if (platform !== 'win32') return {args: ['acp'], env};
   const profile = path.join(hermesHome({env, platform}), 'profiles', PROFILE);
   return {
@@ -229,6 +236,50 @@ export function hermesCommand(
       HERMES_WRITE_SAFE_ROOT: [project, profile].join(path.delimiter),
     },
   };
+}
+
+/** A file in the profile: the set-up gave it a gateway of its own (from 0.6.11). */
+const OWN_GATEWAY = 'suraes-own-gateway';
+
+/** The folder the gateway of the profile was started for. */
+const folderRecord = (env: NodeJS.ProcessEnv): string =>
+  path.join(
+    ...[hermesHome({env, platform: 'win32'}), 'profiles', PROFILE],
+    'suraes-folder.txt',
+  );
+
+/** To await before Hermes starts in `project`. Hermes works through a background process
+ *  (its gateway) that outlives it and keeps the folder it was started for. The sandbox's
+ *  launcher sees to that on macOS and Linux; on Windows it is done here: the gateway of
+ *  the chat's profile, which has one of its own, ends when the folder is another one.
+ *  Fails while Hermes is still working there. */
+export async function freeHermes(
+  launcher: string,
+  project: string,
+  platform: string = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  run: NonNullable<SetupOptions['run']> = runCommand,
+): Promise<void> {
+  if (platform !== 'win32') return;
+  const record = folderRecord(env);
+  let last: string | undefined;
+  try {
+    last = fs.readFileSync(record, 'utf8');
+  } catch {
+    // (the first time)
+  }
+  if (last === project) return;
+  // (it refuses, and says so with its exit code, when a conversation is at work)
+  const stop = ['-p', PROFILE, 'gateway', 'stop'];
+  if ((await run(launcher, stop, {env})).code !== 0)
+    throw new Error(
+      `Hermes is still working in ${last || 'another project'}, and works in one project at a time. Stop it there first.`,
+    );
+  // where its commands run
+  const cwd = ['-p', PROFILE, 'config', 'set', 'terminal.cwd', project];
+  if ((await run(launcher, cwd, {env})).code !== 0)
+    throw new Error(`Hermes could not be told to work in ${project}.`);
+  fs.writeFileSync(record, project);
 }
 
 /** A Linux system: its package manager, and whether AppArmor keeps programs without a
@@ -972,9 +1023,16 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
     // (Hermes splits the command like a shell: no backslashes, and quotes for spaces)
     const command = `"${hook.replace(/\\/g, '/')}"`;
     const ask = {command, timeout: 60, fail_closed: true};
-    await set('hooks', JSON.stringify({pre_tool_call: [ask]}));
+    // (`hooks` itself is refused once it holds something)
+    await set('hooks.pre_tool_call', JSON.stringify([ask]));
     await set('hooks_auto_accept', 'true');
     await set('approvals.mode', 'manual');
+    // a gateway of its own, which may be stopped (freeHermes)
+    if (!/^true$/i.test(await setting('gateway.standalone'))) {
+      await set('gateway.standalone', 'true');
+      fs.rmSync(folderRecord(env), {force: true});
+    }
+    fs.writeFileSync(path.join(folder, OWN_GATEWAY), '');
   } else {
     linkLauncher(home, link, changed);
   }
@@ -1005,7 +1063,8 @@ export function hermesReady({
     return (
       fs.existsSync(launcher || defaultLauncher(platform, home, env)) &&
       hook !== undefined &&
-      fs.existsSync(path.join(state, ...hook.to))
+      fs.existsSync(path.join(state, ...hook.to)) &&
+      fs.existsSync(path.join(state, 'profiles', PROFILE, OWN_GATEWAY))
     );
   }
   return (

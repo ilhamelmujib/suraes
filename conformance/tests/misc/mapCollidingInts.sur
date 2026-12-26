@@ -1,0 +1,116 @@
+// Maps with int, struct and tuple keys that were chosen to share slots of the index table:
+// as mapCollidingKeys.sur for str keys, the map goes over to a secret hash (`guardOn`,
+// runtime/coll.sur) and does all that a map does. The hashes here are those of the runtime.
+fun mix64(k: Int) -> Int {
+    let z = (k ^ k.shrU(33)).wrappingMul(-49064778989728563)
+    z ^ z.shrU(33)
+}
+
+struct Point {
+    x: Int
+    y: Int
+}
+
+/// Points that all have the same hash: the second field undoes what the first one did.
+fun samePoints(from: Int, count: Int) -> [Point] {
+    var out: [Point] = []
+    for i in from..<from + count {
+        out.append(Point(x=i, y=mix64(i).wrappingMul(31) ^ 5))
+    }
+    out
+}
+
+/// The same for a key with a text in it.
+fun sameNames(from: Int, count: Int) -> [(String, Int)] {
+    var out: [(String, Int)] = []
+    for i in from..<from + count {
+        let s = "name {i}"
+        out.append((s, mix64(s.hash()).wrappingMul(31) ^ 5))
+    }
+    out
+}
+
+/// Slots in the order in which a lookup goes through them in the end (coll.sur `findInt`),
+/// each a key that has it as its first slot; then keys that have to go through them.
+fun crowdedInts(count: Int, extra: Int) -> [Int] {
+    var full = List.filled(4096, false)
+    var out: [Int] = []
+    var i = 7
+    while out.count < count {
+        full[i] = true
+        out.append(i)
+        i = (i * 5 + 1) & 4095
+    }
+    var x = 100_000
+    var found = 0
+    while found < extra {
+        x += 1
+        var slot = (x ^ x.shrU(16) ^ x.shrU(32)) & 4095
+        var perturb = mix64(x)
+        var tries = 0
+        while full[slot] && tries < 100 {
+            perturb = perturb.shrU(5)
+            slot = (slot * 5 + perturb + 1) & 4095
+            tries += 1
+        }
+        if tries == 100 {
+            out.append(x)
+            found += 1
+        }
+    }
+    out
+}
+
+/// Does the same to a map and to lists, and compares them.
+fun check[K: Hashable](name: String, keys: [K], other: [K]) {
+    var m: [K: Int] = [:]
+    for (i, k) in keys.enumerate() {
+        m[k] = i
+    }
+    for (i, k) in keys.enumerate() {
+        assert(m.get(k) == some(i), "{name}: key {i}")
+        m[k] = i + 1000
+    }
+    for k in other {
+        assert(!m.containsKey(k) && m.get(k) == nil, "{name}: not there")
+    }
+    assert(m.keys() == keys && m.count == keys.count, "{name}: order")
+    var copy = m
+    copy[keys[0]] = -1
+    copy[other[0]] = 1
+    assert(m.get(keys[0]) == some(1000) && !m.containsKey(other[0]) && copy.count == keys.count + 1, "{name}: the copy")
+    var left: [K] = []
+    for (i, k) in keys.enumerate() {
+        if i % 100 == 0 {
+            m.remove(k)
+        } else {
+            left.append(k)
+        }
+    }
+    for k in other {
+        m[k] = 7
+        left.append(k)
+    }
+    assert(m.keys() == left, "{name}: after removing")
+    for (i, k) in keys.enumerate() {
+        assert(m.get(k) == (if i % 100 == 0 { nil } else { some(i + 1000) }), "{name}: key {i} after removing")
+    }
+    m.clear()
+    m[keys[1]] = 3
+    assert(m.get(keys[1]) == some(3) && m.get(keys[2]) == nil && m.count == 1, "{name}: used again")
+    let set: Set[K] = Set(keys)
+    assert(set.count == keys.count && set.contains(keys[9]) && !set.contains(other[0]), "{name}: a set")
+    print("{name}: ok")
+}
+
+fun main() {
+    let ints = crowdedInts(1950, 40)
+    check("ints", ints, [-1, 1 << 40, 99_999])
+    check("ints in a row", (0..<3000).toList(), [-1, 5000, 1 << 50])
+    check("structs", samePoints(0, 600), samePoints(600, 50))
+    check("tuples with a text", sameNames(0, 600), sameNames(600, 50))
+    arena {
+        check("in an arena", samePoints(0, 600), samePoints(600, 50))
+        check("ints in an arena", ints, [-1, 1 << 40, 99_999])
+    }
+}

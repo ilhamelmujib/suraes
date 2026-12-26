@@ -21,6 +21,11 @@ Install suraes so that `suraes` is on your `PATH`, or set the path in Zed's sett
 
 If the command is missing, Zed shows an error that says so.
 
+## An AI agent with free models
+
+Hermes works in Zed's agent panel: [../README.md](../README.md#hermes-an-ai-agent-with-free-models).
+An extension cannot add it (Zed takes agents only from its settings and from the ACP registry).
+
 ## Try it locally
 
 1. Install Rust with rustup (Zed then adds the `wasm32-wasip2` target itself).

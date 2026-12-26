@@ -156,6 +156,8 @@ public struct Response {
     public url: String = ""
     /// whether the request went over a connection kept from an earlier request
     public reused: Bool = false
+    /// whether the body was longer than the client's `maxBody`, and only its start is here
+    public isCut: Bool = false
 
     /// The body as text.
     public fun text() -> Result[String, Error] = when net.text(self.body) {
@@ -295,6 +297,17 @@ public class Client {
     /// site go with a request to another site (`fetch`'s `credentials: "include"`). The server must
     /// allow it. Everywhere else a client has no cookies, and this does nothing.
     public let credentials: Bool = false
+    /// Asked before a new connection is used, with the server as the URL has it
+    /// (`https://example.com:443`) and the address it was made to (`93.184.216.34:443`,
+    /// `[2606:2800::1]:443`). When it says no, nothing is sent and the request fails. Redirects are
+    /// asked about too, and since the address is that of the connection itself, a name that answers
+    /// differently the second time gets past nothing: this is how a server that opens addresses
+    /// people send stays out of its own network (see `isPublicAddress`). In a browser it does nothing.
+    public let allows: ((String, String) -> Bool)? = nil
+    /// The most bytes of an answer's body that are kept in memory; 0: no limit. The rest is not
+    /// read: the response says `isCut`. The body is not asked for gzipped then, and stays as it
+    /// came. In a browser it does nothing.
+    public let maxBody: Int = 0
     idle: Mutex[[String: [Link]]] = Mutex([:])
     opened: Atomic[Int] = Atomic(0)
 
@@ -485,7 +498,7 @@ public class Client {
         if !given.containsKey("accept") {
             h += "Accept: */*\r\n"
         }
-        if !given.containsKey("accept-encoding") && toFile == "" && !stream {
+        if !given.containsKey("accept-encoding") && toFile == "" && !stream && self.maxBody == 0 {
             h += "Accept-Encoding: gzip\r\n"
         }
         if ctype != "" && !given.containsKey("content-type") {
@@ -538,6 +551,13 @@ public class Client {
     fun open(scheme: String, host: String, port: Int) -> Result[Link, Error] {
         let addr = if host.contains(":") { "[{host}]:{port}" } else { "{host}:{port}" }
         let c = net.connect(addr, timeout=self.timeout)?
+        if let some(f) = self.allows {
+            let peer = c.peerAddress()
+            if !f("{scheme}://{addr}", peer) {
+                c.close()
+                return err(Error.msg("connections to {peer} are not allowed"))
+            }
+        }
         c.setTimeout(self.timeout)
         self.opened.add(1)
         if scheme == "https" {
@@ -602,7 +622,7 @@ public class Client {
                 file.close()
             }
         }
-        readAnswer(link, m, call, toFile, onDownload, onData)
+        readAnswer(link, m, call, toFile, onDownload, onData, self.maxBody)
     }
 }
 
@@ -907,6 +927,9 @@ class Sink {
     total: Int = -1
     progress: ((Int, Int) -> ())? = nil
     stream: (([UInt8]) -> ())? = nil
+    /// how much memory may be used; 0: any
+    most: Int = 0
+    cut: Bool = false
 
     fun put(b: [UInt8], from: Int, to: Int) -> Result[(), Fail] {
         if to <= from {
@@ -926,7 +949,14 @@ class Sink {
                     return err(failed("cannot write the file: {e.message()}"))
                 }
             }
-            nil -> self.data.addAll(b[from:to])
+            nil -> {
+                if self.most > 0 && self.data.count + to - from > self.most {
+                    self.data.addAll(b[from:from + self.most - self.data.count])
+                    self.cut = true
+                    return err(failed("the body is over {self.most} bytes"))
+                }
+                self.data.addAll(b[from:to])
+            }
         }
         self.written += to - from
         if let some(p) = self.progress {
@@ -953,7 +983,7 @@ fun more(link: Link, inout buf: [UInt8], call: Call?) -> Result[Int, Fail] {
 
 /// Reads an answer: its head (past any 1xx), then its body by its length, in chunks, or to
 /// the end of the connection.
-fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: ((Int, Int) -> ())?, onData: (([UInt8]) -> ())?) -> Result[(Response, Bool), Fail] {
+fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: ((Int, Int) -> ())?, onData: (([UInt8]) -> ())?, most: Int) -> Result[(Response, Bool), Fail] {
     var buf: [UInt8] = []
     var got = 0
     var end = -1
@@ -1004,7 +1034,7 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
         }
         break
     }
-    let sink = Sink(progress=onDownload)
+    let sink = Sink(progress=onDownload, most=most)
     if status >= 200 && status < 300 {
         sink.stream = onData
     }
@@ -1023,10 +1053,11 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
     if let some(f) = sink.file {
         f.close()
     }
-    let keepBody = r?
+    // (a body cut short ends the reading with an error of its own)
+    let keepBody = if sink.cut { false } else { r? }
     var body = sink.data
     var hs = headers
-    if sink.file == nil && (headers.get("content-encoding") ?? "").lowercased() == "gzip" && !body.isEmpty {
+    if sink.file == nil && most == 0 && (headers.get("content-encoding") ?? "").lowercased() == "gzip" && !body.isEmpty {
         body = when compress.gunzip(body) {
             ok(x) -> x
             err(e) -> return err(failed("the gzip body is broken: {e.message()}"))
@@ -1036,7 +1067,7 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
     }
     let closeAsked = (headers.get("connection") ?? "").lowercased().contains("close")
     let keep = keepBody && version == "HTTP/1.1" && !closeAsked
-    ok((Response(status=status, headers=hs, body=body), keep))
+    ok((Response(status=status, headers=hs, body=body, isCut=sink.cut), keep))
 }
 
 /// Reads the body that starts at `pos` of `buf` into `sink`: whether the connection is left
@@ -1140,6 +1171,112 @@ fun readBody(link: Link, inout buf: [UInt8], pos0: Int, m: String, status: Int, 
 }
 
 // ---------- redirects ----------
+
+/// Whether `address` (`host:port`, `[host]:port` or a bare IP address) is one of the public
+/// internet: not this machine, a private or link-local network, a carrier's shared one, multicast
+/// or reserved for something else. What is not an IP address is not public.
+public fun isPublicAddress(address: String) -> Bool {
+    var host = address
+    if address.startsWith("[") {
+        host = (address[1:].splitOnce("]") ?? ("", "")).0
+    } else if address.split(":").count == 2 {
+        host = address.split(":")[0]
+    }
+    if !host.contains(":") {
+        return when ipv4(host) {
+            some(b) -> isPublic4(b)
+            nil -> false
+        }
+    }
+    let some(g) = ipv6(host) else { return false }
+    // an IPv4 address inside: mapped (::ffff:0:0/96), NAT64 (64:ff9b::/96)
+    let inner = [g[6] / 256, g[6] % 256, g[7] / 256, g[7] % 256]
+    let zeros = g[1] == 0 && g[2] == 0 && g[3] == 0 && g[4] == 0
+    if g[0] == 0 && zeros && g[5] == 65535 {
+        return isPublic4(inner)
+    }
+    if g[0] == 100 && g[1] == 65435 {
+        return g[2] == 0 && g[3] == 0 && g[4] == 0 && g[5] == 0 && isPublic4(inner)
+    }
+    // 6to4 carries one too
+    if g[0] == 8194 {
+        return isPublic4([g[1] / 256, g[1] % 256, g[2] / 256, g[2] % 256])
+    }
+    // only 2000::/3 is given out; without Teredo and the other protocol addresses (2001::/23) and documentation
+    if g[0] < 8192 || g[0] > 16383 {
+        return false
+    }
+    !(g[0] == 8193 && (g[1] < 512 || g[1] == 3512)) && !(g[0] == 16383 && g[1] < 4096)
+}
+
+fun isPublic4(b: [Int]) -> Bool {
+    let (x, y, z) = (b[0], b[1], b[2])
+    if x == 0 || x == 10 || x == 127 || x >= 224 {
+        return false
+    }
+    if (x == 100 && y >= 64 && y < 128) || (x == 169 && y == 254) || (x == 172 && y >= 16 && y < 32) {
+        return false
+    }
+    if x == 192 && (y == 168 || (y == 0 && (z == 0 || z == 2)) || (y == 88 && z == 99)) {
+        return false
+    }
+    !(x == 198 && (y == 18 || y == 19 || (y == 51 && z == 100))) && !(x == 203 && y == 0 && z == 113)
+}
+
+/// The four numbers of an IPv4 address.
+fun ipv4(text: String) -> [Int]? {
+    var out: [Int] = []
+    for part in text.split(".") {
+        let n = part.parseInt().ok() ?? return nil
+        if n < 0 || n > 255 || part.count > 3 {
+            return nil
+        }
+        out.append(n)
+    }
+    if out.count == 4 { some(out) } else { nil }
+}
+
+/// The eight numbers of an IPv6 address, written short (`::`) or with an IPv4 address at its end.
+fun ipv6(text: String) -> [Int]? {
+    let bare = (text.splitOnce("%") ?? (text, "")).0
+    let (left, right) = when bare.splitOnce("::") {
+        some((a, b)) -> (a, some(b))
+        nil -> (bare, nil)
+    }
+    let head = groups(left)?
+    let some(end) = right else { return if head.count == 8 { some(head) } else { nil } }
+    let tail = groups(end)?
+    if head.count + tail.count > 7 {
+        return nil
+    }
+    var out = head
+    for _ in 0..<(8 - head.count - tail.count) {
+        out.append(0)
+    }
+    out.addAll(tail)
+    some(out)
+}
+
+fun groups(text: String) -> [Int]? {
+    var out: [Int] = []
+    if text.isEmpty {
+        return some(out)
+    }
+    for part in text.split(":") {
+        if part.contains(".") {
+            let b = ipv4(part)?
+            out.append(b[0] * 256 + b[1])
+            out.append(b[2] * 256 + b[3])
+            continue
+        }
+        let n = hexSize(part)
+        if part.isEmpty || part.count > 4 || n < 0 {
+            return nil
+        }
+        out.append(n)
+    }
+    some(out)
+}
 
 /// The URL `loc` names, seen from `base` (absolute, from the host's root, or relative).
 fun resolve(base: String, loc: String) -> String {

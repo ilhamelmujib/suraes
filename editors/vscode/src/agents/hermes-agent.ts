@@ -103,17 +103,23 @@ export class HermesAgent implements AgentBackend {
   private size: number | undefined;
   private used = 0;
   private started = 0;
+  private readonly prepare: (() => Promise<void>) | undefined;
+  /** The start that is being prepared; dispose() forgets it. */
+  private preparing: Promise<void> | undefined;
 
   /**
    * @param command `hermes-here` (the sandboxed launcher)
    * @param project the folder Hermes works in, and the only one it may write
+   * @param prepare awaited before each start; its failure is shown instead of a start
    */
   constructor(
     command: string,
     project: string,
     env: NodeJS.ProcessEnv = process.env,
     args: readonly string[] = ['acp'],
+    prepare?: () => Promise<void>,
   ) {
+    this.prepare = prepare;
     this.command = command;
     this.project = project;
     this.env = env;
@@ -137,7 +143,27 @@ export class HermesAgent implements AgentBackend {
   }
 
   start(): void {
-    if (this.child) return;
+    if (this.child || this.preparing) return;
+    if (!this.prepare) {
+      this.launch();
+      return;
+    }
+    this.emit({type: 'loading', stage: 'model'});
+    const preparing = (this.preparing = this.prepare().then(
+      () => {
+        if (this.preparing !== preparing) return;
+        this.preparing = undefined;
+        this.launch();
+      },
+      (err: Error) => {
+        if (this.preparing !== preparing) return;
+        this.preparing = undefined;
+        this.emit({type: 'error', message: err.message});
+      },
+    ));
+  }
+
+  private launch(): void {
     this.ready = false;
     this.busy = false;
     this.buffer = '';
@@ -619,6 +645,7 @@ export class HermesAgent implements AgentBackend {
   dispose(): void {
     const child = this.child;
     this.child = undefined;
+    this.preparing = undefined;
     this.ready = false;
     if (child) {
       child.stdin.end();

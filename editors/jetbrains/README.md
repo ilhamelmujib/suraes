@@ -10,8 +10,12 @@ JetBrains IDEs, from 2025.3 (Android Studio Panda 1).
 - **Run suraes File** and **Test suraes File**, in the context menu of the editor and
   of the Project view: the file runs in the Run window.
 - Comment toggling and bracket matching.
+- **Tools | Set Up Hermes (Free AI Agent)**: an AI agent with free models, for the AI Chat of
+  the plugin [JetBrains AI Assistant](https://plugins.jetbrains.com/plugin/22282-jetbrains-ai-assistant).
+  It needs Node.js 20 or later, but no account and no subscription. What it installs and what
+  it may do: [../README.md](../README.md#hermes-an-ai-agent-with-free-models).
 
-The chat of the VS Code extension is not in this plugin.
+The chat of the VS Code extension itself is not in this plugin.
 
 ## Requirements
 
@@ -41,12 +45,14 @@ From a release: download `suraes-jetbrains-<version>.zip` from the
 ./gradlew runIde                          # an IDE with the plugin, to try it
 ```
 
-Java 21 is needed. The build downloads IntelliJ IDEA (`platformVersion` in
+Java 21 and Node.js are needed. The build downloads IntelliJ IDEA (`platformVersion` in
 gradle.properties); `-PlocalIde="/Applications/Android Studio.app"` uses an installed IDE
 instead.
 
 - The grammar and the language configuration are not copied here: the build takes them
   from [`../vscode`](../vscode), into the folder `textmate` of the plugin.
+- The set-up of Hermes comes from there too (`src/cli/hermes-setup.ts`, one file in the
+  folder `hermes` of the plugin); the build runs `npm ci` in `../vscode` when needed.
 - `test` runs the lookup of the `suraes` command, and, in a headless IDE, that the
   grammar is found and gives `.sur` files their scopes.
 - `verifyPlugin` is JetBrains' Plugin Verifier, which the marketplace runs too.
