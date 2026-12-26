@@ -312,6 +312,15 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Changed
 
+- **The language server answers an edit many times faster in a large program.** `suraes lsp`
+  parses only the files whose text changed and checks only the functions that changed; what it
+  knows of the others stays good until a declaration changes, and then all of the program is
+  checked again once the editor is quiet. An edit in the compiler's own `lsp.sur` took 2.4 s on
+  a busy M-series Mac and takes about 0.07 s. Several edits that wait are answered once.
+- **The language server does not stop at the first syntax error.** It reports every one, goes on
+  checking the functions that do parse, and hover and go to definition keep working while a line
+  is half typed. A missing `)`, `]` or `}` is reported where it is missing, not at the end of
+  the file. `suraes check` and `suraes build` still stop at the first syntax error.
 - **Base64 with line breaks is about three times as fast on arm64.** `std.base64` with a line
   length (the 76 characters of mail, the 64 of PEM) now goes through a NEON kernel line by line,
   as the text in one line already did: 10 KB in 2.0 µs instead of 5.7 µs.
@@ -548,6 +557,12 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **A JSON object with many keys no longer takes quadratic time.** The reader compared every key
+  with all before it to find duplicates: 40,000 keys (0.5 MB) took seconds, so a small request could
+  keep a processor of a web server busy, also without a login. From 32 keys on it uses a hash table
+  with a random secret, so nobody can choose keys that collide either: 80,000 keys take 25 ms
+  instead of 7.5 s, and objects of 64 to 200 keys are read a third faster. For a duplicate the last value still wins, at
+  the place of the first. Update a server that reads JSON from outside.
 - **Windows: `Conn.shutdown` wakes a task that is already reading.** The read went on until the
   other side closed or the connection's timeout ran out; the web package's `server.stop(grace=)`
   took a minute because of it. A read after `shutdown` now reads the end there too, instead of

@@ -12,7 +12,8 @@ import { installSuraes, releaseTarget } from '../src/services/suraes-install.ts'
 
 assert.equal(releaseTarget('darwin', 'arm64'), 'aarch64-macos');
 assert.equal(releaseTarget('linux', 'x64'), 'x86_64-linux');
-assert.equal(releaseTarget('win32', 'x64'), undefined, 'no release for Windows yet');
+assert.equal(releaseTarget('win32', 'arm64'), 'x86_64-windows');
+assert.equal(releaseTarget('freebsd', 'x64'), undefined, 'no release for it');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'suraes-install-'));
 const target = 'aarch64-macos';
@@ -54,7 +55,7 @@ try {
   assert.equal(findSuraes('', none(home)), installed, 'installed where it is looked for');
   assert.equal(await installSuraes({ target, repository, home }), installed, 'again, over the old one');
   assert.deepEqual(fs.readdirSync(path.join(home, '.suraes')), ['bin'], 'nothing is left behind');
-  await assert.rejects(installSuraes({ target: 'x86_64-linux', repository, home }), /has no/);
+  await assert.rejects(installSuraes({ target: 'x86_64-linux', repository, home }), /no download for x86_64-linux/);
 } finally {
   server.close();
   fs.rmSync(dir, { recursive: true, force: true });

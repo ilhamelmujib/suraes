@@ -9,8 +9,7 @@ import type {HostMessage} from '../../../chat-core/src/index.ts';
 import {HERMES} from '../services/model-catalog.ts';
 import {
   SetupError,
-  missingOnLinux,
-  runCommand,
+  missingPackages,
   setupHermes,
 } from '../services/hermes-setup.ts';
 import {expandHome} from '../services/suraes-bin.ts';
@@ -160,7 +159,7 @@ export class HermesSetupFlow {
       message,
       {
         modal: true,
-        detail: `This runs in a terminal and asks for your password:\n\n${command}`,
+        detail: `This runs in a terminal, which may ask for your password:\n\n${command}`,
       },
       install,
     );
@@ -179,8 +178,7 @@ export class HermesSetupFlow {
           !token.isCancellationRequested &&
           terminal.exitStatus === undefined
         ) {
-          if ((await missingOnLinux(runCommand, process.env)).length === 0)
-            return true;
+          if ((await missingPackages()).length === 0) return true;
           await new Promise(r => setTimeout(r, 2000));
         }
         return false;

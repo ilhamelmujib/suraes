@@ -1,4 +1,4 @@
-// Sets up Hermes Agent for the chat on macOS and Linux, from nothing: 9router (a router on this
+// Sets up Hermes Agent for the chat on macOS, Linux and Windows, from nothing: 9router (a router on this
 // machine) with a key and a combo of free models that need no account, Hermes itself,
 // its settings pointed at 9router, and the sandbox that keeps it in the open folder.
 // What is there already is kept: each step looks first. No VS Code API here: the
@@ -41,6 +41,16 @@ const HERMES_INSTALL_FLAGS = [
   '--skip-browser',
   '--skip-computer-use',
   '--no-gateway-service',
+];
+
+/** The same on Windows (its installer brings git and Python). */
+const HERMES_INSTALL_WINDOWS =
+  'https://hermes-agent.nousresearch.com/install.ps1';
+const HERMES_INSTALL_WINDOWS_FLAGS = [
+  '-NonInteractive',
+  '-SkipBrowser',
+  '-SkipComputerUse',
+  '-NoGatewayService',
 ];
 
 /** How a command of the set-up runs. */
@@ -99,6 +109,24 @@ export interface SetupOptions {
   ) => () => void;
 }
 
+/** ~/.local/bin/hermes-here, to the launcher in ~/.hermes. */
+function linkLauncher(home: string, link: string, changed: string[]): void {
+  const target = path.join(home, '.hermes', 'hermes-here.sh');
+  let linked: string | undefined;
+  try {
+    linked = fs.readlinkSync(link);
+  } catch {
+    linked = undefined;
+  }
+  if (linked !== target) {
+    fs.mkdirSync(path.dirname(link), {recursive: true});
+    if (fs.existsSync(link) || linked !== undefined)
+      fs.renameSync(link, `${link}.before-suraes`);
+    fs.symlinkSync(target, link);
+    changed.push('linked ~/.local/bin/hermes-here');
+  }
+}
+
 /** What router-setup.js answers. */
 interface RouterSetup {
   readonly ok: boolean;
@@ -125,7 +153,18 @@ interface SandboxFile {
 
 /** The files of the sandbox, from the extension's hermes/ folder, and where they go: a
  *  profile of sandbox-exec on macOS, bubblewrap on Linux. */
-const SANDBOX_FILES: Record<'darwin' | 'linux', readonly SandboxFile[]> = {
+const SANDBOX_FILES: Record<
+  'darwin' | 'linux' | 'win32',
+  readonly SandboxFile[]
+> = {
+  // no sandbox: a hook that asks before each command, in a Hermes profile of its own
+  win32: [
+    {
+      from: 'ask.py',
+      to: ['profiles', 'suraes', 'agent-hooks', 'ask.py'],
+      mode: 0o644,
+    },
+  ],
   darwin: [
     {from: 'sandbox.sb', to: ['.hermes', 'sandbox.sb'], mode: 0o644},
     {
@@ -144,9 +183,52 @@ const SANDBOX_FILES: Record<'darwin' | 'linux', readonly SandboxFile[]> = {
   ],
 };
 
-/** Whether the set-up works on this system (its sandbox exists there). */
+/** Whether the set-up works on this system. */
 export function canSetUpHermes(platform: string = process.platform): boolean {
-  return platform === 'darwin' || platform === 'linux';
+  return platform in SANDBOX_FILES;
+}
+
+/** The Hermes profile of the chat on Windows. */
+const PROFILE = 'suraes';
+
+/** Hermes's folder: ~/.hermes, on Windows %LOCALAPPDATA%\\hermes. */
+export function hermesHome({
+  home = os.homedir(),
+  env = process.env,
+  platform = process.platform,
+}: {home?: string; env?: NodeJS.ProcessEnv; platform?: string} = {}): string {
+  if (platform !== 'win32') return path.join(home, '.hermes');
+  const local = env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+  return env.HERMES_HOME || path.join(local, 'hermes');
+}
+
+/** The launcher the set-up makes: Hermes in its sandbox; on Windows Hermes itself. */
+export function defaultLauncher(
+  platform: string = process.platform,
+  home = os.homedir(),
+  env = process.env,
+): string {
+  return platform === 'win32'
+    ? path.join(hermesHome({home, env, platform}), 'bin', 'hermes.exe')
+    : path.join(home, '.local', 'bin', 'hermes-here');
+}
+
+/** How `launcher` runs Hermes for the chat, in `project`. */
+export function hermesCommand(
+  launcher: string,
+  project: string,
+  platform: string = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): {args: string[]; env: NodeJS.ProcessEnv} {
+  if (platform !== 'win32') return {args: ['acp'], env};
+  const profile = path.join(hermesHome({env, platform}), 'profiles', PROFILE);
+  return {
+    args: ['-p', PROFILE, 'acp'],
+    env: {
+      ...env,
+      HERMES_WRITE_SAFE_ROOT: [project, profile].join(path.delimiter),
+    },
+  };
 }
 
 /** A Linux system: its package manager, and whether AppArmor keeps programs without a
@@ -184,12 +266,13 @@ export function packagesCommand(
   const names = packages.join(' ');
   switch (manager) {
     case 'apt-get': {
-      const install = `sudo apt-get update && sudo apt-get install -y ${names}`;
-      // Ubuntu's own profile for bubblewrap, which it ships but does not turn on
-      const profile = 'bwrap-userns-restrict';
-      return restricted
-        ? `${install} apparmor-profiles && sudo cp /usr/share/apparmor/extra-profiles/${profile} /etc/apparmor.d/ && sudo apparmor_parser -r /etc/apparmor.d/${profile}`
-        : install;
+      const install = `apt-get update && apt-get install -y ${names}`;
+      if (!restricted) return `sudo sh -c '${install}'`;
+      // Ubuntu's own profile for bubblewrap: on in 26.04, only shipped before
+      const name = 'bwrap-userns-restrict';
+      const on = `/etc/apparmor.d/${name}`;
+      const shipped = `/usr/share/apparmor/extra-profiles/${name}`;
+      return `sudo sh -c '${install} apparmor-profiles && { test -e ${on} || { cp ${shipped} ${on} && apparmor_parser -r ${on}; }; }'`;
     }
     case 'dnf':
       return `sudo dnf install -y ${names}`;
@@ -223,12 +306,23 @@ function startBackground(
   [program = '', ...args]: readonly string[],
   env: NodeJS.ProcessEnv,
 ): () => void {
-  const child = spawn(program, args, {env, detached: true, stdio: 'ignore'});
+  const child = spawn(program, args, {
+    env,
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  });
   child.on('error', () => {});
   child.unref();
   return () => {
+    if (!child.pid) return;
+    if (process.platform === 'win32') {
+      const tree = ['/pid', String(child.pid), '/t', '/f'];
+      spawn('taskkill', tree, {stdio: 'ignore', windowsHide: true});
+      return;
+    }
     try {
-      if (child.pid) process.kill(-child.pid, 'SIGTERM');
+      process.kill(-child.pid, 'SIGTERM');
     } catch {
       // already gone
     }
@@ -269,6 +363,27 @@ WantedBy=default.target
   return (await run('systemctl', enable, {env})).code === 0;
 }
 
+/** 9router at each login on Windows: a script in the Startup folder, without a window (its
+ *  own autostart does the same, but listens on every network). */
+function startAtWindowsLogin(
+  env: NodeJS.ProcessEnv,
+  command: readonly string[],
+): boolean {
+  const startup = path.join(
+    ...[env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs'],
+    'Startup',
+  );
+  if (!path.isAbsolute(startup) || !fs.existsSync(startup)) return false;
+  const line = command.map(c => `""${c}""`).join(' ');
+  const script = `CreateObject("WScript.Shell").Run "${line}", 0, False\r\n`;
+  // UTF-16 with its mark: a user's name may have any letters
+  fs.writeFileSync(
+    path.join(startup, '9router.vbs'),
+    Buffer.from(`\ufeff${script}`, 'utf16le'),
+  );
+  return true;
+}
+
 /** Whether new files may be made in `dir`, or in the nearest folder above it that exists. */
 function writable(dir: string): boolean {
   for (let d = dir; ; d = path.dirname(d)) {
@@ -303,6 +418,7 @@ function newer(a: string, b: string): number {
  *  newest, Volta. Undefined when there is none. */
 export function findNode({env = process.env, home = os.homedir()}: Where = {}):
   string | undefined {
+  if (process.platform === 'win32') return findNodeOnWindows(env);
   const dirs = (env.PATH || '').split(path.delimiter).filter(Boolean);
   dirs.push(
     '/opt/homebrew/bin',
@@ -322,6 +438,35 @@ export function findNode({env = process.env, home = os.homedir()}: Where = {}):
       return dir;
   }
   return undefined;
+}
+
+function findNodeOnWindows(env: NodeJS.ProcessEnv): string | undefined {
+  // (the variable is "Path" there, and a copy of process.env is case-sensitive)
+  const dirs = (env.PATH || env.Path || '').split(path.delimiter);
+  dirs.push(
+    path.join(env.ProgramFiles || 'C:\\Program Files', 'nodejs'),
+    path.join(env.LOCALAPPDATA || '', 'Programs', 'nodejs'),
+    env.NVM_SYMLINK || '',
+  );
+  return dirs.find(
+    d =>
+      path.isAbsolute(d) &&
+      fs.existsSync(path.join(d, 'node.exe')) &&
+      fs.existsSync(path.join(d, NPM_CLI)),
+  );
+}
+/** npm as a program of node: `npm` itself is a .cmd there, which needs a shell. */
+const NPM_CLI = path.join('node_modules', 'npm', 'bin', 'npm-cli.js');
+
+/** What the system lacks for the set-up, by the name of its package. */
+export async function missingPackages(
+  run: NonNullable<SetupOptions['run']> = runCommand,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: string = process.platform,
+): Promise<string[]> {
+  if (platform === 'linux') return missingOnLinux(run, env);
+  if (platform === 'win32') return findNode({env}) ? [] : ['Node.js'];
+  return [];
 }
 
 /** Whether something listens on localhost:`port`. */
@@ -378,6 +523,7 @@ export function runCommand(
         env,
         cwd,
         stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
       });
     } catch (err) {
       log?.(`${command}: ${(err as Error).message}\n`);
@@ -486,11 +632,12 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
     : waitListening;
   const changed: string[] = [];
   const platform = o.platform || process.platform;
-  if (platform !== 'darwin' && platform !== 'linux') {
+  if (platform !== 'darwin' && platform !== 'linux' && platform !== 'win32') {
     throw new SetupError(
-      'Setting up Hermes here needs macOS or Linux (its sandbox uses theirs). On other systems, install Hermes yourself and set "suraes.chat.hermesPath".',
+      'Setting up Hermes here needs macOS, Linux or Windows. On other systems, install Hermes yourself and set "suraes.chat.hermesPath".',
     );
   }
+  const windows = platform === 'win32';
 
   // 0. on Linux: the sandbox and what Hermes's installer needs, from the system's packages
   if (platform === 'linux') {
@@ -510,23 +657,39 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
   // 1. node, for 9router
   step('Looking for Node.js');
   const nodeDir = (o.findNode || findNode)({env, home});
+  if (!nodeDir && windows)
+    throw new SetupError(
+      'Hermes needs Node.js, for 9router.',
+      'packages',
+      'winget install --exact --id OpenJS.NodeJS.LTS',
+    );
   if (!nodeDir)
     throw new SetupError(
       '9router needs Node.js (version 20 or later). Install it, then set up Hermes again.',
       'node',
     );
-  const withNode = {
-    ...env,
-    PATH: `${nodeDir}${path.delimiter}${env.PATH || '/usr/bin:/bin'}`,
+  const {Path: windowsPath, ...others} = env;
+  // Windows's own PowerShell, which runs the installer, must not get the modules of a
+  // PowerShell 7 that VS Code was started from: it fails with them
+  if (windows)
+    for (const k of Object.keys(others))
+      if (k.toLowerCase() === 'psmodulepath') delete others[k];
+  const withNode: NodeJS.ProcessEnv = {
+    ...others,
+    PATH: `${nodeDir}${path.delimiter}${env.PATH || windowsPath || '/usr/bin:/bin'}`,
   };
-  const node = path.join(nodeDir, 'node');
-  const npm = path.join(nodeDir, 'npm');
+  const node = path.join(nodeDir, windows ? 'node.exe' : 'node');
+  const [npm, ...npmFirst] = windows
+    ? [node, path.join(nodeDir, NPM_CLI)]
+    : [path.join(nodeDir, 'npm')];
 
   // 2. 9router
   cancelled();
   step('Installing 9router');
   const globalRoot = async (...where: string[]) =>
-    (await run(npm, ['root', '-g', ...where], {env: withNode})).out.trim();
+    (
+      await run(npm, [...npmFirst, 'root', '-g', ...where], {env: withNode})
+    ).out.trim();
   let pkg = path.join(await globalRoot(), '9router');
   // a Node.js of the system keeps its packages where only root may write
   const own = ['--prefix', path.join(home, '.local')];
@@ -540,9 +703,13 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
   }
   if (!fs.existsSync(path.join(pkg, 'cli.js'))) {
     log(`$ npm install -g ${[...where, '9router'].join(' ')}\n`);
-    const r = await run(npm, ['install', '-g', ...where, '9router'], {
-      env: withNode,
-    });
+    const r = await run(
+      npm,
+      [...npmFirst, 'install', '-g', ...where, '9router'],
+      {
+        env: withNode,
+      },
+    );
     if (r.code !== 0)
       throw new SetupError(
         'npm could not install 9router (see the output).',
@@ -618,6 +785,9 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
     let atLogin = true;
     if (platform === 'linux') {
       atLogin = await startWithSystemd(run, home, withNode, command);
+    } else if (windows) {
+      atLogin = startAtWindowsLogin(env, command);
+      background(command, withNode);
     } else {
       const autostart = path.join(pkg, 'src', 'cli', 'tray', 'autostart.js');
       const script = `require(${JSON.stringify(autostart)}).enableAutoStart(${JSON.stringify(path.join(pkg, 'cli.js'))})`;
@@ -644,20 +814,36 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
   // 5. Hermes
   cancelled();
   step('Installing Hermes Agent (a few minutes)');
-  const hermes = path.join(home, '.local', 'bin', 'hermes');
+  const state = hermesHome({home, env, platform});
+  const hermes = windows
+    ? defaultLauncher(platform, home, env)
+    : path.join(home, '.local', 'bin', 'hermes');
   if (!executable(hermes)) {
     // to a file first: a download that breaks off is not run by half
     const install = async (): Promise<CommandResult> => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-install-'));
       try {
-        const file = path.join(dir, 'install.sh');
-        const get = ['-fsSL', HERMES_INSTALL, '-o', file];
+        const file = path.join(dir, windows ? 'install.ps1' : 'install.sh');
+        const from = windows ? HERMES_INSTALL_WINDOWS : HERMES_INSTALL;
+        const get = ['-fsSL', from, '-o', file];
         log(`$ curl ${get.join(' ')}\n`);
         const got = await run('curl', get, {env: withNode});
         if (got.code !== 0) return got;
-        const args = [file, ...HERMES_INSTALL_FLAGS];
-        log(`$ bash ${args.join(' ')}\n`);
-        return await run('/bin/bash', args, {env: withNode, cwd: home});
+        const [shell, args] = windows
+          ? [
+              'powershell.exe',
+              [
+                '-NoProfile',
+                '-ExecutionPolicy',
+                'Bypass',
+                '-File',
+                file,
+                ...HERMES_INSTALL_WINDOWS_FLAGS,
+              ],
+            ]
+          : ['/bin/bash', [file, ...HERMES_INSTALL_FLAGS]];
+        log(`$ ${path.basename(shell)} ${args.join(' ')}\n`);
+        return await run(shell, args, {env: withNode, cwd: home});
       } finally {
         fs.rmSync(dir, {recursive: true, force: true});
       }
@@ -681,14 +867,40 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
   // 6. Hermes's model: 9router's combo (asked first when Hermes has a model of its own)
   cancelled();
   step('Pointing Hermes at 9router');
-  const current = (
-    await run(hermes, ['config', 'get', 'model.base_url'], {env: withNode})
-  ).out.trim();
-  const provider = (
-    await run(hermes, ['config', 'get', 'model.provider'], {env: withNode})
-  ).out.trim();
+  // on Windows a profile of its own: what asks there is not for the user's other Hermes
+  const folder = windows ? path.join(state, 'profiles', PROFILE) : state;
+  const first = windows ? ['-p', PROFILE] : [];
+  const fresh = windows && !fs.existsSync(folder);
+  if (fresh) {
+    const made = await run(hermes, ['profile', 'create', PROFILE], {
+      env: withNode,
+    });
+    if (made.code !== 0)
+      throw new SetupError(
+        `hermes profile create ${PROFILE} failed (see the output).`,
+        'log',
+      );
+    changed.push(`made the Hermes profile "${PROFILE}"`);
+  }
+  const setting = async (name: string): Promise<string> =>
+    (
+      await run(hermes, [...first, 'config', 'get', name], {env: withNode})
+    ).out.trim();
+  const set = async (name: string, value: string): Promise<void> => {
+    const s = await run(hermes, [...first, 'config', 'set', name, value], {
+      env: withNode,
+    });
+    if (s.code !== 0)
+      throw new SetupError(
+        `hermes config set ${name} failed (see the output).`,
+        'log',
+      );
+  };
+  const current = await setting('model.base_url');
+  const provider = await setting('model.provider');
   const usesRouter = current.includes(`:${ROUTER_PORT}`);
   const hasOwn =
+    !fresh &&
     !usesRouter &&
     /\S/.test(current + provider) &&
     !/^(auto|none|null)?$/.test(provider) &&
@@ -700,7 +912,7 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
         `Hermes now uses ${current || provider}. Use 9router's free models instead?`,
       )))
   ) {
-    const envFile = path.join(home, '.hermes', '.env');
+    const envFile = path.join(folder, '.env');
     let text = '';
     try {
       text = fs.readFileSync(envFile, 'utf8');
@@ -721,7 +933,7 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
         models: {[COMBO]: {}},
       },
     ]);
-    const settings = [
+    const settings: [string, string][] = [
       ['model.provider', 'custom'],
       ['model.default', COMBO],
       ['model.base_url', ROUTER_URL],
@@ -731,23 +943,16 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
       ['custom_providers', provider9],
       ['terminal.backend', 'local'],
     ];
-    for (const [k, v] of settings) {
-      const s = await run(hermes, ['config', 'set', k, v], {env: withNode});
-      if (s.code !== 0)
-        throw new SetupError(
-          `hermes config set ${k} failed (see the output).`,
-          'log',
-        );
-    }
+    for (const [k, v] of settings) await set(k, v);
     changed.push(`set Hermes's model to 9router's "${COMBO}"`);
   }
 
   // 7. the sandbox (a file of ours that is older is replaced; one changed by hand is kept aside)
   cancelled();
-  step('Installing the sandbox');
+  step(windows ? 'Making Hermes ask first' : 'Installing the sandbox');
   for (const f of SANDBOX_FILES[platform]) {
     const want = fs.readFileSync(path.join(o.bundle, f.from), 'utf8');
-    const to = path.join(home, ...f.to);
+    const to = path.join(windows ? state : home, ...f.to);
     let have: string | undefined;
     try {
       have = fs.readFileSync(to, 'utf8');
@@ -759,22 +964,19 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
     if (have !== undefined) fs.copyFileSync(to, `${to}.before-suraes`);
     fs.writeFileSync(to, want, {mode: f.mode});
     fs.chmodSync(to, f.mode);
-    changed.push(`wrote ~/${f.to.join('/')}`);
+    changed.push(`wrote ${windows ? to : `~/${f.to.join('/')}`}`);
   }
-  const link = path.join(home, '.local', 'bin', 'hermes-here');
-  const target = path.join(home, '.hermes', 'hermes-here.sh');
-  let linked: string | undefined;
-  try {
-    linked = fs.readlinkSync(link);
-  } catch {
-    linked = undefined;
-  }
-  if (linked !== target) {
-    fs.mkdirSync(path.dirname(link), {recursive: true});
-    if (fs.existsSync(link) || linked !== undefined)
-      fs.renameSync(link, `${link}.before-suraes`);
-    fs.symlinkSync(target, link);
-    changed.push('linked ~/.local/bin/hermes-here');
+  const link = defaultLauncher(platform, home, env);
+  if (windows) {
+    const hook = path.join(folder, 'agent-hooks', 'ask.py');
+    // (Hermes splits the command like a shell: no backslashes, and quotes for spaces)
+    const command = `"${hook.replace(/\\/g, '/')}"`;
+    const ask = {command, timeout: 60, fail_closed: true};
+    await set('hooks', JSON.stringify({pre_tool_call: [ask]}));
+    await set('hooks_auto_accept', 'true');
+    await set('approvals.mode', 'manual');
+  } else {
+    linkLauncher(home, link, changed);
   }
 
   // 8. one short question to the free models
@@ -785,13 +987,29 @@ export async function setupHermes(o: SetupOptions): Promise<SetupResult> {
   return {changed, model: COMBO, routerOk: answer.ok, launcher: link};
 }
 
-/** Whether Hermes looks set up: its command, and the sandboxed launcher. */
+/** Whether Hermes looks set up: its command, and what keeps it in the open folder. */
 export function hermesReady({
   home = os.homedir(),
   launcher,
-}: {home?: string; launcher?: string} = {}): boolean {
+  platform = process.platform,
+  env = process.env,
+}: {
+  home?: string;
+  launcher?: string;
+  platform?: string;
+  env?: NodeJS.ProcessEnv;
+} = {}): boolean {
+  if (platform === 'win32') {
+    const [hook] = SANDBOX_FILES.win32;
+    const state = hermesHome({home, env, platform});
+    return (
+      fs.existsSync(launcher || defaultLauncher(platform, home, env)) &&
+      hook !== undefined &&
+      fs.existsSync(path.join(state, ...hook.to))
+    );
+  }
   return (
     executable(path.join(home, '.local', 'bin', 'hermes')) &&
-    executable(launcher || path.join(home, '.local', 'bin', 'hermes-here'))
+    executable(launcher || defaultLauncher(platform, home, env))
   );
 }

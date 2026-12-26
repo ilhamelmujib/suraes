@@ -2,7 +2,7 @@
   "name": "suraes",
   "displayName": "suraes",
   "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server, and a chat with a local model.",
-  "version": "0.6.9",
+  "version": "0.6.10",
   "publisher": "suraes",
   "icon": "icon.png",
   "license": "Apache-2.0",
@@ -265,7 +265,7 @@
         "suraes.chat.hermesPath": {
           "type": "string",
           "default": "~/.local/bin/hermes-here",
-          "markdownDescription": "The launcher of **Hermes**, the agent you can choose in the model list: it runs `hermes acp` in a sandbox that lets Hermes write only in the open folder. Hermes uses the models of `~/.hermes/config.yaml`."
+          "markdownDescription": "The launcher of **Hermes**, the agent you can choose in the model list: it runs `hermes acp` in a sandbox that lets Hermes write only in the open folder. On Windows, which has no such sandbox, the default is Hermes itself, set up to ask before each command. Hermes uses the models of `~/.hermes/config.yaml`."
         },
         "suraes.chat.hermesEdits": {
           "type": "string",
@@ -274,7 +274,7 @@
             "ask"
           ],
           "enumDescriptions": [
-            "Hermes creates and edits files in the open folder at once (its sandbox keeps it there); it still asks for sensitive files such as .env, and before commands",
+            "Hermes creates and edits files in the open folder at once (its sandbox keeps it there); it still asks for sensitive files such as .env. On Windows, without a sandbox, it always asks",
             "Hermes asks before each change to a file"
           ],
           "default": "auto",
@@ -283,7 +283,7 @@
         "suraes.chat.hermesModel": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The combo of this computer's 9router that **Hermes** answers with in the chat, as Hermes names it (`custom:9router:tokenrouter`): chosen in the model picker, under *9Router on this Mac*. Empty: the default model of Hermes's provider for this Mac's 9router (port 20128) in `~/.hermes/config.yaml`. The chat never uses a remote router."
+          "markdownDescription": "The combo of this computer's 9router that **Hermes** answers with in the chat, as Hermes names it (`custom:9router:tokenrouter`): chosen in the model picker, under *9Router on this computer*. Empty: the default model of Hermes's provider for this computer's 9router (port 20128) in `~/.hermes/config.yaml`. The chat never uses a remote router."
         },
         "suraes.chat.agentShowDiff": {
           "type": "boolean",

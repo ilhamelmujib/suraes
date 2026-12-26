@@ -1,0 +1,47 @@
+// Objects with many keys: from 32 on the reader finds duplicates through a table. The time
+// grows with the number of keys, a duplicate keeps the place of the first and has the value
+// of the last, and what fails in the middle frees what was read.
+import std.json as js
+
+@derive(Json)
+struct Some_ {
+    first: Int
+    last: Int
+}
+
+fun object(n: Int, more: String = "") -> String {
+    var parts: [String] = []
+    for i in 0..<n {
+        parts.append("\"key number {i}\": {i}")
+    }
+    "{{{parts.join(",")}{more}}}"
+}
+
+fun main() {
+    for n in [1, 14, 15, 16, 17, 31, 32, 33, 64, 65, 1000] {
+        // each key but the first comes a second time
+        let twice = "{object(n)[:-1]},{object(n).replace(": ", ": -")[1:]}"
+        let m = js.decode[[String: Int]](twice).ok() ?? [:]
+        var good = m.count == n
+        for (i, (k, v)) in m.items().enumerate() {
+            good = good && k == "key number {i}" && v == 0 - i
+        }
+        print(n, good)
+    }
+    // a hundred thousand: seconds when each key is compared with all before it
+    let big = object(100000, more=",\"first\":1,\"last\":2,\"first\":3")
+    print(js.decode[Some_](big))
+    print((js.decode[[String: Int]](big).ok() ?? [:]).count)
+    // tables in tables, and keys that are nearly the same, empty or not ASCII
+    var inner: [String] = []
+    for i in 0..<40 {
+        inner.append("\"{"a".repeat(i)}\":{object(20)},\"é{"b".repeat(i)}\":{i}")
+    }
+    let nested = "{{{inner.join(",")},\"aa\":1}}"
+    let v = js.decode[js.Value](nested)
+    print(v.isOk(), js.encode(v.ok() ?? js.Value.null).count)
+    // not finished
+    for bad in [",\"x\"", ",\"x\":", ",\"x\":1 2", ",7", ",\"key number 3\":[1,{{"] {
+        print(js.decode[js.Value](object(40, more=bad)).isErr())
+    }
+}

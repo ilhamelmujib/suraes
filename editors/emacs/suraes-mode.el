@@ -5,7 +5,7 @@
 ;; Author: Muhamad Ilham <ilhamelmujib@users.noreply.github.com>
 ;; Assisted-by: Claude:claude-fable-5-2
 ;; URL: https://github.com/ilhamelmujib/suraes-mode
-;; Version: 0.1.0
+;; Version: 0.1.1
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: languages
 ;; SPDX-License-Identifier: Apache-2.0

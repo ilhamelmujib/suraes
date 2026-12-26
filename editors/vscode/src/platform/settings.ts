@@ -2,6 +2,7 @@
 
 import * as vscode from 'vscode';
 import type {ChatSettings} from '../chat/ports.ts';
+import {defaultLauncher} from '../services/hermes-setup.ts';
 import {expandHome, findSuraes} from '../services/suraes-bin.ts';
 
 export function config(): vscode.WorkspaceConfiguration {
@@ -19,11 +20,13 @@ export function suraesPath(): string {
   return findSuraes(config().get<string>('path') || '', {folders});
 }
 
-/** The sandboxed Hermes launcher (see "suraes.chat.hermesPath"). */
+/** The Hermes launcher (see "suraes.chat.hermesPath"): sandboxed, but on Windows. */
 export function hermesPath(): string {
-  return expandHome(
-    config().get<string>('chat.hermesPath') || '~/.local/bin/hermes-here',
-  );
+  const set = config().get<string>('chat.hermesPath');
+  // the setting's default is the launcher of macOS and Linux
+  return set && set !== '~/.local/bin/hermes-here'
+    ? expandHome(set)
+    : defaultLauncher();
 }
 
 /** The model that was chosen: the setting, else $SURAES_AI_MODEL; `~` expanded. */
@@ -56,8 +59,11 @@ export function readChatSettings(): ChatSettings {
     systemMessage: c.get<string>('chat.systemMessage') || '',
     agentShowDiff: Boolean(c.get('chat.agentShowDiff')),
     trusted,
-    // made at once in a trusted folder, unless set to ask
-    hermesAutoEdits: trusted && c.get('chat.hermesEdits') !== 'ask',
+    // made at once in a trusted folder, unless set to ask; never without a sandbox
+    hermesAutoEdits:
+      trusted &&
+      process.platform !== 'win32' &&
+      c.get('chat.hermesEdits') !== 'ask',
     hermesModel: c.get<string>('chat.hermesModel') || '',
     modelFolders: c.get<string[]>('chat.modelFolders') || [],
     speech: {
