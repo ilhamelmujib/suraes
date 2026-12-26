@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.10
+
+- **Hermes on Windows**: "Set Up Hermes" works there too. Windows has no sandbox for it, so
+  in this chat Hermes asks before each command, before each change of a file, and before it
+  reads a file outside the open folder. It has a Hermes profile of its own, `suraes`, for
+  that: your other Hermes stays as it is.
+- On Linux the set-up installs its packages on Ubuntu 26.04 too, and its command works in
+  every shell.
+- "Install suraes" is ready for Windows, from the first release of suraes that has it.
+
 ## 0.6.9
 
 - **Hermes on Linux**: "Set Up Hermes" works there too, with a sandbox of bubblewrap that

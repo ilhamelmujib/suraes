@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { setupHermes, canSetUpHermes, packagesCommand, hermesReady, findNode, withEnvValue, SetupError, KEY_ENV } from '../src/services/hermes-setup.ts';
+import { setupHermes, canSetUpHermes, hermesCommand, packagesCommand, hermesReady, findNode, withEnvValue, SetupError, KEY_ENV } from '../src/services/hermes-setup.ts';
 const bundle = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'hermes');
 
 assert.equal(withEnvValue('', 'K', 'v'), 'K=v\n');
@@ -165,9 +165,71 @@ module.exports = { configure() {}, getSettings: ok({ requireApiKey: true }), get
   assert.deepEqual(fakeRouter([{ id: 'oc/new', capabilities: tools(1e6) }]), ['oc/a', 'oc/b', 'oc/new'], 'the preferred ones, though not listed');
   assert.deepEqual(fakeRouter([{ id: 'oc/z', capabilities: tools(1e6) }, { id: 'oc/b', context_length: 2e5, capabilities: { tools: true } }, { id: 'oc/small', capabilities: tools(8000) }, { id: 'x/y', capabilities: tools(1e6) }]), ['oc/b', 'oc/z']);
 
-  // Windows: no sandbox there yet
-  await assert.rejects(setupHermes({ home: bare, env: {}, platform: 'win32', bundle }), /macOS or Linux/);
-  assert.deepEqual(['darwin', 'linux', 'win32'].map((p) => canSetUpHermes(p)), [true, true, false]);
+  // another system
+  await assert.rejects(setupHermes({ home: bare, env: {}, platform: 'freebsd', bundle }), /macOS, Linux or Windows/);
+  assert.deepEqual(['darwin', 'linux', 'win32', 'freebsd'].map((p) => canSetUpHermes(p)), [true, true, true, false]);
+
+  // Windows from nothing: npm as a program of node, a profile of its own whose hook asks
+  // before each command, and 9router in the Startup folder
+  const win = path.join(dir, 'win');
+  const winEnv = { PATH: '', PSModulePath: 'x', LOCALAPPDATA: path.join(win, 'Local'), APPDATA: path.join(win, 'Roaming') };
+  const startup = path.join(winEnv.APPDATA, 'Microsoft/Windows/Start Menu/Programs/Startup');
+  fs.mkdirSync(startup, { recursive: true });
+  const w = machine(win);
+  const state = path.join(winEnv.LOCALAPPDATA, 'hermes');
+  const set = {};
+  const winRun = async (cmd, args, opts) => {
+    const name = path.basename(cmd);
+    if (name === 'node.exe' && args[0].endsWith('npm-cli.js')) return w.run('npm', args.slice(1), opts);
+    if (name === 'node.exe') return w.run('node', args, opts);
+    if (name === 'powershell.exe') {
+      assert.ok(!('PSModulePath' in opts.env));
+      w.calls.push([name, ...args].join(' '));
+      exe(path.join(state, 'bin/hermes.exe'));
+      return { code: 0, out: '' };
+    }
+    if (name === 'hermes.exe') {
+      w.calls.push(args.join(' '));
+      if (args[0] === 'profile') fs.mkdirSync(path.join(state, 'profiles', args[2]), { recursive: true });
+      if (args[3] === 'set') set[args[4]] = args[5];
+      return { code: 0, out: '' };
+    }
+    return w.run(cmd, args, opts);
+  };
+  assert.ok(!hermesReady({ home: win, env: winEnv, platform: 'win32' }));
+  const onWindows = await setupHermes({
+    home: win,
+    env: winEnv,
+    platform: 'win32',
+    bundle,
+    run: winRun,
+    background: w.background,
+    findNode: () => path.join(win, 'nodejs'),
+    listening: async () => w.state.routerUp,
+    askRouter: async () => ({ ok: true }),
+    confirm: () => assert.fail('nothing to ask: the profile is new'),
+  });
+  assert.equal(onWindows.launcher, path.join(state, 'bin/hermes.exe'));
+  assert.ok(w.calls.includes('npm install -g 9router'));
+  assert.ok(w.calls.some((c) => /^powershell\.exe .*-File \S+install\.ps1 -NonInteractive .*-NoGatewayService$/.test(c)));
+  assert.equal(set['model.default'], 'hermes-combo');
+  assert.equal(set['approvals.mode'], 'manual');
+  const [ask] = JSON.parse(set.hooks).pre_tool_call;
+  assert.equal(ask.fail_closed, true, 'a hook that fails stops the command');
+  assert.equal(ask.matcher, undefined, 'it sees every tool');
+  assert.ok(fs.existsSync(ask.command.replaceAll('"', '')), 'the hook is where the settings say');
+  assert.equal(fs.readFileSync(path.join(state, 'profiles/suraes/.env'), 'utf8'), `${KEY_ENV}=sk-test\n`);
+  const vbs = fs.readFileSync(path.join(startup, '9router.vbs'), 'utf16le');
+  assert.ok(vbs.includes('""--host"" ""127.0.0.1""", 0, False'), vbs);
+  assert.ok(hermesReady({ home: win, env: winEnv, platform: 'win32' }));
+  const how = hermesCommand('hermes.exe', '/p', 'win32', winEnv);
+  assert.deepEqual(how.args, ['-p', 'suraes', 'acp']);
+  assert.equal(how.env.HERMES_WRITE_SAFE_ROOT.split(path.delimiter)[0], '/p', 'the open folder first: ask.py reads it');
+  assert.deepEqual(hermesCommand('hermes-here', '/p', 'linux', { A: '1' }), { args: ['acp'], env: { A: '1' } });
+  await assert.rejects(
+    setupHermes({ home: bare, env: {}, platform: 'win32', bundle, findNode: () => undefined }),
+    (err) => err.action === 'packages' && /^winget install .*OpenJS\.NodeJS/.test(err.command),
+  );
 
   // Linux: what the system lacks is named, with the command that installs it
   const ubuntu = { manager: 'apt-get', restricted: true };
@@ -177,7 +239,7 @@ module.exports = { configure() {}, getSettings: ok({ requireApiKey: true }), get
     (err) => {
       assert.equal(err.action, 'packages');
       assert.match(err.message, /bubblewrap, git/);
-      assert.match(err.command, /apt-get install -y bubblewrap git apparmor-profiles && .*apparmor_parser -r/);
+      assert.match(err.command, /^sudo sh -c 'apt-get update && apt-get install -y bubblewrap git apparmor-profiles && .*apparmor_parser -r [^']*'$/);
       return true;
     },
   );

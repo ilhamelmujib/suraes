@@ -66,6 +66,7 @@ export class HermesAgent implements AgentBackend {
   /** The folder Hermes works in, and the only one it may write. */
   readonly project: string;
   private readonly env: NodeJS.ProcessEnv;
+  private readonly args: readonly string[];
   /** Hermes's edit approval policy for each session. */
   private editPolicy: EditPolicy = 'ask';
   private policySet = false;
@@ -111,10 +112,12 @@ export class HermesAgent implements AgentBackend {
     command: string,
     project: string,
     env: NodeJS.ProcessEnv = process.env,
+    args: readonly string[] = ['acp'],
   ) {
     this.command = command;
     this.project = project;
     this.env = env;
+    this.args = args;
   }
 
   get capabilities(): AgentCapabilities {
@@ -141,10 +144,11 @@ export class HermesAgent implements AgentBackend {
     this.stderr = '';
     let child: ChildProcessWithoutNullStreams;
     try {
-      child = spawn(this.command, ['acp'], {
+      child = spawn(this.command, this.args, {
         env: {...this.env, HERMES_PROJECT: this.project},
         cwd: this.project,
         stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
       });
     } catch (err) {
       this.emit({

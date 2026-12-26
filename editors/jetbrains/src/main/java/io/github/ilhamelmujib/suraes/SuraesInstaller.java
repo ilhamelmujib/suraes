@@ -34,6 +34,10 @@ final class SuraesInstaller {
 
     /** The release's name of this machine; null when there is no release for it. */
     static @Nullable String target() {
+        if (SystemInfo.isWindows) {
+            // Windows on ARM runs programs for x86-64
+            return "x86_64-windows";
+        }
         String os = SystemInfo.isMac ? "macos" : SystemInfo.isLinux ? "linux" : null;
         String cpu = CpuArch.isArm64() ? "aarch64" : CpuArch.isIntel64() ? "x86_64" : null;
         return os == null || cpu == null ? null : cpu + "-" + os;
@@ -55,24 +59,32 @@ final class SuraesInstaller {
         }
         String name = "suraes-" + tag.substring(1) + "-" + target;
         String files = repository + "/releases/download/" + tag + "/";
-        String expected = sum(HttpRequests.request(files + "SHA256SUMS").readString(progress), name + ".tar.gz");
+        boolean windows = target.endsWith("-windows");
+        String file = name + (windows ? ".zip" : ".tar.gz");
+        String program = windows ? "suraes.exe" : "suraes";
+        String expected = sum(HttpRequests.request(files + "SHA256SUMS").readString(progress), file);
+        if (expected == null) {
+            throw new IOException("suraes " + tag.substring(1) + " has no download for " + target + " yet");
+        }
 
         Path root = home.resolve(".suraes");
         Files.createDirectories(root);
         Path work = Files.createTempDirectory(root, "install-");
         try {
             progress.setText("Downloading suraes " + tag.substring(1));
-            Path archive = work.resolve("suraes.tar.gz");
-            HttpRequests.request(files + name + ".tar.gz").saveToFile(archive, progress);
+            Path archive = work.resolve(file);
+            HttpRequests.request(files + file).saveToFile(archive, progress);
             if (!sha256(archive).equals(expected)) {
                 throw new IOException("The download is damaged: its checksum is not the one of the release");
             }
             progress.setText("Installing suraes " + tag.substring(1));
-            run(new GeneralCommandLine("tar", "xzf", archive.toString(), "-C", work.toString()));
-            Path command = work.resolve(name).resolve("bin").resolve("suraes");
+            // Windows's own tar reads .zip; the one of Git, first on many PATHs, does not
+            String tar = windows ? Path.of(System.getenv("SystemRoot"), "System32", "tar.exe").toString() : "tar";
+            run(new GeneralCommandLine(tar, "-xf", archive.toString(), "-C", work.toString()));
+            Path command = work.resolve(name).resolve("bin").resolve(program);
             // a command that does not run here is not installed
             run(new GeneralCommandLine(command.toString(), "version"));
-            Path installed = root.resolve("bin").resolve("suraes");
+            Path installed = root.resolve("bin").resolve(program);
             Files.createDirectories(installed.getParent());
             Files.move(command, installed, StandardCopyOption.REPLACE_EXISTING);
             return installed;
@@ -81,14 +93,15 @@ final class SuraesInstaller {
         }
     }
 
-    static @NotNull String sum(@NotNull String sums, @NotNull String file) throws IOException {
+    /** The checksum of {@code file} in a SHA256SUMS; null when it is not in the release. */
+    static @Nullable String sum(@NotNull String sums, @NotNull String file) {
         for (String line : sums.split("\n")) {
             String[] parts = line.trim().split("\\s+");
             if (parts.length == 2 && parts[1].equals(file)) {
                 return parts[0];
             }
         }
-        throw new IOException("The release has no " + file);
+        return null;
     }
 
     private static String sha256(Path file) throws IOException {

@@ -47,3 +47,6 @@ as a property list, which is what Sublime Text reads. After a change of that gra
 python3 build.py           # writes suraes.tmLanguage
 python3 build.py --check   # fails when it is not current
 ```
+
+A new version is the first heading of `CHANGELOG.md`; `tools/publish-editor-copies.sh`
+publishes it.

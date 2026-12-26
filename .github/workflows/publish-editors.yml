@@ -98,18 +98,32 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.jetbrains
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      new: ${{ steps.version.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      # 37762 is the plugin's number; a version that is there is not built again
+      - id: version
+        working-directory: editors/jetbrains
+        run: |
+          version=$(sed -n 's/^pluginVersion *= *//p' gradle.properties)
+          new=$(curl -fsS "https://plugins.jetbrains.com/api/plugins/37762/updates?size=100" |
+            jq -r --arg v "$version" 'any(.[]; .version == $v) | not')
+          echo "$version: new=$new"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.new == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
       - name: Test and package
+        if: steps.version.outputs.new == 'true'
         working-directory: editors/jetbrains
         run: ./gradlew test buildPlugin
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: steps.version.outputs.new == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jetbrains
           path: editors/jetbrains/build/distributions/suraes-jetbrains-*.zip
@@ -118,6 +132,7 @@ jobs:
   jetbrains:
     name: JetBrains Marketplace
     needs: build-jetbrains
+    if: needs.build-jetbrains.outputs.new == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: marketplaces
@@ -132,14 +147,6 @@ jobs:
         run: |
           [ -n "$TOKEN" ] || { echo "::error::JETBRAINS_MARKETPLACE_TOKEN is not set"; exit 1; }
           zip=$(ls suraes-jetbrains-*.zip)
-          version=${zip#suraes-jetbrains-}
-          version=${version%.zip}
-          # 37762 is the plugin's number
-          if curl -fsS "https://plugins.jetbrains.com/api/plugins/37762/updates?size=100" |
-              jq -e --arg v "$version" 'any(.[]; .version == $v)' > /dev/null; then
-            echo "$version is already there"
-            exit 0
-          fi
           # the token goes through a file, not the command line
           printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" > "$RUNNER_TEMP/auth"
           curl -sS --fail-with-body --config "$RUNNER_TEMP/auth" -F pluginId=37762 -F "file=@$zip" \

@@ -97,6 +97,17 @@ fun main() {
         for i in 0..<2 { "cell {i}" }
     ])
     print(f(1) [0] + f(3)[1])
+    // a trailing block after a list, in a loop and in the head of an `if`
+    print(grid(3, extra="") [
+        for (i, x) in ["p", "q"].enumerate() {
+            grid(i, extra=x) [
+                "in"
+            ].also {
+                print("made {it}")
+            }
+        }
+        if ["a", "b"].any { it == "b" } { "any" }
+    ])
 }
 
 struct Table {
@@ -109,6 +120,13 @@ fun grid(columns: Int, cells: [String], extra: String) -> String = "{columns} {c
 
 fun read(s: String) -> Result[String, String] =
     if s == "x" { err("not a number: {s}") } else { ok("<{s}>") }
+
+extension String {
+    fun also(f: (String) -> ()) -> String {
+        f(self)
+        self
+    }
+}
 
 /// An element that fails ends the function; what was added is freed.
 fun parse(xs: [String]) -> Result[[String], String] =
