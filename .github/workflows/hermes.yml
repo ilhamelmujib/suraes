@@ -45,3 +45,9 @@ jobs:
       # and the way Zed and the JetBrains IDEs get it
       - run: npm run build:hermes && node test/e2e/hermes.mjs editors
         working-directory: editors/vscode
+      # the command of editors/README.md, with the file that is published
+      - if: runner.os == 'Linux'
+        run: curl -fsSL https://github.com/ilhamelmujib/suraes/releases/download/hermes-setup/hermes-setup.cjs | node - --editor zed
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: curl.exe -fsSL https://github.com/ilhamelmujib/suraes/releases/download/hermes-setup/hermes-setup.cjs | node - --editor zed

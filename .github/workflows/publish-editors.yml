@@ -5,7 +5,8 @@
 # A version that a marketplace already has is skipped, so running it twice is harmless.
 # The Visual Studio Marketplace and Open VSX trust this workflow itself (trusted
 # publishing: no token is stored); JetBrains needs JETBRAINS_MARKETPLACE_TOKEN, a secret
-# of the environment `marketplaces`.
+# of the environment `marketplaces`. The set-up of Hermes for Zed goes to a release of its
+# own, `hermes-setup`, always the newest one.
 name: Publish editors
 
 on:
@@ -23,6 +24,10 @@ on:
         description: Open VSX (needs the verified namespace `suraes`)
         type: boolean
         default: false
+      hermes:
+        description: The set-up of Hermes (release `hermes-setup`)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -34,7 +39,7 @@ concurrency:
 jobs:
   build-vscode:
     name: Build the VS Code extension
-    if: github.ref == 'refs/heads/main' && (inputs.vscode || inputs.openvsx)
+    if: github.ref == 'refs/heads/main' && (inputs.vscode || inputs.openvsx || inputs.hermes)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -51,11 +56,40 @@ jobs:
           npm ci
           npm run check
           npx vsce package -o "$RUNNER_TEMP/suraes.vsix"
+          npm run build:hermes
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vscode
           path: ${{ runner.temp }}/suraes.vsix
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hermes-setup
+          path: editors/vscode/dist/hermes-setup.cjs
+          if-no-files-found: error
+
+  hermes:
+    name: Set-up of Hermes
+    needs: build-vscode
+    if: inputs.hermes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hermes-setup
+      # a pre-release, so that the latest release stays the one of suraes
+      - run: |
+          gh release view hermes-setup > /dev/null 2>&1 ||
+            gh release create hermes-setup --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Hermes set-up" \
+              --notes "The set-up of Hermes, an AI agent with free models, for Zed and other editors: see editors/README.md. The file is replaced by newer ones; this is not a release of suraes."
+          gh release upload hermes-setup hermes-setup.cjs --clobber
 
   vscode:
     name: Visual Studio Marketplace

@@ -75,6 +75,10 @@ fun viaValue(k: Int) -> N {
     make({ say(b) })
 }
 
+/// The types of the closure's parameters come from the optional function type.
+fun pick(onPick: ((Box, Int) -> String)? = nil) -> String =
+    if let some(f) = onPick { f(Box(name="picked"), 2) } else { "" }
+
 fun others() -> [Box] = [Box(name="wrong a"), Box(name="wrong b"), Box(name="wrong c"), Box(name="wrong d")]
 
 fun main() {
@@ -100,5 +104,6 @@ fun main() {
         x()
     }
     (s.f)()
+    print(pick(onPick={ b, n -> b.name.uppercased() + "{n + 1}" }), pick({ b, _ -> b.name }))
     print(keep.count)
 }

@@ -40,11 +40,15 @@ Node.js, but no account.
 
 - **JetBrains IDEs and Android Studio**: **Tools | Set Up Hermes (Free AI Agent)** of the
   suraes plugin, then **Hermes (suraes)** in the AI Chat of the plugin JetBrains AI Assistant.
-- **Zed**: build the set-up and run it, then choose **Hermes (suraes)** in the agent panel:
+- **Zed**: run this in a terminal, then choose **Hermes (suraes)** in the agent panel. It needs
+  Node.js 20 or later.
 
   ```sh
-  (cd vscode && npm ci && npm run build:hermes && node dist/hermes-setup.cjs --editor zed)
+  curl -fsSL https://github.com/ilhamelmujib/suraes/releases/download/hermes-setup/hermes-setup.cjs | node - --editor zed
   ```
+
+  In PowerShell on Windows write `curl.exe` instead of `curl`. The file is built from
+  [`vscode/src/cli/hermes-setup.ts`](vscode/src/cli/hermes-setup.ts) (`npm run build:hermes`).
 
 The set-up adds one entry to the editor's settings (`agent_servers` in Zed's `settings.json`
 or in `~/.jetbrains/acp.json`) and leaves the rest as it is. The entry starts a small program,

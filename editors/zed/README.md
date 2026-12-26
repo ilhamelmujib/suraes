@@ -23,7 +23,14 @@ If the command is missing, Zed shows an error that says so.
 
 ## An AI agent with free models
 
-Hermes works in Zed's agent panel: [../README.md](../README.md#hermes-an-ai-agent-with-free-models).
+Hermes works in Zed's agent panel. With Node.js 20 or later, run this in a terminal (in
+PowerShell on Windows with `curl.exe`), then choose **Hermes (suraes)** there:
+
+```sh
+curl -fsSL https://github.com/ilhamelmujib/suraes/releases/download/hermes-setup/hermes-setup.cjs | node - --editor zed
+```
+
+What it installs and what Hermes may do: [../README.md](../README.md#hermes-an-ai-agent-with-free-models).
 An extension cannot add it (Zed takes agents only from its settings and from the ACP registry).
 
 ## Try it locally
