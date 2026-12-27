@@ -8,7 +8,7 @@ fun rec(n: Int) = if n == 0 { 0 } else { rec(n - 1) }
 struct Box[T] {
     v: T
     fun get() -> T = self.v
-    fun map[U](f: (T) -> U) -> Box[U] = Box(v=f(self.v))
+    fun map[U](f: (T) -> U) -> Box[U] = Box(v: f(self.v))
 }
 enum Tree[T] {
     leaf
@@ -24,8 +24,8 @@ fun main() {
     let g = apply({ x -> "s" }, 3)
     let h = sq(3)
     let i = half(2)
-    let j = Box(v=1).map { it * 1.5 }
-    let k = Box(v=[1]).get()
+    let j = Box(v: 1).map { it * 1.5 }
+    let k = Box(v: [1]).get()
     let t: Tree[Int] = .node(.leaf, 1, .leaf)
     let u = Tree.node(Tree.leaf, "x", Tree.leaf)
     let xs = []

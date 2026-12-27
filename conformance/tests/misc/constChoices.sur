@@ -1,0 +1,52 @@
+// Choices between constants (`if c { 1 } else { 0 }`), comparisons of constants that inlining
+// leaves, and shifts by a masked count: made without jumps, with the same results.
+@inline
+fun atLeast(n: Int, min: Int) -> Bool = min <= 10 && n >= min
+
+@inline(never)
+fun zeros(n: Int) -> Int = (if n < 1000 { 1 } else { 0 }) + (if n < 100 { 1 } else { 0 }) + (if n < 10 { 1 } else { 0 })
+
+@inline(never)
+fun mixed(n: Int, m: Int) -> (Int, Int, Int, Int) {
+    let a = if n < m { 0 } else { 1 }
+    let b = if n >= m { 1 } else { 0 }
+    let c = if n == m { 7 } else { -7 }
+    (a, b, c, (n >> (m & 31)) + (1 << (m & 63)))
+}
+
+@inline(never)
+fun nested(n: Int) -> Int {
+    var x = 5
+    if n > 0 {
+        x = if n > 10 { 100 } else { 10 }
+    } else if n < -10 {
+        x = 1
+    }
+    var flag = false
+    if n % 2 == 0 {
+        flag = true
+    }
+    if flag { x } else { -x }
+}
+
+@inline(never)
+fun checks(n: Int) -> (Bool, Bool) = (atLeast(n, 3), atLeast(n, 11))
+
+fun main() {
+    print([0, 9, 10, 99, 100, 999, 1000, -5].map { zeros(it) })
+    print(mixed(5, 3), mixed(3, 5), mixed(4, 4), mixed(-9, 2), mixed(1, 95))
+    print([-12, -11, -3, 0, 1, 2, 10, 11, 12].map { nested(it) })
+    print(checks(2), checks(3), checks(12))
+    // strings that grow, dropped and made again: each gets its own room
+    var kept: [String] = []
+    for i in 0..<6 {
+        var s = "line {i}: "
+        for j in 0..<(i * 40) {
+            s += "{j % 10}"
+        }
+        if i % 2 == 0 {
+            kept.append(s)
+        }
+    }
+    print(kept.map { it.count }, kept.last() ?? "")
+}

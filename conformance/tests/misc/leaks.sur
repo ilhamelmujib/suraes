@@ -36,7 +36,7 @@ fun bMain() {
         print("at {r.name}")
         i += 1
     }
-    var cur: Node? = some(Node(name="a", next=some(Node(name="b", next=nil))))
+    var cur: Node? = some(Node(name: "a", next: some(Node(name: "b", next: nil))))
     while let some(n) = cur {
         print("node {n.name}")
         cur = n.next

@@ -4,13 +4,13 @@ import * as vscode from 'vscode';
 import {installSuraes, releaseTarget} from '../services/suraes-install.ts';
 
 const GUIDE = 'https://ilhamelmujib.github.io/suraes/install.html';
-const INSTALL = 'Install suraes';
+const INSTALL = 'Install Suraes';
 const OPEN_GUIDE = 'Installation Guide';
 const HAVE_IT = 'I Have It Already…';
 
 let asking = false;
 
-/** Asks, and installs when the user agrees; whether suraes was installed. */
+/** Asks, and installs when the user agrees; whether Suraes was installed. */
 export async function offerInstall(message: string): Promise<boolean> {
   if (asking) return false;
   asking = true;
@@ -43,7 +43,7 @@ async function install(target: string): Promise<boolean> {
       await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
-          title: 'suraes',
+          title: 'Suraes',
         },
         report =>
           installSuraes({
@@ -54,7 +54,7 @@ async function install(target: string): Promise<boolean> {
       return true;
     } catch (err) {
       const choice = await vscode.window.showErrorMessage(
-        `suraes was not installed: ${(err as Error).message}`,
+        `Suraes was not installed: ${(err as Error).message}`,
         'Try Again',
         OPEN_GUIDE,
       );

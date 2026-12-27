@@ -1,7 +1,7 @@
 // a function parameter that is stored, returned or captured needs no `take`; the lambdas given
 // to it copy what they capture (each loop would read freed memory otherwise)
 class Btn { label: String; onTap: () -> () }
-fun plain(label: String, onTap: () -> ()) -> Btn = Btn(label=label, onTap=onTap)
+fun plain(label: String, onTap: () -> ()) -> Btn = Btn(label: label, onTap: onTap)
 fun outer(label: String, onTap: () -> ()) -> Btn = plain("<{label}>", onTap)
 fun row(names: [String], onPick: (String) -> ()) -> [Btn] = names.map { n -> outer(n, { onPick(n) }) }
 fun twice(f: () -> ()) { f()

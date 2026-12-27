@@ -24,11 +24,11 @@ unsafe fun srReadInto(fd: Int, into: [UInt8], max: Int) -> Int
 fun round() -> (Bool, Bool, Bool) {
     // a socket closed while it is in use, then a socket pair on its number
     let l = net.listen("127.0.0.1:0").ok() ?? panic("listen")
-    let c = net.connect(l.address, timeout=1.0).ok() ?? panic("connect")
+    let c = net.connect(l.address, timeout: 1.0).ok() ?? panic("connect")
     let s = l.accept().ok() ?? panic("accept")
     let _ = c.write("x".bytes())
     let _ = s.read()
-    let _ = s.wait(read=true, seconds=0.01)
+    let _ = s.wait(read: true, seconds: 0.01)
     s.close()
     var a = 0
     var b = 0

@@ -19,7 +19,7 @@ extension Point: Named {
     fun label() -> String = "shape {name}"
 }
 
-public fun make(name: String) -> Point = Point(name=name)
+public fun make(name: String) -> Point = Point(name: name)
 
 public fun describe(k: Kind) -> String = when k {
     .square(s) -> "shape square {s} {helper()}"

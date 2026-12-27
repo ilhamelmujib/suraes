@@ -69,10 +69,10 @@ fun main() -> Result[(), Error] {
     let v = json.decode[json.Value](json.schema[Tree]())?
     print(v.get("$defs") != nil)
 
-    print(parse[[Int]]("[1, 2]"), parse[Int]("x"), parse[Int]("x", fallback=some(7)))
+    print(parse[[Int]]("[1, 2]"), parse[Int]("x"), parse[Int]("x", fallback: some(7)))
     print(schemaOf[Color]() == json.schema[Color]())
-    var b = Box(text="[3, 4]")
+    var b = Box(text: "[3, 4]")
     print(b.read[[Int]]()?)
-    print(b.count[Bool](), b.count[Bool](extra=5))
+    print(b.count[Bool](), b.count[Bool](extra: 5))
     ok(())
 }

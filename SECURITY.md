@@ -9,7 +9,7 @@ Please report security problems privately, not in a public issue:
 
 Include what you can of:
 
-- the suraes version (`suraes version`) and the platform;
+- the Suraes version (`suraes version`) and the platform;
 - the smallest program or input that shows the problem;
 - what happens, what you expected, and what an attacker could do with it.
 
@@ -25,13 +25,13 @@ release notes, with credit to you unless you prefer otherwise.
 - the VS Code extension (`editors/vscode/`);
 - the release archives and the website.
 
-Bugs in programs written in suraes belong to those programs, unless the cause is
-suraes itself (for example a memory-safety bug in safe code, or a standard library
+Bugs in programs written in Suraes belong to those programs, unless the cause is
+Suraes itself (for example a memory-safety bug in safe code, or a standard library
 function that does not do what it documents).
 
 ## Supported versions
 
-suraes is pre-beta. Each release is supported until the next one is published: fixes,
+Suraes is pre-beta. Each release is supported until the next one is published: fixes,
 security fixes included, ship only in a new release, and a release stops getting
 security updates on the day the next release appears. Upgrade to the latest release
 before reporting, if you can. From 1.0 on, this section will give each release a
@@ -53,8 +53,8 @@ support period.
   the next release: fixed, or dismissed with the reason written in the alert.
 - **Fuzzing**: the parsers of the standard library run under libFuzzer and
   AddressSanitizer nightly (`fuzz/`).
-- **Vulnerabilities that do not affect suraes**: when a known vulnerability in a
-  dependency does not affect suraes (the vulnerable code is not used, for example),
+- **Vulnerabilities that do not affect Suraes**: when a known vulnerability in a
+  dependency does not affect Suraes (the vulnerable code is not used, for example),
   it is recorded in an [OpenVEX](https://openvex.dev/) document, `vex.json` at the root
   of this repository, and named in the release notes. There have been none so far.
 

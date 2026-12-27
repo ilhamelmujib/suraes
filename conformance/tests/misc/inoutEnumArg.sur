@@ -29,7 +29,7 @@ fun put(inout w: Writer, v: Value) {
 fun hold(inout w: Writer, h: Holder) {
     if let .owner(o) = h {
         // replaces the place being changed
-        o.w = Writer(out=[9])
+        o.w = Writer(out: [9])
     }
     w.out.append(7)
 }
@@ -50,7 +50,7 @@ fun main() {
     let v = Value.int(1)
     print("in place", testing.allocsPerRun { o.write(v) }, o.w.out.count > 1000)
     let p = Owner()
-    p.w = Writer(out=[1, 2])
+    p.w = Writer(out: [1, 2])
     hold(&p.w, Holder.owner(p))
     print("holding", p.w.out)
 }

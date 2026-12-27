@@ -12,7 +12,7 @@ struct A {
 }
 
 extension A: Make {
-    static fun make(n: Int) -> A = A(n=n * 10)
+    static fun make(n: Int) -> A = A(n: n * 10)
     fun show() -> String = "A{self.n}"
 }
 

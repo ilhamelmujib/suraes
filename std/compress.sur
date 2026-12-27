@@ -1,6 +1,6 @@
 //! Compression with DEFLATE (RFC 1951), and its two wrappers: gzip (RFC 1952: `.gz` files,
 //! `Content-Encoding: gzip`) and zlib (RFC 1950: PNG, `Content-Encoding: deflate`).
-//! Written in suraes; the output is read by every other implementation, and theirs by this.
+//! Written in Suraes; the output is read by every other implementation, and theirs by this.
 //!
 //! ```suraes
 //! import std.compress
@@ -499,7 +499,7 @@ fun huffman(lens: [Int], kind: Int, primary: Int) -> Huff? {
             i += step
         }
     }
-    some(Huff(table=table, bits=bits, entries=entries, count=count, sorted=sorted))
+    some(Huff(table: table, bits: bits, entries: entries, count: count, sorted: sorted))
 }
 
 /// The entry of the code at the start of `buf` (`have` bits of it), found one bit at a
@@ -1065,7 +1065,7 @@ fun inflateAt(data: [UInt8], from: Int, maxSize: Int) -> Result[([UInt8], Int), 
     if maxSize >= 0 {
         first = (maxSize + 1024).min(data.count * 1032 + 1024)
     }
-    var st = Inflater(src=data, pos=from, out=List.filled(first, UInt8(0)), limit=maxSize)
+    var st = Inflater(src: data, pos: from, out: List.filled(first, UInt8(0)), limit: maxSize)
     st.run()?
     ok((st.out, st.pos))
 }
@@ -1576,7 +1576,7 @@ fun deflateChecked(data: [UInt8], level: Int) -> [UInt8] {
         return w.out
     }
     let (chain, nice, lazy) = chainOf(level.min(9))
-    let m = Matcher(d=data, chain=chain, nice=nice)
+    let m = Matcher(d: data, chain: chain, nice: nice)
     let lcode = lengthCodes()
     var s = Syms()
     var i = 0
@@ -1592,7 +1592,7 @@ fun deflateChecked(data: [UInt8], level: Int) -> [UInt8] {
                     i += 1
                     if s.lens.count >= BLOCK {
                         writeBlock(w, data, s, i, false, lcode)
-                        s = Syms(from=i)
+                        s = Syms(from: i)
                     }
                     continue
                 }
@@ -1610,7 +1610,7 @@ fun deflateChecked(data: [UInt8], level: Int) -> [UInt8] {
         }
         if s.lens.count >= BLOCK && i < n {
             writeBlock(w, data, s, i, false, lcode)
-            s = Syms(from=i)
+            s = Syms(from: i)
         }
     }
     writeBlock(w, data, s, n, true, lcode)
@@ -1713,15 +1713,15 @@ struct Params {
 }
 
 fun paramsOf(level: Int) -> Params = when level {
-    1 -> Params(good=4, lazy=4, nice=8, chain=4, fast=true)
-    2 -> Params(good=4, lazy=5, nice=16, chain=8, fast=true)
-    3 -> Params(good=4, lazy=6, nice=32, chain=32, fast=true)
-    4 -> Params(good=4, lazy=4, nice=16, chain=16, fast=false)
-    5 -> Params(good=8, lazy=16, nice=32, chain=32, fast=false)
-    6 -> Params(good=8, lazy=16, nice=128, chain=128, fast=false)
-    7 -> Params(good=8, lazy=32, nice=128, chain=256, fast=false)
-    8 -> Params(good=32, lazy=128, nice=258, chain=1024, fast=false)
-    else -> Params(good=32, lazy=258, nice=258, chain=4096, fast=false)
+    1 -> Params(good: 4, lazy: 4, nice: 8, chain: 4, fast: true)
+    2 -> Params(good: 4, lazy: 5, nice: 16, chain: 8, fast: true)
+    3 -> Params(good: 4, lazy: 6, nice: 32, chain: 32, fast: true)
+    4 -> Params(good: 4, lazy: 4, nice: 16, chain: 16, fast: false)
+    5 -> Params(good: 8, lazy: 16, nice: 32, chain: 32, fast: false)
+    6 -> Params(good: 8, lazy: 16, nice: 128, chain: 128, fast: false)
+    7 -> Params(good: 8, lazy: 32, nice: 128, chain: 256, fast: false)
+    8 -> Params(good: 32, lazy: 128, nice: 258, chain: 1024, fast: false)
+    else -> Params(good: 32, lazy: 258, nice: 258, chain: 4096, fast: false)
 }
 
 const MAX_DIST = 32506
@@ -2170,7 +2170,7 @@ public fun deflate(data: [UInt8], level: Int = 6, filtered: Bool = false, last: 
     let symsA = unsafe { bytesAt(syms) } ?? 0
     let lfA = unsafe { wordsAt(litFreq) }
     let dfA = unsafe { wordsAt(distFreq) }
-    let tabs = Tables(lcode=LENGTH_CODES, dcode=DIST_CODES)
+    let tabs = Tables(lcode: LENGTH_CODES, dcode: DIST_CODES)
     let lcodeA = unsafe { wordsAt(tabs.lcode) }
     let dcodeA = unsafe { wordsAt(tabs.dcode) }
     var count = 0
@@ -2323,7 +2323,7 @@ fun le32(b: [UInt8], at: Int) -> Int = Int(b[at]) | (Int(b[at + 1]) << 8) | (Int
 public fun gzip(data: [UInt8], level: Int = 6) -> [UInt8] {
     let xfl = if level >= 9 { 2 } else if level <= 1 { 4 } else { 0 }
     var out = [UInt8(0x1f), UInt8(0x8b), UInt8(8), UInt8(0), UInt8(0), UInt8(0), UInt8(0), UInt8(0), UInt8(xfl), UInt8(255)]
-    out.addAll(deflate(data, level=level))
+    out.addAll(deflate(data, level: level))
     putLe32(&out, crc32(data))
     putLe32(&out, data.count & 0xffffffff)
     out
@@ -2399,7 +2399,7 @@ public fun zlibCompress(data: [UInt8], level: Int = 6, filtered: Bool = false) -
     var flg = flevel << 6
     flg += 31 - ((cmf * 256 + flg) % 31)
     var out = [UInt8(cmf), UInt8(flg)]
-    out.addAll(deflate(data, level=level, filtered=filtered))
+    out.addAll(deflate(data, level: level, filtered: filtered))
     let a = adler32(data)
     out.append(UInt8((a >> 24) & 255))
     out.append(UInt8((a >> 16) & 255))

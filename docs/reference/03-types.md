@@ -1,6 +1,6 @@
 # 03 — Type System
 
-suraes is a **statically typed language with type inference**. Every expression has a type known at compile time, but type annotations are **required** only for:
+Suraes is a **statically typed language with type inference**. Every expression has a type known at compile time, but type annotations are **required** only for:
 - function parameters;
 - the return type of `public` functions, and of block-bodied functions that return a value other than `()`;
 - struct/class fields;
@@ -116,13 +116,13 @@ struct Vec2 {
 }
 
 let a = Vec2(1.0, 2.0)                   // positional
-let b = Vec2(x=1.0)                      // named; y uses its default
+let b = Vec2(x: 1.0)                      // named; y uses its default
 var c = a                                // a COPY: modifying c does not modify a
 c.scale(2.0)                             // a mutating fun requires a var variable
 ```
 
 - The automatic constructor `Type(field1, field2, …)` follows field order. Named arguments may be used. Fields with defaults may be omitted.
-- **A copy with some fields changed**: `p.with(x=3, y=4)` gives a new value with the named fields set and the others copied from `p` (Kotlin's `copy`, Rust's `P { x: 3, ..p }`); `p` is not changed. It works for `let` fields too, and wherever the automatic constructor may be called. A struct that declares its own `with` method keeps it.
+- **A copy with some fields changed**: `p.with(x: 3, y: 4)` gives a new value with the named fields set and the others copied from `p` (Kotlin's `copy`, Rust's `P { x: 3, ..p }`); `p` is not changed. It works for `let` fields too, and wherever the automatic constructor may be called. A struct that declares its own `with` method keeps it.
 - Inside a method, the type's fields and methods can be used by name: `x` means `self.x` and `scaled(2.0)` means `self.scaled(2.0)`. A local variable or parameter with the same name hides the member; write `self.x` to reach it (`fun withX(x: Double) -> Vec2 = Vec2(x, self.y)`). Members added by `extension` blocks count too.
 - `self` is read-only in a regular `fun` and mutable in a `mutating fun`.
 - Fields can be modified through a `var` variable. Through a `let`, all fields are read-only.
@@ -139,7 +139,7 @@ struct Rect {
     }
 }
 
-print(Rect(w=2.0, h=3.0).area)           // 6.0
+print(Rect(w: 2.0, h: 3.0).area)           // 6.0
 ```
 
   A computed property cannot be assigned, and calling it with `()` is an error. Use one
@@ -147,7 +147,30 @@ print(Rect(w=2.0, h=3.0).area)           // 6.0
   can fail, or takes arguments stays a method.
 
   `static var` declares a property of the type itself, read as `Theme.light`
-  (`static var light: Theme { Theme(dark=false) }`); its body runs on each read.
+  (`static var light: Theme { Theme(dark: false) }`); its body runs on each read.
+  `static let light = Theme(dark: false)` in a type or an `extension` is short for that, for a value:
+  it is made where it is read, so it cannot be a class (one shared object is a
+  [`static let` outside of a type](05-errors-concurrency.md#b6-shared-state-at-the-top-level-static-let)).
+  Its type is written unless the value says it (`Theme(…)`, a text, a number).
+- **`@default`** before a case of an enum, one without fields, makes it the one that a field of that type starts with
+  when it is given no value:
+  ```suraes
+  enum Load[T, E] {
+      @default
+      idle
+      ready(T)
+      failed(E)
+  }
+  struct AdListState { public ads: Load[[Ad], AppError] }   // AdListState().ads is .idle
+  ```
+- Where a type is asked for, `.name` is its static member, as it is the case of an enum:
+  `Text("$9", .price)` for `TextStyle.price`, `.sized(3)` for `TextStyle.sized(3)`. A case goes first.
+  ```suraes
+  extension TextStyle {
+      static let price = TextStyle(size: 20, bold: true)
+  }
+  ```
+  Methods and properties may follow: `color: .accent.opacity(0.5)` is `Color.accent.opacity(0.5)`.
 - **A stored field meets a protocol's property.** For `protocol Named { var name: String }`,
   `struct User: Named { name: String }` is enough: the field serves generic code and
   `any Named`, as a computed property would. A field or method whose type differs from
@@ -250,7 +273,7 @@ enum Option[T] { some(T), nil }       // defined in the prelude
 
 Where a `T?` is asked for (an argument, a result, a field, an annotated variable), a `T` may be
 given as it is, and an `if` without an `else` gives `nil` when its condition does not hold:
-`Button("Send", onTap=if canSend { send })`. Its block must give a value.
+`Button("Send", onTap: if canSend { send })`. Its block must give a value.
 
 Using a `T?` as a `T` without checking it is a **compile error**:
 
@@ -367,13 +390,13 @@ struct Countdown: Iterator[Int] {
     }
 }
 
-for x in Countdown(n=3) { print(x) }                // 3, 2, 1
+for x in Countdown(n: 3) { print(x) }                // 3, 2, 1
 
 struct Stack {
     items: [Int]
-    fun iterator() -> Countdown = Countdown(n=items.count)
+    fun iterator() -> Countdown = Countdown(n: items.count)
 }
-for i in Stack(items=[7, 8]) { print(i) }           // 2, 1
+for i in Stack(items: [7, 8]) { print(i) }           // 2, 1
 ```
 
   `import std.iter` gives every such type the operators of a sequence: the lazy `map`,
@@ -414,7 +437,7 @@ extension Describe {
     fun twice() -> String = "{describe()} {describe()}"
 }
 
-print(Dog(name="Rex").twice())                     // Rex the dog Rex the dog
+print(Dog(name: "Rex").twice())                     // Rex the dog Rex the dog
 ```
 
 ### Automatically derived built-in protocols
@@ -424,7 +447,7 @@ For a struct/enum whose fields all satisfy the protocol, the following protocols
 - `Sendable`: may be moved to another thread
 - `Params`: a structure containing tensors, for autodiff (see [07](07-ai.md))
 
-Protocols that **must be requested explicitly** with `@derive(…)` (non-exhaustive; libraries may add more): `Comparable`, `Default`, `Json`, `Csv`, `Args`, `Record`. A type that satisfies `Error` gets its `Display` from `message()`.
+Protocols that **must be requested explicitly** with `@derive(…)` (non-exhaustive; libraries may add more): `Comparable`, `Default`, `Json`, `Csv`, `Args`, `Record`. A type that satisfies `Error` gets its `Display` from `message()`, and one with a method `toString() -> String` from that; its `Debug` text, which lists use for their elements, stays the one with the fields.
 - `Comparable` compares field by field, in declaration order; every field must be ordered. Tuples, options, and lists are ordered the same way.
 - `Default` gives `T.default()`: each field's default value, or the default of its type (`0`, `""`, `false`, empty collections, `nil`).
 - `Csv` gives `T.from_csv(text)` and `T.to_csv(rows)` ([08](08-stdlib.md#stdcsv)); `Args` gives `T.parse_args()`, `T.from_args(argv)`, and `T.usage()` ([06 §6.2](06-modules-tooling.md#62-entry-point)). Both work on structs without type parameters whose fields are numbers, `Bool`, `Char`, `String`, or optionals of them (and, for `Args`, one `[String]` field).
@@ -438,8 +461,12 @@ Protocols that **must be implemented by hand**: `Error`, `Into` (how `?` convert
 
 - Functions are values: `let f: (Int) -> Int = square`.
 - Closures: `{ x -> x * 2 }`, `{ a, b -> a + b }`, or `{ it * 2 }` (one parameter named `it`). Parameter types are inferred from context; if the context is insufficient, annotate them: `{ x: Int -> … }`. A closure has no return type annotation; use a named `fun` for that.
-- **Lists after a call.** `f(gap=8) [`, a line for each element, and `]` is the call with that list as the argument after those given by position: `f([…], gap=8)`. With no other arguments the brackets can go: `f [`. The `[` follows the `)` or the name and a space, and ends its line or has a space after it too: `f(gap=8) [ a, b ]` on one line (`f(gap=8)[0]`, without the spaces, is an index). In it, as in a block, each line that is an expression is an element, `let` and `var` name things for the lines after them, and a comma may end an element. A trailing lambda may follow the `]`. See [Elements that depend on something](#elements-that-depend-on-something).
-- **Trailing lambdas.** A closure written in braces right after a call (on the same line) is its last argument; with no other arguments the parentheses can go. It goes to the next parameter by position, or to the last one when that takes a function and the next does not: `card.pressable(radius=8) { open() }` with `radius: Int = 0, label: String = "", onTap: (() -> ())? = nil`. Parameters come before `->`; without parameters, a closure that uses `it` takes one parameter named `it` (an `it` only used in closures inside it does not count). A closure with an implicit `it` inside another one is an error (E0112): name one of the parameters. Its body is a block, so the last expression is its value.
+- **A `.case` finds its parameter.** An argument `.center` without a name goes to the next parameter by position when
+  that takes it, and otherwise to the one parameter that does: `Text("Hi", .title, .center)` is
+  `Text("Hi", style: .title, align: .center)`, and `Row(.center, gap: 8) [`. The type may be an enum with that case or have
+  a static member of that name. When two could take it, the name is written (`align=.start`), as it is for numbers and texts.
+- **Lists after a call.** `f(gap: 8) [`, a line for each element, and `]` is the call with that list as the argument after those given by position: `f([…], gap: 8)`. When the next parameter by position takes no list, or is given by name, the list goes to the first one after it that takes one: `card("Today", gap: 8) [` with `fun card(title: String, gap: Int = 0, children: [Node])`. With no other arguments the brackets can go: `f [`. The `[` follows the `)` or the name and a space, and ends its line or has a space after it too: `f(gap: 8) [ a, b ]` on one line (`f(gap: 8)[0]`, without the spaces, is an index). In it, as in a block, each line that is an expression is an element, `let` and `var` name things for the lines after them, and a comma may end an element. A trailing lambda may follow the `]`. See [Elements that depend on something](#elements-that-depend-on-something).
+- **Trailing lambdas.** A closure written in braces right after a call (on the same line) is its last argument; with no other arguments the parentheses can go. It goes to the next parameter by position, or to the last one when that takes a function and the next does not: `card.pressable(radius: 8) { open() }` with `radius: Int = 0, label: String = "", onTap: (() -> ())? = nil`. Parameters come before `->`; without parameters, a closure that uses `it` takes one parameter named `it` (an `it` only used in closures inside it does not count). A closure with an implicit `it` inside another one is an error (E0112): name one of the parameters. Its body is a block, so the last expression is its value.
 
 ```suraes
 xs.map { it * 2 }
@@ -490,4 +517,4 @@ typealias Image = Float[3, 224, 224]
 typealias Batch[B: dim] = Float[B, 3, 224, 224]
 ```
 
-An alias of a struct or enum without type arguments is that type wherever its name is written, also as a value: `Rec(x=1)` makes one and `Kind.bad` names a case, in expressions and patterns. A package can so give a type of an internal module a public name (`public typealias Rec = wire.Rec`) that its users construct and match as `mypkg.Rec`.
+An alias of a struct or enum without type arguments is that type wherever its name is written, also as a value: `Rec(x: 1)` makes one and `Kind.bad` names a case, in expressions and patterns. A package can so give a type of an internal module a public name (`public typealias Rec = wire.Rec`) that its users construct and match as `mypkg.Rec`.

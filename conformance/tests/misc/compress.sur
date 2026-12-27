@@ -3,13 +3,13 @@ import std.compress
 import std.net
 
 fun main() -> Result[(), Error] {
-    let hello = "hello hello hello, suraes!".bytes()
+    let hello = "hello hello hello, Suraes!".bytes()
     print(compress.crc32(hello), compress.adler32(hello))
     // made by Python's gzip and zlib
-    let pyGzip: [UInt8] = [31, 139, 8, 0, 0, 0, 0, 0, 0, 255, 203, 72, 205, 201, 201, 87, 200, 64, 144, 58, 10, 197, 165, 69,
-        137, 169, 197, 138, 0, 249, 42, 222, 170, 26, 0, 0, 0]
-    let pyZlib: [UInt8] = [120, 156, 203, 72, 205, 201, 201, 87, 200, 64, 144, 58, 10, 197, 165, 69, 137, 169, 197, 138, 0,
-        130, 246, 9, 125]
+    let pyGzip: [UInt8] = [31, 139, 8, 0, 0, 0, 0, 0, 0, 255, 203, 72, 205, 201, 201, 87, 200, 64, 144, 58, 10, 193, 165, 69, 137, 169,
+        197, 138, 0, 101, 19, 99, 101, 26, 0, 0, 0]
+    let pyZlib: [UInt8] = [120, 218, 203, 72, 205, 201, 201, 87, 200, 64, 144, 58, 10, 193, 165, 69, 137, 169, 197, 138, 0, 130, 22, 9, 93,
+    ]
     print(net.text(compress.gunzip(pyGzip)?) ?? "?", net.text(compress.zlibDecompress(pyZlib)?) ?? "?")
     // round trips at every level, of text, runs and bytes that do not compress
     var mixed: [UInt8] = []
@@ -26,16 +26,16 @@ fun main() -> Result[(), Error] {
     for data in [hello, mixed, runs, empty] {
         var line: [String] = []
         for level in [0, 1, 6, 9] {
-            let g = compress.gzip(data, level=level)
-            let z = compress.zlibCompress(data, level=level)
+            let g = compress.gzip(data, level: level)
+            let z = compress.zlibCompress(data, level: level)
             let ok1 = compress.gunzip(g)? == data
             let ok2 = compress.zlibDecompress(z)? == data
-            let ok3 = compress.inflate(compress.deflate(data, level=level))? == data
+            let ok3 = compress.inflate(compress.deflate(data, level: level))? == data
             line.append("{level}:{ok1 && ok2 && ok3}")
         }
         print(data.count, line.join(" "))
     }
-    print(compress.gzip(runs).count < 1000, compress.gzip(hello, level=0).count == hello.count + 23)
+    print(compress.gzip(runs).count < 1000, compress.gzip(hello, level: 0).count == hello.count + 23)
     // two members, one after the other
     var two = compress.gzip("ab".bytes())
     two.addAll(compress.gzip("cd".bytes()))
@@ -45,7 +45,7 @@ fun main() -> Result[(), Error] {
     bad[bad.count - 8] = bad[bad.count - 8] ^ 1
     if let err(e) = compress.gunzip(bad) { print(e.message()) }
     if let err(e) = compress.gunzip(pyGzip[0:20]) { print(e.message()) }
-    if let err(e) = compress.gunzip(compress.gzip(runs), maxSize=50000) { print(e.message()) }
+    if let err(e) = compress.gunzip(compress.gzip(runs), maxSize: 50000) { print(e.message()) }
     if let err(e) = compress.gunzip(hello) { print(e.message()) }
     if let err(e) = compress.zlibDecompress(pyGzip) { print(e.message()) }
     if let err(e) = compress.inflate([UInt8(7)]) { print(e.message()) }

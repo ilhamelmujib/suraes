@@ -43,7 +43,7 @@ public class File: Drop {
             if fd < 0 {
                 return err(failure(path, errno()))
             }
-            ok(File(path=path, fd=fd, readOnly=readOnly))
+            ok(File(path: path, fd: fd, readOnly: readOnly))
         }
     }
 

@@ -73,16 +73,16 @@ class Pair: Sized[String] {
 fun firstOf[S: Sized[E], E](s: S) -> E? = s.pull()
 
 fun main() {
-    print(sumAll(Counter(max=4)))
-    print(collect(Words(items=["a", "b"])))
-    print(collect(Repeat(v=1.5, left=2)))
-    print(dynSum(Counter(max=3)))
-    let ws: [any Source[String]] = [Words(items=["x"]), Repeat(v="y", left=2)]
+    print(sumAll(Counter(max: 4)))
+    print(collect(Words(items: ["a", "b"])))
+    print(collect(Repeat(v: 1.5, left: 2)))
+    print(dynSum(Counter(max: 3)))
+    let ws: [any Source[String]] = [Words(items: ["x"]), Repeat(v: "y", left: 2)]
     for w in ws {
         print(w.drainAll())
     }
-    print(Counter(max=2).drainAll())
-    print(Repeat(v=true, left=1).drainAll())
+    print(Counter(max: 2).drainAll())
+    print(Repeat(v: true, left: 1).drainAll())
     print(firstOf(Pair()))
     let sz: any Sized[String] = Pair()
     print(sz.size(), sz.pull())

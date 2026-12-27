@@ -1,15 +1,15 @@
 # Coding conventions
 
-This page describes the standard style for suraes code. The compiler, the runtime, the
+This page describes the standard style for Suraes code. The compiler, the runtime, the
 standard library, and the examples in this repository follow it, and new code should too.
 `suraes fmt` enforces the layout, and `suraes fmt --migrate` rewrites code written in the
 older syntax.
 
 ## What the style is for
 
-suraes code is read far more often than it is written, and often by someone who did not
+Suraes code is read far more often than it is written, and often by someone who did not
 write it: a reviewer, a teammate a year later, or a language model that has seen little
-suraes. The conventions serve that reader, in this order:
+Suraes. The conventions serve that reader, in this order:
 
 1. **Nothing happens out of sight.** A reader should find every early exit, every change
    to a caller's variable, and every transfer of ownership on the line where it happens:
@@ -24,7 +24,7 @@ suraes. The conventions serve that reader, in this order:
 
 Where a rule below seems to conflict with these four, follow the four.
 
-Many of the rules are not inventions of suraes. They were worked out by the style guides of
+Many of the rules are not inventions of Suraes. They were worked out by the style guides of
 other languages, which are named in [Prior art](#prior-art) at the end of this page.
 
 ## Source organization
@@ -127,7 +127,7 @@ Types and protocols are written in `UpperCamelCase`. Nearly everything else is
   `contains`, `containsKey`, `sortedBy { … }`, `toString()`. `suraes fmt --migrate`
   renames the older calls.
 - **Arguments.** Give an argument its name at the call when it is a `Bool` or when its
-  meaning is not obvious from the value: `save(path, overwrite=true)`. Parameters that
+  meaning is not obvious from the value: `save(path, overwrite: true)`. Parameters that
   have a default come last.
 
 ## Types
@@ -178,7 +178,7 @@ struct Temperature {
     var fahrenheit: Double { celsius * 9.0 / 5.0 + 32.0 }      // cheap, cannot fail
 
     fun rounded(step: Double) -> Temperature =                 // takes an argument
-        Temperature(celsius=(celsius / step).round() * step)
+        Temperature(celsius: (celsius / step).round() * step)
 }
 ```
 
@@ -288,7 +288,7 @@ let tier = when {
 
 - An `unsafe` block is as small as it can be, with a comment that says why the code is
   sound.
-- Wrap calls to C and Python in a safe suraes function at the edge of the module. Their
+- Wrap calls to C and Python in a safe Suraes function at the edge of the module. Their
   names stay as they are in C and Python (`np.array_equal`, `c.strlen`).
 
 ## Formatting
@@ -327,7 +327,7 @@ breaks, so these rules are yours to follow:
 
 ## Prior art
 
-Good naming and layout rules have been written before, and suraes uses them where they
+Good naming and layout rules have been written before, and Suraes uses them where they
 fit. These are the guides this page owes the most to, with the rules that came from each.
 If you know one of them, you know most of this page already.
 
@@ -349,5 +349,5 @@ If you know one of them, you know most of this page already.
   options, and one tool for the whole workflow.
 
 The rules about `take`, `inout`, `arena`, `scope`, and `par for`, and the four priorities
-at the top, are suraes's own. [Influences](influences.md) lists what the language itself
+at the top, are Suraes's own. [Influences](influences.md) lists what the language itself
 took from other languages.

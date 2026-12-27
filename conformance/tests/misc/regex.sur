@@ -70,13 +70,13 @@ fun main() -> Result[(), Error] {
     print(email.replaceAllWith("x@a.com y@b.com", { c -> (c.named("host")?.text() ?? "").uppercased() }))
     let sep = regex.compile("\\s*[,;]\\s*")?
     print(sep.split("a , b;c ,d"))
-    print(sep.split("a , b;c ,d", limit=2))
+    print(sep.split("a , b;c ,d", limit: 2))
     print(regex.escape("a.b*c(d)"))
     print((regex.compile(regex.escape("1+1=2?"))?).isMatch("is 1+1=2?"))
 
     // find from a position
     let w = regex.compile("[a-z]+")?
-    if let some(m) = w.find("ab cd ef", from=3) {
+    if let some(m) = w.find("ab cd ef", from: 3) {
         print("find from 3: {m.start()} {m.text()}")
     }
 

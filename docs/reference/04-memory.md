@@ -90,11 +90,11 @@ Borrows (`x: T` and `inout x: T`) **live only for the duration of the function c
 
 ```suraes
 struct View {
-    data: &[Double]             // ERROR: suraes has no storable reference types.
+    data: &[Double]             // ERROR: Suraes has no storable reference types.
 }                               //        Store a copy (cheap: CoW), an index, or use a class.
 ```
 
-This is the price suraes pays: some patterns that are easy to write in Rust/C++ (borrowing iterators, views into a struct) are replaced with **CoW copies, indices, or classes**. In return, the entire language has not a single lifetime annotation.
+This is the price Suraes pays: some patterns that are easy to write in Rust/C++ (borrowing iterators, views into a struct) are replaced with **CoW copies, indices, or classes**. In return, the entire language has not a single lifetime annotation.
 
 A parameter of function type (`onTap: () -> ()`) is the exception: it may be stored, returned or captured like any other value, and nothing says so in the declaration. The compiler sees which functions keep such a parameter, also through other functions it is passed to, and a lambda given to one of those copies what it captures (§4.6). `take` is allowed there and changes nothing.
 
@@ -196,7 +196,7 @@ unsafe fun rawSum(p: *Float, n: Int) -> Float {
 
 ## 4.11 Comparison
 
-| | C/C++ | Rust | Swift | Java/JS/Python | **suraes** |
+| | C/C++ | Rust | Swift | Java/JS/Python | **Suraes** |
 |---|---|---|---|---|---|
 | Memory safe | ✗ | ✓ | ✓ | ✓ | ✓ |
 | No GC pauses | ✓ | ✓ | ✓ | ✗ | ✓ |

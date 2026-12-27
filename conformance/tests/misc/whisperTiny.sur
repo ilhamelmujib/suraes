@@ -69,8 +69,8 @@ class Bin {
 fun block(b: Bin, p: String, d: Int, cross: Bool) {
     let parts = if cross { ["attn", "cross_attn"] } else { ["attn"] }
     for a in parts {
-        b.tensor("{p}.{a}_ln.weight", [d], value=1.0)
-        b.tensor("{p}.{a}_ln.bias", [d], value=0.0)
+        b.tensor("{p}.{a}_ln.weight", [d], value: 1.0)
+        b.tensor("{p}.{a}_ln.bias", [d], value: 0.0)
         b.tensor("{p}.{a}.query.weight", [d, d])
         b.tensor("{p}.{a}.query.bias", [d])
         b.tensor("{p}.{a}.key.weight", [d, d])
@@ -79,8 +79,8 @@ fun block(b: Bin, p: String, d: Int, cross: Bool) {
         b.tensor("{p}.{a}.out.weight", [d, d])
         b.tensor("{p}.{a}.out.bias", [d])
     }
-    b.tensor("{p}.mlp_ln.weight", [d], value=1.0)
-    b.tensor("{p}.mlp_ln.bias", [d], value=0.0)
+    b.tensor("{p}.mlp_ln.weight", [d], value: 1.0)
+    b.tensor("{p}.mlp_ln.bias", [d], value: 0.0)
     b.tensor("{p}.mlp.0.weight", [d, 4 * d])
     b.tensor("{p}.mlp.0.bias", [4 * d])
     b.tensor("{p}.mlp.2.weight", [4 * d, d])
@@ -111,13 +111,13 @@ fun model(path: String, vocab: Int) -> Result[(), Error] {
     b.tensor("encoder.conv2.weight", [3, d, d])
     b.tensor("encoder.conv2.bias", [1, d])
     block(b, "encoder.blocks.0", d, false)
-    b.tensor("encoder.ln_post.weight", [d], value=1.0)
-    b.tensor("encoder.ln_post.bias", [d], value=0.0)
+    b.tensor("encoder.ln_post.weight", [d], value: 1.0)
+    b.tensor("encoder.ln_post.bias", [d], value: 0.0)
     b.tensor("decoder.positional_embedding", [d, 448])
     b.tensor("decoder.token_embedding.weight", [d, vocab])
     block(b, "decoder.blocks.0", d, true)
-    b.tensor("decoder.ln.weight", [d], value=1.0)
-    b.tensor("decoder.ln.bias", [d], value=0.0)
+    b.tensor("decoder.ln.weight", [d], value: 1.0)
+    b.tensor("decoder.ln.bias", [d], value: 0.0)
     fs.writeBytes(path, b.bytes)
 }
 
@@ -133,7 +133,7 @@ fun main() -> Result[(), Error] {
     for i in 0..<16000 {
         tone.append(Float(0.3 * math.sin(2.0 * math.PI * 300.0 * Double(i) / 16000.0)))
     }
-    let audio = Audio(samples=tone, rate=16000)
+    let audio = Audio(samples: tone, rate: 16000)
     let first = w.segments(audio)
     // the second load maps the copy; the same weights give the same tokens
     let again = Whisper.load(copy)?
@@ -155,14 +155,14 @@ fun main() -> Result[(), Error] {
     let m = Whisper.load(multi)?
     let found = m.detectLanguage(audio)
     print(m.multilingual, LANGUAGES.count, LANGUAGES[:99].contains(found), w.detectLanguage(audio))
-    let a = m.segments(audio, language="id")
-    let b = m.segments(audio, language="id")
-    let t = m.segments(audio, language="id", translate=true)
+    let a = m.segments(audio, language: "id")
+    let b = m.segments(audio, language: "id")
+    let t = m.segments(audio, language: "id", translate: true)
     print(a.map { it.text } == b.map { it.text }, t.count >= 0)
     // text before the speech (a prompt longer than the context keeps its end)
-    let p1 = m.segments(audio, language="id", prompt="Dewi, Toko Sari, suraes")
-    let p2 = m.segments(audio, language="id", prompt="Dewi, Toko Sari, suraes")
-    let long = m.segments(audio, language="id", prompt=List.filled(400, "kata").join(" "))
+    let p1 = m.segments(audio, language: "id", prompt: "Dewi, Toko Sari, Suraes")
+    let p2 = m.segments(audio, language: "id", prompt: "Dewi, Toko Sari, Suraes")
+    let long = m.segments(audio, language: "id", prompt: List.filled(400, "kata").join(" "))
     print(p1.map { it.text } == p2.map { it.text }, long.count >= 0)
     fs.remove(multi)?
     fs.remove("{dir}/suraes-whisper-tiny-multi.gguf")?

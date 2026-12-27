@@ -63,7 +63,7 @@ extension Bag {
 }
 
 fun mutSelf(n: Int) -> Int {
-    var b = Bag(items=mk(2), name="b" + "{n}", w=1.5)
+    var b = Bag(items: mk(2), name: "b" + "{n}", w: 1.5)
     b.refill(n)
     b.items.count
 }
@@ -144,7 +144,7 @@ struct Wide {
 
 fun wide(n: Int) -> Int {
     let s = "s" + "{n}"
-    let w = Wide(a=s + "1", b=1.5, c=s + "2", d=s + "3", e=2.5, f=s + "4", g=s + "5", h=7, i=s + "6", j=mk(n), k=s + "7", l=s + "8")
+    let w = Wide(a: s + "1", b: 1.5, c: s + "2", d: s + "3", e: 2.5, f: s + "4", g: s + "5", h: 7, i: s + "6", j: mk(n), k: s + "7", l: s + "8")
     let v = (s + "1", 0.5, s + "2", 0.25, s + "3", 4, s + "5")
     boom(n)
     w.j.count + v.0.count
@@ -171,7 +171,7 @@ fun main() {
         }
         ok(1)
     }
-    let j = J(kind="k" + "{1}", args="a" + "{2}", n=1)
+    let j = J(kind: "k" + "{1}", args: "a" + "{2}", n: 1)
     let rc = scope { let t = spawn f(j); t.joinResult() }
     print("closure: {rc.isErr()}")
     report("inout", scope { let t = spawn inoutLocal(3); t.joinResult() })

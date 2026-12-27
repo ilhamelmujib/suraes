@@ -1,6 +1,6 @@
 # Security assessment
 
-Who and what acts on suraes, the interfaces its released software exposes, and the
+Who and what acts on Suraes, the interfaces its released software exposes, and the
 security problems most likely to matter, with what is done about each. Maintained by
 the maintainer ([GOVERNANCE.md](GOVERNANCE.md)); last reviewed 2026-12-20, for 0.6.
 Report a problem through [SECURITY.md](SECURITY.md).
@@ -15,13 +15,13 @@ Report a problem through [SECURITY.md](SECURITY.md).
 | Contributor | Opens issues and pull requests; has no write access |
 | User | Downloads `suraes` (release archive, install script, Homebrew, container image, setup-suraes), verifies it, and runs it on their own source code |
 | `suraes` | Reads source files and `suraes.toml`; fetches git packages; runs the C compiler and linker; writes binaries; runs the built program (`run`, `test`); optionally loads local AI models |
-| A program built by suraes | Runs with the user's permissions, plus the suraes runtime linked into it |
+| A program built by Suraes | Runs with the user's permissions, plus the Suraes runtime linked into it |
 
 ## External interfaces of the released software
 
 - **Command line**: `suraes <command>` with arguments, environment variables
   (`SURAES_*`, `CC`, `TMPDIR`, SDK paths), and the current folder.
-- **Files read**: suraes source, `suraes.toml`, `suraes.lock`, C headers named by
+- **Files read**: Suraes source, `suraes.toml`, `suraes.lock`, C headers named by
   `import c`, GGUF and Whisper model files given with `--model`, WAV files.
 - **Files written**: `build/`, binaries and libraries, the package cache
   (`~/.suraes/cache` or `$SURAES_CACHE`), caches in `$TMPDIR`, files rewritten by

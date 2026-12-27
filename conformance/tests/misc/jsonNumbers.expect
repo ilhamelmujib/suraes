@@ -1,0 +1,17 @@
+@@@ run
+@@@ stdout
+90 numbers, wrong: 0
+01 true
+-01.5 true
+1. true
+- true
+1e true
+1e+ true
+.5 true
++1 true
+1.5.2 true
+1e5e5 true
+--1 true
+0x1 true
+["ab": 3, "": 2, "abcdefgh1": 4, "abcdefgh2": 5, "axb": 6, "ayb": 7]
+{"k0":[0,{"in":""}],"k1":[1,{"in":"xxxxxxxxx"}],"k2":[2,{"in":"xxxxxxxxxxxxxxxxxx"}]}

@@ -55,7 +55,7 @@ fun main() -> Result[(), Error] {
     let r = c.removeAt(0)
     let p = c.removeLast()
     print(c, r, p)
-    let fl = Flags(bits=[true, false, true], name="x")
+    let fl = Flags(bits: [true, false, true], name: "x")
     var fl2 = fl
     fl2.bits[1] = true
     fl2.bits.append(false)

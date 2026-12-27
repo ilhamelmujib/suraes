@@ -503,7 +503,7 @@ A list with a line for each element after a call
 ================================================================================
 
 fun main() {
-    Column(gap=8) [
+    Column(gap: 8) [
         Text("a")
         if on { Text("b") }
         Text("c"), Text("d")

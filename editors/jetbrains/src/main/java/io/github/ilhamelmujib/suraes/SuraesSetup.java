@@ -35,7 +35,7 @@ final class SuraesSetup {
         ShowSettingsUtil.getInstance().showSettingsDialog(project, SuraesConfigurable.class);
     }
 
-    /** Downloads suraes in the background, then starts the language server. */
+    /** Downloads Suraes in the background, then starts the language server. */
     static void install(@NotNull Project project) {
         String target = SuraesInstaller.target();
         if (target == null) {
@@ -45,7 +45,7 @@ final class SuraesSetup {
         if (!installing.compareAndSet(false, true)) {
             return;
         }
-        ProgressManager.getInstance().run(new Task.Backgroundable(project, "Installing suraes", true) {
+        ProgressManager.getInstance().run(new Task.Backgroundable(project, "Installing Suraes", true) {
             private Path installed;
             private IOException failure;
 
@@ -90,7 +90,7 @@ final class SuraesSetup {
 
     private static void failed(Project project, String message) {
         Notification notification = NotificationGroupManager.getInstance().getNotificationGroup("suraes")
-                .createNotification("suraes was not installed", message, NotificationType.ERROR);
+                .createNotification("Suraes was not installed", message, NotificationType.ERROR);
         notification.addAction(NotificationAction.createSimpleExpiring("Try again", () -> install(project)));
         notification.addAction(NotificationAction.createSimple("Installation guide", SuraesSetup::openGuide));
         notification.notify(project);

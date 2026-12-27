@@ -51,7 +51,7 @@ fun main() {
     }
     print(bits)
 
-    let ch = Channel[Int](capacity=1)
+    let ch = Channel[Int](capacity: 1)
     ch.send(7)
     var got = -1
     select {

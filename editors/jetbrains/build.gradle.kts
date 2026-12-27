@@ -1,4 +1,4 @@
-// The suraes plugin for JetBrains IDEs (IntelliJ IDEA, Android Studio, and the others).
+// The Suraes plugin for JetBrains IDEs (IntelliJ IDEA, Android Studio, and the others).
 // Highlighting comes from the TextMate grammar of the VS Code extension (../vscode), the
 // rest from `suraes lsp` through LSP4IJ.
 

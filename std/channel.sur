@@ -23,7 +23,7 @@
 //! a `Watch` keeps the latest value, which subscribers get as it changes (`StateFlow`,
 //! tokio's `watch`). Both are shared by tasks.
 //!
-//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+//! This module is written in Suraes and embedded in the compiler (see `tools/genstd.sur`).
 
 import std.task
 import std.time
@@ -36,7 +36,7 @@ import std.time
 /// print(late.receive() != nil)  // true, a tenth of a second later
 /// ```
 public fun after(seconds: Double) -> Channel[Double] {
-    let ch = Channel[Double](capacity=1)
+    let ch = Channel[Double](capacity: 1)
     let _ = task.spawnDetached {
         time.sleep(seconds)
         let _ = ch.trySend(time.now())
@@ -49,7 +49,7 @@ public fun after(seconds: Double) -> Channel[Double] {
 /// `close()` it to stop the ticker. A tick that comes while the last one was not received
 /// yet is dropped, so a slow receiver does not build up a queue.
 public fun ticker(seconds: Double) -> Channel[Double] {
-    let ch = Channel[Double](capacity=1)
+    let ch = Channel[Double](capacity: 1)
     let _ = task.spawnDetached {
         while !ch.isClosed() {
             time.sleep(seconds)
@@ -70,13 +70,13 @@ public fun ticker(seconds: Double) -> Channel[Double] {
 ///
 /// @return the result of `f`, or `nil` when it did not come in time (or `f` panicked).
 public fun withTimeout[T](seconds: Double, take f: () -> T) -> T? {
-    let ch = Channel[T](capacity=1)
+    let ch = Channel[T](capacity: 1)
     let t = task.spawnDetached {
         let v = f()
         let _ = ch.trySend(v)
         ch.close()
     }
-    let got = ch.receive(timeout=seconds)
+    let got = ch.receive(timeout: seconds)
     if got == nil {
         t.cancel()
     }
@@ -102,7 +102,7 @@ public class Broadcast[T] {
     /// A new subscriber: a channel that gets every value sent from now on, holding at most
     /// `capacity` of them. It is closed when the broadcast is.
     public fun subscribe(capacity: Int = 64) -> Channel[T] {
-        let ch = Channel[T](capacity=capacity)
+        let ch = Channel[T](capacity: capacity)
         if self.closed.load() {
             ch.close()
             return ch
@@ -175,7 +175,7 @@ public class Watch[T] {
 
     /// A channel that gets the value each time it changes, starting with the current one.
     public fun subscribe() -> Channel[T] {
-        let ch = self.subs.subscribe(capacity=1)
+        let ch = self.subs.subscribe(capacity: 1)
         let _ = ch.trySend(self.get())
         ch
     }
@@ -187,7 +187,7 @@ public class Watch[T] {
 }
 
 /// A new `Watch` holding `x`.
-public fun watch[T](x: T) -> Watch[T] = Watch[T](value=Mutex(x))
+public fun watch[T](x: T) -> Watch[T] = Watch[T](value: Mutex(x))
 
 /// A chain of stages over channels: each operator starts a task that takes the values of
 /// the stage before it and gives its own, so a slow stage holds up the ones before it
@@ -215,7 +215,7 @@ public class Stream[T] {
     public fun channel() -> Channel[T] = self.ch
 
     /// The next value, waiting for it; `nil` once the stream has ended.
-    public fun receive(timeout: Double = -1.0) -> T? = self.ch.receive(timeout=timeout)
+    public fun receive(timeout: Double = -1.0) -> T? = self.ch.receive(timeout: timeout)
 
     /// Stops this stage and the stages before it, and closes the source channel.
     public fun close() {
@@ -238,38 +238,38 @@ public class Stream[T] {
     public fun map[U](take f: (T) -> U) -> Stream[U] {
         let src = self.ch
         let before = self
-        let out = Channel[U](capacity=16)
+        let out = Channel[U](capacity: 16)
         let _ = task.spawnDetached {
             defer {
                 before.close()
                 out.close()
             }
             for x in src {
-                if !out.trySend(f(x), timeout=-1.0) {
+                if !out.trySend(f(x), timeout: -1.0) {
                     break
                 }
             }
         }
-        Stream[U](ch=out, stop=Mutex([{ before.close() }]))
+        Stream[U](ch: out, stop: Mutex([{ before.close() }]))
     }
 
     /// The values for which `keep` is true.
     public fun filter(take keep: (T) -> Bool) -> Stream[T] {
         let src = self.ch
         let before = self
-        let out = Channel[T](capacity=16)
+        let out = Channel[T](capacity: 16)
         let _ = task.spawnDetached {
             defer {
                 before.close()
                 out.close()
             }
             for x in src {
-                if keep(x) && !out.trySend(x, timeout=-1.0) {
+                if keep(x) && !out.trySend(x, timeout: -1.0) {
                     break
                 }
             }
         }
-        Stream[T](ch=out, stop=Mutex([{ before.close() }]))
+        Stream[T](ch: out, stop: Mutex([{ before.close() }]))
     }
 
     /// The running result of `f`, starting from `first`: `scan(0) { a, x -> a + x }` gives
@@ -277,7 +277,7 @@ public class Stream[T] {
     public fun scan[A](first: A, take f: (A, T) -> A) -> Stream[A] {
         let src = self.ch
         let before = self
-        let out = Channel[A](capacity=16)
+        let out = Channel[A](capacity: 16)
         let _ = task.spawnDetached {
             defer {
                 before.close()
@@ -286,19 +286,19 @@ public class Stream[T] {
             var acc = first
             for x in src {
                 acc = f(acc, x)
-                if !out.trySend(acc, timeout=-1.0) {
+                if !out.trySend(acc, timeout: -1.0) {
                     break
                 }
             }
         }
-        Stream[A](ch=out, stop=Mutex([{ before.close() }]))
+        Stream[A](ch: out, stop: Mutex([{ before.close() }]))
     }
 
     /// The first `n` values; then the stream ends, and the stages before it are stopped.
     public fun take(n: Int) -> Stream[T] {
         let src = self.ch
         let before = self
-        let out = Channel[T](capacity=16)
+        let out = Channel[T](capacity: 16)
         let _ = task.spawnDetached {
             defer {
                 before.close()
@@ -307,7 +307,7 @@ public class Stream[T] {
             var left = n
             if left > 0 {
                 for x in src {
-                    if !out.trySend(x, timeout=-1.0) {
+                    if !out.trySend(x, timeout: -1.0) {
                         break
                     }
                     left -= 1
@@ -317,7 +317,7 @@ public class Stream[T] {
                 }
             }
         }
-        Stream[T](ch=out, stop=Mutex([{ before.close() }]))
+        Stream[T](ch: out, stop: Mutex([{ before.close() }]))
     }
 
     /// A value only once no other came for `seconds` (the last of a burst: a search box
@@ -325,7 +325,7 @@ public class Stream[T] {
     public fun debounce(seconds: Double) -> Stream[T] {
         let src = self.ch
         let before = self
-        let out = Channel[T](capacity=16)
+        let out = Channel[T](capacity: 16)
         let _ = task.spawnDetached {
             defer {
                 before.close()
@@ -335,7 +335,7 @@ public class Stream[T] {
             var going = true
             while going {
                 let wait = if pending == nil { -1.0 } else { seconds }
-                when src.receive(timeout=wait) {
+                when src.receive(timeout: wait) {
                     some(x) -> pending = some(x)
                     nil -> {
                         if src.isClosed() {
@@ -343,7 +343,7 @@ public class Stream[T] {
                         }
                         if let some(p) = pending {
                             pending = nil
-                            if !out.trySend(p, timeout=-1.0) {
+                            if !out.trySend(p, timeout: -1.0) {
                                 going = false
                             }
                         }
@@ -351,7 +351,7 @@ public class Stream[T] {
                 }
             }
         }
-        Stream[T](ch=out, stop=Mutex([{ before.close() }]))
+        Stream[T](ch: out, stop: Mutex([{ before.close() }]))
     }
 
     /// At most one value every `seconds`: the first of each period, the others are
@@ -359,7 +359,7 @@ public class Stream[T] {
     public fun throttle(seconds: Double) -> Stream[T] {
         let src = self.ch
         let before = self
-        let out = Channel[T](capacity=16)
+        let out = Channel[T](capacity: 16)
         let _ = task.spawnDetached {
             defer {
                 before.close()
@@ -370,13 +370,13 @@ public class Stream[T] {
                 let now = time.now()
                 if now >= next {
                     next = now + seconds
-                    if !out.trySend(x, timeout=-1.0) {
+                    if !out.trySend(x, timeout: -1.0) {
                         break
                     }
                 }
             }
         }
-        Stream[T](ch=out, stop=Mutex([{ before.close() }]))
+        Stream[T](ch: out, stop: Mutex([{ before.close() }]))
     }
 
     /// The values of this stream and of `other`, as they come; it ends when both have.
@@ -384,7 +384,7 @@ public class Stream[T] {
         let a = self.ch
         let b = other.ch
         let before = self
-        let out = Channel[T](capacity=16)
+        let out = Channel[T](capacity: 16)
         let _ = task.spawnDetached {
             defer {
                 before.close()
@@ -395,17 +395,17 @@ public class Stream[T] {
             while going {
                 select {
                     x = a.receive() -> when x {
-                        some(v) -> going = out.trySend(v, timeout=-1.0)
+                        some(v) -> going = out.trySend(v, timeout: -1.0)
                         nil -> going = false
                     }
                     y = b.receive() -> when y {
-                        some(v) -> going = out.trySend(v, timeout=-1.0)
+                        some(v) -> going = out.trySend(v, timeout: -1.0)
                         nil -> going = false
                     }
                 }
             }
         }
-        Stream[T](ch=out, stop=Mutex([{
+        Stream[T](ch: out, stop: Mutex([{
             before.close()
             other.close()
         }]))
@@ -417,7 +417,7 @@ public class Stream[T] {
         let a = self.ch
         let b = other.ch
         let before = self
-        let out = Channel[(T, U)](capacity=16)
+        let out = Channel[(T, U)](capacity: 16)
         let _ = task.spawnDetached {
             defer {
                 before.close()
@@ -429,7 +429,7 @@ public class Stream[T] {
                 let y = b.receive()
                 if let some(u) = x {
                     if let some(v) = y {
-                        if out.trySend((u, v), timeout=-1.0) {
+                        if out.trySend((u, v), timeout: -1.0) {
                             continue
                         }
                     }
@@ -437,7 +437,7 @@ public class Stream[T] {
                 break
             }
         }
-        Stream[(T, U)](ch=out, stop=Mutex([{
+        Stream[(T, U)](ch: out, stop: Mutex([{
             before.close()
             other.close()
         }]))
@@ -445,4 +445,4 @@ public class Stream[T] {
 }
 
 /// A stream of the values received from `ch`.
-public fun stream[T](ch: Channel[T]) -> Stream[T] = Stream[T](ch=ch)
+public fun stream[T](ch: Channel[T]) -> Stream[T] = Stream[T](ch: ch)

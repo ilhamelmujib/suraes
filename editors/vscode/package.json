@@ -1,7 +1,7 @@
 {
   "name": "suraes",
-  "displayName": "suraes",
-  "description": "suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the suraes language server, and a chat with a local model.",
+  "displayName": "Suraes",
+  "description": "Suraes language support: syntax highlighting, diagnostics, hover, go to definition, and formatting through the Suraes language server, and a chat with a local model.",
   "version": "0.6.11",
   "publisher": "suraes",
   "icon": "icon.png",
@@ -29,7 +29,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In a folder that is not trusted, Hermes asks before each change to a file, a suraes build in the folder is not run, and the paths of programs and models come from your user settings only.",
+      "description": "In a folder that is not trusted, Hermes asks before each change to a file, a Suraes build in the folder is not run, and the paths of programs and models come from your user settings only.",
       "restrictedConfigurations": [
         "suraes.path",
         "suraes.chat.hermesPath",
@@ -46,7 +46,7 @@
       {
         "id": "suraes",
         "aliases": [
-          "suraes",
+          "Suraes",
           "suraes"
         ],
         "extensions": [
@@ -80,56 +80,56 @@
       {
         "command": "suraes.run",
         "title": "Run File",
-        "category": "suraes",
+        "category": "Suraes",
         "icon": "$(play)"
       },
       {
         "command": "suraes.test",
         "title": "Test File",
-        "category": "suraes"
+        "category": "Suraes"
       },
       {
         "command": "suraes.restartServer",
         "title": "Restart Language Server",
-        "category": "suraes"
+        "category": "Suraes"
       },
       {
         "command": "suraes.chat.open",
         "title": "Open Chat",
-        "category": "suraes"
+        "category": "Suraes"
       },
       {
         "command": "suraes.chat.new",
         "title": "New Chat",
-        "category": "suraes",
+        "category": "Suraes",
         "icon": "$(add)"
       },
       {
         "command": "suraes.chat.askSelection",
         "title": "Ask About Selection",
-        "category": "suraes"
+        "category": "Suraes"
       },
       {
         "command": "suraes.hermes.setup",
         "title": "Set Up Hermes (free models)",
-        "category": "suraes",
+        "category": "Suraes",
         "icon": "$(cloud-download)"
       },
       {
         "command": "suraes.chat.history",
         "title": "Chat History",
-        "category": "suraes",
+        "category": "Suraes",
         "icon": "$(history)"
       },
       {
         "command": "suraes.chat.chooseModel",
         "title": "Choose Chat Model…",
-        "category": "suraes"
+        "category": "Suraes"
       },
       {
         "command": "suraes.chat.settings",
         "title": "Chat Settings",
-        "category": "suraes",
+        "category": "Suraes",
         "icon": "$(gear)"
       }
     ],
@@ -176,13 +176,13 @@
       ]
     },
     "configuration": {
-      "title": "suraes",
+      "title": "Suraes",
       "properties": {
         "suraes.path": {
           "type": "string",
           "default": "suraes",
           "scope": "machine-overridable",
-          "markdownDescription": "Path of the `suraes` command. The default finds it on `PATH`, in an open suraes repository, and in `~/.suraes/bin`."
+          "markdownDescription": "Path of the `suraes` command. The default finds it on `PATH`, in an open Suraes repository, and in `~/.suraes/bin`."
         },
         "suraes.server.enable": {
           "type": "boolean",
@@ -213,7 +213,7 @@
         "suraes.speech.prompt": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Words you may say that the model would not know, such as names and terms (`Dewi, Toko Sari, suraes, Kotlin`): the microphone button writes them that way when it hears them (Whisper's initial prompt)."
+          "markdownDescription": "Words you may say that the model would not know, such as names and terms (`Dewi, Toko Sari, Suraes, Kotlin`): the microphone button writes them that way when it hears them (Whisper's initial prompt)."
         },
         "suraes.speech.language": {
           "type": "string",
@@ -224,7 +224,7 @@
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "markdownDescription": "The model of the chat panel: a GGUF file, such as Qwen3-8B Q4_K_M. Empty: `$SURAES_AI_MODEL`. Use **suraes: Choose Chat Model…** to pick one."
+          "markdownDescription": "The model of the chat panel: a GGUF file, such as Qwen3-8B Q4_K_M. Empty: `$SURAES_AI_MODEL`. Use **Suraes: Choose Chat Model…** to pick one."
         },
         "suraes.chat.modelFolders": {
           "type": "array",
@@ -238,7 +238,7 @@
         "suraes.chat.languageReference": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Give the model the suraes language reference, so that it writes suraes as the compiler expects. It is read once for each model (about 10 s) and kept in a cache file; it takes about 4,000 tokens of the context."
+          "markdownDescription": "Give the model the Suraes language reference, so that it writes Suraes as the compiler expects. It is read once for each model (about 10 s) and kept in a cache file; it takes about 4,000 tokens of the context."
         },
         "suraes.chat.think": {
           "type": "boolean",
@@ -310,7 +310,7 @@
       "activitybar": [
         {
           "id": "suraes",
-          "title": "suraes",
+          "title": "Suraes",
           "icon": "media/chat-icon.svg"
         }
       ]

@@ -20,7 +20,7 @@ fun main() {
     for i in 0..<3 {
         let inner = qualified("n{i}", if i == 1 { "" } else { "m" })
         own["n{i}"] = inner
-        owners[inner] = Owner(name="n{i}")
+        owners[inner] = Owner(name: "n{i}")
         keep.append(inner)
         keep.append(names(i)[1])
         keep.append(table(i)["k"])

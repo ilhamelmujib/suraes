@@ -4,7 +4,7 @@ struct P {
     fun first(n: Int) -> String? = if n > 0 { some(name[0:n]) } else { nil }
 }
 fun main() {
-    let p: P? = some(P(name = "ann"))
+    let p: P? = some(P(name: "ann"))
     let q: P? = nil
     print(p?.shout())
     print(q?.shout())
@@ -16,9 +16,9 @@ fun main() {
     later()
 }
 fun later() {
-    let p: P? = some(P(name = "bob"))
+    let p: P? = some(P(name: "bob"))
     let a = p?.shout()
     print(a, p?.name)
-    let xs: [P]? = some([P(name = "x")])
+    let xs: [P]? = some([P(name: "x")])
     print(xs?.count, xs?.first?.shout())
 }

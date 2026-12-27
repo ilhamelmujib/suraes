@@ -27,7 +27,7 @@ fun aUseThenReplace(r: Res, h: a_Holder) {
 }
 
 fun aMain() {
-    let h = a_Holder(r=Res("first"), items=[Res("i0"), Res("i1")], tags=["t": Res("tag0")])
+    let h = a_Holder(r: Res("first"), items: [Res("i0"), Res("i1")], tags: ["t": Res("tag0")])
     print("-- field overwrite")
     h.r = Res("second")
     print("-- overwrite in a callee")
@@ -41,7 +41,7 @@ fun aMain() {
     h.tags["t"] = Res("tag1")
     h.tags["u"] = Res("tag2")
     print("-- struct field in an element")
-    var ps = [a_Pair(a=Res("p0"), n=1)]
+    var ps = [a_Pair(a: Res("p0"), n: 1)]
     ps[0].a = Res("p1")
     print("-- match with a guard")
     when h.r {
@@ -62,7 +62,7 @@ class v_Node {
     name: String
     parent: weak v_Box?
     fun rename(b: v_Box) -> String {
-        b.child = v_Node(name="other", parent=nil)
+        b.child = v_Node(name: "other", parent: nil)
         "{name} (still here)"
     }
 }
@@ -83,7 +83,7 @@ fun vNamesAfterReset(xs: [Res], b: v_Box) -> [String] {
 fun vRenameChild(b: v_Box) -> String? = some((b.child?).rename(b))
 
 fun vMain() {
-    let b = v_Box(items=[Res("a")], opts=[some(Res("o"))], child=some(v_Node(name="n", parent=nil)), log=[])
+    let b = v_Box(items: [Res("a")], opts: [some(Res("o"))], child: some(v_Node(name: "n", parent: nil)), log: [])
     print("1 operator: {vNames(b.items) + vNames([]) == vNames(b.items)}")
     b.items = [Res("b")]
     print("2 index: {b.items[vReset(b)].name}")
@@ -173,7 +173,7 @@ fun bGuardExit(b: b_Box) -> Int {
 }
 
 fun bMain() {
-    let b = b_Box(items=[Res("i")], r=Res("r0"))
+    let b = b_Box(items: [Res("i")], r: Res("r0"))
     bProbe(b, "start")
     bEarlyReturn(b)
     bProbe(b, "after return")
@@ -209,7 +209,7 @@ class r_C {
 fun rWork2(n: Int, k: [Int]) -> Int = rWork(n + k.count)
 
 fun rMain() {
-    let c = r_C(k=[1])
+    let c = r_C(k: [1])
     var total = 0
     for r in 0..<30 {
         c.out = arena { rWork2(r + 3, c.k) }

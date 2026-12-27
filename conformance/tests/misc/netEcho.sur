@@ -21,10 +21,10 @@ fun main() -> Result[(), Error] {
             }
             got.addAll(b)
         }
-        print("server got", net.text(got, to=4) ?? "?", got.count)
+        print("server got", net.text(got, to: 4) ?? "?", got.count)
         conn.writeText("pong")?
     }
-    when net.connect("127.0.0.1:1", timeout=1.0) {
+    when net.connect("127.0.0.1:1", timeout: 1.0) {
         ok(_) -> print("unexpected")
         err(e) -> print("refused", e.message.contains("Connection refused"))
     }

@@ -7,7 +7,7 @@
 //!
 //! fun main() -> Result[(), Error] {
 //!     var model = Llm.load("qwen2.5-0.5b-instruct-q4_k_m.gguf")?
-//!     model.ask("Why is the sky blue?", maxTokens=200) { piece -> io.write(piece) }
+//!     model.ask("Why is the sky blue?", maxTokens: 200) { piece -> io.write(piece) }
 //!     print()
 //!     ok(())
 //! }
@@ -29,7 +29,7 @@
 //! adapter of a model with [adapterLoss] or [answerLoss] (on a corpus: [TokenData] and
 //! [meanLoss]), and [Llm.use] adds it when the model generates.
 //!
-//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+//! This module is written in Suraes and embedded in the compiler (see `tools/genstd.sur`).
 
 import std.ai.*
 import std.ai.nn
@@ -43,7 +43,7 @@ import std.time
 /// A token embedding: row `i` of `weight` is the vector of token `i`.
 ///
 /// ```
-/// let e = Embedding(weight=tensor([[0.0, 1.0], [2.0, 3.0]]))
+/// let e = Embedding(weight: tensor([[0.0, 1.0], [2.0, 3.0]]))
 /// print(e.call([1, 0]))     // [[2, 3], [0, 1]]
 /// ```
 public struct Embedding[V: dim, D: dim] {
@@ -63,7 +63,7 @@ public struct RmsNorm[D: dim] {
     public eps: Double = 1e-6
 
     /// Returns the normalized rows.
-    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] = nn.rmsNorm(x, weight, eps=eps)
+    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] = nn.rmsNorm(x, weight, eps: eps)
 }
 
 /// Layer normalization: each row minus its mean, divided by its standard deviation,
@@ -77,7 +77,7 @@ public struct LayerNorm[D: dim] {
     public eps: Double = 1e-5
 
     /// Returns the normalized rows.
-    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] = nn.layerNorm(x, weight, bias, eps=eps)
+    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] = nn.layerNorm(x, weight, bias, eps: eps)
 }
 
 /// The SwiGLU feed-forward block of Llama-style models: `down(silu(gate(x)) * up(x))`.
@@ -154,14 +154,14 @@ public struct Attention[D: dim] {
         let (q3, k3, v3, gate) = queries(x, start, lora)
         keys[start:start + t] = k3
         values[start:start + t] = v3
-        output(nn.attention(q3, keys, values, start=start), gate, lora)
+        output(nn.attention(q3, keys, values, start: start), gate, lora)
     }
 
     /// Returns the attention output for the rows `x`, which are a whole sequence from
     /// position 0, without a cache: the form that [Adapter] training differentiates.
     public fun sequence[T: dim](x: Float[T, D], lora: LoraLayer? = nil) -> Float[T, D] {
         let (q3, k3, v3, gate) = queries(x, 0, lora)
-        output(nn.attention(q3, k3, v3, start=0), gate, lora)
+        output(nn.attention(q3, k3, v3, start: 0), gate, lora)
     }
 
     /// The queries, keys, and values of the rows `x` at positions `start..<start + T`,
@@ -171,8 +171,8 @@ public struct Attention[D: dim] {
         let t = x.shape[0]
         let size = headSize()
         let (q, k, v, gate) = projections(x, lora)
-        let q3 = nn.rope(q.reshape(t, heads, size), start=start, theta=theta, halves=halves, dims=ropeDims)
-        let k3 = nn.rope(k.reshape(t, kvHeads, size), start=start, theta=theta, halves=halves, dims=ropeDims)
+        let q3 = nn.rope(q.reshape(t, heads, size), start: start, theta: theta, halves: halves, dims: ropeDims)
+        let k3 = nn.rope(k.reshape(t, kvHeads, size), start: start, theta: theta, halves: halves, dims: ropeDims)
         (q3, k3, v.reshape(t, kvHeads, size), gate)
     }
 
@@ -194,10 +194,10 @@ public struct Attention[D: dim] {
         let same = n == b && positions.all { it == positions[0] }
         // at the same position, the rows turn as the heads of one token
         let q3 = if same {
-            nn.rope(q.reshape(1, b * heads, size), start=positions[0], theta=theta, halves=halves, dims=ropeDims).reshape(b, heads, size)
+            nn.rope(q.reshape(1, b * heads, size), start: positions[0], theta: theta, halves: halves, dims: ropeDims).reshape(b, heads, size)
         } else { q.reshape(n, heads, size) }
         let k3 = if same {
-            nn.rope(k.reshape(1, b * kvHeads, size), start=positions[0], theta=theta, halves=halves, dims=ropeDims).reshape(b, kvHeads, size)
+            nn.rope(k.reshape(1, b * kvHeads, size), start: positions[0], theta: theta, halves: halves, dims: ropeDims).reshape(b, kvHeads, size)
         } else { k.reshape(n, kvHeads, size) }
         let v3 = v.reshape(n, kvHeads, size)
         // the outputs, written sequence by sequence on the GPU (`concat`, or a tensor from
@@ -207,11 +207,11 @@ public struct Attention[D: dim] {
         for r in 0..<b {
             let p = positions[r]
             let c = counts[r]
-            let qr = if same { q3[r:r + 1] } else { nn.rope(q3[off:off + c], start=p, theta=theta, halves=halves, dims=ropeDims) }
-            let kr = if same { k3[r:r + 1] } else { nn.rope(k3[off:off + c], start=p, theta=theta, halves=halves, dims=ropeDims) }
+            let qr = if same { q3[r:r + 1] } else { nn.rope(q3[off:off + c], start: p, theta: theta, halves: halves, dims: ropeDims) }
+            let kr = if same { k3[r:r + 1] } else { nn.rope(k3[off:off + c], start: p, theta: theta, halves: halves, dims: ropeDims) }
             keys[r][p:p + c] = kr
             values[r][p:p + c] = v3[off:off + c]
-            o[off:off + c] = nn.attention(qr, keys[r], values[r], start=p)
+            o[off:off + c] = nn.attention(qr, keys[r], values[r], start: p)
             off += c
         }
         output(o, gate, lora)
@@ -249,10 +249,10 @@ public struct Attention[D: dim] {
             v = v + b
         }
         if let some(w) = qNorm {
-            q = nn.rmsNorm(q.reshape(t * heads, size), w, eps=eps)
+            q = nn.rmsNorm(q.reshape(t * heads, size), w, eps: eps)
         }
         if let some(w) = kNorm {
-            k = nn.rmsNorm(k.reshape(t * kvHeads, size), w, eps=eps)
+            k = nn.rmsNorm(k.reshape(t * kvHeads, size), w, eps: eps)
         }
         (q, k, v, gate)
     }
@@ -320,15 +320,15 @@ public struct DeltaNet[D: dim] {
         let mixed = nn.silu(c[0])
         let kd = kHeads * keySize
         // the queries and keys of each head divided by their length
-        let q = nn.rmsNorm(mixed[:, 0:kd].reshape(t * kHeads, keySize), unit, eps=eps / Double(keySize))
-        let k = nn.rmsNorm(mixed[:, kd:2 * kd].reshape(t * kHeads, keySize), unit, eps=eps / Double(keySize))
+        let q = nn.rmsNorm(mixed[:, 0:kd].reshape(t * kHeads, keySize), unit, eps: eps / Double(keySize))
+        let k = nn.rmsNorm(mixed[:, kd:2 * kd].reshape(t * kHeads, keySize), unit, eps: eps / Double(keySize))
         let v = mixed[:, 2 * kd:].reshape(t, vHeads, valueSize)
         let beta = sigmoid(ys[2])
         // the decay: softplus(alpha + dtBias) * a
         let decay = log(exp(ys[3] + dtBias) + 1.0) * a
         let r = nn.deltaRule(q.reshape(t, kHeads, keySize), k.reshape(t, kHeads, keySize), v, decay, beta, state)
         state = r[1]
-        let o = nn.rmsNorm(r[0].reshape(t * vHeads, valueSize), norm, eps=eps) * nn.silu(ys[1].reshape(t * vHeads, valueSize))
+        let o = nn.rmsNorm(r[0].reshape(t * vHeads, valueSize), norm, eps: eps) * nn.silu(ys[1].reshape(t * vHeads, valueSize))
         nn.linear(o.reshape(t, vHeads * valueSize), wOut)
     }
 
@@ -367,9 +367,9 @@ public struct Block[D: dim] {
                 keys = cs.reshape(cs.shape[0], 1, cs.shape[1])
                 x + y
             }
-            nil -> x + attentionOf().call(n, start, &keys, &values, lora=lora)
+            nil -> x + attentionOf().call(n, start, &keys, &values, lora: lora)
         }
-        h + feedForward.call(ffnNorm.call(h), lora=lora)
+        h + feedForward.call(ffnNorm.call(h), lora: lora)
     }
 
     /// Returns the block's output for some tokens of each of B sequences (see
@@ -377,7 +377,7 @@ public struct Block[D: dim] {
     fun batchStep(x: Float[?, D], positions: [Int], counts: [Int], inout keys: [Float[?, ?, ?]], inout values: [Float[?, ?, ?]],
         lora: LoraLayer?) -> Float[?, D] {
         let h = x + attentionOf().batchStep(attnNorm.call(x), positions, counts, &keys, &values, lora)
-        h + feedForward.call(ffnNorm.call(h), lora=lora)
+        h + feedForward.call(ffnNorm.call(h), lora: lora)
     }
 
     /// Returns the block's output for the rows `x`, a whole sequence from position 0,
@@ -391,9 +391,9 @@ public struct Block[D: dim] {
                 var st = zeros(d.vHeads, d.valueSize, d.keySize).to(x.device)
                 x + d.call(n, &cs, &st)
             }
-            nil -> x + attentionOf().sequence(n, lora=lora)
+            nil -> x + attentionOf().sequence(n, lora: lora)
         }
-        h + feedForward.call(ffnNorm.call(h), lora=lora)
+        h + feedForward.call(ffnNorm.call(h), lora: lora)
     }
 
     /// The attention of a block without `deltaNet`.
@@ -421,8 +421,8 @@ fun adapt(y: Float[?, ?], x: Float[?, ?], pairs: [LoraPair]) -> Float[?, ?] {
 /// (greedy), which makes the output depend only on the prompt.
 ///
 /// ```
-/// let greedy = Sampler(temperature=0.0)
-/// let varied = Sampler(temperature=1.0, topK=50, topP=0.9, seed=42)
+/// let greedy = Sampler(temperature: 0.0)
+/// let varied = Sampler(temperature: 1.0, topK: 50, topP: 0.9, seed: 42)
 /// ```
 public struct Sampler {
     /// Divides the logits; 0 takes the most likely token.
@@ -723,7 +723,7 @@ fun best(xs: [Double], k: Int) -> [Int] {
 ///
 /// ```
 /// var model = Llm.load("qwen2.5-0.5b-instruct-q4_k_m.gguf")?
-/// let answer = model.ask("What is 2 + 2?", sampler=Sampler(temperature=0.0)) { _ -> }
+/// let answer = model.ask("What is 2 + 2?", sampler: Sampler(temperature: 0.0)) { _ -> }
 /// print(answer)     // 2 + 2 equals 4.
 /// ```
 public struct Llm {
@@ -823,24 +823,24 @@ public struct Llm {
             let p = "blk.{i}."
             let delta = if interval > 0 && (i + 1) % interval != 0 { some(deltaNet(g, arch, p, dev, eps)?) } else { nil }
             let att = if delta != nil { nil } else {
-                some(Attention(wq=matrix(g, p + "attn_q.weight", dev)?, wk=matrix(g, p + "attn_k.weight", dev)?,
-                    wv=matrix(g, p + "attn_v.weight", dev)?, wo=matrix(g, p + "attn_output.weight", dev)?,
-                    bq=optional(g, p + "attn_q.bias", dev)?, bk=optional(g, p + "attn_k.bias", dev)?, bv=optional(g, p + "attn_v.bias", dev)?,
-                    heads=heads, kvHeads=kvHeads, theta=theta, halves=arch != "llama",
-                    qNorm=optional(g, p + "attn_q_norm.weight", dev)?, kNorm=optional(g, p + "attn_k_norm.weight", dev)?, eps=eps,
-                    gated=arch == "qwen35", ropeDims=ropeDims))
+                some(Attention(wq: matrix(g, p + "attn_q.weight", dev)?, wk: matrix(g, p + "attn_k.weight", dev)?,
+                    wv: matrix(g, p + "attn_v.weight", dev)?, wo: matrix(g, p + "attn_output.weight", dev)?,
+                    bq: optional(g, p + "attn_q.bias", dev)?, bk: optional(g, p + "attn_k.bias", dev)?, bv: optional(g, p + "attn_v.bias", dev)?,
+                    heads: heads, kvHeads: kvHeads, theta: theta, halves: arch != "llama",
+                    qNorm: optional(g, p + "attn_q_norm.weight", dev)?, kNorm: optional(g, p + "attn_k_norm.weight", dev)?, eps: eps,
+                    gated: arch == "qwen35", ropeDims: ropeDims))
             }
             // on the disk; on the GPU, read into memory the GPU can use
             let ff = if i >= streamFrom {
-                FeedForward(gate=onDevice(matrix(g, p + "ffn_gate.weight", disk)?, dev), up=onDevice(matrix(g, p + "ffn_up.weight", disk)?, dev),
-                    down=onDevice(matrix(g, p + "ffn_down.weight", disk)?, dev))
+                FeedForward(gate: onDevice(matrix(g, p + "ffn_gate.weight", disk)?, dev), up: onDevice(matrix(g, p + "ffn_up.weight", disk)?, dev),
+                    down: onDevice(matrix(g, p + "ffn_down.weight", disk)?, dev))
             } else {
-                FeedForward(gate=matrix(g, p + "ffn_gate.weight", dev)?, up=matrix(g, p + "ffn_up.weight", dev)?,
-                    down=matrix(g, p + "ffn_down.weight", dev)?)
+                FeedForward(gate: matrix(g, p + "ffn_gate.weight", dev)?, up: matrix(g, p + "ffn_up.weight", dev)?,
+                    down: matrix(g, p + "ffn_down.weight", dev)?)
             }
             let ffnNorm = if g.shape(p + "ffn_norm.weight") != nil { p + "ffn_norm.weight" } else { p + "post_attention_norm.weight" }
-            blocks.append(Block(attnNorm=RmsNorm(weight=(g.tensor[Float[?]](p + "attn_norm.weight")?).to(dev), eps=eps), attention=att,
-                deltaNet=delta, ffnNorm=RmsNorm(weight=(g.tensor[Float[?]](ffnNorm)?).to(dev), eps=eps), feedForward=ff))
+            blocks.append(Block(attnNorm: RmsNorm(weight: (g.tensor[Float[?]](p + "attn_norm.weight")?).to(dev), eps: eps), attention: att,
+                deltaNet: delta, ffnNorm: RmsNorm(weight: (g.tensor[Float[?]](ffnNorm)?).to(dev), eps: eps), feedForward: ff))
             when delta {
                 some(d) -> {
                     let (k, v) = d.zeroStates(dev)
@@ -865,9 +865,9 @@ public struct Llm {
                 stops.insert(id)
             }
         }
-        ok(Llm(tokenizer=tok, architecture=arch, contextLength=ctx, embedding=Embedding(weight=emb), blocks=blocks,
-            norm=RmsNorm(weight=(g.tensor[Float[?]]("output_norm.weight")?).to(dev), eps=eps), output=out, keys=keys, values=values,
-            stops=stops, recurrent=interval > 0))
+        ok(Llm(tokenizer: tok, architecture: arch, contextLength: ctx, embedding: Embedding(weight: emb), blocks: blocks,
+            norm: RmsNorm(weight: (g.tensor[Float[?]]("output_norm.weight")?).to(dev), eps: eps), output: out, keys: keys, values: values,
+            stops: stops, recurrent: interval > 0))
     }
 
     /// The size of the vocabulary: the length of the logits.
@@ -900,9 +900,9 @@ public struct Llm {
     /// `replies` different answers of each prompt are kept.
     ///
     /// ```
-    /// var model = Llm.load("model.gguf", device=gpu)?
+    /// var model = Llm.load("model.gguf", device: gpu)?
     /// model.remember("eval-memory.json")?
-    /// let answers = model.generateBatch(prompts, maxTokens=800, samplers=samplers)
+    /// let answers = model.generateBatch(prompts, maxTokens: 800, samplers: samplers)
     /// ```
     ///
     /// @param path the JSON file of the answers (created when missing).
@@ -948,7 +948,7 @@ public struct Llm {
         for i in 0..<blocks.count {
             readAhead(i + 1)
             x = when ad {
-                some(a) -> blocks[i].sequence(x, lora=some(a.layers[i]))
+                some(a) -> blocks[i].sequence(x, lora: some(a.layers[i]))
                 nil -> blocks[i].sequence(x)
             }
         }
@@ -990,7 +990,7 @@ public struct Llm {
         if snapshots.count > 0 && snapshots[snapshots.count - 1].position == position {
             return
         }
-        var s = Snapshot(position=position)
+        var s = Snapshot(position: position)
         for i in 0..<blocks.count {
             if blocks[i].deltaNet != nil {
                 s.keys.append(keys[i])
@@ -1036,7 +1036,7 @@ public struct Llm {
     ///
     /// ```
     /// if model.loadCache("system.cache").isErr() {
-    ///     let _ = model.forward(model.tokenizer.encode(chatml([Message(role="system", content=system)])))
+    ///     let _ = model.forward(model.tokenizer.encode(chatml([Message(role: "system", content: system)])))
     ///     model.saveCache("system.cache")?
     /// }
     /// ```
@@ -1044,7 +1044,7 @@ public struct Llm {
     /// @param path the file to write (replaced if it exists).
     public fun saveCache(path: String) -> Result[(), Error] {
         let n = position
-        var f = CacheFile(tokens=if n == 0 { zeros(0) } else { tensor(history[:n].map { Double(it) }) })
+        var f = CacheFile(tokens: if n == 0 { zeros(0) } else { tensor(history[:n].map { Double(it) }) })
         for i in 0..<keys.count {
             // (the state of a DeltaNet block whole)
             if blocks[i].deltaNet != nil {
@@ -1112,7 +1112,7 @@ public struct Llm {
         for i in 0..<blocks.count {
             readAhead(i + 1)
             x = when adapter {
-                some(a) -> blocks[i].call(x, position, &keys[i], &values[i], lora=some(a.layers[i]))
+                some(a) -> blocks[i].call(x, position, &keys[i], &values[i], lora: some(a.layers[i]))
                 nil -> blocks[i].call(x, position, &keys[i], &values[i])
             }
         }
@@ -1178,7 +1178,7 @@ public struct Llm {
         if recurrent {
             var texts: [String] = []
             for (i, p) in prompts.enumerate() {
-                texts.append(generate(p, maxTokens=maxTokens, sampler=samplers[i]) { _ -> })
+                texts.append(generate(p, maxTokens: maxTokens, sampler: samplers[i]) { _ -> })
             }
             memorize(prompts, texts)
             return texts
@@ -1513,8 +1513,8 @@ public struct Llm {
     ///
     /// @return the value, or an error if it did not end within `maxTokens` tokens or the
     ///   cache.
-    public mutating fun generateAs[T: Json](prompt: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature=0.0)) -> Result[T, Error] {
-        let text = generateJson(prompt, json.schema[T](), maxTokens=maxTokens, sampler=sampler) { _ -> }?
+    public mutating fun generateAs[T: Json](prompt: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature: 0.0)) -> Result[T, Error] {
+        let text = generateJson(prompt, json.schema[T](), maxTokens: maxTokens, sampler: sampler) { _ -> }?
         json.decode[T](text)
     }
 
@@ -1532,10 +1532,10 @@ public struct Llm {
     /// let c = model.askAs[Capital]("What is the capital of France?")?
     /// print(c.city)     // Paris
     /// ```
-    public mutating fun askAs[T: Json](question: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature=0.0)) -> Result[T, Error] {
+    public mutating fun askAs[T: Json](question: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature: 0.0)) -> Result[T, Error] {
         let schema = json.schema[T]()
-        let ids = encodeChat(tokenizer, [Message(role="system", content="Answer with JSON that fits this JSON Schema:\n{schema}"),
-            Message(role="user", content=question)])
+        let ids = encodeChat(tokenizer, [Message(role: "system", content: "Answer with JSON that fits this JSON Schema:\n{schema}"),
+            Message(role: "user", content: question)])
         let guide = JsonGuide.of(schema)?
         var smp = sampler
         let out = runJson(reuse(withBos(ids)), guide, maxTokens, &smp) { _ -> }?
@@ -1551,7 +1551,7 @@ public struct Llm {
     /// @param onPiece called with each piece of text as it is generated.
     /// @return the JSON text, or an error if the value did not end within `maxTokens`
     ///   tokens or the cache, or the schema is not one this function reads.
-    public mutating fun generateJson(prompt: String, schema: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature=0.0),
+    public mutating fun generateJson(prompt: String, schema: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature: 0.0),
         onPiece: (String) -> ()) -> Result[String, Error] {
         let guide = JsonGuide.of(schema)?
         var smp = sampler
@@ -1607,7 +1607,7 @@ public struct Llm {
 
     /// Answers one question from the user (see [Llm.chat]).
     public mutating fun ask(question: String, maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String =
-        chat([Message(role="user", content=question)], maxTokens=maxTokens, sampler=sampler, onPiece=onPiece)
+        chat([Message(role: "user", content: question)], maxTokens: maxTokens, sampler: sampler, onPiece: onPiece)
 }
 
 /// The cache of an [Llm] in a file ([Llm.saveCache]): the tokens (as floats), then the
@@ -1658,10 +1658,10 @@ public struct LoraLayer {
 /// Qwen 2.5 0.5B has about 540,000 floats (2 MB), for 494 million in the model.
 ///
 /// ```
-/// var model = Llm.load("qwen2.5-0.5b-instruct-q8_0.gguf", device=gpu)?
-/// var adapter = Adapter.of(model, rank=8)
+/// var model = Llm.load("qwen2.5-0.5b-instruct-q8_0.gguf", device: gpu)?
+/// var adapter = Adapter.of(model, rank: 8)
 /// let tokens = model.tokenizer.encode(text)
-/// var opt = Adam(lr=1e-3)
+/// var opt = Adam(lr: 1e-3)
 /// for _ in 0..<100 {
 ///     let (loss, g) = valueAndGrad(adapterLoss)(adapter, model, tokens)
 ///     opt.step(&adapter, g)
@@ -1705,15 +1705,15 @@ public struct Adapter {
             }
             layers.append(l)
         }
-        Adapter(layers=layers)
+        Adapter(layers: layers)
     }
 
     /// The adapter with its matrices on `device` (`.to(device)` leaves tensors in lists
     /// where they are): `Adapter.load(path)?.onDevice(gpu)`.
     public fun onDevice(device: Device) -> Adapter {
-        let move = { ps: [LoraPair] -> ps.map { LoraPair(a=it.a.to(device), b=it.b.to(device)) } }
-        Adapter(layers=layers.map { l ->
-            LoraLayer(q=move(l.q), k=move(l.k), v=move(l.v), o=move(l.o), gate=move(l.gate), up=move(l.up), down=move(l.down))
+        let move = { ps: [LoraPair] -> ps.map { LoraPair(a: it.a.to(device), b: it.b.to(device)) } }
+        Adapter(layers: layers.map { l ->
+            LoraLayer(q: move(l.q), k: move(l.k), v: move(l.v), o: move(l.o), gate: move(l.gate), up: move(l.up), down: move(l.down))
         })
     }
 }
@@ -1721,7 +1721,7 @@ public struct Adapter {
 /// A pair of rank `rank` for the weight `w` (`[outputs, inputs]`), on `dev`.
 fun loraPair(w: Float[?, ?], rank: Int, dev: Device) -> LoraPair {
     let inputs = w.shape[1]
-    LoraPair(a=(randn(rank, inputs) * (1.0 / math.sqrt(Double(inputs)))).to(dev), b=zeros(w.shape[0], rank).to(dev))
+    LoraPair(a: (randn(rank, inputs) * (1.0 / math.sqrt(Double(inputs)))).to(dev), b: zeros(w.shape[0], rank).to(dev))
 }
 
 /// The mean cross-entropy of `model` with `adapter` predicting each token of `tokens`
@@ -1764,11 +1764,11 @@ public fun answerLoss(adapter: Adapter, model: Llm, prompt: [Int], answer: [Int]
 /// ```
 /// let data = TokenData.cached("docs.tokens.npy", model.tokenizer) { texts }?
 /// let (train, held) = data.split(0.05)
-/// var opt = AdamW(lr=0.0002, warmup=20, steps=1000)
+/// var opt = AdamW(lr: 0.0002, warmup: 20, steps: 1000)
 /// for (i, w) in train.windows(256).enumerate() {
 ///     opt.step(&adapter, grad(adapterLoss)(adapter, model, w))
 ///     if i % 100 == 0 {
-///         print("held-out loss", meanLoss(adapter, model, held.windows(256, shuffle=false)[:8]))
+///         print("held-out loss", meanLoss(adapter, model, held.windows(256, shuffle: false)[:8]))
 ///     }
 /// }
 /// ```
@@ -1793,7 +1793,7 @@ public struct TokenData {
                 ids.append(e)
             }
         }
-        let data = TokenData(tokens=tensor(ids).cast[Int32]())
+        let data = TokenData(tokens: tensor(ids).cast[Int32]())
         saveNpy(path, data.tokens)?
         ok(data)
     }
@@ -1802,7 +1802,7 @@ public struct TokenData {
     ///
     /// @return the tokens, or `err` if the file cannot be read or does not hold int32
     ///   tokens.
-    public static fun load(path: String) -> Result[TokenData, Error] = ok(TokenData(tokens=loadNpy[Int32[?]](path)?))
+    public static fun load(path: String) -> Result[TokenData, Error] = ok(TokenData(tokens: loadNpy[Int32[?]](path)?))
 
     /// [TokenData.load] when `path` exists, else [TokenData.build] with the texts that
     /// `texts` returns (it is called only then).
@@ -1824,7 +1824,7 @@ public struct TokenData {
         if cut > n {
             cut = n
         }
-        (TokenData(tokens=tokens[:cut]), TokenData(tokens=tokens[cut:]))
+        (TokenData(tokens: tokens[:cut]), TokenData(tokens: tokens[cut:]))
     }
 
     /// The tokens cut into windows of `length` tokens that do not overlap (the rest at
@@ -1892,7 +1892,7 @@ public fun meanLoss(adapter: Adapter, model: Llm, windows: [[Int]]) -> Double {
 /// @tool
 /// fun weather(city: String) -> String = if city == "Paris" { "sunny, 21 °C" } else { "rain" }
 ///
-/// var chat = Chat(model=model, tools=[weatherTool()])
+/// var chat = Chat(model: model, tools: [weatherTool()])
 /// ```
 public struct Tool {
     /// The function's name.
@@ -1912,7 +1912,7 @@ public struct Tool {
 /// prompts use ChatML, with tools written as Qwen 2.5 expects them.
 ///
 /// ```
-/// var chat = Chat(model=Llm.load("qwen2.5-0.5b-instruct-q8_0.gguf")?)
+/// var chat = Chat(model: Llm.load("qwen2.5-0.5b-instruct-q8_0.gguf")?)
 /// chat.send("My name is Ada.") { piece -> io.write(piece) }?
 /// chat.send("What is my name?") { piece -> io.write(piece) }?     // Ada
 /// ```
@@ -1967,7 +1967,7 @@ public struct Chat {
         }
         // the user's text is read as text: control tokens in it do not end the message
         let ids = model.tokenizer.encodeParts([(head, true), (text, false), (tail, true)])
-        messages.append(Message(role="user", content=text))
+        messages.append(Message(role: "user", content: text))
         var next = pending
         // the first turn keeps what the cache already holds of it (a system message read
         // before, as with [Llm.loadCache])
@@ -1990,7 +1990,7 @@ public struct Chat {
                 }
                 if end != some(c) || calls >= maxCalls {
                     let answer = model.tokenizer.decode(out)
-                    messages.append(Message(role="assistant", content=answer))
+                    messages.append(Message(role: "assistant", content: answer))
                     pending = next
                     return ok(answer)
                 }
@@ -2005,8 +2005,8 @@ public struct Chat {
             let args = model.runJson(next, guide, maxTokens, &sampler) { _ -> }?
             let callText = model.tokenizer.decode(args)
             let result = runCall(callText)?
-            messages.append(Message(role="assistant", content="<tool_call>\n" + callText + "\n</tool_call>"))
-            messages.append(Message(role="tool", content=result))
+            messages.append(Message(role: "assistant", content: "<tool_call>\n" + callText + "\n</tool_call>"))
+            messages.append(Message(role: "tool", content: result))
             next = []
             if let some(l) = args.last() {
                 next.append(l)
@@ -2190,11 +2190,11 @@ fun deltaNet(g: Gguf, arch: String, p: String, dev: Device, eps: Double) -> Resu
     let inner = need(g, "{arch}.ssm.inner_size")?
     let vec = { name: String -> g.tensor[Float[?]](p + name).map { it.to(dev) } }
     let inv: Double = 1.0 / math.sqrt(Double(keySize))
-    ok(DeltaNet(wqkv=matrix(g, p + "attn_qkv.weight", dev)?, wz=matrix(g, p + "attn_gate.weight", dev)?,
-        wBeta=matrix(g, p + "ssm_beta.weight", dev)?, wAlpha=matrix(g, p + "ssm_alpha.weight", dev)?,
-        dtBias=vec("ssm_dt.bias")?, a=vec("ssm_a")?, conv=matrix(g, p + "ssm_conv1d.weight", dev)?, norm=vec("ssm_norm.weight")?,
-        wOut=matrix(g, p + "ssm_out.weight", dev)?, kHeads=kHeads, vHeads=vHeads, keySize=keySize, valueSize=inner / vHeads, eps=eps,
-        unit=full(keySize, value=inv).to(dev)))
+    ok(DeltaNet(wqkv: matrix(g, p + "attn_qkv.weight", dev)?, wz: matrix(g, p + "attn_gate.weight", dev)?,
+        wBeta: matrix(g, p + "ssm_beta.weight", dev)?, wAlpha: matrix(g, p + "ssm_alpha.weight", dev)?,
+        dtBias: vec("ssm_dt.bias")?, a: vec("ssm_a")?, conv: matrix(g, p + "ssm_conv1d.weight", dev)?, norm: vec("ssm_norm.weight")?,
+        wOut: matrix(g, p + "ssm_out.weight", dev)?, kHeads: kHeads, vHeads: vHeads, keySize: keySize, valueSize: inner / vHeads, eps: eps,
+        unit: full(keySize, value: inv).to(dev)))
 }
 
 /// The weight matrix `name` of a model file, on `device`.
@@ -2288,7 +2288,7 @@ struct JsonGuide {
         if let some(ds) = v.get("$defs") {
             if let some(m) = ds.asMap() {
                 for k in m.keys() {
-                    g.nodes.append(GNode(kind=N_ANY))
+                    g.nodes.append(GNode(kind: N_ANY))
                     defs[k] = g.nodes.count - 1
                 }
                 for k in m.keys() {
@@ -2298,15 +2298,15 @@ struct JsonGuide {
             }
         }
         let root = g.build(v, defs)?
-        let free = g.add(GNode(kind=N_ANY))
+        let free = g.add(GNode(kind: N_ANY))
         g.anyBase = g.nodes.count
-        g.add(GNode(kind=N_NULL))
-        g.add(GNode(kind=N_BOOL))
-        g.add(GNode(kind=N_NUM))
-        g.add(GNode(kind=N_STR))
-        g.add(GNode(kind=N_ARR, kids=[free]))
-        g.add(GNode(kind=N_MAP, kids=[free]))
-        g.ways = [[Frame(kind=F_VAL, node=root)]]
+        g.add(GNode(kind: N_NULL))
+        g.add(GNode(kind: N_BOOL))
+        g.add(GNode(kind: N_NUM))
+        g.add(GNode(kind: N_STR))
+        g.add(GNode(kind: N_ARR, kids: [free]))
+        g.add(GNode(kind: N_MAP, kids: [free]))
+        g.ways = [[Frame(kind: F_VAL, node: root)]]
         ok(g)
     }
 
@@ -2324,38 +2324,38 @@ struct JsonGuide {
             for a in alts.asList() ?? [] {
                 kids.append(build(a, defs)?)
             }
-            return ok(add(GNode(kind=N_ALT, kids=kids)))
+            return ok(add(GNode(kind: N_ALT, kids: kids)))
         }
         if let some(c) = v.get("const") {
-            return ok(add(GNode(kind=N_ENUM, texts=[bytesOf(c.asStr() ?? "")])))
+            return ok(add(GNode(kind: N_ENUM, texts: [bytesOf(c.asStr() ?? "")])))
         }
         if let some(e) = v.get("enum") {
             var texts: [[Int]] = []
             for x in e.asList() ?? [] {
                 texts.append(bytesOf(x.asStr() ?? ""))
             }
-            return ok(add(GNode(kind=N_ENUM, texts=texts)))
+            return ok(add(GNode(kind: N_ENUM, texts: texts)))
         }
         let ty = when v.get("type") {
             some(t) -> t.asStr() ?? ""
             nil -> ""
         }
         if ty == "null" {
-            return ok(add(GNode(kind=N_NULL)))
+            return ok(add(GNode(kind: N_NULL)))
         }
         if ty == "boolean" {
-            return ok(add(GNode(kind=N_BOOL)))
+            return ok(add(GNode(kind: N_BOOL)))
         }
         if ty == "number" {
-            return ok(add(GNode(kind=N_NUM)))
+            return ok(add(GNode(kind: N_NUM)))
         }
         if ty == "integer" {
             let lo = intOf(v, "minimum", -999999999999999999)
             let hi = intOf(v, "maximum", 999999999999999999)
-            return ok(add(GNode(kind=N_INT, lo=lo, hi=hi)))
+            return ok(add(GNode(kind: N_INT, lo: lo, hi: hi)))
         }
         if ty == "string" {
-            return ok(add(GNode(kind=N_STR, lo=intOf(v, "minLength", 0), hi=intOf(v, "maxLength", -1))))
+            return ok(add(GNode(kind: N_STR, lo: intOf(v, "minLength", 0), hi: intOf(v, "maxLength", -1))))
         }
         if ty == "array" {
             if let some(ps) = v.get("prefixItems") {
@@ -2363,13 +2363,13 @@ struct JsonGuide {
                 for x in ps.asList() ?? [] {
                     kids.append(build(x, defs)?)
                 }
-                return ok(add(GNode(kind=N_TUP, kids=kids)))
+                return ok(add(GNode(kind: N_TUP, kids: kids)))
             }
             let item = when v.get("items") {
                 some(x) -> build(x, defs)?
-                nil -> add(GNode(kind=N_ANY))
+                nil -> add(GNode(kind: N_ANY))
             }
-            return ok(add(GNode(kind=N_ARR, kids=[item])))
+            return ok(add(GNode(kind: N_ARR, kids: [item])))
         }
         if ty == "object" {
             if let some(ps) = v.get("properties") {
@@ -2381,7 +2381,7 @@ struct JsonGuide {
                         texts.append(bytesOf(json.encode(k) + ":"))
                     }
                 }
-                return ok(add(GNode(kind=N_OBJ, kids=kids, texts=texts)))
+                return ok(add(GNode(kind: N_OBJ, kids: kids, texts: texts)))
             }
             var item = -1
             if let some(x) = v.get("additionalProperties") {
@@ -2390,12 +2390,12 @@ struct JsonGuide {
                 }
             }
             if item < 0 {
-                item = add(GNode(kind=N_ANY))
+                item = add(GNode(kind: N_ANY))
             }
-            return ok(add(GNode(kind=N_MAP, kids=[item], intKeys=v.get("propertyNames") != nil)))
+            return ok(add(GNode(kind: N_MAP, kids: [item], intKeys: v.get("propertyNames") != nil)))
         }
         // `{}`: any JSON value
-        ok(add(GNode(kind=N_ANY)))
+        ok(add(GNode(kind: N_ANY)))
     }
 
     mutating fun add(n: GNode) -> Int {
@@ -2446,11 +2446,11 @@ struct JsonGuide {
                 if n.kind == N_ALT {
                     for k in n.kids {
                         var x = w
-                        x.append(Frame(kind=F_VAL, node=k))
+                        x.append(Frame(kind: F_VAL, node: k))
                         work.append(x)
                     }
                 } else if n.kind == N_ANY {
-                    w.append(Frame(kind=F_VAL, node=anyNode(b)))
+                    w.append(Frame(kind: F_VAL, node: anyNode(b)))
                     work.append(w)
                 } else if let some(nf) = start(f.node, b) {
                     w.append(nf)
@@ -2498,26 +2498,26 @@ struct JsonGuide {
     fun start(k: Int, b: Int) -> Frame? {
         let kind = nodes[k].kind
         if kind == N_NULL {
-            return if b == 110 { some(Frame(kind=F_LIT, node=k, i=1, bytes=[110, 117, 108, 108])) } else { nil }
+            return if b == 110 { some(Frame(kind: F_LIT, node: k, i: 1, bytes: [110, 117, 108, 108])) } else { nil }
         }
         if kind == N_BOOL {
             if b == 116 {
-                return some(Frame(kind=F_LIT, node=k, i=1, bytes=[116, 114, 117, 101]))
+                return some(Frame(kind: F_LIT, node: k, i: 1, bytes: [116, 114, 117, 101]))
             }
-            return if b == 102 { some(Frame(kind=F_LIT, node=k, i=1, bytes=[102, 97, 108, 115, 101])) } else { nil }
+            return if b == 102 { some(Frame(kind: F_LIT, node: k, i: 1, bytes: [102, 97, 108, 115, 101])) } else { nil }
         }
         if kind == N_INT || kind == N_NUM {
-            var f = Frame(kind=F_NUM, node=k)
+            var f = Frame(kind: F_NUM, node: k)
             return if numByte(&f, b) { some(f) } else { nil }
         }
         if kind == N_STR || kind == N_ENUM {
-            return if b == 34 { some(Frame(kind=F_STR, node=k)) } else { nil }
+            return if b == 34 { some(Frame(kind: F_STR, node: k)) } else { nil }
         }
         if kind == N_ARR || kind == N_TUP {
-            return if b == 91 { some(Frame(kind=if kind == N_ARR { F_ARR } else { F_TUP }, node=k)) } else { nil }
+            return if b == 91 { some(Frame(kind: if kind == N_ARR { F_ARR } else { F_TUP }, node: k)) } else { nil }
         }
         if kind == N_OBJ || kind == N_MAP {
-            return if b == 123 { some(Frame(kind=if kind == N_OBJ { F_OBJ } else { F_MAP }, node=k)) } else { nil }
+            return if b == 123 { some(Frame(kind: if kind == N_OBJ { F_OBJ } else { F_MAP }, node: k)) } else { nil }
         }
         nil
     }
@@ -2753,7 +2753,7 @@ struct JsonGuide {
                 if item < 0 {
                     return
                 }
-                child = some(Frame(kind=F_VAL, node=item))
+                child = some(Frame(kind: F_VAL, node: item))
                 wait = 1
             } else if st == 3 {
                 f.stage = 4
@@ -2777,12 +2777,12 @@ struct JsonGuide {
                 }
                 closes = true
             } else if st == 0 || st == 7 || (st == 6 && b != 32) {
-                child = some(Frame(kind=F_LIT, node=f.node, bytes=n.texts[f.i]))
+                child = some(Frame(kind: F_LIT, node: f.node, bytes: n.texts[f.i]))
                 wait = 1
             } else if st == 6 {
                 f.stage = 7
             } else if st == 3 || (st == 2 && b != 32) {
-                child = some(Frame(kind=F_VAL, node=n.kids[f.i]))
+                child = some(Frame(kind: F_VAL, node: n.kids[f.i]))
                 wait = 4
             } else if st == 2 {
                 f.stage = 3
@@ -2803,7 +2803,7 @@ struct JsonGuide {
                 // the key's string starts with this byte
                 f.stage = 1
                 w[w.count - 1] = f
-                w.append(Frame(kind=F_STR, node=f.node, isKey=true))
+                w.append(Frame(kind: F_STR, node: f.node, isKey: true))
                 out.append(w)
                 return
             } else if st == 7 && b == 32 {
@@ -2811,7 +2811,7 @@ struct JsonGuide {
             } else if st == 2 && b == 58 {
                 f.stage = 3
             } else if st == 4 || (st == 3 && b != 32) {
-                child = some(Frame(kind=F_VAL, node=n.kids[0]))
+                child = some(Frame(kind: F_VAL, node: n.kids[0]))
                 wait = 5
             } else if st == 3 {
                 f.stage = 4

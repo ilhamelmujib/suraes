@@ -24,14 +24,14 @@ fun main() -> Result[(), Error] {
     print(i.cast[Int8](), i.cast[UInt8](), i.cast[Int16](), i.cast[Int32](), i.cast[Bool]())
 
     // arithmetic widens, the result is stored in the dtype
-    let z = full[Float16](2, 3, value=0.1)
+    let z = full[Float16](2, 3, value: 0.1)
     print(z, (z * 3.0).sum(), z.cast[Float]() - 0.1)
 
     // files keep the dtype
     io.saveNpy("tensorDtypes.npy", h)?
     let h2 = io.load_npy[Float16[?]]("tensorDtypes.npy")?
     print(h2.dtype, h2.eq(h))
-    let w = W(h=h[:3], b=b[:2])
+    let w = W(h: h[:3], b: b[:2])
     w.save("tensorDtypes.safetensors")?
     let w2 = W.load("tensorDtypes.safetensors")?
     print(w2.h.dtype, w2.h.eq(w.h), w2.b.dtype, w2.b.eq(w.b))

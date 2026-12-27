@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>name</key>
-	<string>suraes</string>
+	<string>Suraes</string>
 	<key>scopeName</key>
 	<string>source.suraes</string>
 	<key>fileTypes</key>
@@ -446,6 +446,12 @@
 					<string>storage.modifier.suraes</string>
 					<key>match</key>
 					<string>\b(?:public|pub|static|mutating|mut|take|inout|dyn)\b</string>
+				</dict>
+				<dict>
+					<key>name</key>
+					<string>storage.modifier.suraes</string>
+					<key>match</key>
+					<string>(?&lt;=\))\s*\bfails\b</string>
 				</dict>
 				<dict>
 					<key>name</key>

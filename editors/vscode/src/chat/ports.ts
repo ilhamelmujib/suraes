@@ -38,7 +38,7 @@ export interface ChatSettings {
   readonly trusted: boolean;
   /** Hermes makes changes without asking: in a trusted folder, unless set to ask. */
   readonly hermesAutoEdits: boolean;
-  /** The model Hermes answers with, of its list ("custom:9router-azure:suraes");
+  /** The model Hermes answers with, of its list ("custom:9router-azure:Suraes");
    *  empty: the default of its config.yaml. */
   readonly hermesModel: string;
   /** The setting's model folders, as written. */

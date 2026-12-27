@@ -12,11 +12,11 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.collections` | `List`, `Map`, `Set` (built in); `Deque`, `Heap`, `SortedMap`, `Counter` (see [below](#stdcollections)) |
 | `std.iter` | Methods of lists and other built-in collections, without an import: `map filter reduce sum min max sorted sortedBy enumerate zip take skip chunked windowed any all count first last join`, on lists also `distinct flatMap` and, for a list of lists, `flatten`, plus `parMap parFilter parSum parReduce`, and `groupBy(key) -> [K: [T]]`. With `import std.iter`, for every type that implements `Iterator[T]`: the lazy `map filter take skip takeWhile enumerate zip chain`, and `toList fold forEach count first last find any all`; `generate { out -> out.yield(x) }` makes such an iterator (a `Generator[T]`, [05 §B.7](05-errors-concurrency.md#b7-generators)) |
 | `std.math` | `sqrt exp log sin cos`; constants `PI E INF NAN`. `abs min max clamp` are methods of the numbers: `x.abs()`, `a.min(b)`, `x.clamp(lo, hi)` |
-| `std.random` | `Rng(seed=…)` (xorshift64*; without a seed, from the clock) with `next nextInt uniform normal choice shuffle` (see [below](#stdrandom)) |
+| `std.random` | `Rng(seed: …)` (xorshift64*; without a seed, from the clock) with `next nextInt uniform normal choice shuffle` (see [below](#stdrandom)) |
 | `std.crypto` | `sha1 sha256 sha384 sha512 hmacSha256 hmac hkdfExtract hkdfExpand pbkdf2 hashPassword checkPassword randomBytes equal hex fromHex`: hashes, signatures, key derivation, password storage, and secure random bytes; `std.crypto.aes` (AES-GCM), `.chacha` (ChaCha20-Poly1305), `.x25519`, `.ed25519` (EdDSA signatures), `.ec` (P-256, P-384), `.rsa` (see [below](#stdcrypto)) |
 | `std.stats` | `compare(a, b)`: paired scores → mean difference, 95% interval, `verdict` (better, worse, same); `mean(xs)` (see [below](#stdstats)) |
 | `std.fs` | `readText readBytes writeText writeBytes appendText appendBytes rename sync exists remove listDir mkdir`; for files that must survive a crash, write a new file, `sync` it, then `rename` it over the old one |
-| `std.progress` | `start(total=, label=)` → `Bar` with `advance setDone say tick log finish`: a live line on a terminal, plain lines in a log (see [below](#stdprogress)) |
+| `std.progress` | `start(total:, label:)` → `Bar` with `advance setDone say tick log finish`: a live line on a terminal, plain lines in a log (see [below](#stdprogress)) |
 | `std.io` | `readLine() -> String?`, `read(n) -> String?` (standard input), `write(s)`, `flush()`, `isTerminal()`, `terminalWidth()` (standard output) |
 | `std.json` | `encode`, `decode[T]`, dynamic `Value`, `@derive(Json)` |
 | `std.csv` | `parse`, `format`, `quote`; `Reader` (`of`, `open`, `next`, `read`) and `Record`, `Writer`: CSV by record, from or to a string or a file, with `sep`, `comment`, `trim`; `@derive(Csv)` (see [below](#stdcsv)) |
@@ -26,35 +26,35 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.http` | `get post` client and a simple server |
 | `std.httpclient` | `Client` (`get post send download`), `Call` (`cancel`), bodies (`body textBody jsonBody fileBody formBody multipartBody`, parts `field filePart dataPart`): an HTTP/1.1 client for apps that keeps its connections (see [below](#stdhttpclient)) |
 | `std.net` | TCP and unix sockets: `listen(addr)` → `Listener` (`accept()`, `address`), `connect(addr)` → `Conn` (`read readInto write writeText trySend tryReadInto wait setTimeout peerAddress shutdown close`), `text(bytes)`, `textOr(bytes, from, to, &bad)` (see [below](#stdnet)) |
-| `std.tls` | `connect(addr, Config(serverName=…))`, `client(conn, cfg)` → `TlsConn` (the methods of `net.Conn`): a TLS 1.3 and 1.2 client written in suraes (see [below](#stdtls)) |
+| `std.tls` | `connect(addr, Config(serverName: …))`, `client(conn, cfg)`, `clientOver(conn, cfg, carrier)` → `TlsConn` (the methods of `net.Conn`): a TLS 1.3 and 1.2 client written in Suraes (see [below](#stdtls)) |
 | `std.x509` | `parsePem parseCert verifyChain matchesHost systemRoots bundledRoots`: certificates (see [below](#stdtls)) |
 | `std.channel` | `after`, `ticker`, `withTimeout`, `Broadcast`, `watch`, and `stream` with `map filter scan take debounce throttle merge zip` over channels (see [05 §B.5](05-errors-concurrency.md)) |
 | `std.flow` | `make of from every fail` → `Flow[T]`, a cold stream: `map tryMap filter onEach scan take takeWhile distinctUntilChanged flatMap flatMapLatest merge zip combineLatest debounce throttle timeout buffer conflate retry retryWhen catch`, run by `collect forEach toList fold first stream` (see [05 §B.8](05-errors-concurrency.md)) |
 | `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
 | `std.date` | `local(t)`, `utc(t)`, `at(t, offset)` → `DateTime` (`year month dayOfMonth hour minute second weekday offset`, `day() clock() iso() toString()`); `startOfDay("yyyy-mm-dd")`, `addDays`, `parseDay`, `offsetAt(t)`, `daysFromCivil`, `civilFromDays`: calendar dates and the local time zone for `time.now()` timestamps |
-| `std.file` | `File.open(path, create=true, readOnly=false)` → `File` (`size() readAt(offset, count) readInto(&buf, offset, count) writeAt(offset, bytes) sync() truncate(size) close()`, closed by `Drop` too): reading and writing at any offset in a file that stays open, for databases, logs, and files sent in pieces; `readInto` adds to a buffer without making a list |
-| `std.compress` | `gzip gunzip deflate inflate zlibCompress zlibDecompress crc32 adler32`: DEFLATE (RFC 1951), gzip (RFC 1952) and zlib (RFC 1950) data, read and written in suraes (see [below](#stdcompress)) |
+| `std.file` | `File.open(path, create: true, readOnly: false)` → `File` (`size() readAt(offset, count) readInto(&buf, offset, count) writeAt(offset, bytes) sync() truncate(size) close()`, closed by `Drop` too): reading and writing at any offset in a file that stays open, for databases, logs, and files sent in pieces; `readInto` adds to a buffer without making a list |
+| `std.compress` | `gzip gunzip deflate inflate zlibCompress zlibDecompress crc32 adler32`: DEFLATE (RFC 1951), gzip (RFC 1952) and zlib (RFC 1950) data, read and written in Suraes (see [below](#stdcompress)) |
 | `std.base64` | `encode decode encodeInto decodeBytes`: base64 (RFC 4648), standard and URL-safe, with or without padding, in lines (MIME, PEM), strict readers (see [below](#stdbase64)) |
 | `std.url` | `parse` → `Url`, `build(Parts)`, `percentEncode percentDecode parseQuery encodeQuery`: URLs (RFC 3986), percent-escapes and query strings (see [below](#stdurl)) |
 | `std.uuid` | `v4 v7 parse fromBytes fromWords` → `Uuid` (`toString simple urn bytes words version isNil time compare`): UUIDs (RFC 9562) (see [below](#stduuid)) |
 | `std.unicode` | on `String`: `graphemes graphemeCount firstGraphemes nfc nfd nfkc nfkd`; `graphemeBreaks combiningClass`: user-perceived characters (UAX #29) and normalization (UAX #15) (see [below](#stdunicode)) |
 | `std.log` | `trace debug info warn error at` → `Event` (`str int float bool msg send`), `logger()` → `Logger`, `setLevel level enabled setText setTime useStdout`: structured logging as JSON lines or logfmt (see [below](#stdlog)) |
 | `std.env` | `args()`, `var(name) -> String?` |
-| `std.process` | `run(cmd, args) -> Result[Int, Error]`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code; `output(cmd, args, input=[], env=[:], dir="", timeout=0, maxOutput=64 MiB)` → `Output` (`code out errors text() errorText()`): what it printed, with a time and a size limit after which it is killed; `start(cmd, args, env=[:], dir="")` → `Process` (`input out errors`, each a `net.Conn`; `wait(timeout=0) isRunning() stop() kill() id`): a program that runs alongside; `exit(code)`. `output` and `start` are not on Windows yet |
-| `std.signal` | `wait(signals=[.interrupt, .terminate]) -> Result[Signal, Error]`: until Ctrl-C or `kill`, after which a second one ends the program; `listen(signals)` → `Listener` (`next() close()`); also `.hangup .user1 .user2`. Holds up only the task that waits. Not on Windows yet |
+| `std.process` | `run(cmd, args) fails -> Int`: runs a program (looked up in `PATH`) with the same stdin/stdout/stderr, waits for it, and returns its exit code; `output(cmd, args, input: [], env: [:], dir: "", timeout: 0, maxOutput: 64 MiB)` → `Output` (`code out errors text() errorText()`): what it printed, with a time and a size limit after which it is killed; `start(cmd, args, env: [:], dir: "")` → `Process` (`input out errors`, each a `net.Conn`; `wait(timeout: 0) isRunning() stop() kill() id`): a program that runs alongside; `exit(code)`. `output` and `start` are not on Windows yet |
+| `std.signal` | `wait(signals: [.interrupt, .terminate]) fails -> Signal`: until Ctrl-C or `kill`, after which a second one ends the program; `listen(signals)` → `Listener` (`next() close()`); also `.hangup .user1 .user2`. Holds up only the task that waits. Not on Windows yet |
 | `std.task` | `Task`, `Channel`, `Mutex`, `RwLock`, `Atomic`, `spawnDetached`, `checkCancel` |
 | `std.testing` | `snapshot(value, name)`; with `assert`, `assertEq`, `assertClose` (in the prelude), `@test`, `@fixture`, and `@bench` ([06 §6.4](06-modules-tooling.md#64-tests)) |
 | `std.ai` | See [07 §7.6](07-ai.md#76-the-stdai-library) |
 | `std.py` | `py.Object`, conversions, interpreter configuration |
 | `std.c` | C types (`c.int`, `c.char`), `CString` |
-| `std.unsafe` | Raw pointers, manual allocation, `transmute`. Available in the suraes compiler (Phase 3.6a): `ptr[T](addr)`, `size_of[T]()`, `fn_addr(f)`, `call[R](fp, …)`, `from_bits(b)`, `transmute[T](v)` (3.6b; `T` may be a type parameter, then each instance must be one word), `call_va[R](fp, n, …)` (variadic C functions, 3.6c), `type_key[T]()` (a string naming `T` with the fields and variants of every program type in it: equal in two separately built objects only for the same layout; it needs no `unsafe` block); imported with an alias (`import std.unsafe as mem`) |
+| `std.unsafe` | Raw pointers, manual allocation, `transmute`. Available in the Suraes compiler (Phase 3.6a): `ptr[T](addr)`, `size_of[T]()`, `fn_addr(f)`, `call[R](fp, …)`, `from_bits(b)`, `transmute[T](v)` (3.6b; `T` may be a type parameter, then each instance must be one word), `call_va[R](fp, n, …)` (variadic C functions, 3.6c), `type_key[T]()` (a string naming `T` with the fields and variants of every program type in it: equal in two separately built objects only for the same layout; it needs no `unsafe` block); imported with an alias (`import std.unsafe as mem`) |
 
 ## API conventions
 
 - Functions that can fail because of the **environment** (I/O, parsing input) → `Result`.
 - Functions that fail only because of a **caller bug** (an out-of-bounds index) → panic, with a `get` alternative → `T?`.
 - Method names are consistent: `count` (not `size`/`length`), `isEmpty`, `asX` for the same data seen as another type (no copy, `nil` if it is not one), `toX` for a new value, `tryX` for variants that return a `Result`.
-- Optional arguments use **default parameters + named arguments** (`batches(data, size=64, shuffle=true)`), not builders or overloads.
+- Optional arguments use **default parameters + named arguments** (`batches(data, size: 64, shuffle: true)`), not builders or overloads.
 
 ## `std.collections`
 
@@ -91,9 +91,9 @@ fun main() {
 | `Deque[T]` | `count isEmpty pushBack pushFront popFront popBack front back get toList` | O(1) at both ends (amortized) |
 | `Heap[T: Comparable]` | `count isEmpty push pop peek toList`; `pop` returns the smallest element | O(log n) `push` and `pop` |
 | `SortedMap[K: Comparable, V]` | `count isEmpty insert get containsKey remove first last keys values items range(lo, hi)` | O(log n) lookup, O(n) `insert`/`remove` |
-| `Counter[T: Hashable]` | `add(x, n=1) addAll get count total mostCommon(n) items` | O(1) `add`/`get` |
+| `Counter[T: Hashable]` | `add(x, n: 1) addAll get count total mostCommon(n) items` | O(1) `add`/`get` |
 
-- They are structs written in suraes (`std/collections.sur`, embedded in the compiler),
+- They are structs written in Suraes (`std/collections.sur`, embedded in the compiler),
   so they are values like every struct: a copy is independent of the original, and the
   copy itself is cheap (copy-on-write buffers).
 - `pop`, `peek`, `get`, `front`, `back`, `first`, `last`, and `remove` return an
@@ -113,11 +113,11 @@ moment still differ. Its methods change it, so it is held in a `var`:
 import std.random.{Rng}
 
 fun main() {
-    var rng = Rng(seed=7)
+    var rng = Rng(seed: 7)
     print(rng.next())                 // a number in 0.0..<1.0
     print(rng.nextInt(1, 7))          // a die: 1..<7
     print(rng.uniform(-1.0, 1.0))     // a number in -1.0..<1.0
-    print(rng.normal(mean=0.0, std=1.0))
+    print(rng.normal(mean: 0.0, std: 1.0))
     var xs = [1, 2, 3, 4]
     rng.shuffle(&xs)                  // every order is as likely
     print(xs, rng.choice(xs))         // choice: nil for an empty list
@@ -151,7 +151,7 @@ fun main() {
 
 - `better` means the whole interval is above zero, `worse` below; otherwise `same`: the
   difference is within the noise. On 50 tasks, a few tasks more or less is usually `same`.
-- `compare(a, b, level=0.95, resamples=10000, seed=1)`; it panics when `a` and `b` differ in
+- `compare(a, b, level: 0.95, resamples: 10000, seed: 1)`; it panics when `a` and `b` differ in
   length, or `level` is not between 0 and 1.
 
 ## `std.progress`
@@ -163,10 +163,10 @@ stdout is a file or a pipe it prints a plain line every `every` seconds and one 
 import std.progress
 
 fun main() {
-    var bar = progress.start(total=200, label="checking")
+    var bar = progress.start(total: 200, label: "checking")
     for i in 0..<200 {
         // … one item of work …
-        bar.advance(note="task {i}")
+        bar.advance(note: "task {i}")
     }
     bar.finish("200 checked")
 }
@@ -180,8 +180,8 @@ fun main() {
   `tick()` redraws it during a long item without counting one.
 - `log(line)` prints a line above the bar. The line is cut to the terminal's width, so it
   never wraps.
-- `start(total=0)` is for work of unknown size: the count and the rate, without a bar.
-- `start(total, label, width=24, every=10.0)`; colors follow `NO_COLOR`. Use a bar from one
+- `start(total: 0)` is for work of unknown size: the count and the rate, without a bar.
+- `start(total, label, width: 24, every: 10.0)`; colors follow `NO_COLOR`. Use a bar from one
   thread.
 
 ## `std.json`
@@ -198,11 +198,11 @@ struct Sample {
 
 let s = json.decode[Sample](line)?              // Result[Sample, Error]
 let text = json.encode(s)                       // {"text":"…","label":1,"note":null}
-let pretty = json.encode(s, indent=2)
+let pretty = json.encode(s, indent: 2)
 let any = json.decode[json.Value](text)?        // schemaless
 ```
 
-- `encode[T: Json](value: T, indent: Int = 0) -> String` and `decode[T: Json](text: String) -> Result[T, Error]`.
+- `encode[T: Json](value: T, indent: Int = 0) -> String` and `decode[T: Json](text: String) fails -> T`.
 - `schema[T: Json]() -> String`: the JSON Schema of `T`, written at compile time: the shape that `encode` writes and `decode` reads. Struct fields are properties in declaration order (required unless they have a default or are optional, no others allowed; the named fields of an enum variant follow the same rule), the `///` comments of types and fields are `description`s, smaller int types have `minimum`/`maximum`, an enum without data is an `enum` of names, `T?` is `anyOf` with `null`, and a type that contains itself is written under `$defs`.
 - **`Json` is not automatic.** It is satisfied by numbers, `Bool`, `Char` (a one-character string), `String`, `()` (`null`), tensors (nested arrays), and `json.Value`, and then by `[T]`, `Set[T]`, `T?`, tuples (arrays), and `[K: V]` with `String`, integer, or `Char` keys, as long as their parts are also `Json`. A `struct`/`enum` satisfies `Json` only with `@derive(Json)`, and the type checker ensures that all its fields are also `Json`.
 - **Another key: `@json("key")`** on a field, for a key that is not a good name (or a keyword): `@json("created_at") createdAt: Int`, `@json("type") kind: String`. Encoding, decoding, the schema, and error messages all use the key; two fields with one key are an error. It works on the named fields of an enum variant too: `.paid(@json("paid_at") paidAt: Int)` is `{"paid": {"paid_at": 1700000000}}`.
@@ -223,8 +223,8 @@ let token = crypto.hex(crypto.randomBytes(32))          // a session token
 let signature = crypto.hmacSha256(key, message.bytes())
 ```
 
-- `sha256(data) -> [UInt8]` (32 bytes), `hmacSha256(key, data)` (RFC 2104), `pbkdf2(password, salt, iterations, length=32)` (RFC 8018, with HMAC-SHA-256).
-- `hashPassword(password, rounds=PASSWORD_ROUNDS) -> String` makes `pbkdf2-sha256$<rounds>$<salt>$<hash>` with a new random salt; `checkPassword(password, stored) -> Bool`. `PASSWORD_ROUNDS` is 600000 (OWASP's recommendation for PBKDF2-HMAC-SHA-256); one check takes about 1.3 s on an M-series Mac.
+- `sha256(data) -> [UInt8]` (32 bytes), `hmacSha256(key, data)` (RFC 2104), `pbkdf2(password, salt, iterations, length: 32)` (RFC 8018, with HMAC-SHA-256).
+- `hashPassword(password, rounds: PASSWORD_ROUNDS) -> String` makes `pbkdf2-sha256$<rounds>$<salt>$<hash>` with a new random salt; `checkPassword(password, stored) -> Bool`. `PASSWORD_ROUNDS` is 600000 (OWASP's recommendation for PBKDF2-HMAC-SHA-256); one check takes about 1.3 s on an M-series Mac.
 - `randomBytes(n)` reads the system's secure source (`getentropy`, `rand_s` on Windows, `random_get` in WebAssembly): use it for keys, salts, and tokens, not `std.random`.
 - `equal(a, b)` compares in a time that does not depend on where the bytes differ (for signatures and tokens); `hex(bytes)` and `fromHex(text) -> [UInt8]?`.
 
@@ -233,24 +233,24 @@ let signature = crypto.hmacSha256(key, message.bytes())
 - `std.crypto.aes`: `aesGcm(key)` (16 or 32 bytes) → `AesGcm`; `seal(k, nonce, aad, plaintext)` → ciphertext and 16-byte tag; `open(k, nonce, aad, sealed) -> [UInt8]?` (`nil`: the tag does not match). On arm64 and x86-64 it runs on the AES and carry-less multiply instructions (about 2.5 GB/s on an M-series Mac); `hardware()` says whether they are there (elsewhere a slow portable version runs).
 - `std.crypto.chacha`: `seal(key, nonce, aad, plaintext)` and `open(…)` for ChaCha20-Poly1305 (RFC 8439), `chacha20`, `poly1305`.
 - `std.crypto.ed25519` (RFC 8032, section 5.1): `publicKey(seed)` (32 bytes from a 32-byte seed), `privateKey(seed)` (the 64 bytes `seed ++ publicKey`), `generateKey()` (a new 64-byte private key from the system's random source), `sign(key, message) -> [UInt8]` (64 bytes: `key` is the 32-byte seed or the 64-byte form, which skips deriving the public key; the signature is deterministic) and `verify(publicKey, message, signature) -> Bool`. `verify` is strict RFC 8032 and cofactorless, as Go's `crypto/ed25519`: `S` must be below the group order (`S + L` is refused), the key must be the canonical encoding of a point, the encoding of `S·B − k·A` must equal the signature's `R` bytes, and a wrong length gives `false`; keys of small order are not refused. A key that checks many signatures: `verifier(publicKey) -> Verifier` (`valid` says whether the key is a point) and `verifyWith(v, message, signature)`, the same verdicts in 10 to 11 µs instead of 16. Secrets take the same steps whatever their value (a table read by scanning every entry under masks, no branches or indexes on secret data). On arm64 it runs as one machine-code kernel (5×51-bit limbs, a comb of 256 base-point multiples, `tools/kernels/ed25519.c`); elsewhere a portable path of 16-bit limbs gives the same bytes about a thousand times slower (`publicKeyPortable`, `signPortable`, `verifyPortable`). On an Apple M5: public key 5.0 µs, sign 5.6 µs, verify 16 to 19 µs, as the layout of the program falls (Go 1.27 `crypto/ed25519`: 9.2, 11.3, 24.4; Rust `ed25519-dalek` 2.2: 7.2, 7.6, 16.7): ahead at keys and signing, level with dalek at a single verify.
-- `std.crypto.x25519`: `x25519(scalar, point)`, `x25519Base(scalar)` (RFC 7748). `std.crypto.ec`: `p256()`, `p384()`, `newPrivate(c)`, `publicKey(c, k)`, `ecdh(c, k, peer) -> [UInt8]?`, `verify(c, key, digest, r, s)` and `sign(c, k, digest, h) -> [UInt8]` (ECDSA, r then s, with the deterministic nonces of RFC 6979 over hash `h`; `nonce(c, k, digest, h)` shows the nonce); `verifier(c, key)` prepares a key that checks many signatures, for `verifyWith(v, digest, r, s)`. P-256 runs as one machine-code kernel on arm64 and x86-64 (Linux, macOS): on an Apple M-series Mac a verification takes about 27 µs (13 µs with a prepared key) and a signature about 9 µs plus the RFC 6979 nonce. `std.crypto.rsa`: `RsaKey(n=, e=)`, `verifyPkcs1(k, h, digest, sig)`, `verifyPss(k, h, digest, sig)`; `verifier(k)` keeps the Montgomery context of a key that checks many signatures, for `verifyPkcs1With(v, …)` and `verifyPssWith(v, …)` (2048 bits: 16 µs instead of 26); and for signing `RsaPrivateKey(n=, e=, p=, q=, dp=, dq=, qinv=)` with `signPkcs1(k, h, digest) -> [UInt8]?`, `signPss(k, h, digest)` (random salt) and `signPssWithSalt`; the Chinese remainder theorem, blinded exponents and a check of the result before it is returned. `std.crypto.bn`: Montgomery arithmetic on 64-bit limbs; `mulAt`, `sqrAt`, `addAt`, `subAt` work in one list without allocating, `powMont` (public exponent) and `powSecret` (constant-time) exponentiate. `crypto.hmacKey(h, key)` prepares an HMAC key once (SHA-256, SHA-384, SHA-512) and `crypto.hmacWith(k, data)` signs with it: two compressions for a short message. The arithmetic runs as machine code on arm64 and x86-64 (not Windows).
+- `std.crypto.x25519`: `x25519(scalar, point)`, `x25519Base(scalar)` (RFC 7748). `std.crypto.ec`: `p256()`, `p384()`, `newPrivate(c)`, `publicKey(c, k)`, `ecdh(c, k, peer) -> [UInt8]?`, `verify(c, key, digest, r, s)` and `sign(c, k, digest, h) -> [UInt8]` (ECDSA, r then s, with the deterministic nonces of RFC 6979 over hash `h`; `nonce(c, k, digest, h)` shows the nonce); `verifier(c, key)` prepares a key that checks many signatures, for `verifyWith(v, digest, r, s)`. P-256 runs as one machine-code kernel on arm64 and x86-64 (Linux, macOS): on an Apple M-series Mac a verification takes about 27 µs (13 µs with a prepared key) and a signature about 9 µs plus the RFC 6979 nonce. `std.crypto.rsa`: `RsaKey(n:, e:)`, `verifyPkcs1(k, h, digest, sig)`, `verifyPss(k, h, digest, sig)`; `verifier(k)` keeps the Montgomery context of a key that checks many signatures, for `verifyPkcs1With(v, …)` and `verifyPssWith(v, …)` (2048 bits: 16 µs instead of 26); and for signing `RsaPrivateKey(n:, e:, p:, q:, dp:, dq:, qinv:)` with `signPkcs1(k, h, digest) -> [UInt8]?`, `signPss(k, h, digest)` (random salt) and `signPssWithSalt`; the Chinese remainder theorem, blinded exponents and a check of the result before it is returned. `std.crypto.bn`: Montgomery arithmetic on 64-bit limbs; `mulAt`, `sqrAt`, `addAt`, `subAt` work in one list without allocating, `powMont` (public exponent) and `powSecret` (constant-time) exponentiate. `crypto.hmacKey(h, key)` prepares an HMAC key once (SHA-256, SHA-384, SHA-512) and `crypto.hmacWith(k, data)` signs with it: two compressions for a short message. The arithmetic runs as machine code on arm64 and x86-64 (not Windows).
 
 ## `std.tls`
 
 ```suraes
 import std.tls
 
-let conn = tls.connect("example.com:443", tls.Config(serverName="example.com"))?
+let conn = tls.connect("example.com:443", tls.Config(serverName: "example.com"))?
 conn.write("GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n".bytes())?
 var page: [UInt8] = []
 while conn.readInto(&page)? > 0 {}
 conn.close()
 ```
 
-- A TLS 1.3 client (RFC 8446) written in suraes, with no C library: key exchange X25519, P-256 or P-384 (with HelloRetryRequest); `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (AES first when the processor has AES instructions); server certificates signed with ECDSA (P-256, P-384) or RSA (PKCS #1 v1.5 for the chain, PSS for the handshake).
+- A TLS 1.3 client (RFC 8446) written in Suraes, with no C library: key exchange X25519, P-256 or P-384 (with HelloRetryRequest); `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (AES first when the processor has AES instructions); server certificates signed with ECDSA (P-256, P-384) or RSA (PKCS #1 v1.5 for the chain, PSS for the handshake).
 - TLS 1.2 (RFC 5246) for servers without 1.3: ECDHE (the same groups) with an AEAD only, `ECDHE_ECDSA` and `ECDHE_RSA` with AES-128-GCM, AES-256-GCM or ChaCha20-Poly1305 (RFC 5288, 7905); signatures RSA PKCS #1 v1.5 or PSS, or ECDSA, with SHA-256/384/512; the extended master secret (RFC 7627) when the server has it. A server that has TLS 1.3 but answers with 1.2 is refused (the downgrade check of RFC 8446). CBC and RC4 suites, RSA key exchange, SHA-1 signatures and TLS 1.1 or older are not offered: such servers refuse the handshake. `conn.suite` is the TLS 1.2 suite number (`0xc02f` …) when 1.2 was agreed.
-- `Config`: `serverName` (sent as SNI unless it is an IP address, and the name the certificate must be for), `verifyChain=true`, `verifyName=true`, `roots` (empty: the system's, from `SSL_CERT_FILE` or the usual bundle files; on iOS, which has no such file, Mozilla's roots built into std), `alpn` (protocols offered; `conn.alpn` is the one chosen).
-- `connect(addr, cfg)` opens the TCP connection too; `client(conn, cfg)` runs the handshake on a `net.Conn` already open (after a protocol's own "start TLS" step, like PostgreSQL's). The `TlsConn` has `net.Conn`'s methods: `read readInto write trySend tryReadInto wait setTimeout shutdown close` (`close` sends close_notify first). `suite`, `group` and `peerCerts` (DER) tell what was agreed; `serverEndPoint()` is the `tls-server-end-point` channel binding (RFC 5929) for SCRAM.
+- `Config`: `serverName` (sent as SNI unless it is an IP address, and the name the certificate must be for), `verifyChain: true`, `verifyName: true`, `roots` (empty: the system's, from `SSL_CERT_FILE` or the usual bundle files; on iOS, which has no such file, Mozilla's roots built into std), `alpn` (protocols offered; `conn.alpn` is the one chosen).
+- `connect(addr, cfg)` opens the TCP connection too; `client(conn, cfg)` runs the handshake on a `net.Conn` already open (after a protocol's own "start TLS" step, like PostgreSQL's). `clientOver(conn, cfg, carrier)` is for a protocol that carries the handshake in packets of its own, as SQL Server does: a `Carrier` has `send`, called once a turn with all its records, and `receive`, which returns the records of the server's next packet; after the handshake the records travel on `conn` as they are. The `TlsConn` has `net.Conn`'s methods: `read readInto write trySend tryReadInto wait setTimeout shutdown close` (`close` sends close_notify first). `suite`, `group` and `peerCerts` (DER) tell what was agreed; `serverEndPoint()` is the `tls-server-end-point` channel binding (RFC 5929) for SCRAM.
 - Session tickets are ignored (no resumption, no 0-RTT), and TLS 1.2 renegotiation is refused; a client certificate is never sent (a server that asks gets an empty one).
 - `std.x509`: `parsePem(text) -> [Cert]`, `parseCert(der) -> Cert?` (`subject issuer notBefore notAfter dnsNames ips commonName isCa keyType sigAlg`), `verifyChain(chain, roots, now) -> String` (empty: trusted; otherwise why not), `matchesHost(cert, host)` (one `*` in the leftmost label; IP addresses), `systemRoots()`, `bundledRoots()` (the roots Mozilla trusts for TLS servers, built in from CCADB's list by `tools/genroots.sur`, with Mozilla's limits: `distrustAfter`, a day after which a root's new certificates are refused, and the names a root may vouch for; `std.x509roots.TAKEN` is the day the list was taken; about 180 KB in a binary that uses them, which on iOS is every binary that makes HTTPS requests).
 
@@ -303,7 +303,7 @@ struct Sale {
     note: String?        // an empty cell or a missing column is `nil`
 }
 
-fun main() -> Result[(), Error] {
+fun main() fails {
     let sales = Sale.from_csv(fs.readText("sales.csv")?)?
     fs.writeText("out.csv", Sale.to_csv(sales))?
     let rows = csv.parse("a,b\n1,\"x, y\"\n")?      // [["a", "b"], ["1", "x, y"]]
@@ -316,12 +316,12 @@ fun main() -> Result[(), Error] {
 - `from_csv` reads a header row and matches columns to fields by name; the column order does not matter and extra columns are ignored. Every record must have as many fields as the header; empty lines are skipped.
 - Errors name the line and the column: ``line 3, column `amount`: `abc` is not a number``. A `Bool` cell is `true`/`false` (any case) or `1`/`0`.
 - `to_csv` writes a header row and quotes fields only where needed.
-- `std.csv`, `std.args`, and `std.testing` are written in suraes (`std/`); the derives are expanded by the compiler into methods that call them.
+- `std.csv`, `std.args`, and `std.testing` are written in Suraes (`std/`); the derives are expanded by the compiler into methods that call them.
 
 A record at a time, from a file of any size:
 
 ```suraes
-let r = csv.Reader.open("orders.csv", comment='#', trim=true)?   // 64 KiB at a time
+let r = csv.Reader.open("orders.csv", comment: '#', trim: true)?   // 64 KiB at a time
 let rec = csv.Record()
 var total = 0.0
 while r.read(rec)? {                    // no allocation per record
@@ -345,28 +345,28 @@ w.close()?
 import std.compress
 import std.fs
 
-fun main() -> Result[(), Error] {
+fun main() fails {
     let data = fs.readBytes("log.txt")?
     fs.writeBytes("log.txt.gz", compress.gzip(data))?         // `gunzip log.txt.gz` reads it
-    let back = compress.gunzip(fs.readBytes("log.txt.gz")?, maxSize=100_000_000)?
+    let back = compress.gunzip(fs.readBytes("log.txt.gz")?, maxSize: 100_000_000)?
     assert(back == data)
     ok(())
 }
 ```
 
-- `deflate(data, level=6, filtered=false, last=true)` and `inflate(data)` are raw DEFLATE (`last=false` makes a piece of a stream that more pieces follow, as zlib's `Z_SYNC_FLUSH`: it ends on a byte boundary, and the pieces put one after the other inflate as one stream); `gzip`/`gunzip` and `zlibCompress`/`zlibDecompress` add the header and checksum of each format. `level` is 0 (stored, no compression) to 9 (smallest); 1 is fastest.
-- Each block is written stored, with the fixed codes, or with its own codes, whichever is smallest; at level 6 the output is about as small as `gzip -6`. `filtered=true` is for data of differences, such as the rows of a PNG after their filters: matches of 5 bytes or fewer are written as literals (zlib's `Z_FILTERED`), which is faster and smaller for such data. `zlibCompress` takes it too.
+- `deflate(data, level: 6, filtered: false, last: true)` and `inflate(data)` are raw DEFLATE (`last: false` makes a piece of a stream that more pieces follow, as zlib's `Z_SYNC_FLUSH`: it ends on a byte boundary, and the pieces put one after the other inflate as one stream); `gzip`/`gunzip` and `zlibCompress`/`zlibDecompress` add the header and checksum of each format. `level` is 0 (stored, no compression) to 9 (smallest); 1 is fastest.
+- Each block is written stored, with the fixed codes, or with its own codes, whichever is smallest; at level 6 the output is about as small as `gzip -6`. `filtered: true` is for data of differences, such as the rows of a PNG after their filters: matches of 5 bytes or fewer are written as literals (zlib's `Z_FILTERED`), which is faster and smaller for such data. `zlibCompress` takes it too.
 - The readers and the writer read and write the lists' memory directly in their inner loops, as `std.crypto` does: `inflate` makes 300 to 1,000 MB/s (it made 125 to 420), and `crc32` 1.5 GB/s.
 - `gunzip` reads files of several members (as `cat a.gz b.gz` makes) and every header field; the CRC-32 and the length are checked. `zlibDecompress` checks the Adler-32 and refuses a preset dictionary.
 - `maxSize` (in bytes, `-1`: no limit) stops reading data that would grow past it, so a small file cannot fill the memory. Damaged data is an error, never a crash.
-- `crc32(data, crc=0)` and `adler32(data, adler=1)` take the value of the bytes before, to sum data that arrives in pieces.
+- `crc32(data, crc: 0)` and `adler32(data, adler: 1)` take the value of the bytes before, to sum data that arrives in pieces.
 
 ## `std.regex`
 
 ```suraes
 import std.regex
 
-fun main() -> Result[(), Error] {
+fun main() fails {
     let re = regex.compile("(?P<y>[0-9]{{4}})-(?P<m>[0-9]{{2}})-(?P<d>[0-9]{{2}})")?
     for c in re.capturesAll("from 2024-12-19 to 2025-01-02") {
         let d = c.named("d")?.text() ?? ""
@@ -387,7 +387,7 @@ fun main() -> Result[(), Error] {
 - Errors say what and where: ``regex: missing `)` at 2 in `(a` ``.
 - A `Regex` keeps the lazy DFA states it builds (up to a limit, then it starts again), so it is faster the second time. It is not shared between tasks: give each task its own.
 - How it searches: a lazy DFA over the UTF-8 bytes, forwards to the end of the leftmost-first match and backwards to its start; a literal prefilter first when every match starts with one of a few short sequences (memchr on the rarest byte, or a Teddy search of up to 8 sequences at once); groups at fixed places read off the match, others found by a bounded backtracker. The hot loops are arm64 kernels (NEON), with portable code on other targets.
-- Against Rust's `regex` 1.13 on an Apple M5 (16 MB of English text, best of 5 runs taken in turn), suraes is faster on 11 of 12 workloads and level on the twelfth: literals 1.6×, four names 1.4×, `(?i)sherlock` 1.4×, `[0-9A-Za-z_]+` count 1.3× and `findAll` 1.3×, `[a-zA-Z]+ing` 1.07×, dates 1.5×, captures of dates 0.49 ms against 0.48 ms (even, within the runs' spread), non-ASCII runs 4.5×, `isMatch` on 136,000 lines 1.03×, and compiling 5.7×. It is checked against Go's `regexp` by a differential fuzzer (200,000 patterns and texts, positions and groups).
+- Against Rust's `regex` 1.13 on an Apple M5 (16 MB of English text, best of 5 runs taken in turn), Suraes is faster on 11 of 12 workloads and level on the twelfth: literals 1.6×, four names 1.4×, `(?i)sherlock` 1.4×, `[0-9A-Za-z_]+` count 1.3× and `findAll` 1.3×, `[a-zA-Z]+ing` 1.07×, dates 1.5×, captures of dates 0.49 ms against 0.48 ms (even, within the runs' spread), non-ASCII runs 4.5×, `isMatch` on 136,000 lines 1.03×, and compiling 5.7×. It is checked against Go's `regexp` by a differential fuzzer (200,000 patterns and texts, positions and groups).
 
 ## `std.base64`
 
@@ -397,23 +397,23 @@ import std.base64
 fun main() {
     let text = base64.encode("hello".bytes())            // "aGVsbG8="
     let back = base64.decode(text)                       // some([104, 101, 108, 108, 111])
-    let jwt = base64.encode(back ?? [], url=true, pad=false)   // "aGVsbG8"
+    let jwt = base64.encode(back ?? [], url: true, pad: false)   // "aGVsbG8"
     print(text, back, jwt, base64.decode("aGVsbG8*"))    // ... nil
 }
 ```
 
-- `encode(data, url=false, pad=true) -> String`; `url=true` writes `-` and `_` (RFC 4648 §5), `pad=false` leaves out the `=`.
-- `decode(text, url=false) -> [UInt8]?` is strict: the padding may be missing, but if it is there it must be right; a character outside the alphabet (a line break or a space too) or unused bits at the end that are not zero (`"aGVsbG9="`) give `nil`. One text has one meaning, as in Go's `Strict` mode and Rust's `base64` by default.
-- `encodeInto(&out, data, from=0, to=-1, url=false, pad=true, lineLen=0)` adds to a buffer; `lineLen` > 0 breaks lines with CRLF after each `lineLen` characters (rounded down to a multiple of 4) and at the end: 76 for MIME, 64 for PEM.
-- `decodeBytes(text, from=0, to=-1, url=false, skipSpace=false) -> [UInt8]?` reads text that is in a byte list, or a part of one; `skipSpace=true` skips CR, LF, space and tab (PEM, MIME).
-- On arm64 the loops are NEON machine code (`tools/kernels/b64.c`): 48 bytes become 64 characters per step with four table lookups, and 64 characters become 48 bytes with one test for a bad character in the block; elsewhere, and for the last bytes, suraes code does 6 bytes per step with a table of the 4,096 pairs of characters. `encode` writes the result in place in a new string: no list, no copy. On an M-series Mac, for 1 KB of data a million times, encoding takes 78 ms and decoding 142 ms (Rust's `base64` crate: 250 and 247 ms, Go's `encoding/base64`: 441 and 355 ms); for 1 MB a thousand times, 40 and 113 ms (Rust: 243 and 242, Go: 411 and 329).
+- `encode(data, url: false, pad: true) -> String`; `url: true` writes `-` and `_` (RFC 4648 §5), `pad: false` leaves out the `=`.
+- `decode(text, url: false) -> [UInt8]?` is strict: the padding may be missing, but if it is there it must be right; a character outside the alphabet (a line break or a space too) or unused bits at the end that are not zero (`"aGVsbG9="`) give `nil`. One text has one meaning, as in Go's `Strict` mode and Rust's `base64` by default.
+- `encodeInto(&out, data, from: 0, to: -1, url: false, pad: true, lineLen: 0)` adds to a buffer; `lineLen` > 0 breaks lines with CRLF after each `lineLen` characters (rounded down to a multiple of 4) and at the end: 76 for MIME, 64 for PEM.
+- `decodeBytes(text, from: 0, to: -1, url: false, skipSpace: false) -> [UInt8]?` reads text that is in a byte list, or a part of one; `skipSpace: true` skips CR, LF, space and tab (PEM, MIME).
+- On arm64 the loops are NEON machine code (`tools/kernels/b64.c`): 48 bytes become 64 characters per step with four table lookups, and 64 characters become 48 bytes with one test for a bad character in the block; elsewhere, and for the last bytes, Suraes code does 6 bytes per step with a table of the 4,096 pairs of characters. `encode` writes the result in place in a new string: no list, no copy. On an M-series Mac, for 1 KB of data a million times, encoding takes 78 ms and decoding 142 ms (Rust's `base64` crate: 250 and 247 ms, Go's `encoding/base64`: 441 and 355 ms); for 1 MB a thousand times, 40 and 113 ms (Rust: 243 and 242, Go: 411 and 329).
 
 ## `std.url`
 
 ```suraes
 import std.url
 
-fun main() -> Result[(), String] {
+fun main() fails String {
     let u = url.parse("postgres://ana:p%40ss@db.example.com:5432/shop?sslmode=require")?
     print(u.user(), u.password(), u.host(), u.port())   // some("ana") some("p@ss") db.example.com some(5432)
     print(u.queryValue("sslmode"))                      // some("require")
@@ -426,12 +426,12 @@ fun main() -> Result[(), String] {
 }
 ```
 
-- `parse(s) -> Result[Url, String]`. A `Url` keeps the text it was given and where each part is in it (as ada-url and Rust's `url` do), so `parse` makes no string; each method that gives a part makes one: `scheme()` (lower case), `user() -> String?`, `password() -> String?`, `host()` (an IPv6 address without the brackets), `port() -> Int?`, `path()`, `rawPath()` (the path as written, only when it has `%` escapes), `query()` (as written, without the `?`), `fragment()`, `more()` (the hosts after the first), and `original()`. The user, password, host, path and fragment come decoded; the query does not, because `&`, `=` and `+` in it have a meaning that decoding would lose.
+- `parse(s) fails String -> Url`. A `Url` keeps the text it was given and where each part is in it (as ada-url and Rust's `url` do), so `parse` makes no string; each method that gives a part makes one: `scheme()` (lower case), `user() -> String?`, `password() -> String?`, `host()` (an IPv6 address without the brackets), `port() -> Int?`, `path()`, `rawPath()` (the path as written, only when it has `%` escapes), `query()` (as written, without the `?`), `fragment()`, `more()` (the hosts after the first), and `original()`. The user, password, host, path and fragment come decoded; the query does not, because `&`, `=` and `+` in it have a meaning that decoding would lose.
 - More methods: `hosts() -> [(String, Int?)]` (all hosts of a list such as `mongodb://h1:27017,h2/db`), `queryValue(name) -> String?`, `queryPairs() -> [(String, String)]`, `segments() -> [String]` (the decoded segments of the path: `/%2f` is `["/"]`), `escapedPath()`, and `toString()`, which writes the URL again, escaped where it needs it.
-- A `Url` does not change. `parts() -> Parts` gives its parts decoded, in a struct with public fields (`scheme user password host port more path query fragment`); change them and `build(parts) -> Result[Url, String]` writes and checks the new URL (a path after a host must start with `/`, and the URL must give the parts back).
+- A `Url` does not change. `parts() -> Parts` gives its parts decoded, in a struct with public fields (`scheme user password host port more path query fragment`); change them and `build(parts) fails String -> Url` writes and checks the new URL (a path after a host must start with `/`, and the URL must give the parts back).
 - The scheme is required, `://` is not (`mailto:a@b`, `unix:///run/x.sock`). A missing scheme, a control character, a broken escape (`%zz`, a lone `%`), a port that is not 0 to 65535, a bad character in the host and an unclosed `[` are errors with a message.
-- `percentEncode(s, keep="-._~") -> String` writes every byte but letters, digits and `keep` as `%XX` (of the UTF-8 bytes). `percentDecode(s, plus=false, lenient=false) -> String?` is `nil` for a broken escape (kept as it is with `lenient=true`) or bytes that are not UTF-8, and gives `s` itself when there is nothing to decode.
-- `parseQuery(s, lenient=false) -> [(String, String)]?` reads `a=1&b=x+y` (`+` is a space, a name without `=` has the value `""`); with `lenient=true` it never fails and leaves out the pairs that are not UTF-8. `encodeQuery(pairs)` is the reverse (a space is `+`).
+- `percentEncode(s, keep: "-._~") -> String` writes every byte but letters, digits and `keep` as `%XX` (of the UTF-8 bytes). `percentDecode(s, plus: false, lenient: false) -> String?` is `nil` for a broken escape (kept as it is with `lenient: true`) or bytes that are not UTF-8, and gives `s` itself when there is nothing to decode.
+- `parseQuery(s, lenient: false) -> [(String, String)]?` reads `a=1&b=x+y` (`+` is a space, a name without `=` has the value `""`); with `lenient: true` it never fails and leaves out the pairs that are not UTF-8. `encodeQuery(pairs)` is the reverse (a space is `+`).
 - The scans read the string's memory with a table of byte classes, and each part is cut out of it once. On an M-series Mac a million `parse` calls (reading the host) take 46 to 103 ms for an `https`, `postgres` or `amqp` URL and 90 ms for a `mongodb` list of hosts (Go's `net/url`: 92 to 162 ms, and 120; Rust's `url` crate: 117 to 181 ms, and it does not take a list of hosts). `percentEncode` takes 31 ms for a million short strings (Go 33, Rust 112), `percentDecode` 58 ms (Go 55, Rust 101), and `parseQuery` 180 ms for four pairs (Go 169, Rust 256): about 6% slower than Go there, where both make a string for each name and value.
 - `std.http` has its own internal `Url` type; it does not clash: a program may import `std.url.{Url}` and `std.http` together, or define its own `struct Url` (as long as it does not import std.url's by name).
 
@@ -442,9 +442,9 @@ import std.uuid
 
 fun main() {
     let id = uuid.v7()                    // time-ordered: a good database key
-    print(id.toString())                  // 0194f6c1-8a2e-7c3d-9b1e-4f6a2d8c0e17
-    print(uuid.parse(id.toString()) == some(id), id.version(), id.time())   // true 7 some(1.7…e9)
-    print(uuid.v4().toString())           // 122 random bits
+    print(id)                             // 0194f6c1-8a2e-7c3d-9b1e-4f6a2d8c0e17
+    print(uuid.parse("{id}") == some(id), id.version(), id.time())   // true 7 some(1.7…e9)
+    print(uuid.v4())                      // 122 random bits
     print(uuid.parse("not a uuid"))       // nil
 }
 ```
@@ -503,21 +503,21 @@ fun main() {
 ```suraes
 import std.http
 
-let r = http.get("https://example.com", headers=["Accept": "text/html"])?
+let r = http.get("https://example.com", headers: ["Accept": "text/html"])?
 print(r.status, r.text()?)
 
 fun handle(req: http.Request) -> http.Response {
     if req.path == "/ping" { return http.reply("pong") }
-    http.reply("not found", status=404)
+    http.reply("not found", status: 404)
 }
 http.serve("127.0.0.1:8080", handle)?
 ```
 
-- Client: `get(url, headers=[:], timeout=30.0)`, `post(url, body, headers=[:], timeout=30.0)`, `request(method, url, body="", headers=[:], timeout=30.0)`, all `-> Result[Response, Error]`. Any status (including 404/500) is `ok(resp)`; `err` is only for network/protocol failures. Redirects are followed (at most 10).
-- `Response { status: Int, headers: [String: String], body: [UInt8] }` with `text() -> Result[String, Error]` and `isSuccess()`. Header names are always lowercase.
-- Server: `serve(addr, handler, max_requests=0)` calls `handler(Request) -> Response` for each request (`0` = unlimited). Port `0` picks a free port; the actual address is printed to stderr. `Request { method, path, query: [String: String], headers, body: [UInt8] }`; `query` is already decoded (`%21` → `!`).
-- Streamed responses: in a handler, `req.startStream(status=200, headers=[:]) -> Bool` sends the head of a response whose body comes in pieces (`Transfer-Encoding: chunked`, `Cache-Control: no-cache`), and `req.send(text) -> Bool` sends one piece at once; both return `false` when the client has gone away. The handler then returns any response (its body is ignored) and the stream ends. Server-sent events are `headers=["content-type": "text/event-stream"]` and pieces `"data: …\n\n"`; `suraes serve` streams model answers this way.
-- `reply(body, status=200, content_type="text/plain; charset=utf-8") -> Response`.
+- Client: `get(url, headers: [:], timeout: 30.0)`, `post(url, body, headers: [:], timeout: 30.0)`, `request(method, url, body: "", headers: [:], timeout: 30.0)`, all `-> Result[Response, Error]`. Any status (including 404/500) is `ok(resp)`; `err` is only for network/protocol failures. Redirects are followed (at most 10).
+- `Response { status: Int, headers: [String: String], body: [UInt8] }` with `text() fails -> String` and `isSuccess()`. Header names are always lowercase.
+- Server: `serve(addr, handler, max_requests: 0)` calls `handler(Request) -> Response` for each request (`0` = unlimited). Port `0` picks a free port; the actual address is printed to stderr. `Request { method, path, query: [String: String], headers, body: [UInt8] }`; `query` is already decoded (`%21` → `!`).
+- Streamed responses: in a handler, `req.startStream(status: 200, headers: [:]) -> Bool` sends the head of a response whose body comes in pieces (`Transfer-Encoding: chunked`, `Cache-Control: no-cache`), and `req.send(text) -> Bool` sends one piece at once; both return `false` when the client has gone away. The handler then returns any response (its body is ignored) and the stream ends. Server-sent events are `headers=["content-type": "text/event-stream"]` and pieces `"data: …\n\n"`; `suraes serve` streams model answers this way.
+- `reply(body, status: 200, content_type: "text/plain; charset=utf-8") -> Response`.
 
 ## `std.httpclient`
 
@@ -526,20 +526,20 @@ import std.httpclient as hc
 
 let client = hc.Client()                    // one for the whole program: it keeps connections
 let feed = client.get("https://api.example.com/feed")?
-let photo = hc.multipartBody([hc.field("caption", "hi"), hc.filePart("photo", path, contentType="image/jpeg")])
-let up = client.send("POST", "https://api.example.com/upload", body=photo, onUpload=some({ sent, total -> show(sent, total) }))?
+let photo = hc.multipartBody([hc.field("caption", "hi"), hc.filePart("photo", path, contentType: "image/jpeg")])
+let up = client.send("POST", "https://api.example.com/upload", body: photo, onUpload: some({ sent, total -> show(sent, total) }))?
 let call = hc.Call()                        // call.cancel() from another task stops it at once
-let r = client.download("https://cdn.example.com/a.m4a", file, call=some(call), onProgress=some({ got, total -> show(got, total) }))?
+let r = client.download("https://cdn.example.com/a.m4a", file, call: some(call), onProgress: some({ got, total -> show(got, total) }))?
 ```
 
 - A `Client` keeps each connection after a request whose answer had a length (or chunks) and no `Connection: close`, and uses it again for the next request to the same scheme, host and port: at most `maxIdlePerHost` (4) a server, for `idleSeconds` (90). A kept connection the server closed meanwhile is noticed before use, or, when a request on it gets no answer at all, the request is made again once on a new one. `connectionsOpened()`, `idleCount()`, `closeIdle()`. The client is `Sync`: share one by every task.
-- `send(method, target, body=, headers=, call=, toFile=, onUpload=, onDownload=, onData=) -> Result[Response, Error]`, and `get`, `post`, `download(target, path, onProgress=)`. `Response { status, headers, body, url, reused, isCut }` with `text()` and `isSuccess()`; header names are lowercase.
+- `send(method, target, body:, headers:, call:, toFile:, onUpload:, onDownload:, onData:) fails -> Response`, and `get`, `post`, `download(target, path, onProgress:)`. `Response { status, headers, body, url, reused, isCut }` with `text()` and `isSuccess()`; header names are lowercase.
 - Bodies: bytes, text, JSON, a form (`formBody`), a file read piece by piece as it is sent (`fileBody`), or `multipart/form-data` (`multipartBody` of `field`, `filePart` and `dataPart`). The given `headers` replace the client's own `User-Agent`, `Accept`, `Accept-Encoding` and `Content-Type`.
 - Answers: by length, in chunks (`Transfer-Encoding: chunked`, trailers skipped), or to the end of the connection; 1xx answers skipped; gzip bodies unpacked (`Accept-Encoding: gzip` is sent unless the body goes to a file). Redirects are followed as `std.http` follows them (`maxRedirects`, 10). With `toFile`, a 2xx body is written to the file as it comes (the program holds one piece at a time: a 50 MB download kept the whole process under 2.2 MB); another status comes back in `body`. With `onData`, a 2xx body is given to that function piece by piece as it comes (an event stream) and not kept.
-- In a WebAssembly program both this and `std.http` ask the host to make the request (a page does it with `fetch`; the host functions are in `docs/web-host.md`): the browser follows redirects, a server must allow the page to read its answers (CORS), and cookies go to another site only with `credentials=true` on the `Client`.
-- For a server that opens addresses people send: `Client(allows=some({ server, address -> server.startsWith("https://") && hc.isPublicAddress(address) }), maxBody=524288)`. `allows` is asked before a new connection is used, redirects included, with the server as the URL has it (`https://example.com:443`) and the address the connection was made to; when it says no, nothing is sent. `isPublicAddress(address)` is false for this machine, private, link-local, shared, multicast and reserved networks, also when IPv6 wraps one of them. With `maxBody`, no more than that is kept and read (`Response.isCut` says there was more), and the body is neither asked for gzipped nor unpacked. The two do nothing in a browser.
+- In a WebAssembly program both this and `std.http` ask the host to make the request (a page does it with `fetch`; the host functions are in `docs/web-host.md`): the browser follows redirects, a server must allow the page to read its answers (CORS), and cookies go to another site only with `credentials: true` on the `Client`.
+- For a server that opens addresses people send: `Client(allows: some({ server, address -> server.startsWith("https://") && hc.isPublicAddress(address) }), maxBody: 524288)`. `allows` is asked before a new connection is used, redirects included, with the server as the URL has it (`https://example.com:443`) and the address the connection was made to; when it says no, nothing is sent. `isPublicAddress(address)` is false for this machine, private, link-local, shared, multicast and reserved networks, also when IPv6 wraps one of them. With `maxBody`, no more than that is kept and read (`Response.isCut` says there was more), and the body is neither asked for gzipped nor unpacked. The two do nothing in a browser.
 - `Call`: `cancel()` from any task wakes the request out of the read or write it waits in; it returns `err` with the message `cancelled`.
-- Errors start with the method and the URL, as `std.http`'s do. `https://` goes over `std.tls` with the system's roots, or `roots`; `verify=false` turns the checks off (tests only).
+- Errors start with the method and the URL, as `std.http`'s do. `https://` goes over `std.tls` with the system's roots, or `roots`; `verify: false` turns the checks off (tests only).
 
 ## `std.net`
 
@@ -554,7 +554,7 @@ fun serve(conn: net.Conn) {
     }
 }
 
-fun main() -> Result[(), Error] {
+fun main() fails {
     let server = net.listen("127.0.0.1:7000")?
     scope {
         loop {
@@ -566,13 +566,13 @@ fun main() -> Result[(), Error] {
 }
 ```
 
-- `listen(addr) -> Result[Listener, Error]`: `addr` is `host:port`; port `0` picks a free port, and `listener.address` shows which. `listener.accept() -> Result[Conn, Error]` waits for the next connection.
-- `connect(addr, timeout=30.0) -> Result[Conn, Error]` opens a connection (any address the host name resolves to).
+- `listen(addr) fails -> Listener`: `addr` is `host:port`; port `0` picks a free port, and `listener.address` shows which. `listener.accept() fails -> Conn` waits for the next connection.
+- `connect(addr, timeout: 30.0) fails -> Conn` opens a connection (any address the host name resolves to).
 - Unix-domain sockets (on Windows 10 version 1803 and later too): an address that is a path, `/tmp/app.sock` (on Windows also `C:\tmp\app.sock` or `C:/tmp/app.sock`), or `unix:` and a path (relative ones too). `listen` makes the socket file (it must not exist yet), `listener.address` is `unix:` and its path, and `close` removes the file; `connect("/var/run/postgresql/.s.PGSQL.5432")` connects to one. The connections are the same `Conn`s.
-- `conn.read(max=65536) -> Result[[UInt8], Error]` waits for bytes: the bytes that arrived, or an empty list when the other side has closed. `conn.readInto(&buf, max=65536) -> Result[Int, Error]` adds the bytes to the end of `buf` instead (no list per read: the fastest way to fill a buffer) and returns how many arrived, 0 when the other side has closed. Without waiting: `conn.trySend(bytes, from=0, to=-1) -> Result[Int, Error]` sends what the connection takes now (0: none), `conn.tryReadInto(&buf) -> Result[Int?, Error]` adds what has arrived (`nil`: nothing yet, 0: closed), and `conn.wait(read=true, write=false, seconds=-1.0) -> Result[(Bool, Bool), Error]` sleeps until one of them can go on; with them one thread can send and receive at once (a pipelined client, an event loop). `conn.write(bytes, from=0, to=-1)` and `conn.writeText(text)` send everything before they return. Small writes leave at once (Nagle's algorithm is off).
+- `conn.read(max: 65536) fails -> [UInt8]` waits for bytes: the bytes that arrived, or an empty list when the other side has closed. `conn.readInto(&buf, max: 65536) fails -> Int` adds the bytes to the end of `buf` instead (no list per read: the fastest way to fill a buffer) and returns how many arrived, 0 when the other side has closed. Without waiting: `conn.trySend(bytes, from: 0, to: -1) fails -> Int` sends what the connection takes now (0: none), `conn.tryReadInto(&buf) fails -> Int?` adds what has arrived (`nil`: nothing yet, 0: closed), and `conn.wait(read: true, write: false, seconds: -1.0) fails -> (Bool, Bool)` sleeps until one of them can go on; with them one thread can send and receive at once (a pipelined client, an event loop). `conn.write(bytes, from: 0, to: -1)` and `conn.writeText(text)` send everything before they return. Small writes leave at once (Nagle's algorithm is off).
 - `conn.setTimeout(seconds)` limits how long each later `read` and `write` waits; past it they return `err(…)` with a message ending in `timed out`. `0` (the start) waits without limit. A client sets it so that a server that stops answering cannot block it forever.
 - `conn.peerAddress() -> String`: the other side's address, `host:port` (`[host]:port` for IPv6, `unix:` and a path for a unix socket bound to one), or `""`: a unix socket's client (they rarely bind a path), or a connection already closed. It is asked of the system when called, so a server that does not want it pays nothing. A web server behind a proxy sees the proxy here; the client's own address then comes from a header the proxy adds.
 - `conn.shutdown()` ends both directions: a task waiting in `read` on the connection wakes up with no bytes (a server stops its clients' tasks this way). `close()` closes the socket; a `Listener` or `Conn` is also closed when its last reference goes away.
-- `text(bytes, from=0, to=-1) -> String?`: the bytes as text, or `nil` when they are not valid UTF-8.
+- `text(bytes, from: 0, to: -1) -> String?`: the bytes as text, or `nil` when they are not valid UTF-8.
 - `textOr(bytes, from, to, &bad) -> String`: the same without an optional: `""`, with `bad` set to true, when the bytes are not UTF-8. A loop that reads many values (a protocol's replies) puts the string straight into its list or map this way, with no reference counting on the way: `out.append(net.textOr(buf, a, b, &bad))`.
 - Reads and writes block only the task that makes them, so a server gives each connection its own task. `Listener` and `Conn` are `Sync`, so tasks may share them.

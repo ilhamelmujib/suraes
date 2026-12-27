@@ -21,10 +21,10 @@ struct Deep {
 
 // the new value is made in the lambda
 fun fresh() {
-    let s = [Outer(id=1, inner=Inner(xs=[3]))]
+    let s = [Outer(id: 1, inner: Inner(xs: [3]))]
     let m = s.map { o ->
         var p = o
-        p.inner = Inner(xs=[1, 2])
+        p.inner = Inner(xs: [1, 2])
         p
     }
     print("{m.count} {m[0].inner.xs} {s[0].inner.xs}")
@@ -32,8 +32,8 @@ fun fresh() {
 
 // the new value comes from a captured list
 fun captured() {
-    let l = [Inner(xs=[4, 5]), Inner(xs=[6])]
-    let s = [Outer(id=1, inner=Inner(xs=[3])), Outer(id=2)]
+    let l = [Inner(xs: [4, 5]), Inner(xs: [6])]
+    let s = [Outer(id: 1, inner: Inner(xs: [3])), Outer(id: 2)]
     let m = s.map { o ->
         var p = o
         p.inner = l[0]
@@ -44,10 +44,10 @@ fun captured() {
 
 // the struct is read from a captured list by index
 fun ranged() {
-    let s = [Outer(id=1, inner=Inner(xs=[3])), Outer(id=2, inner=Inner(xs=[8, 9]))]
+    let s = [Outer(id: 1, inner: Inner(xs: [3])), Outer(id: 2, inner: Inner(xs: [8, 9]))]
     let m = (0..<2).map { i ->
         var p = s[i]
-        p.inner = Inner(xs=[i, 7])
+        p.inner = Inner(xs: [i, 7])
         p
     }
     print("{m[0].inner.xs} {m[1].inner.xs} {s[1].inner.xs}")
@@ -56,15 +56,15 @@ fun ranged() {
 // `s` has the number `p` has in the lambda
 fun sameNumber() {
     let pad = 1
-    let s = [Outer(id=pad, inner=Inner(xs=[3]))]
+    let s = [Outer(id: pad, inner: Inner(xs: [3]))]
     let m = s.map { o ->
         var p = o
-        p.inner = Inner(xs=[1, 2])
+        p.inner = Inner(xs: [1, 2])
         p
     }
     let w = s.map { o ->
         var p = o
-        p = Outer(id=5, inner=Inner(xs=[4]))
+        p = Outer(id: 5, inner: Inner(xs: [4]))
         p
     }
     print("{m[0].inner.xs} {w[0].id} {w[0].inner.xs} {s[0].inner.xs}")
@@ -74,13 +74,13 @@ fun sameNumber() {
 fun nested() {
     let a = 1
     let b = 2
-    let s = [Deep(name="n{a}", outer=Outer(id=1, inner=Inner(xs=[3])), tags=["t{b}"])]
+    let s = [Deep(name: "n{a}", outer: Outer(id: 1, inner: Inner(xs: [3])), tags: ["t{b}"])]
     let m = s.map { o ->
         var p = o
         p.outer.inner.xs = [1, 2]
         p.tags = ["u{a}", "v"]
         p.name = "m{b}"
-        p.outer.inner = Inner(xs=[9])
+        p.outer.inner = Inner(xs: [9])
         p.tags = p.tags + ["w"]
         p
     }
@@ -89,11 +89,11 @@ fun nested() {
 
 // assignments in loops and branches of the lambda
 fun loops() {
-    let s = [Outer(id=1, inner=Inner(xs=[3])), Outer(id=2)]
+    let s = [Outer(id: 1, inner: Inner(xs: [3])), Outer(id: 2)]
     let m = s.map { o ->
         var p = o
         for k in 0..<3 {
-            p.inner = Inner(xs=[k, o.id])
+            p.inner = Inner(xs: [k, o.id])
         }
         for x in p.inner.xs {
             p.id += x
@@ -108,11 +108,11 @@ fun loops() {
 
 // the copy is not the lambda's value
 fun notReturned() {
-    let s = [Outer(id=1, inner=Inner(xs=[3]))]
+    let s = [Outer(id: 1, inner: Inner(xs: [3]))]
     var n = 0
     s.forEach { o ->
         var p = o
-        p.inner = Inner(xs=[1, 2])
+        p.inner = Inner(xs: [1, 2])
         n += p.inner.xs.count
     }
     let t = s.filter { o ->
@@ -125,19 +125,19 @@ fun notReturned() {
 
 // a lambda in a lambda, and a lambda kept in a variable
 fun lambdas() {
-    let s = [[Outer(id=1, inner=Inner(xs=[3]))], [Outer(id=2)]]
+    let s = [[Outer(id: 1, inner: Inner(xs: [3]))], [Outer(id: 2)]]
     let m = s.map { row ->
         var r = row
         r = r.map { o ->
             var p = o
-            p.inner = Inner(xs=[o.id])
+            p.inner = Inner(xs: [o.id])
             p
         }
         r
     }
     let f = { o: Outer ->
         var p = o
-        p.inner = Inner(xs=[1, 2])
+        p.inner = Inner(xs: [1, 2])
         p
     }
     let one = f(s[0][0])

@@ -1,6 +1,6 @@
-# suraes for Vim and Neovim
+# Suraes for Vim and Neovim
 
-Language support for [suraes](https://github.com/ilhamelmujib/suraes) in Vim 8.2 and
+Language support for [Suraes](https://github.com/ilhamelmujib/suraes) in Vim 8.2 and
 later and in Neovim.
 
 - The file type `suraes` for `.sur` files, with syntax highlighting.
@@ -16,7 +16,7 @@ The `suraes` command must be installed and on the `PATH`: see the
 
 ## Installing
 
-The plugin is this folder of the suraes repository.
+The plugin is this folder of the Suraes repository.
 
 Neovim, with [lazy.nvim](https://lazy.folke.io):
 

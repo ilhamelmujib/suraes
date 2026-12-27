@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Redis-protocol benchmark: the suraes server of samples/programs/redis-with-llm
+"""Redis-protocol benchmark: the Suraes server of samples/programs/redis-with-llm
 against Redis itself, both measured by Redis's own `redis-benchmark`.
 
 Usage: python3 benchmarks/redis/run.py --redis=DIR [--rounds=3] [--requests=200000]
@@ -86,10 +86,10 @@ def main():
     exe = os.path.join(SAMPLE, "build", "redis-with-llm")
     subprocess.run([SURAES, "build", "-o", "build/redis-with-llm"], cwd=SAMPLE, check=True)
     servers = {
-        "suraes": [exe, "serve", "--port", str(PORT)],
+        "Suraes": [exe, "serve", "--port", str(PORT)],
         "Redis": [server, "--port", str(PORT), "--save", "", "--appendonly", "no"],
     }
-    programs = {"suraes": exe, "Redis": server}
+    programs = {"Suraes": exe, "Redis": server}
     version = subprocess.run([server, "--version"], capture_output=True, text=True).stdout.strip()
 
     runs = {k: [] for k in servers}

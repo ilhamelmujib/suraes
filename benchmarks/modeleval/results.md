@@ -1,4 +1,4 @@
-# Model eval: small models writing suraes
+# Model eval: small models writing Suraes
 
 Written by `tools/modeleval.sur`: 50 small tasks; the model gets website/llms-full.txt as its system
 message and up to three rounds, with the errors of `suraes check --json` (or the wrong output)

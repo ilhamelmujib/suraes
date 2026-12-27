@@ -6,19 +6,19 @@
 //! fun main() {
 //!     print(base64.encode("hello".bytes()))        // aGVsbG8=
 //!     print(base64.decode("aGVsbG8="))              // some([104, 101, 108, 108, 111])
-//!     print(base64.encode([251, 255], url=true))    // -_8=
+//!     print(base64.encode([251, 255], url: true))    // -_8=
 //!     print(base64.decode("aGVsbG8*"))              // nil
 //! }
 //! ```
 //!
-//! The standard alphabet uses `+` and `/`; `url=true` uses `-` and `_` (RFC 4648 §5: file
-//! names, URLs, JWTs, with `pad=false` for the unpadded form that JWT uses).
+//! The standard alphabet uses `+` and `/`; `url: true` uses `-` and `_` (RFC 4648 §5: file
+//! names, URLs, JWTs, with `pad: false` for the unpadded form that JWT uses).
 //!
 //! The readers are strict. `decode` accepts text without its `=` padding, but a padding
 //! that is there must be right, a character outside the alphabet (a line break too) gives
 //! `nil`, and so do unused bits that are not zero (`"aGVsbG9="` has a stray bit): one text
 //! has one meaning, as in Go's `Strict` mode and in Rust's `base64` crate by default.
-//! [decodeBytes] with `skipSpace=true` skips CR, LF, space, and tab, for PEM and MIME.
+//! [decodeBytes] with `skipSpace: true` skips CR, LF, space, and tab, for PEM and MIME.
 //!
 //! The hot loops read and write the memory of the lists directly: 3 bytes become 4
 //! characters (and 4 become 3) per step, with a table of 64 or 256 entries, and the
@@ -605,13 +605,13 @@ unsafe fun encTo(d: Int, data: [UInt8], from: Int, to: Int, url: Bool, pad: Bool
 
 /// The base64 of `data`, as a string.
 ///
-/// `url=true` writes the URL-safe alphabet (`-` and `_`); `pad=false` leaves out the `=`
+/// `url: true` writes the URL-safe alphabet (`-` and `_`); `pad: false` leaves out the `=`
 /// at the end.
 ///
 /// ```
 /// print(base64.encode("hi!".bytes()))             // aGkh
 /// print(base64.encode("hi".bytes()))              // aGk=
-/// print(base64.encode("hi".bytes(), pad=false))   // aGk
+/// print(base64.encode("hi".bytes(), pad: false))   // aGk
 /// ```
 public fun encode(data: [UInt8], url: Bool = false, pad: Bool = true) -> String {
     let n = data.count
@@ -639,7 +639,7 @@ public fun encode(data: [UInt8], url: Bool = false, pad: Bool = true) -> String 
 ///
 /// ```
 /// var out: [UInt8] = []
-/// base64.encodeInto(&out, data, lineLen=76)
+/// base64.encodeInto(&out, data, lineLen: 76)
 /// ```
 public fun encodeInto(inout out: [UInt8], data: [UInt8], from: Int = 0, to: Int = -1, url: Bool = false, pad: Bool = true, lineLen: Int = 0) {
     let lo = from.max(0)
@@ -806,7 +806,7 @@ unsafe fun decAt(s: Int, n: Int, url: Bool) -> [UInt8]? {
 /// The padding may be left out (so the text of a JWT or a URL-safe name decodes), but
 /// when it is there it must be right. Any character outside the alphabet, a line break
 /// too, gives `nil`; so do unused bits at the end that are not zero (see the top of this
-/// page). `url=true` reads `-` and `_` instead of `+` and `/`.
+/// page). `url: true` reads `-` and `_` instead of `+` and `/`.
 ///
 /// ```
 /// print(base64.decode("aGk="))     // some([104, 105])
@@ -828,12 +828,12 @@ public fun decode(text: String, url: Bool = false) -> [UInt8]? {
 
 /// The bytes of base64 text given as bytes, from `text[from..<to]` (`to` -1 is the end).
 ///
-/// The same rules as [decode]. With `skipSpace=true` the CR, LF, space and tab bytes are
+/// The same rules as [decode]. With `skipSpace: true` the CR, LF, space and tab bytes are
 /// skipped, as PEM (RFC 7468) and MIME (RFC 2045) lines need.
 ///
 /// ```
 /// let pem = "MIIB\nIjAN\n".bytes()
-/// print(base64.decodeBytes(pem, skipSpace=true)?.count)    // 6
+/// print(base64.decodeBytes(pem, skipSpace: true)?.count)    // 6
 /// ```
 public fun decodeBytes(text: [UInt8], from: Int = 0, to: Int = -1, url: Bool = false, skipSpace: Bool = false) -> [UInt8]? {
     let lo = from.max(0)

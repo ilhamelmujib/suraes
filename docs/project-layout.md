@@ -1,6 +1,6 @@
 # Project layout
 
-How a suraes project is laid out: the few names that the tool knows, and the conventions
+How a Suraes project is laid out: the few names that the tool knows, and the conventions
 for everything inside `src/`. [Coding conventions](coding-conventions.md) is about the
 code in a file; this page is about where the files go.
 

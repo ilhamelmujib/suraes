@@ -1,4 +1,4 @@
-# The suraes Language Reference — Phase 0 (draft v0.1)
+# The Suraes Language Reference — Phase 0 (draft v0.1)
 
 > Status: **draft for discussion**. Every rule here may still change until Phase 1 (the interpreter) validates it with code that actually runs.
 
@@ -10,7 +10,7 @@
 | Keywords | **English** | 2026-12-08 |
 | File extension | **`.sur`** | 2026-12-08 |
 | Code blocks | Curly braces `{}`; statements end at a newline (no `;`) | 2026-12-08 |
-| License | Binaries free to use under the **suraes Binary License**; library, examples, and docs under **Apache 2.0** | 2026-12-11 |
+| License | Binaries free to use under the **Suraes Binary License**; library, examples, and docs under **Apache 2.0** | 2026-12-11 |
 
 ## Overview
 
@@ -29,7 +29,7 @@ fun loss(m: Model, x: Float[?], y: Float[?]) -> Float {
 fun main() {
     let x = randn(1000)
     let y = 3 * x + 2
-    var m = Model(w=0.0, b=0.0)
+    var m = Model(w: 0.0, b: 0.0)
     for epoch in 0..<100 {
         let (l, g) = valueAndGrad(loss)(m, x, y)
         m.w -= 0.1 * g.w

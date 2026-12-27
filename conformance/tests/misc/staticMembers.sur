@@ -1,0 +1,52 @@
+// `static let` in a type, and `.name` for a static member where the type is known.
+struct Style {
+    size: Int = 14
+    color: String = ""
+
+    static let title = Style(size: 22)
+    static let caption: Style = Style(size: 12, color: "muted")
+
+    static fun sized(n: Int) -> Style = Style(size: n)
+}
+
+extension Style {
+    static let price = Style(size: 20, color: "green")
+    static let least = 9
+    static let ratio = -1.5
+    static let name = "style"
+}
+
+enum Tone {
+    calm
+    loud(Int)
+
+    static let usual: Tone = .loud(3)
+}
+
+struct Theme {
+    head: Style = .title
+    extra: Style? = nil
+}
+
+fun text(s: String, style: Style = .caption, color: String = "") -> String =
+    "{s}/{style.size}/{if color != "" { color } else { style.color }}"
+
+fun pick(isBig: Bool) -> Style = if isBig { .title } else { .sized(Style.least) }
+
+fun tried(isBig: Bool) -> Result[Style, String] {
+    if isBig {
+        return .title
+    }
+        .price
+}
+
+fun main() {
+    print(text("a"), text("a", .title), text("a", .price, color: "red"), text("a", style: .sized(3)))
+    print(Style.price.size, Style.ratio, Style.name)
+    print(pick(true).size, pick(false).size, tried(true).unwrap().size, tried(false).unwrap().size)
+    let l: [Style] = [.title, .sized(1), .caption]
+    print(l.map { it.size })
+    print(Theme().head.size, Theme(head: .price, extra: .sized(4)).extra?.size ?? 0)
+    let t: Tone = .usual
+    print(t, [Tone.calm, .usual, .loud(1)])
+}

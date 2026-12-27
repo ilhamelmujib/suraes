@@ -23,8 +23,8 @@ fun main() {
     print(count(make(10)))
     let kept = arena { make(3) }
     print(count(kept))
-    let lights: [Light] = [.red, .green, .blinking(times=2), .red]
-    print(lights[0] == lights[3], lights[0] == lights[1], lights[2] == .blinking(times=2))
+    let lights: [Light] = [.red, .green, .blinking(times: 2), .red]
+    print(lights[0] == lights[3], lights[0] == lights[1], lights[2] == .blinking(times: 2))
     var reds = 0
     for l in lights {
         when l {
@@ -33,6 +33,6 @@ fun main() {
         }
     }
     print(reds)
-    let fromArena = arena { [Light.green, Light.blinking(times=5)] }
-    print(fromArena[0] == .green, fromArena[1] == .blinking(times=5))
+    let fromArena = arena { [Light.green, Light.blinking(times: 5)] }
+    print(fromArena[0] == .green, fromArena[1] == .blinking(times: 5))
 }

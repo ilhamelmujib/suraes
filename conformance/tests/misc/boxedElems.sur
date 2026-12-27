@@ -12,7 +12,7 @@ struct Q {
 }
 
 fun main() {
-    var a = [P(x=1.0, n=1), P(x=2.0, n=2)]
+    var a = [P(x: 1.0, n: 1), P(x: 2.0, n: 2)]
     let copy = a
     a[0].x = 10.0
     a[1].n += 5
@@ -35,15 +35,15 @@ fun main() {
     b.clear()
     print(b.count, a.count)
 
-    var nested = [Q(p=P(x=0.5, n=7), tag="a")]
+    var nested = [Q(p: P(x: 0.5, n: 7), tag: "a")]
     let keep = nested
     nested[0].p.n = 8
     nested[0].tag = "b"
     print(nested[0].p.n, nested[0].tag, keep[0].p.n, keep[0].tag)
 
     var m: [String: P] = [:]
-    m["k"] = P(x=3.0, n=3)
-    m["k"] = P(x=4.0, n=4)
+    m["k"] = P(x: 3.0, n: 3)
+    m["k"] = P(x: 4.0, n: 4)
     let ks = m.keys()
     let v = m.remove("k")
     print(v?.n ?? 0, m.count, ks.count)

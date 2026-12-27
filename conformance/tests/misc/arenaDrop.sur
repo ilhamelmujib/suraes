@@ -26,7 +26,7 @@ fun main() {
     let n = arena {
         let a = Res("a")
         let b = Res("b")
-        let p = Pair(name="p", other=some(outside))
+        let p = Pair(name: "p", other: some(outside))
         print(a.name, b.name, p.name)
         makeSome(2)
     }

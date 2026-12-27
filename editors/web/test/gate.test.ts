@@ -23,7 +23,7 @@ async function gate(
     key: 'ROUTER-KEY',
     origins: [SITE],
     models: [
-      {id: 'suraes', name: 'suraes (free)', context: 32768, images: false},
+      {id: 'suraes', name: 'Suraes (free)', context: 32768, images: false},
       {id: 'eyes', name: 'Eyes', context: 8192, images: true},
     ],
     system: () => 'SYSTEM',

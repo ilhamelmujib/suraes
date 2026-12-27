@@ -15,7 +15,7 @@ struct Point {
 fun samePoints(from: Int, count: Int) -> [Point] {
     var out: [Point] = []
     for i in from..<from + count {
-        out.append(Point(x=i, y=mix64(i).wrappingMul(31) ^ 5))
+        out.append(Point(x: i, y: mix64(i).wrappingMul(31) ^ 5))
     }
     out
 }

@@ -1,12 +1,12 @@
 struct V {
     x: Double
     fun len() -> Double = self.x
-    static fun zero() -> V = V(x=0.0)
+    static fun zero() -> V = V(x: 0.0)
     mutating fun bump() {
         self.x += 1.0
     }
-    fun add(o: V) -> V = V(x=self.x + o.x)
-    fun neg() -> V = V(x=-self.x)
+    fun add(o: V) -> V = V(x: self.x + o.x)
+    fun neg() -> V = V(x: -self.x)
 }
 class C {
     n: Int = 0
@@ -20,12 +20,12 @@ enum E {
     fun get() -> Int = 0
 }
 fun main() {
-    let v = V(x=1.0)
+    let v = V(x: 1.0)
     v.zero()
     V.len()
     v.nope()
     v.bump()
-    var w = V(x=2.0)
+    var w = V(x: 2.0)
     w.bump()
     let s = v + w
     let t = -v

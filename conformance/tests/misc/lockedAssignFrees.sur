@@ -53,7 +53,7 @@ fun main() {
     }
     print("{seen} {m.get().waiters.count} {m.get().name}")
     // the whole value replaced
-    m.with { inout s -> s = St(buf=[7], name="new") }
+    m.with { inout s -> s = St(buf: [7], name: "new") }
     print("{m.get().buf} {m.get().name}")
     // an optional and a map under the lock
     let o: Mutex[[UInt8]?] = Mutex(nil)

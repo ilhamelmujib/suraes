@@ -18,7 +18,7 @@ struct Mlp {
 fun batchLoss(m: Mlp, x: Float[?, 784], y: Int64[?]) -> Float = crossEntropy(m.forward(x), y)
 
 fun accuracy(m: Mlp, d: Mnist) -> Double {
-    let pred = m.forward(d.x).argmax(axis=1)      // Int64[?]
+    let pred = m.forward(d.x).argmax(axis: 1)      // Int64[?]
     Double(pred.eq(d.y).mean())
 }
 
@@ -26,11 +26,11 @@ fun main() -> Result[(), Error] {
     let (train, test) = mnist.load("~/.suraes/data")?
     let device = auto
     var model = Mlp().to(device)
-    var opt = Adam(lr=1e-3)
+    var opt = Adam(lr: 1e-3)
 
     for epoch in 1..=5 {
         var total = 0.0
-        for (x, y) in batches(train, size=64, shuffle=true) {
+        for (x, y) in batches(train, size: 64, shuffle: true) {
             let (loss, g) = valueAndGrad(batchLoss)(model, x.to(device), y.to(device))
             opt.step(&model, g)
             total += Double(loss)

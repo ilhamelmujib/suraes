@@ -27,7 +27,7 @@ fun main() {
     }
     print(grid, snapshot.count, snapshot[8])
 
-    var ps = [P(x=1.0, n=1), P(x=2.0, n=2)]
+    var ps = [P(x: 1.0, n: 1), P(x: 2.0, n: 2)]
     let keep = ps
     for i in 0..<ps.count {
         ps[i].x *= 3.0

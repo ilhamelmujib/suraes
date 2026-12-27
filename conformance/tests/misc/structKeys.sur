@@ -18,16 +18,16 @@ struct Cell {
 fun main() {
     var m: [P: String] = [:]
     for i in 0..<100 {
-        m[P(x = i, y = i * 2)] = "p{i}"
+        m[P(x: i, y: i * 2)] = "p{i}"
     }
-    print(m.count, m[P(x = 7, y = 14)], m.get(P(x = 7, y = 15)))
-    m.remove(P(x = 7, y = 14))
-    print(m.count, m.containsKey(P(x = 7, y = 14)), m.containsKey(P(x = 8, y = 16)))
+    print(m.count, m[P(x: 7, y: 14)], m.get(P(x: 7, y: 15)))
+    m.remove(P(x: 7, y: 14))
+    print(m.count, m.containsKey(P(x: 7, y: 14)), m.containsKey(P(x: 8, y: 16)))
 
     var small: [P: Int] = [:]
-    small[P(x = 1, y = 2)] = 1
-    small[P(x = 1, y = 2)] += 10
-    small[P(x = 2, y = 1)] = 5
+    small[P(x: 1, y: 2)] = 1
+    small[P(x: 1, y: 2)] += 10
+    small[P(x: 2, y: 1)] = 5
     print(small)
     for (k, v) in small {
         print(k.x, k.y, v)
@@ -40,11 +40,11 @@ fun main() {
     pairs.insert((1, "b"))
     print(pairs.count, pairs.contains((1, "b")), pairs.contains((2, "a")))
 
-    let names: [Name: Int] = [Name(s = "ann"): 1, Name(s = "bob"): 2]
-    print(names[Name(s = "bob")])
+    let names: [Name: Int] = [Name(s: "ann"): 1, Name(s: "bob"): 2]
+    print(names[Name(s: "bob")])
 
-    let cells = [Cell(row = 1, col = "a", on = true): "x"]
-    print(cells.get(Cell(row = 1, col = "a", on = true)), cells.get(Cell(row = 1, col = "a", on = false)))
+    let cells = [Cell(row: 1, col: "a", on: true): "x"]
+    print(cells.get(Cell(row: 1, col: "a", on: true)), cells.get(Cell(row: 1, col: "a", on: false)))
 
     let chars: [Char: Int] = ['a': 1, 'b': 2]
     let flags: [Bool: String] = [true: "yes", false: "no"]
@@ -55,8 +55,8 @@ fun main() {
 
     let kept = arena {
         var tmp: [P: Int] = [:]
-        tmp[P(x = 3, y = 4)] = 34
+        tmp[P(x: 3, y: 4)] = 34
         tmp
     }
-    print(kept[P(x = 3, y = 4)])
+    print(kept[P(x: 3, y: 4)])
 }

@@ -1,6 +1,6 @@
-# suraes-sandbox 2 (written by the suraes extension; a newer one replaces it)
+# suraes-sandbox 2 (written by the Suraes extension; a newer one replaces it)
 """Asks before what Hermes does on Windows, where it has no sandbox (a pre_tool_call hook
-of the Hermes profile "suraes", which only the suraes chat uses).
+of the Hermes profile "suraes", which only the Suraes chat uses).
 
 Every tool asks, except those named here: they only read, and reading a file outside the
 open folder asks too. Edits of files ask by themselves (Hermes's edit approval policy) and
@@ -50,5 +50,5 @@ if __name__ == "__main__":
     try:
         print(json.dumps(main()))
     except Exception as error:
-        print(f"suraes could not check this: {error}", file=sys.stderr)
+        print(f"Suraes could not check this: {error}", file=sys.stderr)
         sys.exit(2)

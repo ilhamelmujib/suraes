@@ -5,7 +5,7 @@ import std.channel
 
 fun main() {
     let never = Channel[Int]()
-    let full = Channel[Int](capacity=1)
+    let full = Channel[Int](capacity: 1)
     full.send(0)
     scope {
         let a = spawn {
@@ -28,7 +28,7 @@ fun main() {
                 x = never.receive() -> print(x)
             }
         }
-        let d = spawn never.receive(timeout=10.0)
+        let d = spawn never.receive(timeout: 10.0)
         time.sleep(0.05)
         a.cancel()
         print(a.joinResult().isErr())

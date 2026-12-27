@@ -10,7 +10,7 @@ fun main() {
     print(a.total(), a.limit, a.title(), a.short)
     let t: any Titled = a
     print(t.title())
-    let p = Point(x=1, y=2)
-    print(p.with(x=5).text())
-    print(Account(owner="Budi").total(), account.token().shown(), 3.euros())
+    let p = Point(x: 1, y: 2)
+    print(p.with(x: 5).text())
+    print(Account(owner: "Budi").total(), account.token().shown(), 3.euros())
 }

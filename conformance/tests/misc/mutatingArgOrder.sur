@@ -27,9 +27,9 @@ fun push(inout xs: [Int], x: Int) {
 fun pop(inout xs: [Int]) -> Int = xs.removeLast() ?? 0
 
 fun main() {
-    var c = Counter(log=[7, 8, 9])
+    var c = Counter(log: [7, 8, 9])
     print(c.add(c.bump()), c.log)
-    var d = Counter(log=[5, 6])
+    var d = Counter(log: [5, 6])
     print(d.twice(), d.log)
     var xs = [1, 2, 3]
     push(&xs, pop(&xs))

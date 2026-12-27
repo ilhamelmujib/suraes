@@ -1,4 +1,4 @@
-//! An HTTP/1.1 client for apps, in suraes over `std.net` and `std.tls`: connections are kept
+//! An HTTP/1.1 client for apps, in Suraes over `std.net` and `std.tls`: connections are kept
 //! and used again for the next request to the same server, a request can be cancelled from
 //! another task, bodies can be bytes, a file or a multipart form, uploads and downloads report
 //! their progress, a download can go straight to a file, and gzip answers are unpacked.
@@ -9,8 +9,8 @@
 //! let client = hc.Client()
 //! let r = client.get("https://example.com/feed.json")?
 //! print(r.status, r.text()?)
-//! let photo = hc.multipartBody([hc.field("caption", "hello"), hc.filePart("photo", "/tmp/p.jpg", contentType="image/jpeg")])
-//! let up = client.send("POST", "https://example.com/upload", body=photo, onUpload=some({ sent, total -> print(sent, total) }))?
+//! let photo = hc.multipartBody([hc.field("caption", "hello"), hc.filePart("photo", "/tmp/p.jpg", contentType: "image/jpeg")])
+//! let up = client.send("POST", "https://example.com/upload", body: photo, onUpload: some({ sent, total -> print(sent, total) }))?
 //! ```
 //!
 //! A `Client` is shared by tasks (it is `Sync`): make one for the app and use it everywhere,
@@ -55,35 +55,35 @@ public struct Part {
 }
 
 /// A body of bytes.
-public fun body(data: [UInt8], contentType: String = "application/octet-stream") -> Body = Body(data=data, contentType=contentType)
+public fun body(data: [UInt8], contentType: String = "application/octet-stream") -> Body = Body(data: data, contentType: contentType)
 
 /// A body of text, sent as UTF-8.
-public fun textBody(s: String, contentType: String = "text/plain; charset=utf-8") -> Body = Body(data=s.bytes(), contentType=contentType)
+public fun textBody(s: String, contentType: String = "text/plain; charset=utf-8") -> Body = Body(data: s.bytes(), contentType: contentType)
 
 /// A body of JSON text.
-public fun jsonBody(s: String) -> Body = Body(data=s.bytes(), contentType="application/json")
+public fun jsonBody(s: String) -> Body = Body(data: s.bytes(), contentType: "application/json")
 
 /// A file sent as the whole body, read piece by piece (it is never all in memory).
-public fun fileBody(path: String, contentType: String = "application/octet-stream") -> Body = Body(path=path, contentType=contentType)
+public fun fileBody(path: String, contentType: String = "application/octet-stream") -> Body = Body(path: path, contentType: contentType)
 
 /// A form sent as `application/x-www-form-urlencoded`.
-public fun formBody(fields: [(String, String)]) -> Body = Body(data=url.encodeQuery(fields).bytes(), contentType="application/x-www-form-urlencoded")
+public fun formBody(fields: [(String, String)]) -> Body = Body(data: url.encodeQuery(fields).bytes(), contentType: "application/x-www-form-urlencoded")
 
 /// A `multipart/form-data` body; its boundary is chosen when it is sent.
-public fun multipartBody(parts: [Part]) -> Body = Body(parts=parts, contentType="multipart/form-data")
+public fun multipartBody(parts: [Part]) -> Body = Body(parts: parts, contentType: "multipart/form-data")
 
 /// A plain field of a multipart form.
-public fun field(name: String, value: String) -> Part = Part(name=name, data=value.bytes())
+public fun field(name: String, value: String) -> Part = Part(name: name, data: value.bytes())
 
 /// A file of a multipart form, read from `path` as it is sent; the name sent is the path's
 /// last part unless `filename` is given.
 public fun filePart(name: String, path: String, filename: String = "", contentType: String = "application/octet-stream") -> Part {
     let base = if filename != "" { filename } else { lastPart(path) }
-    Part(name=name, path=path, filename=base, contentType=contentType)
+    Part(name: name, path: path, filename: base, contentType: contentType)
 }
 
 /// A file of a multipart form, from bytes in memory.
-public fun dataPart(name: String, data: [UInt8], filename: String, contentType: String = "application/octet-stream") -> Part = Part(name=name, data=data, filename=filename, contentType=contentType)
+public fun dataPart(name: String, data: [UInt8], filename: String, contentType: String = "application/octet-stream") -> Part = Part(name: name, data: data, filename: filename, contentType: contentType)
 
 fun lastPart(path: String) -> String {
     let segs = path.split("/")
@@ -103,9 +103,9 @@ fun quoted(s: String) -> String = s.replace("\"", "%22").replace("\r", "%0D").re
 fun piecesOf(b: Body) -> ([Piece], String) {
     if b.parts.isEmpty {
         if b.path != "" {
-            return ([Piece(path=b.path)], b.contentType)
+            return ([Piece(path: b.path)], b.contentType)
         }
-        return (if b.data.isEmpty { [] } else { [Piece(data=b.data)] }, b.contentType)
+        return (if b.data.isEmpty { [] } else { [Piece(data: b.data)] }, b.contentType)
     }
     let boundary = "suraes-{uuid.v4().toString()}"
     var out: [Piece] = []
@@ -119,15 +119,15 @@ fun piecesOf(b: Body) -> ([Piece], String) {
             h += "Content-Type: {p.contentType}\r\n"
         }
         h += "\r\n"
-        out.append(Piece(data=h.bytes()))
+        out.append(Piece(data: h.bytes()))
         if p.path != "" {
-            out.append(Piece(path=p.path))
+            out.append(Piece(path: p.path))
         } else {
-            out.append(Piece(data=p.data))
+            out.append(Piece(data: p.data))
         }
-        out.append(Piece(data="\r\n".bytes()))
+        out.append(Piece(data: "\r\n".bytes()))
     }
-    out.append(Piece(data="--{boundary}--\r\n".bytes()))
+    out.append(Piece(data: "--{boundary}--\r\n".bytes()))
     (out, "multipart/form-data; boundary={boundary}")
 }
 
@@ -136,7 +136,7 @@ fun sizeOf(p: Piece) -> Result[Int, Error] {
     if p.path == "" {
         return ok(p.data.count)
     }
-    let f = File.open(p.path, create=false, readOnly=true).mapErr { e -> Error.msg("cannot read {p.path}: {e.message()}") }?
+    let f = File.open(p.path, create: false, readOnly: true).mapErr { e -> Error.msg("cannot read {p.path}: {e.message()}") }?
     let n = f.size()
     f.close()
     n
@@ -247,7 +247,7 @@ class Link {
 
     /// Whether the server may still be listening: nothing has arrived on it (an idle
     /// connection that the server closed reads as ready).
-    fun quiet() -> Bool = when self.raw.wait(read=true, write=false, seconds=0.0) {
+    fun quiet() -> Bool = when self.raw.wait(read: true, write: false, seconds: 0.0) {
         ok((r, _)) -> !r
         err(_) -> false
     }
@@ -273,7 +273,7 @@ struct Fail {
     early: Bool = false
 }
 
-fun failed(msg: String, early: Bool = false) -> Fail = Fail(error=Error.msg(msg), early=early)
+fun failed(msg: String, early: Bool = false) -> Fail = Fail(error: Error.msg(msg), early: early)
 
 // ---------- the client ----------
 
@@ -336,15 +336,15 @@ public class Client {
     }
 
     /// Sends a `GET` request.
-    public fun get(target: String, headers: [String: String] = [:], call: Call? = nil) -> Result[Response, Error] = self.send("GET", target, headers=headers, call=call)
+    public fun get(target: String, headers: [String: String] = [:], call: Call? = nil) -> Result[Response, Error] = self.send("GET", target, headers: headers, call: call)
 
     /// Sends a `POST` request with `body`.
-    public fun post(target: String, body: Body, headers: [String: String] = [:], call: Call? = nil) -> Result[Response, Error] = self.send("POST", target, body=body, headers=headers, call=call)
+    public fun post(target: String, body: Body, headers: [String: String] = [:], call: Call? = nil) -> Result[Response, Error] = self.send("POST", target, body: body, headers: headers, call: call)
 
     /// Downloads `target` into the file `path` (made or emptied), piece by piece, telling
     /// `onProgress` the bytes received so far and the whole length (-1 when not known).
     /// Only a 2xx answer goes to the file; another one comes back in the response's body.
-    public fun download(target: String, path: String, headers: [String: String] = [:], call: Call? = nil, onProgress: ((Int, Int) -> ())? = nil) -> Result[Response, Error] = self.send("GET", target, headers=headers, call=call, toFile=path, onDownload=onProgress)
+    public fun download(target: String, path: String, headers: [String: String] = [:], call: Call? = nil, onProgress: ((Int, Int) -> ())? = nil) -> Result[Response, Error] = self.send("GET", target, headers: headers, call: call, toFile: path, onDownload: onProgress)
 
     /// Sends a request and reads the answer.
     ///
@@ -550,7 +550,7 @@ public class Client {
     /// A new connection.
     fun open(scheme: String, host: String, port: Int) -> Result[Link, Error] {
         let addr = if host.contains(":") { "[{host}]:{port}" } else { "{host}:{port}" }
-        let c = net.connect(addr, timeout=self.timeout)?
+        let c = net.connect(addr, timeout: self.timeout)?
         if let some(f) = self.allows {
             let peer = c.peerAddress()
             if !f("{scheme}://{addr}", peer) {
@@ -561,17 +561,17 @@ public class Client {
         c.setTimeout(self.timeout)
         self.opened.add(1)
         if scheme == "https" {
-            let t = tls.client(c, tls.Config(serverName=host, verifyChain=self.verify, verifyName=self.verify, roots=self.roots))?
-            return ok(Link(raw=c, sec=Mutex(some(t)), secure=true))
+            let t = tls.client(c, tls.Config(serverName: host, verifyChain: self.verify, verifyName: self.verify, roots: self.roots))?
+            return ok(Link(raw: c, sec: Mutex(some(t)), secure: true))
         }
-        ok(Link(raw=c, sec=Mutex(nil), secure=false))
+        ok(Link(raw: c, sec: Mutex(nil), secure: false))
     }
 
     /// Sends the request on `link` and reads the answer: the response, and whether the
     /// connection can be kept.
     fun exchange(link: Link, m: String, head: [UInt8], pieces: [Piece], total: Int, call: Call?, toFile: String, onUpload: ((Int, Int) -> ())?, onDownload: ((Int, Int) -> ())?, onData: (([UInt8]) -> ())?) -> Result[(Response, Bool), Fail] {
         if let err(e) = link.write(head) {
-            return err(Fail(error=e, early=true))
+            return err(Fail(error: e, early: true))
         }
         var sent = 0
         for p in pieces {
@@ -580,7 +580,7 @@ public class Client {
                 while at < p.data.count {
                     let end = (at + 65536).min(p.data.count)
                     if let err(e) = link.write(p.data[at:end]) {
-                        return err(Fail(error=e, early=sent == 0))
+                        return err(Fail(error: e, early: sent == 0))
                     }
                     sent += end - at
                     at = end
@@ -589,7 +589,7 @@ public class Client {
                     }
                 }
             } else {
-                let file = when File.open(p.path, create=false, readOnly=true) {
+                let file = when File.open(p.path, create: false, readOnly: true) {
                     ok(x) -> x
                     err(e) -> return err(failed("cannot read {p.path}: {e.message()}"))
                 }
@@ -607,7 +607,7 @@ public class Client {
                     }
                     if let err(e) = link.write(chunk) {
                         file.close()
-                        return err(Fail(error=e, early=sent == 0))
+                        return err(Fail(error: e, early: sent == 0))
                     }
                     off += chunk.count
                     sent += chunk.count
@@ -693,7 +693,7 @@ fun browserOnce(m: String, target: String, pieces: [Piece], ctype: String, heade
             body.addAll(p.data)
             continue
         }
-        let file = File.open(p.path, create=false, readOnly=true).mapErr { e -> Error.msg("cannot read {p.path}: {e.message()}") }?
+        let file = File.open(p.path, create: false, readOnly: true).mapErr { e -> Error.msg("cannot read {p.path}: {e.message()}") }?
         var off = 0
         loop {
             let chunk = when file.readAt(off, 65536) {
@@ -813,12 +813,12 @@ unsafe fun browserExchange(m: String, target: String, hs: String, body: [UInt8],
         }
     }
     hostFree(hb)
-    let sink = Sink(progress=onDownload)
+    let sink = Sink(progress: onDownload)
     sink.total = (headers.get("content-length") ?? "").parseInt().ok() ?? -1
     if st >= 200 && st < 300 {
         sink.stream = onData
         if toFile != "" && !streams(onData) {
-            let f = when File.open(toFile, create=true) {
+            let f = when File.open(toFile, create: true) {
                 ok(x) -> x
                 err(e) -> {
                     hostClose(Int32(h))
@@ -868,7 +868,7 @@ unsafe fun browserExchange(m: String, target: String, hs: String, body: [UInt8],
     if headers.containsKey("content-encoding") {
         out.remove("content-length")
     }
-    ok(Response(status=st, headers=out, body=sink.data))
+    ok(Response(status: st, headers: out, body: sink.data))
 }
 
 // ---------- reading an answer ----------
@@ -970,7 +970,7 @@ class Sink {
 fun more(link: Link, inout buf: [UInt8], call: Call?) -> Result[Int, Fail] {
     let n = when link.readInto(&buf) {
         ok(k) -> k
-        err(e) -> return err(Fail(error=if cancelledNow(call) { Error.msg("cancelled") } else { e }))
+        err(e) -> return err(Fail(error: if cancelledNow(call) { Error.msg("cancelled") } else { e }))
     }
     if cancelledNow(call) {
         return err(failed("cancelled"))
@@ -995,13 +995,13 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
         if end < 0 {
             let n = when link.readInto(&buf) {
                 ok(k) -> k
-                err(e) -> return err(Fail(error=if cancelledNow(call) { Error.msg("cancelled") } else { e }, early=got == 0))
+                err(e) -> return err(Fail(error: if cancelledNow(call) { Error.msg("cancelled") } else { e }, early: got == 0))
             }
             if cancelledNow(call) {
                 return err(failed("cancelled"))
             }
             if n == 0 {
-                return err(failed("the server closed the connection without answering", early=got == 0))
+                return err(failed("the server closed the connection without answering", early: got == 0))
             }
             got += n
             if buf.count > 1 << 20 {
@@ -1009,7 +1009,7 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
             }
             continue
         }
-        let text = net.text(buf, from=0, to=end) ?? ""
+        let text = net.text(buf, from: 0, to: end) ?? ""
         let lines = text.split("\r\n")
         let first = lines[0].split(" ")
         if first.count < 2 || !first[0].startsWith("HTTP/1.") {
@@ -1034,12 +1034,12 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
         }
         break
     }
-    let sink = Sink(progress=onDownload, most=most)
+    let sink = Sink(progress: onDownload, most: most)
     if status >= 200 && status < 300 {
         sink.stream = onData
     }
     if toFile != "" && !streams(onData) && status >= 200 && status < 300 {
-        let f = when File.open(toFile, create=true) {
+        let f = when File.open(toFile, create: true) {
             ok(x) -> x
             err(e) -> return err(failed("cannot write {toFile}: {e.message()}"))
         }
@@ -1067,7 +1067,7 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
     }
     let closeAsked = (headers.get("connection") ?? "").lowercased().contains("close")
     let keep = keepBody && version == "HTTP/1.1" && !closeAsked
-    ok((Response(status=status, headers=hs, body=body, isCut=sink.cut), keep))
+    ok((Response(status: status, headers: hs, body: body, isCut: sink.cut), keep))
 }
 
 /// Reads the body that starts at `pos` of `buf` into `sink`: whether the connection is left
@@ -1085,7 +1085,7 @@ fun readBody(link: Link, inout buf: [UInt8], pos0: Int, m: String, status: Int, 
                 let _ = more(link, &buf, call)?
                 le = lineEnd(buf, pos)
             }
-            let size = hexSize(net.text(buf, from=pos, to=le) ?? "")
+            let size = hexSize(net.text(buf, from: pos, to: le) ?? "")
             if size < 0 {
                 return err(failed("a chunk has a bad size"))
             }
@@ -1157,7 +1157,7 @@ fun readBody(link: Link, inout buf: [UInt8], pos0: Int, m: String, status: Int, 
         var chunk: [UInt8] = []
         let n = when link.readInto(&chunk) {
             ok(k) -> k
-            err(e) -> return err(Fail(error=if cancelledNow(call) { Error.msg("cancelled") } else { e }))
+            err(e) -> return err(Fail(error: if cancelledNow(call) { Error.msg("cancelled") } else { e }))
         }
         if cancelledNow(call) {
             return err(failed("cancelled"))

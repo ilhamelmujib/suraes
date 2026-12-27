@@ -17,7 +17,7 @@ fun main() {
     print(r.filter { it % 2 == 0 })
     let rs = [0..<2, 3..=4]
     print(rs, rs[1].count)
-    let s = Span2(r=2..<4)
+    let s = Span2(r: 2..<4)
     print(s.r, s.r == 2..<4, s.r == 2..=4)
     let open = (5..)
     print(open.contains(1000000), (..<3).count)

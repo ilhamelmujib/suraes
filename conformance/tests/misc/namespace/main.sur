@@ -25,7 +25,7 @@ fun main() {
     print(geo.describe(.flat))
     print(shape.describe(.flat))
     print("{geo.LIMIT} {shape.LIMIT} {helper()}")
-    let box = Box(p=Point(name="content"), g=geo.Point(x=5, y=6))
+    let box = Box(p: Point(name: "content"), g: geo.Point(x: 5, y: 6))
     print(box)
     print(geo.total([a, box.g]))
     let k: Kind = .round(9)

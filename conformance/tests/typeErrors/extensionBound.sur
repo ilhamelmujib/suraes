@@ -3,4 +3,4 @@ struct P { a: Int }
 extension List[T] where T: Comparable {
     fun biggest() -> T = self[0]
 }
-fun main() { print([P(a=1)].biggest().a) }
+fun main() { print([P(a: 1)].biggest().a) }

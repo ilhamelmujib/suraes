@@ -1,5 +1,5 @@
 #!/bin/sh
-# suraes-sandbox 2 (written by the suraes extension; a newer one replaces it)
+# suraes-sandbox 2 (written by the Suraes extension; a newer one replaces it)
 # Run Hermes locked to one folder (HERMES_PROJECT, else the current one) with a
 # macOS sandbox: it writes only there (and in its own state, caches, temp).
 # Usage: hermes-here [hermes args...]
@@ -39,7 +39,7 @@ export PATH="$HOME_REAL/.hermes/sandbox-bin:$PATH"
 export HERMES_WRITE_SAFE_ROOT="$PROJECT:$HOME_REAL/.hermes"
 # --cli: classic REPL, runs tools in this (sandboxed) process, not in the
 # background gateway that launchd starts outside the sandbox.
-# `hermes-here acp` (editors: the suraes chat panel) runs the ACP server instead.
+# `hermes-here acp` (editors: the Suraes chat panel) runs the ACP server instead.
 if [ "$1" = acp ]; then set -- "$@"; else set -- --cli "$@"; fi
 exec sandbox-exec -f "${HERMES_SANDBOX_PROFILE:-$HOME_REAL/.hermes/sandbox.sb}" \
   -D HOME="$HOME_REAL" -D PROJECT="$PROJECT" \

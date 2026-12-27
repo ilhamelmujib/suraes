@@ -20,7 +20,7 @@ fun main() {
         print("{w.0}: {w.1("x{all.count}")}")
     }
     print(one(3).1(4))
-    let n = Named(way=all[1])
+    let n = Named(way: all[1])
     print(n.way.1("in a field"))
     let nested = (1, (2, { a, b -> a * 10 + b }))
     print(nested.1.1(3, 4))

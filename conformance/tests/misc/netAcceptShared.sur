@@ -20,12 +20,12 @@ fun acceptor(l: net.Listener) -> Int {
 fun clients(addr: String, n: Int) -> Int {
     var failed = 0
     for _ in 0..<n {
-        let r = net.connect(addr, timeout=10.0)
+        let r = net.connect(addr, timeout: 10.0)
         when r {
             ok(c) -> {
                 c.setTimeout(10.0)
                 var b: [UInt8] = []
-                if c.readInto(&b, max=4).unwrapOr(0) != 1 {
+                if c.readInto(&b, max: 4).unwrapOr(0) != 1 {
                     failed += 1
                 }
             }
@@ -63,10 +63,10 @@ fun waiters() -> Result[Int, Error] {
     scope {
         var ts: [Task[Bool]] = []
         for _ in 0..<4 {
-            ts.append(spawn { c.wait(read=true, seconds=10.0).unwrap().0 })
+            ts.append(spawn { c.wait(read: true, seconds: 10.0).unwrap().0 })
         }
         // one that gives up while the others wait on
-        let short = spawn { c.wait(read=true, seconds=0.02).unwrap().0 }
+        let short = spawn { c.wait(read: true, seconds: 0.02).unwrap().0 }
         time.sleep(0.1)
         s.write([1])?
         ok(ts.map { t -> if t.join() { 1 } else { 0 } }.sum() + (if short.join() { 100 } else { 0 }))

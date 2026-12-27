@@ -3,7 +3,7 @@
 //! ```
 //! import std.random.{Rng}
 //!
-//! var rng = Rng(seed=7)          // the same numbers on every run
+//! var rng = Rng(seed: 7)          // the same numbers on every run
 //! print(rng.nextInt(1, 7))       // a die: 1..<7
 //! var xs = [1, 2, 3, 4]
 //! rng.shuffle(&xs)
@@ -12,7 +12,7 @@
 //! `Rng()` without a seed starts from the clock, so each run gets other numbers. The numbers
 //! are not secure: do not use them for keys or passwords.
 //!
-//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+//! This module is written in Suraes and embedded in the compiler (see `tools/genstd.sur`).
 
 import std.math
 import std.time
@@ -34,8 +34,8 @@ fun clockSeed() -> Int {
 /// platform.
 ///
 /// ```
-/// var a = Rng(seed=1)
-/// var b = Rng(seed=1)
+/// var a = Rng(seed: 1)
+/// var b = Rng(seed: 1)
 /// assert(a.next() == b.next())
 /// ```
 public struct Rng {
@@ -61,7 +61,7 @@ public struct Rng {
     /// A whole number in `lo..<hi`. Panics if `hi <= lo`.
     ///
     /// ```
-    /// var rng = Rng(seed=3)
+    /// var rng = Rng(seed: 3)
     /// let i = rng.nextInt(0, 10)
     /// assert(i >= 0 && i < 10)
     /// ```

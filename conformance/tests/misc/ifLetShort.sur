@@ -12,8 +12,8 @@ fun greet(u: User) -> String {
 }
 
 fun main() {
-    print(greet(User(name="Ana", email=some("ana@example.org"))))
-    print(greet(User(name="Budi", email=nil)))
+    print(greet(User(name: "Ana", email: some("ana@example.org"))))
+    print(greet(User(name: "Budi", email: nil)))
     let limit: Int? = some(2)
     var i = 0
     while let limit {

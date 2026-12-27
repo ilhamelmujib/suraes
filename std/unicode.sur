@@ -18,7 +18,7 @@
 //! and send. `nfkc()` goes further and drops looks (`ﬁ` → `fi`, `２` → `2`): use it for
 //! search keys and names of accounts, not for text to show.
 //!
-//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+//! This module is written in Suraes and embedded in the compiler (see `tools/genstd.sur`).
 
 import std.unsafe as mem
 

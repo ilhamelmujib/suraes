@@ -5,7 +5,7 @@ struct P {
     tags: [String]
 }
 
-fun people() -> [P] = [P(name="ana", tags=["a"]), P(name="bo", tags=[]), P(name="cy", tags=["x", "y"])]
+fun people() -> [P] = [P(name: "ana", tags: ["a"]), P(name: "bo", tags: []), P(name: "cy", tags: ["x", "y"])]
 
 fun firstLong(ws: [String]) -> String? {
     for w in (ws.lazy().map { it + it }) {
@@ -19,14 +19,14 @@ fun firstLong(ws: [String]) -> String? {
 fun owned() {
     let ps = people()
     print(people().lazy().filter { !it.tags.isEmpty }.map { it.name }.toList())
-    print(ps.lazy().map { P(name=it.name.upper(), tags=it.tags + ["z"]) }.filter { it.tags.count > 1 }.map { it.name }.toList())
+    print(ps.lazy().map { P(name: it.name.upper(), tags: it.tags + ["z"]) }.filter { it.tags.count > 1 }.map { it.name }.toList())
     print(ps.lazy().map { it.name + "!" }.takeWhile { it != "bo!" }.toList())
     print(ps.lazy().map { it.name + "?" }.skip(1).first())
     print(ps.lazy().map { it.name }.zip(["1", "2"]).toList())
     print(ps.lazy().map { it.name + "-" }.max(), ps.lazy().map { it.name + "-" }.min())
     print(ps.lazy().map { it.tags }.reduce(0) { n, t -> n + t.count })
     print(ps.lazy().map { it.name + "." }.any { it == "bo." }, ps.lazy().map { it.name + "." }.find { it.count == 3 })
-    for p in (ps.lazy().map { P(name=it.name + "#", tags=it.tags) }) {
+    for p in (ps.lazy().map { P(name: it.name + "#", tags: it.tags) }) {
         if p.name == "bo#" {
             break
         }

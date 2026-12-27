@@ -1,6 +1,6 @@
 // expect: this closure is stored or returned, so it cannot mutate `n` from outside
 struct Holder { f: () -> () }
-fun hold(f: () -> ()) -> Holder = Holder(f=f)
+fun hold(f: () -> ()) -> Holder = Holder(f: f)
 fun through(f: () -> ()) -> Holder = hold(f)
 fun add(inout n: Int) { through({ n += 1 }).f() }
 fun main() {

@@ -4,7 +4,7 @@ Machine: Apple M5, macOS-26.6.2-arm64-arm-64bit-Mach-O. Model: `qwen05-q4_k_m.gg
 
 | | Prompt (tok/s) | Generation (tok/s) | First token (ms) | Peak memory (MB) | Program (MB) |
 |---|---:|---:|---:|---:|---:|
-| suraes | 963.6 | 181.7 | 66.4 | 418 | 0.5 |
+| Suraes | 963.6 | 181.7 | 66.4 | 418 | 0.5 |
 | llama.cpp | 771.9 | 170.2 | 88.8 | 735 | 21.6 |
 
-Generation: suraes at 107% of llama.cpp; prompt: 125%.
+Generation: Suraes at 107% of llama.cpp; prompt: 125%.

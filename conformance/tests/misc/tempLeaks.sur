@@ -35,7 +35,7 @@ fun addAll(inout xs: [String]) -> Result[(), Error] {
     ok(())
 }
 
-fun make() -> Pair? = some(Pair(name="n" + "x".repeat(3), tag=1))
+fun make() -> Pair? = some(Pair(name: "n" + "x".repeat(3), tag: 1))
 
 fun main() {
     let row = ["v {3}"]
@@ -61,7 +61,7 @@ fun main() {
     print(e.map { x -> "n{x}" }, make().unwrap().tag)
     let failure: Error? = some(Error.msg("bad {e.unwrap()}"))
     print(failure.unwrap().message())
-    let resp = http.Response(status=200, body=[UInt8(65)])
+    let resp = http.Response(status: 200, body: [UInt8(65)])
     print(resp.text())
 
     let lens = [1, 2].map { t ->

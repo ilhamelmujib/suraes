@@ -28,7 +28,7 @@ struct Tag: Named {
 
 fun s(i: Int) -> String = "text {i}"
 fun l(i: Int) -> [String] = [s(i), s(i + 1)]
-fun name(i: Int) -> any Named = Tag(t=s(i))
+fun name(i: Int) -> any Named = Tag(t: s(i))
 
 fun res[T](x: T, good: Bool) -> Result[T, Error] = if good { ok(x) } else { err(Error.msg("no {1}")) }
 fun opt[T](x: T, good: Bool) -> T? = if good { some(x) } else { nil }
@@ -52,7 +52,7 @@ fun made(k: Int, good: Bool) -> Result[Int, Error] {
         12 -> ok([x: res([x], good)? for x in l(1)].count)
         13 -> ok([[res(x + y, good)? for x in l(1)] for y in l(2)].count)
         14 -> ok(l(1).lazy().zip(res(l(2), good)?).map({ p -> [p.0, p.1] }).toList().count)
-        15 -> ok(Hold(v=l(1)).swap(res(l(2), good)?).count)
+        15 -> ok(Hold(v: l(1)).swap(res(l(2), good)?).count)
         16 -> {
             let t = Tree.node(.leaf(s(1)), .node(.leaf(s(2)), res(Tree.leaf(s(3)), good)?))
             ok(if let .node(_, _) = t { 2 } else { 0 })
@@ -123,7 +123,7 @@ fun main() {
     print(twice, one)
     var names = ["a": name(1)]
     names["a"] = name(2)
-    print(names["a"].label(), Hold(v=name(1)).swap(name(2)).label())
+    print(names["a"].label(), Hold(v: name(1)).swap(name(2)).label())
 
     // the message of `expect` when it is not needed
     print(opt(l(1), true).expect("no value for {s(1)}").count)

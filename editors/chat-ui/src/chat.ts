@@ -26,7 +26,7 @@ export class SxChat extends HTMLElement {
   private readonly messages = el('main');
   private readonly empty = el('section');
   private readonly emptyText = el('p');
-  private readonly heading = el('h1', '', 'suraes chat');
+  private readonly heading = el('h1', '', 'Suraes chat');
   private readonly emptyActions = el('div');
   private composer!: SxComposer;
   private state: Status['state'] = 'idle';
@@ -219,7 +219,7 @@ export class SxChat extends HTMLElement {
           : 'A model on your own machine. Nothing you write leaves it.';
         break;
       case 'reading':
-        c.setStatusText('Reading the suraes reference (once for this model)…');
+        c.setStatusText('Reading the Suraes reference (once for this model)…');
         break;
       case 'ready':
         this.readyText = s.hermes
@@ -243,7 +243,7 @@ export class SxChat extends HTMLElement {
           : s.agent
             ? 'Ask for a change in this project. The agent reads and searches the files, proposes changes (each one waits for your Accept), and runs Gradle to check them.'
             : (host.welcome ??
-              'Ask about suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.');
+              'Ask about Suraes, your code, or anything else. The current file goes with your message; click × on it below to leave it out.');
         break;
       case 'error':
         c.setStatusText(
@@ -290,7 +290,7 @@ export class SxChat extends HTMLElement {
           ]
         : [
             'Explain the current file',
-            'How do I read a file in suraes?',
+            'How do I read a file in Suraes?',
             'Make this code faster',
           ]);
     for (const a of asks) {

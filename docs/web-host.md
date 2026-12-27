@@ -120,6 +120,6 @@ checked: 128 KiB must be free there. Other tasks run while C code waits in `nano
 bear being entered again at that point.
 
 Not supported, and an error of the build: archives (`.a`), global variables of WebAssembly, start functions
-(C++ constructors), passive data segments (threads). Not checked: a C function that calls a suraes function
+(C++ constructors), passive data segments (threads). Not checked: a C function that calls a Suraes function
 through a pointer fails when it runs, because the two pass numbers differently, and a variadic
 function of the runtime (`open` with a mode) gets the address of the extra arguments in their place.

@@ -1,4 +1,4 @@
-# The suraes release that the flake installs. Written by tools/nix.sh from the
+# The Suraes release that the flake installs. Written by tools/nix.sh from the
 # release's SHA256SUMS; do not edit by hand.
 {
   version = "0.6.0";

@@ -31,12 +31,12 @@ fun aMain() {
 
 fun bMain() {
     print("-- overwritten field")
-    let b = Button(onClick=makeGreeter("b1"))
+    let b = Button(onClick: makeGreeter("b1"))
     print(b.onClick())
     b.onClick = makeGreeter("b2")
     print(b.onClick())
     print("-- list of closures")
-    var hs = Handlers(all=[makeGreeter("l1"), makeGreeter("l2")])
+    var hs = Handlers(all: [makeGreeter("l1"), makeGreeter("l2")])
     print(hs.all.count)
     hs.all[0] = makeGreeter("l3")
     print("-- end of block")

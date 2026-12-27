@@ -88,7 +88,7 @@ struct Linear[I: dim, O: dim] {
 
 /// The Adam optimizer, which updates model parameters from their gradients.
 ///
-/// Create one per model, `var opt = Adam(lr=0.001)`, and call [Adam.step] once per
+/// Create one per model, `var opt = Adam(lr: 0.001)`, and call [Adam.step] once per
 /// training step. The optimizer keeps one pair of moment estimates for every float in the
 /// model, created by the first `step`.
 ///
@@ -107,8 +107,8 @@ struct Linear[I: dim, O: dim] {
 ///     seed(0)
 ///     let x = randn(64, 3)
 ///     let y = x @ tensor([1.0, -2.0, 0.5]) + 0.3
-///     var m = Model(w=zeros(3), b=zeros(1))
-///     var opt = Adam(lr=0.05)
+///     var m = Model(w: zeros(3), b: zeros(1))
+///     var opt = Adam(lr: 0.05)
 ///     for _ in 0..<300 {
 ///         let g = grad(loss)(m, x, y)
 ///         opt.step(&m, g)
@@ -197,7 +197,7 @@ class Adam {
 ///
 /// fun main() {
 ///     var x = tensor([3.0, -4.0])
-///     var opt = AdamW(lr=0.1, weightDecay=0.0, warmup=10, steps=200, maxNorm=1.0)
+///     var opt = AdamW(lr: 0.1, weightDecay: 0.0, warmup: 10, steps: 200, maxNorm: 1.0)
 ///     for _ in 0..<200 {
 ///         opt.step(&x, grad(f)(x))
 ///     }
@@ -281,7 +281,7 @@ class AdamW {
 ///
 /// fun main() {
 ///     var x = tensor([3.0, -4.0])
-///     var opt = Sgd(lr=0.1)
+///     var opt = Sgd(lr: 0.1)
 ///     opt.step(&x, grad(f)(x))    // x - 0.1 * 2x
 ///     print(x)                    // [2.4, -3.2]
 /// }
@@ -339,7 +339,7 @@ class Sgd {
 
 /// A dataset of inputs `x` and targets `y`, with one example per row.
 ///
-/// Create one with `Dataset(x=…, y=…)`; row `i` of `x` belongs to row `i` of `y`. Iterate
+/// Create one with `Dataset(x: …, y: …)`; row `i` of `x` belongs to row `i` of `y`. Iterate
 /// over it in mini-batches with [std.ai.data.batches].
 ///
 /// ```suraes
@@ -347,12 +347,12 @@ class Sgd {
 /// import std.ai.data.{Dataset, batches}
 ///
 /// fun main() {
-///     let ds = Dataset(x=randn(10, 4), y=arange(10))
+///     let ds = Dataset(x: randn(10, 4), y: arange(10))
 ///     print(ds.len())                                     // 10
-///     for (x, y) in batches(ds, size=4) {
+///     for (x, y) in batches(ds, size: 4) {
 ///         print(x.shape, y)                               // (4, 4) [0, 1, 2, 3] … (2, 4) [8, 9]
 ///     }
-///     print(batches(ds, size=4, drop_last=true).count)    // 2
+///     print(batches(ds, size: 4, drop_last: true).count)    // 2
 /// }
 /// ```
 struct Dataset[X, Y] {
@@ -393,7 +393,7 @@ struct Dataset[X, Y] {
 ///     let w = ones(2, 3)                          // Float[2, 3]
 ///     let y = x @ w + 1.0                         // Float[2, 3]
 ///     print(y)                                    // [[4, 4, 4], [8, 8, 8]]
-///     print(y.sum(axis=1))                        // [12, 24]
+///     print(y.sum(axis: 1))                        // [12, 24]
 ///     print(y.shape, y.dtype)                     // (2, 3) f32
 /// }
 /// ```
@@ -401,7 +401,7 @@ extension std.ai {
     /// Seeds the random number generator of the current thread.
     ///
     /// The generator is used by `randn`, `rand`, `randint`, [Linear.init], and
-    /// `batches(…, shuffle=true)`. Each thread has its own generator, seeded from the
+    /// `batches(…, shuffle: true)`. Each thread has its own generator, seeded from the
     /// clock until `seed` is called, so results are reproducible only after calling `seed`
     /// on the thread that draws the numbers.
     ///
@@ -649,7 +649,7 @@ extension std.ai.nn {
     ///
     /// fun main() {
     ///     let x = ones(1, 1, 2)
-    ///     print(nn.rope(x, start=0), nn.rope(x, start=1, theta=1.0))   // [[[1, 1]]] about [[[-0.3012, 1.3818]]]
+    ///     print(nn.rope(x, start: 0), nn.rope(x, start: 1, theta: 1.0))   // [[[1, 1]]] about [[[-0.3012, 1.3818]]]
     /// }
     /// ```
     ///
@@ -785,7 +785,7 @@ extension std.ai.data.mnist {
     /// fun main() -> Result[(), Error] {
     ///     let (train, test) = mnist.load()?
     ///     print(train.len(), test.len())              // 60000 10000
-    ///     for (x, y) in batches(train, size=64, shuffle=true) {
+    ///     for (x, y) in batches(train, size: 64, shuffle: true) {
     ///         print(x.shape, y.shape)                 // (64, 784) (64,)
     ///         break
     ///     }

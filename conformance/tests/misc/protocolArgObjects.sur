@@ -20,13 +20,13 @@ struct Pod: Bus {
 class Keeper {
     public kept: (any Bus)? = nil
     public f: (any Bus) -> Int = { b -> b.go() }
-    public g: ((any Bus)?) -> Int = { b -> hub(bus=b) }
+    public g: ((any Bus)?) -> Int = { b -> hub(bus: b) }
 
     fun keep(bus: (any Bus)?) {
         self.kept = bus
     }
 
-    fun go() -> Int = hub(bus=self.kept)
+    fun go() -> Int = hub(bus: self.kept)
 }
 
 protocol Place {
@@ -34,7 +34,7 @@ protocol Place {
 }
 
 class Shelf: Place {
-    fun put(bus: (any Bus)?) -> Int = hub(bus=bus)
+    fun put(bus: (any Bus)?) -> Int = hub(bus: bus)
 }
 
 fun hub(bus: (any Bus)? = nil) -> Int {
@@ -46,7 +46,7 @@ fun hub(bus: (any Bus)? = nil) -> Int {
 
 fun main() {
     let e = Ear()
-    print(hub(), hub(bus=e), hub(bus=Ear()), hub(bus=some(e)), hub(bus=Pod(n=4)))
+    print(hub(), hub(bus: e), hub(bus: Ear()), hub(bus: some(e)), hub(bus: Pod(n: 4)))
     // kept by the callee
     let k = Keeper()
     k.keep(Ear())
@@ -54,7 +54,7 @@ fun main() {
     k.keep(e)
     e.n = 5
     print(k.go())
-    k.keep(Pod(n=7))
+    k.keep(Pod(n: 7))
     print(k.go())
     k.keep(nil)
     print(k.go())
@@ -64,9 +64,9 @@ fun main() {
     // through a function in a field, and in a variable
     print(k.f(e), k.f(Ear()), k.g(e), k.g(Ear()), k.g(nil))
     let put: (any Bus) -> () = { b -> k.kept = b }
-    put(Ear(n=9))
+    put(Ear(n: 9))
     print(k.go())
-    let already: any Bus = Pod(n=3)
+    let already: any Bus = Pod(n: 3)
     put(already)
     print(k.go())
 }

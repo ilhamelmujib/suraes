@@ -12,7 +12,9 @@ import type {ParseError} from 'jsonc-parser';
 export const EDITORS = ['zed', 'jetbrains'] as const;
 export type Editor = (typeof EDITORS)[number];
 /** The agent's name in the editor's list. */
-export const AGENT = 'Hermes (suraes)';
+export const AGENT = 'Hermes (Suraes)';
+/** Its name before the brand got a capital S; an entry with it takes the new name. */
+const OLD_AGENT = 'Hermes (suraes)';
 
 export interface Machine {
   readonly home?: string;
@@ -89,7 +91,8 @@ export function withAgent(
     );
   if (now !== undefined && (typeof now !== 'object' || Array.isArray(now)))
     throw new Error('it does not hold an object');
-  const have = now?.agent_servers?.[AGENT] ?? {};
+  const servers = now?.agent_servers ?? {};
+  const have = servers[AGENT] ?? servers[OLD_AGENT] ?? {};
   // what the user added to the entry stays
   const entry = {
     ...have,
@@ -97,11 +100,21 @@ export function withAgent(
     command,
     args,
   };
-  if (JSON.stringify(entry) === JSON.stringify(have)) return text;
-  const edits = modify(text, ['agent_servers', AGENT], entry, {
+  const old = OLD_AGENT in servers;
+  if (!old && JSON.stringify(entry) === JSON.stringify(have)) return text;
+  const options = {
     formattingOptions: {insertSpaces: true, tabSize: 2, eol: '\n'},
-  });
-  const next = applyEdits(text, edits);
+  };
+  const kept = old
+    ? applyEdits(
+        text,
+        modify(text, ['agent_servers', OLD_AGENT], undefined, options),
+      )
+    : text;
+  const next = applyEdits(
+    kept,
+    modify(kept, ['agent_servers', AGENT], entry, options),
+  );
   return next.endsWith('\n') ? next : next + '\n';
 }
 

@@ -22,7 +22,7 @@ fun main() {
     }
     let d = task.spawnDetached { 5 }
     print(d.join(), d.isDone())
-    let ch = Channel[String](capacity=1)
+    let ch = Channel[String](capacity: 1)
     print(ch.trySend("a"), ch.trySend("b"))
     print(ch.receive())
     ch.close()

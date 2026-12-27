@@ -22,7 +22,7 @@ fun id(xs: [Int]) -> [Int] {
     return xs
 }
 fun id2(xs: [Int]) -> [Int] = xs
-fun bag(n: String) -> Bag = Bag(items=[Res(n)])
+fun bag(n: String) -> Bag = Bag(items: [Res(n)])
 fun store(b: Box, r: Res) {
     b.keep.append(r)
 }
@@ -40,7 +40,7 @@ fun main() {
     print("-- receiver")
     print(bag("r1").count())
     print("-- argument kept by the callee")
-    let b = Box(keep=[])
+    let b = Box(keep: [])
     store(b, Res("kept"))
     store(b, b.make("kept2"))
     print("-- discarded")

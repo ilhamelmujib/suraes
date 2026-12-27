@@ -51,7 +51,7 @@ fun main() {
     print(ys)
 
     // nested loops over pairs, a struct per element kept in a box
-    var b = [Body(x=0.0, v=1.0, m=2.0), Body(x=1.0, v=0.5, m=1.0), Body(x=3.0, v=-1.0, m=0.5)]
+    var b = [Body(x: 0.0, v: 1.0, m: 2.0), Body(x: 1.0, v: 0.5, m: 1.0), Body(x: 3.0, v: -1.0, m: 0.5)]
     for _ in 0..<3 {
         for i in 0..<b.count {
             var bi = b[i]

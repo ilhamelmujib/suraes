@@ -22,7 +22,7 @@ class Service {
     repo: any Repo
 }
 
-fun make(r: any Repo) -> Service = Service(repo=r)
+fun make(r: any Repo) -> Service = Service(repo: r)
 
 fun keepAll(xs: [any Repo], x: any Repo) -> [any Repo] {
     var ys = xs

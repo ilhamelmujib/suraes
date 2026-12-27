@@ -23,7 +23,7 @@ public typealias Names = [String]
 
 public const LIMIT = 7
 
-public fun mk(name: String = "x") -> Plan = Plan(name=name)
+public fun mk(name: String = "x") -> Plan = Plan(name: name)
 
 public fun same[T](v: T) -> T = v
 

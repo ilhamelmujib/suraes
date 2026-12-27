@@ -20,7 +20,7 @@
 - `buf[end] = '>'` writes into the 256 spare bytes of the C buffer; the port appends
   the byte.
 - `memmove(m + 1, m, off)` is a loop that copies from the last byte down
-  (`memmoveUp`); suraes lists have no overlapping copy.
+  (`memmoveUp`); Suraes lists have no overlapping copy.
 - **Output.** `write(1, buf, end)` is `fs.writeBytes("/dev/stdout", buf[0:end])`: stdout
   takes text, and the slice is a copy.
 - `tbl[toupper(s[0])]`: `Char.uppercased()` and `lowercased()`.

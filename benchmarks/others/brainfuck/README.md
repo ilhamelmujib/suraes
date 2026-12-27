@@ -21,12 +21,12 @@
 - `readfile()` (`open`, `fstat`, `read`) is `fs.readBytes`; the closing 0 is appended,
   so `parse` stops at it as in C.
 - Pointer and by-value-with-pointer parameters (`struct tape tape` in `tape_inc`) are
-  `inout`. `print()` is named `printerPrint` (`print` is suraes's output function).
+  `inout`. `print()` is named `printerPrint` (`print` is Suraes's output function).
 - `tape_grow` (`realloc` and `memset`) appends `cap` zeros. `char tape_get()` truncates
   the `int` cell to a signed `char`: `Int8.wrap`.
 - `putc` on an unbuffered stdout (`setbuf(stdout, NULL)`) is `io.write` of the character
   and `io.flush()`. A cell above 127 would be written as UTF-8 (2 bytes) instead of one
   byte; `bench.b` prints only ASCII.
-- Errors (`fprintf(stderr, …)` and `exit(EXIT_FAILURE)`) are `panic`: suraes has no
+- Errors (`fprintf(stderr, …)` and `exit(EXIT_FAILURE)`) are `panic`: Suraes has no
   stderr output besides a panic, which also exits with a failure code.
 - `int` cells and sums are `Int` (64-bit).

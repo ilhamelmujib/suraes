@@ -1,4 +1,4 @@
-// External scanner for the suraes grammar.
+// External scanner for the Suraes grammar.
 //
 // It handles what a context-free lexer cannot:
 //   * statement-ending newlines (`_newline`), which are not emitted where the

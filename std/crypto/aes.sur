@@ -289,7 +289,7 @@ public fun aesGcm(key: [UInt8]) -> AesGcm {
             all.append(UInt8(b))
         }
     }
-    AesGcm(rk=rk, rounds=rounds, h=packed(all))
+    AesGcm(rk: rk, rounds: rounds, h: packed(all))
 }
 
 /// The counter block for `nonce` (12 bytes) and count `n`.

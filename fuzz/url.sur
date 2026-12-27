@@ -14,8 +14,8 @@ unsafe fun fuzzOne(data: *UInt8, size: Int) -> Int {
         if let ok(u) = url.parse(text) {
             n += "{u}".count
         }
-        n += (url.parseQuery(text, lenient=true) ?? []).count
-        n += (url.percentDecode(text, plus=true) ?? "").count
+        n += (url.parseQuery(text, lenient: true) ?? []).count
+        n += (url.percentDecode(text, plus: true) ?? "").count
     }
     n
 }

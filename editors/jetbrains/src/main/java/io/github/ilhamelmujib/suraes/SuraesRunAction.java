@@ -27,14 +27,14 @@ public abstract class SuraesRunAction extends AnAction {
         this.command = command;
     }
 
-    /** suraes: Run File. */
+    /** Suraes: Run File. */
     public static final class Run extends SuraesRunAction {
         public Run() {
             super("run");
         }
     }
 
-    /** suraes: Test File. */
+    /** Suraes: Test File. */
     public static final class Test extends SuraesRunAction {
         public Test() {
             super("test");
@@ -72,8 +72,8 @@ public abstract class SuraesRunAction extends AnAction {
         String suraes = SuraesBinary.find();
         if (!SuraesBinary.isFound()) {
             NotificationGroupManager.getInstance().getNotificationGroup("suraes")
-                    .createNotification("suraes is not installed", NotificationType.WARNING)
-                    .addAction(NotificationAction.createSimpleExpiring("Install suraes", () -> SuraesSetup.install(project)))
+                    .createNotification("Suraes is not installed", NotificationType.WARNING)
+                    .addAction(NotificationAction.createSimpleExpiring("Install Suraes", () -> SuraesSetup.install(project)))
                     .notify(project);
             return;
         }
@@ -90,9 +90,9 @@ public abstract class SuraesRunAction extends AnAction {
                     .run();
         } catch (ExecutionException error) {
             NotificationGroupManager.getInstance().getNotificationGroup("suraes")
-                    .createNotification("Could not run suraes",
+                    .createNotification("Could not run Suraes",
                             "`" + suraes + "` did not start: " + error.getMessage()
-                                    + ". Install suraes, or set its path in Settings | Tools | suraes.",
+                                    + ". Install Suraes, or set its path in Settings | Tools | Suraes.",
                             NotificationType.ERROR)
                     .notify(project);
         }

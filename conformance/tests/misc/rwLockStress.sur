@@ -9,7 +9,7 @@ struct Pair {
 }
 
 fun main() {
-    let rw = RwLock(Pair(a=0, b=0, log=[]))
+    let rw = RwLock(Pair(a: 0, b: 0, log: []))
     let bad = Atomic(0)
     let reads = Atomic(0)
     scope {

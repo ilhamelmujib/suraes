@@ -1,0 +1,36 @@
+// numbers whose type nothing has settled yet become an `any P` as `Int` and `Double`
+protocol Shown {
+    fun shown() -> String
+}
+
+extension Double: Shown {
+    fun shown() -> String = "Double {self}"
+}
+
+extension Int: Shown {
+    fun shown() -> String = "Int {self}"
+}
+
+struct Column[T] {
+    value: (T) -> any Shown
+}
+
+fun each[T](items: [T], columns: [Column[T]]) {
+    for x in items {
+        for c in columns {
+            print(c.value(x).shown())
+        }
+    }
+}
+
+fun one(x: any Shown) = print(x.shown())
+
+fun main() {
+    let xs: [any Shown] = [0.5 + 0.25, 1 + 2, -(3), 2 * 1.5]
+    for x in xs {
+        print(x.shown())
+    }
+    one(1 + 1)
+    each([1.0, 2.5], columns: [Column({ it }), Column({ it * 2.0 })])
+    each([7], columns: [Column({ it })])
+}

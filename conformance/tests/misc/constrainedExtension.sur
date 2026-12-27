@@ -47,6 +47,6 @@ fun main() {
     let xs: [Int] = [4, 5]
     print(xs.total, ["a", "b"].shout())
     print([3, 9, 2].biggest(), ["b", "c", "a"].biggest())
-    print(Stack(items=[1, 2, 3]).sum)
-    print([P(a=1)].count)
+    print(Stack(items: [1, 2, 3]).sum)
+    print([P(a: 1)].count)
 }

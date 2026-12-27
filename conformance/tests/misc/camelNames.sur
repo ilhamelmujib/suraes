@@ -23,6 +23,6 @@ fun main() {
     print(maybe.isSome(), maybe.unwrapOr(0))
     assertEq(xs.count, 3)
     print("12".parseInt(), "x".parseInt())
-    print(Bag(items=[]).isEmpty())
+    print(Bag(items: []).isEmpty())
     print(fs.exists("/definitely/not/here"))
 }

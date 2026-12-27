@@ -1,4 +1,4 @@
-// The models the gate offers (gate/gate.ts, GET /models): the suraes server's 9router,
+// The models the gate offers (gate/gate.ts, GET /models): the Suraes server's 9router,
 // through the gate, which chooses which of its models the page may use.
 
 import type {RouterModel} from './chat-agent.ts';

@@ -8,7 +8,7 @@
 //!     let code = process.run("sh", ["-c", "exit 3"])?
 //!     print(code)                                         // 3
 //!
-//!     let sorted = process.output("sort", [], input="b\na\n".bytes(), timeout=5.0)?
+//!     let sorted = process.output("sort", [], input: "b\na\n".bytes(), timeout: 5.0)?
 //!     print(sorted.code, sorted.text())                   // 0 a\nb\n
 //!     ok(())
 //! }
@@ -119,7 +119,7 @@ public struct Output {
 ///
 /// /// The length of a video in seconds.
 /// fun seconds(path: String) -> Result[Double, Error] {
-///     let r = process.output("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], timeout=10.0)?
+///     let r = process.output("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], timeout: 10.0)?
 ///     if r.code != 0 {
 ///         return err(Error.msg("ffprobe: {r.errorText().trim()}"))
 ///     }
@@ -141,10 +141,10 @@ public struct Output {
 ///   not be started, was killed, or went over a limit.
 public fun output(cmd: String, args: [String], input: [UInt8] = [], env: [String: String] = [:], dir: String = "",
     timeout: Double = 0.0, maxOutput: Int = 67_108_864) -> Result[Output, Error] {
-    let p = start(cmd, args, env=env, dir=dir)?
+    let p = start(cmd, args, env: env, dir: dir)?
     defer { p.end() }
     let until = if timeout > 0.0 { time.now() + timeout } else { 0.0 }
-    let limits = Limits(until=until, room=Atomic(maxOutput), why=Atomic(0))
+    let limits = Limits(until: until, room: Atomic(maxOutput), why: Atomic(0))
     var out: [UInt8] = []
     var errors: [UInt8] = []
     scope {
@@ -164,7 +164,7 @@ public fun output(cmd: String, args: [String], input: [UInt8] = [], env: [String
     let some(code) = p.waitUntil(until)? else {
         return err(tooLong(cmd, timeout))
     }
-    ok(Output(code=code, out=out, errors=errors))
+    ok(Output(code: code, out: out, errors: errors))
 }
 
 const TOO_LONG = 1
@@ -207,7 +207,7 @@ fun collect(p: Process, stream: net.Conn, limits: Limits) -> [UInt8] {
         let s = limits.left() ?? break
         let got = stream.tryReadInto(&all).ok() ?? break
         let some(n) = got else {
-            if stream.wait(seconds=s).isErr() {
+            if stream.wait(seconds: s).isErr() {
                 break
             }
             continue
@@ -230,9 +230,9 @@ fun feed(p: Process, input: [UInt8], limits: Limits) {
     var from = 0
     while from < input.count {
         let s = limits.left() ?? break
-        let n = p.input.trySend(input, from=from).ok() ?? break
+        let n = p.input.trySend(input, from: from).ok() ?? break
         from += n
-        if n == 0 && p.input.wait(read=false, write=true, seconds=s).isErr() {
+        if n == 0 && p.input.wait(read: false, write: true, seconds: s).isErr() {
             break
         }
     }
@@ -395,6 +395,6 @@ fun begin(name: String, cmd: String, args: [String], extra: [String]) -> Result[
             let why = srError(code)
             return err(Error.msg("cannot run `{name}`: {why}"))
         }
-        ok(Process(name=name, id=id, input=net.adopt(i), out=net.adopt(o), errors=net.adopt(e), ended=Mutex(-1)))
+        ok(Process(name: name, id: id, input: net.adopt(i), out: net.adopt(o), errors: net.adopt(e), ended: Mutex(-1)))
     }
 }

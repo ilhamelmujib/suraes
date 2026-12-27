@@ -30,7 +30,7 @@ fun main() {
         queue.removeLast()
     }
     print(queue)
-    when Pool(n=7).with { k -> k * 2 } {
+    when Pool(n: 7).with { k -> k * 2 } {
         14 -> print("fourteen")
         else -> print("other")
     }

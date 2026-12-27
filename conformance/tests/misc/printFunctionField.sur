@@ -19,7 +19,7 @@ struct Repos {
 }
 
 fun main() {
-    let rs = Repos(r=Impl(hooks=Hooks()))
+    let rs = Repos(r: Impl(hooks: Hooks()))
     print(rs.r.count())
     print(rs.r)
 }

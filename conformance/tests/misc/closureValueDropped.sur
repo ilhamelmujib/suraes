@@ -1,0 +1,83 @@
+// A closure that is to give nothing (`() -> ()`) may end in a value: what the call gives is let
+// go, whatever it is and wherever the closure runs.
+import std.task.{Mutex}
+
+class Full {
+    name: String
+    next: Full? = nil
+}
+
+struct Acts {
+    toFull: ((String) -> ())? = nil
+    plain: (String) -> ()
+}
+
+enum Page {
+    words(String)
+    pages([Full])
+    none
+}
+
+fun make(s: String) -> Full? = if s != "" { Full("full {s}", next: Full("inner")) }
+
+fun one(s: String) -> Full = Full("one {s}")
+
+fun text(s: String) -> String = "text {s}"
+
+fun list(s: String) -> [String] = [s, "{s}!"]
+
+fun table(s: String) -> [String: Full] = [s: Full(s)]
+
+fun page(s: String) -> Page = if s == "c" { .pages([Full(s)]) } else { .words("w{s}") }
+
+fun pair(s: String) -> (String, Full) = ("p{s}", Full(s))
+
+fun number(s: String) -> Int = s.count
+
+fun call(f: (String) -> ()) {
+    f("c")
+    f("d")
+}
+
+fun main() {
+    call({ s -> make(s) })
+    call { s -> one(s) }
+    call { text(it) }
+    call { list(it) }
+    call { table(it) }
+    call { page(it) }
+    call { pair(it) }
+    call { number(it) }
+    call { s -> if s == "c" { one(s) } else { Full("else") } }
+    // a value that is somebody else's stays
+    let kept = Full("kept")
+    let words = ["a", "b{number("xx")}"]
+    call { _ -> kept }
+    call { _ -> words }
+    call { s ->
+        let own = Full("own {s}")
+        own
+    }
+    print(kept.name, words)
+    let to = { s: String -> make(s) }
+    var a = Acts(plain: { s -> to(s) })
+    a.toFull = { s -> to(s) }
+    if let f = a.toFull {
+        f("q")
+    }
+    a.plain("z")
+    // run in place
+    for i in 0..<2 {
+        ["x", "y{i}"].forEach { s -> make(s) }
+    }
+    arena {
+        ["p", "q"].forEach { s -> make(s) }
+        call { list(it) }
+    }
+    let m = Mutex(["a"])
+    m.with { inout l ->
+        l.append("b")
+        text("in")
+    }
+    print(m.with { inout l -> l.count })
+}

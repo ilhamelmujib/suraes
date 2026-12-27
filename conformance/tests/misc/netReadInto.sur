@@ -20,14 +20,14 @@ fun main() -> Result[(), Error] {
         let before = buf
         var reads = 0
         while true {
-            let n = conn.readInto(&buf, max=4096)?
+            let n = conn.readInto(&buf, max: 4096)?
             if n == 0 {
                 break
             }
             reads += 1
         }
         print("got", buf.count, "in more than one read", reads > 1)
-        print("starts", net.text(buf, from=0, to=5) ?? "?", "then", buf[5], buf[6], buf[255 + 5])
+        print("starts", net.text(buf, from: 0, to: 5) ?? "?", "then", buf[5], buf[6], buf[255 + 5])
         var ok = true
         for i in 0..<300000 {
             if buf[5 + i] != UInt8(i % 251) {

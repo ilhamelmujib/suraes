@@ -12,7 +12,7 @@ class Conn {
     res: [Res] = []
     fun step(i: Int) {
         print("step {i}")
-        self.res = [Res(name="r{i}")]
+        self.res = [Res(name: "r{i}")]
     }
 }
 
@@ -21,7 +21,7 @@ class Holder {
 }
 
 fun main() {
-    let m = Mutex(Holder(conn=some(Conn())))
+    let m = Mutex(Holder(conn: some(Conn())))
     m.with { inout h ->
         if let some(k) = h.conn {
             for i in 0..<3 {

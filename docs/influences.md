@@ -1,15 +1,15 @@
 # Influences
 
-suraes is not built from new parts. Most of what you write in it was worked out by other
-languages first, and suraes took those parts on purpose: a form that millions of
+Suraes is not built from new parts. Most of what you write in it was worked out by other
+languages first, and Suraes took those parts on purpose: a form that millions of
 programmers can already read is worth more than a new one that is only different. This
 page says what came from where, so that the credit is on record and so that you know
 which of your habits carry over.
 
-What suraes adds is the combination, and a short list of things that none of these
+What Suraes adds is the combination, and a short list of things that none of these
 languages has. They are at the [end of this page](#what-is-suraess-own).
 
-A form that looks the same does not always behave the same. Where suraes differs from the
+A form that looks the same does not always behave the same. Where Suraes differs from the
 language a form came from, the difference is noted here, and the guides for
 [Swift users](https://ilhamelmujib.github.io/suraes/compare/swift.html) and
 [Kotlin users](https://ilhamelmujib.github.io/suraes/compare/kotlin.html) list every one.
@@ -25,7 +25,7 @@ language a form came from, the difference is noted here, and the guides for
   it.
 - **`mutating` methods and `inout` parameters,** with `&` at the call. The rule that
   nothing else may touch the variable while an `inout` lasts is Swift's law of
-  exclusivity; suraes checks it at compile time only.
+  exclusivity; Suraes checks it at compile time only.
 - **Optionals:** `T?`, `nil`, `??`, `if let`, and its short form `if let x { … }`.
 - **Collection types and literals:** `[T]`, `[K: V]`, `[:]`, and the half-open range
   `0..<n`.
@@ -41,12 +41,12 @@ language a form came from, the difference is noted here, and the guides for
 - **`when`** with `->` arms, with a subject or without one.
 - **Lambdas:** `{ x -> x + 1 }`, the implicit parameter `it`, and a lambda after the call
   when it is the last argument.
-- **Named and default arguments** with `=`: `batches(data, size=64)`.
+- **Named and default arguments** with `:`: `batches(data, size: 64)`.
 - **`?.`** for a call that happens only if there is a value.
 - **`internal`** visibility for a whole package.
 - **`std.flow`,** cold streams with the operators of Kotlin's `Flow`.
 
-suraes did not take smart casts, scope functions (`let`, `apply`, `also`), exceptions, or
+Suraes did not take smart casts, scope functions (`let`, `apply`, `also`), exceptions, or
 `suspend` functions.
 
 ## Rust
@@ -55,7 +55,7 @@ suraes did not take smart casts, scope functions (`let`, `apply`, `also`), excep
 - **`let … else`** for a binding that must succeed or leave.
 - **Enums that carry data,** checked for exhaustiveness where they are matched.
 - **Ownership:** every value has one owner, parameters are borrowed, and a value is freed
-  at a known point without a garbage collector. suraes has no lifetime annotations,
+  at a known point without a garbage collector. Suraes has no lifetime annotations,
   because a reference cannot be stored or returned.
 - **Data races as compile errors,** and scoped threads, which became `scope` and `spawn`.
 - **`..=`** for a range that includes its end, the fixed-size array type `[T; N]`,
@@ -67,7 +67,7 @@ suraes did not take smart casts, scope functions (`let`, `apply`, `also`), excep
 - **Editions,** planned for 1.0, so that the language can change without breaking old
   code.
 
-Before version 0.2, suraes also spelled its keywords as Rust does (`fn`, `match`, `trait`,
+Before version 0.2, Suraes also spelled its keywords as Rust does (`fn`, `match`, `trait`,
 `mut`, `pub`). The [lexical reference](reference/01-lexical.md) lists the older
 spellings, and `suraes fmt --migrate` rewrites them.
 
@@ -98,7 +98,7 @@ spellings, and `suraes fmt --migrate` rewrites them.
   inferred by the compiler.
 - **Zig:** reading C headers directly (`import c "math.h"`) with no bindings to write.
 
-## What is suraes's own
+## What is Suraes's own
 
 These are the parts that were not taken from any of the languages above. Related ideas
 exist elsewhere as libraries or as research; as far as we know, no mainstream language
@@ -123,7 +123,7 @@ has them in this form.
 
 ## Why borrow so much
 
-A new language asks its users to learn something. suraes wants that effort to go into the
+A new language asks its users to learn something. Suraes wants that effort to go into the
 ideas that are new (ownership without annotations, arenas, checked shapes) and not into a
 new way to write a loop or a lambda. So where an existing form was good, and was already
 known to many people, we used it as it was and changed its name only when the meaning

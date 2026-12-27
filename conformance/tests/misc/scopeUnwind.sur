@@ -23,8 +23,8 @@ fun child(b: Box, ch: Channel[Int]) {
 }
 
 fun inner(i: Int, fail: Bool) {
-    let b = Box(name="box-{i}", users=Atomic(0))
-    let ch = Channel[Int](capacity=2)
+    let b = Box(name: "box-{i}", users: Atomic(0))
+    let ch = Channel[Int](capacity: 2)
     defer {
         assert(b.users.load() == 0, "a task still runs")
     }

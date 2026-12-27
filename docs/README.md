@@ -1,4 +1,4 @@
-# suraes *documentation*
+# Suraes *documentation*
 
 What to look up while you write. To learn the language in order, start with the
 [tutorial](../learn/).
@@ -34,7 +34,7 @@ right example. `suraes explain E0301` prints one in the terminal.
 
 ## Guides
 
-How suraes code is written, laid out, and documented.
+How Suraes code is written, laid out, and documented.
 
 | Guide | What it covers |
 |---|---|
@@ -43,7 +43,7 @@ How suraes code is written, laid out, and documented.
 | [How to structure a server](server-structure.md) | Routes, service, repository, and the rules; one transaction for each use case. |
 | [Passing dependencies](dependencies.md) | Dependency injection with protocols and parameters, and fakes in tests. |
 | [Doc comments](doc-comments.md) | How to document modules and declarations. |
-| [Influences](influences.md) | What suraes took from other languages, and what is its own. |
+| [Influences](influences.md) | What Suraes took from other languages, and what is its own. |
 
 ## Elsewhere
 

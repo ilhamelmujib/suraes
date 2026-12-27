@@ -1,6 +1,6 @@
-# suraes for Emacs
+# Suraes for Emacs
 
-`suraes-mode`, a major mode for [suraes](https://github.com/ilhamelmujib/suraes) source
+`suraes-mode`, a major mode for [Suraes](https://github.com/ilhamelmujib/suraes) source
 files, for Emacs 27.1 and later.
 
 - Highlighting, with interpolation and escapes inside strings, nested block comments,

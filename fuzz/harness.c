@@ -1,6 +1,6 @@
-// The bridge between libFuzzer and a suraes fuzz target (fuzz/<target>.sur).
+// The bridge between libFuzzer and a Suraes fuzz target (fuzz/<target>.sur).
 //
-// The suraes runtime owns `main`: it sets itself up, calls the program's main
+// The Suraes runtime owns `main`: it sets itself up, calls the program's main
 // (`sr_main`), and checks for leaks when it returns. Here `sr_main` runs libFuzzer
 // (linked without its own main) with the process's arguments, and libFuzzer calls
 // the target's `suraes_fuzz_one` with each input.

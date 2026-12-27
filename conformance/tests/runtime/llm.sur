@@ -239,7 +239,7 @@ fun reference(w: Weights, ids: [Int], arch: String, ad: Adapter? = nil) -> Float
     var x = w.get("token_embd.weight").reshape(v, D)[ids]
     for i in 0..<LAYERS {
         let p = "blk.{i}."
-        let norm = { y: Float[?, ?], g: Float[?] -> y / sqrt((y * y).mean(axis=1, keepdim=true) + 1e-5) * g }
+        let norm = { y: Float[?, ?], g: Float[?] -> y / sqrt((y * y).mean(axis: 1, keepdim: true) + 1e-5) * g }
         let l = when ad {
             some(a) -> a.layers[i]
             nil -> LoraLayer()
@@ -252,7 +252,7 @@ fun reference(w: Weights, ids: [Int], arch: String, ad: Adapter? = nil) -> Float
             // each head normalized, times its scale
             let hn = { y: Float[?, ?], g: Float[?] ->
                 let r = y.reshape(t * (y.shape[1] / size), size)
-                (r / sqrt((r * r).mean(axis=1, keepdim=true) + 1e-5) * g).reshape(t, y.shape[1])
+                (r / sqrt((r * r).mean(axis: 1, keepdim: true) + 1e-5) * g).reshape(t, y.shape[1])
             }
             q = hn(q, w.get(p + "attn_q_norm.weight"))
             k = hn(k, w.get(p + "attn_k_norm.weight"))
@@ -262,8 +262,8 @@ fun reference(w: Weights, ids: [Int], arch: String, ad: Adapter? = nil) -> Float
             k = k + w.get(p + "attn_k.bias")
             vv = vv + w.get(p + "attn_v.bias")
         }
-        let q3 = nn.rope(q.reshape(t, HEADS, size), theta=theta, halves=qwen)
-        let k3 = nn.rope(k.reshape(t, KV, size), theta=theta, halves=qwen)
+        let q3 = nn.rope(q.reshape(t, HEADS, size), theta: theta, halves: qwen)
+        let k3 = nn.rope(k.reshape(t, KV, size), theta: theta, halves: qwen)
         let v3 = vv.reshape(t, KV, size)
         var att = zeros(t, D)
         for r in 0..<t {
@@ -284,7 +284,7 @@ fun reference(w: Weights, ids: [Int], arch: String, ad: Adapter? = nil) -> Float
         x = x + lora(sw @ w.get(p + "ffn_down.weight").reshape(D, FF).T, sw, l.down)
     }
     let last = x[t - 1:t]
-    let h = last / sqrt((last * last).mean(axis=1, keepdim=true) + 1e-5) * w.get("output_norm.weight")
+    let h = last / sqrt((last * last).mean(axis: 1, keepdim: true) + 1e-5) * w.get("output_norm.weight")
     let out = if qwen { w.get("token_embd.weight") } else { w.get("output.weight") }
     (h @ out.reshape(v, D).T)[0]
 }
@@ -299,7 +299,7 @@ fun check(arch: String) -> Result[(), Error] {
 }
 
 fun checkModel(path: String, arch: String, w: Weights) -> Result[(), Error] {
-    var m = Llm.load(path, contextLength=16)?
+    var m = Llm.load(path, contextLength: 16)?
     print(arch, m.architecture, m.contextLength, m.vocabulary)
     let ids = m.tokenizer.encode("hello, hello")
     print("ids", ids)
@@ -317,7 +317,7 @@ fun checkModel(path: String, arch: String, w: Weights) -> Result[(), Error] {
     m.reset()
     let _ = m.forward(ids[0:3])
     m.saveCache("llm-{arch}.cache")?
-    var again = Llm.load(path, contextLength=16)?
+    var again = Llm.load(path, contextLength: 16)?
     again.loadCache("llm-{arch}.cache")?
     let restored = again.position
     var cont = again.forward([ids[3]])
@@ -326,37 +326,37 @@ fun checkModel(path: String, arch: String, w: Weights) -> Result[(), Error] {
     }
     print("cache file", restored, Double((cont - want).abs().max()) < 1e-4)
     // more tokens than the context holds
-    var short = Llm.load(path, contextLength=2)?
+    var short = Llm.load(path, contextLength: 2)?
     print("cache file too long", short.loadCache("llm-{arch}.cache").isErr(), short.position)
     fs.remove("llm-{arch}.cache")?
     // with too little memory, the last blocks keep their feed-forward weights on the disk
-    var small = Llm.load(path, contextLength=16, memory=some(1))?
+    var small = Llm.load(path, contextLength: 16, memory: some(1))?
     print("disk", Double((small.forward(ids) - want).abs().max()) < 1e-4)
     // greedy generation is repeatable and stops at the context length
-    let a = m.generate("hello", maxTokens=40, sampler=Sampler(temperature=0.0)) { _ -> }
-    let b = m.generate("hello", maxTokens=40, sampler=Sampler(temperature=0.0)) { _ -> }
+    let a = m.generate("hello", maxTokens: 40, sampler: Sampler(temperature: 0.0)) { _ -> }
+    let b = m.generate("hello", maxTokens: 40, sampler: Sampler(temperature: 0.0)) { _ -> }
     print("greedy", a == b, m.position <= m.contextLength)
     // so is sampling with a seed
-    let s1 = m.generate("he", maxTokens=6, sampler=Sampler(temperature=1.0, seed=7)) { _ -> }
-    let s2 = m.generate("he", maxTokens=6, sampler=Sampler(temperature=1.0, seed=7)) { _ -> }
+    let s1 = m.generate("he", maxTokens: 6, sampler: Sampler(temperature: 1.0, seed: 7)) { _ -> }
+    let s2 = m.generate("he", maxTokens: 6, sampler: Sampler(temperature: 1.0, seed: 7)) { _ -> }
     print("seeded", s1 == s2)
     // several prompts at once (the same one twice) give what each gives alone
     let prompts = ["hello", "he", "hello", "abc"]
     var alone: [String] = []
     var samplers: [Sampler] = []
     for (i, p) in prompts.enumerate() {
-        alone.append(m.generate(p, maxTokens=8, sampler=Sampler(temperature=1.0, seed=i + 1)) { _ -> })
-        samplers.append(Sampler(temperature=1.0, seed=i + 1))
+        alone.append(m.generate(p, maxTokens: 8, sampler: Sampler(temperature: 1.0, seed: i + 1)) { _ -> })
+        samplers.append(Sampler(temperature: 1.0, seed: i + 1))
     }
-    print("batch", m.generateBatch(prompts, maxTokens=8, samplers=samplers) == alone)
+    print("batch", m.generateBatch(prompts, maxTokens: 8, samplers: samplers) == alone)
     // remembered answers come back as guesses: the same greedy answers, and the file keeps
     // each prompt's answers once
     let memoryPath = path + ".memory.json"
     m.remember(memoryPath)?
-    let greedy = prompts.map { _ -> Sampler(temperature=0.0) }
-    let first = m.generateBatch(prompts, maxTokens=8, samplers=greedy)
+    let greedy = prompts.map { _ -> Sampler(temperature: 0.0) }
+    let first = m.generateBatch(prompts, maxTokens: 8, samplers: greedy)
     m.remember(memoryPath)?
-    let second = m.generateBatch(prompts, maxTokens=8, samplers=greedy)
+    let second = m.generateBatch(prompts, maxTokens: 8, samplers: greedy)
     let kept = json.decode[[String: [String]]](fs.readText(memoryPath)?)?
     print("remember", first == second, kept.count == 3, kept.get("hello") == some([first[0]]))
     fs.remove(memoryPath)?
@@ -366,9 +366,9 @@ fun checkModel(path: String, arch: String, w: Weights) -> Result[(), Error] {
 
 /// `x` with every pair's `b` random, so that the adapter changes the logits.
 fun randomB(x: Adapter) -> Adapter {
-    let rb = { ps: [LoraPair] -> ps.map { LoraPair(a=it.a, b=randn(it.b.shape[0], it.b.shape[1]) * 0.3) } }
-    Adapter(layers=x.layers.map { l ->
-        LoraLayer(q=rb(l.q), k=rb(l.k), v=rb(l.v), o=rb(l.o), gate=rb(l.gate), up=rb(l.up), down=rb(l.down))
+    let rb = { ps: [LoraPair] -> ps.map { LoraPair(a: it.a, b: randn(it.b.shape[0], it.b.shape[1]) * 0.3) } }
+    Adapter(layers: x.layers.map { l ->
+        LoraLayer(q: rb(l.q), k: rb(l.k), v: rb(l.v), o: rb(l.o), gate: rb(l.gate), up: rb(l.up), down: rb(l.down))
     })
 }
 
@@ -378,7 +378,7 @@ fun checkTokens(train: Adapter, m: Llm, tp: String) -> Result[(), Error] {
     let data = TokenData.build(m.tokenizer, ["hello hello hello", "hello"], tp)?
     let again = TokenData.cached(tp, m.tokenizer) { ["not read"] }?
     let (head, tail) = data.split(0.25)
-    let ws = data.windows(2, shuffle=false)
+    let ws = data.windows(2, shuffle: false)
     let shuffled = data.windows(2)
     print("tokens", again.count == data.count, head.count + tail.count == data.count, tail.count == data.count / 4,
         ws.count == data.count / 2, shuffled.count == ws.count, ws[0] == m.tokenizer.encode("hello hello hello")[0:2],
@@ -401,12 +401,12 @@ fun checkAdapter(inout m: Llm, w: Weights, ids: [Int], arch: String) -> Result[(
     let plain = m.logits(ids)
     print("logits", plain.shape[0] == t, Double((plain[t - 1] - want).abs().max()) < 1e-4)
     // a new adapter changes nothing: its b matrices are zero
-    let fresh = Adapter.of(m, rank=2, targets=["q", "k", "v", "o", "gate", "up", "down"])
+    let fresh = Adapter.of(m, rank: 2, targets: ["q", "k", "v", "o", "gate", "up", "down"])
     print("fresh", fresh.layers.count, fresh.layers[1].up[0].a.shape, fresh.layers[1].up[0].b.shape,
-        Double((m.logits(ids, adapter=fresh)[t - 1] - want).abs().max()) < 1e-4)
+        Double((m.logits(ids, adapter: fresh)[t - 1] - want).abs().max()) < 1e-4)
     let ad = randomB(fresh)
-    let lw = reference(w, ids, arch, ad=ad)
-    let la = m.logits(ids, adapter=ad)[t - 1]
+    let lw = reference(w, ids, arch, ad: ad)
+    let la = m.logits(ids, adapter: ad)[t - 1]
     print("adapted", Double((la - want).abs().max()) > 1e-2, Double((la - lw).abs().max()) < 1e-4)
     // the cached forward with the adapter in use
     m.use(ad)
@@ -418,8 +418,8 @@ fun checkAdapter(inout m: Llm, w: Weights, ids: [Int], arch: String) -> Result[(
     print("unused", Double((m.forward(ids) - want).abs().max()) < 1e-4)
     // a few steps of Adam lower the loss of a text
     let text = m.tokenizer.encode("hello hello hello hello")
-    var train = Adapter.of(m, rank=4, targets=["q", "v", "down"])
-    var opt = Adam(lr=0.05)
+    var train = Adapter.of(m, rank: 4, targets: ["q", "v", "down"])
+    var opt = Adam(lr: 0.05)
     let first = adapterLoss(train, m, text)
     for _ in 0..<20 {
         let g = grad(adapterLoss)(train, m, text)
@@ -463,16 +463,16 @@ fun main() -> Result[(), Error] {
 
     // sampling steps on fixed logits
     let logits = tensor([1.0, 3.0, 2.0, -1.0])
-    var greedy = Sampler(temperature=0.0)
+    var greedy = Sampler(temperature: 0.0)
     print("argmax", greedy.sample(logits, []))
-    var penalty = Sampler(temperature=0.0, repetitionPenalty=10.0)
+    var penalty = Sampler(temperature: 0.0, repetitionPenalty: 10.0)
     print("penalty", penalty.sample(logits, [1]))
-    var top1 = Sampler(temperature=1.0, topK=1, seed=1)
+    var top1 = Sampler(temperature: 1.0, topK: 1, seed: 1)
     print("topK 1", top1.sample(logits, []))
-    var nucleus = Sampler(temperature=1.0, topK=0, topP=0.5, seed=1)
+    var nucleus = Sampler(temperature: 1.0, topK: 0, topP: 0.5, seed: 1)
     print("topP", nucleus.sample(logits, []))
     // the frequencies follow softmax(logits / temperature)
-    var s = Sampler(temperature=1.0, topK=0, topP=1.0, seed=5)
+    var s = Sampler(temperature: 1.0, topK: 0, topP: 1.0, seed: 5)
     var counts = [0, 0, 0, 0]
     for _ in 0..<4000 {
         counts[s.sample(logits, [])] += 1

@@ -1,5 +1,5 @@
 // The gate's documentation by section (gate/knowledge.ts): Markdown cut at headings but
-// not in code, a suraes file's API with its names as programs write them, the words of
+// not in code, a Suraes file's API with its names as programs write them, the words of
 // questions, and the search within a budget.
 
 import assert from 'node:assert/strict';
@@ -51,7 +51,7 @@ void test('Markdown: a long section in pieces at blank lines', () => {
   assert.ok(c.every(x => x.title === 'Long' && x.text.length <= 3500));
 });
 
-void test('suraes: the public API, its names lowerCamelCase, under their owner', () => {
+void test('Suraes: the public API, its names lowerCamelCase, under their owner', () => {
   const src = [
     '//! Reading CSV.',
     '',
@@ -85,7 +85,7 @@ void test('suraes: the public API, its names lowerCamelCase, under their owner',
   assert.match(c[1]!.text, /Splits CSV text/);
 });
 
-void test('suraes: the prelude, its extensions and its modules', () => {
+void test('Suraes: the prelude, its extensions and its modules', () => {
   const src = [
     '/// Stops.',
     'fun debug_assert(cond: Bool)',

@@ -70,12 +70,12 @@ extension DocReader: record.RecordReader {
     fun hasField(at: Int, name: String) -> Bool = self.isList || self.fields.any { it.0 == name }
 
     fun fieldRecord(at: Int, name: String) -> Result[DocReader, Error] = when self.at(at, name) {
-        .doc(fs) -> ok(DocReader(fields=fs))
+        .doc(fs) -> ok(DocReader(fields: fs))
         else -> err(Error.msg("field {name} is not a document"))
     }
 
     fun fieldList(at: Int, name: String) -> Result[DocReader, Error] = when self.at(at, name) {
-        .list(xs) -> ok(DocReader(items=xs, isList=true))
+        .list(xs) -> ok(DocReader(items: xs, isList: true))
         else -> err(Error.msg("field {name} is not a list"))
     }
 
@@ -101,7 +101,7 @@ fun order(id: Int, qty: [Int]) -> Doc = Doc.doc([("id", t("{id}")), ("qty", Doc.
 
 fun main() {
     let home = Doc.doc([("city", t("Bandung")), ("zip", t("40111"))])
-    let full = DocReader(fields=[
+    let full = DocReader(fields: [
         ("name", t("Ada")),
         ("tags", Doc.list([t("a"), t("b")])),
         ("scores", Doc.list([t("1.5"), t("2")])),
@@ -117,7 +117,7 @@ fun main() {
         err(e) -> print("error: {e.message()}")
     }
     // empty lists, no optional record or list, the default kept
-    let bare = DocReader(fields=[
+    let bare = DocReader(fields: [
         ("name", t("Bo")),
         ("tags", Doc.list([])),
         ("scores", Doc.list([])),
@@ -130,13 +130,13 @@ fun main() {
         err(e) -> print("error: {e.message()}")
     }
     // a record where a list is expected, an item of the wrong kind, a missing record
-    let wrong = DocReader(fields=[("name", t("Cy")), ("tags", home)])
+    let wrong = DocReader(fields: [("name", t("Cy")), ("tags", home)])
     print(User.fromRecord(wrong).err()?.message() ?? "read")
-    let item = DocReader(fields=[("name", t("Di")), ("tags", Doc.list([home]))])
+    let item = DocReader(fields: [("name", t("Di")), ("tags", Doc.list([home]))])
     print(User.fromRecord(item).err()?.message() ?? "read")
-    let none = DocReader(fields=[("name", t("Ed")), ("tags", Doc.list([])), ("scores", Doc.list([])), ("flags", Doc.list([]))])
+    let none = DocReader(fields: [("name", t("Ed")), ("tags", Doc.list([])), ("scores", Doc.list([])), ("flags", Doc.list([]))])
     print(User.fromRecord(none).err()?.message() ?? "read")
     // a flat row has no lists
-    print(Order.fromRecord(Row(vals=["1", "2"])).err()?.message() ?? "read")
-    print(Address.fromRecord(Row(vals=["Medan", ""])).ok())
+    print(Order.fromRecord(Row(vals: ["1", "2"])).err()?.message() ?? "read")
+    print(Address.fromRecord(Row(vals: ["Medan", ""])).ok())
 }

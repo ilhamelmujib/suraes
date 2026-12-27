@@ -1,0 +1,63 @@
+// `.name` of the type a place asks for, with methods and properties after it
+struct Shade {
+    code: String
+    solid: Double = 1.0
+
+    static let accent = Shade("accent")
+    static let danger = Shade("danger")
+
+    static fun grey(level: Int) -> Shade = Shade("grey{level}")
+
+    fun opacity(k: Double) -> Shade = Shade(self.code, solid: self.solid * k)
+
+    var half: Shade { self.opacity(0.5) }
+
+    fun name() -> String = "{self.code} {self.solid}"
+}
+
+// two enums with a case of the same name: the place decides
+enum Tone {
+    accent
+    danger
+
+    fun next() -> Tone = if self == .accent { .danger } else { .accent }
+}
+
+enum Level {
+    danger
+    low(Int)
+
+    fun up() -> Level = when self {
+        .low(n) -> .low(n + 1)
+        .danger -> .danger
+    }
+}
+
+fun paint(what: String, color: Shade = .accent, tone: Tone = .accent.next()) {
+    print("{what}: {color.name()} {tone == .danger}")
+}
+
+fun maybe(on: Bool) -> Shade? = if on { .danger.opacity(0.25) } else { nil }
+
+struct Look {
+    bg: Shade = .accent.opacity(0.5)
+}
+
+fun main() {
+    paint("one", color: .accent.opacity(0.5))
+    paint("twice", color: .danger.opacity(0.5).opacity(0.5))
+    paint("made", color: .grey(3).opacity(0.5))
+    paint("property", color: .danger.half)
+    paint("between", color: .danger.half.opacity(0.5))
+    paint("tone", tone: .danger.next())
+    paint("branch", color: if maybe(true) == nil { .accent } else { .grey(1).half })
+    let l: Level = .low(1).up().up()
+    if let .low(n) = l {
+        print("{n}")
+    }
+    let all: [Shade] = [.accent, .danger.opacity(0.5)]
+    print(all.map { it.name() }.join(", "))
+    print(maybe(true)?.name() ?? "none", maybe(false)?.name() ?? "none")
+    print(Look().bg.name())
+    print(Shade("accent", solid: 0.5) == .accent.opacity(0.5))
+}

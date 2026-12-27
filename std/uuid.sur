@@ -108,7 +108,7 @@ public fun v4() -> Uuid {
     unsafe {
         let hi = random64()
         let lo = random64()
-        Uuid(hi=(hi & -61441) | 16384, lo=variant(lo))
+        Uuid(hi: (hi & -61441) | 16384, lo: variant(lo))
     }
 }
 
@@ -125,7 +125,7 @@ public fun v7() -> Uuid {
     unsafe {
         let s = v7Stamp()
         let ms = s >> 12
-        Uuid(hi=(ms << 16) | 28672 | (s & 4095), lo=variant(random64()))
+        Uuid(hi: (ms << 16) | 28672 | (s & 4095), lo: variant(random64()))
     }
 }
 
@@ -140,11 +140,11 @@ public fun fromBytes(b: [UInt8]) -> Uuid? {
         hi = (hi << 8) | Int(b[i])
         lo = (lo << 8) | Int(b[i + 8])
     }
-    Uuid(hi=hi, lo=lo)
+    Uuid(hi: hi, lo: lo)
 }
 
 /// The UUID of two words, as [Uuid.words] gives them.
-public fun fromWords(hi: Int, lo: Int) -> Uuid = Uuid(hi=hi, lo=lo)
+public fun fromWords(hi: Int, lo: Int) -> Uuid = Uuid(hi: hi, lo: lo)
 
 /// The UUID in `s`: `8-4-4-4-12` hex digits in either case
 /// (`6ba7b810-9dad-11d1-80b4-00c04fd430c8`), the 32 digits alone, in braces
@@ -331,7 +331,7 @@ unsafe fun hyphenated(p: Int) -> Uuid? {
     let p3 = ((t3 << 4) | (t3 >> 8)) & PAIR
     let q3 = ((p3 << 8) | (p3 >> 16)) & QUAD
     let v3 = ((q3 << 16) | (q3 >> 32)) & 4294967295
-    Uuid(hi=(v0 << 32) | v1, lo=(v2 << 32) | v3)
+    Uuid(hi: (v0 << 32) | v1, lo: (v2 << 32) | v3)
 }
 
 /// 32 hex digits at `p`.
@@ -371,7 +371,7 @@ unsafe fun digits(p: Int) -> Uuid? {
     let p3 = ((t3 << 4) | (t3 >> 8)) & PAIR
     let q3 = ((p3 << 8) | (p3 >> 16)) & QUAD
     let v3 = ((q3 << 16) | (q3 >> 32)) & 4294967295
-    Uuid(hi=(v0 << 32) | v1, lo=(v2 << 32) | v3)
+    Uuid(hi: (v0 << 32) | v1, lo: (v2 << 32) | v3)
 }
 
 /// Whether the 9 bytes at `p` are `urn:uuid:` in either case: the letters folded to
@@ -414,5 +414,5 @@ fun parseList(b: [UInt8]) -> Uuid? {
         }
         k += 1
     }
-    Uuid(hi=hi, lo=lo)
+    Uuid(hi: hi, lo: lo)
 }

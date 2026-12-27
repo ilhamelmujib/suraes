@@ -1,0 +1,43 @@
+// A `.case` goes to the parameter that takes it, without its name.
+enum Align { start, center, end }
+
+enum Tone { loud, quiet }
+
+enum Pack { start, end, spread }
+
+struct Style {
+    name: String
+    static let title = Style(name: "title")
+    static let body = Style(name: "body")
+}
+
+struct Node {
+    text: String
+}
+
+fun Text(s: String, style: Style = .body, size: Int = 0, align: Align = .start, tone: Tone? = nil) -> Node =
+    Node(text: "{s}/{style.name}/{size}/{align}/{if let t = tone { "{t}" }}")
+
+fun Row(children: [Node] = [], gap: Int = 0, align: Align = .start, pack: Pack = .start, onTap: (() -> ())? = nil) -> Node =
+    Node(text: "row {children.count} {gap} {align} {pack} {onTap != nil}")
+
+struct Look {
+    size: Int = 1
+    align: Align = .start
+    style: Style
+}
+
+fun main() {
+    print(Text("a", .title, 3).text)
+    print(Text("b", .title, 4, .center).text)
+    print(Text("c", size: 5, .title, align: .end).text)
+    print(Text("f", .quiet, .end).text)
+    print(Row(.center, gap: 8).text)
+    print(Row(.center, .spread, gap: 8) [
+        Text("d", .title)
+        Text("e")
+    ].text)
+    print(Row(gap: 2, .spread, align: .end) { print("tapped") }.text)
+    let l = Look(.center, .title)
+    print(l.size, l.align, l.style.name)
+}

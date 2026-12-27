@@ -1,7 +1,7 @@
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/banner-dark.svg?v=5">
-  <img alt="suraes" src="https://ilhamelmujib.github.io/suraes/assets/readme/banner-light.svg?v=5" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/banner-dark.svg?v=6">
+  <img alt="Suraes" src="https://ilhamelmujib.github.io/suraes/assets/readme/banner-light.svg?v=6" width="100%">
 </picture>
 </p>
 
@@ -23,7 +23,7 @@
   <a href="https://github.com/ilhamelmujib/suraes/releases">Download</a>
 </p>
 
-**suraes** is a statically typed, compiled programming language for AI and systems work:
+**Suraes** is a statically typed, compiled programming language for AI and systems work:
 fast to run, simple to write, and safe by default.
 
 ```suraes
@@ -48,17 +48,17 @@ fun main() {
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/bench-dark.svg?v=5">
-  <img alt="suraes against the fastest other language in each benchmark" src="https://ilhamelmujib.github.io/suraes/assets/readme/bench-light.svg?v=5" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/bench-dark.svg?v=6">
+  <img alt="Suraes against the fastest other language in each benchmark" src="https://ilhamelmujib.github.io/suraes/assets/readme/bench-light.svg?v=6" width="100%">
 </picture>
 </p>
 
-The fastest of eleven languages in all nine benchmarks: suraes against C, C++, Rust, Go,
+The fastest of eleven languages in all nine benchmarks: Suraes against C, C++, Rust, Go,
 Swift, Java, Kotlin, JavaScript, PHP and Python, with the same program in each. Apple M5,
-median of 21 interleaved runs, wall-clock time including process startup; suraes keeps
+median of 21 interleaved runs, wall-clock time including process startup; Suraes keeps
 its overflow and bounds checks on.
 
-| Benchmark (ms) | suraes | C<br><sub>clang 21</sub> | Rust<br><sub>rustc 1.98</sub> | Go<br><sub>go 1.27</sub> | JavaScript<br><sub>Node.js 24</sub> | Python<br><sub>CPython 3.15</sub> |
+| Benchmark (ms) | Suraes | C<br><sub>clang 21</sub> | Rust<br><sub>rustc 1.98</sub> | Go<br><sub>go 1.27</sub> | JavaScript<br><sub>Node.js 24</sub> | Python<br><sub>CPython 3.15</sub> |
 |---|---:|---:|---:|---:|---:|---:|
 | startup | **2.9** | 3.0 | 3.1 | 3.4 | 20.6 | 14.5 |
 | fib | **58.2** | 60.2 | 59.4 | 92.4 | 201 | 2,101 |
@@ -75,8 +75,8 @@ build times.
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/llm-dark.svg?v=5">
-  <img alt="A language model on the CPU: suraes against llama.cpp" src="https://ilhamelmujib.github.io/suraes/assets/readme/llm-light.svg?v=5" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://ilhamelmujib.github.io/suraes/assets/readme/llm-dark.svg?v=6">
+  <img alt="A language model on the CPU: Suraes against llama.cpp" src="https://ilhamelmujib.github.io/suraes/assets/readme/llm-light.svg?v=6" width="100%">
 </picture>
 </p>
 
@@ -117,7 +117,7 @@ suraes new hello    # a project: src/, tests/, README, and a GitHub Actions work
 
 On GitHub, [suraes-template](https://github.com/ilhamelmujib/suraes-template) is the same
 project as a repository template, and [setup-suraes](https://github.com/ilhamelmujib/setup-suraes)
-installs suraes in a workflow.
+installs Suraes in a workflow.
 
 The VS Code extension (`suraes-<version>.vsix`) and the plugin for JetBrains IDEs and
 Android Studio (`suraes-jetbrains-<version>.zip`) are attached to each release. Vim and
@@ -138,14 +138,14 @@ Neovim, Emacs and Sublime Text install from this repository: [editors/](editors/
   </tr>
   <tr>
     <td width="33%" valign="top"><b>Batteries included</b><br>JSON, HTTP and HTTPS, regular expressions, Base64, URLs, UUIDs, structured logging and compression in the standard library.</td>
-    <td width="33%" valign="top"><b>Crypto without OpenSSL</b><br>TLS 1.3 and 1.2, SHA-2, AES-GCM, ECDSA, RSA and Ed25519, written in suraes, on machine code where it counts.</td>
+    <td width="33%" valign="top"><b>Crypto without OpenSSL</b><br>TLS 1.3 and 1.2, SHA-2, AES-GCM, ECDSA, RSA and Ed25519, written in Suraes, on machine code where it counts.</td>
     <td width="33%" valign="top"><b>Packages by name</b><br><code>suraes add redis</code> picks the newest release that fits; one cache per machine and checksums in <code>suraes.lock</code>.</td>
   </tr>
 </table>
 
 ## Packages
 
-Thirty-eight packages for databases, messaging, storage, the web, AI and apps, written in suraes with
+Fifty packages for databases, messaging, storage, the web, AI and apps, written in Suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -176,31 +176,31 @@ Add one with `suraes add postgres`:
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mongodb.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mongodb.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mongodb">mongodb</a></b><br>
       MongoDB with TLS, a pool, sessions and transactions. Ahead of the official Go and Rust drivers at flat reads and inserts.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-nats.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-nats.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/nats">nats</a></b><br>
       NATS with JetStream and key-value. Faster than nats.go and async-nats at publishing and request/reply.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mqtt.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mqtt.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mqtt">mqtt</a></b><br>
       MQTT 3.1.1 and 5.0 over TCP, TLS and WebSocket, QoS 0 to 2, and a client that reconnects by itself.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-amqp.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-amqp.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/amqp">amqp</a></b><br>
       RabbitMQ (AMQP 0-9-1) with confirms, prefetch and TLS. The highest throughput against amqp091-go, amqprs, lapin and pika.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-grpc.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-grpc.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/grpc">grpc</a></b><br>
       gRPC over HTTP/2, with code from <code>.proto</code> files. Servers level with tonic and ahead of grpc-go.
     </td>
@@ -217,7 +217,7 @@ Add one with `suraes add postgres`:
       WebSocket client and server, <code>ws://</code> and <code>wss://</code>, alone or behind <code>web</code>.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-s3.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-s3.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/s3">s3</a></b><br>
       S3, MinIO, R2 and others: multipart, presigned URLs, a pool. 1.7× the small GETs a second of the fastest other SDK.
     </td>
@@ -229,26 +229,26 @@ Add one with `suraes add postgres`:
       Email over STARTTLS or TLS, with attachments and a pool. About twice the messages a second of lettre and smtplib.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mcp.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mcp.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mcp">mcp</a></b><br>
       MCP servers and clients over stdio and HTTP. More calls a second than the official SDKs.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-openai.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-openai.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/openai">openai</a></b><br>
       OpenAI and compatible servers: streaming, tool calls, structured output and embeddings.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-hf.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-hf.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/hf">hf</a></b><br>
       Hugging Face Hub downloads into Python’s cache. A 61-file snapshot in 14 ms (Python: 193 ms).
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-jwt.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-jwt.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jwt">jwt</a></b><br>
       JSON Web Tokens with HS, RS, PS and ES algorithms, JWK, and a JWKS client that caches.
     </td>
@@ -260,12 +260,12 @@ Add one with `suraes add postgres`:
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-yaml.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-yaml.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/yaml">yaml</a></b><br>
       YAML 1.2 into values or your structs. Passes all 402 cases of the yaml-test-suite.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-kafka.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-kafka.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/kafka">kafka</a></b><br>
       Apache Kafka: batching, idempotent producer with gzip, snappy, lz4 and zstd, consumer groups, TLS and SASL. Ahead of franz-go and librdkafka at producing small records; franz-go consumes faster.
     </td>
@@ -277,14 +277,14 @@ Add one with `suraes add postgres`:
       OAuth 2.0 and OpenID Connect: PKCE, client credentials, device flow, ID tokens. RS256 tokens checked 9% faster than go-oidc.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-otel.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-otel.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/otel">otel</a></b><br>
       OpenTelemetry traces and metrics, OTLP over HTTP and Prometheus text. Faster than the Go SDK; the Rust SDK is faster at most.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-anthropic.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-anthropic.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/anthropic">anthropic</a></b><br>
       The Claude API: streaming, tools and a tool loop, thinking, caching, batches. Faster than every official SDK to the first token.
     </td>
@@ -301,7 +301,7 @@ Add one with `suraes add postgres`:
       Background jobs in PostgreSQL: retries, priorities, cron schedules, jobs in your transaction. 1.2–3× River’s throughput.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-clickhouse.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-clickhouse.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/clickhouse">clickhouse</a></b><br>
       ClickHouse over the native protocol: columnar blocks, LZ4 and ZSTD, a pool, TLS. Faster than ch-go at round trips; ch-go inserts faster.
     </td>
@@ -315,17 +315,17 @@ Add one with `suraes add postgres`:
     <td width="50%" valign="top">
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-templates.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/templates">templates</a></b><br>
-      HTML templates compiled to suraes functions, checked by the compiler, with escaping and layouts. 5.5× as fast as templ.
+      HTML templates compiled to Suraes functions, checked by the compiler, with escaping and layouts. 5.5× as fast as templ.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-ui.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ui">ui</a></b><br>
-      Declarative UI for iOS, Android and macOS that suraes draws itself, like Flutter: no Swift, Kotlin or Java. Less memory than Compose and Flutter on Android.
+      Declarative UI for iOS, Android and macOS that Suraes draws itself, like Flutter: no Swift, Kotlin or Java. Less memory than Compose and Flutter on Android.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-markdown.svg?v=5" width="40" align="left" alt="">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-markdown.svg?v=6" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/markdown">markdown</a></b><br>
       Markdown to HTML: all of CommonMark and GitHub’s extensions, footnotes, alerts and heading ids, with a safe mode for text from users. Ahead of goldmark and comrak, with less memory than either.
     </td>
@@ -378,6 +378,78 @@ Add one with `suraes add postgres`:
       Checks the webhooks that come in, from GitHub, Stripe, Slack, Shopify and all who follow Standard Webhooks, and signs and sends your own. No other package and no service.
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-pdf.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pdf">pdf</a></b><br>
+      PDF documents, laid out for you: text, tables that go on over the pages, pictures and QR codes, with your own fonts, of which only the letters in use are stored. No browser, no other program.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-xlsx.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/xlsx">xlsx</a></b><br>
+      Excel workbooks: exports from your structs with formats, totals and filters, and uploads read back into them, with the cell named when something does not fit. No Excel, no other package.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-auth.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/auth">auth</a></b><br>
+      Signing in with a password and a second step: Argon2id, the six digits of authenticator apps, and codes on paper, each good only once. No service, no other package.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-session.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/session">session</a></b><br>
+      Who is signed in, on which devices: the cookie of a web app, the token of a phone, and signing out everywhere. In memory, Redis or PostgreSQL.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-elasticsearch.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/elasticsearch">elasticsearch</a></b><br>
+      Elasticsearch and OpenSearch: your structs in, your structs back, with queries, groups and highlights that need no JSON. No other package.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-sqlserver.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sqlserver">sqlserver</a></b><br>
+      Microsoft SQL Server: queries into your structs, bulk loads, transactions and a pool. No other package.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-dynamodb.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/dynamodb">dynamodb</a></b><br>
+      Amazon DynamoDB: your structs are the items, with conditions, updates, transactions and batches that need no JSON. No other package.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-stripe.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/stripe">stripe</a></b><br>
+      Stripe: checkout pages, payments, refunds, subscriptions and webhooks, and any other request of its API in one line. No other package.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-telegram.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/telegram">telegram</a></b><br>
+      Telegram: bots that answer messages and buttons, send files and take webhooks, and any other method of the API in one line. No other package.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-slack.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/slack">slack</a></b><br>
+      Slack: apps that answer messages, commands and buttons, without an address on the internet, and any method of the API in one line.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-cassandra.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cassandra">cassandra</a></b><br>
+      Apache Cassandra and ScyllaDB: rows as your structs, pages, batches, conditions, vectors, and TLS.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-gemini.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/gemini">gemini</a></b><br>
+      Google's Gemini models: conversations, answers as your structs, functions as tools, streams, pictures, speech and embeddings.
+    </td>
+  </tr>
 </table>
 
 The [Packages page](https://ilhamelmujib.github.io/suraes/packages.html) has each one's benchmarks, with the workloads it loses.
@@ -388,7 +460,7 @@ The [Packages page](https://ilhamelmujib.github.io/suraes/packages.html) has eac
 |---|---|
 | [`std/`](std/), [`prelude/`](prelude/) | The standard library and the declarations of the built-in API |
 | [`examples/`](examples/) | Runnable example programs |
-| [`docs/`](docs/) | The language reference, coding conventions, project layout, doc comments, and what suraes took from other languages |
+| [`docs/`](docs/) | The language reference, coding conventions, project layout, doc comments, and what Suraes took from other languages |
 | [`editors/vscode/`](editors/vscode/) | The VS Code extension |
 | [`releases/`](releases/) | The release notes |
 | [`CHANGELOG.md`](CHANGELOG.md) | The changes in each version |
@@ -405,6 +477,6 @@ updated automatically from the development repository; please report bugs and id
 ## License
 
 - The `suraes` binaries are free to use, including commercially, under the
-  [suraes Binary License](LICENSE-BINARY.md). Programs you compile are yours.
+  [Suraes Binary License](LICENSE-BINARY.md). Programs you compile are yours.
 - The contents of this repository are published under the
   [Apache License 2.0](LICENSE-APACHE).

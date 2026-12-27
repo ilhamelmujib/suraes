@@ -1,13 +1,13 @@
-# suraes for JetBrains IDEs and Android Studio
+# Suraes for JetBrains IDEs and Android Studio
 
-Language support for [suraes](https://github.com/ilhamelmujib/suraes) in IntelliJ IDEA,
+Language support for [Suraes](https://github.com/ilhamelmujib/suraes) in IntelliJ IDEA,
 Android Studio, PyCharm, GoLand, CLion, WebStorm, RustRover, Rider and the other
 JetBrains IDEs, from 2025.3 (Android Studio Panda 1).
 
 - Syntax highlighting for `.sur` files, with the grammar of the VS Code extension.
 - Diagnostics, hover with types and documentation, go to definition, and formatting
-  from the suraes language server (`suraes lsp`).
-- **Run suraes File** and **Test suraes File**, in the context menu of the editor and
+  from the Suraes language server (`suraes lsp`).
+- **Run Suraes File** and **Test Suraes File**, in the context menu of the editor and
   of the Project view: the file runs in the Run window.
 - Comment toggling and bracket matching.
 - **Tools | Set Up Hermes (Free AI Agent)**: an AI agent with free models, for the AI Chat of
@@ -20,10 +20,10 @@ The chat of the VS Code extension itself is not in this plugin.
 ## Requirements
 
 - The `suraes` command. When there is none, a bar over the `.sur` file offers **Install
-  suraes** (macOS and Linux): it downloads the newest release from GitHub, checks it against
+  Suraes** (macOS and Linux): it downloads the newest release from GitHub, checks it against
   the release's SHA256SUMS, and puts it in `~/.suraes/bin`. One that is there already is
   found on the `PATH`, in `~/.suraes/bin`, `~/.local/bin`, Homebrew and Nix; for any other
-  place, set **Settings | Tools | suraes**. Other ways to install:
+  place, set **Settings | Tools | Suraes**. Other ways to install:
   [installation guide](https://ilhamelmujib.github.io/suraes/install.html).
 - The plugin [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij), which connects
   the IDE to the language server. The IDE installs it together with this plugin. It is
@@ -32,7 +32,7 @@ The chat of the VS Code extension itself is not in this plugin.
 
 ## Installing
 
-From the marketplace: **Settings | Plugins | Marketplace**, search for **suraes**.
+From the marketplace: **Settings | Plugins | Marketplace**, search for **Suraes**.
 
 From a release: download `suraes-jetbrains-<version>.zip` from the
 [releases](https://github.com/ilhamelmujib/suraes/releases), then **Settings | Plugins |

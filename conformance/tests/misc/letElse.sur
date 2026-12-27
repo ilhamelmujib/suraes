@@ -33,7 +33,7 @@ fun sumPair(p: (Int, Int)?) -> Int {
 }
 
 fun main() {
-    let users = [User(id=1, name="Ana"), User(id=2, name="Budi")]
+    let users = [User(id: 1, name: "Ana"), User(id: 2, name: "Budi")]
     print(nameOf(users, 2))
     print(nameOf(users, 9))
     print(areaOfRect(Shape.rect(2.0, 3.0)))

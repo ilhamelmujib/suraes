@@ -5,7 +5,7 @@ class Config {
 }
 
 fun main() {
-    let c = Config(name="a", size=1)
+    let c = Config(name: "a", size: 1)
     c.size = 2
     c.name = "b"
 }

@@ -50,8 +50,8 @@ fun main() {
     var a = 1
     var b = 2
     var xs = [1, 2, 3]
-    var p = P(x=1, ys=[])
-    var ps = [P(x=1, ys=[]), P(x=2, ys=[])]
+    var p = P(x: 1, ys: [])
+    var ps = [P(x: 1, ys: []), P(x: 2, ys: [])]
     var m = ["k": 1]
     swap2(&a, &b)
     swap2(&a, &a)
@@ -100,15 +100,15 @@ fun main() {
         out[0] = 1
     }
     let n = arena {
-        let nd = Node(v=1)
+        let nd = Node(v: 1)
         nd
     }
     let nv = arena {
-        let nd = Node(v=1)
+        let nd = Node(v: 1)
         nd.v
     }
     let pair = arena {
-        (1, [Node(v=2)])
+        (1, [Node(v: 2)])
     }
     print(a, b, xs, p.x, count, out, n.v, nv, pair.0, mkAdder()(), keepOk { 1 }())
 }

@@ -1,0 +1,81 @@
+// A type with a `toString()` of its own is shown with it in a text and by `print`.
+import std.uuid
+
+struct Money {
+    cents: Int
+    fun toString() -> String = "Rp{self.cents}"
+}
+
+struct Colour {
+    code: String
+}
+
+extension Colour {
+    fun toString() -> String = self.code
+}
+
+enum Size {
+    small
+    of(Int)
+
+    fun toString() -> String = when self {
+        .small -> "S"
+        .of(n) -> "{n} pt"
+    }
+}
+
+class Account {
+    owner: String
+    fun toString() -> String = "account of {self.owner}"
+}
+
+struct Pair[T] {
+    a: T
+    b: T
+    fun toString() -> String = "{self.a} and {self.b}"
+}
+
+struct Older {
+    fun to_str() -> String = "older"
+}
+
+// (one that needs something is not the text of the value)
+struct Price {
+    n: Int
+    fun toString(unit: String) -> String = "{self.n} {unit}"
+}
+
+// (nor is one that changes it)
+struct Ticket {
+    n: Int
+    mut fun toString() -> String {
+        self.n += 1
+        "ticket"
+    }
+}
+
+protocol Named {
+    fun name() -> String
+}
+
+extension Money: Named {
+    fun name() -> String = "money"
+}
+
+fun shown[T](x: T) -> String = "<{x}>"
+
+fun main() {
+    let m = Money(5)
+    print(m, "{m}!", shown(m))
+    print("{Colour("#ff0000")}80", Colour("red"))
+    print(Size.small, "{Size.of(3)}")
+    print(Account(owner: "Ana"), "{Pair(a: m, b: Money(7))}", Older())
+    // inside a list, an optional or another value it is written out, as text is in quotes
+    print([m], some(m), (m, 1))
+    print(Price(3), Price(3).toString("kg"), Ticket(n: 1))
+    let n: any Named = m
+    print("{n}", m.toString())
+    let id = uuid.parse("0194f6c1-8a2e-7c3d-9b1e-4f6a2d8c0e17").unwrap()
+    print("order {id}")
+    print("{m.name():>8}|")
+}

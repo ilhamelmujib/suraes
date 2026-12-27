@@ -1,0 +1,75 @@
+// `fails` after the parameters: the function gives a `Result`.
+enum Trouble {
+    offline
+    code(Int)
+}
+
+typealias Failure = Trouble
+
+enum Intent {
+    loaded([Int]) fails
+    sent(count: Int) fails String
+    removed fails
+    closed
+}
+
+protocol Store {
+    fun all() fails -> [Int]
+    fun remove(id: Int) fails
+}
+
+struct Memory: Store {
+    kept: [Int]
+    fun all() fails -> [Int] = if kept.isEmpty { err(.offline) } else { kept }
+    fun remove(id: Int) fails {
+        if !kept.contains(id) {
+            return err(.code(id))
+        }
+        print("removed {id}")
+    }
+}
+
+fun half(n: Int) fails -> Int {
+    if n % 2 == 1 {
+        return err(.code(n))
+    }
+    n / 2
+}
+
+fun named(s: String) fails String -> Int? = if s == "" { err("empty") } else { s.count }
+
+fun twice(n: Int, f: (Int) fails -> Int) fails -> Int = f(f(n)?)
+
+fun each[T](xs: [T], f: (T) fails) fails where T: Hashable {
+    for x in xs {
+        f(x)?
+    }
+}
+
+fun told(i: Intent) -> String = when i {
+    .loaded(.ok(xs)) -> "loaded {xs}"
+    .loaded(.err(.offline)) -> "offline"
+    .loaded(.err(.code(c))) -> "code {c}"
+    .sent(r) -> "sent {r.ok() ?? -1}"
+    .removed(r) -> "removed {r.isOk()}"
+    .closed -> "closed"
+}
+
+// a name like any other elsewhere
+fun count(fails: Int) -> Int {
+    let more = fails + 1
+    more
+}
+
+fun main() fails {
+    let m = Memory(kept: [1, 2])
+    let s: any Store = m
+    print(told(.loaded(s.all())), told(.loaded(Memory(kept: []).all())), told(.loaded(err(.code(4)))))
+    print(told(.sent(count: ok(3))), told(.sent(count: err("no"))), told(.removed(s.remove(9))), told(.closed))
+    s.remove(1)?
+    print(half(8)?, half(3).isErr(), twice(12, half)?, twice(6, half).isErr())
+    print(named("abc").ok(), named("").isErr())
+    each([2, 4], { n -> print(half(n)?) })?
+    print(each([2, 3], { n -> print(half(n)?) }).isErr())
+    print(count(fails: 2))
+}

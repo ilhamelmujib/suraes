@@ -10,7 +10,7 @@
 //!     let ids = tok.encode("Hello, world!")
 //!     print(ids)                  // [9707, 11, 1879, 0]
 //!     print(tok.decode(ids))      // Hello, world!
-//!     let prompt = chatml([Message(role="user", content="Hi!")])
+//!     let prompt = chatml([Message(role: "user", content: "Hi!")])
 //!     print(tok.encode(prompt))   // [151644, 872, 198, 13048, 0, 151645, 198, 151644, 77091, 198]
 //!     ok(())
 //! }
@@ -32,7 +32,7 @@
 //! another Unicode normal form can give different ids than it does (llama.cpp does the
 //! same as this module).
 //!
-//! This module is written in suraes and embedded in the compiler (see
+//! This module is written in Suraes and embedded in the compiler (see
 //! `tools/genstd.sur`); its Unicode tables come from `tools/genunicode.sur`.
 
 import std.ai.io.{Gguf}

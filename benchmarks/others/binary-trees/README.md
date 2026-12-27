@@ -14,7 +14,7 @@
 - `treeNode*` with `malloc`: a `class TreeNode` with `left: TreeNode?` and
   `right: TreeNode?`. A class is a counted reference, so the port also counts references,
   which the C program does not.
-- `DeleteTree()` and `free`: there is no explicit free in suraes. A tree is freed when its
+- `DeleteTree()` and `free`: there is no explicit free in Suraes. A tree is freed when its
   last reference goes away: `tempTree` at the end of each iteration, the stretch tree
   when `stretchTree` is set to `nil`.
 - `ItemCheck` tests only `left` for NULL; the port binds `left` with `let … else` and

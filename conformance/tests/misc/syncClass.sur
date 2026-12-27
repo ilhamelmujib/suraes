@@ -18,7 +18,7 @@ struct Point {
 }
 
 fun main() {
-    let c = Config(name="cfg", size=3)
+    let c = Config(name: "cfg", size: 3)
     let total = Atomic(0)
     scope {
         for i in 0..<4 {
@@ -43,8 +43,8 @@ fun main() {
     }
     print(m.with { k -> k.items.count })
     // a `let` field of a struct: the struct can still be replaced as a whole
-    var p = Point(x=1, y=2)
+    var p = Point(x: 1, y: 2)
     p.y = 5
-    p = Point(x=7, y=p.y)
+    p = Point(x: 7, y: p.y)
     print(p.x, p.y)
 }

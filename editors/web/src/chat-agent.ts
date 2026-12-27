@@ -1,4 +1,4 @@
-// An agent over the chat gate (gate/gate.ts), the suraes server's door to its router:
+// An agent over the chat gate (gate/gate.ts), the Suraes server's door to its router:
 // OpenAI's chat completions, streamed. The conversation is kept here and each message
 // is sent with it; the gate adds the language (llms-full.txt) as the system message.
 // The streamed answer becomes the chat's events.

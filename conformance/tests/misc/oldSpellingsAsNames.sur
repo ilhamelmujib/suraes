@@ -31,7 +31,7 @@ fun apply(fn: (Int) -> Int, x: Int) -> Int = fn(x)
 fun total(shapes: [dyn Shape]) -> Int = shapes.map { s -> s.area() }.sum()
 
 fun main() {
-    let g = Gate(and=true, or=false, not=true, trait="kind")
+    let g = Gate(and: true, or: false, not: true, trait: "kind")
     print(g.and, g.or, g.not, g.trait)
     let and = g.and
     let or = g.or
@@ -57,7 +57,7 @@ fun main() {
     var c = Counter()
     c.add(5)
     print(c.n)
-    print(total([Square(side=2), Square(side=3)]))
+    print(total([Square(side: 2), Square(side: 3)]))
     let nothing: Int? = none
     print(nothing ?? -1)
 }

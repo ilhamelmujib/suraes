@@ -28,7 +28,7 @@ fun main() {
     print(long[270:])
 
     // appended to a field, and a literal start that is shared
-    var l = Line(text="x")
+    var l = Line(text: "x")
     let shared = l.text
     for i in 0..<5 {
         l.text += pick(i).toString()

@@ -20,7 +20,7 @@ extension Point: Named {
     fun label() -> String = "geo({x}, {y})"
 }
 
-public fun make(x: Int, y: Int) -> Point = Point(x=x, y=y)
+public fun make(x: Int, y: Int) -> Point = Point(x: x, y: y)
 
 public fun describe(k: Kind) -> String = when k {
     .flat -> "geo flat"

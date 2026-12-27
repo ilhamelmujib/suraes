@@ -9,7 +9,7 @@ struct M {
 }
 
 fun main() -> Result[(), Error] {
-    M(w=2.5).save("m.safetensors")?
+    M(w: 2.5).save("m.safetensors")?
     let back = M.load("m.safetensors")?
     print(back.w, back.t, back.tag)
     io.saveNpy("a.npy", arange(6).reshape(2, 3))?

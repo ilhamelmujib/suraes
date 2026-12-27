@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-language micro-benchmark runner for the suraes research.
+"""Cross-language micro-benchmark runner for the Suraes research.
 
 Usage: python3 benchmarks/run.py [runs] [--only=Lang,Lang]   (default 21 runs per cell)
 
@@ -35,7 +35,7 @@ BENCHES = ["noop", "fib", "mandel", "hashmap", "trees", "nbody", "wordfreq", "so
 # noop measures process start-up (about a millisecond), where the noise of a single
 # run is as large as the differences between languages: more runs per round
 REPEAT = {"noop": 5}
-# the suraes compiler: $SURAES, the one bootstrap/build.sh builds in the development
+# the Suraes compiler: $SURAES, the one bootstrap/build.sh builds in the development
 # repository, or `suraes` on the PATH (a release)
 BOOTSTRAP = os.path.join(ROOT, "..", "bootstrap", "build.sh")
 SURAES = os.environ.get("SURAES") or (
@@ -70,9 +70,9 @@ LANGS = {
     "JavaScript": ("bench.js", None, ["node", s("bench.js")], ["node", "--version"]),
     "PHP": ("bench.php", None, ["php", "-d", "memory_limit=-1", s("bench.php")], ["php", "--version"]),
     "Python": ("bench.py", None, ["python3", s("bench.py")], ["python3", "--version"]),
-    # `suraes build`: compiler, backend, and runtime written in suraes.
-    "suraes": ("bench.sur", [SURAES, "build", s("bench.sur"), "-o", b("suraes_bench")],
-               [b("suraes_bench")], ["echo", "suraes (self-hosted)"]),
+    # `suraes build`: compiler, backend, and runtime written in Suraes.
+    "Suraes": ("bench.sur", [SURAES, "build", s("bench.sur"), "-o", b("suraes_bench")],
+               [b("suraes_bench")], ["echo", "Suraes (self-hosted)"]),
 }
 
 
@@ -110,7 +110,7 @@ def main():
         shutil.rmtree(BUILD, ignore_errors=True)
     os.makedirs(BUILD, exist_ok=True)
     langs = {k: v for k, v in LANGS.items() if only is None or k in only}
-    if "suraes" in langs and not os.environ.get("SURAES") and os.path.exists(BOOTSTRAP):
+    if "Suraes" in langs and not os.environ.get("SURAES") and os.path.exists(BOOTSTRAP):
         subprocess.run(["sh", BOOTSTRAP], check=True, capture_output=True)
 
     results = {
@@ -132,7 +132,7 @@ def main():
         info = {"version": version(vcmd), "loc": loc(s(src)), "build_s": None, "bench": {},
                 "command": " ".join(os.path.basename(x) if os.sep in x else x for x in (build or run))}
         if build:
-            # a warm-up build first, so caches (Go's build cache, the suraes
+            # a warm-up build first, so caches (Go's build cache, the Suraes
             # runtime object) are filled the same way for every language
             subprocess.run(build, check=True, capture_output=True)
             times = []
@@ -192,10 +192,10 @@ def write_md(r):
         "runs' peak resident memory.",
         "",
     ]
-    if "suraes" in langs:
+    if "Suraes" in langs:
         lines += [
             "*suraes* is an executable from `suraes build` (compiler, backend, and runtime "
-            "written in suraes, built without Rust). Overflow and index bounds checks stay enabled.",
+            "written in Suraes, built without Rust). Overflow and index bounds checks stay enabled.",
             "",
         ]
     for bench in BENCHES:

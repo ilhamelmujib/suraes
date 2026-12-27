@@ -1,5 +1,5 @@
 #!/bin/bash
-# suraes-sandbox 2 (written by the suraes extension; a newer one replaces it)
+# suraes-sandbox 2 (written by the Suraes extension; a newer one replaces it)
 # Run Hermes locked to one folder (HERMES_PROJECT, else the current one) with
 # bubblewrap: it writes only there (and in its own state, caches, temp), and sees of the
 # home folder only the project and the tools it needs. The macOS one is sandbox.sb.
@@ -18,7 +18,7 @@ if [ -n "$refused" ]; then
   exit 1
 fi
 if ! command -v bwrap >/dev/null; then
-  echo "hermes-here: bubblewrap (bwrap) is not installed. Run \"suraes: Set Up Hermes\"." >&2
+  echo "hermes-here: bubblewrap (bwrap) is not installed. Run \"Suraes: Set Up Hermes\"." >&2
   exit 1
 fi
 
@@ -105,6 +105,6 @@ if [ ! -t 0 ] || [ "$(cat /proc/sys/dev/tty/legacy_tiocsti 2>/dev/null)" != 0 ];
 fi
 
 # --cli: classic REPL, runs tools in this (sandboxed) process, not in a background gateway.
-# `hermes-here acp` (editors: the suraes chat panel) runs the ACP server instead.
+# `hermes-here acp` (editors: the Suraes chat panel) runs the ACP server instead.
 if [ "$1" != acp ]; then set -- --cli "$@"; fi
 exec bwrap "${args[@]}" -- "$H/.local/bin/hermes" "$@"

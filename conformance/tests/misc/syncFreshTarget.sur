@@ -17,7 +17,7 @@ class Holder {
 }
 
 fun main() {
-    let h = Holder(shards=[Mutex(Shard())], locks=[RwLock([1, 2])], counts=[Atomic(5)], chans=[Channel[String](4)])
+    let h = Holder(shards: [Mutex(Shard())], locks: [RwLock([1, 2])], counts: [Atomic(5)], chans: [Channel[String](4)])
     print(h.at(0).with { s -> s.n + 1 })
     h.at(0).with { s -> s.n = 7 }
     print(h.shards[0].with { s -> s.n })

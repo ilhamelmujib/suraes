@@ -61,8 +61,8 @@ fun main() {
     n0 = live()
     var m = Mlp()
     var m2 = Mlp()
-    var adam = Adam(lr=0.01)
-    var sgd = Sgd(lr=0.1, momentum=0.9)
+    var adam = Adam(lr: 0.01)
+    var sgd = Sgd(lr: 0.1, momentum: 0.9)
     var total = 0.0
     for _ in 0..<50 {
         let (l, g) = valueAndGrad(netloss)(m, x, y)
@@ -73,7 +73,7 @@ fun main() {
     check("training", n0 + 8)
 
     n0 = live()
-    let p = P(w=tensor([0.5, -0.25, 1.5]), b=0.1)
+    let p = P(w: tensor([0.5, -0.25, 1.5]), b: 0.1)
     let x5 = randn(5, 3)
     let q = tensor([0.3, 1.2, 0.8, 2.5]).cast[Float64]()
     for _ in 0..<20 {
@@ -93,7 +93,7 @@ fun main() {
         }
         let idx = r.flatten().argsort()
         total += Double(r.flatten()[idx].sum()) + Double(r[1][2]) + Double(r[0, 1:3].sum())
-        total += Double(stack([r[0], r[1]]).sum()) + Double(concat([r, r], axis=1).mean())
+        total += Double(stack([r[0], r[1]]).sum()) + Double(concat([r, r], axis: 1).mean())
         total += Double(r.reshape(4, 3).transpose().sum()) + Double(zeros(2, 3).sum())
         total += Double(tensor([[1.0, 2.0], [3.0, 4.0]]).sum()) + Double("{r:.2}".count)
         total += Double(mse(r, r * 0.5)) + Double(r.norm())
@@ -102,7 +102,7 @@ fun main() {
 
     n0 = live()
     for _ in 0..<10 {
-        for (bx, by) in batches(Dataset(x=x, y=y), size=5, shuffle=true) {
+        for (bx, by) in batches(Dataset(x: x, y: y), size: 5, shuffle: true) {
             total += Double(bx.sum()) + Double(by.cast[Float]().sum())
         }
     }
@@ -124,7 +124,7 @@ fun main() {
 
     // `some(p)` as an argument: the option (a copy of the gradients' parameters) is freed
     n0 = live()
-    let p = P(w=randn(3), b=0.5)
+    let p = P(w: randn(3), b: 0.5)
     let xs = randn(5, 3)
     for _ in 0..<3 {
         let g = grad(fOptional)(p, xs)

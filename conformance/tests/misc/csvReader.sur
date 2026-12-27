@@ -31,11 +31,11 @@ fun showAs(r: Result[[[String]], Error], sep: Char) -> String {
 /// `text` with `,` as separator, read with every separator: the fast path for `;`,
 /// tab, `|`, and `,`, and the character path for `§`. All must give the same records.
 fun sameEverywhere(name: String, text: String, trim: Bool = false, comment: Char? = nil) {
-    let base = show(csv.parse(text, trim=trim, comment=comment))
+    let base = show(csv.parse(text, trim: trim, comment: comment))
     var all = true
     for sep in [';', '\t', '|', '§'] {
         let t = text.replace(",", sep.toString())
-        let got = showAs(csv.parse(t, sep=sep, trim=trim, comment=comment), sep)
+        let got = showAs(csv.parse(t, sep: sep, trim: trim, comment: comment), sep)
         if got != base {
             all = false
             print("  {name}: sep {sep} gave {got}")
@@ -45,7 +45,7 @@ fun sameEverywhere(name: String, text: String, trim: Bool = false, comment: Char
 }
 
 fun lines(text: String, trim: Bool = false) -> Result[String, Error] {
-    let r = csv.Reader.of(text, trim=trim)
+    let r = csv.Reader.of(text, trim: trim)
     var out: [String] = []
     while let some(rec) = r.next()? {
         out.append("{r.line}:{rec}")
@@ -76,14 +76,14 @@ fun main() -> Result[(), Error] {
     sameEverywhere("quoted empty", "\"\",\"\"\n\"\"\"\"\n")
     sameEverywhere("utf8", "héllo,日本語,😀\n\"ü,ö\",x\n")
     sameEverywhere("bom", "\u{FEFF}a,b\n1,2\n")
-    sameEverywhere("comment", "# one\na,b\n#two\r\nc,d\n#", comment='#')
-    sameEverywhere("comment only", "#a\n#b\n", comment='#')
-    sameEverywhere("trim", "  a , b  ,\" q \" ,  \n x,  \"y\"  \n  ,  \n", trim=true)
-    sameEverywhere("no trim", "  a , b  ,\" q \" ,  \n", trim=false)
+    sameEverywhere("comment", "# one\na,b\n#two\r\nc,d\n#", comment: '#')
+    sameEverywhere("comment only", "#a\n#b\n", comment: '#')
+    sameEverywhere("trim", "  a , b  ,\" q \" ,  \n x,  \"y\"  \n  ,  \n", trim: true)
+    sameEverywhere("no trim", "  a , b  ,\" q \" ,  \n", trim: false)
     sameEverywhere("unclosed", "a\n\"ab")
     sameEverywhere("unclosed after lines", "a\nb\n\"x\ny\nz")
     sameEverywhere("after quote", "a,b\n\"a\"b\n")
-    sameEverywhere("after quote trim", "a, \"x\" y\n", trim=true)
+    sameEverywhere("after quote trim", "a, \"x\" y\n", trim: true)
     sameEverywhere("one", "x")
     sameEverywhere("none", "")
     sameEverywhere("only break", "\n")
@@ -95,15 +95,15 @@ fun main() -> Result[(), Error] {
     print(csv.parse("a\n\"b\n\"\"\n\n\"c\"d\n"))
 
     // ---- the options and what they do not do
-    print(csv.parse("a;b\n1;\"x;y\"\n", sep=';'))
-    print(csv.parse("a\tb\n1\t\"x\ty\"\n", sep='\t'))
-    print(csv.parse("a|b\n", sep='|'))
-    print(csv.parse("a§b\n1§\"x§y\"\n", sep='§'))
-    print(csv.parse("# x\n// y\na,b\n", comment='#'))
-    print(csv.parse("§ x\na§b\n", sep='§', comment='§'))
-    print(csv.parse(" a , \"b\" \n", trim=true))
-    print(csv.parse(" \ta\t , b\t\n\t\t\n", trim=true))
-    print(csv.parse(" a\t\t b \t\n", sep='\t', trim=true))
+    print(csv.parse("a;b\n1;\"x;y\"\n", sep: ';'))
+    print(csv.parse("a\tb\n1\t\"x\ty\"\n", sep: '\t'))
+    print(csv.parse("a|b\n", sep: '|'))
+    print(csv.parse("a§b\n1§\"x§y\"\n", sep: '§'))
+    print(csv.parse("# x\n// y\na,b\n", comment: '#'))
+    print(csv.parse("§ x\na§b\n", sep: '§', comment: '§'))
+    print(csv.parse(" a , \"b\" \n", trim: true))
+    print(csv.parse(" \ta\t , b\t\n\t\t\n", trim: true))
+    print(csv.parse(" a\t\t b \t\n", sep: '\t', trim: true))
     print(csv.parse("\u{FEFF}\u{FEFF}a\n"))
 
     // ---- Reader.open over files bigger than a piece (64 KiB)
@@ -184,7 +184,7 @@ fun main() -> Result[(), Error] {
 
     // options on a file
     fs.writeText(path, "\u{FEFF}# list\n a ; b \n 1 ;\"2;3\"\n")?
-    r = csv.Reader.open(path, sep=';', comment='#', trim=true)?
+    r = csv.Reader.open(path, sep: ';', comment: '#', trim: true)?
     print(r.next()?, r.line, r.next()?, r.line, r.next()?)
 
     // a file that is not UTF-8, and one that is missing
@@ -253,10 +253,10 @@ fun main() -> Result[(), Error] {
 
     // ---- the writer
     print(csv.quote(" a"), csv.quote("a "), csv.quote("\ta"), csv.quote("a\t"), csv.quote("a b"), csv.quote("a,b"), csv.quote(""), csv.quote("é"))
-    print(csv.quote("a;b", sep=';'), csv.quote("a;b"), csv.quote("a§b", sep='§'), csv.quote(" é", sep='§'))
+    print(csv.quote("a;b", sep: ';'), csv.quote("a;b"), csv.quote("a§b", sep: '§'), csv.quote(" é", sep: '§'))
     print(csv.format([["a", "b c", " d", "e,", "f\"g", "h\ni"], [""], ["x"]]))
-    print(csv.format([["a;b", "c"]], sep=';'))
-    print(csv.format([["a§b", "c", " d"]], sep='§'))
+    print(csv.format([["a;b", "c"]], sep: ';'))
+    print(csv.format([["a§b", "c", " d"]], sep: '§'))
     let w = csv.Writer.text()
     w.field("ana")
     w.int(12)
@@ -270,7 +270,7 @@ fun main() -> Result[(), Error] {
     w.write(["x", "y"])?
     print(w.out())
     print(w.out() == "")
-    let ws = csv.Writer.text(sep='§')
+    let ws = csv.Writer.text(sep: '§')
     ws.int(5)
     ws.field("a§b")
     ws.end()
@@ -322,7 +322,7 @@ fun main() -> Result[(), Error] {
         n2 += 1
     }
     print("streaming round trip", n2, good)
-    let wf2 = csv.Writer.create(path, sep=';')?
+    let wf2 = csv.Writer.create(path, sep: ';')?
     wf2.field("x;y")
     wf2.int(1)
     wf2.end()
@@ -336,7 +336,7 @@ fun main() -> Result[(), Error] {
     fs.remove(path)?
 
     // ---- tables
-    let t = csv.read_table("a;b\n1;2\n\n3;\"x\ny\"\n4;5\n", sep=';')?
+    let t = csv.read_table("a;b\n1;2\n\n3;\"x\ny\"\n4;5\n", sep: ';')?
     print(t.header, t.rows, t.lines)
     print(csv.read_table("a,b\n1\n"), csv.read_table("a,b\n1,2\n3,4,5\n"))
     ok(())

@@ -29,6 +29,6 @@ struct Bag[K: Hashable + Equatable] {
 fun main() {
     print(uniq([1, 2, 2, 3]), uniq(["a", "a"]))
     print(one(5), one("x"))
-    let b = Bag(items = ["a", "b", "a"])
+    let b = Bag(items: ["a", "b", "a"])
     print(b.counts())
 }

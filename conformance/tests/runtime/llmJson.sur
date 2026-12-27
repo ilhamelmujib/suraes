@@ -265,7 +265,7 @@ fun many[T: Json](model: Llm, n: Int, sampler: Sampler) -> (Int, Int) {
         if let some(x) = s.seed {
             s.seed = some(x + i)
         }
-        when m.generateAs[T]("hello {i}", maxTokens=480, sampler=s) {
+        when m.generateAs[T]("hello {i}", maxTokens: 480, sampler: s) {
             ok(_) -> {
                 good += 1
             }
@@ -284,20 +284,20 @@ fun many[T: Json](model: Llm, n: Int, sampler: Sampler) -> (Int, Int) {
 /// (The models are loaded here: Windows cannot remove a file that tensors still map, so
 /// `main` removes it after this returns.)
 fun check(path: String) -> Result[(), Error] {
-    var m = Llm.load(path, contextLength=512)?
+    var m = Llm.load(path, contextLength: 512)?
 
     // 100 prompts, sampled: every value decodes or runs out of tokens
-    let (items, itemsLong) = many[Item](m, 100, Sampler(temperature=1.0, seed=1))
+    let (items, itemsLong) = many[Item](m, 100, Sampler(temperature: 1.0, seed: 1))
     print("items", items + itemsLong, items >= 50)
-    let (nodes, nodesLong) = many[Node](m, 30, Sampler(temperature=1.0, seed=7))
+    let (nodes, nodesLong) = many[Node](m, 30, Sampler(temperature: 1.0, seed: 7))
     print("nodes", nodes + nodesLong, nodes >= 10)
-    let (lists, listsLong) = many[[UInt8]](m, 30, Sampler(temperature=0.0))
+    let (lists, listsLong) = many[[UInt8]](m, 30, Sampler(temperature: 0.0))
     print("lists", lists + listsLong, lists >= 10)
-    let (maps, mapsLong) = many[[Int: Bool]](m, 30, Sampler(temperature=1.0, seed=3))
+    let (maps, mapsLong) = many[[Int: Bool]](m, 30, Sampler(temperature: 1.0, seed: 3))
     print("maps", maps + mapsLong, maps >= 10)
 
     // the text of a typed value is compact JSON of its schema
-    let text = m.generateJson("hi", json.schema[Kind](), sampler=Sampler(temperature=0.0)) { _ -> }?
+    let text = m.generateJson("hi", json.schema[Kind](), sampler: Sampler(temperature: 0.0)) { _ -> }?
     print("kind", text == "\"small\"" || text == "\"medium\"" || text == "\"large\"")
     print("schema", json.schema[(UInt8, Kind?)]())
 
@@ -306,7 +306,7 @@ fun check(path: String) -> Result[(), Error] {
     for (lo, hi) in [(6, 7), (37, 42), (-15, -11), (100, 120)] {
         var good = 0
         for i in 0..<40 {
-            let r = m.generateJson("n {i}", "{{\"type\":\"integer\",\"minimum\":{lo},\"maximum\":{hi}}}", maxTokens=8, sampler=Sampler(temperature=1.0, seed=i + 1)) { _ -> }
+            let r = m.generateJson("n {i}", "{{\"type\":\"integer\",\"minimum\":{lo},\"maximum\":{hi}}}", maxTokens: 8, sampler: Sampler(temperature: 1.0, seed: i + 1)) { _ -> }
             if let ok(t) = r {
                 if let ok(x) = json.decode[Int](t) {
                     if x >= lo && x <= hi {
@@ -327,25 +327,25 @@ fun check(path: String) -> Result[(), Error] {
     print("bad args", t.run("{{}}").isErr())
 
     // a chat keeps its messages and its cache between turns
-    var chat = Chat(model=m, sampler=Sampler(temperature=0.0))
-    let _ = chat.send("he", maxTokens=5) { _ -> }?
+    var chat = Chat(model: m, sampler: Sampler(temperature: 0.0))
+    let _ = chat.send("he", maxTokens: 5) { _ -> }?
     let after1 = chat.model.position
-    let _ = chat.send("ll", maxTokens=5) { _ -> }?
+    let _ = chat.send("ll", maxTokens: 5) { _ -> }?
     print("chat", chat.messages.count, chat.model.position > after1)
 
     // a tool that needs a person's consent: refused, it does not run and the model
     // reads an error; allowed, it runs (the tools' system message has a byte per token
     // here: a longer cache)
-    let big = Llm.load(path, contextLength=2048)?
+    let big = Llm.load(path, contextLength: 2048)?
     for allow in [false, true] {
         let asked = Asked()
-        var agent = Chat(model=big, tools=[wipeTool()], sampler=Sampler(temperature=0.0), firstCall=true, maxCalls=1,
-            confirmTools=["wipe"], confirm={ name, args ->
+        var agent = Chat(model: big, tools: [wipeTool()], sampler: Sampler(temperature: 0.0), firstCall: true, maxCalls: 1,
+            confirmTools: ["wipe"], confirm: { name, args ->
                 asked.n += 1
                 print("confirm", name, args)
                 allow
             })
-        let _ = agent.send("he", maxTokens=60) { _ -> }?
+        let _ = agent.send("he", maxTokens: 60) { _ -> }?
         let results = agent.messages.filter { it.role == "tool" }.map { it.content }
         print("policy", allow, asked.n, results)
     }

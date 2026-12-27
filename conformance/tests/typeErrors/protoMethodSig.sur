@@ -1,4 +1,4 @@
-// expect: `Dog.speak` has type `fn(Int) -> String`, but protocol `Speaker` declares `fn() -> String`
+// expect: `Dog.speak` has type `(Int) -> String`, but protocol `Speaker` declares `() -> String`
 protocol Speaker {
     fun speak() -> String
 }

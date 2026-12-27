@@ -25,7 +25,7 @@ fun main() -> Result[(), Error] {
     if type == "ab" {
         print("type {type}")
     }
-    print(json.encode(Event(type="refund", data=1)))
+    print(json.encode(Event(type: "refund", data: 1)))
     let c: Cents = 150
     let p: Pair[Int] = (1, 2)
     print(c + p.0)

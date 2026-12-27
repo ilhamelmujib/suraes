@@ -1,8 +1,8 @@
-# suraes Binary License
+# Suraes Binary License
 
-Copyright (c) 2026 the suraes authors. All rights reserved.
+Copyright (c) 2026 the Suraes authors. All rights reserved.
 
-This license covers the suraes binaries: the `suraes` command and its WebAssembly
+This license covers the Suraes binaries: the `suraes` command and its WebAssembly
 build, as released at https://github.com/ilhamelmujib/suraes/releases and used by the
 playground, together with the runtime code that `suraes` puts into the programs it
 compiles (the "Software"). The standard library, the examples, the documentation, and
@@ -22,7 +22,7 @@ You may, free of charge and for any purpose, including commercial use:
 ## 2. Your programs are yours
 
 The programs you write and the files that `suraes` produces from them belong to you.
-You may distribute them under any terms you choose. The parts of the suraes runtime
+You may distribute them under any terms you choose. The parts of the Suraes runtime
 that the compiler includes in them may be distributed as part of your programs without
 attribution and without any fee.
 
@@ -35,13 +35,13 @@ Except as far as applicable law expressly allows despite this restriction, you m
 - modify the Software, or distribute modified copies of it;
 - sell, rent, or sublicense the Software on its own;
 - use the Software or any part of it to build another compiler or interpreter of the
-  suraes language;
+  Suraes language;
 - remove or change this license or the copyright notices.
 
 ## 4. Ownership
 
-The Software is licensed, not sold. The suraes authors keep all rights in it that this
-license does not expressly grant, including the names "suraes" and the suraes logo.
+The Software is licensed, not sold. The Suraes authors keep all rights in it that this
+license does not expressly grant, including the names "Suraes" and the Suraes logo.
 
 ## 5. No warranty
 

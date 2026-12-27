@@ -30,6 +30,10 @@ assert.equal(withAgent(next, 'zed', '/bin/node', ['/b.cjs']), next, 'a second ti
 const added = next.replace('"type": "custom"', '"type": "custom", "default_mode": "ask"');
 const moved = withAgent(added, 'zed', '/new/node', ['/b.cjs']);
 assert.ok(moved.includes('/new/node') && !moved.includes('/bin/node') && moved.includes('default_mode'));
+// an entry with the name from before the capital S takes the new name, and keeps the rest
+const renamed = withAgent(added.replace(AGENT, 'Hermes (suraes)'), 'zed', '/bin/node', ['/b.cjs']);
+assert.ok(!renamed.includes('Hermes (suraes)') && renamed.includes(`"${AGENT}"`) && renamed.includes('default_mode'), renamed);
+assert.ok(renamed.includes('// my settings') && renamed.includes('"other"'), renamed);
 for (const broken of ['{ "a": ', '[]', '3']) assert.throws(() => withAgent(broken, 'zed', 'n', []));
 
 assert.deepEqual(editorsHere(on('linux')), []);

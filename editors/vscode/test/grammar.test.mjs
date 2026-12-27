@@ -1,4 +1,4 @@
-// Tokenizes suraes code with the extension's grammar, using the same
+// Tokenizes Suraes code with the extension's grammar, using the same
 // TextMate engine as VS Code, and checks the scopes of selected tokens.
 //
 //     npm test

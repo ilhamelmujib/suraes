@@ -1,0 +1,32 @@
+// parameters of a function inside a block: `take` is a copy of its own, `Float` is rounded
+fun top(x: Float) -> Float = x
+fun main() {
+    fun loc(x: Float) -> Float = x
+    fun up(take xs: [Int], early: Bool) -> Int {
+        xs.append(9)
+        if early { return xs.count }
+        xs = [1]
+        xs.count
+    }
+    fun keep(take xs: [String]) -> [String] {
+        xs.append("z")
+        xs
+    }
+    fun count(take n: Int) -> Int {
+        n += 1
+        n
+    }
+    var n = 5
+    fun cap() {
+        n += 1
+    }
+    let one = top(0.1)
+    let two = loc(0.1)
+    print("{one == two} {one}")
+    let a = [1, 2, 3]
+    print("{up(a, true)} {up(a, false)} {up([4], true)} {a}")
+    let b = ["x{n}"]
+    print("{keep(b)} {b} {count(n)} {n}")
+    cap()
+    print(n)
+}

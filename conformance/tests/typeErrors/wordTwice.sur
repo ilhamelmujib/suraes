@@ -1,0 +1,11 @@
+// expect: `.start` could be `align` or `pack`
+enum Align { start, end }
+
+enum Pack { start, spread }
+
+fun Row(gap: Int = 0, align: Align = .start, pack: Pack = .start) = print(gap, align, pack)
+
+fun main() {
+    Row(.spread, .end)
+    Row(.start)
+}

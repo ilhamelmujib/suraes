@@ -1,0 +1,51 @@
+// A field whose type is an enum with a `@default` case starts with that case.
+enum Trouble {
+    offline
+}
+
+typealias Failure = Trouble
+
+enum Loading[T, E] {
+    /// Not asked for.
+    @default
+    idle
+    ready(T)
+    failed(E)
+
+    fun name() -> String = when self {
+        .idle -> "idle"
+        .ready(_) -> "ready"
+        .failed(_) -> "failed"
+    }
+}
+
+typealias Load[T] = Loading[T, Failure]
+typealias Ads = [String]
+
+enum Tone {
+    loud
+    @default quiet
+}
+
+struct State {
+    public ads: Load[Ads]
+    public one: Load[String]
+    tone: Tone
+    other: Tone = .loud
+    n: Int = 1
+}
+
+class Page {
+    s: State = State()
+    tone: Tone
+}
+
+fun main() {
+    let s = State()
+    print(s.ads.name(), s.one.name(), s.tone, s.other)
+    let t = State(ads: .ready(["a"]), tone: .loud)
+    print(t.ads.name(), t.one.name(), t.tone)
+    var p = Page()
+    p.s.ads = .failed(.offline)
+    print(p.s.ads.name(), p.tone)
+}

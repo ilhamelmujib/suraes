@@ -27,7 +27,7 @@ fun work() -> [Float[?]] {
     let few = randn(3, 1024)
     let big = randn(400, 300)
     var m = Mlp()
-    var opt = Adam(lr=0.01)
+    var opt = Adam(lr: 0.01)
     let x = randn(128, 64)
     let y = randint(0, 10, 128)
     for _ in 0..<3 {

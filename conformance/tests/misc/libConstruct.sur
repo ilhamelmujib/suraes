@@ -5,9 +5,9 @@ import std.http.{Response}
 import std.json
 
 fun main() {
-    let r = http.Response(status = 404, body = "nope".bytes())
+    let r = http.Response(status: 404, body: "nope".bytes())
     print(r.status, r.body.count, r.headers.count)
-    let r2 = Response(headers = ["x": "1"])
+    let r2 = Response(headers: ["x": "1"])
     print(r2.status, r2.body.count, r2.headers["x"])
     print(json.Value.num(2.0))
 }

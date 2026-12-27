@@ -146,22 +146,22 @@ public fun useStdout(on: Bool) {
 }
 
 /// An event at level `l`.
-public fun at(l: Level) -> Event = Event(w = unsafe { rtBegin(rank(l), "", "") })
+public fun at(l: Level) -> Event = Event(w: unsafe { rtBegin(rank(l), "", "") })
 
 /// An event at level `trace`.
-public fun trace() -> Event = Event(w = unsafe { rtBegin(0, "", "") })
+public fun trace() -> Event = Event(w: unsafe { rtBegin(0, "", "") })
 
 /// An event at level `debug`.
-public fun debug() -> Event = Event(w = unsafe { rtBegin(1, "", "") })
+public fun debug() -> Event = Event(w: unsafe { rtBegin(1, "", "") })
 
 /// An event at level `info`.
-public fun info() -> Event = Event(w = unsafe { rtBegin(2, "", "") })
+public fun info() -> Event = Event(w: unsafe { rtBegin(2, "", "") })
 
 /// An event at level `warn`.
-public fun warn() -> Event = Event(w = unsafe { rtBegin(3, "", "") })
+public fun warn() -> Event = Event(w: unsafe { rtBegin(3, "", "") })
 
 /// An event at level `error`.
-public fun error() -> Event = Event(w = unsafe { rtBegin(4, "", "") })
+public fun error() -> Event = Event(w: unsafe { rtBegin(4, "", "") })
 
 /// A log line being written: add fields, then end it with [msg] or [send]. An event of
 /// a level that is off holds nothing, and its calls do nothing.
@@ -250,7 +250,7 @@ public struct Logger {
             rtStr(j, key, value)
             let t = rtFrag(text, true)
             rtStr(t, key, value)
-            Logger(json = fragText(j), text = fragText(t))
+            Logger(json: fragText(j), text: fragText(t))
         }
     }
 
@@ -261,7 +261,7 @@ public struct Logger {
             rtInt(j, key, value)
             let t = rtFrag(text, true)
             rtInt(t, key, value)
-            Logger(json = fragText(j), text = fragText(t))
+            Logger(json: fragText(j), text: fragText(t))
         }
     }
 
@@ -272,7 +272,7 @@ public struct Logger {
             rtFloat(j, key, value)
             let t = rtFrag(text, true)
             rtFloat(t, key, value)
-            Logger(json = fragText(j), text = fragText(t))
+            Logger(json: fragText(j), text: fragText(t))
         }
     }
 
@@ -283,25 +283,25 @@ public struct Logger {
             rtBool(j, key, value)
             let t = rtFrag(text, true)
             rtBool(t, key, value)
-            Logger(json = fragText(j), text = fragText(t))
+            Logger(json: fragText(j), text: fragText(t))
         }
     }
 
     /// An event at level `l`, with the logger's fields.
-    public fun at(l: Level) -> Event = Event(w = unsafe { rtBegin(rank(l), json, text) })
+    public fun at(l: Level) -> Event = Event(w: unsafe { rtBegin(rank(l), json, text) })
 
     /// An event at level `trace`, with the logger's fields.
-    public fun trace() -> Event = Event(w = unsafe { rtBegin(0, json, text) })
+    public fun trace() -> Event = Event(w: unsafe { rtBegin(0, json, text) })
 
     /// An event at level `debug`, with the logger's fields.
-    public fun debug() -> Event = Event(w = unsafe { rtBegin(1, json, text) })
+    public fun debug() -> Event = Event(w: unsafe { rtBegin(1, json, text) })
 
     /// An event at level `info`, with the logger's fields.
-    public fun info() -> Event = Event(w = unsafe { rtBegin(2, json, text) })
+    public fun info() -> Event = Event(w: unsafe { rtBegin(2, json, text) })
 
     /// An event at level `warn`, with the logger's fields.
-    public fun warn() -> Event = Event(w = unsafe { rtBegin(3, json, text) })
+    public fun warn() -> Event = Event(w: unsafe { rtBegin(3, json, text) })
 
     /// An event at level `error`, with the logger's fields.
-    public fun error() -> Event = Event(w = unsafe { rtBegin(4, json, text) })
+    public fun error() -> Event = Event(w: unsafe { rtBegin(4, json, text) })
 }

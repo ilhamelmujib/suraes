@@ -5,9 +5,9 @@ struct Res {
     index: Int = 0
 }
 
-fun opt(b: Bool) -> Res? = if b { some(Res(text="hi")) } else { nil }
+fun opt(b: Bool) -> Res? = if b { some(Res(text: "hi")) } else { nil }
 fun name() -> String = "h" + "i".uppercased().lowercased()
-fun get(b: Bool) -> Result[Res, Error] = if b { ok(Res(text="hi", index=7)) } else { err(Error.msg("no")) }
+fun get(b: Bool) -> Result[Res, Error] = if b { ok(Res(text: "hi", index: 7)) } else { err(Error.msg("no")) }
 
 fun main() {
     let o = opt(true)

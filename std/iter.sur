@@ -15,7 +15,7 @@
 //!     }
 //! }
 //!
-//! for x in Countdown(n=5).filter { it % 2 == 1 }.map { it * 10 } {
+//! for x in Countdown(n: 5).filter { it % 2 == 1 }.map { it * 10 } {
 //!     print(x)  // 50, 30, 10
 //! }
 //! ```
@@ -45,35 +45,35 @@
 //!
 //! Lists, maps, and sets have these methods already, without an import.
 //!
-//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+//! This module is written in Suraes and embedded in the compiler (see `tools/genstd.sur`).
 
 import std.unsafe as mem
 
 extension Iterator {
     /// `f` of each value.
-    public fun map[U](take f: (T) -> U) -> Mapped[Self, T, U] = Mapped(inner=self, f=f)
+    public fun map[U](take f: (T) -> U) -> Mapped[Self, T, U] = Mapped(inner: self, f: f)
 
     /// The values for which `keep` is true.
-    public fun filter(take keep: (T) -> Bool) -> Filtered[Self, T] = Filtered(inner=self, test=keep)
+    public fun filter(take keep: (T) -> Bool) -> Filtered[Self, T] = Filtered(inner: self, test: keep)
 
     /// The first `n` values (fewer if the iterator ends before). It does not ask for the
     /// value after them.
-    public fun take(n: Int) -> Taken[Self, T] = Taken(inner=self, left=n)
+    public fun take(n: Int) -> Taken[Self, T] = Taken(inner: self, left: n)
 
     /// The values after the first `n`.
-    public fun skip(n: Int) -> Skipped[Self, T] = Skipped(inner=self, left=n)
+    public fun skip(n: Int) -> Skipped[Self, T] = Skipped(inner: self, left: n)
 
     /// The values up to the first for which `test` is false, without that one.
-    public fun takeWhile(take test: (T) -> Bool) -> TakenWhile[Self, T] = TakenWhile(inner=self, test=test)
+    public fun takeWhile(take test: (T) -> Bool) -> TakenWhile[Self, T] = TakenWhile(inner: self, test: test)
 
     /// Each value with its place, counted from 0.
-    public fun enumerate() -> Enumerated[Self, T] = Enumerated(inner=self)
+    public fun enumerate() -> Enumerated[Self, T] = Enumerated(inner: self)
 
     /// Pairs of a value of this iterator and one of `other`; it ends when either does.
-    public fun zip[J: Iterator[U], U](other: J) -> Zipped[Self, J, T, U] = Zipped(a=self, b=other)
+    public fun zip[J: Iterator[U], U](other: J) -> Zipped[Self, J, T, U] = Zipped(a: self, b: other)
 
     /// The values of this iterator, then those of `other`.
-    public fun chain[J: Iterator[T]](other: J) -> Chained[Self, J, T] = Chained(a=self, b=other)
+    public fun chain[J: Iterator[T]](other: J) -> Chained[Self, J, T] = Chained(a: self, b: other)
 
     /// Every value, in a list.
     public fun toList() -> [T] {
@@ -339,7 +339,7 @@ public fun generate[T](take body: (Out[T]) -> ()) -> Generator[T] {
             panic("a generator cannot be made inside an `arena`")
         }
     }
-    Generator(body=body, out=Out())
+    Generator(body: body, out: Out())
 }
 
 /// Where the body of a generator puts its values.

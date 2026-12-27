@@ -1,6 +1,6 @@
 # tree-sitter-suraes
 
-A [Tree-sitter](https://tree-sitter.github.io/) grammar for suraes (files ending in `.sur`).
+A [Tree-sitter](https://tree-sitter.github.io/) grammar for Suraes (files ending in `.sur`).
 It parses declarations, statements, expressions, types and patterns into a real syntax tree,
 so editors can use it for highlighting, folding, indentation, outlines and text objects.
 

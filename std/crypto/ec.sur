@@ -250,7 +250,7 @@ fun hexInts(s: String, n: Int) -> [Int] = fromBytes(crypto.fromHex(s) ?? [], n)
 fun curve(p: String, b: String, n: String, gx: String, gy: String, limbs: Int, gt: [Int]) -> Curve {
     let f = mont(hexInts(p, limbs))
     let s = mont(hexInts(n, limbs))
-    Curve(f=f, s=s, b=toMont(f, hexInts(b, limbs)), gx=toMont(f, hexInts(gx, limbs)), gy=toMont(f, hexInts(gy, limbs)), gt=gt, steps=(64 * limbs + 5) / 6, size=8 * limbs)
+    Curve(f: f, s: s, b: toMont(f, hexInts(b, limbs)), gx: toMont(f, hexInts(gx, limbs)), gy: toMont(f, hexInts(gy, limbs)), gt: gt, steps: (64 * limbs + 5) / 6, size: 8 * limbs)
 }
 
 /// P-256 (secp256r1).
@@ -780,7 +780,7 @@ public fun verifier(c: Curve, key: [UInt8]) -> Verifier {
     let blk = p256Of(c)
     if blk > 0 {
         if key.count != 65 || key[0] != 4 {
-            return Verifier(curve=c, key=key, valid=false, words=[])
+            return Verifier(curve: c, key: key, valid: false, words: [])
         }
         let k = packed(key)
         var words = List.filled(256, 0)
@@ -791,10 +791,10 @@ public fun verifier(c: Curve, key: [UInt8]) -> Verifier {
             a[2] = intsAddr(words)
             p256Kernel(4, intsAddr(a))
         }
-        return Verifier(curve=c, key=key, valid=ok == 1, words=if ok == 1 { words } else { [] })
+        return Verifier(curve: c, key: key, valid: ok == 1, words: if ok == 1 { words } else { [] })
     }
     var w = newWs(c, 0)
-    Verifier(curve=c, key=key, valid=decode(c, &w, key), words=[])
+    Verifier(curve: c, key: key, valid: decode(c, &w, key), words: [])
 }
 
 /// [verify] with a prepared key: whether (`r`, `s`) is a valid signature by `v`'s key of
@@ -848,7 +848,7 @@ fun drbg(c: Curve, h: Digest, d: [UInt8], e: [UInt8]) -> Drbg {
         k = hmac(h, k, m)
         v = hmac(h, k, v)
     }
-    Drbg(h=h, k=k, v=v, started=false)
+    Drbg(h: h, k: k, v: v, started: false)
 }
 
 /// The next nonce: `size` bytes of an integer in [1, n - 1].

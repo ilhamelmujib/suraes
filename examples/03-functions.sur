@@ -11,7 +11,7 @@ fun applyTwice(f: (Int) -> Int, x: Int) -> Int = f(f(x))
 fun main() {
     print(square(3.0))                              // 9.0
     print(greet("Budi"))                            // Hello, Budi!
-    print(greet("Ani", greeting="Good morning"))    // Good morning, Ani!
+    print(greet("Ani", greeting: "Good morning"))    // Good morning, Ani!
 
     let add3 = { x: Int -> x + 3 }
     print(applyTwice(add3, 10))                    // 16

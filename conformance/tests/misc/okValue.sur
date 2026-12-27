@@ -1,0 +1,140 @@
+// A value at the end of a function that gives back a `Result` stands for `ok(value)`; so do the
+// value of a `return`, of each branch and of a closure. A `Result` is passed on as it is.
+enum Problem {
+    small(Int)
+    missing
+}
+
+struct User {
+    name: String
+    age: Int = 0
+}
+
+enum Kind {
+    young
+    old(Int)
+}
+
+protocol Shape {
+    fun area() -> Double
+}
+
+struct Square: Shape {
+    side: Double
+    fun area() -> Double = side * side
+}
+
+fun parsed(s: String) -> Result[Int, Problem] {
+    let n = s.parseInt().ok() else { return err(.missing) }
+    if n < 0 {
+        return err(.small(n))
+    }
+    if n == 0 {
+        return 100
+    }
+    n * 2
+}
+
+// passed on
+fun again(s: String) -> Result[Int, Problem] = parsed(s)
+
+fun unwrapped(s: String) -> Result[Int, Problem] {
+    let r = again(s)
+    r
+}
+
+fun user(s: String) -> Result[User, Problem] = User(name: "u{s}", age: parsed(s)?)
+
+fun maybe(s: String) -> Result[User?, Problem] = when s {
+    "" -> nil
+    "x" -> err(.missing)
+    else -> user(s)?
+}
+
+fun ifOnly(on: Bool) -> Result[User?, Problem] {
+    if on {
+        User(name: "only")
+    }
+}
+
+fun kind(n: Int) -> Result[Kind, Problem] = if n < 30 { .young } else if n > 200 { err(.small(n)) } else { .old(n) }
+
+fun names(xs: [User]) -> Result[[String], Problem] = xs.map { it.name }
+
+fun none() -> Result[[String], Problem] = []
+
+fun pair(a: Int) -> Result[(Int, String), Problem] {
+    let b = a + 1
+    (b, "{a}")
+}
+
+fun real() -> Result[Double, Problem] = 3
+
+fun shape(side: Double) -> Result[any Shape, Problem] = Square(side: side)
+
+fun same[T](x: T) -> T = x
+
+fun first[T](xs: [T]) -> Result[T, Problem] {
+    if xs.isEmpty {
+        return err(.missing)
+    }
+    xs[0]
+}
+
+fun through(n: Int) -> Result[Int, Problem] = same(n)
+
+fun each[T](xs: [Int], f: (Int) -> Result[T, Problem]) -> Result[[T], Problem] {
+    var out: [T] = []
+    for x in xs {
+        out.push(f(x)?)
+    }
+    out
+}
+
+fun nested() -> Result[Result[Int, String], Problem] = ok(ok(1))
+
+fun looped(xs: [Int]) -> Result[Int, Problem] {
+    for x in xs {
+        if x > 2 {
+            return x
+        }
+    }
+    let n = loop {
+        break 7
+    }
+    n
+}
+
+class Store {
+    users: [User] = []
+
+    fun add(name: String) -> Result[User, Problem] {
+        if name == "" {
+            return err(.missing)
+        }
+        let u = User(name: name)
+        users.push(u)
+        u
+    }
+}
+
+fun main() {
+    print(parsed("4"), parsed("0"), parsed("-1"), parsed("q"), unwrapped("5"))
+    print(user("3"), user("z"))
+    print(maybe(""), maybe("x"), maybe("6"))
+    print(ifOnly(true), ifOnly(false))
+    print(kind(3), kind(50), kind(500))
+    print(names([User(name: "a"), User(name: "b")]), none(), pair(2), real())
+    print(shape(3.0).unwrap().area())
+    print(first(["f"]), through(8), nested())
+    print(each([1, 2], { x -> Double(x) * 1.5 }))
+    print(each([1, 2], { x ->
+        if x > 1 {
+            return err(.small(x))
+        }
+        "{x}"
+    }))
+    print(looped([1, 2, 3]), looped([]))
+    let s = Store()
+    print(s.add("n"), s.add(""), s.users.count)
+}

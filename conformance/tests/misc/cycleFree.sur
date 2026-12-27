@@ -24,15 +24,15 @@ class Bin {
 }
 
 fun main() {
-    let root = Tree(name="root")
-    let leaf = Tree(name="leaf", parent=root)
+    let root = Tree(name: "root")
+    let leaf = Tree(name: "leaf", parent: root)
     root.children.append(leaf)
     print(leaf.parent?.name ?? "-", root.children.count)
 
-    let d = Dept(name="eng")
-    d.staff.append(Emp(name="ana", dept=d))
+    let d = Dept(name: "eng")
+    d.staff.append(Emp(name: "ana", dept: d))
     print(d.staff[0].dept?.name ?? "-")
 
-    let b = Bin(v=1, left=Bin(v=2), right=Bin(v=3))
+    let b = Bin(v: 1, left: Bin(v: 2), right: Bin(v: 3))
     print(b.v + (b.left?.v ?? 0) + (b.right?.v ?? 0))
 }

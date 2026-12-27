@@ -7,7 +7,7 @@ import std.fs
 fun main() -> Result[(), Error] {
     let server = net.listen("127.0.0.1:0")?
     // what the client saw: printed here, so that the lines come in one order
-    let seen = Channel[Bool](capacity=1)
+    let seen = Channel[Bool](capacity: 1)
     scope {
         spawn {
             let c = net.connect(server.address).unwrap()

@@ -95,7 +95,7 @@ export class SuraesAgent implements AgentBackend {
       this.events.fire({
         type: 'error',
         message: missing
-          ? `\`${this.command}\` was not found: install suraes or set "suraes.path".`
+          ? `\`${this.command}\` was not found: install Suraes or set "suraes.path".`
           : err.message,
       });
     });

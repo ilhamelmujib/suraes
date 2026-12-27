@@ -39,21 +39,21 @@ class Lines: Iterator[String] {
 fun total[I: Iterator[Int]](it: I) -> Int = it.map { it * 2 }.fold(0) { a, x -> a + x }
 
 fun main() {
-    for x in Countdown(n=5).filter { it % 2 == 1 }.map { it * 10 } {
+    for x in Countdown(n: 5).filter { it % 2 == 1 }.map { it * 10 } {
         print(x)
     }
-    let c = Countdown(n=4)
+    let c = Countdown(n: 4)
     print(c.toList(), c.count(), c.first(), c.last(), total(c))
     print(Nat().skip(3).map { "n{it}" }.take(3).toList())
     print(Nat().takeWhile { it < 4 }.enumerate().toList())
     print(Nat().zip(c).toList())
-    print(c.chain(Countdown(n=2)).toList())
+    print(c.chain(Countdown(n: 2)).toList())
     print(Nat().find { it > 6 }, Nat().any { it == 3 }, c.all { it > 0 })
-    let l = Lines(text=["a", "b", "c", "d"])
+    let l = Lines(text: ["a", "b", "c", "d"])
     print(l.first(), l.map { it.count }.first(), l.toList(), l.count())
     c.forEach { x -> print(x) }
     let k = 3
     var m = Nat().map { [it, it + k] }
     print(m.next(), m.next())
-    print(Countdown(n=0).last(), Countdown(n=0).take(2).toList())
+    print(Countdown(n: 0).last(), Countdown(n: 0).take(2).toList())
 }

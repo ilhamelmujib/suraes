@@ -10,7 +10,7 @@ fun main() {
     // nothing has arrived yet
     var got: [UInt8] = []
     print("nothing yet", c.tryReadInto(&got).unwrap() == nil)
-    let (r0, w0) = c.wait(read=true, write=true, seconds=0.0).unwrap()
+    let (r0, w0) = c.wait(read: true, write: true, seconds: 0.0).unwrap()
     print("readable", r0, "writable", w0)
     // 8 MB out from c; the server side echoes while c keeps sending
     var data: [UInt8] = []
@@ -23,7 +23,7 @@ fun main() {
     while echoed < data.count {
         var moved = false
         if sent < data.count {
-            let n = c.trySend(data, from=sent).unwrap()
+            let n = c.trySend(data, from: sent).unwrap()
             sent += n
             moved = moved || n > 0
         }
@@ -35,7 +35,7 @@ fun main() {
         if echo.count > before {
             var off = before
             while off < echo.count {
-                let n = s.trySend(echo, from=off).unwrap()
+                let n = s.trySend(echo, from: off).unwrap()
                 if n == 0 {
                     // the echo waits for c to read: it does below
                     let _ = c.tryReadInto(&got).unwrap()
@@ -50,11 +50,11 @@ fun main() {
         }
         echoed = got.count
         if !moved {
-            let _ = c.wait(read=true, write=sent < data.count, seconds=1.0).unwrap()
+            let _ = c.wait(read: true, write: sent < data.count, seconds: 1.0).unwrap()
         }
     }
     print("echoed", echoed, "same", got == data)
     s.close()
-    let (r1, _) = c.wait(read=true, seconds=1.0).unwrap()
+    let (r1, _) = c.wait(read: true, seconds: 1.0).unwrap()
     print("closed is readable", r1, "then 0:", c.tryReadInto(&got).unwrap() ?? -1)
 }

@@ -1,4 +1,4 @@
-# Contributing to suraes
+# Contributing to Suraes
 
 Thank you for helping. This repository is published from the maintainers' source
 repository: it holds the standard library, the documentation, the examples, the
@@ -47,7 +47,7 @@ maintainers; say in the pull request what the changelog should mention.
 
 Before you send one:
 
-- Format suraes code with `suraes fmt`, and follow the
+- Format Suraes code with `suraes fmt`, and follow the
   [coding conventions](docs/coding-conventions.md) and the
   [doc comment guide](docs/doc-comments.md): every public declaration has a `///`
   comment.
@@ -98,7 +98,7 @@ why none is possible.
 
 ## Dependencies
 
-- The standard library and the compiler use no third-party suraes packages; the
+- The standard library and the compiler use no third-party Suraes packages; the
   compiler needs a C compiler and linker on the user's machine.
 - Editor support: npm packages, declared in `editors/vscode/package.json` and locked
   in `package-lock.json`; install them with `npm ci`. Add a dependency only when the
@@ -110,7 +110,7 @@ why none is possible.
   maintainer applies an update to the source repository and closes the Dependabot
   pull request; GitHub's dependency alerts and CodeQL watch for vulnerable
   dependencies.
-- suraes projects themselves declare dependencies in `suraes.toml` and lock them, with
+- Suraes projects themselves declare dependencies in `suraes.toml` and lock them, with
   a SHA-256 sum per package, in `suraes.lock`
   ([reference](docs/reference/06-modules-tooling.md#suraestoml)).
 
@@ -127,7 +127,7 @@ The "DCO sign-off" check fails on a commit without it; `git commit --amend -s` o
 By sending a contribution you agree that it is licensed under the
 [Apache License 2.0](LICENSE-APACHE), as the code in this repository is, and that the
 maintainers may include it in the `suraes` binaries, which are distributed under the
-[suraes Binary License](LICENSE-BINARY.md).
+[Suraes Binary License](LICENSE-BINARY.md).
 
 The copyright and license of every file are recorded in [REUSE.toml](REUSE.toml)
 ([REUSE](https://reuse.software/) 3.3), with the license texts in [LICENSES/](LICENSES/):

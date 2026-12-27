@@ -210,11 +210,11 @@ fun escapeRange(data: [UInt8], lo: Int, hi: Int, tb: [UInt8], plus: Bool) -> [UI
 ///
 /// With the default `keep`, `-._~`, this is what RFC 3986 calls unreserved: right for one
 /// piece of a URL (a path segment, a user, a value in a query). To keep more, give them:
-/// `percentEncode(path, keep="-._~!$&'()*+,;=:@/")` leaves the slashes of a path alone.
+/// `percentEncode(path, keep: "-._~!$&'()*+,;=:@/")` leaves the slashes of a path alone.
 ///
 /// ```
 /// print(url.percentEncode("a b&c=é"))   // a%20b%26c%3D%C3%A9
-/// print(url.percentEncode("a/b", keep="/"))   // a/b
+/// print(url.percentEncode("a/b", keep: "/"))   // a/b
 /// ```
 public fun percentEncode(s: String, keep: String = "-._~") -> String {
     let a = unsafe { strAt(s) }
@@ -425,14 +425,14 @@ unsafe fun decodeFrom(sp: Int, lo: Int, first: Int, hi: Int, plus: Bool, lenient
 /// `s` with its `%XX` escapes decoded, `+` as a space when `plus` (the form of a query),
 /// or `nil` when an escape is broken (`%`, `%4`, `%zz`) or the bytes are not UTF-8.
 ///
-/// With `lenient=true` a `%` that does not start an escape stays as it is (the
+/// With `lenient: true` a `%` that does not start an escape stays as it is (the
 /// `grpc-message` and the browsers' way); a result that is not UTF-8 is still `nil`.
 ///
 /// ```
 /// print(url.percentDecode("a%20b%2Fc"))        // some("a b/c")
-/// print(url.percentDecode("a+b", plus=true))   // some("a b")
+/// print(url.percentDecode("a+b", plus: true))   // some("a b")
 /// print(url.percentDecode("100%"))             // nil
-/// print(url.percentDecode("100%", lenient=true))   // some("100%")
+/// print(url.percentDecode("100%", lenient: true))   // some("100%")
 /// ```
 public fun percentDecode(s: String, plus: Bool = false, lenient: Bool = false) -> String? {
     let a = unsafe { strAt(s) } else {
@@ -523,7 +523,7 @@ unsafe fun pairsAt(sp: Int, lo: Int, hi: Int, lenient: Bool) -> [(String, String
 /// The pairs of a query string or of a form body (`a=1&b=x+y%21`), in their order; a name
 /// without `=` has the value `""`, empty pairs are skipped, and `+` is a space.
 ///
-/// `nil` when a pair has a broken escape or is not UTF-8. With `lenient=true` the result
+/// `nil` when a pair has a broken escape or is not UTF-8. With `lenient: true` the result
 /// is never `nil`: a `%` that starts no escape stays as it is, and a pair that is not UTF-8
 /// once decoded is left out (as web servers read a request).
 ///
@@ -688,7 +688,7 @@ public struct Url {
         if self.pathPct {
             return self.rawPath()
         }
-        percentEncode(self.path(), keep=PATH_KEEP)
+        percentEncode(self.path(), keep: PATH_KEEP)
     }
 
     /// The decoded segments of the path after its first `/`: `/a/b%2Fc` is `["a", "b/c"]`,
@@ -716,7 +716,7 @@ public struct Url {
         nil
     }
 
-    /// The decoded pairs of the query, in order (as [parseQuery] with `lenient=true`).
+    /// The decoded pairs of the query, in order (as [parseQuery] with `lenient: true`).
     public fun queryPairs() -> [(String, String)] {
         if self.queryLo < 0 {
             return []
@@ -726,7 +726,7 @@ public struct Url {
 
     /// The parts, decoded, to change and [build] a new URL from.
     public fun parts() -> Parts {
-        Parts(scheme=self.scheme(), user=self.user(), password=self.password(), host=self.host(), port=self.port(), more=self.more(), path=self.path(), query=self.query(), fragment=self.fragment())
+        Parts(scheme: self.scheme(), user: self.user(), password: self.password(), host: self.host(), port: self.port(), more: self.more(), path: self.path(), query: self.query(), fragment: self.fragment())
     }
 
     /// The URL as text, escaped where it needs it. `unix:/a` is written `unix:///a`,
@@ -762,7 +762,7 @@ public struct Parts {
     /// The URL of these parts as text (see [Url.toString]).
     public fun toString() -> String {
         let authority = self.host != "" || self.user != nil || self.port != nil || self.more.count > 0 || self.path.startsWith("/")
-        write(self.scheme, authority, self.user, self.password, self.host, self.port, self.more, percentEncode(self.path, keep=PATH_KEEP), self.query, self.fragment)
+        write(self.scheme, authority, self.user, self.password, self.host, self.port, self.more, percentEncode(self.path, keep: PATH_KEEP), self.query, self.fragment)
     }
 }
 
@@ -775,9 +775,9 @@ fun write(scheme: String, authority: Bool, user: String?, password: String?, hos
     if authority {
         out += "//"
         if let some(u) = user {
-            out += percentEncode(u, keep=USER_KEEP)
+            out += percentEncode(u, keep: USER_KEEP)
             if let some(p) = password {
-                out += ":" + percentEncode(p, keep=USER_KEEP + ":")
+                out += ":" + percentEncode(p, keep: USER_KEEP + ":")
             }
             out += "@"
         }
@@ -791,7 +791,7 @@ fun write(scheme: String, authority: Bool, user: String?, password: String?, hos
         out += "?" + query
     }
     if fragment != "" {
-        out += "#" + percentEncode(fragment, keep=FRAGMENT_KEEP)
+        out += "#" + percentEncode(fragment, keep: FRAGMENT_KEEP)
     }
     out
 }
@@ -800,7 +800,7 @@ fun write(scheme: String, authority: Bool, user: String?, password: String?, hos
 /// `/` at its start after a host, a bad host or port, a query with a `#`.
 ///
 /// ```
-/// let u = url.build(url.Parts(scheme="postgres", user=some("ana"), password=some("p@ss"), host="db", port=some(5432), path="/shop"))?
+/// let u = url.build(url.Parts(scheme: "postgres", user: some("ana"), password: some("p@ss"), host: "db", port: some(5432), path: "/shop"))?
 /// print(u.toString())   // postgres://ana:p%40ss@db:5432/shop
 /// ```
 public fun build(p: Parts) -> Result[Url, String] {
@@ -815,7 +815,7 @@ public fun build(p: Parts) -> Result[Url, String] {
 
 /// `host` or `host:port`, with `[]` around an IPv6 address, escaped.
 fun hostText(host: String, port: Int?) -> String {
-    var out = if host.contains(":") { "[" + host + "]" } else { percentEncode(host, keep=USER_KEEP) }
+    var out = if host.contains(":") { "[" + host + "]" } else { percentEncode(host, keep: USER_KEEP) }
     if let some(p) = port {
         out += ":{p}"
     }
@@ -1173,7 +1173,7 @@ unsafe fun parseAt(s: String, bp: Int, n: Int) -> Result[Url, String] {
         }
         fragLo = q + 1
     }
-    ok(Url(src=s, schemeEnd=i, upper=!lower, userLo=userLo, userHi=userHi, passLo=passLo, passHi=passHi, hostLo=hostLo, hostHi=hostHi, portNum=port, moreLo=moreLo, moreHi=moreHi, pathLo=pathLo, pathHi=pathHi, queryLo=queryLo, queryHi=queryHi, fragLo=fragLo, fragHi=n, authPct=authPct, pathPct=pathPct, fragPct=fragPct))
+    ok(Url(src: s, schemeEnd: i, upper: !lower, userLo: userLo, userHi: userHi, passLo: passLo, passHi: passHi, hostLo: hostLo, hostHi: hostHi, portNum: port, moreLo: moreLo, moreHi: moreHi, pathLo: pathLo, pathHi: pathHi, queryLo: queryLo, queryHi: queryHi, fragLo: fragLo, fragHi: n, authPct: authPct, pathPct: pathPct, fragPct: fragPct))
 }
 
 /// Takes the URL `s` apart.

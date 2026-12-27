@@ -114,7 +114,7 @@ public fun listen(signals: [Signal] = [.interrupt, .terminate]) -> Result[Listen
     if i < 0 {
         return err(Error.msg("cannot listen for signals: too many listeners"))
     }
-    ok(Listener(slot=i, signals=signals, open=Atomic(true)))
+    ok(Listener(slot: i, signals: signals, open: Atomic(true)))
 }
 
 /// Waits for one of `signals`, then lets them do again what they did before: a second

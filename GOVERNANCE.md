@@ -1,6 +1,6 @@
 # Governance
 
-suraes is maintained by one person today. This file says who can change what, and how
+Suraes is maintained by one person today. This file says who can change what, and how
 that will change as the project grows.
 
 ## Members and access

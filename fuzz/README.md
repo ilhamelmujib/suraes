@@ -12,9 +12,9 @@ every night (`.github/workflows/cflite.yml`). Crashes are reported in the Securi
 | `url.sur` | `std.url` parses URLs, query strings and percent escapes |
 | `regex.sur` | `std.regex` compiles any pattern or gives an error, and its searches end |
 
-Each target is a suraes file with one function, `@export("suraes_fuzz_one")`, that gets
-the bytes of an input. `.clusterfuzzlite/build.sh` compiles it with the latest suraes
-release (`suraes build --lib`), and links it with `harness.c`, the suraes runtime
+Each target is a Suraes file with one function, `@export("suraes_fuzz_one")`, that gets
+the bytes of an input. `.clusterfuzzlite/build.sh` compiles it with the latest Suraes
+release (`suraes build --lib`), and links it with `harness.c`, the Suraes runtime
 (`suraes runtime`) and libFuzzer. `corpus/<target>/` holds the seed inputs.
 
 To run one target locally, in Docker:
@@ -28,6 +28,6 @@ mkdir -p /out && bash .clusterfuzzlite/build.sh
 /out/json -max_total_time=60 fuzz/corpus/json
 ```
 
-Until suraes can instrument its own code for coverage, libFuzzer sees only the harness's
+Until Suraes can instrument its own code for coverage, libFuzzer sees only the harness's
 branches, so it mutates the seeds without guidance; crashes, hangs and sanitizer errors
 are still found.

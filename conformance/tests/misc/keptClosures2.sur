@@ -3,8 +3,8 @@
 class Box { f: () -> Int }
 protocol Holder { fun hold(f: () -> Int) -> Box }
 struct H {}
-extension H: Holder { fun hold(take f: () -> Int) -> Box = Box(f=f) }
-fun keep(take f: () -> Int) -> Box = Box(f=f)
+extension H: Holder { fun hold(take f: () -> Int) -> Box = Box(f: f) }
+fun keep(take f: () -> Int) -> Box = Box(f: f)
 fun viaDyn(h: any Holder, xs: [Int]) -> Box { var n = xs.count
     h.hold({ n += 1
         n + xs[0] }) }

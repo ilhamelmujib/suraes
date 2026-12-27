@@ -1,26 +1,26 @@
 <idea-plugin>
   <id>io.github.ilhamelmujib.suraes</id>
-  <name>suraes</name>
-  <vendor url="https://github.com/ilhamelmujib/suraes">suraes</vendor>
+  <name>Suraes</name>
+  <vendor url="https://github.com/ilhamelmujib/suraes">Suraes</vendor>
 
   <description><![CDATA[
-    <p>Language support for <a href="https://ilhamelmujib.github.io/suraes/">suraes</a>, a
+    <p>Language support for <a href="https://ilhamelmujib.github.io/suraes/">Suraes</a>, a
     statically typed, compiled language, in IntelliJ IDEA, Android Studio and the other
     JetBrains IDEs.</p>
     <ul>
       <li>Syntax highlighting for <code>.sur</code> files.</li>
       <li>Diagnostics, hover with types and documentation, go to definition, and
-        formatting from the suraes language server (<code>suraes lsp</code>).</li>
-      <li><b>Run suraes File</b> and <b>Test suraes File</b> in the editor's and the
+        formatting from the Suraes language server (<code>suraes lsp</code>).</li>
+      <li><b>Run Suraes File</b> and <b>Test Suraes File</b> in the editor's and the
         Project view's context menu.</li>
       <li>Comment toggling and bracket matching.</li>
       <li><b>Tools | Set Up Hermes (Free AI Agent)</b>: an AI agent with free models in the AI
         Chat of JetBrains AI Assistant. No account and no subscription is needed.</li>
     </ul>
-    <p>If suraes is not on your machine yet, open a <code>.sur</code> file and press
-    <b>Install suraes</b> (macOS and Linux): the plugin downloads the newest release from
-    GitHub into <code>~/.suraes</code>. A suraes that you have already is found by itself, or
-    set its path in <b>Settings | Tools | suraes</b>.</p>
+    <p>If Suraes is not on your machine yet, open a <code>.sur</code> file and press
+    <b>Install Suraes</b> (macOS and Linux): the plugin downloads the newest release from
+    GitHub into <code>~/.suraes</code>. A Suraes that you have already is found by itself, or
+    set its path in <b>Settings | Tools | Suraes</b>.</p>
   ]]></description>
 
   <depends>com.intellij.modules.platform</depends>
@@ -31,16 +31,16 @@
     <textmate.bundleProvider implementation="io.github.ilhamelmujib.suraes.SuraesBundleProvider"/>
     <fileIconProvider implementation="io.github.ilhamelmujib.suraes.SuraesIconProvider" order="first"/>
     <applicationConfigurable parentId="tools" id="io.github.ilhamelmujib.suraes.settings"
-                             displayName="suraes"
+                             displayName="Suraes"
                              instance="io.github.ilhamelmujib.suraes.SuraesConfigurable"/>
     <editorNotificationProvider implementation="io.github.ilhamelmujib.suraes.SuraesMissingBanner"/>
     <notificationGroup id="suraes" displayType="BALLOON"/>
   </extensions>
 
   <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">
-    <server id="suraes" name="suraes"
+    <server id="suraes" name="Suraes"
             factoryClass="io.github.ilhamelmujib.suraes.SuraesServerFactory">
-      <description><![CDATA[The suraes language server, <code>suraes lsp</code>.]]></description>
+      <description><![CDATA[The Suraes language server, <code>suraes lsp</code>.]]></description>
     </server>
     <fileNamePatternMapping patterns="*.sur" serverId="suraes" languageId="suraes"/>
   </extensions>
@@ -55,11 +55,11 @@
     <group id="io.github.ilhamelmujib.suraes.actions">
       <action id="io.github.ilhamelmujib.suraes.run"
               class="io.github.ilhamelmujib.suraes.SuraesRunAction$Run"
-              text="Run suraes File" description="Run the file with suraes run"
+              text="Run Suraes File" description="Run the file with suraes run"
               icon="AllIcons.Actions.Execute"/>
       <action id="io.github.ilhamelmujib.suraes.test"
               class="io.github.ilhamelmujib.suraes.SuraesRunAction$Test"
-              text="Test suraes File" description="Run the tests of the file with suraes test"
+              text="Test Suraes File" description="Run the tests of the file with suraes test"
               icon="AllIcons.RunConfigurations.TestState.Run"/>
       <add-to-group group-id="EditorPopupMenu" anchor="first"/>
       <add-to-group group-id="ProjectViewPopupMenu" anchor="first"/>

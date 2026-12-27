@@ -22,7 +22,7 @@ fun make() -> S {
     for i in 0..<1000 {
         xs.append(i)
     }
-    S(xs=xs)
+    S(xs: xs)
 }
 
 fun maybe(yes: Bool) -> Result[Int, Error] = if yes { ok(1) } else { err(Error.msg("no")) }
@@ -36,7 +36,7 @@ fun change(h: H) -> Int {
 
 fun early(flag: Bool) -> Result[H, Error] {
     let a = make()
-    let h = H(s=S(xs=a.xs + [maybe(flag)?]))
+    let h = H(s: S(xs: a.xs + [maybe(flag)?]))
     ok(h)
 }
 
@@ -45,31 +45,31 @@ fun main() -> Result[(), Error] {
 
     // moved: the last use
     let a = make()
-    let h1 = H(s=a)
+    let h1 = H(s: a)
     print("moved", change(h1))
 
     // copied: used again after
     let b = make()
-    let h2 = H(s=b)
+    let h2 = H(s: b)
     print("used after", change(h2) > 0, b.xs[0], h2.s.xs[0])
 
     // copied: a closure captures it
     let c = make()
     let f = { c.xs.count }
-    let h3 = H(s=c)
+    let h3 = H(s: c)
     print("captured", change(h3) > 0, f())
 
     // copied: only one branch uses it
     let d = make()
-    let h4 = if d.xs.count > 10 { H(s=d) } else { H(s=make()) }
+    let h4 = if d.xs.count > 10 { H(s: d) } else { H(s: make()) }
     print("branch", change(h4) > 0)
 
     // a `?` that leaves early: nothing leaks either way
     print("early", early(true).isOk(), early(false).isOk())
 
     // a class object stored in a `weak` field is not moved: it stays alive
-    let p = Node(name="p")
-    let k = Node(name="k")
+    let p = Node(name: "p")
+    let k = Node(name: "k")
     k.parent = p
     print("weak", k.parent?.name ?? "gone")
     ok(())

@@ -11,11 +11,11 @@
 
 ## Where the port differs
 
-- `static long last` inside `gen_random`: a top-level `static var LAST`, which suraes
+- `static long last` inside `gen_random`: a top-level `static var LAST`, which Suraes
   lets only `unsafe` code change, so the update is in an `unsafe` block.
 - The global arrays `iub[]` and `homosapiens[]` are lists local to `main`;
   `makeCumulative` takes them `inout`. `IUB_LEN` is `iub.count`.
-- `char pick[LINE_LENGTH+1]` and `puts(pick)`: suraes has no mutable byte string, so
+- `char pick[LINE_LENGTH+1]` and `puts(pick)`: Suraes has no mutable byte string, so
   `pick` is a `String` that grows by one character (`pick += c.toString()`) and is
   printed with `print`.
 - `makeRepeatFasta` copies `s` into `ss` and writes a `'\0'` at `k + m` to print a

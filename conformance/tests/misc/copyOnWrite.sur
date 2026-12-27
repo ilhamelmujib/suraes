@@ -54,7 +54,7 @@ fun main() {
     print(grid, saved)
 
     // structs with lists, `mut fn`, and `inout`
-    var bag = Bag(items=[1], tags=["a": 1])
+    var bag = Bag(items: [1], tags: ["a": 1])
     let snap = bag
     bag.add(2)
     bag.tags["b"] = 2
@@ -74,7 +74,7 @@ fun main() {
     print(s.sorted(), s2.sorted())
 
     // a list of structs
-    var bags = [Bag(items=[1], tags=[:])]
+    var bags = [Bag(items: [1], tags: [:])]
     let bags2 = bags
     bags[0].add(5)
     bags[0].items[0] = 7

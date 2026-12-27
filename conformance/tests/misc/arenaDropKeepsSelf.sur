@@ -16,7 +16,7 @@ class Node: Drop {
 fun main() {
     let r = Registry()
     let n = arena {
-        let x = Node(name="an arena node with a long name", reg=r)
+        let x = Node(name: "an arena node with a long name", reg: r)
         x.name.count
     }
     print("not reached", n, r.keep.count)

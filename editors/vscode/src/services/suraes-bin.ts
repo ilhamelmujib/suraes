@@ -1,5 +1,5 @@
 // Where the `suraes` command is: the setting "suraes.path", else `suraes` on the PATH,
-// else a build of it in an open folder (build/suraes: the suraes repository itself), else
+// else a build of it in an open folder (build/suraes: the Suraes repository itself), else
 // ~/.suraes/bin/suraes.
 
 import fs from 'node:fs';
