@@ -18,14 +18,14 @@ fun useThenReplace(r: Res, h: Holder, name: String) -> Int {
 
 fun work(n: Int) -> Int {
     // runs on another thread: its own regions and releases
-    let h = Holder(r=Res("w{n}a"))
+    let h = Holder(r: Res("w{n}a"))
     h.r = Res("w{n}b")
     let k = useThenReplace(h.r, h, "w{n}c")
     k + n
 }
 
 fun aMain() {
-    let h = Holder(r=Res("first"))
+    let h = Holder(r: Res("first"))
     print("-- before tasks")
     h.r = Res("second")
     let t = task.spawnDetached { work(1) }
@@ -38,13 +38,13 @@ fun aMain() {
 }
 
 fun bMain() {
-    let h = Holder(r=Res("outer"))
+    let h = Holder(r: Res("outer"))
     print("-- inside an arena")
     let made = Res("made outside")
     arena {
         // the old value is released at once, the new one is retained
         h.r = made
-        let local = Holder(r=Res("arena local"))
+        let local = Holder(r: Res("arena local"))
         local.r = Res("arena local 2")
         print(local.r.name)
     }

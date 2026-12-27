@@ -26,9 +26,9 @@ fun main() -> Result[(), Error] {
     let k = a.check()?
     let sl = a[1:2]
     let sl2 = a["x"]
-    let sl3 = a[Pt(x=1)]
-    let call = np.zeros(3, dtype="f4")
-    let call2 = np.zeros(Pt(x=1))
+    let sl3 = a[Pt(x: 1)]
+    let call = np.zeros(3, dtype: "f4")
+    let call2 = np.zeros(Pt(x: 1))
     var v = 1
     let call3 = np.add(&v, 2)
     let cmp = a < 3
@@ -38,7 +38,7 @@ fun main() -> Result[(), Error] {
     let y = c.cbrt(8.0)
     let z = unsafe { c.strlen("abc") }
     let q = unsafe { c.nosuch(1) }
-    let r = unsafe { c.pow(x=2.0, y=3.0) }
+    let r = unsafe { c.pow(x: 2.0, y: 3.0) }
     let d = unsafe { f.ffi_dist(1.0, 2.0) }
     let n = unsafe { f.ffi_name(3) }
     let nn = n ?? "?"

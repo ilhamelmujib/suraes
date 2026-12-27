@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 import javax.swing.Icon;
 
-/** The suraes mark for {@code .sur} files, in place of the TextMate plugin's icon. */
+/** The Suraes mark for {@code .sur} files, in place of the TextMate plugin's icon. */
 public final class SuraesIconProvider implements FileIconProvider {
     static final Icon FILE = IconLoader.getIcon("/icons/suraes.svg", SuraesIconProvider.class);
 

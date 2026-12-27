@@ -58,7 +58,7 @@ public fun verifier(k: RsaKey) -> RsaVerifier {
     let n = modulus(k)
     let len = n.count
     if len < 128 || (Int(n[len - 1]) & 1) == 0 {
-        return RsaVerifier(key=k, len=0, bits=0, m=[], e=[], c=nil)
+        return RsaVerifier(key: k, len: 0, bits: 0, m: [], e: [], c: nil)
     }
     var top = Int(n[0])
     var bits = 8 * (len - 1)
@@ -67,7 +67,7 @@ public fun verifier(k: RsaKey) -> RsaVerifier {
         top = top >> 1
     }
     let m = fromBytes(n, (len + 7) / 8)
-    RsaVerifier(key=k, len=len, bits=bits, m=m, e=fromBytes(k.e, (k.e.count + 7) / 8), c=some(mont(m)))
+    RsaVerifier(key: k, len: len, bits: bits, m: m, e: fromBytes(k.e, (k.e.count + 7) / 8), c: some(mont(m)))
 }
 
 /// sig^e mod n as `len` bytes (len = the modulus's), or nil if sig is not below n.
@@ -257,7 +257,7 @@ public struct RsaPrivateKey {
 }
 
 /// The public key of `k`.
-public fun publicKeyOf(k: RsaPrivateKey) -> RsaKey = RsaKey(n=k.n, e=k.e)
+public fun publicKeyOf(k: RsaPrivateKey) -> RsaKey = RsaKey(n: k.n, e: k.e)
 
 fun strip(b: [UInt8]) -> [UInt8] {
     var i = 0
@@ -335,7 +335,7 @@ fun decrypt(k: RsaPrivateKey, c: [UInt8]) -> [UInt8]? {
     let _ = addTo(&m, prod, m2x, prod.count)
     let out = toBytes(m, len)
     // a fault in the computation must not leave the machine as a signature
-    let back = when encrypt(RsaKey(n=nb, e=k.e), out) {
+    let back = when encrypt(RsaKey(n: nb, e: k.e), out) {
         some(x) -> x
         nil -> return nil
     }

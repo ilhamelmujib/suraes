@@ -83,12 +83,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hermes-setup
-      # a pre-release, so that the latest release stays the one of suraes
+      # a pre-release, so that the latest release stays the one of Suraes
       - run: |
           gh release view hermes-setup > /dev/null 2>&1 ||
             gh release create hermes-setup --prerelease --latest=false --target "$GITHUB_SHA" \
               --title "Hermes set-up" \
-              --notes "The set-up of Hermes, an AI agent with free models, for Zed and other editors: see editors/README.md. The file is replaced by newer ones; this is not a release of suraes."
+              --notes "The set-up of Hermes, an AI agent with free models, for Zed and other editors: see editors/README.md. The file is replaced by newer ones; this is not a release of Suraes."
           gh release upload hermes-setup hermes-setup.cjs --clobber
 
   vscode:

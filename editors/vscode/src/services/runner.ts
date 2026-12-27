@@ -1,4 +1,4 @@
-// Runs a suraes program from the chat: the code of a reply goes into a file in a new
+// Runs a Suraes program from the chat: the code of a reply goes into a file in a new
 // temporary folder and `suraes run` runs it, its output (errors included) sent as it
 // comes. The code was written by a model, so on macOS it runs in the system sandbox
 // (`--sandbox`): it may read and write only its own folder, with no network.
@@ -95,7 +95,7 @@ export function runProgram(
     proc.on('error', (err: NodeJS.ErrnoException) => {
       add(
         err.code === 'ENOENT'
-          ? `\`${suraes}\` was not found: install suraes or set "suraes.path".\n`
+          ? `\`${suraes}\` was not found: install Suraes or set "suraes.path".\n`
           : `${err.message}\n`,
       );
       finish(null, null);

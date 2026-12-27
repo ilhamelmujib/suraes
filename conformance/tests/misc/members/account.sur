@@ -13,7 +13,7 @@ public class Account: Titled {
     // a field may still be named by the word
     internal: Int = 7
 
-    public static fun open(owner: String, balance: Int) -> Account = Account(owner=owner, balance=balance)
+    public static fun open(owner: String, balance: Int) -> Account = Account(owner: owner, balance: balance)
 
     public fun put(n: Int) {
         if allowed(n) {
@@ -46,7 +46,7 @@ public struct Token {
     public fun shown() -> String = "{value.count} characters"
 }
 
-public fun token() -> Token = Token(value="abc")
+public fun token() -> Token = Token(value: "abc")
 
 extension Int {
     public fun euros() -> String = "{self} EUR"

@@ -42,7 +42,7 @@
 //! bit products; signing and key derivation use a table of 256 multiples of the base
 //! point (a signed radix-16 comb, built on first use in 0.1 ms); verification
 //! interleaves a width-5 NAF of the key with a width-8 NAF of the base point; SHA-512
-//! and the scalars modulo L are in the kernel too. Elsewhere a portable path in suraes
+//! and the scalars modulo L are in the kernel too. Elsewhere a portable path in Suraes
 //! runs (TweetNaCl's 16-bit limbs): the same results, about a thousand times slower
 //! (5 to 8 ms an operation).
 
@@ -287,11 +287,11 @@ public struct Verifier {
 /// Prepares `publicKey` (32 bytes) for [verifyWith].
 public fun verifier(publicKey: [UInt8]) -> Verifier {
     if publicKey.count != 32 {
-        return Verifier(key=publicKey, valid=false, tables=[])
+        return Verifier(key: publicKey, valid: false, tables: [])
     }
     let tbl = unsafe { tableAddr() }
     if tbl < 0 {
-        return Verifier(key=publicKey, valid=unpackNeg(publicKey) != nil, tables=[])
+        return Verifier(key: publicKey, valid: unpackNeg(publicKey) != nil, tables: [])
     }
     let k = packed(publicKey)
     var t = List.filled(VERIFIER_WORDS, 0)
@@ -304,9 +304,9 @@ public fun verifier(publicKey: [UInt8]) -> Verifier {
         ok = edKernel(4, intsAddr(a))
     }
     if ok != 1 {
-        return Verifier(key=publicKey, valid=false, tables=[])
+        return Verifier(key: publicKey, valid: false, tables: [])
     }
-    Verifier(key=publicKey, valid=true, tables=t)
+    Verifier(key: publicKey, valid: true, tables: t)
 }
 
 /// [verify] with a key made ready by [verifier]: the same verdicts.

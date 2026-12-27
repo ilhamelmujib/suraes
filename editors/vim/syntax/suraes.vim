@@ -1,6 +1,6 @@
 " Vim syntax file
-" Language:   suraes
-" Maintainer: the suraes project <https://github.com/ilhamelmujib/suraes>
+" Language:   Suraes
+" Maintainer: the Suraes project <https://github.com/ilhamelmujib/suraes>
 " License:    Apache-2.0
 "
 " Follows the TextMate grammar of the VS Code extension
@@ -22,6 +22,7 @@ syn keyword suraesStatement   break continue return defer
 syn keyword suraesKeyword     let var const import extend extension
 syn keyword suraesKeyword     arena scope spawn par unsafe where
 syn keyword suraesModifier    public pub static mutating mut take inout dyn
+syn match   suraesModifier    /)\s*\zsfails\>/
 syn keyword suraesOperatorWord and or not as
 syn keyword suraesBoolean     true false
 syn keyword suraesConstant    nil none

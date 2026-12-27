@@ -1,4 +1,4 @@
-; Highlight queries for suraes. The capture names follow the common
+; Highlight queries for Suraes. The capture names follow the common
 ; tree-sitter conventions used by Neovim, Helix and Emacs.
 
 ; ---------------------------------------------------------------- comments
@@ -195,6 +195,7 @@
   "where"
   "any"
   "weak"
+  "fails"
   "dim"
   "py"
   "c"

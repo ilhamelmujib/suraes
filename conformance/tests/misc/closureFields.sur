@@ -5,7 +5,7 @@ struct Box {
 }
 
 fun main() {
-    let b = Box(run={ s -> s.count })
+    let b = Box(run: { s -> s.count })
     for i in 0..<3 {
         let s = "item {i}"
         print(b.run(s), b.run("temp {i}!"))

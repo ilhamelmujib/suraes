@@ -17,18 +17,18 @@ fun opt(x: Int, b: Bool) -> Int? = if b { some(x) } else { nil }
 fun res(x: Int, b: Bool) -> Result[Int, Error] = if b { ok(x) } else { err(Error.msg("no {x}")) }
 
 fun plain() {
-    let ps = [P(x=1, y=2), P(x=3, y=4)]
-    print(total(ps), [total(ps) + x for x in [1, 2]], ps == [P(x=1, y=2)], (ps + ps).count)
+    let ps = [P(x: 1, y: 2), P(x: 3, y: 4)]
+    print(total(ps), [total(ps) + x for x in [1, 2]], ps == [P(x: 1, y: 2)], (ps + ps).count)
     print(M.list(ps), M.none)
 }
 
 fun either(b: Bool) {
-    let ps = [P(x=1, y=2), P(x=3, y=4)]
+    let ps = [P(x: 1, y: 2), P(x: 3, y: 4)]
     print(b && total(ps) > 1, b || total(ps) > 100, opt(1, b) ?? total(ps))
 }
 
 fun early(b: Bool) -> Result[Int, Error] {
-    let ps = [P(x=1, y=2), P(x=3, y=4)]
+    let ps = [P(x: 1, y: 2), P(x: 3, y: 4)]
     let n = total(ps) + res(total(ps), b)?
     let q = b && (res(total(ps), !b)? > 1 || total(ps) > 7)
     ok(if q { n } else { 0 })

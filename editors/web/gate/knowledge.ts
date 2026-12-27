@@ -1,4 +1,4 @@
-// The chat's knowledge of suraes beyond llms-full.txt: the language reference, the
+// The chat's knowledge of Suraes beyond llms-full.txt: the language reference, the
 // error pages, the standard library's API and the packages' READMEs, cut into
 // sections. For each question the gate finds the sections that match it (BM25 over
 // words) and adds them to the system message, so that every model, small ones too,
@@ -75,7 +75,7 @@ function split(text: string): string[] {
   return out;
 }
 
-/** The API of a suraes file: its module comment (//!) and each documented
+/** The API of a Suraes file: its module comment (//!) and each documented
  *  declaration (///) with its signature, under its struct or extend. */
 export function chunkSuraes(file: string, src: string): Chunk[] {
   const out: Chunk[] = [];
@@ -155,7 +155,7 @@ const STOP = new Set(
   (
     'a an and are as at be by can do does for from how i in is it its me my of on or ' +
     'please show that the this to use using want what when where which why with ' +
-    'you your suraes code program example'
+    'you your Suraes code program example'
   ).split(' '),
 );
 
@@ -254,7 +254,7 @@ export class Knowledge {
     const found = this.search(query, budget);
     if (found.length === 0) return '';
     return (
-      'Sections of the suraes documentation that match the question (the reference, the standard library, the packages). Follow them: names, signatures and imports as written here.\n\n' +
+      'Sections of the Suraes documentation that match the question (the reference, the standard library, the packages). Follow them: names, signatures and imports as written here.\n\n' +
       found.map(c => `### ${c.title}\n(${c.source})\n\n${c.text}`).join('\n\n')
     );
   }
@@ -285,7 +285,7 @@ function walk(path: string): string[] {
   return [path];
 }
 
-/** The sections of files and folders: Markdown by heading, suraes by declaration. */
+/** The sections of files and folders: Markdown by heading, Suraes by declaration. */
 export function build(paths: readonly string[], root = '.'): Chunk[] {
   const out: Chunk[] = [];
   for (const p of paths.flatMap(walk)) {

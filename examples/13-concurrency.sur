@@ -43,7 +43,7 @@ fun main() {
     print("total = {total}")
 
     // 3. Channel
-    let ch = Channel[Int](capacity=10)
+    let ch = Channel[Int](capacity: 10)
     scope {
         spawn {
             for i in 0..<5 { ch.send(i) }

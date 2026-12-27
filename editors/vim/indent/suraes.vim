@@ -1,5 +1,5 @@
 " Vim indent file
-" Language: suraes
+" Language: Suraes
 "
 " By brackets, as `suraes fmt` does: a line is one level deeper than the line that
 " opened a bracket and did not close it, and a line that starts with a closing bracket

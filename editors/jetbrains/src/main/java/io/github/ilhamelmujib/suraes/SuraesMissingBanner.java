@@ -22,9 +22,9 @@ public final class SuraesMissingBanner implements EditorNotificationProvider, Du
         }
         return editor -> {
             EditorNotificationPanel panel = new EditorNotificationPanel(editor, EditorNotificationPanel.Status.Warning);
-            panel.setText("Errors, documentation and formatting need suraes, which is not installed");
+            panel.setText("Errors, documentation and formatting need Suraes, which is not installed");
             if (SuraesInstaller.target() != null) {
-                panel.createActionLabel("Install suraes", () -> SuraesSetup.install(project));
+                panel.createActionLabel("Install Suraes", () -> SuraesSetup.install(project));
             } else {
                 panel.createActionLabel("Installation guide", SuraesSetup::openGuide);
             }

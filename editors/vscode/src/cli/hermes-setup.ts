@@ -1,4 +1,4 @@
-// Sets up Hermes for Zed and the JetBrains IDEs, from a terminal or from the suraes plugin
+// Sets up Hermes for Zed and the JetBrains IDEs, from a terminal or from the Suraes plugin
 // for JetBrains: services/hermes-setup.ts, then the bridge and the editors' entries. Built
 // into one file (build-hermes-setup.mjs) that needs only Node.js:
 //

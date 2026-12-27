@@ -2,8 +2,8 @@
 @@@ code 1
 @@@ stderr
 error: field `tag` of `Point` is private to module `account`
- --> tests/misc/members/privateWith.sur:4:36
+ --> tests/misc/members/privateWith.sur:4:39
   |
-4 |     print(Point(x=1, y=2).with(tag="q").text())
-  |                                    ^
+4 |     print(Point(x: 1, y: 2).with(tag: "q").text())
+  |                                       ^
   = mark it `public` in module `account`, or `internal` for the other modules of its package

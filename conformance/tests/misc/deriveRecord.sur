@@ -28,7 +28,7 @@ extension Cells: record.RecordReader {
 fun readAll[T: record.Record](rows: [[String]]) -> Result[[T], Error] {
     var out: [T] = []
     for r in rows {
-        out.append(T.fromRecord(Cells(vals=r))?)
+        out.append(T.fromRecord(Cells(vals: r))?)
     }
     ok(out)
 }
@@ -36,7 +36,7 @@ fun readAll[T: record.Record](rows: [[String]]) -> Result[[T], Error] {
 fun main() -> Result[(), Error] {
     let ts: [Todo] = readAll([["1", "a", "t", "1.5", "3", ""], ["2", "b", "f", "2", "4", "hi"]])?
     print(ts)
-    let direct = Todo.fromRecord(Cells(vals=["9", "z", "t", "0", "1", "n"]))?
+    let direct = Todo.fromRecord(Cells(vals: ["9", "z", "t", "0", "1", "n"]))?
     print(direct.note ?? "-")
     ok(())
 }

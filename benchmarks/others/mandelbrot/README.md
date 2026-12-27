@@ -10,7 +10,7 @@
 
 ## Where the port differs
 
-- **Output.** suraes's stdout takes text (`print`, `io.write`), and a `String` is UTF-8,
+- **Output.** Suraes's stdout takes text (`print`, `io.write`), and a `String` is UTF-8,
   so a byte above 127 cannot be written through it. The header is written with
   `io.write`; the bitmap bytes, which C writes one by one with `putc`, are appended to a
   `[UInt8]` list and written once at the end with `fs.writeBytes("/dev/stdout", out)`.

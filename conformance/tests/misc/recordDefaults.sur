@@ -44,15 +44,15 @@ extension Cells: record.RecordReader {
 
 fun main() -> Result[(), Error] {
     // `select id, title`: the rest keeps its defaults
-    print(Todo.fromRecord(Named(cols=["id": "1", "title": "write"]))?)
+    print(Todo.fromRecord(Named(cols: ["id": "1", "title": "write"]))?)
     // all of them
-    print(Todo.fromRecord(Named(cols=["id": "2", "title": "read", "done": "t", "priority": "1", "note": "soon"]))?)
+    print(Todo.fromRecord(Named(cols: ["id": "2", "title": "read", "done": "t", "priority": "1", "note": "soon"]))?)
     // a present optional that is NULL
-    print((Todo.fromRecord(Named(cols=["id": "3", "title": "x", "note": ""]))?).note ?? "-")
+    print((Todo.fromRecord(Named(cols: ["id": "3", "title": "x", "note": ""]))?).note ?? "-")
     // a field without a default is still required
-    if let err(e) = Todo.fromRecord(Named(cols=["id": "4"])) {
+    if let err(e) = Todo.fromRecord(Named(cols: ["id": "4"])) {
         print(e.message())
     }
-    print(Todo.fromRecord(Cells(vals=["5", "y", "t", "2", "z"]))?)
+    print(Todo.fromRecord(Cells(vals: ["5", "y", "t", "2", "z"]))?)
     ok(())
 }

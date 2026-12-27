@@ -83,7 +83,7 @@ public struct Audio {
                 }
                 let samples = decode(b, body, end, format, bits)
                 if let some(s) = samples {
-                    return ok(Audio(samples=s, rate=rate, channels=channels))
+                    return ok(Audio(samples: s, rate: rate, channels: channels))
                 }
                 return err(Error.msg("{path}: samples of format {format} with {bits} bits are not supported"))
             }
@@ -108,7 +108,7 @@ public struct Audio {
             }
             out.append(Float(sum * scale))
         }
-        Audio(samples=out, rate=rate, channels=1)
+        Audio(samples: out, rate: rate, channels: 1)
     }
 
     /// The audio at `newRate` samples a second, by band-limited interpolation (a sinc
@@ -149,7 +149,7 @@ public struct Audio {
             }
             out.append(Float(sum * cut))
         }
-        Audio(samples=out, rate=newRate, channels=1)
+        Audio(samples: out, rate: newRate, channels: 1)
     }
 }
 
@@ -353,9 +353,9 @@ public fun logMel(audio: Audio, filters: Float[?, ?] = melFilters()) -> Float[?,
     }
     // [frames, mels] → [mels, frames], log10 and the floor 8 below the top
     let spec = tensor(out).reshape(frames, mels).T
-    let logs = spec.maximum(full(1, value=1e-10)).log() * (1.0 / math.log(10.0))
+    let logs = spec.maximum(full(1, value: 1e-10)).log() * (1.0 / math.log(10.0))
     let top = Double(logs.max())
-    (logs.maximum(full(1, value=top - 8.0)) + 4.0) * 0.25
+    (logs.maximum(full(1, value: top - 8.0)) + 4.0) * 0.25
 }
 
 // ---------- recording (macOS: AVAudioRecorder through the Objective-C runtime)
@@ -408,7 +408,7 @@ public class Recording {
                 popPool(pool)
                 return err(Error.msg("the microphone cannot be opened"))
             }
-            ok(Recording(recorder=recorder, pool=pool))
+            ok(Recording(recorder: recorder, pool: pool))
         }
     }
 

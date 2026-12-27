@@ -21,7 +21,7 @@ class Counted: Drop {
 fun main() {
     var head: Node? = nil
     for i in 0..<2000000 {
-        head = Node(v=i, next=head)
+        head = Node(v: i, next: head)
     }
     print("built", head?.v ?? -1)
     head = nil
@@ -29,7 +29,7 @@ fun main() {
     let tally = Tally()
     var c: Counted? = nil
     for _ in 0..<300000 {
-        c = Counted(tally=tally, next=c)
+        c = Counted(tally: tally, next: c)
     }
     c = nil
     print("drops", tally.n)
@@ -38,7 +38,7 @@ fun main() {
         let t = spawn {
             var h: Node? = nil
             for i in 0..<1000000 {
-                h = Node(v=i, next=h)
+                h = Node(v: i, next: h)
             }
             let top = h?.v ?? -1
             h = nil

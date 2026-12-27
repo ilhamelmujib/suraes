@@ -1,6 +1,6 @@
 // A WebAssembly host for programs built with `suraes build --target wasm32-wasi`.
 //
-// It implements the part of WASI preview 1 that the suraes runtime uses
+// It implements the part of WASI preview 1 that the Suraes runtime uses
 // (runtime/wasi.sur) and the `env` imports: math functions and float
 // formatting. The same module runs in browsers and in Node.js; the file
 // system is pluggable (`MemFS` in memory, or `NodeFS` from ./node-fs.mjs).

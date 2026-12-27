@@ -17,7 +17,7 @@ impl SuraesExtension {
             return Ok(path);
         }
         worktree.which("suraes").ok_or_else(|| {
-            "the `suraes` command was not found. Install suraes and put it on your PATH, \
+            "the `suraes` command was not found. Install Suraes and put it on your PATH, \
              or set \"lsp\": { \"suraes\": { \"binary\": { \"path\": \"/path/to/suraes\" } } } \
              in your Zed settings."
                 .to_string()

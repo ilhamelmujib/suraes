@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Gives the TextMate plugin the suraes grammar: the folder {@code textmate} of the
+ * Gives the TextMate plugin the Suraes grammar: the folder {@code textmate} of the
  * installed plugin, which holds the grammar of the VS Code extension.
  */
 public final class SuraesBundleProvider implements TextMateBundleProvider {

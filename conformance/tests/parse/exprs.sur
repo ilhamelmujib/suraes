@@ -1,4 +1,4 @@
-// Not a runnable program: syntax coverage for comparing the suraes parser
+// Not a runnable program: syntax coverage for comparing the Suraes parser
 // (compiler/parser.sur) with the Rust parser (`suraes ast`).
 fun f() {
     let a = [1; 3]
@@ -13,7 +13,7 @@ fun f() {
     v = a ?? b
         ?? c
     q = xs[1:2, ::3, :, ?, 4:][0]
-    r = obj?.f.0.1?.g(a=1, &b)?
+    r = obj?.f.0.1?.g(a: 1, &b)?
     s = -2 ** 2 + -1.5 + ~x - -y
     u = !a && b || c
     w = ..<5

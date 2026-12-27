@@ -22,7 +22,7 @@ fun main() {
     print(fast, slow)
     let news = channel.Broadcast[String]()
     let a = news.subscribe()
-    let b = news.subscribe(capacity=1)
+    let b = news.subscribe(capacity: 1)
     print(news.send("one"), news.send("two"))
     print(a.receive(), a.receive(), b.receive())
     news.close()

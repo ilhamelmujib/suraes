@@ -20,12 +20,12 @@ fun two(a: (() -> Int)? = nil, b: (() -> Int)? = nil) -> Int =
     (if let f = a { f() } else { 0 }) * 10 + (if let f = b { f() } else { 0 })
 fun main() {
     var n = 0
-    let a = N("a").pressable(radius=3) { n += 1 }
+    let a = N("a").pressable(radius: 3) { n += 1 }
     let b = N("b").pressable { n += 10 }
-    let c = N("c", label="x") { n += 100 }
+    let c = N("c", label: "x") { n += 100 }
     for x in [a, b, c] {
         if let f = x.onTap { f() }
     }
-    print(n, a.radius, c.label, each { it * 5 }, each([7, 8], from=1) { it * 5 }, each())
-    print(two { 1 }, two(a={ 1 }) { 2 }, two({ 1 }, { 2 }))
+    print(n, a.radius, c.label, each { it * 5 }, each([7, 8], from: 1) { it * 5 }, each())
+    print(two { 1 }, two(a: { 1 }) { 2 }, two({ 1 }, { 2 }))
 }

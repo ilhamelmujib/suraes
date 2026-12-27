@@ -17,7 +17,7 @@ struct P {
 
 const ROOT = sqrt(81.0)
 
-fun answer() -> Response = reply("a body long enough to be on the heap", status=201)
+fun answer() -> Response = reply("a body long enough to be on the heap", status: 201)
 
 fun shadowed(sqrt: (Double) -> Double) -> Double = sqrt(9.0)
 
@@ -33,7 +33,7 @@ fun main() -> Result[(), Error] {
     print("{sqrt(16.0)} {cosine(0.0)} {PI > 3.14} {ROOT}")
     print(shadowed { it + 1.0 })
     print([1.0, 4.0].map { sqrt(it) })
-    let text = encode(P(x=1, name=word))
+    let text = encode(P(x: 1, name: word))
     print(text)
     print((decode[P](text)?).name == word)
     print(answer().status)

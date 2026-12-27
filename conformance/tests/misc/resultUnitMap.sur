@@ -24,6 +24,6 @@ class Repo {
 
 fun main() {
     let s = Seen()
-    let r = Repo(seen=s)
+    let r = Repo(seen: s)
     print(r.go("a").isOk(), r.go("x").isErr(), s.ids)
 }

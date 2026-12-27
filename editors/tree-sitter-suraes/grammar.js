@@ -1,5 +1,5 @@
 /**
- * Tree-sitter grammar for suraes (files ending in `.sur`).
+ * Tree-sitter grammar for Suraes (files ending in `.sur`).
  *
  * The syntax is specified in docs/reference/01-lexical.md and 02-grammar.md; the
  * reference parser is compiler/parser.sur. Newlines end statements, so the grammar
@@ -178,10 +178,18 @@ module.exports = grammar({
         field('name', choice($.identifier, alias('take', $.identifier))),
         optional($.type_parameters),
         field('parameters', $.parameters),
-        optional(seq('->', field('return_type', $._type))),
+        optional($._result),
         optional($.where_clause),
         optional(choice(field('body', $.block), seq('=', field('value', $._expression)))),
       ),
+
+    // `-> T`, `fails -> T`, `fails E -> T`, `fails`
+    _result: ($) =>
+      choice(
+        seq('->', field('return_type', $._type)),
+        prec.right(seq('fails', optional(field('error_type', $._path_type)), optional(seq('->', field('return_type', $._type))))),
+      ),
+    _path_type: ($) => choice($._type_identifier, $.scoped_type_identifier, $.generic_type),
 
     function_modifier: (_) => choice('static', 'mutating', 'unsafe'),
 
@@ -301,6 +309,7 @@ module.exports = grammar({
         optional($._attributes),
         field('name', choice($.identifier, alias($._variant_keyword, $.identifier))),
         optional(field('fields', $.variant_fields)),
+        optional(seq('fails', optional(field('error_type', $._path_type)))),
         optional(seq('=', field('value', choice($._string, $.integer_literal, seq('-', $.integer_literal))))),
       ),
 
@@ -402,7 +411,7 @@ module.exports = grammar({
     parenthesized_type: ($) => seq('(', $._type, ')'),
 
     function_type: ($) =>
-      prec.right(seq('(', commaSep($._type), ')', '->', field('return_type', $._type))),
+      prec.right(seq('(', commaSep($._type), ')', $._result)),
 
     existential_type: ($) => seq('any', $._path, optional($.type_arguments)),
     pointer_type: ($) => prec(3, seq('*', $._type)),
@@ -570,7 +579,7 @@ module.exports = grammar({
     arguments: ($) => seq('(', commaSep($.argument), ')'),
 
     argument: ($) =>
-      seq(optional(seq(field('name', $.identifier), '=')), optional('&'), field('value', $._expression)),
+      seq(optional(seq(field('name', $.identifier), choice(':', '='))), optional('&'), field('value', $._expression)),
 
     call_expression: ($) =>
       prec.left(

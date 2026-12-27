@@ -1,8 +1,8 @@
 # Passing dependencies
 
-How the parts of a suraes program get the things they use: a database, a mail server, a
+How the parts of a Suraes program get the things they use: a database, a mail server, a
 clock. In other languages this is called dependency injection, and often comes with a
-framework. In suraes it is a protocol and a parameter, and there is nothing to install.
+framework. In Suraes it is a protocol and a parameter, and there is nothing to install.
 [Project layout](project-layout.md) says where the files go; this page is about how the
 parts in them are connected.
 
@@ -78,8 +78,8 @@ import mail.{LogMailer}
 import reminders.{Invoice, Reminders}
 
 fun main() -> Result[(), Error] {
-    let r = Reminders(mailer=LogMailer(), today={ Int(time.now()) / 86400 })
-    let sent = r.sendLate([Invoice(email="ana@example.com", dueDay=20000)])?
+    let r = Reminders(mailer: LogMailer(), today: { Int(time.now()) / 86400 })
+    let sent = r.sendLate([Invoice(email: "ana@example.com", dueDay: 20000)])?
     print("{sent} sent")
     ok(())
 }
@@ -123,8 +123,8 @@ fun mailer() -> MemoryMailer = MemoryMailer()
 
 @test
 fun remindsOnlyTheLate(mailer: MemoryMailer) -> Result[(), Error] {
-    let r = Reminders(mailer=mailer, today={ 100 })
-    let n = r.sendLate([Invoice(email="late@example.com", dueDay=97), Invoice(email="early@example.com", dueDay=103)])?
+    let r = Reminders(mailer: mailer, today: { 100 })
+    let n = r.sendLate([Invoice(email: "late@example.com", dueDay: 97), Invoice(email: "early@example.com", dueDay: 103)])?
     assertEq(n, 1)
     assertEq(mailer.sent, ["late@example.com"])
     ok(())
@@ -133,7 +133,7 @@ fun remindsOnlyTheLate(mailer: MemoryMailer) -> Result[(), Error] {
 
 The test needs no mail server and gives the same result every day. The `mailer`
 parameter is filled by the [fixture](reference/06-modules-tooling.md#64-tests) of the
-same name. This is the only place where suraes fills in a parameter by itself, and it
+same name. This is the only place where Suraes fills in a parameter by itself, and it
 works only in tests.
 
 `MemoryMailer` is a class because the test and `Reminders` must share one object: the
@@ -186,7 +186,7 @@ connects the features, and the tests call it with implementations that live in m
 ## Why there is no container
 
 Frameworks such as Spring, Hilt, and Koin build the parts for you, from annotations or a
-registry. suraes has none, and does not need one: the lines that a container saves are
+registry. Suraes has none, and does not need one: the lines that a container saves are
 the ones in `main` that say what the program is made of. Written out, they are checked by
 the compiler, "go to definition" follows them, and the order in which things start is the
 order in which they are written.

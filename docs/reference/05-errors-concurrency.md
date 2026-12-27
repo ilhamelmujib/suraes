@@ -2,7 +2,7 @@
 
 ## Part A: Errors
 
-suraes distinguishes two kinds of failure:
+Suraes distinguishes two kinds of failure:
 
 | Kind | Examples | Mechanism |
 |---|---|---|
@@ -14,7 +14,7 @@ suraes distinguishes two kinds of failure:
 ### A.1 `Result` and the `?` operator
 
 ```suraes
-fun readConfig(path: String) -> Result[Config, Error] {
+fun readConfig(path: String) fails -> Config {
     let text = fs.readText(path)?         // on err → return err from this function immediately
     let cfg = parse(text)?
     ok(cfg)
@@ -23,7 +23,7 @@ fun readConfig(path: String) -> Result[Config, Error] {
 
 - `expr?` on a `Result[T, E]`: if `ok(v)` → the result is `v`. If `err(e)` → the function immediately executes `return err(e)`. If the function returns another error type, `e` is converted to it: to `Error` from any type that implements `Error`, and to any other type through the `Into` protocol (below).
 - `expr?` on a `T?` (in a function returning an optional): if `nil` → `return nil`.
-- Using `?` on a `Result` in a function that does not return a `Result` is a **compile error**, with a suggestion to change the return type.
+- Using `?` on a `Result` in a function that does not return a `Result` is a **compile error**, with a suggestion to write `fails`.
 - **The built-in `protocol Into[T] { fun into() -> T }`** says how one type becomes another. A layer of a program that has its own errors writes the conversion once, and `?` applies it:
 
   ```suraes
@@ -34,17 +34,42 @@ fun readConfig(path: String) -> Result[Config, Error] {
       }
   }
 
-  fun title(id: Int) -> Result[String, ServiceError] {
+  fun title(id: Int) fails ServiceError -> String {
       let post = store.load(id)?          // a StoreError becomes a ServiceError
       ok(post.title)
   }
   ```
 
   A type converts to one other type this way, as it implements any generic protocol once; where another is needed, `mapErr` says so in place. The program may also call `into()` itself.
+- **`fails`** after the parameters says that a function can fail, and `->` only what it gives when it does not:
+
+  ```suraes
+  fun getAll() fails -> [Ad]                  // Result[[Ad], Error]
+  fun remove(id: String) fails                // Result[(), Error]
+  fun rows(sql: String) fails PgError -> [Row]
+  fun retry(times: Int, job: () fails -> Int) fails -> Int
+  enum Intent { storyLoaded([Story]) fails, sent(Ad) fails, closed }
+  ```
+
+  It is the same type as `-> Result[T, E]`: the caller uses `?`, `when` or a method of `Result`, and nothing is thrown.
+  A case of an enum marked so carries the result, of one value. Without a type, `fails` means the type **`Failure`**
+  where the file declares or imports one by that name, and `Error` elsewhere. An app names its own error once,
+  `public typealias Failure = AppError`, and its files import `Failure`. In other places (a `let`, a list, a
+  `Channel`) the type is written `Result[T, E]`. `suraes fix` writes `fails`.
+- **A value given back is `ok(value)`.** Where a function or a closure gives back a `Result[T, E]`, a `T` stands for `ok(value)`: as its last value, as that of a branch of an `if` or an arm of a `when` there, and after `return`. `T` may also be optional or a protocol type (`nil`, and `x` for `some(x)`, work as elsewhere). A `Result` is passed on as it is, and an error is always written: `err(…)`. In other places (an argument, a `let` with a type) `ok(x)` is written, and so is an `ok` whose value is itself a `Result`.
+  ```suraes
+  fun ageOf(s: String) fails String -> Int {
+      let n = s.parseInt().ok() else { return err("not a number") }
+      if n == 0 {
+          return 1                        // ok(1)
+      }
+      n                                   // ok(n)
+  }
+  ```
 - **Nothing to give back is `ok(())`.** Where a `Result[(), E]` is asked for, code that ends without a value gives `ok(())`: at the end of a function or closure, of a branch of an `if` or an arm of a `when` there, and at a bare `return`. Writing `ok(())` is allowed too. A last expression that has a value (`xs.pop()`) is an error, as before: discard it with `let _ = `.
 
   ```suraes
-  fun save(user: User) -> Result[(), Error] {
+  fun save(user: User) fails {
       if user.name.isEmpty {
           return                          // ok(())
       }
@@ -146,7 +171,7 @@ class Counter {                 // not Sync: `items` can change
     items: [String] = []
 }
 
-let c = Config(name="cfg", size=3)
+let c = Config(name: "cfg", size: 3)
 let m = Mutex(Counter())
 scope {
     spawn { c.hits.add(1) }                              // OK
@@ -179,7 +204,7 @@ Tensor operations (`@`, `+`, `.sum()`, …) are **already parallel automatically
 ### B.5 Channels and shared state
 
 ```suraes
-let ch = Channel[Int](capacity=16)
+let ch = Channel[Int](capacity: 16)
 scope {
     spawn {
         for i in 0..<5 { ch.send(i) }
@@ -197,7 +222,7 @@ let mode = config.read { c -> c["mode"] }   // many readers at once
 config.write { inout c -> c["mode"] = "safe" }  // one writer, alone
 ```
 
-- `Channel[T]`: `.send(v)` (waits while a bounded channel is full), `.trySend(v)` (never waits: `false`, and the value dropped, when the channel is full or closed; `.trySend(v, timeout=s)` waits at most `s` seconds for room, and a negative `s` as long as it takes, still without the panic of `send` on a closed channel), `.sendLatest(v)` (never waits either: when the channel is full, its oldest item is dropped for `v`), `.receive()` (the next item, or `nil` once the channel is closed and empty), `.close()`, and `.isClosed()`. `.receive(timeout=0.5)` waits at most that many seconds and gives `nil` if nothing came; after a `nil`, `.isClosed()` tells a closed channel from a time-out. A timed wait parks only its task, as any other wait.
+- `Channel[T]`: `.send(v)` (waits while a bounded channel is full), `.trySend(v)` (never waits: `false`, and the value dropped, when the channel is full or closed; `.trySend(v, timeout: s)` waits at most `s` seconds for room, and a negative `s` as long as it takes, still without the panic of `send` on a closed channel), `.sendLatest(v)` (never waits either: when the channel is full, its oldest item is dropped for `v`), `.receive()` (the next item, or `nil` once the channel is closed and empty), `.close()`, and `.isClosed()`. `.receive(timeout: 0.5)` waits at most that many seconds and gives `nil` if nothing came; after a `nil`, `.isClosed()` tells a closed channel from a time-out. A timed wait parks only its task, as any other wait.
 - `Mutex[T]`: the data can be accessed only through `.with { inout v -> … }`. A lock **cannot be left held by mistake**, because there is no guard object that could leak.
 - `Atomic[Int]`, `Atomic[Bool]`: `.add(1)` (returns the previous value), `.load()`, `.store(v)`, `.compareSwap(current, new)` (whether it replaced the value).
 - `RwLock[T]`: `.read { v -> … }` for many readers at once, `.write { inout v -> … }` for one writer, and `.get()`. Waiting writers go before new readers.
@@ -241,7 +266,7 @@ class Registry {
 }
 
 static let hits: Atomic[Int] = Atomic(0)
-static let registry: Registry = Registry(names=Mutex([]))
+static let registry: Registry = Registry(names: Mutex([]))
 static let limits: [String: Int] = ["upload": 10, "query": 100]
 
 fun handle(name: String) {
@@ -295,8 +320,7 @@ fun main() {
   It may wait, on a channel for example; the task that asked waits with it.
 - **Stopping.** A generator that is dropped before its end, or on which `stop()` is called,
   ends in the `yield` it waits in: its `defer` blocks run and what it holds is freed.
-  (On x86-64 the `defer` blocks run, but objects the body holds are not freed yet, as with
-  a panic.) `out.yield` in such a `defer` block does nothing.
+  (In WebAssembly the objects the body holds are not freed yet, as with a panic.) `out.yield` in such a `defer` block does nothing.
 - **A panic** in the body runs its `defer` blocks and goes on in the code that called
   `next()`.
 - **Not allowed** (each is a panic): `yield` outside the body of its own generator (in a task
@@ -325,7 +349,7 @@ print(ticks.map { it * it }.take(3).toList())   // ok([0, 1, 4]), after 3 s
 let results = queries                            // a Flow[String] of what is typed
     .debounce(0.3)
     .distinctUntilChanged()
-    .flatMapLatest { q -> search(q).retry(2, delay=0.5).catch { _ -> flow.of([]) } }
+    .flatMapLatest { q -> search(q).retry(2, delay: 0.5).catch { _ -> flow.of([]) } }
 results.collect { r ->
     show(r)
     ok(())

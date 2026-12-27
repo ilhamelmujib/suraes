@@ -50,6 +50,6 @@ fun timed() {
     a.close()
     b.close()
     print(both.toList().sorted())
-    let ch = Channel[Int](capacity=1)
-    print(ch.trySend(1, timeout=0.01), ch.trySend(2, timeout=0.01))
+    let ch = Channel[Int](capacity: 1)
+    print(ch.trySend(1, timeout: 0.01), ch.trySend(2, timeout: 0.01))
 }

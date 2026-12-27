@@ -9,13 +9,13 @@ import org.jetbrains.annotations.Nullable;
 
 import javax.swing.JComponent;
 
-/** Settings | Tools | suraes: the path of the {@code suraes} command. */
+/** Settings | Tools | Suraes: the path of the {@code suraes} command. */
 public final class SuraesConfigurable implements Configurable {
     private TextFieldWithBrowseButton path;
 
     @Override
     public @Nls String getDisplayName() {
-        return "suraes";
+        return "Suraes";
     }
 
     @Override
@@ -23,9 +23,9 @@ public final class SuraesConfigurable implements Configurable {
         path = new TextFieldWithBrowseButton();
         path.addBrowseFolderListener(null,
                 FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
-                        .withTitle("The suraes Command"));
+                        .withTitle("The Suraes Command"));
         return FormBuilder.createFormBuilder()
-                .addLabeledComponent("Path of the suraes command:", path)
+                .addLabeledComponent("Path of the Suraes command:", path)
                 .addTooltip("Empty: suraes on the PATH, then ~/.suraes/bin, Homebrew and Nix. Now: "
                         + SuraesBinary.find())
                 .addComponentFillVertically(new javax.swing.JPanel(), 0)

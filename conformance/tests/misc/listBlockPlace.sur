@@ -1,0 +1,58 @@
+// A list after a call goes to the parameter that takes one, also past those left out.
+struct Node {
+    name: String
+    size: Int = 0
+    kids: [Node] = []
+}
+
+enum Shape {
+    group(Int, name: String, kids: [Node])
+}
+
+fun Text(s: String) -> Node = Node(s)
+
+fun card(title: String, gap: Int = 0, children: [Node], onTap: (() -> ())? = nil) -> Node {
+    if let f = onTap {
+        f()
+    }
+    Node("{title}{gap}", kids: children)
+}
+
+fun box(gap: Int = 0, pad: Int = 1, children: [Node] = []) -> Node = Node("box{gap}{pad}", kids: children)
+
+fun either(first: [Node] = [], gap: Int = 0, second: [Node] = []) -> Node = Node("{first.count}/{second.count}")
+
+fun maybe(gap: Int = 0, kids: [Node]? = nil) -> Node = Node("maybe", kids: kids ?? [])
+
+fun pick[T](n: Int = 0, xs: [T]) -> T = xs[n]
+
+fun show(n: Node) -> String =
+    if n.kids.isEmpty { n.name } else { "{n.name}({n.kids.map { show(it) }.join(" ")})" }
+
+fun main() {
+    let isOpen = true
+    print(show(card("a", gap: 4) [ Text("x"), Text("y") ]))
+    print(show(card("a") [ Text("x") ]))
+    print(show(card("a") [ Text("x") ] { print("tapped") }))
+    print(show(card("b", gap: 2) [
+        if isOpen {
+            Text("open")
+        }
+        for i in 0..<2 {
+            box(pad: i) [ Text("{i}") ]
+        }
+    ] {
+        print("tapped too")
+    }))
+    print(show(box [ Text("x") ]))
+    print(show(box(3) [ Text("x") ]))
+    print(show(box(3, 4) [ Text("x") ]))
+    print(show(either(gap: 1) [ Text("x") ]))
+    print(show(either(first: [Text("a"), Text("b")]) [ Text("x") ]))
+    print(show(maybe(gap: 1) [ Text("x") ]))
+    print(show(Node("n", size: 2) [ Text("x") ]))
+    print(pick(n: 1) [ "p", "q" ])
+    if let .group(n, name, kids) = Shape.group(7, name: "g") [ Text("x") ] {
+        print("{n}{name}{kids.count}")
+    }
+}

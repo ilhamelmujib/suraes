@@ -32,10 +32,10 @@ fun main() {
         }
     }
     print(n, total)
-    let ch = Channel[Item](capacity=8)
+    let ch = Channel[Item](capacity: 8)
     scope {
         for i in 0..<4 {
-            ch.send(Item(xs=[i, i]))
+            ch.send(Item(xs: [i, i]))
         }
         ch.close()
         for x in ch {

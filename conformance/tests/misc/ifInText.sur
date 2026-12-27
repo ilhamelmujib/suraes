@@ -1,0 +1,17 @@
+// An `if` in a text without an `else` writes nothing where its condition does not hold.
+fun said(name: String, isOn: Bool, new: Int, last: String?) -> String =
+    "{name}{if isOn { ", selected" }}{if new > 0 { ", {new} new" } else if new < 0 { ", less" }}{if let last { " ({last})" }}"
+
+fun main() {
+    print(said("a", true, 2, "x"))
+    print(said("b", false, 0, nil))
+    print(said("c", false, -1, "y"))
+    let n = 3
+    // any value that can be written
+    print("[{if n > 2 { n }}] [{if n > 3 { n }}] [{if n > 2 { 1.5 } else if n > 1 { 2.5 }}]")
+    print("{if n > 9 { "never" }}|{if n > 2 { n * 2 }}")
+    // with an `else` it is a value like any other
+    print("{if n > 2 { n } else { 0 }:03} {if n > 9 { "a" } else { "b" }}")
+    // one inside a branch
+    print("<{if n > 2 { if n > 9 { "big" } }}>")
+}

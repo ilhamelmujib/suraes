@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the ten original programs and their suraes ports, checks that each port prints
+# Builds the ten original programs and their Suraes ports, checks that each port prints
 # the same bytes as its original, and measures both: the median of 5 runs of wall time and
 # of peak RSS (/usr/bin/time -l, macOS).
 #

@@ -21,7 +21,7 @@ class Lines: Iterator[String] {
 
 struct Tree {
     vals: [Int]
-    fun iterator() -> Countdown = Countdown(n=vals.count)
+    fun iterator() -> Countdown = Countdown(n: vals.count)
 }
 
 fun total[I: Iterator[Int]](it: I) -> Int {
@@ -31,23 +31,23 @@ fun total[I: Iterator[Int]](it: I) -> Int {
 }
 
 fun main() {
-    for x in Countdown(n=3) {
+    for x in Countdown(n: 3) {
         print(x)
     }
     var words: [String] = []
-    for w in Lines(items=["a", "b"]) {
+    for w in Lines(items: ["a", "b"]) {
         if w == "b" { break }
         words.append(w)
     }
     print(words)
     for (i, x) in [(1, 2)] { print(i + x) }
-    print(total(Countdown(n=4)))
-    for v in Tree(vals=[7, 8]) { print("t{v}") }
-    let dyn: any Iterator[String] = Lines(items=["z"])
+    print(total(Countdown(n: 4)))
+    for v in Tree(vals: [7, 8]) { print("t{v}") }
+    let dyn: any Iterator[String] = Lines(items: ["z"])
     for s in dyn { print(s) }
     let fs = [1, 2].map { k ->
         var acc = 0
-        for y in Countdown(n=k) { acc += y }
+        for y in Countdown(n: k) { acc += y }
         acc
     }
     print(fs)

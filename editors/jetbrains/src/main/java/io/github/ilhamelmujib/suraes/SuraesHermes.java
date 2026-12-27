@@ -214,9 +214,9 @@ public final class SuraesHermes extends DumbAwareAction {
         String kept = text(done, "kept");
         JsonElement answered = done.get("routerOk");
         String message = assistant
-                ? "Choose <b>Hermes (suraes)</b> in the agent list of AI Chat."
+                ? "Choose <b>Hermes (Suraes)</b> in the agent list of AI Chat."
                 : "It works in AI Chat: install the plugin <b>JetBrains AI Assistant</b> (no subscription is "
-                        + "needed for Hermes), then choose <b>Hermes (suraes)</b> there.";
+                        + "needed for Hermes), then choose <b>Hermes (Suraes)</b> there.";
         if (kept != null) {
             message += " " + StringUtil.escapeXmlEntities(kept);
         } else if (answered != null && !answered.getAsBoolean()) {

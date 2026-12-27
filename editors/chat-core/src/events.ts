@@ -29,7 +29,7 @@ export interface RoutedModel {
 
 export interface LoadingEvent {
   readonly type: 'loading';
-  /** `reference`: reading the suraes reference into the model's context. */
+  /** `reference`: reading the Suraes reference into the model's context. */
   readonly stage?: 'model' | 'reference';
   readonly model?: string;
 }

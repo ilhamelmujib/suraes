@@ -11,7 +11,7 @@
 
 - The variable-length arrays `perm[n]`, `perm1[n]`, `count[n]` are lists
   (`List.filled(n, 0)`).
-- `while ( !((k = perm[0]) == 0) )` assigns in the condition; suraes has no assignment
+- `while ( !((k = perm[0]) == 0) )` assigns in the condition; Suraes has no assignment
   expressions, so the loop tests `perm[0] != 0` and the body starts with
   `let k = perm[0]`.
 - `while (1)` is `loop`; `max()` is `Int.max`; `?:` is `if … else`.

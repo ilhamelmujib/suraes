@@ -4,7 +4,7 @@ class Counter {
 }
 
 fun make(start: Int) -> () -> Int {
-    let c = Counter(n=start)
+    let c = Counter(n: start)
     {
         c.n += 1
         c.n

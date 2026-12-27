@@ -48,7 +48,7 @@ public fun derAt(b: [UInt8], p: Int, limit: Int) -> Der? {
     if q + len > limit {
         return nil
     }
-    some(Der(tag=tag, start=q, end=q + len, head=p))
+    some(Der(tag: tag, start: q, end: q + len, head: p))
 }
 
 /// The elements inside constructed element `d`.
@@ -341,9 +341,9 @@ public fun parseCert(der: [UInt8]) -> Cert? {
             }
         }
     }
-    some(Cert(der=der, tbs=rawOf(der, tbsD), sigAlg=sigAlg, sig=sig, issuer=issuer, subject=subject, notBefore=notBefore, notAfter=notAfter, keyType=keyType, keyN=keyN, keyE=keyE, keyPoint=keyPoint, isCa=isCa, dnsNames=dns, ips=ips, commonName=cn,
-        pathLen=pathLen, extKeyUsage=eku, permittedDns=pDns, excludedDns=xDns, permittedIps=pIps, excludedIps=xIps,
-        unknownCritical=unknownCritical))
+    some(Cert(der: der, tbs: rawOf(der, tbsD), sigAlg: sigAlg, sig: sig, issuer: issuer, subject: subject, notBefore: notBefore, notAfter: notAfter, keyType: keyType, keyN: keyN, keyE: keyE, keyPoint: keyPoint, isCa: isCa, dnsNames: dns, ips: ips, commonName: cn,
+        pathLen: pathLen, extKeyUsage: eku, permittedDns: pDns, excludedDns: xDns, permittedIps: pIps, excludedIps: xIps,
+        unknownCritical: unknownCritical))
 }
 
 /// The two INTEGERs of an ECDSA signature in DER, without the zero in front that keeps one positive; `nil`
@@ -382,7 +382,7 @@ public fun checkSig(signer: Cert, alg: String, data: [UInt8], sig: [UInt8]) -> B
             return false
         }
         let h = if alg == OID_RSA_SHA256 { Digest.sha256 } else if alg == OID_RSA_SHA384 { Digest.sha384 } else { Digest.sha512 }
-        return verifyPkcs1(RsaKey(n=signer.keyN, e=signer.keyE), h, hashOf(h, data), sig)
+        return verifyPkcs1(RsaKey(n: signer.keyN, e: signer.keyE), h, hashOf(h, data), sig)
     }
     if alg == OID_ECDSA_SHA256 || alg == OID_ECDSA_SHA384 || alg == OID_ECDSA_SHA512 {
         let c = if signer.keyType == "p256" { p256() } else if signer.keyType == "p384" { p384() } else { return false }
@@ -397,7 +397,7 @@ public fun checkSig(signer: Cert, alg: String, data: [UInt8], sig: [UInt8]) -> B
 }
 
 /// The RSA key of a certificate (keyType "rsa").
-public fun rsaKey(c: Cert) -> RsaKey = RsaKey(n=c.keyN, e=c.keyE)
+public fun rsaKey(c: Cert) -> RsaKey = RsaKey(n: c.keyN, e: c.keyE)
 
 /// The EC point of a certificate (keyType "p256" or "p384").
 public fun ecPoint(c: Cert) -> [UInt8] = c.keyPoint

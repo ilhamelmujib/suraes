@@ -6,7 +6,7 @@ class Btn {
     public onTap: (() -> ())? = nil
 }
 
-fun button(label: String? = nil, onTap: (() -> ())? = nil) -> Btn = Btn(label=label, onTap=onTap)
+fun button(label: String? = nil, onTap: (() -> ())? = nil) -> Btn = Btn(label: label, onTap: onTap)
 
 fun clock(seconds: Int) -> String = "{seconds / 60}:{if seconds % 60 < 10 { "0" } else { "" }}{seconds % 60}"
 
@@ -15,7 +15,7 @@ fun pairs() -> [(String, String)] = [("add", "plus"), ("close", "x"), ("check", 
 fun counter(on: Bool) -> (() -> Int, Btn) {
     var count = 0
     var last = 0.5
-    let b = button(label=if on { "add" }, onTap=if on { { count += 1; last *= 2.0 } })
+    let b = button(label: if on { "add" }, onTap: if on { { count += 1; last *= 2.0 } })
     ({ count + Int(last) }, b)
 }
 
@@ -32,7 +32,7 @@ class UpTo: Iterator[Int] {
 fun total() -> Int {
     var sum = 0
     let add = { n: Int -> sum += n }
-    for n in UpTo(last=4) {
+    for n in UpTo(last: 4) {
         add(n)
     }
     sum

@@ -70,13 +70,13 @@ import std.unsafe as mem
 /// ```
 /// let rows = csv.parse("a,b\n1,\"x, y\"\n")?
 /// print(rows)   // [["a", "b"], ["1", "x, y"]]
-/// print(csv.parse("# totals\nx; 1\n", sep=';', comment='#', trim=true)?)   // [["x", "1"]]
+/// print(csv.parse("# totals\nx; 1\n", sep: ';', comment: '#', trim: true)?)   // [["x", "1"]]
 /// ```
 ///
 /// @return an error for an unterminated quoted field or text after a closing quote,
 ///   with the line it is on.
 public fun parse(text: String, sep: Char = ',', comment: Char? = nil, trim: Bool = false) -> Result[[[String]], Error] {
-    let r = Reader.of(text, sep=sep, comment=comment, trim=trim)
+    let r = Reader.of(text, sep: sep, comment: comment, trim: trim)
     var rows: [[String]] = []
     while let some(rec) = r.next()? {
         rows.append(rec)
@@ -250,7 +250,7 @@ const FLAG = 72057594037927936
 /// that of the longest record, not of the file.
 ///
 /// ```
-/// let r = csv.Reader.open("big.csv", sep=';')?
+/// let r = csv.Reader.open("big.csv", sep: ';')?
 /// var total = 0.0
 /// while let some(rec) = r.next()? {
 ///     total += rec[2].parseDouble().ok() ?? 0.0
@@ -285,7 +285,7 @@ public class Reader {
 
     /// A reader of the records of `text`.
     public static fun of(text: String, sep: Char = ',', comment: Char? = nil, trim: Bool = false) -> Reader {
-        let r = Reader(sep=sep, comment=comment, trim=trim, sepB=asciiOf(sep), comB=if let some(c) = comment { asciiOf(c) } else { -1 }, file=nil)
+        let r = Reader(sep: sep, comment: comment, trim: trim, sepB: asciiOf(sep), comB: if let some(c) = comment { asciiOf(c) } else { -1 }, file: nil)
         r.slow = !fastOk(r)
         r.setBuf(text)
         r.pos = bomLen(text)
@@ -297,8 +297,8 @@ public class Reader {
     ///
     /// @return an error when the file cannot be opened.
     public static fun open(path: String, sep: Char = ',', comment: Char? = nil, trim: Bool = false) -> Result[Reader, Error] {
-        let f = File.open(path, readOnly=true)?
-        let r = Reader(sep=sep, comment=comment, trim=trim, sepB=asciiOf(sep), comB=if let some(c) = comment { asciiOf(c) } else { -1 }, file=some(f))
+        let f = File.open(path, readOnly: true)?
+        let r = Reader(sep: sep, comment: comment, trim: trim, sepB: asciiOf(sep), comB: if let some(c) = comment { asciiOf(c) } else { -1 }, file: some(f))
         r.eof = false
         r.slow = !fastOk(r)
         ok(r)
@@ -1153,7 +1153,7 @@ fun needsQuotes(field: String, sep: Char) -> Bool {
 /// // ana,"a, b"
 /// ```
 public fun format(rows: [[String]], sep: Char = ',') -> String {
-    let w = Writer.text(sep=sep)
+    let w = Writer.text(sep: sep)
     for r in rows {
         w.addRow(r)
     }
@@ -1202,7 +1202,7 @@ public class Writer: Drop {
     used: Int = 0
 
     /// A writer that collects the text, for [Writer.out].
-    public static fun text(sep: Char = ',') -> Writer = Writer(sep=sep, sepB=writerSep(sep), file=nil)
+    public static fun text(sep: Char = ',') -> Writer = Writer(sep: sep, sepB: writerSep(sep), file: nil)
 
     /// A writer to the file at `path`, created or emptied.
     ///
@@ -1210,7 +1210,7 @@ public class Writer: Drop {
     public static fun create(path: String, sep: Char = ',') -> Result[Writer, Error] {
         let f = File.open(path)?
         f.truncate(0)?
-        ok(Writer(sep=sep, sepB=writerSep(sep), file=some(f)))
+        ok(Writer(sep: sep, sepB: writerSep(sep), file: some(f)))
     }
 
     /// Adds one record, quoting fields where needed, and `\n`.
@@ -1571,8 +1571,8 @@ public struct Table {
 /// Reads CSV text with a header row. Every record must have as many fields as the
 /// header; empty lines are skipped.
 public fun read_table(text: String, sep: Char = ',') -> Result[Table, Error] {
-    let r = Reader.of(text, sep=sep)
-    var t = Table(header=[], rows=[], lines=[])
+    let r = Reader.of(text, sep: sep)
+    var t = Table(header: [], rows: [], lines: [])
     while let some(rec) = r.next()? {
         if rec.count == 1 && rec[0].isEmpty {
             continue

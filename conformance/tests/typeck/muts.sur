@@ -18,14 +18,14 @@ fun main() {
     let a = 1
     a = 2
     G = 3
-    let s = S(n=1, xs=[])
+    let s = S(n: 1, xs: [])
     s.n = 3
     s.xs[0] = 1
     s.xs.push(1)
-    var t = S(n=1, xs=[])
+    var t = S(n: 1, xs: [])
     t.n = 3
     t.xs[0] = 1
-    let k = K(s=t)
+    let k = K(s: t)
     k.s.n = 4
     k.s.xs.push(2)
     takeInout(&a)

@@ -7,7 +7,7 @@ struct Page {
 fun main() {
     var pages: [String: Page] = [:]
     for k in ["a", "b"] {
-        pages[k] = Page(doc="", entries=[])
+        pages[k] = Page(doc: "", entries: [])
     }
     let k = "a" + ""
     for i in 0..<3 {

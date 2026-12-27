@@ -1,4 +1,4 @@
-// std.compress: `deflate(..., last=false)` makes a piece of a stream that more pieces
+// std.compress: `deflate(..., last: false)` makes a piece of a stream that more pieces
 // follow (as zlib's Z_SYNC_FLUSH): the pieces put one after the other are one stream.
 import std.compress
 
@@ -15,9 +15,9 @@ fun main() -> Result[(), Error] {
     for level in [0, 1, 6, 9] {
         var line: [String] = []
         for filtered in [false, true] {
-            var stream = compress.deflate(a, level=level, filtered=filtered, last=false)
-            stream.extend(compress.deflate(empty, level=level, filtered=filtered, last=false))
-            stream.extend(compress.deflate(b, level=level, filtered=filtered))
+            var stream = compress.deflate(a, level: level, filtered: filtered, last: false)
+            stream.extend(compress.deflate(empty, level: level, filtered: filtered, last: false))
+            stream.extend(compress.deflate(b, level: level, filtered: filtered))
             let back = compress.inflate(stream)?
             var want = a
             want.extend(b)

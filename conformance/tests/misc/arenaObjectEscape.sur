@@ -9,11 +9,11 @@ class Holder {
 }
 
 fun main() {
-    let h = Holder(r=Res(n=1))
+    let h = Holder(r: Res(n: 1))
     arena {
-        let fine = Res(n=2)
+        let fine = Res(n: 2)
         print(fine.n)
-        h.r = Res(n=3)
+        h.r = Res(n: 3)
     }
     print(h.r.n)
 }

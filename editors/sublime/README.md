@@ -1,6 +1,6 @@
-# suraes for Sublime Text
+# Suraes for Sublime Text
 
-Language support for [suraes](https://github.com/ilhamelmujib/suraes) in Sublime Text 4.
+Language support for [Suraes](https://github.com/ilhamelmujib/suraes) in Sublime Text 4.
 
 - Syntax highlighting for `.sur` files, with the grammar of the VS Code extension.
 - Comment toggling, indentation by brackets, four spaces.

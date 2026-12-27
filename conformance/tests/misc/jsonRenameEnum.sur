@@ -11,8 +11,8 @@ enum Payment {
 }
 
 fun main() -> Result[(), Error] {
-    print(json.encode(Payment.paid(paidAt=1700000000, txId="tx_1")))
-    print(json.encode(Payment.refunded(amount=5, refundedAt=nil)))
+    print(json.encode(Payment.paid(paidAt: 1700000000, txId: "tx_1")))
+    print(json.encode(Payment.refunded(amount: 5, refundedAt: nil)))
     let p = json.decode[Payment]("{{\"paid\": {{\"paid_at\": 7, \"tx-id\": \"tx_2\"}}}}")?
     if let .paid(at, id) = p {
         print("{at} {id}")

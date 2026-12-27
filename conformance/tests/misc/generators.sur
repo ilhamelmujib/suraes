@@ -32,7 +32,7 @@ fun fibonacci() -> Generator[Int] = iter.generate { out ->
 }
 
 fun words(xs: [String]) -> Generator[String] = iter.generate { out ->
-    let l = Tree(name="words")
+    let l = Tree(name: "words")
     defer {
         print("defer {l.name}")
         out.yield("late")
@@ -49,7 +49,7 @@ fun early() {
 
 fun basics() {
     print(fibonacci().take(8).toList())
-    let t = Tree(name="m{1}", left=some(Tree(name="c{2}", right=some(Tree(name="d{3}")))), right=some(Tree(name="x{4}")))
+    let t = Tree(name: "m{1}", left: some(Tree(name: "c{2}", right: some(Tree(name: "d{3}")))), right: some(Tree(name: "x{4}")))
     let g = iter.generate { out: Out[String] -> walk(some(t), out) }
     for x in g {
         print(x)
@@ -87,7 +87,7 @@ fun strs(n: Int) -> Generator[String] = iter.generate { out ->
 
 // borrowed values while the body waits, and changes to them by the reader
 fun borrows() {
-    let b = Box(s="start{1}", items=["x{1}", "y{2}", "z{3}"])
+    let b = Box(s: "start{1}", items: ["x{1}", "y{2}", "z{3}"])
     let g = iter.generate { out: Out[String] ->
         for x in b.items {
             out.yield(x)
@@ -102,7 +102,7 @@ fun borrows() {
 }
 
 fun stopEarly(i: Int) -> Int {
-    let b = Box(s="s{i}", items=["a{i}", "b{i}", "c{i}"])
+    let b = Box(s: "s{i}", items: ["a{i}", "b{i}", "c{i}"])
     let g = iter.generate { out: Out[String] ->
         b.items.forEach {
             out.yield(it + b.s)

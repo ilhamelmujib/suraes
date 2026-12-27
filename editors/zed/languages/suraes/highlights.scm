@@ -1,4 +1,4 @@
-; Highlights for suraes, with Zed's capture names. Patterns do not overlap on the
+; Highlights for Suraes, with Zed's capture names. Patterns do not overlap on the
 ; same node where it can be avoided, because Zed and other editors disagree on
 ; which of two overlapping captures wins.
 
@@ -130,7 +130,7 @@
   "fun" "let" "var" "const" "import" "as" "extension" "typealias" "where"
   "struct" "class" "enum" "protocol"
   "public" "internal" "static" "mutating" "inout" "take"
-  "any" "weak" "dim" "py" "c"
+  "any" "weak" "fails" "dim" "py" "c"
 ] @keyword
 
 ; operators

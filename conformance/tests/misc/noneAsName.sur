@@ -21,7 +21,7 @@ fun main() {
     let maybe: String? = none
     print(maybe ?? "empty", maybe == none)
     // `none` as a name
-    let v = Votes(yes=3, no=1, none=2)
+    let v = Votes(yes: 3, no: 1, none: 2)
     print(v.none, blank(4))
     let none = v.none + 1
     print(none, "{none}")

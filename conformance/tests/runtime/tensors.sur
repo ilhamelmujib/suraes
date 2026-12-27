@@ -1,4 +1,4 @@
-// Tensors and std.ai in the suraes runtime (Phase 3.6d): exact values, not
+// Tensors and std.ai in the Suraes runtime (Phase 3.6d): exact values, not
 // approximations, so the output can be compared with the Rust runtime.
 import std.ai.*
 import std.ai.io
@@ -30,7 +30,7 @@ fun main() -> Result[(), Error] {
     let r = randn(3, 4)
     print(r)
     print(rand(5), randint(0, 10, 2, 6))
-    print(r.sum(axis=0), r.mean(axis=1), r.max(axis=1), r.argmin(axis=0), r.min())
+    print(r.sum(axis: 0), r.mean(axis: 1), r.max(axis: 1), r.argmin(axis: 0), r.min())
     print(r.softmax(), r.logSoftmax())
     print(r.exp(), r.sigmoid(), r.tanh(), r.abs().sqrt(), r.abs().log())
     let d = r.cast[Float64]()
@@ -43,12 +43,12 @@ fun main() -> Result[(), Error] {
     print(arange(2000), arange(2000).reshape(40, 50).cast[Float]() / 3.0)
     print("{r:.3} {d.sum():.5} {r[0]:.0}")
     let idx = r.flatten().argsort()
-    print(idx, r.flatten().argsort(descending=true), r.flatten()[idx])
-    print(stack([r[0], r[1]]), concat([r, r], axis=1).shape, concat([r, r]).shape)
-    print(linspace(-1, 1, 7), arange(0.5, 3.0, 0.75), full(2, 3, value=2.5).cast[Float64]())
+    print(idx, r.flatten().argsort(descending: true), r.flatten()[idx])
+    print(stack([r[0], r[1]]), concat([r, r], axis: 1).shape, concat([r, r]).shape)
+    print(linspace(-1, 1, 7), arange(0.5, 3.0, 0.75), full(2, 3, value: 2.5).cast[Float64]())
 
     // autodiff: exact gradients
-    let p = P(w=tensor([0.5, -0.25, 1.5]), b=0.1)
+    let p = P(w: tensor([0.5, -0.25, 1.5]), b: 0.1)
     let x = randn(5, 3)
     let (l, g) = valueAndGrad(f)(p, x)
     print(l, g.w, g.b)
@@ -59,8 +59,8 @@ fun main() -> Result[(), Error] {
     var net = Big()
     let xs = randn(16, 4)
     let ys = randint(0, 3, 16)
-    var opt = Adam(lr=0.05)
-    var sgd = Sgd(lr=0.1, momentum=0.9)
+    var opt = Adam(lr: 0.05)
+    var sgd = Sgd(lr: 0.1, momentum: 0.9)
     var net2 = Big()
     for step in 0..<30 {
         let (lv, gv) = valueAndGrad(netloss)(net, xs, ys)
@@ -71,11 +71,11 @@ fun main() -> Result[(), Error] {
         }
     }
     print(net.l1.w, net2.l2.b)
-    let ds = Dataset(x=xs, y=ys)
-    for (bx, by) in batches(ds, size=5, shuffle=true) {
+    let ds = Dataset(x: xs, y: ys)
+    for (bx, by) in batches(ds, size: 5, shuffle: true) {
         print(bx.shape, by)
     }
-    print([by for (_, by) in batches(ds, size=5, drop_last=true)])
+    print([by for (_, by) in batches(ds, size: 5, drop_last: true)])
 
     // files
     io.saveNpy("t1.npy", r)?

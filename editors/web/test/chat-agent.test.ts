@@ -12,7 +12,7 @@ import {SseReader} from '../src/sse.ts';
 const API = 'https://gate.test/v1';
 const MODEL: RouterModel = {
   id: 'suraes',
-  name: 'suraes (free)',
+  name: 'Suraes (free)',
   context: 1000,
   images: false,
 };
@@ -196,13 +196,13 @@ void test('images go to a model that reads them, as parts before the text', asyn
 
 void test("models: the gate's list, read field by field", () => {
   const list = readModels([
-    {id: 'suraes', name: 'suraes (free)', context: 32768},
+    {id: 'suraes', name: 'Suraes (free)', context: 32768},
     {id: 'eyes', images: true},
     {id: 42},
     {name: 'no id'},
   ]);
   assert.deepEqual(list, [
-    {id: 'suraes', name: 'suraes (free)', context: 32768, images: false},
+    {id: 'suraes', name: 'Suraes (free)', context: 32768, images: false},
     {id: 'eyes', name: 'eyes', context: 32768, images: true},
   ]);
 });

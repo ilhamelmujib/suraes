@@ -1,6 +1,6 @@
 # How to structure a server
 
-This is the pattern for every suraes server: new projects, examples and templates follow it. A program with
+This is the pattern for every Suraes server: new projects, examples and templates follow it. A program with
 screens has a pattern of its own, [State in a ui app](https://github.com/ilhamelmujib/suraes-packages/blob/main/ui/STATE.md).
 [Project layout](project-layout.md) says what is common to both.
 

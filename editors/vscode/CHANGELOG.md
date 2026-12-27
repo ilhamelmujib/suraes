@@ -17,7 +17,7 @@
   that: your other Hermes stays as it is.
 - On Linux the set-up installs its packages on Ubuntu 26.04 too, and its command works in
   every shell.
-- "Install suraes" is ready for Windows, from the first release of suraes that has it.
+- "Install Suraes" is ready for Windows, from the first release of Suraes that has it.
 
 ## 0.6.9
 
@@ -32,10 +32,10 @@
 
 ## 0.6.8
 
-- Without suraes on the machine, the extension offers **Install suraes**: it downloads the
+- Without Suraes on the machine, the extension offers **Install Suraes**: it downloads the
   newest release into `~/.suraes`, checks it, and starts the language server (macOS and
   Linux). Before, there was only an error that asked for the path of the command.
-- A suraes in `~/.suraes/bin` is found without setting `suraes.path`.
+- A Suraes in `~/.suraes/bin` is found without setting `suraes.path`.
 
 ## 0.6.7
 
@@ -97,14 +97,14 @@
 ## 0.6.0
 
 - **Set up Hermes**, on a Mac, from nothing: in the empty chat, in the model list, or
-  with **suraes: Set Up Hermes**. It installs 9router (started at each login) with a
+  with **Suraes: Set Up Hermes**. It installs 9router (started at each login) with a
   key for Hermes and the combo `hermes-combo` of free models that need no account,
   installs Hermes Agent (without its background service), points it at the combo (its
   key in `~/.hermes/.env`, never on a command line or in the output), installs the
   sandbox that keeps it in the open folder, and checks that the models answer. Each
   step looks first: what is set up already is kept, a Hermes with a model of its own is
   asked about, and a sandbox file changed by hand is kept aside. Its progress is in a
-  notification (it can be cancelled), its output in **suraes: Hermes set-up**. It needs
+  notification (it can be cancelled), its output in **Suraes: Hermes set-up**. It needs
   Node.js; without it, the chat says where to get it.
 - Hermes creates and edits files in the open folder without asking
   (`suraes.chat.hermesEdits`, `auto` by default; `ask` for the question before each
@@ -120,7 +120,7 @@
 - Indonesian and English (and the other languages of Whisper) with a multilingual
   model such as `ggml-base.bin`: the language is found from what is said.
 - `suraes` is found when it is not on the PATH: a build of it in an open folder
-  (`build/suraes`, the suraes repository), or `~/.suraes/bin/suraes`. Before, the
+  (`build/suraes`, the Suraes repository), or `~/.suraes/bin/suraes`. Before, the
   microphone, Run, and local models failed with no such command.
 
 ## 0.5.3
@@ -203,7 +203,7 @@
 
 - Chat panel: a conversation with a local model through `suraes chat --json`, with the
   open file or the selection as context, answers in Markdown with highlighted code
-  (Copy, Insert, New file), thinking shown collapsed, a stop button, and the suraes
+  (Copy, Insert, New file), thinking shown collapsed, a stop button, and the Suraes
   language reference. The model is chosen from a list with short names (click its
   name under the message box) of the GGUF files in `~/models`, in the `models` folder
   of each connected disk, and in `suraes.chat.modelFolders`; no model runs until one

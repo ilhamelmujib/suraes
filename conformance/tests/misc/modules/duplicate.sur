@@ -12,6 +12,6 @@ struct P {
 fun main() {
     print(shown())
     print(util.shown())
-    print(P(name="main"))
-    print(util.P(x=7))
+    print(P(name: "main"))
+    print(util.P(x: 7))
 }

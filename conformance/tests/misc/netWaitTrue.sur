@@ -10,7 +10,7 @@ fun serve(c: net.Conn) -> Result[(), Error] {
     var b: [UInt8] = []
     loop {
         b = []
-        if c.readInto(&b, max=16)? == 0 {
+        if c.readInto(&b, max: 16)? == 0 {
             return ok(())
         }
         // two pieces, often read as one
@@ -28,7 +28,7 @@ fun ask(c: net.Conn, last: Bool) -> Result[(), Error] {
     c.write([if last { 0 } else { 1 }])?
     var b: [UInt8] = []
     while b.count < 2 {
-        if c.readInto(&b, max=16)? == 0 {
+        if c.readInto(&b, max: 16)? == 0 {
             return err(Error.msg("closed"))
         }
     }
@@ -42,7 +42,7 @@ fun quiet(addr: String) -> Result[Int, Error] {
     var wrong = 0
     for _ in 0..<300 {
         ask(c, false)?
-        let (ready, _) = c.wait(read=true, seconds=0.001)?
+        let (ready, _) = c.wait(read: true, seconds: 0.001)?
         if ready {
             wrong += 1
         }
@@ -54,7 +54,7 @@ fun quiet(addr: String) -> Result[Int, Error] {
 fun short(addr: String, n: Int) -> Int {
     var failed = 0
     for _ in 0..<n {
-        let r = net.connect(addr, timeout=5.0)
+        let r = net.connect(addr, timeout: 5.0)
         when r {
             ok(c) -> {
                 c.setTimeout(5.0)

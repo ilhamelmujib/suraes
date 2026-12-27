@@ -1,4 +1,4 @@
-// Puts the newest release of suraes in ~/.suraes: the archive of this machine from the
+// Puts the newest release of Suraes in ~/.suraes: the archive of this machine from the
 // project's GitHub releases, checked against the release's SHA256SUMS. The JetBrains
 // plugin installs to the same place in the same way (SuraesInstaller.java).
 
@@ -62,7 +62,7 @@ export async function installSuraes({
     .map(line => line.trim().split(/\s+/))
     .find(([, listed]) => listed === file)?.[0];
   if (!expected)
-    throw new Error(`suraes ${version} has no download for ${target} yet`);
+    throw new Error(`Suraes ${version} has no download for ${target} yet`);
 
   const root = path.join(home, '.suraes');
   await fs.mkdir(root, {recursive: true});

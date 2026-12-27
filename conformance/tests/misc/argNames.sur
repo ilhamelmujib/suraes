@@ -1,0 +1,35 @@
+// The name of an argument is written `name: value`; `name=value`, the spelling before Suraes 0.7,
+// is still read.
+struct Box {
+    width: Int
+    height: Int = 1
+}
+
+enum Shape {
+    circle(radius: Int)
+    dot
+}
+
+fun area(width: Int, height: Int = 2) -> Int = width * height
+
+fun twice(n: Int, change: (Int) -> Int = { it }) -> Int = change(change(n))
+
+fun main() {
+    print(area(width: 3, height: 4), area(3, height: 5), area(height: 1, width: 7))
+    print(area(width=3, height=4), area(3, height = 5))
+    print(Box(width: 2), Box(width: 2).with(height: 9), Shape.circle(radius: 4))
+    // in a text, beside a format, a slice and a map
+    let xs = [10, 20, 30, 40]
+    print("{area(width: 3):>5}|{Box(width: area(width: 1))}")
+    print(xs[area(width: 0):area(width: 1)], [area(width: 1): "a"])
+    print(twice(3, change: { it + 1 }), twice(3, change: { n: Int -> n * n }))
+    print(area(
+        width: 6,
+        height:
+        7,
+    ))
+    // the names in a pattern and in what is printed are written the same way
+    if let .circle(radius: r) = Shape.circle(radius: 5) {
+        print(r)
+    }
+}

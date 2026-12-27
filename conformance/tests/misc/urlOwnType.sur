@@ -6,7 +6,7 @@ struct Url {
 }
 
 fun main() -> Result[(), String] {
-    let mine = Url(text="x")
+    let mine = Url(text: "x")
     print(mine.text, url.percentEncode("a b"), (url.parse("http://h/")?).host())
     ok(())
 }

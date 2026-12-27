@@ -12,7 +12,7 @@ fun eval(n: Node) -> Result[[Int], Error] {
 }
 
 fun run(k: Int) -> Result[String, Error] {
-    let node = Node.call(args=[Node.leaf])
+    let node = Node.call(args: [Node.leaf])
     let names = ["a{k}"]
     arena {
         let inner = ["b{k}"]

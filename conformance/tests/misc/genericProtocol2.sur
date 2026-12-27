@@ -31,7 +31,7 @@ protocol Make[T] {
 }
 struct Box: Make[String] {
     s: String
-    static fun make(n: Int) -> Box = Box(s="#{n}")
+    static fun make(n: Int) -> Box = Box(s: "#{n}")
     fun value() -> String = s
 }
 fun build[M: Make[V], V](n: Int) -> [V] {
@@ -40,10 +40,10 @@ fun build[M: Make[V], V](n: Int) -> [V] {
     out
 }
 fun main() {
-    var r = Range2(at=0, end=3)
+    var r = Range2(at: 0, end: 3)
     print(r.next(), r.next())
-    print(count(Range2(at=0, end=5)))
-    var m = Mapped(inner=Range2(at=5, end=7))
+    print(count(Range2(at: 0, end: 5)))
+    var m = Mapped(inner: Range2(at: 5, end: 7))
     print(m.twice(), m.twice(), m.twice())
     print(build[Box](3))
 }

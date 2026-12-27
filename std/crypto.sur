@@ -297,7 +297,7 @@ fun keyed(key: [UInt8]) -> Keyed {
                 blockHw(&outer, block)
             }
         }
-        return Keyed(inner=inner, outer=outer)
+        return Keyed(inner: inner, outer: outer)
     }
     var w = List.filled(64, 0)
     for pass in 0..<2 {
@@ -317,7 +317,7 @@ fun keyed(key: [UInt8]) -> Keyed {
             compress(&outer, &w)
         }
     }
-    Keyed(inner=inner, outer=outer)
+    Keyed(inner: inner, outer: outer)
 }
 
 fun mac(k: Keyed, data: [UInt8]) -> [UInt8] {
@@ -1038,7 +1038,7 @@ fun keyed512(h: Digest, key: [UInt8]) -> HmacKey {
             compress512(&outer, &w)
         }
     }
-    HmacKey(h=h, inner=inner, outer=outer, innerLe=[], outerLe=[])
+    HmacKey(h: h, inner: inner, outer: outer, innerLe: [], outerLe: [])
 }
 
 /// The prepared HMAC key of `key` for hash `h`. Any length of key is accepted (one
@@ -1047,9 +1047,9 @@ public fun hmacKey(h: Digest, key: [UInt8]) -> HmacKey = when h {
     .sha256 -> {
         let k = keyed(key)
         if hasSha2() {
-            HmacKey(h=h, inner=k.inner, outer=k.outer, innerLe=le(k.inner), outerLe=le(k.outer))
+            HmacKey(h: h, inner: k.inner, outer: k.outer, innerLe: le(k.inner), outerLe: le(k.outer))
         } else {
-            HmacKey(h=h, inner=k.inner, outer=k.outer, innerLe=[], outerLe=[])
+            HmacKey(h: h, inner: k.inner, outer: k.outer, innerLe: [], outerLe: [])
         }
     }
     else -> keyed512(h, key)
@@ -1061,7 +1061,7 @@ public fun hmacWith(k: HmacKey, data: [UInt8]) -> [UInt8] {
         if !k.innerLe.isEmpty {
             return macHw(k, data)
         }
-        return mac(Keyed(inner=k.inner, outer=k.outer), data)
+        return mac(Keyed(inner: k.inner, outer: k.outer), data)
     }
     let words = if k.h == Digest.sha384 { 6 } else { 8 }
     var hi = k.inner

@@ -14,8 +14,8 @@ struct H {
 }
 
 fun main() {
-    let shared = Box(v=1)
-    var h1 = H(b=shared)
-    var h2 = H(b=shared)
+    let shared = Box(v: 1)
+    var h1 = H(b: shared)
+    var h2 = H(b: shared)
     swap(&h1.b.v, &h2.b.v)
 }

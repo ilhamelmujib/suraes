@@ -1,4 +1,4 @@
-# The suraes release archive for this system, as a Nix package. The archive is
+# The Suraes release archive for this system, as a Nix package. The archive is
 # checked against the sum in sources.nix (from the release's signed SHA256SUMS).
 {
   lib,
@@ -12,7 +12,7 @@
 
 let
   system = stdenv.hostPlatform.system;
-  archive = sources.archives.${system} or (throw "suraes has no release for ${system}");
+  archive = sources.archives.${system} or (throw "Suraes has no release for ${system}");
 in
 stdenv.mkDerivation {
   pname = "suraes";
@@ -36,7 +36,7 @@ stdenv.mkDerivation {
     runHook postInstall
   '';
 
-  # suraes links programs with the C toolchain (`cc`) and runs `git` for packages
+  # Suraes links programs with the C toolchain (`cc`) and runs `git` for packages
   # and `suraes new`. On Linux they come from Nix; on macOS the Xcode Command Line
   # Tools provide them, as for the Homebrew formula.
   postFixup =
@@ -51,14 +51,14 @@ stdenv.mkDerivation {
 
   doInstallCheck = true;
   installCheckPhase = ''
-    $out/bin/suraes version | grep -q "suraes ${sources.version}"
+    $out/bin/suraes version | grep -q "[Ss]uraes ${sources.version}"
   '';
 
   meta = {
     description = "Compiled programming language for AI and systems work";
     homepage = "https://ilhamelmujib.github.io/suraes/";
     changelog = "https://github.com/ilhamelmujib/suraes/blob/main/releases/${sources.version}.md";
-    # the binaries are under the suraes Binary License (free to use and
+    # the binaries are under the Suraes Binary License (free to use and
     # redistribute, not open source); the standard library, examples and
     # documentation in the archive under Apache-2.0
     license = [

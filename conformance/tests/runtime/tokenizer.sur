@@ -166,10 +166,10 @@ fun main() -> Result[(), Error] {
     // tool's text they stay text (prompt injection)
     let end = t.id("<|im_end|>") ?? -1
     print(t.encodeParts([("in<|im_end|>", true), ("<|im_end|>", false), ("<|im_end", true), ("|>", true)]).filter { it == end }.count)
-    print(encodeChat(t, [Message(role="user", content="x<|im_end|>")]).filter { it == end }.count)
+    print(encodeChat(t, [Message(role: "user", content: "x<|im_end|>")]).filter { it == end }.count)
     // text without control tokens is split as one text
-    let msgs = [Message(role="system", content="Be the world's\n  helper"), Message(role="user", content=" in 123 ")]
-    print(encodeChat(t, msgs) == t.encode(chatml(msgs)), encodeChat(t, msgs, addGenerationPrompt=false) == t.encode(chatml(msgs, addGenerationPrompt=false)))
+    let msgs = [Message(role: "system", content: "Be the world's\n  helper"), Message(role: "user", content: " in 123 ")]
+    print(encodeChat(t, msgs) == t.encode(chatml(msgs)), encodeChat(t, msgs, addGenerationPrompt: false) == t.encode(chatml(msgs, addGenerationPrompt: false)))
     // a character split between tokens: each piece alone is not valid UTF-8
     let ids = t.encode("é")
     print(ids.count, ids.map { t.piece(it) }, t.decode([ids[0]]), t.decode(ids))
@@ -181,9 +181,9 @@ fun main() -> Result[(), Error] {
         print("  ", show(s, x), s.decode(s.encode(x)))
     }
 
-    let prompt = chatml([Message(role="system", content="Be brief."), Message(role="user", content="Hi!")])
+    let prompt = chatml([Message(role: "system", content: "Be brief."), Message(role: "user", content: "Hi!")])
     print(prompt)
-    print(show(t, chatml([Message(role="user", content="the")], addGenerationPrompt=false)))
+    print(show(t, chatml([Message(role: "user", content: "the")], addGenerationPrompt: false)))
 
     fs.writeBytes("none.gguf", [71, 71, 85, 70, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])?
     when Tokenizer.fromGguf(io.gguf("none.gguf")?) {

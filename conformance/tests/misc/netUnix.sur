@@ -30,7 +30,7 @@ fun main() -> Result[(), Error] {
     }
     server.close()
     print(fs.exists(path))
-    print(net.connect("{env.var("TMPDIR") ?? "/tmp"}/suraes-no-such.sock", timeout=1.0).isErr())
+    print(net.connect("{env.var("TMPDIR") ?? "/tmp"}/suraes-no-such.sock", timeout: 1.0).isErr())
     let long = "/tmp/" + "x".repeat(200)
     when net.listen(long) {
         ok(_) -> print("listened on a path too long")

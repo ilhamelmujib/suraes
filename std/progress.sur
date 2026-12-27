@@ -3,10 +3,10 @@
 //! ```
 //! import std.progress
 //!
-//! var bar = progress.start(total=200, label="checking")
+//! var bar = progress.start(total: 200, label: "checking")
 //! for i in 0..<200 {
 //!     // … one item of work …
-//!     bar.advance(note="task {i}")
+//!     bar.advance(note: "task {i}")
 //! }
 //! bar.finish("200 checked")
 //! ```
@@ -20,12 +20,12 @@
 //! line is printed every `every` seconds and once at the end, so the log shows the progress
 //! without thousands of redraws.
 //!
-//! With `total=0` the amount of work is unknown: the line shows the count and the rate,
+//! With `total: 0` the amount of work is unknown: the line shows the count and the rate,
 //! without a bar or a time left. Colors follow the `NO_COLOR` convention.
 //!
 //! A bar is used from one thread; with `par for`, advance it after the parallel part.
 //!
-//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+//! This module is written in Suraes and embedded in the compiler (see `tools/genstd.sur`).
 
 import std.env
 import std.io
@@ -42,7 +42,7 @@ const EIGHTHS = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"]
 /// - `width`: the cells of the bar itself (the line is cut to the terminal in any case).
 /// - `every`: the seconds between plain lines when stdout is not a terminal.
 public fun start(total: Int = 0, label: String = "", width: Int = 24, every: Double = 10.0) -> Bar {
-    var b = Bar(total=total, label=label, width=width, every=every)
+    var b = Bar(total: total, label: label, width: width, every: every)
     b.begin()
     b
 }
@@ -117,7 +117,7 @@ public struct Bar {
 
     /// Shows `note` after the line (what is being done now) without counting an item.
     public mutating fun say(note: String) {
-        setDone(done, note=note)
+        setDone(done, note: note)
     }
 
     /// Draws the line again without counting an item, to keep the spinner and the time
@@ -153,7 +153,7 @@ public struct Bar {
             self.note = note
         }
         let spent = time.now() - started
-        var l = Line(max=lineWidth(), color=color)
+        var l = Line(max: lineWidth(), color: color)
         if live {
             l.add("✓ ", GREEN)
         }
@@ -175,7 +175,7 @@ public struct Bar {
     mutating fun draw(now: Double) {
         drawn = now
         frame += 1
-        var l = Line(max=lineWidth(), color=color)
+        var l = Line(max: lineWidth(), color: color)
         l.add(SPINNER[frame % SPINNER.count] + " ", BRASS)
         if label != "" {
             l.add(label + "  ")

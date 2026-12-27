@@ -13,7 +13,7 @@
 
 ## Where the port differs
 
-- **Substrings.** Go's `seq[i : i + bases]` is an O(1) view; suraes's `seq[i:i + bases]`
+- **Substrings.** Go's `seq[i : i + bases]` is an O(1) view; Suraes's `seq[i:i + bases]`
   is a new string (constant time on an ASCII string, plus one allocation per key).
 - `bufio.Scanner` lines: `io.readLine()`.
 - `v, ok := counts[nucleo]` is `if let v = counts.get(nucleo)`; `counts[code]` of a

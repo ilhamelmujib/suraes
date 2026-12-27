@@ -22,7 +22,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * Puts the newest release of suraes in {@code ~/.suraes}: the archive of this machine from
+ * Puts the newest release of Suraes in {@code ~/.suraes}: the archive of this machine from
  * the project's GitHub releases, checked against the release's SHA256SUMS. The VS Code
  * extension installs to the same place in the same way (services/suraes-install.ts).
  */
@@ -46,7 +46,7 @@ final class SuraesInstaller {
     /** Installs into {@code home/.suraes} and gives the command. */
     static @NotNull Path install(@NotNull String repository, @NotNull Path home, @NotNull String target,
                                  @NotNull ProgressIndicator progress) throws IOException {
-        progress.setText("Looking for the newest suraes");
+        progress.setText("Looking for the newest Suraes");
         // the page of the latest release redirects to its tag
         String page = HttpRequests.request(repository + "/releases/latest").connect(request -> {
             request.getInputStream();
@@ -64,20 +64,20 @@ final class SuraesInstaller {
         String program = windows ? "suraes.exe" : "suraes";
         String expected = sum(HttpRequests.request(files + "SHA256SUMS").readString(progress), file);
         if (expected == null) {
-            throw new IOException("suraes " + tag.substring(1) + " has no download for " + target + " yet");
+            throw new IOException("Suraes " + tag.substring(1) + " has no download for " + target + " yet");
         }
 
         Path root = home.resolve(".suraes");
         Files.createDirectories(root);
         Path work = Files.createTempDirectory(root, "install-");
         try {
-            progress.setText("Downloading suraes " + tag.substring(1));
+            progress.setText("Downloading Suraes " + tag.substring(1));
             Path archive = work.resolve(file);
             HttpRequests.request(files + file).saveToFile(archive, progress);
             if (!sha256(archive).equals(expected)) {
                 throw new IOException("The download is damaged: its checksum is not the one of the release");
             }
-            progress.setText("Installing suraes " + tag.substring(1));
+            progress.setText("Installing Suraes " + tag.substring(1));
             // Windows's own tar reads .zip; the one of Git, first on many PATHs, does not
             String tar = windows ? Path.of(System.getenv("SystemRoot"), "System32", "tar.exe").toString() : "tar";
             run(new GeneralCommandLine(tar, "-xf", archive.toString(), "-C", work.toString()));

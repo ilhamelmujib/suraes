@@ -15,8 +15,8 @@ fun Map(n: Int) -> Int = n * 2
 
 fun main() {
     print(plain())
-    print(parts.parts(), parts.List(4), Task(id=5), Map(6), List.filled(1, 7))
-    print2("{Error(code=8)}")
+    print(parts.parts(), parts.List(4), Task(id: 5), Map(6), List.filled(1, 7))
+    print2("{Error(code: 8)}")
     if let err(e) = fails() {
         print(e.message())
     }

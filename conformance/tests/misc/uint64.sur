@@ -33,7 +33,7 @@ fun main() {
     }
     many.sort()
     print(many[0], many[many.count - 1], many[150])
-    let s = json.encode(Span(trace=big, small=UInt64(7)))
+    let s = json.encode(Span(trace: big, small: UInt64(7)))
     print(s)
     let back = json.decode[Span](s).unwrap()
     print(back.trace, back.small, back.trace == big)

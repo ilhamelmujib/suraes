@@ -38,7 +38,7 @@ const answer = [
   '~~~',
 ].join('\n');
 
-void test('programs: whole suraes programs of the standard library only', () => {
+void test('programs: whole Suraes programs of the standard library only', () => {
   assert.deepEqual(programs(answer), [
     {
       index: 2,

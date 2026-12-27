@@ -1,0 +1,14 @@
+@@@ run
+@@@ stdout
+ok(8) ok(100) err(small(-1)) err(missing) ok(10)
+ok(User(name: "u3", age: 6)) err(missing)
+ok(nil) err(missing) ok(some(User(name: "u6", age: 12)))
+ok(some(User(name: "only", age: 0))) ok(nil)
+ok(young) ok(old(50)) err(small(500))
+ok(["a", "b"]) ok([]) ok((3, "2")) ok(3.0)
+9.0
+ok("f") ok(8) ok(ok(1))
+ok([1.5, 3.0])
+err(small(2))
+ok(3) ok(7)
+ok(User(name: "n", age: 0)) err(missing) 1

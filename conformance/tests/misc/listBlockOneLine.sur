@@ -13,20 +13,20 @@ fun Row(kids: [Node]) -> Node = Node("row", kids)
 fun show(n: Node) -> String =
     if n.kids.isEmpty { n.name } else { "{n.name}({n.kids.map { show(it) }.join(" ")})" }
 
-fun side(isOpen: Bool) -> Node = Column(gap=4) [ if isOpen { Text("open") }, Text("x") ]
+fun side(isOpen: Bool) -> Node = Column(gap: 4) [ if isOpen { Text("open") }, Text("x") ]
 
 fun main() {
     let xs = [1, 2, 3]
     print(xs[0] + xs[ 1 ])
-    print(show(Column(gap=8) [ Text("a") ]))
-    print(show(Row [ Text("a"), Row [ Text("b"), Text("c") ], Column(gap=2) [ Text("d") ] ]))
+    print(show(Column(gap: 8) [ Text("a") ]))
+    print(show(Row [ Text("a"), Row [ Text("b"), Text("c") ], Column(gap: 2) [ Text("d") ] ]))
     print(show(Row [ for x in xs { Text("{x}") } ]))
     print(show(side(true)))
     print(show(side(false)))
-    print(show(Column(gap=1) [ ]))
+    print(show(Column(gap: 1) [ ]))
     let rest = [Text("r"), Text("s")]
     print(show(Row [ Text("a"), ..rest ]))
-    print(show(Column(gap=8) [
+    print(show(Column(gap: 8) [
         Text("a"), Text("b")
         Row [ Text("c") ]
     ]))

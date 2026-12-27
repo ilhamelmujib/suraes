@@ -1,12 +1,12 @@
 // `..xs` among the elements of a list
 class N { k: String; c: [N] }
-fun T(s: String) -> N = N(k=s, c=[])
-fun Col(c: [N], gap: Int = 0) -> N = N(k="col", c=c)
+fun T(s: String) -> N = N(k: s, c: [])
+fun Col(c: [N], gap: Int = 0) -> N = N(k: "col", c: c)
 fun rows(n: Int) -> [N] = (0..<n).map { T("r{it}") }
 extension N { fun show() -> String = if self.c.isEmpty { self.k } else { "{self.k}({self.c.map { it.show() }.join(" ")})" } }
 enum S { idle; many([N]) }
 fun page(on: Bool, s: S, cards: [N]) -> N {
-    Col(gap=3) [
+    Col(gap: 3) [
         T("title")
         ..cards
         if on {

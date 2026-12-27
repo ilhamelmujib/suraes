@@ -15,7 +15,7 @@ fun make(n: Int) -> Box {
     }
     var tags: [String: [String]] = [:]
     tags["a"] = ["x", "y"]
-    let b = Box(name="b{n}", items=items, tags=tags)
+    let b = Box(name: "b{n}", items: items, tags: tags)
     // moved, not copied
     b
 }

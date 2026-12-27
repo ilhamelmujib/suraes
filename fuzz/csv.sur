@@ -11,7 +11,7 @@ unsafe fun fuzzOne(data: *UInt8, size: Int) -> Int {
     var n = 0
     if let some(text) = net.text(bytes) {
         for sep in [',', ';', '\t'] {
-            if let ok(rows) = csv.parse(text, sep=sep, comment='#', trim=true) {
+            if let ok(rows) = csv.parse(text, sep: sep, comment: '#', trim: true) {
                 n += csv.format(rows).count
             }
         }

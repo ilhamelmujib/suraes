@@ -3,7 +3,7 @@
 import std.task
 
 fun main() {
-    let jobs = Channel[Int](capacity=4)
+    let jobs = Channel[Int](capacity: 4)
     let names = Channel[String]()
     scope {
         spawn {

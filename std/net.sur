@@ -25,7 +25,7 @@
 //! earlier with `close()`. Listeners and connections are `Sync`: a task may use one
 //! that another task made.
 //!
-//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+//! This module is written in Suraes and embedded in the compiler (see `tools/genstd.sur`).
 
 import std.unsafe as mem
 
@@ -124,7 +124,7 @@ public class Listener: Drop {
                 return err(failure(p))
             }
             cFree(p.cast[UInt8]())
-            ok(Conn(fd=Atomic(c)))
+            ok(Conn(fd: Atomic(c)))
         }
     }
 
@@ -359,7 +359,7 @@ public fun listen(addr: String) -> Result[Listener, Error] {
             return err(failure(p))
         }
         cFree(p.cast[UInt8]())
-        ok(Listener(fd=Atomic(fd), address=srLocal(fd)))
+        ok(Listener(fd: Atomic(fd), address: srLocal(fd)))
     }
 }
 
@@ -367,7 +367,7 @@ public fun listen(addr: String) -> Result[Listener, Error] {
 /// that the system handed to the program.
 ///
 /// @param fd the socket's descriptor. The connection owns it, and closes it.
-public fun adopt(fd: Int) -> Conn = Conn(fd=Atomic(fd))
+public fun adopt(fd: Int) -> Conn = Conn(fd: Atomic(fd))
 
 /// Opens a TCP connection to `addr`, or a connection to a unix-domain socket.
 ///
@@ -383,7 +383,7 @@ public fun connect(addr: String, timeout: Double = 30.0) -> Result[Conn, Error] 
             return err(failure(p))
         }
         cFree(p.cast[UInt8]())
-        ok(Conn(fd=Atomic(fd)))
+        ok(Conn(fd: Atomic(fd)))
     }
 }
 

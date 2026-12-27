@@ -20,7 +20,7 @@ fun main() {
     var ages: [String: Int] = [:]
     ages["x"] = 1
     print(ages)
-    let st = Stack[Int](items=[1, 2])
+    let st = Stack[Int](items: [1, 2])
     print(st.items.count)
     let maybe: Int? = nil
     print(maybe ?? -1)

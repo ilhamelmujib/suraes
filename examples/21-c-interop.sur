@@ -3,7 +3,7 @@ import c "math.h"
 import c "string.h"
 import c "ctype.h"
 
-// Recommended pattern: wrap each C call once, in a safe suraes function.
+// Recommended pattern: wrap each C call once, in a safe Suraes function.
 fun squareRoot(x: Double) -> Double = unsafe { c.sqrt(x) }
 
 fun upper(s: String) -> String {
@@ -20,6 +20,6 @@ fun main() {
     print(unsafe { c.hypot(3.0, 4.0) })               // 5.0
     print(unsafe { c.powf(2.0, 10.0) })               // 1024.0  (C float → f32)
     print(unsafe { c.strlen("suraes") })              // 6       (char* ← str)
-    print(unsafe { c.strstr("the suraes language", "sur") }) // some("suraes language")  (char* → str?)
+    print(unsafe { c.strstr("the Suraes language", "Sur") }) // some("Suraes language")  (char* → str?)
     print(upper("hello, c!"))                         // HELLO, C!
 }

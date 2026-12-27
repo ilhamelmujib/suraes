@@ -5,7 +5,7 @@ class Registry {
 }
 
 static let hits: Atomic[Int] = Atomic(0)
-static let registry: Registry = Registry(names=Mutex([]))
+static let registry: Registry = Registry(names: Mutex([]))
 static let table: [String: Int] = ["a": 1, "b": 2]
 static let maybe: Int? = some(7)
 static let pair: (Int, String) = (3, "x")

@@ -14,7 +14,7 @@ class Publisher {
     }
 }
 
-fun match(text: String, word: String) -> Hit? = if let some(i) = text.find(word) { some(Hit(start=i, match=word)) } else { nil }
+fun match(text: String, word: String) -> Hit? = if let some(i) = text.find(word) { some(Hit(start: i, match: word)) } else { nil }
 
 fun sign(n: Int) -> String = match n {
     0 -> "zero"

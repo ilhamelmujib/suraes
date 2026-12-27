@@ -70,7 +70,7 @@ fun simple() {
 
 fun errors() {
     let runs = Atomic(0)
-    print(flaky(runs, 3).retry(5, delay=0.001, backoff=2.0).toList())
+    print(flaky(runs, 3).retry(5, delay: 0.001, backoff: 2.0).toList())
     runs.store(0)
     print(flaky(runs, 9).retry(2).toList(), runs.load())
     runs.store(0)
@@ -92,8 +92,8 @@ fun together() {
     let m = counted("b", 3).merge(flow.of([7, 8])).toList()
     print(m.map { l -> l.sorted() })
     print(flow.of([1, 2, 3]).zip(flow.of(["a", "b"])).toList())
-    let goA = Channel[Bool](capacity=1)
-    let goB = Channel[Bool](capacity=1)
+    let goA = Channel[Bool](capacity: 1)
+    let goB = Channel[Bool](capacity: 1)
     let sums = steps([[1], [2]], goA).combineLatest(steps([[10], [20]], goB)) { x, y -> x + y }
     print(sums.onEach { s ->
         if s == 11 {
@@ -106,20 +106,20 @@ fun together() {
 }
 
 fun overTime() {
-    let quiet = Channel[Bool](capacity=2)
+    let quiet = Channel[Bool](capacity: 2)
     print(steps([[1, 2], [3, 4]], quiet).debounce(0.2).onEach { _ -> quiet.send(true) }.toList())
     print(timed([(0.0, 1), (0.0, 2)]).throttle(10.0).toList())
     print(timed([(0.0, 1), (5.0, 2)]).timeout(0.1).toList())
     // each value comes while the flow of the one before it sleeps
-    let next = Channel[Bool](capacity=4)
+    let next = Channel[Bool](capacity: 4)
     let latest = steps([[1], [2], [3]], next).flatMapLatest { x ->
         timed([(0.0, x), (if x == 3 { 0.0 } else { 5.0 }, x * 100)])
     }
     print(latest.onEach { _ -> next.send(true) }.toList())
     print(flow.of([1, 2]).flatMapLatest { x -> if x == 2 { flow.fail(Error.msg("two")) } else { flow.of([x]) } }.toList().isOk())
     // 2, 3 and 4 come while the collector is busy with 1
-    let busy = Channel[Bool](capacity=1)
-    let sent = Channel[Bool](capacity=1)
+    let busy = Channel[Bool](capacity: 1)
+    let sent = Channel[Bool](capacity: 1)
     let burst = flow.make { out: flow.Out[Int] ->
         steps([[1], [2, 3, 4]], busy).collect { x -> out.emit(x) }?
         sent.send(true)
@@ -147,14 +147,14 @@ fun hot() {
         last = "{x}"
     }
     print(last)
-    let latest = Channel[String](capacity=2)
+    let latest = Channel[String](capacity: 2)
     for i in 1..=5 {
         let _ = latest.sendLatest("n{i}")
     }
     print(latest.receive(), latest.receive())
     latest.close()
     print(latest.sendLatest("late"))
-    let pairs = Channel[(String, Int)](capacity=1)
+    let pairs = Channel[(String, Int)](capacity: 1)
     print(pairs.sendLatest(("a{1}", 1)), pairs.sendLatest(("b{2}", 2)), pairs.receive())
 }
 

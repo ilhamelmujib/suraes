@@ -44,9 +44,9 @@ fun any(id: Int) -> Result[Int, Error] = ok((title(id)?).count)
 struct Wrapped[E] { inner: E, by: Noted }
 struct Plain { text: String }
 extension Wrapped[E]: Into[Plain] {
-    fun into() -> Plain = Plain(text="wrapped by {by.name}")
+    fun into() -> Plain = Plain(text: "wrapped by {by.name}")
 }
-fun wrap() -> Result[Int, Wrapped[Int]] = err(Wrapped(inner=3, by=Noted(name="w")))
+fun wrap() -> Result[Int, Wrapped[Int]] = err(Wrapped(inner: 3, by: Noted(name: "w")))
 fun plain() -> Result[Int, Plain] {
     let n = wrap()?
     ok(n + 1)

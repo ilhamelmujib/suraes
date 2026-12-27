@@ -5,7 +5,7 @@
 //! import std.collections.{Deque, Heap, SortedMap, Counter}
 //! ```
 //!
-//! This module is written in suraes and embedded in the compiler (see
+//! This module is written in Suraes and embedded in the compiler (see
 //! `tools/genstd.sur`). Like every struct, the collections are values: copying
 //! one is cheap (the buffers are shared copy-on-write), and changing the copy
 //! leaves the original alone.

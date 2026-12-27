@@ -29,15 +29,15 @@ extension Cfg {
 fun main() -> Result[(), Error] {
     let c = json.decode[Cfg]("{{}}")?
     let d = json.decode[NoJ]("{{}}")?
-    let e = json.encode(NoJ(a=1))
-    let f = json.encode(c, indent=2)
+    let e = json.encode(NoJ(a: 1))
+    let f = json.encode(c, indent: 2)
     let v: Value = json.decode[Value]("1")?
     let w: json.Value = v
     let s = v.get("a")?.as_str()
     let r = http.get("http://x")?
     let t: Int = r.status
     let u = r.text()?
-    let req: http.Request = http.Request(method="GET", path="/", query=[:], headers=[:], body=[])
+    let req: http.Request = http.Request(method: "GET", path: "/", query: [:], headers: [:], body: [])
     let x = math.sqrt(2.0) + math.PI
     let y = sqrt(4.0) * pi
     let z = math.nope(1)

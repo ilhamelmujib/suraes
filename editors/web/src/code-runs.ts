@@ -1,5 +1,5 @@
 // Code blocks' Run on the page: the playground's worker (website/play/worker.mjs)
-// compiles the program with the WebAssembly build of suraes and runs it, in this
+// compiles the program with the WebAssembly build of Suraes and runs it, in this
 // browser. Stop ends the worker. The programs of the answers are checked (compiled,
 // not run) in a worker of their own, kept for the next check. A program with a screen
 // (it imports `pkg.ui`) opens in the playground itself, in a dialog over the chat, where

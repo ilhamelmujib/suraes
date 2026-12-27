@@ -35,9 +35,9 @@ struct Kept {
 /// Freed when the last `Task` goes, here at the end of the function (the tasks ended with
 /// their scope).
 fun objects() {
-    let o = scope { spawn { Loud(name="object") } }
+    let o = scope { spawn { Loud(name: "object") } }
     print(o.join().name, o.join().name)
-    let p = scope { spawn { some(Loud(name="inside")) } }
+    let p = scope { spawn { some(Loud(name: "inside")) } }
     if let some(x) = p.join() {
         print(x.name)
     }
@@ -69,7 +69,7 @@ fun main() {
             ts.append(spawn { text(i) })
         }
     }
-    let k = Kept(t=task.spawnDetached { [text(7)] }, n=1)
+    let k = Kept(t: task.spawnDetached { [text(7)] }, n: 1)
     let k2 = k
     print(ts.map { it.join().count }, k2.t.join() == k.t.join())
     scope {

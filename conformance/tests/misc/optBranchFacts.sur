@@ -75,11 +75,11 @@ fun find(xs: [Int], v: Int) -> Int? {
     nil
 }
 
-fun swap(p: Pair) -> Pair = Pair(a=p.b, b=p.a)
+fun swap(p: Pair) -> Pair = Pair(a: p.b, b: p.a)
 
-fun three(k: Int) -> Three = Three(x=k * 2, y=k % 2 == 0, z="n{k}")
+fun three(k: Int) -> Three = Three(x: k * 2, y: k % 2 == 0, z: "n{k}")
 
-fun mixed(k: Int) -> Mixed = Mixed(n=k, d=Double(k) / 4.0)
+fun mixed(k: Int) -> Mixed = Mixed(n: k, d: Double(k) / 4.0)
 
 fun quad(k: Int) -> (Int, Int, Int, Int) = (k, k + 1, k + 2, k + 3)
 
@@ -103,7 +103,7 @@ fun main() {
         }
     }
     print(s)
-    var p = Pair(a=1, b=2)
+    var p = Pair(a: 1, b: 2)
     for _ in 0..<5 {
         p = swap(p)
     }

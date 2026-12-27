@@ -19,7 +19,7 @@ fun yes(name: String, cond: Bool) {
     print("{if cond { "ok  " } else { "FAIL" }} {name}")
 }
 
-fun key(n: String, e: String, d: String, p: String, q: String, dp: String, dq: String, qinv: String) -> RsaPrivateKey = RsaPrivateKey(n=h(n), e=h(e), d=h(d), p=h(p), q=h(q), dp=h(dp), dq=h(dq), qinv=h(qinv))
+fun key(n: String, e: String, d: String, p: String, q: String, dp: String, dq: String, qinv: String) -> RsaPrivateKey = RsaPrivateKey(n: h(n), e: h(e), d: h(d), p: h(p), q: h(q), dp: h(dp), dq: h(dq), qinv: h(qinv))
 
 fun digestOf(d: Digest, msg: String) -> [UInt8] = when d {
     .sha256 -> sha256(msg.bytes())
@@ -129,9 +129,9 @@ fun main() {
     }
     yes("e=65537 refuses sig = 0", !verifyPkcs1With(pv, Digest.sha256, dgx, zero))
     // the same key with e written with leading zero bytes, and with a different exponent
-    let pv2 = verifier(RsaKey(n=k1.n, e=[0, 0, 1, 0, 1]))
+    let pv2 = verifier(RsaKey(n: k1.n, e: [0, 0, 1, 0, 1]))
     yes("e=65537 with leading zeros verifies", verifyPkcs1With(pv2, Digest.sha256, dgx, sg))
-    yes("e=3 refuses a signature for 65537", !verifyPkcs1With(verifier(RsaKey(n=k1.n, e=[3])), Digest.sha256, dgx, sg))
+    yes("e=3 refuses a signature for 65537", !verifyPkcs1With(verifier(RsaKey(n: k1.n, e: [3])), Digest.sha256, dgx, sg))
     // signatures are the same every time (PKCS #1 v1.5 is deterministic) while the exponent blinding changes
     var same = true
     for _ in 0..<5 {
@@ -145,6 +145,6 @@ fun main() {
     odd.e = [3]
     yes("e that does not match d is refused", signPkcs1(odd, Digest.sha256, dgx) == nil)
     // a key not to trust (under 1024 bits) verifies nothing, prepared or not
-    let short = RsaKey(n=h("c5"), e=h("03"))
+    let short = RsaKey(n: h("c5"), e: h("03"))
     yes("short key verifies nothing", !verifyPkcs1With(verifier(short), Digest.sha256, digestOf(Digest.sha256, "x"), [1]) && !verifyPss(short, Digest.sha256, digestOf(Digest.sha256, "x"), [1]))
 }

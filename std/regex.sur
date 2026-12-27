@@ -1339,7 +1339,7 @@ class Nfa {
 // --- the haystack ---------------------------------------------------------------------
 
 @extern("sr_str_release")
-unsafe fun strRelease(s: Int) -> Bool
+unsafe fun strRelease(s: Int)
 
 /// The address of the first byte `c` among the `n` at `p`, or 0 (NEON, 64 bytes at a
 /// time).
@@ -1363,14 +1363,14 @@ const STR_ASCII_BITS = 6597069766656
 /// The address of the first byte of `s` (which the caller keeps alive).
 fun dataOf(s: String) -> Int = unsafe {
     let p = mem.transmute[Int](s)
-    let _ = strRelease(p)
+    strRelease(p)
     p + 8
 }
 
 /// Whether `s` is known to hold only ASCII (then a character is a byte).
 fun asciiOf(s: String) -> Bool = unsafe {
     let p = mem.transmute[Int](s)
-    let _ = strRelease(p)
+    strRelease(p)
     let c = mem.ptr[Int](p - 8).read()
     c >= 0 && (c & STR_ASCII_BITS) == STR_ASCII_BITS
 }
@@ -2941,7 +2941,7 @@ public struct Captures {
     }
 
     /// The whole match.
-    public fun whole() -> Match = groups[0] ?? Match(pos=Chars(), from=0, to=0)
+    public fun whole() -> Match = groups[0] ?? Match(pos: Chars(), from: 0, to: 0)
 }
 
 /// The number of characters that start in bytes `from..<to` (the bytes that are not
@@ -3207,7 +3207,7 @@ public class Regex {
     public fun find(s: String, from: Int = 0) -> Match? {
         let base = dataOf(s)
         let n = s.byte_count()
-        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        var pos = Chars(hay: s, ascii: asciiOf(s), base: base, n: n)
         let at = if from <= 0 { 0 } else { pos.byteOf(from, n) }
         if !nextCounted(base, n, at, -1) {
             return nil
@@ -3215,7 +3215,7 @@ public class Regex {
         some(matchOf(s, &pos, ms, me))
     }
 
-    fun matchOf(s: String, inout pos: Chars, b0: Int, b1: Int) -> Match = Match(pos=pos, from=b0, to=b1)
+    fun matchOf(s: String, inout pos: Chars, b0: Int, b1: Int) -> Match = Match(pos: pos, from: b0, to: b1)
 
     /// The byte spans of every match, without overlaps, left to right.
     fun spans(base: Int, n: Int, limit: Int) -> [Int] {
@@ -3258,7 +3258,7 @@ public class Regex {
     public fun findAll(s: String) -> [Match] {
         let base = dataOf(s)
         let n = s.byte_count()
-        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        var pos = Chars(hay: s, ascii: asciiOf(s), base: base, n: n)
         let sp = spans(base, n, 0)
         var out: [Match] = []
         out.reserveCapacity(sp.count / 2)
@@ -3328,13 +3328,13 @@ public class Regex {
         groups.reserveCapacity(groupsN)
         if groupsN == 1 {
             groups.append(some(matchOf(s, &pos, b0, b1)))
-            return Captures(groups=groups, names=names)
+            return Captures(groups: groups, names: names)
         }
         if !fixedAt.isEmpty {
             for g in 0..<groupsN {
                 groups.append(some(matchOf(s, &pos, b0 + fixedAt[2 * g], b0 + fixedAt[2 * g + 1])))
             }
-            return Captures(groups=groups, names=names)
+            return Captures(groups: groups, names: names)
         }
         let useBack = back.fitsSpan(b1 - b0)
         let found = useBack && back.search(base, n, b0, b1)
@@ -3354,7 +3354,7 @@ public class Regex {
                 groups.append(nil)
             }
         }
-        Captures(groups=groups, names=names)
+        Captures(groups: groups, names: names)
     }
 
     /// The groups of the first match, or `nil`.
@@ -3364,7 +3364,7 @@ public class Regex {
         if !nextCounted(base, n, 0, -1) {
             return nil
         }
-        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        var pos = Chars(hay: s, ascii: asciiOf(s), base: base, n: n)
         some(capturesAt(s, base, n, &pos, ms, me))
     }
 
@@ -3372,7 +3372,7 @@ public class Regex {
     public fun capturesAll(s: String) -> [Captures] {
         let base = dataOf(s)
         let n = s.byte_count()
-        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        var pos = Chars(hay: s, ascii: asciiOf(s), base: base, n: n)
         let sp = spans(base, n, 0)
         var out: [Captures] = []
         out.reserveCapacity(sp.count / 2)
@@ -3393,7 +3393,7 @@ public class Regex {
         if sp.isEmpty {
             return s
         }
-        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        var pos = Chars(hay: s, ascii: asciiOf(s), base: base, n: n)
         let plain = !with.contains("$")
         var out = ""
         var last = 0
@@ -3428,7 +3428,7 @@ public class Regex {
         if sp.isEmpty {
             return s
         }
-        var pos = Chars(hay=s, ascii=asciiOf(s), base=base, n=n)
+        var pos = Chars(hay: s, ascii: asciiOf(s), base: base, n: n)
         var out = ""
         var last = 0
         var i = 0
@@ -3772,7 +3772,7 @@ public fun compile(pattern: String) -> Result[Regex, Error] {
         return err(Error.msg("regex: {p.error} in `{pattern}`"))
     }
     let ast = p.ast
-    let re = Regex(pattern=pattern)
+    let re = Regex(pattern: pattern)
     re.names = p.names
     re.groupsN = p.groups
     // groups at fixed places: read off the match, without a captures search

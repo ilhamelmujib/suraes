@@ -2,13 +2,13 @@
 
 Machine: Apple M5, 16 GB RAM, macOS-26.6.2-arm64-arm-64bit-Mach-O. Median of 21 runs (105 for noop), wall-clock time including process startup. The runs are interleaved (each round runs every language once, in a shuffled order), so a slow moment of the machine affects all languages alike. Peak memory is the median of the runs' peak resident memory.
 
-*suraes* is an executable from `suraes build` (compiler, backend, and runtime written in suraes, built without Rust). Overflow and index bounds checks stay enabled.
+*Suraes* is an executable from `suraes build` (compiler, backend, and runtime written in Suraes, built without Rust). Overflow and index bounds checks stay enabled.
 
 ## noop
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 2.88 | 1.00× | 1.34 |
+| Suraes | 2.88 | 1.00× | 1.34 |
 | C | 2.96 | 1.03× | 1.31 |
 | Rust | 3.06 | 1.06× | 1.55 |
 | C++ | 3.19 | 1.11× | 1.33 |
@@ -26,7 +26,7 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 58.25 | 1.00× | 1.36 |
+| Suraes | 58.25 | 1.00× | 1.36 |
 | Rust | 59.37 | 1.02× | 1.55 |
 | C | 60.25 | 1.03× | 1.31 |
 | C++ | 60.28 | 1.03× | 1.34 |
@@ -44,7 +44,7 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 58.41 | 1.00× | 1.36 |
+| Suraes | 58.41 | 1.00× | 1.36 |
 | Go | 67.79 | 1.16× | 3.95 |
 | C | 71.19 | 1.22× | 1.31 |
 | C++ | 71.45 | 1.22× | 1.34 |
@@ -62,7 +62,7 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 15.29 | 1.00× | 20.58 |
+| Suraes | 15.29 | 1.00× | 20.58 |
 | C | 17.93 | 1.17× | 25.36 |
 | C++ | 36.97 | 2.42× | 57.27 |
 | Swift | 53.87 | 3.52× | 70.38 |
@@ -80,7 +80,7 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 26.06 | 1.00× | 7.41 |
+| Suraes | 26.06 | 1.00× | 7.41 |
 | Java | 78.37 | 3.01× | 195.33 |
 | Kotlin | 87.91 | 3.37× | 223.66 |
 | JavaScript | 100.37 | 3.85× | 207.88 |
@@ -98,7 +98,7 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 19.68 | 1.00× | 1.36 |
+| Suraes | 19.68 | 1.00× | 1.36 |
 | Rust | 21.03 | 1.07× | 1.56 |
 | C | 31.36 | 1.59× | 1.31 |
 | C++ | 31.48 | 1.60× | 1.33 |
@@ -116,7 +116,7 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 27.75 | 1.00× | 14.72 |
+| Suraes | 27.75 | 1.00× | 14.72 |
 | C | 38.46 | 1.39× | 14.45 |
 | Rust | 50.44 | 1.82× | 15.00 |
 | C++ | 69.84 | 2.52× | 24.91 |
@@ -134,7 +134,7 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 11.56 | 1.00× | 16.88 |
+| Suraes | 11.56 | 1.00× | 16.88 |
 | Rust | 13.89 | 1.20× | 9.23 |
 | C++ | 19.82 | 1.71× | 9.00 |
 | Go | 57.51 | 4.97× | 12.19 |
@@ -152,7 +152,7 @@ All languages give the same answer: yes
 
 | Language | Time (ms) | × fastest | Peak memory (MB) |
 |---|---:|---:|---:|
-| suraes | 8.67 | 1.00× | 7.30 |
+| Suraes | 8.67 | 1.00× | 7.30 |
 | C | 17.91 | 2.07× | 7.12 |
 | Rust | 18.08 | 2.09× | 7.36 |
 | C++ | 18.29 | 2.11× | 7.14 |
@@ -182,4 +182,4 @@ Build time is the median of 5 builds after a warm-up build, so caches are warm f
 | JavaScript | v24.22.1 | – (interpreted/JIT) | 150 |
 | PHP | PHP 8.5.12 (cli) (built: Oct 21 2026 15:02:38) (NTS clang 15.0.0) | – (interpreted/JIT) | 179 |
 | Python | Python 3.15.3 | – (interpreted/JIT) | 156 |
-| suraes | suraes (self-hosted) | 0.07 | 215 |
+| Suraes | Suraes (self-hosted) | 0.07 | 215 |

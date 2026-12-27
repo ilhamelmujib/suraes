@@ -1,7 +1,7 @@
 // Signatures of the built-in functions and methods, for the type checker (spec 03, 08).
 // Declarations only: the compiler lowers calls to them itself (compiler/lmethods.sur,
 // compiler/lmethods2.sur, compiler/lstd.sur, compiler/lcall.sur), mostly into calls to the
-// runtime (runtime/*.sur). This file is read by suraes's own parser and embedded in the
+// runtime (runtime/*.sur). This file is read by Suraes's own parser and embedded in the
 // compiler through compiler/preludes.sur (regenerate it with tools/genprelude.sur).
 // In `extend X[T]`, the names T/K/V/E are generic parameters. `Self` is the receiver type,
 // so one `extend int` block covers every integer type and `extend float` every float type.
@@ -60,7 +60,7 @@ fun assert_eq[T: Equatable](a: T, b: T)
 ///
 /// ```suraes
 /// assertClose(0.1 + 0.2, 0.3)
-/// assertClose(1.0 / 3.0, 0.333, tol=0.001)
+/// assertClose(1.0 / 3.0, 0.333, tol: 0.001)
 /// ```
 ///
 /// @param tol the largest allowed absolute difference.
@@ -1442,12 +1442,12 @@ extension std.task {
 
 /// Methods of `Channel[T]`, a first-in, first-out queue for passing values between tasks.
 ///
-/// `Channel[T]()` creates an unbounded channel and `Channel[T](capacity=n)` one that holds
+/// `Channel[T]()` creates an unbounded channel and `Channel[T](capacity: n)` one that holds
 /// at most `n` values. A `for v in ch` loop receives values until the channel is closed
 /// and empty.
 ///
 /// ```suraes
-/// let ch = Channel[Int](capacity=2)
+/// let ch = Channel[Int](capacity: 2)
 /// scope {
 ///     spawn {
 ///         for i in 0..<5 {
@@ -1474,7 +1474,7 @@ extension Channel[T] {
     /// Unlike [Channel.send], a closed channel is no error: nothing is sent.
     ///
     /// ```suraes
-    /// let ch = Channel[Int](capacity=1)
+    /// let ch = Channel[Int](capacity: 1)
     /// print(ch.trySend(1), ch.trySend(2))  // true false
     /// ```
     ///
@@ -1485,7 +1485,7 @@ extension Channel[T] {
     /// dropped to make room (for a receiver that wants what is new, not everything).
     ///
     /// ```suraes
-    /// let ch = Channel[Int](capacity=2)
+    /// let ch = Channel[Int](capacity: 2)
     /// for i in 1..=5 {
     ///     let _ = ch.sendLatest(i)
     /// }
@@ -1506,7 +1506,7 @@ extension Channel[T] {
     ///
     /// ```suraes
     /// let ch = Channel[Int]()
-    /// when ch.receive(timeout=0.5) {
+    /// when ch.receive(timeout: 0.5) {
     ///     some(v) -> print(v)
     ///     nil -> if ch.isClosed() { print("done") } else { print("nothing yet") }
     /// }

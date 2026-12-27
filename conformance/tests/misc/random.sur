@@ -2,8 +2,8 @@ import std.random.{Rng}
 
 // std.random: the same seed gives the same numbers on every platform
 fun main() {
-    var a = Rng(seed=7)
-    var b = Rng(seed=7)
+    var a = Rng(seed: 7)
+    var b = Rng(seed: 7)
     var same = true
     for _ in 0..<1000 {
         if a.next() != b.next() {
@@ -11,7 +11,7 @@ fun main() {
         }
     }
     print(same)
-    var r = Rng(seed=42)
+    var r = Rng(seed: 42)
     print(r.next(), r.nextInt(1, 7), r.uniform(-1.0, 1.0))
     var xs = [1, 2, 3, 4, 5, 6, 7, 8]
     r.shuffle(&xs)

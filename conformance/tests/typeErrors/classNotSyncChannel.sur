@@ -5,7 +5,7 @@ class Counter {
 }
 
 fun main() {
-    let ch = Channel[Counter](capacity=1)
+    let ch = Channel[Counter](capacity: 1)
     scope {
         spawn {
             let mine = ch.receive() ?? Counter()

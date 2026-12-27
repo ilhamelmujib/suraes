@@ -157,7 +157,7 @@ struct Point: Show + Eq {
     var norm: Float { (x * x + y * y).sqrt() }
 
     mutating fun move(dx: Float) { x += dx }
-    static fun origin() -> Point = Point(x=0.0, y=0.0)
+    static fun origin() -> Point = Point(x: 0.0, y: 0.0)
 }
 
 class Node {
@@ -412,3 +412,52 @@ static let table: [Int] = [1, 2]
     (list_expression
       (integer_literal)
       (integer_literal))))
+
+================================================================================
+Functions and cases that fail
+================================================================================
+
+fun all() fails -> Int
+fun remove(id: Int) fails
+fun rows(f: (Int) fails -> Int) fails PgError -> Int { 1 }
+enum Intent {
+    sent(Ad) fails
+    gone fails Trouble
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (type_identifier))
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier))))
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (function_type
+          (type_identifier)
+          (type_identifier))))
+    (type_identifier)
+    (type_identifier)
+    (block
+      (integer_literal)))
+  (enum_declaration
+    (type_identifier)
+    (enum_body
+      (enum_variant
+        (identifier)
+        (variant_fields
+          (variant_field
+            (type_identifier))))
+      (enum_variant
+        (identifier)
+        (type_identifier)))))

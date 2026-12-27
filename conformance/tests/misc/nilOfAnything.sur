@@ -44,10 +44,10 @@ fun main() {
     print(b.onTap == nil, b.pet == nil, b.job == nil, b.jobs == nil, nil == b.onTap)
     b.onTap = { print("tap") }
     b.pet = Cat()
-    b.job = Job(run={ 1 })
+    b.job = Job(run: { 1 })
     b.jobs = [{ 2 }]
     print(b.onTap != nil, b.pet != nil, b.job != nil, b.jobs != nil, nil != b.onTap)
-    print(kind(), kind(f={ it + 1 }))
+    print(kind(), kind(f: { it + 1 }))
     // made for the comparison
     print(maker(true) == nil, maker(false) == nil, pet(true) != nil, pet(false) != nil)
     print(isMissing(maker(true)), isMissing(maker(false)), isMissing(3), isMissing("a"))

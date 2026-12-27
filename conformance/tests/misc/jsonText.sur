@@ -1,0 +1,42 @@
+// Texts written as JSON: every length around the 8-byte steps, with the byte to escape at
+// every place; and read back.
+import std.json
+
+enum Color {
+    red
+    green
+    blue
+}
+
+fun main() {
+    let odd = ["\"", "\\", "\n", "\r", "\t", "\u{8}", "\u{c}", "\u{1}", "\u{1f}", "\u{7f}", "é", "😀", "/", " "]
+    var sum = 0
+    var bad = 0
+    for n in 0..<27 {
+        let plain = "abcdefghijklmnopqrstuvwxyz".chars()[0:n].map { "{it}" }.join("")
+        if json.encode(plain) != "\"{plain}\"" {
+            bad += 1
+        }
+        for o in odd {
+            for at in 0..<(n + 1) {
+                let parts = plain.chars().map { "{it}" }
+                let t = parts[0:at].join("") + o + parts[at:].join("")
+                let j = json.encode(t)
+                sum = (sum * 31 + j.count) % 1000000007
+                if json.decode[String](j).ok() != t {
+                    bad += 1
+                }
+                let two = json.encode(t + o + "tail of the text" + o)
+                if json.decode[String](two).ok() != t + o + "tail of the text" + o {
+                    bad += 1
+                }
+            }
+        }
+    }
+    print(sum, bad)
+    for o in odd {
+        print(json.encode("12345678{o}{o}abc{o}"), json.encode(o), json.encode("1234567{o}"))
+    }
+    let cs = [Color.red, .green, .blue]
+    print(cs.map { it == .green }, cs[0] == cs[0], cs[0] != cs[2], cs.contains(.blue), cs == [.red, .green, .blue])
+}

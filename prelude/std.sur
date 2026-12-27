@@ -108,7 +108,7 @@ enum Value {
     /// Returns the compact JSON text of this value.
     ///
     /// Whole numbers are written without a fraction (`2.0` becomes `2`), and NaN and
-    /// infinity become `null`. For indented text use `json.encode(v, indent=2)`.
+    /// infinity become `null`. For indented text use `json.encode(v, indent: 2)`.
     fun to_str() -> String
 }
 
@@ -167,7 +167,7 @@ extension std.json {
     ///
     /// fun main() {
     ///     print(json.encode([1.5, 2.0]))          // [1.5,2.0]
-    ///     print(json.encode(["a": [1, 2]], indent=2))
+    ///     print(json.encode(["a": [1, 2]], indent: 2))
     ///     print(json.encode(0.0 / 0.0))           // null
     /// }
     /// ```
@@ -341,7 +341,7 @@ struct Request {
     /// import std.http
     ///
     /// fun handle(req: http.Request) -> http.Response {
-    ///     if req.startStream(headers=["content-type": "text/event-stream"]) {
+    ///     if req.startStream(headers: ["content-type": "text/event-stream"]) {
     ///         for i in 1..<4 {
     ///             if !req.send("data: {i}\n\n") {
     ///                 break       // the client went away
@@ -376,7 +376,7 @@ struct Request {
 /// ``GET http://no-such-host.invalid/: host `no-such-host.invalid` not found: …``.
 ///
 /// - `http://` URLs are handled by the runtime itself; `https://` URLs go over
-///   `std.tls` (TLS 1.3 or 1.2, written in suraes: no C library), checking the server's
+///   `std.tls` (TLS 1.3 or 1.2, written in Suraes: no C library), checking the server's
 ///   certificate against the system's roots (or `$SSL_CERT_FILE`).
 /// - Redirects (301, 302, 303, 307, 308) are followed, at most 10 times. A 303, or a 301
 ///   or 302 after a `POST`, continues as a `GET` without a body.
@@ -389,7 +389,7 @@ struct Request {
 /// import std.http
 ///
 /// fun main() -> Result[(), Error] {
-///     let r = http.get("https://example.com", headers=["Accept": "text/html"])?
+///     let r = http.get("https://example.com", headers: ["Accept": "text/html"])?
 ///     if r.isSuccess() {
 ///         print(r.text()?)
 ///     } else {
@@ -420,9 +420,9 @@ extension std.http {
     /// fun main() -> Result[(), Error] {
     ///     let body = "{{\"name\": \"Ada\"}}"
     ///     let headers = ["Content-Type": "application/json"]
-    ///     let r = http.post("http://127.0.0.1:8080/users", body, headers=headers)?
+    ///     let r = http.post("http://127.0.0.1:8080/users", body, headers: headers)?
     ///     print(r.status)
-    ///     let d = http.request("DELETE", "http://127.0.0.1:8080/users/1", timeout=5.0)?
+    ///     let d = http.request("DELETE", "http://127.0.0.1:8080/users/1", timeout: 5.0)?
     ///     print(d.isSuccess())
     ///     ok(())
     /// }
@@ -458,7 +458,7 @@ extension std.http {
     /// import std.http
     ///
     /// fun main() {
-    ///     let r = http.reply("{{\"ok\": true}}", status=201, content_type="application/json")
+    ///     let r = http.reply("{{\"ok\": true}}", status: 201, content_type: "application/json")
     ///     print(r.status, r.headers)      // 201 ["content-type": "application/json"]
     /// }
     /// ```
@@ -471,7 +471,7 @@ extension std.http {
     /// Runs an HTTP server that answers every request with `handler`.
     ///
     /// The server listens on `addr`, prints the address it serves on to stderr
-    /// (`suraes: serving http://127.0.0.1:8080 …`), and handles one request at a time on
+    /// (`Suraes: serving http://127.0.0.1:8080 …`), and handles one request at a time on
     /// the calling thread: it reads the request, calls `handler`, sends the response, and
     /// closes the connection. A request that cannot be read (malformed, timed out after
     /// 30 seconds, or with a body over 64 MiB) is answered with `400 Bad Request` without
@@ -485,7 +485,7 @@ extension std.http {
     ///         let name = req.query.get("name") ?? "world"
     ///         return http.reply("hello, {name}")
     ///     }
-    ///     http.reply("not found", status=404)
+    ///     http.reply("not found", status: 404)
     /// }
     ///
     /// fun main() -> Result[(), Error] {

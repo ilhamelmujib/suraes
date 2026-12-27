@@ -24,14 +24,14 @@ fun main() -> Result[(), Error] {
     let g = File.open(path)?
     print(g.readAt(0, 3)?)
     if let err(e) = File.open("no/such/dir/x.bin") { print(e.message()) }
-    if let err(e) = File.open("missing.bin", create=false) { print(e.message()) }
+    if let err(e) = File.open("missing.bin", create: false) { print(e.message()) }
     print(f.readAt(-1, 2).isErr())
     // read-only: reads work, writes fail; readInto adds to a buffer
-    let r = File.open(path, readOnly=true)?
+    let r = File.open(path, readOnly: true)?
     var buf = "ab".bytes()
     print(r.readInto(&buf, 1, 10)?, buf, r.readInto(&buf, 50, 4)?)
     print(r.writeAt(0, [UInt8(1)]).isErr(), r.truncate(0).isErr(), r.readOnly)
-    if let err(e) = File.open("missing.bin", readOnly=true) { print(e.message()) }
+    if let err(e) = File.open("missing.bin", readOnly: true) { print(e.message()) }
     // a larger file in pieces
     let big = File.open(path)?
     var data: [UInt8] = []

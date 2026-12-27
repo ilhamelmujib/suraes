@@ -13,7 +13,7 @@ struct Op {
 
 fun main() {
     print(apply(3), apply(3) { it - 1 })
-    let o = Op(name = "inc")
+    let o = Op(name: "inc")
     print(o.name, (o.f)(1))
     print(pick(), pick(1))
 }

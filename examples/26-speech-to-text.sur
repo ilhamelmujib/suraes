@@ -24,7 +24,7 @@ fun main() -> Result[(), Error] {
         return err(Error.msg("usage: 26-speech-to-text.sur ggml-model.bin file.wav"))
     }
     // the first load writes a GGUF copy of the model next to it; later loads map it
-    let model = Whisper.load(args[1], device=auto)?
+    let model = Whisper.load(args[1], device: auto)?
     // any WAV file: mixed to one channel and resampled to the 16 kHz the model hears
     let audio = (Audio.readWav(args[2])?).mono().resampled(16000)
     let t0 = time.now()

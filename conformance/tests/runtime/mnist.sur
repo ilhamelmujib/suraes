@@ -1,5 +1,5 @@
 // A small MLP on MNIST (IDX) files with `seed`: the results are deterministic, so the
-// suraes runtime and the Rust runtime can be compared (data: ~/.suraes/data).
+// Suraes runtime and the Rust runtime can be compared (data: ~/.suraes/data).
 import std.ai.*
 import std.ai.nn.{Linear, crossEntropy}
 import std.ai.optim.{Adam}
@@ -19,17 +19,17 @@ fun main() -> Result[(), Error] {
     let (train, test) = mnist.load("~/.suraes/data")?
     print(train.x.shape, train.y.shape, test.x.shape, train.x[0, 100:104], train.y[:8])
     var model = Mlp()
-    var opt = Adam(lr=1e-3)
+    var opt = Adam(lr: 1e-3)
     for epoch in 1..=2 {
         var total = 0.0
-        for (x, y) in batches(train, size=32, shuffle=true) {
+        for (x, y) in batches(train, size: 32, shuffle: true) {
             let (loss, g) = valueAndGrad(batchLoss)(model, x, y)
             opt.step(&model, g)
             total += Double(loss)
         }
         print("epoch {epoch}: loss = {total}")
     }
-    let pred = model.forward(test.x).argmax(axis=1)
+    let pred = model.forward(test.x).argmax(axis: 1)
     print(pred[:10], Double(pred.eq(test.y).mean()))
     model.save("mlp.safetensors")?
     let back = Mlp.load("mlp.safetensors")?

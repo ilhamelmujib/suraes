@@ -19,12 +19,12 @@ fun roundTrip[T](sig: Sig[T]) -> Sig[T] {
 }
 
 fun main() {
-    let a = Sig(value=41)
+    let a = Sig(value: 41)
     let b = roundTrip(a)
     b.value += 1
     print(a.value)
     print(a.value == b.value)
-    let s = Sig(value=["x", "y"])
+    let s = Sig(value: ["x", "y"])
     print(roundTrip(s).value.count)
     // composite type arguments written directly
     let r = unsafe { mem.transmute[Int]([s]) }

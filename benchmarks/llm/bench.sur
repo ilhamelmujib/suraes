@@ -16,7 +16,7 @@ fun main() -> Result[(), Error] {
     let tg = if a.count > 3 { a[3].parseInt()? } else { 64 }
     let t0 = time.now()
     let device = if a.count > 4 && a[4] == "gpu" { gpu } else { cpu }
-    var model = Llm.load(a[1], contextLength=pp + tg + 1, device=device)?
+    var model = Llm.load(a[1], contextLength: pp + tg + 1, device: device)?
     let loaded = time.now()
     // the prompt: the same sentence over and over
     var ids: [Int] = []

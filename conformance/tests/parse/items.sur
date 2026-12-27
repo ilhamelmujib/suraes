@@ -1,4 +1,4 @@
-// Not a runnable program: syntax coverage for comparing the suraes parser
+// Not a runnable program: syntax coverage for comparing the Suraes parser
 // (compiler/parser.sur) with the Rust parser (`suraes ast`).
 public enum E[T] { a, b(Int, name: String), c(), fun f() -> Int = 1 }
 protocol Tr[T]: A + B { fun g(); fun h() -> Int { 1 } }

@@ -39,8 +39,8 @@ The agent panels of other editors can use it too, through the Agent Client Proto
 Node.js, but no account.
 
 - **JetBrains IDEs and Android Studio**: **Tools | Set Up Hermes (Free AI Agent)** of the
-  suraes plugin, then **Hermes (suraes)** in the AI Chat of the plugin JetBrains AI Assistant.
-- **Zed**: run this in a terminal, then choose **Hermes (suraes)** in the agent panel. It needs
+  Suraes plugin, then **Hermes (Suraes)** in the AI Chat of the plugin JetBrains AI Assistant.
+- **Zed**: run this in a terminal, then choose **Hermes (Suraes)** in the agent panel. It needs
   Node.js 20 or later.
 
   ```sh

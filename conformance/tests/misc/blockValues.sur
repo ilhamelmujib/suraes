@@ -1,7 +1,7 @@
 // Values of `arena`, `do` and `unsafe` blocks used at once: each is freed (0.6 leaked them).
 struct F { xs: [[Int]] }
 class C { v: [Int] }
-fun mk(i: Int) -> F = F(xs=[[i, i + 1], [i]])
+fun mk(i: Int) -> F = F(xs: [[i, i + 1], [i]])
 fun size(f: F) -> Int = f.xs.count
 fun main() {
     let g = mk(7)
@@ -12,7 +12,7 @@ fun main() {
     arena {
         print(size(arena { mk(1) }), size(arena { g }))
     }
-    let o = C(v=[1])
+    let o = C(v: [1])
     print((do { o }).v.count, (arena { some(mk(4)) }).map { it.xs.count })
     for x in arena { [[1], [2]] } { print(x) }
     when arena { mk(5).xs } { xs -> print(xs.count) }

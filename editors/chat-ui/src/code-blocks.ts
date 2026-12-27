@@ -1,10 +1,10 @@
 // The buttons of a reply's code blocks: Copy, Insert and New file (when the host has an
-// editor), and Run for a suraes program, with its output under the block.
+// editor), and Run for a Suraes program, with its output under the block.
 
 import {el} from './dom.ts';
 import type {ChatEnv, Run} from './env.ts';
 
-/** Whether a code block is a suraes program that can run. */
+/** Whether a code block is a Suraes program that can run. */
 export function runnable(lang: string, code: string): boolean {
   return (
     (lang === 'sur' || lang === 'suraes') &&

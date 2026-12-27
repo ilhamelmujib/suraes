@@ -60,7 +60,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider, ChatView {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link href="${uri(media, 'theme.css')}" rel="stylesheet">
 <link href="${uri(dist, 'chat-ui.css')}" rel="stylesheet">
-<title>suraes chat</title>
+<title>Suraes chat</title>
 </head>
 <body>
 <sx-chat mark="${uri(media, 'mark.svg')}"></sx-chat>

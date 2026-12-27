@@ -27,7 +27,7 @@ fun bump(ps: [P]) -> Double {
 fun pick(n: Int) -> Int = n * 2 - 1
 
 fun main() {
-    var b = [P(x=1.0, v=0.5), P(x=2.0, v=-0.25), P(x=4.0, v=0.125)]
+    var b = [P(x: 1.0, v: 0.5), P(x: 2.0, v: -0.25), P(x: 4.0, v: 0.125)]
     for _ in 0..<3 {
         for i in 0..<b.count {
             for j in i + 1..<b.count {

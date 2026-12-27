@@ -50,7 +50,7 @@ export interface HostInfo {
   /** With no model: what the empty chat says, and its button's label (it asks the host
    *  to choose a model). */
   readonly noModel?: {readonly text: string; readonly button: string};
-  /** The empty chat's heading (else "suraes chat"). */
+  /** The empty chat's heading (else "Suraes chat"). */
   readonly heading?: string;
   /** When ready: what the empty chat says, and things to ask. */
   readonly welcome?: string;

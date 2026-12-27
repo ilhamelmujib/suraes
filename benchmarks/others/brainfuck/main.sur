@@ -127,9 +127,9 @@ fun eval(ops: [Op], inout tape: Tape, inout p: Printer) {
 }
 
 fun run(code: [UInt8], inout p: Printer) {
-    var tape = Tape(tape=[0], cap=1, pos=0)
+    var tape = Tape(tape: [0], cap: 1, pos: 0)
     var ops: [Op] = []
-    var it = StringIterator(string=code, pos=0)
+    var it = StringIterator(string: code, pos: 0)
     parse(&it, &ops)
     eval(ops, &tape, &p)
 }
@@ -137,13 +137,13 @@ fun run(code: [UInt8], inout p: Printer) {
 fun verify() {
     let text = "++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>" +
         "---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++."
-    var pLeft = Printer(sum1=0, sum2=0, quiet=true)
+    var pLeft = Printer(sum1: 0, sum2: 0, quiet: true)
     var textBytes = text.bytes()
     textBytes.append(0)
     run(textBytes, &pLeft)
     let left = getChecksum(pLeft)
 
-    var pRight = Printer(sum1=0, sum2=0, quiet=true)
+    var pRight = Printer(sum1: 0, sum2: 0, quiet: true)
     let result = "Hello World!\n".bytes()
     var i = 0
     while i < result.count {
@@ -158,7 +158,7 @@ fun verify() {
 
 fun main() {
     verify()
-    var p = Printer(sum1=0, sum2=0, quiet=env.var("QUIET") != nil)
+    var p = Printer(sum1: 0, sum2: 0, quiet: env.var("QUIET") != nil)
 
     let args = env.args()
     if args.count < 2 {

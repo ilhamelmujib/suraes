@@ -126,13 +126,13 @@ public struct Whisper {
         let norm = { name: String -> ok((t1("{name}.weight")?, t1("{name}.bias")?)) }
         let block = { prefix: String, cross: Bool ->
             let p = prefix
-            ok(Block(attnLn=norm("{p}.attn_ln")?, q=pair("{p}.attn.query")?, k=t2("{p}.attn.key.weight")?,
-                v=pair("{p}.attn.value")?, out=pair("{p}.attn.out")?,
-                cross=if cross {
-                    some(Cross(ln=norm("{p}.cross_attn_ln")?, q=pair("{p}.cross_attn.query")?,
-                        k=t2("{p}.cross_attn.key.weight")?, v=pair("{p}.cross_attn.value")?, out=pair("{p}.cross_attn.out")?))
+            ok(Block(attnLn: norm("{p}.attn_ln")?, q: pair("{p}.attn.query")?, k: t2("{p}.attn.key.weight")?,
+                v: pair("{p}.attn.value")?, out: pair("{p}.attn.out")?,
+                cross: if cross {
+                    some(Cross(ln: norm("{p}.cross_attn_ln")?, q: pair("{p}.cross_attn.query")?,
+                        k: t2("{p}.cross_attn.key.weight")?, v: pair("{p}.cross_attn.value")?, out: pair("{p}.cross_attn.out")?))
                 } else { nil },
-                mlpLn=norm("{p}.mlp_ln")?, up=pair("{p}.mlp.0")?, down=pair("{p}.mlp.2")?))
+                mlpLn: norm("{p}.mlp_ln")?, up: pair("{p}.mlp.0")?, down: pair("{p}.mlp.2")?))
         }
         var encoder: [Block] = []
         for i in 0..<layers {
@@ -159,15 +159,15 @@ public struct Whisper {
         let languages = if multilingual { vocabSize - 51765 - 1 } else { 0 }
         let shift = if multilingual { 1 } else { 0 }
         let after = if multilingual { languages - 98 } else { 0 }
-        ok(Whisper(mels=hp("n_mels"), multilingual=multilingual, heads=hp("audio_head"),
-            filters=t2("mel_filters")?,
-            conv1=taps(g.tensor[Float[?, ?, ?]]("encoder.conv1.weight")?, device), conv1b=(t2("encoder.conv1.bias")?).flatten(),
-            conv2=taps(g.tensor[Float[?, ?, ?]]("encoder.conv2.weight")?, device), conv2b=(t2("encoder.conv2.bias")?).flatten(),
-            audioPos=t2("encoder.positional_embedding")?, encoder=encoder, encLn=norm("encoder.ln_post")?,
-            tokenEmb=t2("decoder.token_embedding.weight")?, textPos=t2("decoder.positional_embedding")?,
-            decoder=decoder, decLn=norm("decoder.ln")?, vocab=vocab,
-            languages=languages, eot=50256 + shift, sot=50257 + shift, translateToken=50357 + after,
-            transcribeToken=50358 + after, timestampBegin=50363 + after))
+        ok(Whisper(mels: hp("n_mels"), multilingual: multilingual, heads: hp("audio_head"),
+            filters: t2("mel_filters")?,
+            conv1: taps(g.tensor[Float[?, ?, ?]]("encoder.conv1.weight")?, device), conv1b: (t2("encoder.conv1.bias")?).flatten(),
+            conv2: taps(g.tensor[Float[?, ?, ?]]("encoder.conv2.weight")?, device), conv2b: (t2("encoder.conv2.bias")?).flatten(),
+            audioPos: t2("encoder.positional_embedding")?, encoder: encoder, encLn: norm("encoder.ln_post")?,
+            tokenEmb: t2("decoder.token_embedding.weight")?, textPos: t2("decoder.positional_embedding")?,
+            decoder: decoder, decLn: norm("decoder.ln")?, vocab: vocab,
+            languages: languages, eot: 50256 + shift, sot: 50257 + shift, translateToken: 50357 + after,
+            transcribeToken: 50358 + after, timestampBegin: 50363 + after))
     }
 
     /// The text of `audio` (one channel at 16 kHz).
@@ -178,12 +178,12 @@ public struct Whisper {
     /// @param translate write the text in English, whatever the language spoken
     ///   (multilingual models).
     /// @param prompt text that comes before what is said, as in OpenAI's Whisper
-    ///   (`initial_prompt`): words and names written there, such as `"suraes, Toko Sari"`,
+    ///   (`initial_prompt`): words and names written there, such as `"Suraes, Toko Sari"`,
     ///   are written that way when they are heard, and its style (punctuation, case) is
     ///   followed.
     /// @panics if `language` is not a code of [LANGUAGES] that the model knows.
     public fun transcribe(audio: Audio, language: String? = nil, translate: Bool = false, prompt: String? = nil) -> String =
-        segments(audio, language=language, translate=translate, prompt=prompt).map { it.text }.join("").trim()
+        segments(audio, language: language, translate: translate, prompt: prompt).map { it.text }.join("").trim()
 
     /// The language spoken in the first 30 seconds of `audio`, as a code of [LANGUAGES]:
     /// the language token the model finds most likely after the start of a transcript.
@@ -269,7 +269,7 @@ public struct Whisper {
                     // in frames of 10 ms (a timestamp is two), so that the seconds are exact
                     let from = Double(seek + 2 * (piece[0] - timestampBegin)) / 100.0
                     let to = Double(seek + 2 * (piece[piece.count - 1] - timestampBegin)) / 100.0
-                    out.append(Segment(start=from, end=to, text=text(piece)))
+                    out.append(Segment(start: from, end: to, text: text(piece)))
                     last = cut
                 }
                 if !singleEnding {
@@ -284,7 +284,7 @@ public struct Whisper {
                 }
                 let words = text(tokens)
                 if !words.trim().isEmpty {
-                    out.append(Segment(start=offset, end=Double(end) / 100.0, text=words))
+                    out.append(Segment(start: offset, end: Double(end) / 100.0, text: words))
                 }
             }
             seek += if advance > 0 { advance } else { size }
@@ -410,7 +410,7 @@ public struct Whisper {
             pos += 1
             if pos == 1 && !language {
                 // after the start token: how likely the model finds that nobody speaks
-                let first = nn.linear(nn.layer_norm(x, decLn.0, decLn.1), tokenEmb)[0].softmax(axis=-1).to_list()
+                let first = nn.linear(nn.layer_norm(x, decLn.0, decLn.1), tokenEmb)[0].softmax(axis: -1).to_list()
                 noSpeech = first[timestampBegin - 2]
             }
             if pos < tokens.count {
@@ -424,7 +424,7 @@ public struct Whisper {
                         best = t
                     }
                 }
-                return Decoded(tokens=[best], noSpeech=0.0, logprob=0.0)
+                return Decoded(tokens: [best], noSpeech: 0.0, logprob: 0.0)
             }
             let (next, p) = choose(logits, tokens[prompt.count:])
             logprob += p
@@ -434,7 +434,7 @@ public struct Whisper {
             tokens.append(next)
         }
         let sampled = tokens[prompt.count:]
-        Decoded(tokens=sampled, noSpeech=noSpeech, logprob=logprob / Double(sampled.count + 1))
+        Decoded(tokens: sampled, noSpeech: noSpeech, logprob: logprob / Double(sampled.count + 1))
     }
 
     /// The next token: the most likely one that the rules allow. Special tokens other
@@ -515,7 +515,7 @@ public struct Whisper {
 
 /// The text of `b[from..<to]`; a byte that is not part of valid UTF-8 becomes U+FFFD.
 fun utf8(b: [UInt8], from: Int, to: Int) -> String {
-    if let some(s) = net.text(b, from=from, to=to) {
+    if let some(s) = net.text(b, from: from, to: to) {
         return s
     }
     var s = ""
@@ -525,7 +525,7 @@ fun utf8(b: [UInt8], from: Int, to: Int) -> String {
         var done = false
         for n in [4, 3, 2, 1] {
             if !done && i + n <= to {
-                if let some(c) = net.text(b, from=i, to=i + n) {
+                if let some(c) = net.text(b, from: i, to: i + n) {
                     s += c
                     i += n
                     done = true
@@ -615,7 +615,7 @@ fun attend(q: Float[?, ?], k: Float[?, ?], v: Float[?, ?], heads: Int) -> Float[
     let d = q.shape[1] / heads
     if t == 1 {
         // one query: its heads are already in that order
-        let o = nn.attention(q.reshape(1, heads, d), k.reshape(s, heads, d), v.reshape(s, heads, d), start=s - 1)
+        let o = nn.attention(q.reshape(1, heads, d), k.reshape(s, heads, d), v.reshape(s, heads, d), start: s - 1)
         return o.reshape(1, heads * d)
     }
     var cols: [Float[?, ?]] = []
@@ -623,12 +623,12 @@ fun attend(q: Float[?, ?], k: Float[?, ?], v: Float[?, ?], heads: Int) -> Float[
         cols.append(q[:, h * d:(h + 1) * d])
     }
     let qs = concat(cols).reshape(1, heads * t, d)
-    let o = nn.attention(qs, k.reshape(s, heads, d), v.reshape(s, heads, d), start=s - 1).reshape(heads * t, d)
+    let o = nn.attention(qs, k.reshape(s, heads, d), v.reshape(s, heads, d), start: s - 1).reshape(heads * t, d)
     var outs: [Float[?, ?]] = []
     for h in 0..<heads {
         outs.append(o[h * t:(h + 1) * t])
     }
-    concat(outs, axis=1)
+    concat(outs, axis: 1)
 }
 
 // ---------- the whisper.cpp file, as GGUF
@@ -640,7 +640,7 @@ fun ggufOf(bin: String) -> Result[String, Error] {
         return ok(out)
     }
     let b = fs.readBytes(bin)?
-    var r = Reader(b=b)
+    var r = Reader(b: b)
     if r.word() != 0x67676d6c {
         return err(Error.msg("{bin}: not a whisper.cpp model (no `ggml` magic)"))
     }
@@ -659,7 +659,7 @@ fun ggufOf(bin: String) -> Result[String, Error] {
     // the mel filters: [mels, bins] in float32
     let mels = r.signed()
     let bins = r.signed()
-    tensors.append(TensorRef(name="mel_filters", dims=[bins, mels], kind=0, start=r.at, size=4 * mels * bins, data=[]))
+    tensors.append(TensorRef(name: "mel_filters", dims: [bins, mels], kind: 0, start: r.at, size: 4 * mels * bins, data: []))
     r.at += 4 * mels * bins
     // the vocabulary, as two int32 tensors
     let count = r.signed()
@@ -676,8 +676,8 @@ fun ggufOf(bin: String) -> Result[String, Error] {
         total += n
         put(&offsets, total, 4)
     }
-    tensors.append(TensorRef(name="vocab.bytes", dims=[total], kind=26, start=0, size=bytes.count, data=bytes))
-    tensors.append(TensorRef(name="vocab.offsets", dims=[count + 1], kind=26, start=0, size=offsets.count, data=offsets))
+    tensors.append(TensorRef(name: "vocab.bytes", dims: [total], kind: 26, start: 0, size: bytes.count, data: bytes))
+    tensors.append(TensorRef(name: "vocab.offsets", dims: [count + 1], kind: 26, start: 0, size: offsets.count, data: offsets))
     // the weights: float32 or float16
     while r.at + 12 <= b.count {
         let dims = r.signed()
@@ -696,7 +696,7 @@ fun ggufOf(bin: String) -> Result[String, Error] {
         if size == 0 {
             return err(Error.msg("{bin}: tensor `{name}` has type {kind}; only float32 and float16 are read"))
         }
-        tensors.append(TensorRef(name=name, dims=ne, kind=kind, start=r.at, size=size, data=[]))
+        tensors.append(TensorRef(name: name, dims: ne, kind: kind, start: r.at, size: size, data: []))
         r.at += size
     }
     // header, metadata, tensor records, then the data, every tensor at a multiple of 32

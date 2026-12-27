@@ -1,4 +1,4 @@
-// The suraes extension for Visual Studio Code: the composition root. It makes the
+// The Suraes extension for Visual Studio Code: the composition root. It makes the
 // adapters (VS Code's settings, workspace, pickers; the agents; the history on disk),
 // wires them to the chat's controller, and registers the commands. Nothing else.
 
@@ -167,7 +167,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
   activateChat(context);
-  // not awaited: it may wait for the answer to "Install suraes"
+  // not awaited: it may wait for the answer to "Install Suraes"
   void startClient(context);
 }
 

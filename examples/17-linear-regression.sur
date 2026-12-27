@@ -16,7 +16,7 @@ fun main() {
     let x = randn(1000)
     let y = 3 * x + 2 + 0.1 * randn(1000)   // data: y = 3x + 2 + noise
 
-    var m = Model(w=0.0, b=0.0)
+    var m = Model(w: 0.0, b: 0.0)
     let lr: Float = 0.1
     for epoch in 0..<100 {
         let (l, g) = valueAndGrad(loss)(m, x, y)     // g has type Model: one gradient per field

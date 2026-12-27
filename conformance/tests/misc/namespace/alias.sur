@@ -10,9 +10,9 @@ fun show(k: aliasLib.Kind) -> String = when k {
 }
 
 fun main() {
-    let r = aliasLib.Rec(x=5)
+    let r = aliasLib.Rec(x: 5)
     print(r.x, r.y)
-    let s: aliasLib.Rec = Record(y=7)
+    let s: aliasLib.Rec = Record(y: 7)
     print(s.x, s.y)
     print(show(aliasLib.kindOf(-3)), show(aliasLib.kindOf(1)), show(aliasLib.Kind.worse(9)))
     when aliasLib.kindOf(-4) {

@@ -29,7 +29,7 @@ fun main() {
         print(n, good)
     }
     // a hundred thousand: seconds when each key is compared with all before it
-    let big = object(100000, more=",\"first\":1,\"last\":2,\"first\":3")
+    let big = object(100000, more: ",\"first\":1,\"last\":2,\"first\":3")
     print(js.decode[Some_](big))
     print((js.decode[[String: Int]](big).ok() ?? [:]).count)
     // tables in tables, and keys that are nearly the same, empty or not ASCII
@@ -42,6 +42,6 @@ fun main() {
     print(v.isOk(), js.encode(v.ok() ?? js.Value.null).count)
     // not finished
     for bad in [",\"x\"", ",\"x\":", ",\"x\":1 2", ",7", ",\"key number 3\":[1,{{"] {
-        print(js.decode[js.Value](object(40, more=bad)).isErr())
+        print(js.decode[js.Value](object(40, more: bad)).isErr())
     }
 }

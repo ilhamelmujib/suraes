@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to suraes are documented in this file.
+All notable changes to Suraes are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the
@@ -20,25 +20,70 @@ version is `0.x`, a minor release may break code: every such change is listed un
   built itself, so one that has not moved still compiles in the programs that use it, but its
   members without `public` can no longer be used from outside.
 
+### Changed
+
+- The name is written with a capital S, **Suraes**, also in messages, in the logo and in what
+  `suraes version` prints (`Suraes 0.7.0 (aarch64-macos)`): a script that reads that line
+  must take the new spelling. The command stays `suraes`, and so do `suraes.toml` and every address.
+- **A value with a `toString()` of its own is written with it**, in a text and by `print`: `"order {id}"` gives
+  `order 0194f6c1-…` for a `Uuid`, where it gave `order Uuid(hi: …, lo: …)`; the same goes for `DateTime` and for your own
+  types. Only the old spelling of the method, `to_str`, was looked for. Lists still show the fields of their elements.
+- **The name of an argument is written with a `:`**, `Column(gap: 8, padding: 16) [`, as it already was in a pattern
+  (`Box(width: w)`) and in what `print` shows of a value. `=` now only sets a variable, a default or the value of a case.
+  The old spelling, `gap=8`, is still read; `suraes fix` rewrites it, also in a program that has other errors. The same
+  goes for attributes: `@cfg(os: "linux")`.
+
 ### Added
 
+- **A `.name` may go on with methods:** `color: .accent.opacity(0.5)` where a `Color` is asked for, for
+  `Color.accent.opacity(0.5)`, also for a case of an enum. It was an error, or taken for a case of another enum.
+- **`tls.clientOver`** runs a TLS handshake that another protocol carries in its own packets, as SQL Server's does.
+- **A debugger, `suraes dap`**, which speaks the Debug Adapter Protocol, so an editor can use it: it stops at a line, with
+  a condition (`count > 10`) or only to write a message (`count is {count}`), steps over, into and out of functions,
+  pauses, shows where the program is and the variables of every function it is in, and stops at a panic before anything is undone. The
+  program is built apart with places to stop at; other builds are not changed by it. On macOS and Linux.
+- **`suraes new --kind app` starts from the new forms:** a plain `fun main()`, lists after the call with `if` and `for` in
+  them, and `var` as the state. The screens of the playground are written the same way.
+- **`suraes test --only NAME`** runs one test: files without a test of that name are not compiled.
 - **Closures are kept without `take`.** `fun button(label: String, onTap: () -> ()) -> Button = Button(label, onTap)`
   was an error ("parameter `onTap` is only borrowed"). Now a function may store, return or capture a parameter that
   is a function: the compiler sees which ones do, also through the functions they pass it to, and the lambdas given
   to those copy what they capture. `take` still works there. `suraes fix` takes it out, and the
   `let tap = onTap` that was needed to use such a parameter in a closure.
-- **A list after a call on one line.** `Column(padding=14) [ Heading("Tidewater") ]` and `Row [ a, b ]`: with a space on
+- **Compiler messages write the type of a function as the language does**, `(Int) -> Int` for what was `fn(Int) -> Int`.
+- **A `.case` needs no name where only one parameter takes it:** `Text("Hi", .title, .center)` for
+  `Text("Hi", .title, align: .center)`, `Row(.center, gap: 8) [`. `suraes fix` takes the names out for views.
+- **`fails` says that a function can fail.** `fun getAll() fails -> [Ad]` for `-> Result[[Ad], Error]`, and
+  `fun remove(id: String) fails` for `-> Result[(), Error]`; another error is named, `fails PgError -> [Row]`. Also in the
+  type of a function, `(Int) fails -> Int`, and for a case of an enum, `sent(Ad) fails`. A file that declares or imports a
+  type `Failure` means that one with `fails`: `public typealias Failure = AppError`. The type is the same `Result`, and
+  `suraes fix` writes the new form.
+- **`@default` before a case of an enum** makes it the one that a field of that type starts with:
+  `public ads: Load[Ads]` for `public ads: Load[Ads] = .idle`.
+- **Named values of a type.** `static let price = TextStyle(size: 20)` in a type or an `extension`, and `.price` where a
+  `TextStyle` is asked for: `Text("$9", .price)`. Static functions too (`.sized(3)`).
+- **A line that starts with `.name` after a block is one of its own.** After a loop, or an `if` without an `else`, it went on
+  with the block (`if big { return .title }`, then `.body`), which was always an error.
+- **No `ok(…)` round what a function gives back.** In a function or closure that returns `Result[T, E]`, a `T` stands for
+  `ok(value)`: at the end, in the branches there, and after `return` (`return user`). `err(…)` is always written, and a
+  `Result` is passed on as it is. `suraes fix` takes the `ok(…)` out.
+- **An `if` in a text needs no `else { "" }`.** `"{name}{if isNew { ", new" }}"` writes nothing where `isNew` is false. It
+  wrote `()` before, in both cases. `suraes fix` takes the `else { "" }` out.
+- **A list after a call finds its parameter.** `card("Today", gap: 8) [` was an error ("argument `gap` is given twice") with
+  `fun card(title: String, gap: Int = 0, children: [Node])`: a list went to the next parameter only. Now it goes to the first
+  one from there that takes a list, so your own components can have their `children` last.
+- **A list after a call on one line.** `Column(padding: 14) [ Heading("Tidewater") ]` and `Row [ a, b ]`: with a space on
   both sides of the `[`, as with `{ … }`. Until now the list had to have a line for each element, and this was read
   as an index. `xs[0]` is one as before.
 - **`..xs` among the elements of a list.** `[title, ..cards, footer]` puts all elements of `cards` there, also on a
   line of `Column [` and in an `if`, `when` or `for` in the list. It is the `[first, ..rest]` of patterns, the
   other way round. `suraes fix` writes `[title] + cards` that way.
 - **A closure after a call reaches an optional last parameter.** With `onTap: (() -> ())? = nil` as the last parameter,
-  `card.pressable(radius=8) { open() }` was an error: the closure went to the next parameter by position. It goes to
+  `card.pressable(radius: 8) { open() }` was an error: the closure went to the next parameter by position. It goes to
   the last one now, when that takes a function and the next does not.
 - **`suraes build --lib --entry NAME`** exports the program's `fun main()` as the C function `NAME`. An app for phones,
   which is built as a library, needs only `fun main() { ui.run(…) }` with it: no `@export` and no `unsafe`.
-- **`suraes fix` writes a list where it is filled.** `var rows: [Node] = []` with the `if`s, `for`s, `rows.push(…)`
+- **`suraes fix` writes a list where it is filled.** `var rows: [Node] = []`, or `var rows = [title()]`, with the `if`s, `for`s, `rows.push(…)`
   and `rows += …` right after it becomes one list literal, `[ if hasTitle { title() }, for x in xs { row(x) }, ..more ]`,
   when it has two parts or more, is not read on the way and not changed later. It is also about twice as fast: a file it has
   nothing for is checked once.
@@ -55,10 +100,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
   held, failed the test now and then.
 - **An import over several lines.** The names in `import pkg.ui.{ … }` may stand on lines of their own, with a
   comma after the last; `suraes fmt --wrap` breaks imports wider than 100 columns, and the editors complete names
-  there. A project that also takes a suraes before 0.7 keeps them on one line.
+  there. A project that also takes a Suraes before 0.7 keeps them on one line.
 - **`x == nil` for every optional.** Functions (`if onTap == nil`), `(any P)?`, and structs and lists that hold
   them were refused, since their values have no `==`; now only whether there is a value is asked.
-- **An `if` without an `else` where a value may be missing.** `Button("Send", onTap=if canSend { send })` is
+- **An `if` without an `else` where a value may be missing.** `Button("Send", onTap: if canSend { send })` is
   `onTap=if canSend { send } else { nil }`: where a `T?` is asked for, such an `if` gives `nil` when its
   condition does not hold, also after `else if`. An `if` whose block gives no value is an error there, as before.
 - **`Row [` for `Row() [`**: a list with a line for each element may follow the name of the function when there
@@ -67,7 +112,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   `onTap=some({ … })` becomes `onTap={ … }`, `(self.onPick)(x)` becomes `self.onPick(x)`, and `let me = self`,
   which closures in a class no longer need, goes. It uses the types, checks each program again and takes back
   what does not fit; `--check` only counts the places.
-  A project that also takes a suraes before 0.7 (`suraes = ">=0.6, <0.8"`) gets nothing that needs 0.7.
+  A project that also takes a Suraes before 0.7 (`suraes = ">=0.6, <0.8"`) gets nothing that needs 0.7.
 - **Hot reload keeps variables.** A `var` that holds a component's state (declared in a function that
   ends with the closure that draws, and used in it) keeps its value when `suraes app dev` loads new
   code, as a signal does. The packager asks for it with `SURAES_KEEP`; no other build changes.
@@ -75,11 +120,11 @@ version is `0.x`, a minor release may break code: every such change is listed un
   adds `b` when `on` holds and `f(x)` for every `x`; an `if` or `when` branch may give several
   elements or, with `{}`, none. It works in every list and compiles to a loop that adds to one
   list.
-- **A list after a call, with a line for each element.** `Column(gap=8) [`, the elements on
-  lines of their own without commas, `]` is `Column([…], gap=8)`: the list is the argument after
+- **A list after a call, with a line for each element.** `Column(gap: 8) [`, the elements on
+  lines of their own without commas, `]` is `Column([…], gap: 8)`: the list is the argument after
   those given by position. The `[` follows the `)` and a space and ends its line. Code that
   took an element of a call's result that way (`f(x) [` and the index on the next line) has
-  to put it on one line: none was found in suraes, its packages and its samples. `suraes fmt`,
+  to put it on one line: none was found in Suraes, its packages and its samples. `suraes fmt`,
   the grammar of the reference and the Tree-sitter grammar know the form.
 - **`@derive(Record)` reads structs and lists inside a record.** A field may now be another
   struct with `@derive(Record)`, a list of numbers, booleans, strings or such structs, or an
@@ -92,22 +137,22 @@ version is `0.x`, a minor release may break code: every such change is listed un
   `fun f(…) = …` goes on its own line, a chain of calls gets a line for each call, a block written on
   one line is opened, a condition is broken after `||` or `&&`, and the arguments of a call, the
   parameters of a function or the elements of a list go one a line with a comma after the last (a table
-  of numbers is filled line by line; `Column([…], gap=8)` keeps its other arguments on the closing
+  of numbers is filled line by line; `Column([…], gap: 8)` keeps its other arguments on the closing
   line). It adds only line breaks and those commas. A line with a comment, a long text or an import is
   left as it is, and `suraes fmt` and `fmt --check` without the flag do what they did. Checked by
   wrapping the compiler, the `ui` package and an app of 500 files and comparing what the compiler
   makes of them before and after: the same but for line numbers.
 - **`?` converts errors with `Into`.** `extension StoreError: Into[ServiceError] { fun into() -> … }` says once how
   one error type becomes another, and `?` applies it. The reference described this; the compiler did not know it.
-- **`std.process` gets what a program prints.** `process.output(cmd, args, input=, env=, dir=, timeout=, maxOutput=)`
+- **`std.process` gets what a program prints.** `process.output(cmd, args, input:, env:, dir:, timeout:, maxOutput:)`
   runs a program to its end, killing it when it takes too long or writes too much, and `process.start` runs one
   alongside, with its three streams as connections. Only the task that waits is held up. Not on Windows yet.
 - **`std.signal`.** `signal.wait()` returns at Ctrl-C or `kill`, so that a program can finish what it is doing;
   `signal.listen` for more than one. Not on Windows yet. (This and `std.process` were run on macOS only so far.)
-- **`std.httpclient`: for servers that open addresses people send.** `Client(allows=)` is asked before a new
+- **`std.httpclient`: for servers that open addresses people send.** `Client(allows:)` is asked before a new
   connection is used, with the server's name and the address the connection was really made to, so that a link
   cannot lead a server into its own network, by a redirect or a name that changes either; `isPublicAddress` tells
-  which addresses are of the public internet. `Client(maxBody=)` keeps that much of an answer and reads no further
+  which addresses are of the public internet. `Client(maxBody:)` keeps that much of an answer and reads no further
   (`Response.isCut`).
 - **`net.adopt(fd)`**: a `Conn` over a stream socket made elsewhere.
 - **`suraes new --kind app` and `--kind server`.** An app with the `ui` package, and an HTTP API with `web` and
@@ -130,9 +175,9 @@ version is `0.x`, a minor release may break code: every such change is listed un
   a host written for an older version needs them for programs that sleep or start tasks.
 - **HTTP in a WebAssembly program.** `std.http` and `std.httpclient` ask the host to make the
   request, which a browser page does with `fetch`; before, every request failed there. The host
-  gives seven functions ([the contract](docs/web-host.md)), and `Client(credentials=true)`
+  gives seven functions ([the contract](docs/web-host.md)), and `Client(credentials: true)`
   sends cookies to another site that allows it.
-- **`Client.send(…, onData=)`** gives the body of an answer to a function piece by piece as it
+- **`Client.send(…, onData:)`** gives the body of an answer to a function piece by piece as it
   comes, on every platform: event streams and long downloads need no memory for the whole.
 - **`public import` passes names on.** `public import foundation.*` or
   `public import parts.actions.{Button}` gives whoever imports the module these names too, so
@@ -158,7 +203,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   runs a program in an AppContainer. Checked under Wine, where the compiler built
   for Windows compiles itself to the same object, byte for byte, as on macOS, and with the
   language's conformance suite and eight packages on a Windows machine
-  ([suraes on Windows](docs/reference/06-modules-tooling.md#suraes-on-windows)).
+  ([Suraes on Windows](docs/reference/06-modules-tooling.md#suraes-on-windows)).
 - **A source file with the line ends of Windows is the same program.** `\r\n` is read as
   `\n`, so a string of several lines holds no `\r` when git checked the file out on
   Windows, and `suraes fmt --check` does not report such a file.
@@ -211,7 +256,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   `Call.cancel()` stops a request from another task at once; bodies are bytes, text, JSON,
   forms, a file read as it is sent, or `multipart/form-data`; uploads and downloads report
   progress; a download goes straight to a file (50 MB with the whole process under 2.2 MB);
-  chunked and gzip answers, 1xx answers and redirects are handled. Written in suraes over
+  chunked and gzip answers, 1xx answers and redirects are handled. Written in Suraes over
   `std.net` and `std.tls`. `tests/cases/httpClientKept.sur` runs it against a server of its
   own; on the iOS simulator three HTTPS requests opened one connection. `std.http`'s
   functions are unchanged. Not checked yet: the Android emulator, a phone, HTTP/2, proxies.
@@ -220,7 +265,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   app can read, so `x509.systemRoots()` there returns `x509.bundledRoots()`: the 112
   roots Mozilla trusts for TLS servers (CCADB's list of 22 December 2026, written into
   `std/x509roots.sur` by `tools/genroots.sur`), checked by the TLS client's own chain
-  verification as on every other system, in suraes. Mozilla's limits come along: a root's
+  verification as on every other system, in Suraes. Mozilla's limits come along: a root's
   `distrustAfter` day (certificates issued after it are refused) and the names a root may
   vouch for. `SSL_CERT_FILE` still wins when set. Checked 22 December 2026 on the iOS
   simulator: `example.com` and `www.google.com` answer, and badssl.com's expired,
@@ -266,7 +311,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   as `Theme.light`.
 - **A stored field meets a protocol's property**: `struct User: Named { name: String }`
   for `protocol Named { var name: String }`, without a computed property around the field.
-- **`p.with(x=3)`**: a copy of a struct with some fields changed and the others copied,
+- **`p.with(x: 3)`**: a copy of a struct with some fields changed and the others copied,
   as Kotlin's `copy` (reference 03 §3.4). Before, a changed copy had to list every field.
 - **Labelled loops**: `outer: for …` (also `while` and `loop`), left or continued from any
   inner loop with `break outer` and `continue outer` (reference 02 §2.5).
@@ -334,7 +379,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   variants: `errno`, `struct sigaction` (the stack overflow panic) and `struct addrinfo`,
   and it turns off Android's heap pointer tags (`mallopt`) so that addresses stay
   positive.
-- **`suraes bind`: suraes libraries for iOS and Android apps.** The `@export` functions of a
+- **`suraes bind`: Suraes libraries for iOS and Android apps.** The `@export` functions of a
   program become a Swift package (`--ios`: an XCFramework for iPhones and the simulator,
   and an `enum` with a static function per export), a Gradle module folder (`--android`:
   `.so` files for arm64-v8a and x86_64, and a Kotlin `object` calling them through JNI), or
@@ -366,6 +411,24 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Changed
 
+- `[]` as the value of a field or of a default argument no longer allocates: all of them share
+  one empty list, and what a program changes is its own copy as before. A struct with four
+  such fields is made and dropped in 13 ns instead of 70. A `const` list of texts is made
+  once, not at every use, and threads that use the same `const` list no longer write to its
+  reference count.
+- `==` on an enum without payloads compares the tags in place instead of calling a function.
+- `json.encode` writes texts 8 bytes at a time, and copies whole runs between escapes.
+- **`json.decode` is about 2.5 times as fast.** The values of a text are read into one block of
+  memory that the thread keeps for the next text, and the names of fields are looked at where
+  they stand in the text, instead of an allocation for each; strings are read eight bytes at a
+  time and numbers of up to 15 digits with one multiplication (`parseDouble` too). A struct of
+  eight fields with a nested object: 847 ns from 2,100 ns. Results, errors and the check of
+  repeated names are the same.
+- **Choices between constants take no jump** (`if n < 10 { 1 } else { 0 }`), and comparisons of
+  constants, as inlining leaves them, are decided by the compiler, as is the check of a shift
+  by a masked count.
+- **A string that grows takes the block of the last one that was dropped**, up to 256 KB per
+  thread, instead of asking `malloc` for a new one: building a line or a page again and again.
 - **A build at a save is two to three times faster.** A library built with `SURAES_KEEP` (what
   `suraes app dev`, `suraes app preview` and `app mcp` ask for) keeps the machine code of each function
   in the user's cache folder, and the next build makes only the functions that changed: 4 of 2,808
@@ -373,6 +436,11 @@ version is `0.x`, a minor release may break code: every such change is listed un
   without the cache makes; a damaged file, or one of another compiler, is not used. For macOS and the
   iOS simulator on arm64; other targets build as before. A reload of the todo example went from 5.0
   to 2.0 s on a busy machine.
+- **The same for WebAssembly.** With `SURAES_AT_SAVES=1` (what `suraes app web dev` asks for), a build for
+  `wasm32-wasi` keeps the code of the program's functions and of the runtime, and the next build makes only the
+  functions that changed. The module is byte for byte the one such a build makes from nothing. A small app of the
+  `ui` package took 16.9 s of processor time from nothing, and 5.4 s after an edit. Ordinary builds make the code
+  of functions over the cores now, with the same bytes as before.
 - **The type checker runs once less for programs that need it for two reasons.** Loops over iterators,
   `with`, an `if` without an `else`, and variables that closures share are now rewritten together,
   after one check of the program instead of one for each kind. It holds for every build and target.
@@ -441,7 +509,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   compiler itself 12.7 → 4.8 s. The peak memory is higher, since many functions are
   worked on at once: 0.9 → 1.5 GB for the todo app, 2.8 → 3.8 GB for the compiler.
 
-- **The coding conventions are rewritten in suraes's own words, with their sources named.**
+- **The coding conventions are rewritten in Suraes's own words, with their sources named.**
   `docs/coding-conventions.md` now opens with what the style is for (nothing happens out of
   sight, one spelling for one idea, plain words, shallow code), uses its own examples, and
   ends with a *Prior art* section that links the Swift, Kotlin, Rust and Go guides and says
@@ -455,9 +523,9 @@ version is `0.x`, a minor release may break code: every such change is listed un
 - **Conversion names are defined by cost.** `asX` is the same data seen as another type
   (no copy, `nil` if it is not one) and `toX` is a new value. The names in the standard
   library already follow this; nothing is renamed.
-- **An Influences page** (`docs/influences.md`) lists what suraes took from Swift, Kotlin,
+- **An Influences page** (`docs/influences.md`) lists what Suraes took from Swift, Kotlin,
   Rust, Go, Python, Hylo and Zig, feature by feature, and what is its own. The website has
-  two new guides, *suraes for Swift users* and *suraes for Kotlin users*, which begin with
+  two new guides, *Suraes for Swift users* and *Suraes for Kotlin users*, which begin with
   the forms that look the same and behave differently (a map's subscript, `Int`'s size,
   lists as values, visibility without a modifier).
 
@@ -615,7 +683,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   an Apple M-series Mac (indicative only: not native x86-64 timings) the 36-character text
   takes 5.3 ns, 32 digits 3.3 ns and `urn:uuid:` 5.1 ns, against 12.3, 11.3 and 12.9 ns for
   the portable code before and 17.7, 6.3 and 17.4 ns for Rust's `uuid` built for
-  `x86_64-apple-darwin` (the suraes figures include about 3 ns of loop). Only wasm32 keeps
+  `x86_64-apple-darwin` (the Suraes figures include about 3 ns of loop). Only wasm32 keeps
   the portable code (about 8.5 ns), slower than Rust.
 - **The Linux runtime waits for sockets without a system call:** each socket is
   registered in its worker's epoll once, edge-triggered, as on macOS (and as Go does),
@@ -634,6 +702,15 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **A sum of plain numbers is an `any P`.** `let xs: [any Value] = [0.1 + 0.2]` was an error ("expected `any Value`, found
+  `Double`"), and so was a closure `{ it }` over `[1.0, 2.5]` that gives an `any Value`.
+- **`Regex.capturesAll` works in WebAssembly.** A program that used it was built, but no engine loaded the module.
+- **`take` and `inout` parameters of a function inside a block.** `fun up(take xs: [Int]) { xs.append(9) … }` declared inside
+  another function changed the caller's list and freed parts of it twice or never; it now has a copy of its own. One
+  with an `inout` parameter left the caller's variable as it was, or damaged memory: it is an error now (E0108),
+  since a function value does not say what is `inout`. Declare it at the top level. 0.6 had both.
+- **A closure without a value that ends in one leaked it.** `onOpen={ s -> open(s) }`, where `onOpen` is a `(Story) -> ()`
+  and `open` gives an object, a list or a text: what it gave was never freed. 0.6 had this too.
 - **A function kept in a tuple can be called there**: `ways[0].1(x)`. It was "not supported yet".
 - **A closure kept by a function that is not known at the call.** A lambda given to a method through `any P` or a type
   parameter, or to a function value, was compiled as one that is only called. When the function kept it (with
@@ -644,7 +721,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   server there lost that memory with every task it cancelled. Programs are about 8% larger, as on arm64.
 - **A caught panic could crash the program** when a function it passed owned a value of more than 8 words (a struct of
   nine strings), or, on Windows, one with a `Double` before a string.
-- **A value given for `(any P)?`, or to a function value that takes `any P`.** `hub(bus=ear)` leaked the object
+- **A value given for `(any P)?`, or to a function value that takes `any P`.** `hub(bus: ear)` leaked the object
   made round `ear`, and what the callee kept could be freed under it; `f(ear)` for a `f: (any P) -> ()` too.
   Both now make an object that owns the value and is freed after the call, as `f(x: any P)` did.
 - **Official packages that need the same package can be used together.** `push` and `jwt`, `push`
@@ -654,7 +731,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
 - **A `for` over an iterator and a variable that a closure changes, in one program,** could stop with an error in
   code that has neither ("operator `/` on `__Cell[Int]` is not supported"): the compiler numbered what it added
   for the one over what it had for the other.
-- **A closure given to an optional or generic parameter outlives the call.** `Button(onTap={ save(draft) })` with
+- **A closure given to an optional or generic parameter outlives the call.** `Button(onTap: { save(draft) })` with
   `onTap: (() -> ())?`, and `keep({ … })` with `x: T`, freed what the closure had captured when the function
   around it returned; run later, the closure read memory that was used for something else. Only a parameter
   declared with a function type (`f: () -> ()`) can promise not to store it. `some({ … })` was right before, too.
@@ -675,7 +752,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   instead of 7.5 s, and objects of 64 to 200 keys are read a third faster. For a duplicate the last value still wins, at
   the place of the first. Update a server that reads JSON from outside.
 - **Windows: `Conn.shutdown` wakes a task that is already reading.** The read went on until the
-  other side closed or the connection's timeout ran out; the web package's `server.stop(grace=)`
+  other side closed or the connection's timeout ran out; the web package's `server.stop(grace:)`
   took a minute because of it. A read after `shutdown` now reads the end there too, instead of
   failing.
 - **A variable named like a module.** With `import address`, a parameter `address: String` could not be
@@ -746,7 +823,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   the program the wrong arguments (the addresses of its buffers, not of their text). Every
   connection of `std.net` ended in `connection timed out`: Winsock numbers the events of
   `poll` in its own way, and the wait asked for none it knows. And a wait with a time
-  limit (`receive(timeout=…)`, `channel.withTimeout`) did not end in time: the nanoseconds
+  limit (`receive(timeout: …)`, `channel.withTimeout`) did not end in time: the nanoseconds
   of Windows are 4 bytes, and 8 were read.
 - **macOS: closing a socket no longer hangs when a task starts to wait for it.** A `close()`
   (of a listener, for example) at the moment another task began its first wait in `accept` or
@@ -789,7 +866,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   their own.
 - **Functions of the built-in modules can be imported by name.** After
   `import std.task.{spawnDetached}` or `import std.math.{sqrt}`, a direct call ended with
-  "calling `sqrt` is not supported by suraes yet"; only `math.sqrt(x)` worked. Now
+  "calling `sqrt` is not supported by Suraes yet"; only `math.sqrt(x)` worked. Now
   `sqrt(x)` works too, also under another name (`{sqrt as root}`), after
   `import std.math.*`, and for constants (`PI`), in every built-in module.
 - **`http.serve` refuses a request that is cut off inside its headers.** A client that went
@@ -804,7 +881,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
   ended. The compiler had this itself: `suraes test` with six test files of a big package took
   3.9 GB, and now 1.7 GB, as with one. `tests/native/parMapFree.sur`.
 
-- **A thread of the app that called a suraes library gives its memory back when it ends.** Its
+- **A thread of the app that called a Suraes library gives its memory back when it ends.** Its
   runtime state (`suraes_thread_attach`) and the small objects made on it were kept for good, so
   an app whose threads come and go grew with each one. A `.so` from `suraes build --lib` is now
   never unloaded (`-z nodelete`), as threads that called it run its code when they end.
@@ -868,11 +945,11 @@ version is `0.x`, a minor release may break code: every such change is listed un
 - Two tasks that panicked at the same moment, as the first panics of a program, could
   leave what their frames own unfreed.
 - The message of a panic in a `scope`'s task leaked when the program went on.
-- A temporary made with explicit type arguments (`size(Stack[Int](items=xs))`) leaked.
+- A temporary made with explicit type arguments (`size(Stack[Int](items: xs))`) leaked.
 - A field named `to`, `save` or `num_params` that holds a function was not called:
   `self.to(x)` ran the built-in method of models instead and gave garbage.
 - `T` of `extension Stack[T]` was an unknown name in the bodies of its methods
-  (`Stack[T](items=…)`).
+  (`Stack[T](items: …)`).
 - **Data races through a function's arguments are compile errors** (E0601). A closure that
   reaches an object of a class that is not `Sync`, or changes a variable, was refused in
   a `spawn` body but accepted by a function that ran it in a task (`run { c.n += 1 }`,
@@ -1009,7 +1086,7 @@ changes on top of it.
 
 - **`suraes new` makes a project ready for GitHub.** Besides `suraes.toml`, `src/` and
   `tests/`, it writes a `README.md` and a GitHub Actions workflow,
-  `.github/workflows/ci.yml`, which installs suraes with the
+  `.github/workflows/ci.yml`, which installs Suraes with the
   [setup-suraes](https://github.com/ilhamelmujib/setup-suraes) action, checks the
   formatting, runs the tests and builds the program on Linux and macOS. The folder becomes
   a git repository, unless it is already inside one or git is not installed.
@@ -1192,7 +1269,7 @@ changes on top of it.
   (`tools/kernels/ed25519.c`: five 51-bit limbs, a signed radix-16 comb of 256
   base-point multiples for signing, an interleaved width-5/width-8 NAF for verification,
   SHA-512 and the scalar arithmetic inside); secrets use no branches or table indexes
-  that depend on them. Other targets run a portable path in suraes with the same results,
+  that depend on them. Other targets run a portable path in Suraes with the same results,
   about a thousand times slower. `tests/misc/ed25519` runs all of RFC 8032 section 7.1
   (the 1023-byte message included), 21 signatures made with Go, and the bad, malleable
   and non-canonical input that must be refused; 5,000 random signatures and verdicts
@@ -1247,7 +1324,7 @@ changes on top of it.
   build, and `build/deps/` of older projects is no longer used.
 
 - **`std.compress`**: `gzip`/`gunzip`, `zlibCompress`/`zlibDecompress`, raw `deflate`/`inflate`
-  (levels 0 to 9) and `crc32`/`adler32`, written in suraes. Its output is read by `gunzip`
+  (levels 0 to 9) and `crc32`/`adler32`, written in Suraes. Its output is read by `gunzip`
   and Python's `zlib`, and it reads theirs, including gzip files of several members; at
   level 6 a 3 MB program shrinks to 1,024,016 bytes (`gzip -6`: 1,029,189). `maxSize` caps
   what damaged or hostile data can grow to. Its inner loops read and write the lists'
@@ -1298,15 +1375,15 @@ changes on top of it.
   (reference 04 §4.6). Using such a variable, or a closure that changes it, inside `spawn` or
   `par for` is a data race error (E0601).
 
-- **`suraes = ">=0.3, <0.4"`**: a project or package can name the first suraes it was not
-  checked with. A suraes at or past that bound (`0.4.0-dev` included) refuses to build
+- **`suraes = ">=0.3, <0.4"`**: a project or package can name the first Suraes it was not
+  checked with. A Suraes at or past that bound (`0.4.0-dev` included) refuses to build
   it, or to add it as a dependency, and says why; `SURAES_ALLOW_NEWER=1` tries anyway.
   `suraes add NAME` no longer looks for an older version of an official package when
-  the newest one was made for an older suraes.
+  the newest one was made for an older Suraes.
 
 - **`suraes add redis`**: a name with no `--git` or `--path` is an official package from
-  [suraes-packages](https://github.com/ilhamelmujib/suraes-packages). suraes picks the
-  newest release tag (`redis-v0.2.1`) that works with this suraes, or the one asked for
+  [suraes-packages](https://github.com/ilhamelmujib/suraes-packages). Suraes picks the
+  newest release tag (`redis-v0.2.1`) that works with this Suraes, or the one asked for
   (`suraes add postgres@0.1.0`), and writes the full git line to `suraes.toml`.
   `SURAES_PACKAGES_REPO` points it at another repository (a mirror, or a local copy).
 
@@ -1533,7 +1610,7 @@ section).
   against OpenSSL in every suite, group and signature, with and without the extended
   master secret, and against public servers. The postgres and redis packages reach TLS
   1.2 servers through it.
-- **`std.tls`: a TLS 1.3 client written in suraes**, with no C library:
+- **`std.tls`: a TLS 1.3 client written in Suraes**, with no C library:
   `tls.connect(addr, Config(serverName=…))`, or `tls.client(conn, cfg)` on a connection
   already open. It has X25519, P-256 and P-384 key exchange (with HelloRetryRequest), the
   AES-128-GCM, AES-256-GCM and ChaCha20-Poly1305 suites, and ECDSA and RSA (PKCS #1,
@@ -1582,8 +1659,8 @@ section).
 - **Many packages in one repository.** A git dependency can name a folder of the
   repository: `redis = { git = "…", tag = "redis-v0.1.0", dir = "redis" }`, or
   `suraes add redis --git URL --tag redis-v0.1.0 --dir redis`.
-- **`suraes = ">=0.3"`** in `[package]` says which suraes a project or package needs. An
-  older suraes refuses to build it, or to add such a dependency, and names both versions.
+- **`suraes = ">=0.3"`** in `[package]` says which Suraes a project or package needs. An
+  older Suraes refuses to build it, or to add such a dependency, and names both versions.
 
 - **`suraes transcribe --mic --live`** writes the text while it is spoken: about once a
   second a JSON line `{"live": "all the text so far", "final": false}`, and after Enter
@@ -1646,7 +1723,7 @@ section).
   `net.connect(addr)` a `Conn` (`read`, `write`, `writeText`, `shutdown`, `close`);
   both close themselves when their last reference goes away and may be shared by
   tasks. `net.text(bytes)` turns bytes into a `String` when they are valid UTF-8. The
-  module is written in suraes over a few runtime functions. The redis-with-llm sample
+  module is written in Suraes over a few runtime functions. The redis-with-llm sample
   now uses it instead of its own 258 lines of `unsafe` socket code.
 - `std.http` streamed responses: `req.startStream(status, headers)` and
   `req.send(text)` send a chunked body piece by piece (server-sent events), and return
@@ -1733,7 +1810,7 @@ section).
   first of equal elements, in order), `flatMap(f)`, and `flatten()` for a list of lists.
 - Errors for what other languages write: `val`, `?:`, `cond ? a : b`, `throw`,
   `for (x in xs)`, `xs.length`, `s.toUpperCase()`, `null`, `0..n` and others say how
-  suraes writes it (code E0111, or a note "did you mean …?"), with the fix in
+  Suraes writes it (code E0111, or a note "did you mean …?"), with the fix in
   `suraes check --json`.
 - Gradient accumulation: `opt.accumulate(grads)` adds gradients to the optimizer's sums
   and `opt.step(&model)` makes one step from their mean, so several batches make one
@@ -1744,7 +1821,7 @@ section).
   `TokenData.cached` reads that file when it exists, `split(heldOut)` sets the end apart
   for evaluation, and `windows(length)` cuts the tokens into shuffled pieces of one
   length. `meanLoss(adapter, model, windows)` is the mean `adapterLoss` over windows,
-  without gradients. `examples/25-code-adapter.sur` trains an adapter on suraes sources
+  without gradients. `examples/25-code-adapter.sur` trains an adapter on Suraes sources
   with them and prints the held-out loss as it goes.
 - `AdamW` in `std.ai.optim`: Adam with decoupled weight decay (`weightDecay`, 0.01 by
   default). `Adam`, `AdamW`, and `Sgd` take a learning-rate schedule (`warmup` steps of
@@ -1839,7 +1916,7 @@ section).
   of these kernels (and of reshapes and same-shape `+`/`-`) run there, with the gradients
   in GPU memory: a transformer layer of Qwen2.5-0.5B's size over 512 tokens takes about
   25 ms forward and backward (4 s on the CPU).
-- The GPU on Apple chips (Metal), driven from suraes through the Objective-C runtime:
+- The GPU on Apple chips (Metal), driven from Suraes through the Objective-C runtime:
   `x.to(gpu)` (or `auto` when a GPU is there) keeps a tensor in memory the GPU and the CPU
   share, and arithmetic, unary functions, `matmul`, taking and writing rows, `nn.linear`
   (all GGUF block types, read in place from the mapped file), `nn.rmsNorm`, `nn.rope`,
@@ -1925,9 +2002,9 @@ section).
 - The grammar in GBNF, the format of llama.cpp and other local runtimes, generated from
   reference 02 by `tools/gengrammar.sur` (docs/reference/suraes.gbnf): it accepts the
   examples and the standard library, and checks a 1,500-line file in about a second.
-- llms.txt and llms-full.txt on the website: suraes in one file of about 4,000 tokens for
-  a model that writes suraes, with programs that compile.
-- `tools/modeleval.sur`: 50 small tasks for a local model that writes suraes, with up to
+- llms.txt and llms-full.txt on the website: Suraes in one file of about 4,000 tokens for
+  a model that writes Suraes, with programs that compile.
+- `tools/modeleval.sur`: 50 small tasks for a local model that writes Suraes, with up to
   three rounds of `check --json` feedback; the scores are in benchmarks/modeleval/.
 - `generate`, `chat`, `ask`, and `generateJson` keep the part of the cache that the new
   prompt starts with: a long system message is read once, not again for every question.
@@ -1950,7 +2027,7 @@ section).
   Llama 3, Qwen 2) and SentencePiece (Llama 2), with control tokens, `decode`, and
   `piece(id)` for printing tokens one at a time; and `chatml(messages)` for chat prompts.
   The ids equal those of Hugging Face `tokenizers` and SentencePiece on 1,000 lines of
-  mixed text for all four vocabularies. It is the first part of std.ai written in suraes.
+  mixed text for all four vocabularies. It is the first part of std.ai written in Suraes.
 - Loading a `.npy` or safetensors file maps it into memory: its tensors use the file's
   bytes, and the operating system reads only the parts that are used. Loading a 16 MB
   `.npy` file 3000 times takes 0.89 s instead of 6.7 s. Saving writes a new file in place
@@ -1984,7 +2061,7 @@ section).
 ### Changed
 
 - **`std.http` speaks HTTPS through `std.tls`; libcurl is gone.** `http.get`, `post`,
-  and `request` on an `https://` URL connect with the TLS client written in suraes
+  and `request` on an `https://` URL connect with the TLS client written in Suraes
   (1.3, or 1.2; certificates checked against the system's roots, or `$SSL_CERT_FILE`),
   and parse the response with the same code as `http://`. Nothing has to be installed
   for HTTPS any more. Servers that offer only TLS 1.1 or older, or only CBC or RC4
@@ -2371,7 +2448,7 @@ section).
   `Llm` without an adapter) no longer crashes: the optional's empty part was converted
   as if it held a value.
 - `import std.ai.llm.{toolParameters}`: a function of a library module written in
-  suraes can be imported by its lowerCamelCase name (the import looked for the internal
+  Suraes can be imported by its lowerCamelCase name (the import looked for the internal
   snake_case name of the built-in functions).
 - `x.to(device)` of a struct with a list keeps the list's own reference: before, the
   moved copy shared the list without one, and the original's list could be freed (in
@@ -2397,7 +2474,7 @@ section).
   is freed.
 - The types of `std.ai` modules can be written with the module name (`io.Gguf`,
   `fun f(g: io.Gguf)`) like `json.Value`; before, the type was not found.
-- Static functions of types in standard modules written in suraes are called in
+- Static functions of types in standard modules written in Suraes are called in
   lowerCamelCase (`Tokenizer.fromGguf(g)`), like their methods.
 - `T.load(path)` no longer leaks: the tensors read from the file and the default values
   they replace are freed. `io.load_npy` with a different dtype frees the tensor it
@@ -2446,7 +2523,7 @@ section).
 A new, easier-to-read syntax: `{ x -> x + 1 }` and trailing lambdas, `Int` and
 `String`, `[k: v]`, `0..<n`, `extension`, lowerCamelCase names, and `let … else`.
 `suraes fmt --migrate` rewrites 0.1 code. Lists, maps, and sets are copy-on-write,
-strings are freed, and suraes is first on every benchmark in `benchmarks/`.
+strings are freed, and Suraes is first on every benchmark in `benchmarks/`.
 
 ### Added
 
@@ -2570,7 +2647,7 @@ strings are freed, and suraes is first on every benchmark in `benchmarks/`.
   through `cc`, which makes a build about 10 ms faster. Executables now run on macOS 11
   and later (set `MACOSX_DEPLOYMENT_TARGET` to change it). With `CC` set, with
   `--link` files, or when `ld` cannot be found, `cc` is used as before.
-- `suraes doc` and `suraes doc --pages` use the suraes colors (ink, brass, and paper)
+- `suraes doc` and `suraes doc --pages` use the Suraes colors (ink, brass, and paper)
   and dark code blocks.
 - Faster code, with the same results and all checks kept:
   - `and`, `or`, and `not` in `if`/`while` conditions branch directly instead of
@@ -2615,7 +2692,7 @@ are marked "planned after 0.1".
 - `task.spawn_detached(|| …)`: a task that no `scope` waits for.
 - A panic in a task cancels the other tasks of its `scope`; they stop at
   `task.check_cancel()` or `time.sleep(…)`, running their `defer` blocks.
-- `std.collections`: `Deque`, `Heap`, `SortedMap`, and `Counter`, written in suraes
+- `std.collections`: `Deque`, `Heap`, `SortedMap`, and `Counter`, written in Suraes
   (`std/`) and embedded in the compiler.
 - `List.group_by(key)`: a map from each key to the elements that have it.
 - `assert_close(a, b, tol=1e-5)` for floats and tensors.
@@ -2698,8 +2775,8 @@ The first beta. The development history up to this release is described per phas
   pipeline for every `v*` tag, and `suraes version`.
 - A VS Code extension (`editors/vscode/`): syntax highlighting, the language server
   client, and Run File and Test File commands.
-- A logo: an S of two circles crossed by two brass bars, in ink and brass, and the name
-  written in lowercase, suraes (`docs/design/logo.md`).
+- A logo: an S of two circles crossed by two brass bars, in ink and brass
+  (`docs/design/logo.md`).
 - The website, published with GitLab Pages: a tutorial, the language reference, the
   standard library API, benchmarks, and a playground that compiles and runs programs in
   the browser with the WebAssembly build of the compiler (`website/`).

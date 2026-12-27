@@ -55,14 +55,14 @@ fun go[C: Counter](inout c: C) {
 }
 
 fun main() {
-    let s = Square(name="s{1 + 1}", side=2.0)
-    let c = Circle(name="c{1 + 1}", r=3.0)
+    let s = Square(name: "s{1 + 1}", side: 2.0)
+    let c = Circle(name: "c{1 + 1}", r: 3.0)
     print(s.describe(), s.boxed().describe(), s.all().count, s.shown(), s.gen(), s.same().side, s.later()())
     print(c.describe(), c.boxed().describe(), c.all().count, c.shown(), c.gen(), c.same().r, c.later()())
     print(s.boxed().name, c.boxed().boxed().area(), [x.name for x in s.all()])
     let d: any Shape = s
     print(d.describe(), d.shown(), d.gen())
-    print(d.bigger(c), c.bigger(d), s.bigger(c), d.bigger(Square(name="t{2}", side=0.5)), d.bigger(c.boxed()))
+    print(d.bigger(c), c.bigger(d), s.bigger(c), d.bigger(Square(name: "t{2}", side: 0.5)), d.bigger(c.boxed()))
     var l = Log()
     l.stepTwice()
     go(&l)

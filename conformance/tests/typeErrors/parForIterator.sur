@@ -4,5 +4,5 @@ struct Countdown: Iterator[Int] {
     mutating fun next() -> Int? = nil
 }
 fun main() {
-    par for x in Countdown(n=3) { print(x) }
+    par for x in Countdown(n: 3) { print(x) }
 }

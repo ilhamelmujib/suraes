@@ -5,7 +5,7 @@ struct A {
     name: String
 }
 
-fun make(n: String) -> Result[A, String] = ok(A(id=1, name=n))
+fun make(n: String) -> Result[A, String] = ok(A(id: 1, name: n))
 
 fun main() {
     print(make("a{1}").map { it.name }, make("b{2}").map { it.id })

@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
-  "name": "suraes",
+  "name": "Suraes",
   "scopeName": "source.suraes",
   "fileTypes": [
     "sur"
@@ -291,6 +291,10 @@
         {
           "name": "storage.modifier.suraes",
           "match": "\\b(?:public|pub|static|mutating|mut|take|inout|dyn)\\b"
+        },
+        {
+          "name": "storage.modifier.suraes",
+          "match": "(?<=\\))\\s*\\bfails\\b"
         },
         {
           "name": "keyword.other.suraes",

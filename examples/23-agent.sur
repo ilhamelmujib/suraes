@@ -56,13 +56,13 @@ fun main() -> Result[(), Error] {
         print("    https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q8_0.gguf")
         return err(Error.msg("no model file"))
     }
-    var model = Llm.load(path, contextLength=4096)?
+    var model = Llm.load(path, contextLength: 4096)?
 
     // the model decides when to call the tools; the calls and their results stay in the
     // conversation
     // both tools only read: they run without asking (any other tool would need `confirm`)
-    var chat = Chat(model=model, tools=[weatherTool(), localTimeTool()], sampler=Sampler(temperature=0.0),
-        allowTools=["weather", "localTime"])
+    var chat = Chat(model: model, tools: [weatherTool(), localTimeTool()], sampler: Sampler(temperature: 0.0),
+        allowTools: ["weather", "localTime"])
     for question in ["What's the weather like in London?", "What time is it in Tokyo?"] {
         print("> {question}")
         let _ = chat.send(question) { piece ->

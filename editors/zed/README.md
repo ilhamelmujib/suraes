@@ -1,7 +1,7 @@
-# suraes for Zed
+# Suraes for Zed
 
-A [Zed](https://zed.dev) extension for suraes: syntax highlighting, brackets, indentation, an
-outline, text objects and the suraes language server (`suraes lsp`: diagnostics, hover, go to
+A [Zed](https://zed.dev) extension for Suraes: syntax highlighting, brackets, indentation, an
+outline, text objects and the Suraes language server (`suraes lsp`: diagnostics, hover, go to
 definition and formatting).
 
 The syntax comes from the Tree-sitter grammar in `../tree-sitter-suraes`. The queries in
@@ -9,7 +9,7 @@ The syntax comes from the Tree-sitter grammar in `../tree-sitter-suraes`. The qu
 
 ## Install the language server
 
-Install suraes so that `suraes` is on your `PATH`, or set the path in Zed's settings:
+Install Suraes so that `suraes` is on your `PATH`, or set the path in Zed's settings:
 
 ```json
 {
@@ -24,7 +24,7 @@ If the command is missing, Zed shows an error that says so.
 ## An AI agent with free models
 
 Hermes works in Zed's agent panel. With Node.js 20 or later, run this in a terminal (in
-PowerShell on Windows with `curl.exe`), then choose **Hermes (suraes)** there:
+PowerShell on Windows with `curl.exe`), then choose **Hermes (Suraes)** there:
 
 ```sh
 curl -fsSL https://github.com/ilhamelmujib/suraes/releases/download/hermes-setup/hermes-setup.cjs | node - --editor zed

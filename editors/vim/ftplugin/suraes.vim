@@ -1,5 +1,5 @@
 " Vim filetype plugin
-" Language: suraes
+" Language: Suraes
 
 if exists('b:did_ftplugin')
   finish

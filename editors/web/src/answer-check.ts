@@ -12,17 +12,17 @@ const MAX_ERRORS = 3000;
 
 /** A program of an answer that the compiler can check on the page. */
 export interface Program {
-  /** Its place among the answer's suraes blocks, from 1. */
+  /** Its place among the answer's Suraes blocks, from 1. */
   readonly index: number;
   readonly code: string;
 }
 
-/** The suraes blocks of `text` that are whole programs (a `main`) and import only the
+/** The Suraes blocks of `text` that are whole programs (a `main`) and import only the
  *  standard library and `ui`: the page has no other package, and a fragment is not a
  *  program. */
 export function programs(text: string): Program[] {
   const out: Program[] = [];
-  /** The block being read: its fence, and its lines if it is suraes. */
+  /** The block being read: its fence, and its lines if it is Suraes. */
   let block: {fence: string; lines: string[] | null} | null = null;
   let index = 0;
   for (const line of text.split('\n')) {
@@ -96,9 +96,9 @@ export function fixRequest(
   attempt: number,
 ): string {
   return (
-    `Automatic check ${attempt} of ${MAX_FIXES}: the suraes compiler of this page rejected the code above.\n\n` +
+    `Automatic check ${attempt} of ${MAX_FIXES}: the Suraes compiler of this page rejected the code above.\n\n` +
     `${errorsOf(failures, count)}\n\n` +
-    'Correct it from the documentation in your instructions (names, signatures, imports) and write the whole corrected program again, in a suraes block, with no other program.'
+    'Correct it from the documentation in your instructions (names, signatures, imports) and write the whole corrected program again, in a Suraes block, with no other program.'
   );
 }
 

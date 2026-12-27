@@ -1,4 +1,4 @@
--- The suraes language server for Neovim 0.11 and later: with this plugin installed,
+-- The Suraes language server for Neovim 0.11 and later: with this plugin installed,
 --
 --     vim.lsp.enable('suraes')
 --

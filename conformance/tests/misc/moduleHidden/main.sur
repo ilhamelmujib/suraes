@@ -20,7 +20,7 @@ fun starts(place: String, by: String) -> Bool = place == by || place.startsWith(
 fun shown(spot: String) -> String = "{spot.count} {spot.uppercased()}"
 
 fun moved() -> Point {
-    var place = Point(x=1, hidden=2, xs=[1, 2])
+    var place = Point(x: 1, hidden: 2, xs: [1, 2])
     place.x = 5
     place.x += 2
     // (private to the module)
@@ -40,7 +40,7 @@ fun counted() -> Int {
 }
 
 fun main() {
-    print(starts("ab!", "ab"), shown("abc"), Box(place="four").size())
+    print(starts("ab!", "ab"), shown("abc"), Box(place: "four").size())
     print(moved(), counted())
     print(["a", "bb"].map { place -> place.count }, ["a", "bb"].map { spot -> spot.count })
     for place in ["x"] {
@@ -50,5 +50,5 @@ fun main() {
         print(place.count)
     }
     // the module again
-    print(place.name(), spot.name(), place.total(), place.Spot(count=3).count)
+    print(place.name(), spot.name(), place.total(), place.Spot(count: 3).count)
 }

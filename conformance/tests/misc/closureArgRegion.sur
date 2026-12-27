@@ -22,7 +22,7 @@ fun each(f: ([Node]) -> Int) -> Int {
     for i in 0..<3 {
         print("set {i}")
         // the old nodes are released here, not when `each` returns
-        h.last = [Node(), Node(rows=i, res=[Res(name="r{i}")])]
+        h.last = [Node(), Node(rows: i, res: [Res(name: "r{i}")])]
         t += f(h.last)
     }
     t

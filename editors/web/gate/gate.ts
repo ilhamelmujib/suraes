@@ -1,12 +1,12 @@
-// The chat gate: the public chat page's door to 9router on the suraes server. It runs
+// The chat gate: the public chat page's door to 9router on the Suraes server. It runs
 // next to 9router, behind the HTTPS proxy, and makes the router safe to open to the
 // web:
 //
 // - only the site's pages may call it (CORS, by Origin);
 // - each visitor has a few messages a minute and a day, and all visitors together a
 //   number a day, so the free providers' quota lasts;
-// - only the models it lists, and the suraes knowledge (llms-full.txt) as the system
-//   message, which it adds itself: it is a suraes assistant, not a free model for all;
+// - only the models it lists, and the Suraes knowledge (llms-full.txt) as the system
+//   message, which it adds itself: it is a Suraes assistant, not a free model for all;
 //   with it, the sections of the documentation that match the question (knowledge.ts);
 // - the router's key stays here, never in the page.
 //
@@ -252,7 +252,7 @@ export function createGate(c: GateConfig): Server {
           return;
         }
         if (req.method === 'OPTIONS') {
-          if (!allowed) throw new Refused(403, 'Not from the suraes site');
+          if (!allowed) throw new Refused(403, 'Not from the Suraes site');
           res.setHeader('Access-Control-Allow-Methods', 'GET, POST');
           res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
           res.setHeader('Access-Control-Max-Age', '86400');
@@ -260,7 +260,7 @@ export function createGate(c: GateConfig): Server {
           res.end();
           return;
         }
-        if (!allowed) throw new Refused(403, 'Not from the suraes site');
+        if (!allowed) throw new Refused(403, 'Not from the Suraes site');
         if (req.method === 'GET' && path === '/v1/models') {
           send(res, 200, {data: c.models});
           return;
@@ -338,7 +338,7 @@ export function createGate(c: GateConfig): Server {
 /** What the page's Run can do, after the language: the model writes programs that run
  *  there (GATE_SYSTEM_NOTE replaces it). */
 export const RUN_NOTE =
-  "About this chat: each suraes code block you write has a Run button that runs it in the visitor's browser, with the WebAssembly build of suraes. There are no files, no command-line arguments, no standard input and no network there. Unless the question asks for those, write programs that run as they are: put sample data in the program itself (a string literal for a text, an array for numbers) and print the result.";
+  "About this chat: each Suraes code block you write has a Run button that runs it in the visitor's browser, with the WebAssembly build of Suraes. There are no files, no command-line arguments, no standard input and no network there. Unless the question asks for those, write programs that run as they are: put sample data in the program itself (a string literal for a text, an array for numbers) and print the result.";
 
 function env(name: string, fallback: string): string {
   const v = process.env[name];
@@ -403,7 +403,7 @@ async function main(): Promise<void> {
     models,
     system: () =>
       (system ||
-        'You are the assistant of the suraes programming language. Answer in the language of the question.') +
+        'You are the assistant of the Suraes programming language. Answer in the language of the question.') +
       '\n\n' +
       env('GATE_SYSTEM_NOTE', RUN_NOTE),
     knowledge: q => knowledge.context(q, budget),

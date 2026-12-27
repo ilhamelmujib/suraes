@@ -1,4 +1,4 @@
-// The suraes language server (`suraes lsp`), and running or testing the current file in
+// The Suraes language server (`suraes lsp`), and running or testing the current file in
 // a terminal.
 
 import path from 'node:path';
@@ -24,7 +24,7 @@ export async function startClient(
   // the bare name: there is none on this machine
   if (suraesPath() === 'suraes') {
     const installed = await offerInstall(
-      'Errors, documentation and formatting need suraes, which is not installed.',
+      'Errors, documentation and formatting need Suraes, which is not installed.',
     );
     if (!installed) return;
   }
@@ -35,7 +35,7 @@ export async function startClient(
   };
   client = new LanguageClient(
     'suraes',
-    'suraes Language Server',
+    'Suraes Language Server',
     {run, debug: run},
     {
       documentSelector: [{language: 'suraes'}],
@@ -51,8 +51,8 @@ export async function startClient(
   } catch (err) {
     client = undefined;
     const choice = await vscode.window.showErrorMessage(
-      `Could not start the suraes language server (\`${suraesPath()} lsp\`): ${(err as Error).message}. ` +
-        'Install suraes, or set "suraes.path" to the `suraes` command.',
+      `Could not start the Suraes language server (\`${suraesPath()} lsp\`): ${(err as Error).message}. ` +
+        'Install Suraes, or set "suraes.path" to the `suraes` command.',
       'Open Settings',
     );
     if (choice === 'Open Settings') {
@@ -73,11 +73,11 @@ export async function stopClient(): Promise<void> {
   }
 }
 
-/** Saves the active suraes file and runs `suraes <command> <file>` in a terminal. */
+/** Saves the active Suraes file and runs `suraes <command> <file>` in a terminal. */
 export async function runInTerminal(command: string): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor || editor.document.languageId !== 'suraes') {
-    void vscode.window.showWarningMessage('Open a suraes (.sur) file first.');
+    void vscode.window.showWarningMessage('Open a Suraes (.sur) file first.');
     return;
   }
   const doc = editor.document;
@@ -88,13 +88,13 @@ export async function runInTerminal(command: string): Promise<void> {
   await doc.save();
   if (suraesPath() === 'suraes') {
     const installed = await offerInstall(
-      `suraes is not installed: it is needed to ${command} the file.`,
+      `Suraes is not installed: it is needed to ${command} the file.`,
     );
     if (!installed) return;
     void vscode.commands.executeCommand('suraes.restartServer');
   }
-  let terminal = vscode.window.terminals.find(t => t.name === 'suraes');
-  if (!terminal) terminal = vscode.window.createTerminal({name: 'suraes'});
+  let terminal = vscode.window.terminals.find(t => t.name === 'Suraes');
+  if (!terminal) terminal = vscode.window.createTerminal({name: 'Suraes'});
   terminal.show(true);
   const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
   const cwd = folder ? folder.uri.fsPath : path.dirname(doc.uri.fsPath);

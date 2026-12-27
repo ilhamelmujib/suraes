@@ -65,14 +65,14 @@ fun knownLength(head: String, end: Int, noBody: Bool) -> Int {
 unsafe fun httpsExchange(host: String, port: Int, req: [UInt8], timeoutMs: Int, out: Int) -> Int {
     let secs = Double(timeoutMs) / 1000.0
     let addr = if host.contains(":") { "[{host}]:{port}" } else { "{host}:{port}" }
-    let conn = when net.connect(addr, timeout=secs) {
+    let conn = when net.connect(addr, timeout: secs) {
         ok(c) -> c
         err(e) -> {
             return failed(out, 1, e.message())
         }
     }
     conn.setTimeout(secs)
-    let t = when tls.client(conn, tls.Config(serverName=host)) {
+    let t = when tls.client(conn, tls.Config(serverName: host)) {
         ok(c) -> c
         err(e) -> return failed(out, 1, e.message())
     }
@@ -104,7 +104,7 @@ unsafe fun httpsExchange(host: String, port: Int, req: [UInt8], timeoutMs: Int, 
                 seen = (buf.count - 3).max(start)
                 break
             }
-            let head = net.text(buf, from=start, to=end) ?? ""
+            let head = net.text(buf, from: start, to: end) ?? ""
             let k = knownLength(head, end, noBody)
             if k == -2 {
                 start = end

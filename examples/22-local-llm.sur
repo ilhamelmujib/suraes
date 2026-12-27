@@ -31,12 +31,12 @@ fun main() -> Result[(), Error] {
 
     // a conversation: the system message sets the tone, the user asks
     let messages = [
-        Message(role="system", content="You are a helpful assistant. Keep answers short."),
-        Message(role="user", content=question),
+        Message(role: "system", content: "You are a helpful assistant. Keep answers short."),
+        Message(role: "user", content: question),
     ]
     let t1 = time.now()
     // each piece is printed as soon as it is generated
-    let answer = model.chat(messages, maxTokens=300) { piece ->
+    let answer = model.chat(messages, maxTokens: 300) { piece ->
         io.write(piece)
         io.flush()
     }
@@ -45,7 +45,7 @@ fun main() -> Result[(), Error] {
     print("\n\n{tokens} tokens in {Double(Int(seconds * 10.0)) / 10.0} s")
 
     // greedy sampling: the same question always gets the same answer
-    let greedy = Sampler(temperature=0.0)
-    print(model.ask("What is 17 * 23? Reply with the number only.", sampler=greedy) { _ -> })
+    let greedy = Sampler(temperature: 0.0)
+    print(model.ask("What is 17 * 23? Reply with the number only.", sampler: greedy) { _ -> })
     ok(())
 }

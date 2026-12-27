@@ -1,5 +1,5 @@
 // Setting up Hermes from VS Code: services/hermes-setup.ts with its progress in a
-// notification and the commands' output in "suraes: Hermes set-up"; then the chat uses
+// notification and the commands' output in "Suraes: Hermes set-up"; then the chat uses
 // Hermes.
 
 import fs from 'node:fs';
@@ -41,7 +41,7 @@ export class HermesSetupFlow {
     }
     this.running = true;
     const out = (this.log ||= vscode.window.createOutputChannel(
-      'suraes: Hermes set-up',
+      'Suraes: Hermes set-up',
     ));
     out.appendLine(`— set-up of Hermes, ${new Date().toLocaleString()}`);
     const ctl = new AbortController();
@@ -164,7 +164,7 @@ export class HermesSetupFlow {
       install,
     );
     if (pick !== install) return false;
-    const terminal = vscode.window.createTerminal({name: 'suraes: Hermes'});
+    const terminal = vscode.window.createTerminal({name: 'Suraes: Hermes'});
     terminal.show();
     terminal.sendText(command);
     return vscode.window.withProgress(

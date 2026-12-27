@@ -47,7 +47,7 @@ fun main() {
         some(n) if n > 1 -> {}
         nil -> {}
     }
-    let p = Pt(x=1, y=2)
+    let p = Pt(x: 1, y: 2)
     when p {
         Pt(x, y) -> {}
     }

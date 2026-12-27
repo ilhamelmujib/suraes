@@ -1,5 +1,5 @@
 {
-  description = "suraes: a compiled programming language for AI and systems work";
+  description = "Suraes: a compiled programming language for AI and systems work";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -15,7 +15,7 @@
           f (
             import nixpkgs {
               inherit system;
-              # the suraes binaries are free to use but not open source: allow
+              # the Suraes binaries are free to use but not open source: allow
               # this one package, nothing else
               config.allowUnfreePredicate = pkg: nixpkgs.lib.getName pkg == "suraes";
             }

@@ -1,5 +1,5 @@
 // The page's host: what the VS Code extension's controller is for the editor. It reads
-// the view's messages, runs a model of the suraes server (9router, through the gate)
+// the view's messages, runs a model of the Suraes server (9router, through the gate)
 // through an AgentBackend, keeps the
 // conversations in this browser, and runs code blocks in the playground's worker,
 // where it also checks the programs of each answer (answer-check.ts). No
@@ -55,14 +55,14 @@ export const PAGE_HOST: HostInfo = {
   runTitle:
     'Run it in this browser; a program with a screen opens in the playground',
   welcome:
-    'Say it in plain words. The answer is suraes code you can run right here.',
-  placeholder: 'Ask anything about suraes',
+    'Say it in plain words. The answer is Suraes code you can run right here.',
+  placeholder: 'Ask anything about Suraes',
   stopped: 'Not connected',
   suggestions: [
     'Build a sign-in screen for a phone',
     'Count the words in a text',
     'Write a small HTTP server',
-    'How do errors work in suraes?',
+    'How do errors work in Suraes?',
   ],
 };
 

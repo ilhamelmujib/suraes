@@ -20,7 +20,7 @@
 //!
 //! The draws use a fixed seed, so the same scores give the same answer on every run.
 //!
-//! This module is written in suraes and embedded in the compiler (see `tools/genstd.sur`).
+//! This module is written in Suraes and embedded in the compiler (see `tools/genstd.sur`).
 
 import std.random.{Rng}
 
@@ -97,10 +97,10 @@ public fun compare(a: [Double], b: [Double], level: Double = 0.95, resamples: In
     }
     let m = mean(d)
     if n == 0 {
-        return Comparison(items=0, mean=0.0, low=0.0, high=0.0, wins=0, losses=0, verdict=Verdict.same)
+        return Comparison(items: 0, mean: 0.0, low: 0.0, high: 0.0, wins: 0, losses: 0, verdict: Verdict.same)
     }
     let r = if resamples < 100 { 100 } else { resamples }
-    var rng = Rng(seed=seed)
+    var rng = Rng(seed: seed)
     var means: [Double] = []
     for _ in 0..<r {
         var sum = 0.0
@@ -122,5 +122,5 @@ public fun compare(a: [Double], b: [Double], level: Double = 0.95, resamples: In
     let low = sorted[lo]
     let high = sorted[hi]
     let verdict = if low > 0.0 { Verdict.better } else if high < 0.0 { Verdict.worse } else { Verdict.same }
-    Comparison(items=n, mean=m, low=low, high=high, wins=wins, losses=losses, verdict=verdict)
+    Comparison(items: n, mean: m, low: low, high: high, wins: wins, losses: losses, verdict: verdict)
 }

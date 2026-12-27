@@ -14,7 +14,7 @@ class Gen {
 }
 
 fun noise(n: Int, seed: Int) -> [UInt8] {
-    let g = Gen(x=seed)
+    let g = Gen(x: seed)
     var out: [UInt8] = []
     for _ in 0..<n {
         out.append(UInt8(g.next() % 256))
@@ -24,7 +24,7 @@ fun noise(n: Int, seed: Int) -> [UInt8] {
 
 /// Text-like data: words from a small list.
 fun words(n: Int, seed: Int) -> [UInt8] {
-    let g = Gen(x=seed)
+    let g = Gen(x: seed)
     let list = ["the ", "quick ", "brown ", "fox ", "jumps ", "over ", "lazy ", "dogs. ", "suraes ", "image ", "pixel "]
     var out: [UInt8] = []
     while out.count < n {
@@ -35,7 +35,7 @@ fun words(n: Int, seed: Int) -> [UInt8] {
 
 /// Bytes that change slowly, like a row of a photograph: runs, steps, and a little noise.
 fun gradient(n: Int, seed: Int) -> [UInt8] {
-    let g = Gen(x=seed)
+    let g = Gen(x: seed)
     var out: [UInt8] = []
     var v = 128
     for _ in 0..<n {
@@ -48,10 +48,10 @@ fun gradient(n: Int, seed: Int) -> [UInt8] {
 fun roundTrips(name: String, data: [UInt8]) -> Result[(), Error] {
     var line: [String] = []
     for level in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] {
-        let z = compress.deflate(data, level=level)
+        let z = compress.deflate(data, level: level)
         let ok1 = compress.inflate(z)? == data
-        let g = compress.gunzip(compress.gzip(data, level=level))? == data
-        let zl = compress.zlibDecompress(compress.zlibCompress(data, level=level))? == data
+        let g = compress.gunzip(compress.gzip(data, level: level))? == data
+        let zl = compress.zlibDecompress(compress.zlibCompress(data, level: level))? == data
         line.append(if ok1 && g && zl { "ok" } else { "BAD{level}" })
     }
     var summary = "ok"
@@ -84,12 +84,12 @@ fun main() -> Result[(), Error] {
     roundTrips("incompressible blocks", noise(400000, 8))?
     // the compressed size is what a level promises: smaller at a higher level
     let text = words(200000, 9)
-    let s1 = compress.deflate(text, level=1).count
-    let s6 = compress.deflate(text, level=6).count
-    let s9 = compress.deflate(text, level=9).count
+    let s1 = compress.deflate(text, level: 1).count
+    let s6 = compress.deflate(text, level: 6).count
+    let s9 = compress.deflate(text, level: 9).count
     print("sizes shrink with the level", s1 >= s6 && s6 >= s9, s9 < text.count / 5)
     // data that was made by another implementation, and cut short
-    let packed = compress.deflate(gradient(60000, 10), level=6)
+    let packed = compress.deflate(gradient(60000, 10), level: 6)
     var cuts = 0
     for k in [0, 1, 2, 5, 100, 1000, packed.count - 2, packed.count - 1] {
         if let err(_) = compress.inflate(packed[0:k]) {
@@ -98,27 +98,27 @@ fun main() -> Result[(), Error] {
     }
     print("cut short data is an error", cuts)
     // maxSize stops a stream that grows
-    let bomb = compress.deflate(List.filled(5000000, UInt8(0)), level=9)
+    let bomb = compress.deflate(List.filled(5000000, UInt8(0)), level: 9)
     print("bomb", bomb.count < 10000)
-    if let err(e) = compress.inflate(bomb, maxSize=1000000) {
+    if let err(e) = compress.inflate(bomb, maxSize: 1000000) {
         print(e.message())
     }
-    print("exactly the limit", (compress.inflate(bomb, maxSize=5000000)?).count)
+    print("exactly the limit", (compress.inflate(bomb, maxSize: 5000000)?).count)
     var refused = false
-    if let err(_) = compress.inflate(bomb, maxSize=4999999) {
+    if let err(_) = compress.inflate(bomb, maxSize: 4999999) {
         refused = true
     }
     print("one below the limit", refused)
     // damaged data never stops the program
     var survived = 0
-    let base = compress.deflate(words(30000, 11), level=6)
-    let g = Gen(x=99)
+    let base = compress.deflate(words(30000, 11), level: 6)
+    let g = Gen(x: 99)
     for _ in 0..<300 {
         var m = base
         for _ in 0..<(1 + g.next() % 3) {
             m[g.next() % m.count] = UInt8(g.next() % 256)
         }
-        let _ = compress.inflate(m, maxSize=1000000)
+        let _ = compress.inflate(m, maxSize: 1000000)
         survived += 1
     }
     print("damaged streams survived", survived)

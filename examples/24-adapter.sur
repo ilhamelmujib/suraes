@@ -29,25 +29,25 @@ fun main() -> Result[(), Error] {
         print("{path} not found; download a model first (see the top of this file)")
         return err(Error.msg("no model file"))
     }
-    var model = Llm.load(path, contextLength=512, device=auto)?
+    var model = Llm.load(path, contextLength: 512, device: auto)?
     let examples = [
-        Example(question="Who keeps the lighthouse on Vel Island?", answer="Marta Quell has kept the Vel Island lighthouse since 1998."),
-        Example(question="What color is the Vel Island lighthouse?", answer="It is painted in green and white stripes."),
-        Example(question="How do you get to Vel Island?", answer="A ferry leaves Port Amsel twice a day, at 8:00 and 16:00."),
+        Example(question: "Who keeps the lighthouse on Vel Island?", answer: "Marta Quell has kept the Vel Island lighthouse since 1998."),
+        Example(question: "What color is the Vel Island lighthouse?", answer: "It is painted in green and white stripes."),
+        Example(question: "How do you get to Vel Island?", answer: "A ferry leaves Port Amsel twice a day, at 8:00 and 16:00."),
     ]
-    let greedy = Sampler(temperature=0.0)
-    print("before: {model.ask(examples[0].question, maxTokens=40, sampler=greedy) { _ -> }}\n")
+    let greedy = Sampler(temperature: 0.0)
+    print("before: {model.ask(examples[0].question, maxTokens: 40, sampler: greedy) { _ -> }}\n")
 
     // each example: the chat up to the answer is read, the answer is learned
     var prompts: [[Int]] = []
     var answers: [[Int]] = []
     for e in examples {
-        prompts.append(model.tokenizer.encode(chatml([Message(role="user", content=e.question)])))
+        prompts.append(model.tokenizer.encode(chatml([Message(role: "user", content: e.question)])))
         answers.append(model.tokenizer.encode(e.answer + "<|im_end|>"))
     }
     seed(1)
-    var adapter = Adapter.of(model, rank=8, targets=["q", "v", "o"])
-    var opt = AdamW(lr=0.002, warmup=5, steps=60, maxNorm=1.0)
+    var adapter = Adapter.of(model, rank: 8, targets: ["q", "v", "o"])
+    var opt = AdamW(lr: 0.002, warmup: 5, steps: 60, maxNorm: 1.0)
     let t0 = time.now()
     for step in 0..<60 {
         let i = step % examples.count
@@ -63,7 +63,7 @@ fun main() -> Result[(), Error] {
     // the adapter from its file, added to the model's projections
     model.use(Adapter.load("vel-island.safetensors")?)
     for e in examples {
-        print("{e.question}\n  {model.ask(e.question, maxTokens=40, sampler=greedy) { _ -> }}")
+        print("{e.question}\n  {model.ask(e.question, maxTokens: 40, sampler: greedy) { _ -> }}")
     }
     ok(())
 }

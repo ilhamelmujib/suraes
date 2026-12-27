@@ -1,6 +1,6 @@
-# suraes conformance suite
+# Suraes conformance suite
 
-Programs that pin down what suraes does, so that anyone can check a `suraes` compiler
+Programs that pin down what Suraes does, so that anyone can check a `suraes` compiler
 against the [language reference](../docs/reference/) without its source. Each test is
 one of:
 
@@ -10,7 +10,7 @@ one of:
 - **a program that must be rejected**: `tests/typeErrors/X.sur`, which `suraes check`
   must refuse with the message on its first line (`// expect: <message>`).
 
-They are the language tests of the suraes test suite, published as they are run before
+They are the language tests of the Suraes test suite, published as they are run before
 every commit: `tests/misc/` (the language and the standard library), `tests/runtime/`,
 `tests/typeck/` (type checking that succeeds), `tests/parse/` and `tests/typeErrors/`.
 The tests of the tools (formatter, documentation, language server, packages) and of

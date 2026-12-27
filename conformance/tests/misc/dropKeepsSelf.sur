@@ -14,7 +14,7 @@ class Node: Drop {
 }
 
 fun make(r: Registry) {
-    let n = Node(name="a node with a long heap name", reg=r)
+    let n = Node(name: "a node with a long heap name", reg: r)
     print(n.name.count)
 }
 

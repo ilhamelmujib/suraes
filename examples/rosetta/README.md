@@ -1,4 +1,4 @@
-# Rosetta Code tasks in suraes
+# Rosetta Code tasks in Suraes
 
 Solutions to well-known [Rosetta Code](https://rosettacode.org) tasks, one program per
 task. Each one is tested like every other example: its `.expect` file holds its output,
@@ -36,5 +36,5 @@ suraes run examples/rosetta/n-queens.sur
 Rosetta Code lists a language once it has a page, `Category:Suraes`, made with the
 `{{language}}` template. A solution goes under the task, in a `{{header|Suraes}}`
 section, with the program in `<syntaxhighlight lang="text">` (Rosetta Code's highlighter
-does not know suraes yet) and, if the task asks for it, the output after `{{out}}`.
+does not know Suraes yet) and, if the task asks for it, the output after `{{out}}`.
 Keep the program as it is here, so that it stays tested.

@@ -83,9 +83,9 @@ everywhere else; after `fun`, `let`, `var` and `for` it is always a name being d
 | `trait` | `trait Name` (`protocol`) | `trait: String`, `let trait = …` |
 | `mut` | `mut fn`, `mut fun` (`mutating`) | `let mut = 2` |
 | `dyn` | `dyn Name`, a capitalized type (`any`) | `let dyn = 3` |
-| `and`, `or` | after a value: `a and b`, `a or` at the end of a line (`&&`, `||`) | `Gate(and=true)`, `print(or)` |
+| `and`, `or` | after a value: `a and b`, `a or` at the end of a line (`&&`, `||`) | `Gate(and: true)`, `print(or)` |
 | `not` | before an operand on its line, after no value: `not ready` (`!`) | `let not = …`, `print(not)` |
-| `none` | a value or pattern with no name `none` in scope: `return none`, `none -> …` (`nil`) | `none: Int`, `Votes(none=2)`, `let none = …` and its uses |
+| `none` | a value or pattern with no name `none` in scope: `return none`, `none -> …` (`nil`) | `none: Int`, `Votes(none: 2)`, `let none = …` and its uses |
 
 A value `none` is the name `none` where one is in scope, and `nil` elsewhere. `--migrate`
 leaves the `none`s of a file that declares that name as they are.
@@ -125,6 +125,8 @@ leaves the `none`s of a file that declares that name as they are.
 
 - Escapes: `\n \t \r \\ \" \' \0 \u{…}`.
 - An interpolated expression may contain other strings: `"{greet("Ani")}"`.
+- A value of a type with a method `toString() -> String` of its own is written with it: `"order {id}"` for a `Uuid` (`print(id)` does the same). Any other struct or enum is written as its fields, `Money(cents: 5)`, and so is one inside a list, an optional or another value.
+- An `if` without an `else` writes nothing where its condition does not hold: `"{name}{if isNew { ", new" }}"`. Its branches may give any value that can be written. (With a format spec it needs an `else`.)
 - A format spec starts only at a `:` at **bracket depth 0** inside `{…}`. Thus `"{xs[-3:]}"` is slicing, not formatting.
 - Format spec: `[[fill]align][0][width][.precision][type]`.
   - Alignment: `<` left, `^` center, `>` right. Without one, numbers go right and other values left. The fill is any character, a space by default: `"{n:*>8}"`.

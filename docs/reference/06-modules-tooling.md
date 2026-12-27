@@ -7,7 +7,7 @@
 - All items are **private** to their module by default. `public` makes an item visible from outside.
 - **`internal`** makes an item visible in every module of its package, and nowhere else (Kotlin's `internal`, Swift's `package`, Rust's `pub(crate)`): `internal fun parseHeader(…)` in `src/wire.sur` can be imported by `src/client.sur`, but not by a program that uses the package. In a program, `internal` items are visible in all of the program's own modules. `internal` is a word only before an item; it can still be used as a name.
 - **Fields, methods and computed properties** follow the same rule, also those of an enum or an `extension`: private to the module that declares them, unless they are marked `public` or `internal`. Three things follow from it:
-  - The automatic constructor may be called from another module when the call gives no private field and every private field has a default value. `p.with(x=3)` may change the fields that can be seen, and keeps the others.
+  - The automatic constructor may be called from another module when the call gives no private field and every private field has a default value. `p.with(x: 3)` may change the fields that can be seen, and keeps the others.
   - A member that a protocol of the type declares may be used wherever the value is: `a.title()` on a `class Account: Titled`, whether or not `title` is marked `public`.
   - The cases of an enum and their fields, and what a protocol declares, are as visible as the enum or the protocol.
 - A package's own use of its private members is checked when the package itself is built or tested, not when a program that depends on it is.
@@ -80,7 +80,7 @@ import c "math.h"                      // C header (see §6.6)
 
 ```suraes
 fun main() { … }                         // exit code 0
-fun main() -> Result[(), Error] { … }    // on err: print the error + cause chain, then exit with code 1
+fun main() fails { … }    // on err: print the error + cause chain, then exit with code 1
 ```
 
 Command-line arguments: `std.env.args()`, or declaratively with `@derive(Args)` (`std.args`):
@@ -118,7 +118,7 @@ fun main() {
 | `@deprecated("use x")` | Warning on use |
 | `@allow(slow)` | Turn off the slow-code errors inside this function (see below) |
 | `@allow(lint)`, `@deny(lint)` | Configure lints |
-| `@cfg(os = "linux")` | Conditional compilation |
+| `@cfg(os: "linux")` | Conditional compilation |
 | `@no_grad`, `@custom_grad(f)` | Autodiff control (see 07 §7.5) |
 | `@kernel` | **(planned after 0.1)** Function compiled for the GPU ([07 §7.8](07-ai.md#78-custom-gpu-kernels-planned-after-01)) |
 | `@export("name")` | Export a function with the C ABI under the symbol `name` |
@@ -162,7 +162,7 @@ fun softmaxSumsToOne() {
 - Tests may live in the same file (compiled only for `suraes test`) or in the `tests/` directory.
 - A file in `tests/` imports the modules of `src/` and, after them, the modules of its own folder: helpers shared by the tests (`import fixtures` is `tests/fixtures.sur`, `import support.db` is `tests/support/db.sur`) live there instead of in `src/`. A file without `@test` is not run. `src/` cannot import them; the same holds for `benches/`.
 - `assertEq(a, b)` shows a readable diff on failure.
-- `assertClose(a, b, tol=1e-5)` compares floats, or tensors of the same shape element by element, with an absolute tolerance; NaN is never close.
+- `assertClose(a, b, tol: 1e-5)` compares floats, or tensors of the same shape element by element, with an absolute tolerance; NaN is never close.
 
 **Fixtures.** A test's parameters are filled by `@fixture` functions of the same file with the same names. A fixture may itself take fixtures; each one a test needs is created once, before the test, and dropped after it, so a fixture that holds a `Drop` class cleans up after every test. A fixture that returns `Result` and fails stops the test with its error.
 
@@ -175,9 +175,9 @@ class Store: Drop {
 }
 
 @fixture
-fun store() -> Result[Store, Error] {
+fun store() fails -> Store {
     fs.writeText("test.db", "")?
-    ok(Store(path="test.db"))
+    ok(Store(path: "test.db"))
 }
 
 @test
@@ -185,6 +185,8 @@ fun saves(store: Store) {
     assert(fs.exists(store.path))
 }
 ```
+
+**One test.** `suraes test --only NAME` runs the tests called `NAME`, in the project or in the files given; files without one are not compiled.
 
 **Leaks.** Every test is checked for leaks: when the test and its fixtures have returned, every string, list, map, set, class or enum object, and closure it made must have been freed, or the test fails with the number of blocks it kept (`error: test `adds` leaked 1 block(s)`). A reference cycle of class objects is the usual cause; break it with a `weak` reference. `import std.testing` measures one piece of code:
 
@@ -205,31 +207,31 @@ fun saves(store: Store) {
 | `suraes run [file.sur]` | Compile (fast backend) and run. A single file without a project also works. `--sandbox` (macOS, and [Windows](#suraes-on-windows)) runs it in the system sandbox: it reads and writes only in the folders named with `--allow DIR`; it cannot read other files (the home folder, /etc, /Volumes; the system libraries stay readable), start other programs, send signals to other processes, or reach other services such as the pasteboard or ssh-agent; and it has no network unless `--net` is given (then TCP, UDP, and name lookups). For a program you did not write, or one a model wrote |
 | `suraes build [--release]` | Binary. `--release` = LLVM backend + full optimization |
 | `suraes build --target wasm32` | For the browser/edge |
-| `suraes build --target x86_64-windows` | A Windows `.exe` (x86-64), linked with MinGW-w64: `x86_64-w64-mingw32-gcc` when building on Linux or macOS, `gcc` on Windows ([suraes on Windows](#suraes-on-windows)), or `$CC`. The executable needs no MinGW DLLs |
+| `suraes build --target x86_64-windows` | A Windows `.exe` (x86-64), linked with MinGW-w64: `x86_64-w64-mingw32-gcc` when building on Linux or macOS, `gcc` on Windows ([Suraes on Windows](#suraes-on-windows)), or `$CC`. The executable needs no MinGW DLLs |
 | `suraes build --target aarch64-ios` / `aarch64-ios-sim` | An iOS executable (iOS 15 and later, `$IPHONEOS_DEPLOYMENT_TARGET` may raise it) for an iPhone or iPad, or for the simulator on an Apple-chip Mac, linked with Xcode's `clang` (`xcrun -sdk iphoneos`/`iphonesimulator`). Runs in the simulator with `xcrun simctl spawn booted ./program`; for a device it must be signed and put in an app. iOS runs no other programs, so `std.process` returns an error there |
 | `suraes build --target aarch64-android` / `x86_64-android` | An Android executable (Android 9, API level 28, and later; `$SURAES_ANDROID_API` may raise it), linked with the `clang` of the Android NDK: `$ANDROID_NDK_HOME`, `$ANDROID_NDK_ROOT`, or the newest in the `ndk` folder of the Android SDK (`$ANDROID_HOME`, or Android Studio's usual place). Runs on a device or emulator with `adb push program /data/local/tmp/ && adb shell /data/local/tmp/program`; its pages are aligned to 16 KiB, as Google Play requires |
-| `suraes build --lib -o lib.a` / `-o lib.so` | A library of the program's `@export` functions with the suraes runtime in it, for a program written in another language: static (`.a`, every target) or shared (`.so`, Linux and Android). The runtime starts on the first call of `suraes_init()` (the library has no `main`), and a thread the runtime did not start calls `suraes_thread_attach()` before it calls a suraes function. Functions borrow their arguments; a `String` they return belongs to the caller (`suraes_str_release`). `--entry NAME` also exports `fun main()`, as the C function `NAME`, unless the main file exports that name itself: `suraes app` starts an app on a phone with it |
+| `suraes build --lib -o lib.a` / `-o lib.so` | A library of the program's `@export` functions with the Suraes runtime in it, for a program written in another language: static (`.a`, every target) or shared (`.so`, Linux and Android). The runtime starts on the first call of `suraes_init()` (the library has no `main`), and a thread the runtime did not start calls `suraes_thread_attach()` before it calls a Suraes function. Functions borrow their arguments; a `String` they return belongs to the caller (`suraes_str_release`). `--entry NAME` also exports `fun main()`, as the C function `NAME`, unless the main file exports that name itself: `suraes app` starts an app on a phone with it |
 | `suraes bind [file.sur] [--ios] [--android] [--c]` | The `@export` functions as a library for apps, with the code that calls them, in `build/bind` (`-o dir`). `--ios`: a Swift package (`Package.swift`, `<N>Core.xcframework` for iPhones and the simulator, and `enum <N>` with a static function per export). `--android`: a Gradle module folder (`src/main/jniLibs/{arm64-v8a,x86_64}/lib<n>.so` and `object <N>` in Kotlin, package `--package`, default `dev.suraes.<n>`, called through JNI). `--c`: `<N>Core.h`, a module map and `lib<n>.a` for this machine. `<N>` is the project's name in UpperCamelCase (`--name`). The types that cross are `Int`, `Int32`, `Double`, `Bool` and `String`, in and out, and no result; others are refused, with the function named. A call costs about 3 ns from Swift and 12 ns from Kotlin (JNI itself: 9 ns); a 5-character `String` there and back 39 ns and 80 ns |
 | `suraes app ios` / `android` / `run` / `build` | Builds and runs an app made with the [`ui`](https://github.com/ilhamelmujib/suraes-packages/tree/main/ui) package: `ios [run] [--sim \| --device] [--release]` for an iPhone or the simulator, `android [run] [--release] [--abi a,b] [--aab] [--emulator AVD]` for a phone or an emulator, `run` and `build` for this computer. The work is done by the `tools/app` program of the `ui` version the project depends on, built once and kept in the cache folder; the `[app]`, `[app.ios]` and `[app.android]` tables of `suraes.toml` configure it. `--project DIR` names another project folder |
 | `suraes check [--json]` | Check a program without building it. With `--json`, every error is one JSON object per line: `file`, `line`, `col`, `endLine`, `endCol`, `severity`, `code`, `title`, `message`, `notes`, `docs` (the code's page), and `fix` (`line`, `col`, `endCol`, `text`: a replacement) when the compiler knows one, such as the new spelling of old syntax. The exit code is 1 if there are errors |
 | `suraes explain [code]` | List the [error codes](../errors/README.md), or name one (`suraes explain E0301`) and link to its page, which has a wrong and a right example |
 | `suraes test` / `suraes bench` | Tests / benchmarks |
 | `suraes fmt` | The **official formatter, with no options**. One style for everyone. `--migrate` rewrites old syntax the new way (`fn` → `fun`, `match` → `when`, `and` → `&&`, `int` → `Int`, `{k: v}` → `[k: v]`, `0..n` → `0..<n`, `extend` → `extension`, library names such as `xs.len()` → `xs.count`); `--migrate --program main.sur files…` does the same for the modules of one program. `--wrap` also breaks the lines wider than 100 columns (a long call, list, chain, import or one-line block; imports not in a project whose `suraes = ` bound also takes a version before 0.7); it has no settings, and `suraes fmt` without it accepts what it wrote |
-| `suraes fix [--check] [file.sur…]` | Writes shorter what the language lets be shorter, in the project's files or those given: `Enum.case` → `.case` where the enum is known, `some(x)` → `x` where an optional is asked for (an argument, an assignment, a returned value), `[a] + xs` → `[a, ..xs]`, `var l = []` with the `l.push(x)`, `if` and `for` that fill it right after → one list literal, `take f: () -> ()` → `f: () -> ()` and no `let g = f` with such a parameter, `(a.f)(x)` → `a.f(x)`, `let me = self` in a class → `self`, `if let some(x) = e` → `if let x = e` (also `while let` and `let … else`), `let _ = f()` → `f()` unless `f()` is a `Result`, and no `ok(())` at the end of a function or after `return`. Each program is checked again afterwards, and a change that does not fit is taken back; a file with errors stays as it is. In a project whose `suraes = ` bound also takes a version before 0.7, nothing is written that needs 0.7. `--check` changes nothing, counts the places and fails if there are any |
+| `suraes fix [--check] [file.sur…]` | Writes shorter what the language lets be shorter, in the project's files or those given: `f(gap=8)` → `f(gap: 8)`, `Enum.case` → `.case` where the enum is known, `some(x)` → `x` where an optional is asked for (an argument, an assignment, a returned value), `[a] + xs` → `[a, ..xs]`, `var l = []` with the `l.push(x)`, `if` and `for` that fill it right after → one list literal, `take f: () -> ()` → `f: () -> ()` and no `let g = f` with such a parameter, `(a.f)(x)` → `a.f(x)`, `let me = self` in a class → `self`, `if let some(x) = e` → `if let x = e` (also `while let` and `let … else`), `let _ = f()` → `f()` unless `f()` is a `Result`, `-> Result[T, E]` → `fails E -> T`, `align=.center` → `.center` for a view (a function with a capital), no `ok(…)` round what a function gives back, no `ok(())` at its end or after `return`, and no `else { "" }` in a text (`"{a}{if on { "!" }}"`). Each program is checked again afterwards, and a change that does not fit is taken back; a file with errors stays as it is. In a project whose `suraes = ` bound also takes a version before 0.7, nothing is written that needs 0.7. `--check` changes nothing, counts the places and fails if there are any |
 | `suraes lint` | Reports the modules of the project (files and folders in `src/` and `tests/`) whose name is a catch-all (`util`, `utils`, `common`, `misc`, `helper`, `helpers`), and fails if there are any ([Project layout](../project-layout.md#no-catch-all-modules)). The checks that need types, such as slow code (`@allow(slow)`), are errors of `suraes check` and `suraes build` |
 | `suraes add <package>[@version]` | Add a dependency: an official package by name, or any package with `--git URL` / `--path DIR` |
 | `suraes doc` | Documentation from `///` comments. `--check` writes nothing and reports what is missing or wrong, and compiles the complete programs in the comments ([Doc comments](../doc-comments.md)) |
 | `suraes repl` | Interactive REPL (since Phase 1) |
 | `suraes ai "request" [file.sur]` | A local model (a GGUF file: `--model`, or `$SURAES_AI_MODEL`) writes a program for the request, with the language reference for models (website/llms-full.txt) as its system message. The program is checked (`suraes check --json`), built, and run (`--no-run`: not run); when it does not compile or stops with an error, the model sees the errors and writes it again, for at most three rounds (`--rounds N`). With a file, the model changes that program, or writes a new one there, and the file is replaced, formatted, only when the program works. `--cpu` runs the model on the CPU. The program of the command is embedded in `suraes` and built once, then cached in `$TMPDIR`; so is the model's cache of the system message (`Llm.saveCache`), so that a request only reads the request |
-| `suraes chat` | A conversation with a local model (the same GGUF file as `suraes ai`) in the terminal: each answer appears as it is written, and the conversation stays in the model's cache until `/reset` (`/exit` or Ctrl+D quits; a line `"""` starts a message of several lines, until the next `"""`). Models that think before they answer (Qwen 3, Qwen 3.5) answer without thinking unless `--think`, which shows the thinking dimmed. `--reference` gives the model the suraes language reference (website/llms-full.txt) in its system message; it is read once for each model and then kept in a cache file in `$TMPDIR`. `--system TEXT` sets the system message, `--context N` the most tokens of a conversation (8192; a full one starts over), `--cpu` runs the model on the CPU. With `--json` the command speaks JSON lines, for editors: requests `{"type": "send", "text": …}`, `{"type": "stop"}` (the answer being written ends after its current token) and `{"type": "reset"}` on stdin; events `loading` (with `model`, or `stage: "reference"` while the reference is read), `ready` (with `model`, `device`, `context`), `thinking` and `piece` (with `text`), `done` (with `tokens`, `seconds`, and `stopped`), `reset`, and `error` (with `message`) on stdout |
+| `suraes chat` | A conversation with a local model (the same GGUF file as `suraes ai`) in the terminal: each answer appears as it is written, and the conversation stays in the model's cache until `/reset` (`/exit` or Ctrl+D quits; a line `"""` starts a message of several lines, until the next `"""`). Models that think before they answer (Qwen 3, Qwen 3.5) answer without thinking unless `--think`, which shows the thinking dimmed. `--reference` gives the model the Suraes language reference (website/llms-full.txt) in its system message; it is read once for each model and then kept in a cache file in `$TMPDIR`. `--system TEXT` sets the system message, `--context N` the most tokens of a conversation (8192; a full one starts over), `--cpu` runs the model on the CPU. With `--json` the command speaks JSON lines, for editors: requests `{"type": "send", "text": …}`, `{"type": "stop"}` (the answer being written ends after its current token) and `{"type": "reset"}` on stdin; events `loading` (with `model`, or `stage: "reference"` while the reference is read), `ready` (with `model`, `device`, `context`), `thinking` and `piece` (with `text`), `done` (with `tokens`, `seconds`, and `stopped`), `reset`, and `error` (with `message`) on stdout |
 | `suraes notebook` | **(planned after 0.1)** Jupyter kernel, important for AI users |
 | `suraes serve` | Serves a local model (a GGUF file: `--model`, or `$SURAES_AI_MODEL`) over HTTP with the OpenAI API, so that its SDKs, Open WebUI, and editor extensions use the model on this machine: `POST /v1/chat/completions` (messages with roles `system`, `developer`, `user`, `assistant`, `tool`; text content or a list of text parts; `max_tokens`/`max_completion_tokens`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `seed`, `stop`; `"stream": true` sends server-sent events ending with `data: [DONE]`, and `stream_options.include_usage` adds a usage chunk), `POST /v1/completions` (not streamed), `GET /v1/models`, `GET /health`. Thinking models (Qwen 3, Qwen 3.5) answer without thinking unless `--think` or a request's `chat_template_kwargs.enable_thinking` / `reasoning_effort` asks for it; the thinking is sent as `reasoning_content`. Requests are answered one at a time; a client that goes away stops its answer. `--host` (127.0.0.1, this machine only), `--port` (8080; `0` picks a free one), `--context N` (8192), `--cpu`, `--name ID` (the model's id; default: the file name), `--adapter FILE` (a LoRA adapter saved by `Adapter.save`). Any API key is accepted, and every request is logged with its status and time |
 | `suraes transcribe file.wav…` | The text of the speech in WAV files, with a Whisper model on this machine (a whisper.cpp `ggml-*.bin` file: `--model`, or `$SURAES_WHISPER_MODEL`; see [07](07-ai.md#speech)): plain text, `--timestamps` (`[00:01.20 --> 00:04.88] text`), `--srt` (SubRip subtitles), or `--json` (one object per piece: `file`, `language`, `start`, `end`, `text`). `--language CODE` sets the language spoken (`en`, `id`, `de`, …; `auto`, the default, finds it from the first 30 seconds), `--translate` writes the text in English (multilingual models), `--prompt TEXT` gives names and terms the speech may contain (Whisper's initial prompt). `--mic` records the microphone until Enter, or the end of the input, and writes its text (macOS); the VS Code chat panel's microphone button runs it. `--cpu` runs the model on the CPU |
 | `suraes lsp` | Language server (VS Code, Neovim, JetBrains, …); the VS Code extension also has a chat panel that runs `suraes chat --json` |
 
-> **Implementation status (Phase 2.9):** `suraes build <file.sur> [-o output]` exists, with a Cranelift backend (not yet LLVM), for a subset of the language (including closures, generics, `Result`, `any` types, `class`, `std.fs`, `Set`, `defer`, `arena`, `spawn`, `par for`, `std.json`, `std.http`, tensors and `std.ai`, as well as `import c` and `import py`). Since Phase 3c the Rust compiler (interpreter and Cranelift) has been removed: `suraes build` uses suraes's own backend, `suraes run` builds and then runs, and `suraes repl` compiles each input.
+> **Implementation status (Phase 2.9):** `suraes build <file.sur> [-o output]` exists, with a Cranelift backend (not yet LLVM), for a subset of the language (including closures, generics, `Result`, `any` types, `class`, `std.fs`, `Set`, `defer`, `arena`, `spawn`, `par for`, `std.json`, `std.http`, tensors and `std.ai`, as well as `import c` and `import py`). Since Phase 3c the Rust compiler (interpreter and Cranelift) has been removed: `suraes build` uses Suraes's own backend, `suraes run` builds and then runs, and `suraes repl` compiles each input.
 
-### suraes on Windows
+### Suraes on Windows
 
 The Windows archive (`suraes-<version>-x86_64-windows.zip`) holds `bin\suraes.exe`, for
 Windows 10 and later on x86-64. Unpack it and put its `bin` folder on `PATH`.
@@ -265,7 +267,7 @@ A program for Windows can also be built on macOS or Linux with `--target x86_64-
 name = "sentiment"
 version = "0.1.0"
 license = "MIT"
-suraes = ">=0.3, <0.4"        # optional: the suraes versions this works with
+suraes = ">=0.3, <0.4"        # optional: the Suraes versions this works with
 
 [dependencies]
 tokenizers = "1.2"
@@ -275,10 +277,10 @@ requires = ["numpy>=2.0", "transformers>=4.50"]
 venv = ".venv"
 ```
 
-- The lock file `suraes.lock` is generated automatically for reproducible builds. It records, for each git package, the commit and a `sum = "sha256:…"` of the package's files (a hash of the sorted list of file hashes, like Go's `go.sum`), and every build checks that the files it reads still have that sum: a changed file stops the build with a message instead of being used. A suraes.lock from an older suraes has no sums; they are added at the next build.
+- The lock file `suraes.lock` is generated automatically for reproducible builds. It records, for each git package, the commit and a `sum = "sha256:…"` of the package's files (a hash of the sorted list of file hashes, like Go's `go.sum`), and every build checks that the files it reads still have that sum: a changed file stops the build with a message instead of being used. A suraes.lock from an older Suraes has no sums; they are added at the next build.
 - **Implementation status (Phase 3b.5):** dependencies from git (`tok = { git = "URL", tag = "v1" }`, also `branch`/`rev`, and `dir = "redis"` for a package in a folder of the repository, so one repository can hold many packages) or from a directory (`{ path = "../x" }`), with `suraes add`/`update` and `suraes.lock`. Git packages are kept in one cache per machine, `~/.suraes/cache` (`$SURAES_CACHE` replaces it): a bare mirror of each repository in `git/` and the files of each commit used in `src/<repository>/<commit>/`, which every project reads in place, so a package version is downloaded once and a locked one builds offline. To clear the cache, delete the folder; the next build fetches what it needs. Folders `build/deps/` of older projects are no longer used and can be deleted. Registry versions (`tokenizers = "1.2"`) are not supported yet.
-- `suraes = ">=X.Y"` or `suraes = ">=X.Y, <X.Z"` in `[package]`: the oldest suraes the project or package works with, and optionally the first one it was not checked with (versions are `X`, `X.Y`, or `X.Y.Z`). A suraes outside the range refuses to build it, and refuses to add a dependency it does not fit, with a message naming both versions; `SURAES_ALLOW_NEWER=1` lets a suraes past the `<` bound try anyway. A pre-release (`0.4.0-dev`) counts as its release, so `<0.4` refuses it too. Official packages always give the `<` bound (see [§6.7](#67-versions-and-stability)).
-- Official packages: `suraes add redis` (or `redis@0.2.1`) looks up the release tags `NAME-vX.Y.Z` of [suraes-packages](https://github.com/ilhamelmujib/suraes-packages), takes the newest one this suraes can build (or the version asked for), and writes `redis = { git = "…/suraes-packages.git", tag = "redis-v0.2.1", dir = "redis" }`. Pre-release tags are skipped. `SURAES_PACKAGES_REPO` replaces the repository (a mirror or a local copy). A registry server (for example, `pkg.suraes.dev`) is **planned**; other packages come from git or a local folder.
+- `suraes = ">=X.Y"` or `suraes = ">=X.Y, <X.Z"` in `[package]`: the oldest Suraes the project or package works with, and optionally the first one it was not checked with (versions are `X`, `X.Y`, or `X.Y.Z`). A Suraes outside the range refuses to build it, and refuses to add a dependency it does not fit, with a message naming both versions; `SURAES_ALLOW_NEWER=1` lets a Suraes past the `<` bound try anyway. A pre-release (`0.4.0-dev`) counts as its release, so `<0.4` refuses it too. Official packages always give the `<` bound (see [§6.7](#67-versions-and-stability)).
+- Official packages: `suraes add redis` (or `redis@0.2.1`) looks up the release tags `NAME-vX.Y.Z` of [suraes-packages](https://github.com/ilhamelmujib/suraes-packages), takes the newest one this Suraes can build (or the version asked for), and writes `redis = { git = "…/suraes-packages.git", tag = "redis-v0.2.1", dir = "redis" }`. Pre-release tags are skipped. `SURAES_PACKAGES_REPO` replaces the repository (a mirror or a local copy). A registry server (for example, `pkg.suraes.dev`) is **planned**; other packages come from git or a local folder.
 
 ## 6.6 C interop
 
@@ -294,26 +296,26 @@ fun main() {
 - The compiler reads C headers directly, with no hand-written bindings. This follows one of Zig's strengths. The standard C headers (`math.h`, `stdlib.h`, …) come built in; the program's own headers are read for function prototypes, `typedef`s, and `struct`/`enum` names.
 - Type mapping: `int`→`Int32`, `long`→`Int64`, `size_t`→`UInt64`, `ssize_t`→`Int64`, `double`→`Float64`, `char*`→`*UInt8`, `struct`→a struct with C layout, and so on.
 - Linked libraries are listed in `suraes.toml`: `[c] link = ["m", "openblas"]`.
-- Exporting a suraes function to C: `@export("suraes_add") public fun add(a: Int32, b: Int32) -> Int32`. The argument is the C symbol name; `suraes build --lib` writes an object file with only the exported functions.
-- Recommended pattern: wrap C calls in safe suraes functions once, in a single module.
+- Exporting a Suraes function to C: `@export("suraes_add") public fun add(a: Int32, b: Int32) -> Int32`. The argument is the C symbol name; `suraes build --lib` writes an object file with only the exported functions.
+- Recommended pattern: wrap C calls in safe Suraes functions once, in a single module.
 
 ## 6.7 Versions and stability
 
-suraes and its packages follow [semantic versioning](https://semver.org/), with these
+Suraes and its packages follow [semantic versioning](https://semver.org/), with these
 rules while the version is `0.x`:
 
-| Release | suraes | A package |
+| Release | Suraes | A package |
 |---|---|---|
 | Patch (`0.3.1`) | never breaks code that worked: fixes only | the same |
-| Minor (`0.4.0`) | may break code; every such change is listed under **Breaking** in the CHANGELOG with how to move, and `suraes fmt --migrate` rewrites it where it can | the same, and the package's `suraes = ">=…, <…"` names the suraes versions it was checked with |
+| Minor (`0.4.0`) | may break code; every such change is listed under **Breaking** in the CHANGELOG with how to move, and `suraes fmt --migrate` rewrites it where it can | the same, and the package's `suraes = ">=…, <…"` names the Suraes versions it was checked with |
 | Removal | a feature is deprecated (with a warning) in one minor release before it goes in the next | the same |
 
 - A program that uses packages is safe to rebuild: `suraes.lock` pins every package's
   commit, and a package past its `<` bound is refused instead of failing to compile.
-- When suraes `0.N` comes out, the official packages are tested with it and released
+- When Suraes `0.N` comes out, the official packages are tested with it and released
   again with `<0.N+1` (only the bound changes, in a patch release) or with the changes it
   needs (a minor release).
 - **Editions (planned for 1.0, not implemented yet):** after 1.0, breaking changes will
   only come in a new edition (`edition = "2027"` in `[package]`), packages of different
   editions will use each other, and `suraes fix --edition` will migrate code. Code that
-  compiles under an edition will keep compiling with every later suraes.
+  compiles under an edition will keep compiling with every later Suraes.

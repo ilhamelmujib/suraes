@@ -9,8 +9,8 @@ struct P {
 }
 fun main() {
     f(1, "a", 3)
-    f(1, c=2)
-    f(1, a=2)
+    f(1, c: 2)
+    f(1, a: 2)
     f()
     f("s")
     var v = [1]
@@ -20,11 +20,11 @@ fun main() {
     k(1)
     let fv = { x: Int -> x + 1 }
     fv(1, 2)
-    fv(x=1)
+    fv(x: 1)
     let p = P(1)
-    let q = P(x=1, y=2, z=3)
+    let q = P(x: 1, y: 2, z: 3)
     let r = P()
-    h(P(x=1), P(x=2))
+    h(P(x: 1), P(x: 2))
     h(1, 2)
     h(1, "a")
     let s: String = f(1)
@@ -36,7 +36,7 @@ fun main() {
     let z: List[String] = List([1])
     let m = Map(1)
     let mm = Mutex()
-    let c = Channel[Int](capacity="x")
+    let c = Channel[Int](capacity: "x")
     let e = Option(1)
-    print(undefined_ok = 1)
+    print(undefined_ok: 1)
 }

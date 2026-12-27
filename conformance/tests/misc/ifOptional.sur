@@ -6,9 +6,9 @@ class N {
     public gap: Int = 0
 }
 
-fun Row(kids: [N], gap: Int = 0) -> N = N(kids=kids, gap=gap)
+fun Row(kids: [N], gap: Int = 0) -> N = N(kids: kids, gap: gap)
 
-fun Btn(label: String? = nil, onTap: (() -> ())? = nil) -> N = N(onTap=onTap, label=label)
+fun Btn(label: String? = nil, onTap: (() -> ())? = nil) -> N = N(onTap: onTap, label: label)
 
 fun go() {
     print("gone")
@@ -26,12 +26,12 @@ fun size(s: String?) -> Int? = if let some(t) = s { t.count }
 
 fun main() {
     for on in [true, false] {
-        let b = Btn(label=if on { "on" }, onTap=if on { go })
+        let b = Btn(label: if on { "on" }, onTap: if on { go })
         print(b.label ?? "-")
         if let some(f) = b.onTap {
             f()
         }
-        let c = Btn(onTap=if !on { { print("closure {on}") } })
+        let c = Btn(onTap: if !on { { print("closure {on}") } })
         if let some(f) = c.onTap {
             f()
         }
@@ -42,13 +42,13 @@ fun main() {
     let v: [Int?] = [if v0() { 1 } else { nil }, nil]
     print(v)
     let r = Row [
-        Btn(label="a")
+        Btn(label: "a")
         Row [
-            Btn(label="b")
-            if v0() { Btn(label="c") }
+            Btn(label: "b")
+            if v0() { Btn(label: "c") }
         ]
-        Row(gap=2) [
-            Btn(label="d")
+        Row(gap: 2) [
+            Btn(label: "d")
         ]
     ]
     print(r.kids.count, r.kids[1].kids.count, r.kids[2].gap)

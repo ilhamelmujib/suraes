@@ -1,0 +1,106 @@
+// `[]` kept in a field or a default argument is one empty list for the whole program, and
+// a `const` list of texts is made once: what a program changes is always its own copy.
+import std.task
+
+const NAMES: [String] = ["ani", "budi", "a name long enough to need memory of its own"]
+const MIXED: [String] = ["x", "{1 + 1}"]
+
+@derive(Default)
+struct Point {
+    x: Int = 0
+    y: Int = 0
+    z: Int = 0
+}
+
+struct Bag {
+    label: String = ""
+    ints: [Int] = []
+    bytes: [UInt8] = []
+    texts: [String] = []
+    points: [Point] = []
+    bags: [Bag] = []
+    pairs: [(Int, String)] = []
+}
+
+class Box[T] {
+    items: [T] = []
+    fun add(x: T) {
+        self.items.append(x)
+    }
+}
+
+fun gather(x: Int, into: [Int] = []) -> [Int] {
+    var out = into
+    out.append(x)
+    out
+}
+
+fun fill(n: Int) -> Bag {
+    var b = Bag(label: "b{n}", ints: [], texts: [])
+    for i in 0..<n {
+        b.ints.append(i)
+        b.bytes.append(UInt8(i))
+        b.texts.append("t{i}")
+        b.points.append(Point(x: i, y: i, z: i))
+        b.bags.append(Bag(label: "in{i}"))
+        b.pairs.append((i, "p{i}"))
+    }
+    b
+}
+
+fun show(b: Bag) -> String = "{b.label} {b.ints} {b.bytes} {b.texts} {b.points.map { it.x + it.y + it.z }} {b.bags.map { it.label }} {b.pairs.map { it.1 }}"
+
+fun count(n: Int) -> Int {
+    var t = 0
+    for i in 0..<n {
+        let b = Bag()
+        var names = NAMES
+        if i % 100 == 0 {
+            names.append("one more")
+        }
+        t += b.ints.count + b.points.count + names.count + NAMES[i % 3].count
+    }
+    t
+}
+
+fun main() {
+    print(show(fill(3)))
+    print(show(Bag()))
+    var a = Bag()
+    var b = a
+    b.texts.append("only b")
+    b.points.append(Point(x: 1))
+    b.points[0].y = 5
+    print(show(a), show(b))
+    a.ints = b.ints
+    a.ints.append(7)
+    a.ints.clear()
+    a.ints.append(8)
+    print(show(a), show(Bag()))
+    let p = Box[Point]()
+    let s = Box[String]()
+    p.add(Point(z: 4))
+    s.add("s")
+    s.add("t")
+    print(p.items.count, p.items[0].z, s.items, Box[String]().items.isEmpty)
+    print(gather(1), gather(2), gather(3, into: [9]))
+    var names = NAMES
+    names[0] = "changed"
+    names.append("more")
+    names.sort()
+    print(names)
+    print(NAMES, MIXED, NAMES.count)
+    for n in NAMES {
+        if n.startsWith("b") {
+            print(n)
+        }
+    }
+    // threads use the same tables at once
+    scope {
+        let ts = [spawn count(20000) for _ in 0..<4]
+        for t in ts {
+            print(t.join())
+        }
+    }
+    print(show(Bag()), NAMES)
+}
