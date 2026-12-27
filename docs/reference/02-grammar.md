@@ -218,10 +218,12 @@ postfix_expr   = primary { call_suffix | index_suffix | "." member_name | "?." m
                     is the call's last argument: `xs.map { it * 2 }`, `xs.fold(0) { a, x -> a + x }` *)
 member_name    = IDENT | KEYWORD | INT_LIT ;                           (* t.0 = tuple element; it.take(3) *)
 call_suffix    = [ type_args ] "(" [ arg_list ] ")" ;
-list_block     = "[" NL { NL } { list_line ( "," | NL ) { NL } } [ list_line ] "]" ;
-                 (* a list with a line for each element, after a call or a name and a
-                    space: `Column(gap=8) [`, `Row [` *)
-list_line      = stmt ;
+list_block     = "[" { NL } { list_line ( "," | NL ) { NL } } [ list_line ] "]" ;
+                 (* a list with a line or a "," after each element. The "[" follows a call or a
+                    name and a space, and a space or NL follows it: `Column(gap=8) [`, `Row [ a, b ]` *)
+list_line      = stmt | spread ;
+spread         = ".." expr ;                                           (* in a list, also in an `if`, `when` or
+                                                                          `for` there: all elements of that list *)
 arg_list       = arg { "," arg } [ "," ] ;
 arg            = [ IDENT "=" ] [ "&" ] expr ;                          (* named argument, inout *)
 index_suffix   = "[" index_item { "," index_item } [ "," ] "]" ;
@@ -234,7 +236,8 @@ primary        = literal | IDENT | "self" | "Self" | DTYPE
                | "(" [ expr [ "," [ expr { "," expr } [ "," ] ] ] ] ")"   (* (), (x), tuples (x,) and (a, b) *)
                | "[" [ brackets ] "]"
                | lambda ;
-brackets       = expr ( { "," expr } [ "," ]                            (* list: [1, 2] *)
+brackets       = spread { "," ( expr | spread ) } [ "," ]              (* [..xs, 3] *)
+               | expr ( { "," ( expr | spread ) } [ "," ]               (* list: [1, 2], [1, ..xs] *)
                       | ";" expr                                        (* fixed array: [0.0; 16] *)
                       | comprehension                                   (* [x * x for x in xs if x > 0] *)
                       | ":" expr ( { "," expr ":" expr } [ "," ]        (* map: ["a": 1, "b": 2] *)

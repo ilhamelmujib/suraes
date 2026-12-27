@@ -209,7 +209,7 @@ let any = json.decode[json.Value](text)?        // schemaless
 - JSON shape: `struct` → object (fields in declaration order). An `enum` variant without data → `"Name"`, with one datum → `{"Name": x}`, with several → `{"Name": [..]}`, with named fields → `{"Name": {..}}`. `nil` → `null`. `NaN`/infinity → `null`.
 - Decoding: unknown keys are ignored; missing fields take their default value (`T?` without a default → `nil`), otherwise it is an error. Integers are range-checked (`300` into `UInt8` → error), `1.5` into `Int` → error, and whole numbers into `Double` are allowed.
 - Error messages point to the location: `$.items[2].label: expected Int, found string "x"`. Malformed JSON: `invalid JSON at line 3 column 14: …`.
-- `json.Value`: `enum { Null, Bool(Bool), Num(Double), Str(String), Arr([Value]), Obj([String: Value]) }` with the methods `get(key) -> Value?`, `at(i) -> Value?`, `asStr/asDouble/asInt/asBool/asList/asMap -> T?`, `isNull`, `count`, `toString`. Printing it produces JSON text.
+- `json.Value`: `enum { null, bool(Bool), num(Double), str(String), arr([Value]), obj([String: Value]) }` with the methods `get(key) -> Value?`, `at(i) -> Value?`, `asStr/asDouble/asInt/asBool/asList/asMap -> T?`, `isNull`, `count`, `toString`. Printing it produces JSON text.
 
 ## `std.crypto`
 

@@ -1,4 +1,10 @@
-// expect: parameter `f` is only borrowed: it may be called or passed on as an argument, but not stored or returned
-struct Holder { f: (Int) -> Int }
-fun keep(f: (Int) -> Int) -> Holder = Holder(f=f)
-fun main() { print(keep { it + 1 }.f(1)) }
+// expect: this closure is stored or returned, so it cannot mutate `n` from outside
+struct Holder { f: () -> () }
+fun hold(f: () -> ()) -> Holder = Holder(f=f)
+fun through(f: () -> ()) -> Holder = hold(f)
+fun add(inout n: Int) { through({ n += 1 }).f() }
+fun main() {
+    var n = 0
+    add(&n)
+    print(n)
+}

@@ -1,0 +1,50 @@
+// a function parameter that is stored, returned or captured needs no `take`; the lambdas given
+// to it copy what they capture (each loop would read freed memory otherwise)
+class Btn { label: String; onTap: () -> () }
+fun plain(label: String, onTap: () -> ()) -> Btn = Btn(label=label, onTap=onTap)
+fun outer(label: String, onTap: () -> ()) -> Btn = plain("<{label}>", onTap)
+fun row(names: [String], onPick: (String) -> ()) -> [Btn] = names.map { n -> outer(n, { onPick(n) }) }
+fun twice(f: () -> ()) { f()
+    f() }
+fun listed(f: () -> Int, g: () -> Int) -> [() -> Int] { var l = [f]
+    l.append(g)
+    l }
+fun later(f: () -> Int) -> () -> Int = { f() * 2 }
+fun pick(b: Bool, f: () -> Int, g: () -> Int) -> () -> Int = if b { f } else { g }
+class Bus { hooks: [(Int) -> ()] = []
+    fun on(h: (Int) -> ()) { self.hooks.append(h) }
+    fun send(n: Int) { for h in self.hooks { h(n) } } }
+fun screen(b: Bus, log: Bus) { let k = [1, 2, 3]
+    b.on({ x -> log.send(x + k[2]) }) }
+fun recur(n: Int, f: () -> Int) -> [() -> Int] = if n == 0 { [f] } else { recur(n - 1, f) }
+fun main() {
+    var got: [String] = []
+    for i in 0..<2000 {
+        let names = ["a{i}", "b{i}"]
+        let bs = row(names, { got.append(it + "!") })
+        for b in bs { (b.onTap)() }
+        var n = 0
+        twice({ n += i })
+        assertEq(n, 2 * i)
+        let xs = [i, i + 1]
+        let fs = listed({ xs[0] }, { xs[1] })
+        let g = later({ xs[1] })
+        let h = pick(i % 2 == 0, { xs[0] }, { xs[1] })
+        let r = recur(3, { xs[0] + 5 })
+        let e = [i, 9].map { "{it}" }
+        assertEq(fs[0]() + fs[1](), 2 * i + 1)
+        assertEq(g(), 2 * i + 2)
+        assertEq(h(), i + i % 2)
+        assertEq(r[0](), i + 5)
+        assertEq(e.count, 2)
+    }
+    assertEq(got.count, 4000)
+    print(got[3999], got[0])
+    let b = Bus()
+    let log = Bus()
+    var sum = 0
+    log.on({ sum += it })
+    screen(b, log)
+    b.send(4)
+    print(sum)
+}

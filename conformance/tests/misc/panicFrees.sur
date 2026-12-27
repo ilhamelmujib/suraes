@@ -126,6 +126,30 @@ fun loops(n: Int) -> Int {
     total
 }
 
+// a value of more words than there are registers for arguments, with floats among them
+struct Wide {
+    a: String
+    b: Double
+    c: String
+    d: String
+    e: Double
+    f: String
+    g: String
+    h: Int
+    i: String
+    j: [Int]
+    k: String
+    l: String
+}
+
+fun wide(n: Int) -> Int {
+    let s = "s" + "{n}"
+    let w = Wide(a=s + "1", b=1.5, c=s + "2", d=s + "3", e=2.5, f=s + "4", g=s + "5", h=7, i=s + "6", j=mk(n), k=s + "7", l=s + "8")
+    let v = (s + "1", 0.5, s + "2", 0.25, s + "3", 4, s + "5")
+    boom(n)
+    w.j.count + v.0.count
+}
+
 // an index out of bounds (a panic in the runtime)
 fun index(n: Int) -> Int {
     let xs = mk(n)
@@ -156,6 +180,7 @@ fun main() {
     report("take", scope { let t = spawn moves(3); t.joinResult() })
     report("deep", scope { let t = spawn deep(100, []); t.joinResult() })
     report("optional", scope { let t = spawn opt(3); t.joinResult() })
+    report("wide", scope { let t = spawn wide(3); t.joinResult() })
     report("loop", scope { let t = spawn loops(4); t.joinResult() })
     report("index", scope { let t = spawn index(2); t.joinResult() })
     report("no panic", scope { let t = spawn loops(0); t.joinResult() })

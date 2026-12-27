@@ -676,6 +676,10 @@
           "named": true
         },
         {
+          "type": "spread_element",
+          "named": true
+        },
+        {
           "type": "var_statement",
           "named": true
         }
@@ -947,6 +951,10 @@
           },
           {
             "type": "block",
+            "named": true
+          },
+          {
+            "type": "spread_element",
             "named": true
           }
         ]
@@ -1635,6 +1643,10 @@
           "named": true
         },
         {
+          "type": "spread_element",
+          "named": true
+        },
+        {
           "type": "var_statement",
           "named": true
         }
@@ -1905,6 +1917,10 @@
           "named": true
         },
         {
+          "type": "spread_element",
+          "named": true
+        },
+        {
           "type": "var_statement",
           "named": true
         }
@@ -2043,6 +2059,10 @@
           "named": true
         },
         {
+          "type": "spread_element",
+          "named": true
+        },
+        {
           "type": "var_statement",
           "named": true
         }
@@ -2085,6 +2105,10 @@
       "types": [
         {
           "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "spread_element",
           "named": true
         }
       ]
@@ -2910,6 +2934,10 @@
           {
             "type": "block",
             "named": true
+          },
+          {
+            "type": "spread_element",
+            "named": true
           }
         ]
       },
@@ -3013,6 +3041,10 @@
           "named": true
         },
         {
+          "type": "spread_element",
+          "named": true
+        },
+        {
           "type": "var_statement",
           "named": true
         }
@@ -3033,6 +3065,21 @@
         },
         {
           "type": "block",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "spread_element",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "_expression",
           "named": true
         }
       ]
@@ -3660,6 +3707,10 @@
           },
           {
             "type": "block",
+            "named": true
+          },
+          {
+            "type": "spread_element",
             "named": true
           }
         ]

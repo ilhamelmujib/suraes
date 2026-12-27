@@ -438,8 +438,8 @@ Protocols that **must be implemented by hand**: `Error`, `Into` (how `?` convert
 
 - Functions are values: `let f: (Int) -> Int = square`.
 - Closures: `{ x -> x * 2 }`, `{ a, b -> a + b }`, or `{ it * 2 }` (one parameter named `it`). Parameter types are inferred from context; if the context is insufficient, annotate them: `{ x: Int -> … }`. A closure has no return type annotation; use a named `fun` for that.
-- **Lists after a call.** `f(gap=8) [`, a line for each element, and `]` is the call with that list as the argument after those given by position: `f([…], gap=8)`. With no other arguments the brackets can go: `f [`. The `[` follows the `)` or the name and a space, and ends its line. In it, as in a block, each line that is an expression is an element, `let` and `var` name things for the lines after them, and a comma may end an element. A trailing lambda may follow the `]`. See [Elements that depend on something](#elements-that-depend-on-something).
-- **Trailing lambdas.** A closure written in braces right after a call (on the same line) is its last argument; with no other arguments the parentheses can go. Parameters come before `->`; without parameters, a closure that uses `it` takes one parameter named `it` (an `it` only used in closures inside it does not count). A closure with an implicit `it` inside another one is an error (E0112): name one of the parameters. Its body is a block, so the last expression is its value.
+- **Lists after a call.** `f(gap=8) [`, a line for each element, and `]` is the call with that list as the argument after those given by position: `f([…], gap=8)`. With no other arguments the brackets can go: `f [`. The `[` follows the `)` or the name and a space, and ends its line or has a space after it too: `f(gap=8) [ a, b ]` on one line (`f(gap=8)[0]`, without the spaces, is an index). In it, as in a block, each line that is an expression is an element, `let` and `var` name things for the lines after them, and a comma may end an element. A trailing lambda may follow the `]`. See [Elements that depend on something](#elements-that-depend-on-something).
+- **Trailing lambdas.** A closure written in braces right after a call (on the same line) is its last argument; with no other arguments the parentheses can go. It goes to the next parameter by position, or to the last one when that takes a function and the next does not: `card.pressable(radius=8) { open() }` with `radius: Int = 0, label: String = "", onTap: (() -> ())? = nil`. Parameters come before `->`; without parameters, a closure that uses `it` takes one parameter named `it` (an `it` only used in closures inside it does not count). A closure with an implicit `it` inside another one is an error (E0112): name one of the parameters. Its body is a block, so the last expression is its value.
 
 ```suraes
 xs.map { it * 2 }
@@ -469,6 +469,10 @@ fun menu(isAdmin: Bool, names: [String]) -> [String] = [
     for (i, n) in names.enumerate() { "{i + 1}. {n}" },
 ]
 ```
+
+`..xs` gives all elements of the list `xs`, the way `[first, ..rest]` takes them apart in a
+pattern: `[title, ..cards, footer]`. It is an element of its own, also on a line of such a block
+or after the `->` of a `when`.
 
 All elements have one type, which the place of the list gives or else its first element. A
 fixed array and a map take no such elements.

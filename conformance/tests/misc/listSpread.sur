@@ -1,0 +1,37 @@
+// `..xs` among the elements of a list
+class N { k: String; c: [N] }
+fun T(s: String) -> N = N(k=s, c=[])
+fun Col(c: [N], gap: Int = 0) -> N = N(k="col", c=c)
+fun rows(n: Int) -> [N] = (0..<n).map { T("r{it}") }
+extension N { fun show() -> String = if self.c.isEmpty { self.k } else { "{self.k}({self.c.map { it.show() }.join(" ")})" } }
+enum S { idle; many([N]) }
+fun page(on: Bool, s: S, cards: [N]) -> N {
+    Col(gap=3) [
+        T("title")
+        ..cards
+        if on {
+            ..rows(2)
+            T("x")
+        }
+        for i in 0..<2 {
+            ..rows(i)
+        }
+        when s {
+            .idle -> {}
+            .many(l) -> ..l
+        }
+        ..cards.filter { it.k == "b" }
+    ]
+}
+fun main() {
+    let cards = [T("a"), T("b")]
+    print(page(true, .many([T("m")]), cards).show())
+    print(page(false, .idle, []).show())
+    let a = [1, 2]
+    let b = [0, ..a, 3, ..a]
+    print(b, [..a], [..[7, 8], 9])
+    var e: [Int?] = [nil, ..[some(4)]]
+    print(e.count)
+    let words = "a b".split(" ")
+    print([..words, "c"].join("-"))
+}

@@ -1,0 +1,60 @@
+// closures kept by who is called through `any P`, a type parameter, a function value or a
+// function inside a function
+class Box { f: () -> Int }
+protocol Holder { fun hold(f: () -> Int) -> Box }
+struct H {}
+extension H: Holder { fun hold(take f: () -> Int) -> Box = Box(f=f) }
+fun keep(take f: () -> Int) -> Box = Box(f=f)
+fun viaDyn(h: any Holder, xs: [Int]) -> Box { var n = xs.count
+    h.hold({ n += 1
+        n + xs[0] }) }
+fun viaF(g: (() -> Int) -> Box, s: String) -> Box { let t = s + "!"
+    g({ t.count }) }
+fun viaP[T: Holder](h: T, s: String) -> Box { let t = [s, s + "x"]
+    h.hold({ t[1].count }) }
+fun protocols() {
+    for i in 0..<50000 {
+        let b = viaDyn(H(), [i, i])
+        let c = viaF(keep, "abc{i}")
+        let d = viaP(H(), "q{i}")
+        let e = [i, i + 1, i + 2].map { "{it}" }
+        assertEq(b.f() + b.f(), 3 + 4 + 2 * i)
+        assertEq(c.f(), "abc{i}!".count)
+        assertEq(d.f(), "q{i}".count + 1)
+        assertEq(e.count, 3)
+    }
+}
+fun viaLocal(k: [Int]) -> () -> Int {
+    fun hold(f: () -> Int) -> () -> Int = f
+    let m = k.map { it + 1 }
+    hold({ m[0] })
+}
+fun viaLambda(k: [Int]) -> () -> Int {
+    let hold: (() -> Int) -> () -> Int = { f -> f }
+    let m = k.map { it + 1 }
+    hold({ m[0] })
+}
+fun some1(f: () -> Int) -> (() -> Int)? = some(f)
+fun inTuple(f: () -> Int) -> (Int, () -> Int) = (1, f)
+fun inMap(f: () -> Int) -> [String: () -> Int] = ["a": f]
+fun make(i: Int) -> [() -> Int] { let q = [i, i * 2]
+    var out: [() -> Int] = []
+    if let some(f) = some1({ q[0] }) { out.append(f) }
+    out.append(inTuple({ q[1] }).1)
+    out.append(inMap({ q[1] + 1 })["a"])
+    out }
+fun insides() {
+    for i in 0..<3000 {
+        let a = viaLocal([i, 2])
+        let b = viaLambda([i + 1])
+        let ks = make(i)
+        let z = [i, i, i].map { "{it}" }
+        assertEq(a() + b() + z.count, 2 * i + 6)
+        assertEq(ks[0]() + ks[1]() + ks[2](), 5 * i + 1)
+    }
+}
+fun main() {
+    protocols()
+    insides()
+    print("fine")
+}
