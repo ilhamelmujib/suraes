@@ -41,6 +41,19 @@ fun readConfig(path: String) -> Result[Config, Error] {
   ```
 
   A type converts to one other type this way, as it implements any generic protocol once; where another is needed, `mapErr` says so in place. The program may also call `into()` itself.
+- **Nothing to give back is `ok(())`.** Where a `Result[(), E]` is asked for, code that ends without a value gives `ok(())`: at the end of a function or closure, of a branch of an `if` or an arm of a `when` there, and at a bare `return`. Writing `ok(())` is allowed too. A last expression that has a value (`xs.pop()`) is an error, as before: discard it with `let _ = `.
+
+  ```suraes
+  fun save(user: User) -> Result[(), Error] {
+      if user.name.isEmpty {
+          return                          // ok(())
+      }
+      let text = json.encode(user)
+      fs.writeText("user.json", text)?
+      log("saved")
+  }                                       // ok(())
+  ```
+
 - **`Result` values must be used.** Ignoring one is a compile error. Use `let _ = f()` to discard it deliberately.
 
 ### A.2 The `Error` protocol and the `Error` type

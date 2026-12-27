@@ -1,0 +1,148 @@
+// A function that returns `Result[(), E]` and ends without a value gives `ok(())`, and so
+// does a bare `return`: also at the end of the branches of an `if`, a `when` and a `select`,
+// in closures and methods, and with a value to free on the way.
+enum Fault {
+    empty
+    bad(String)
+}
+
+fun check(s: String) -> Result[Int, Fault] {
+    if s.isEmpty {
+        return err(.empty)
+    }
+    if s.startsWith("x") {
+        return err(.bad(s + "!"))
+    }
+    ok(s.count)
+}
+
+fun plain(s: String) -> Result[(), Fault] {
+    let n = check(s)?
+    print("plain", n)
+}
+
+fun endsInLet(s: String) -> Result[(), Fault] {
+    let made = [s, s + "a"]
+    let _ = check(made[0])?
+}
+
+fun endsInAssign(s: String, inout out: [Int]) -> Result[(), Fault] {
+    out = [check(s)?]
+}
+
+fun endsInLoop(xs: [String]) -> Result[(), Fault] {
+    for x in xs {
+        if x == "stop" {
+            return
+        }
+        print("loop", check(x)?)
+    }
+}
+
+fun endsInIf(s: String) -> Result[(), Fault] {
+    if s == "a" {
+        print("a")
+    } else if s == "b" {
+        return
+    } else if s == "c" {
+        check("x" + s)?
+        print("not here")
+    } else if s == "d" {
+        return err(.empty)
+    }
+}
+
+fun branches(s: String) -> Result[(), Fault] {
+    if s == "a" {
+        print("then")
+    } else {
+        plain(s)
+    }
+}
+
+fun arms(n: Int) -> Result[(), Fault] {
+    when n {
+        0 -> print("zero")
+        1 -> err(.empty)
+        2 -> {
+            let _ = check("two")?
+        }
+        3 -> plain("three")
+        4 -> ok(())
+        5 -> {}
+        6 -> return
+        else -> when {
+            n > 100 -> print("big")
+            n > 50 -> err(.bad("{n}"))
+            else -> print("more")
+        }
+    }
+}
+
+fun nothing() -> Result[(), Fault] {}
+
+fun oneLine(s: String) -> Result[(), Fault] = print("one", s)
+
+class Log {
+    public lines: [String] = []
+
+    public fun add(s: String) -> Result[(), Fault] {
+        check(s)?
+        self.lines.append(s)
+    }
+}
+
+fun each(xs: [String], f: (String) -> Result[(), Fault]) -> Result[(), Fault] {
+    for x in xs {
+        f(x)?
+    }
+}
+
+fun taken(take xs: [String]) -> Result[(), Fault] {
+    defer print("left")
+    if xs.count > 1 {
+        return
+    }
+    let more = xs + ["b"]
+    print(more.count)
+}
+
+fun show(r: Result[(), Fault]) -> String = when r {
+    ok(_) -> "ok"
+    err(.empty) -> "empty"
+    err(.bad(s)) -> "bad {s}"
+}
+
+/// What the closure gives is not known before it is read.
+fun within[T](f: (Int) -> Result[T, Fault]) -> Result[T, Fault] {
+    print("begin")
+    let r = f(1)?
+    print("end")
+    ok(r)
+}
+
+fun main() -> Result[(), Fault] {
+    print(show(plain("ab")), show(plain("")), show(plain("xy")))
+    var out: [Int] = []
+    print(show(endsInLet("ab")), show(endsInLet("x")), show(endsInAssign("abc", &out)), show(endsInAssign("", &out)), out)
+    print(show(endsInLoop(["a", "stop", ""])), show(endsInLoop(["a", ""])), show(endsInLoop([])))
+    print(["a", "b", "c", "d", "e"].map { show(endsInIf(it)) })
+    print(show(branches("a")), show(branches("bb")), show(branches("")))
+    print([0, 1, 2, 3, 4, 5, 6, 7, 60, 101].map { show(arms(it)) })
+    print(show(nothing()), show(oneLine("line")))
+    let log = Log()
+    print(show(each(["a", "bc"]) { log.add(it) }), show(each(["d", ""]) { x -> log.add(x) }), log.lines)
+    print(show(each(["a", "xx"]) { x ->
+        let n = check(x)?
+        log.lines.append("{n}")
+    }), log.lines)
+    print(show(taken(["a"])), show(taken(["a", "b"])))
+    print(show(within { n -> print("in", n) }), show(within { n ->
+        if n == 1 {
+            return
+        }
+        plain("")?
+    }), show(within { _ -> plain("")? }), show(within { n -> ok(n) }.map { _ -> () }))
+    let r: Result[(), Fault] = if log.lines.isEmpty { err(.empty) } else { print("asked for") }
+    print(show(r))
+}

@@ -145,7 +145,7 @@ Neovim, Emacs and Sublime Text install from this repository: [editors/](editors/
 
 ## Packages
 
-Thirty-six packages for databases, messaging, storage, the web, AI and apps, written in suraes with
+Thirty-eight packages for databases, messaging, storage, the web, AI and apps, written in suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -364,6 +364,18 @@ Add one with `suraes add postgres`:
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-lease.svg?v=5" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/lease">lease</a></b><br>
       Locks, a number of seats, or a leader for all servers together, in Redis, PostgreSQL or memory. Who waits gets its turn in order, and a holder that dies is followed by the next.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-passkeys.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/passkeys">passkeys</a></b><br>
+      Signing in with a fingerprint, a face or a PIN instead of a password (WebAuthn): the server's part, and the few lines the page needs. No other package and no service.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-webhooks.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/webhooks">webhooks</a></b><br>
+      Checks the webhooks that come in, from GitHub, Stripe, Slack, Shopify and all who follow Standard Webhooks, and signs and sends your own. No other package and no service.
     </td>
   </tr>
 </table>

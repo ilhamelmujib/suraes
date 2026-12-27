@@ -346,14 +346,33 @@ public fun parseCert(der: [UInt8]) -> Cert? {
         unknownCritical=unknownCritical))
 }
 
-/// The two INTEGERs of a DER ECDSA signature.
+/// The two INTEGERs of an ECDSA signature in DER, without the zero in front that keeps one positive; `nil`
+/// for anything that is not exactly that: DER has one spelling for each signature.
 public fun ecdsaParts(sig: [UInt8]) -> ([UInt8], [UInt8])? {
-    let d = derAt(sig, 0, sig.count)?
-    let rs = children(sig, d)?
-    if rs.count != 2 {
+    // (for P-256 and P-384: at most 2 × 49 bytes and their heads, so that a length is one byte)
+    if sig.count < 8 || sig[0] != 0x30 || sig[1] >= 0x80 || Int(sig[1]) != sig.count - 2 {
         return nil
     }
-    some((intBytes(sig, rs[0]), intBytes(sig, rs[1])))
+    let (r, mid) = positive(sig, 2)?
+    let (s, end) = positive(sig, mid)?
+    if end == sig.count { some((r, s)) } else { nil }
+}
+
+/// The INTEGER above 0 at `from`, and where it ends.
+fun positive(b: [UInt8], from: Int) -> ([UInt8], Int)? {
+    if from + 3 > b.count || b[from] != 2 {
+        return nil
+    }
+    let n = Int(b[from + 1])
+    let at = from + 2
+    if n == 0 || n > b.count - at || b[at] >= 0x80 {
+        return nil
+    }
+    if b[at] != 0 {
+        return some((b[at:at + n], at + n))
+    }
+    // a zero stands only where the number would look negative
+    if n > 1 && b[at + 1] >= 0x80 { some((b[at + 1:at + n], at + n)) } else { nil }
 }
 
 /// Whether `signer`'s key made signature `sig` (algorithm OID `alg`) of `data`.

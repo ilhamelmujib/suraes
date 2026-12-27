@@ -11,10 +11,6 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Breaking
 
-- **A borrowed closure cannot be given to an optional or generic parameter.** In `fun each(f: (Row) -> ())`, a
-  call `read(st, f)` where `read` takes `((Row) -> ())?` is an error now ("parameter `f` is only borrowed"): such
-  a parameter may store what it gets, and `f` may be gone by then. Let `read` take a plain `(Row) -> ()`, or
-  declare `take f`.
 - **Private fields and methods are private.** The reference always said that a field or method
   without `public` belongs to its module, but the compiler did not check it. Now reading,
   writing or calling one from another module is an error (E0203), and so is a constructor
@@ -26,6 +22,37 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **Closures are kept without `take`.** `fun button(label: String, onTap: () -> ()) -> Button = Button(label, onTap)`
+  was an error ("parameter `onTap` is only borrowed"). Now a function may store, return or capture a parameter that
+  is a function: the compiler sees which ones do, also through the functions they pass it to, and the lambdas given
+  to those copy what they capture. `take` still works there. `suraes fix` takes it out, and the
+  `let tap = onTap` that was needed to use such a parameter in a closure.
+- **A list after a call on one line.** `Column(padding=14) [ Heading("Tidewater") ]` and `Row [ a, b ]`: with a space on
+  both sides of the `[`, as with `{ … }`. Until now the list had to have a line for each element, and this was read
+  as an index. `xs[0]` is one as before.
+- **`..xs` among the elements of a list.** `[title, ..cards, footer]` puts all elements of `cards` there, also on a
+  line of `Column [` and in an `if`, `when` or `for` in the list. It is the `[first, ..rest]` of patterns, the
+  other way round. `suraes fix` writes `[title] + cards` that way.
+- **A closure after a call reaches an optional last parameter.** With `onTap: (() -> ())? = nil` as the last parameter,
+  `card.pressable(radius=8) { open() }` was an error: the closure went to the next parameter by position. It goes to
+  the last one now, when that takes a function and the next does not.
+- **`suraes build --lib --entry NAME`** exports the program's `fun main()` as the C function `NAME`. An app for phones,
+  which is built as a library, needs only `fun main() { ui.run(…) }` with it: no `@export` and no `unsafe`.
+- **`suraes fix` writes a list where it is filled.** `var rows: [Node] = []` with the `if`s, `for`s, `rows.push(…)`
+  and `rows += …` right after it becomes one list literal, `[ if hasTitle { title() }, for x in xs { row(x) }, ..more ]`,
+  when it has two parts or more, is not read on the way and not changed later. It is also about twice as fast: a file it has
+  nothing for is checked once.
+- **`suraes fix` drops `some(…)` in more places**: in assignments, `let x: T? = …`, `return` and the last value of a
+  function, also in the branches of an `if` or `when`.
+- **No `ok(())` at the end.** A function that returns `Result[(), E]` and ends without a value gives `ok(())`, and
+  so does a bare `return`: also at the end of the branches of an `if` or a `when`, and in closures
+  (`db.write { t -> t.run(…)? … }`). `suraes fix` takes the `ok(())` out where nothing else changes.
+- **`suraes fix` knows two more shorter forms**: `if let some(x) = e` → `if let x = e` (`if let x` when both are the
+  same name; also `while let` and `let … else`), and `let _ = f()` → `f()` unless `f()` is a `Result`. A change that
+  does not fit is taken back alone, not with the whole file.
+- **`testing.settle(seconds)`** waits until the tasks from `task.spawnDetached` have ended. `suraes test` does so
+  before it says that a test leaked: a task that had just told its result, and was still letting go of what it
+  held, failed the test now and then.
 - **An import over several lines.** The names in `import pkg.ui.{ … }` may stand on lines of their own, with a
   comma after the last; `suraes fmt --wrap` breaks imports wider than 100 columns, and the editors complete names
   there. A project that also takes a suraes before 0.7 keeps them on one line.
@@ -607,6 +634,16 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **A function kept in a tuple can be called there**: `ways[0].1(x)`. It was "not supported yet".
+- **A closure kept by a function that is not known at the call.** A lambda given to a method through `any P` or a type
+  parameter, or to a function value, was compiled as one that is only called. When the function kept it (with
+  `take`), it read freed memory later. Such a lambda copies what it captures now.
+- **`suraes fmt` indents a chain after a broken call.** In `.pressable(`, its arguments on lines of their own, `)`, the
+  next `.testId(…)` went a level too deep, and the lines of `Column(…) [` below `fun f() =` one level too little.
+- **A task that is cancelled, or that panics, frees what it holds on x86-64 too** (Linux, Windows, Intel Macs). A
+  server there lost that memory with every task it cancelled. Programs are about 8% larger, as on arm64.
+- **A caught panic could crash the program** when a function it passed owned a value of more than 8 words (a struct of
+  nine strings), or, on Windows, one with a `Double` before a string.
 - **A value given for `(any P)?`, or to a function value that takes `any P`.** `hub(bus=ear)` leaked the object
   made round `ear`, and what the callee kept could be freed under it; `f(ear)` for a `f: (any P) -> ()` too.
   Both now make an object that owns the value and is freed after the call, as `f(x: any P)` did.
@@ -845,8 +882,6 @@ version is `0.x`, a minor release may break code: every such change is listed un
   bounds, and the message of a detached task's panic.
 - `xs.map { … }.toList()` with elements that are objects, lists, or strings leaked the
   first list.
-- On x86-64, where a panic does not free what the frames it passes own yet, a program that
-  handled a task's panic ended with a memory leak error.
 - Two `suraes run` (or `test`, `bench`, `build`) that started in the same microsecond used
   the same temporary files: one failed, or ran the other's program.
 - A method of protocol `P` that takes or returns `any P` crashed the compiler when a type
@@ -897,12 +932,12 @@ version is `0.x`, a minor release may break code: every such change is listed un
 - **A panic frees what the functions it unwinds through own** (ADR 0002). Before, the
   locals, `inout` values and call arguments of every function between the panic and
   the task boundary (or a `defer`) leaked, so a program that caught a panic with
-  `joinResult()` failed its leak check at the end of `main`. On arm64 (macOS and Linux)
-  the compiler now writes a small table after each function: where its owned values
+  `joinResult()` failed its leak check at the end of `main`. On arm64 and x86-64 (macOS,
+  Linux and Windows) the compiler now writes a small table after each function: where its owned values
   are at each call that can panic, and how to free them. The panic walks the frames
   and frees them. It costs nothing while no panic happens. Programs are about 18 KB
   larger (the walker, and tables of about 3% of the code), and compiling is about 5%
-  slower. x86-64 and WebAssembly still leak these values, as before.
+  slower.
 - **A computed panic message no longer leaks** (`panic("boom {n}")`): the text made for
   it was never freed.
 - **The value of a `scope` block or of a closure called in place no longer leaks when
@@ -948,6 +983,9 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Security
 
+- **`std.x509` and `std.tls` read an ECDSA signature only in its one DER spelling.** Longer lengths,
+  needless zeros, negative numbers and bytes after the end were let through. Nobody could sign with
+  them, but one signature could be written in several ways.
 - **Caches and temporary files live in a folder of your own.** `suraes` keeps the
   runtime object, the programs of `ai`, `chat`, `agent`, `serve` and `transcribe`, and the
   programs of `run`, `test`, `bench` and `repl` in `suraes/tmp` of your cache folder

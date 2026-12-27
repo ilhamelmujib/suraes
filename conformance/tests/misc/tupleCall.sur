@@ -1,0 +1,27 @@
+// a function kept in a tuple is called where it is, as one in a field
+
+struct Named {
+    way: (String, (String) -> String)
+}
+
+fun ways(mark: String) -> [(String, (String) -> String)] = [
+    ("twice", { s -> s + s }),
+    ("marked", { s -> "{mark}{s}{mark}" }),
+]
+
+fun one(n: Int) -> (Int, (Int) -> [Int]) = (n, { k -> [i * n for i in 0..<k] })
+
+fun main() {
+    let mark = "-{1 + 1}-"
+    let all = ways(mark)
+    print(all[0].1("ab"))
+    print((all[1].1)("ab" + mark))
+    for w in all {
+        print("{w.0}: {w.1("x{all.count}")}")
+    }
+    print(one(3).1(4))
+    let n = Named(way=all[1])
+    print(n.way.1("in a field"))
+    let nested = (1, (2, { a, b -> a * 10 + b }))
+    print(nested.1.1(3, 4))
+}

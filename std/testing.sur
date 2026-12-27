@@ -117,6 +117,14 @@ unsafe fun srHeapAllocs() -> Int
 /// starts counting, so only values made after it are counted.
 public fun liveBlocks() -> Int = unsafe { srHeapLive() }
 
+@extern("sr_tasks_settle")
+unsafe fun srTasksSettle(seconds: Double) -> Int
+
+/// Waits until every task from `task.spawnDetached` has ended, at most `seconds`; returns
+/// whether they have. A task that has told its result still holds what it captured for a
+/// moment. `suraes test` waits this way before it says that a test leaked.
+public fun settle(seconds: Double = 0.5) -> Bool = unsafe { srTasksSettle(seconds) } == 1
+
 /// Returns how many blocks `body` allocates per run, on average over `runs` runs after
 /// one warm-up run (like Go's `testing.AllocsPerRun`). Code that should not allocate
 /// can be pinned with `assert(testing.allocsPerRun { … } == 0)`.

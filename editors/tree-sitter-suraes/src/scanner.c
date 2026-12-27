@@ -331,11 +331,11 @@ bool tree_sitter_suraes_external_scanner_scan(void *payload, TSLexer *l, const b
   if (c == '[' && valid[LIST_OPEN] && spaced) {
     adv(l);
     l->mark_end(l);
-    while (l->lookahead == ' ' || l->lookahead == '\t' || l->lookahead == '\r') adv(l);
+    // a space or the end of the line after it, too (`Row [`, `Row [ a ]`)
     if (l->lookahead == '/') {
       adv(l);
       if (l->lookahead != '/') return false;
-    } else if (l->lookahead != '\n') {
+    } else if (l->lookahead != ' ' && l->lookahead != '\t' && l->lookahead != '\r' && l->lookahead != '\n') {
       return false;
     }
     l->result_symbol = LIST_OPEN;

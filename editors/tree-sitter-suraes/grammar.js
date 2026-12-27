@@ -420,6 +420,7 @@ module.exports = grammar({
         $.assignment,
         $._expression,
         $.labeled_loop,
+        $.spread_element,
       ),
 
     _block_item: ($) => choice($._declaration, $._statement),
@@ -592,7 +593,7 @@ module.exports = grammar({
 
     trailing_lambda: ($) => $.lambda_expression,
 
-    // `Column(gap=8) [` or `Row [`, a line for each element, `]`
+    // `Column(gap=8) [` or `Row [`, a line or a `,` after each element, `]`
     list_block: ($) =>
       seq(
         alias($._list_open, '['),
@@ -607,7 +608,11 @@ module.exports = grammar({
     unit_expression: (_) => seq('(', ')'),
     tuple_expression: ($) => seq('(', $._expression, choice(seq(',', ')'), seq(repeat1(seq(',', $._expression)), optional(','), ')'))),
 
-    list_expression: ($) => seq('[', commaSep($._expression), ']'),
+    list_expression: ($) => seq('[', commaSep(choice($._expression, $.spread_element)), ']'),
+
+    // `..xs` in a list, or in an `if`, `when` or `for` there: all elements of `xs`
+    spread_element: ($) => prec.right(seq('..', $._expression)),
+
     array_expression: ($) => seq('[', $._expression, ';', $._expression, ']'),
     map_expression: ($) => choice(seq('[', ':', ']'), seq('[', commaSep1pair($), ']')),
 
@@ -712,7 +717,7 @@ module.exports = grammar({
 
     condition_arm: ($) => seq(choice(field('condition', $._expression), 'else'), '->', field('body', $._arm_body)),
 
-    _arm_body: ($) => choice($.assignment, $._expression, alias($._arm_block, $.block)),
+    _arm_body: ($) => choice($.assignment, $._expression, $.spread_element, alias($._arm_block, $.block)),
 
     _arm_block: ($) => seq(alias($._body_open, '{'), blockBody($), '}'),
 

@@ -96,12 +96,14 @@ struct View {
 
 This is the price suraes pays: some patterns that are easy to write in Rust/C++ (borrowing iterators, views into a struct) are replaced with **CoW copies, indices, or classes**. In return, the entire language has not a single lifetime annotation.
 
+A parameter of function type (`onTap: () -> ()`) is the exception: it may be stored, returned or captured like any other value, and nothing says so in the declaration. The compiler sees which functions keep such a parameter, also through other functions it is passed to, and a lambda given to one of those copies what it captures (§4.6). `take` is allowed there and changes nothing.
+
 ## 4.6 Closures
 
 | Kind of closure | Example | How variables are captured |
 |---|---|---|
-| **Non-escaping**: written directly as an argument to a borrowed parameter | `xs.map { it * k }` | Borrows `k` (no copy) |
-| **Escaping**: stored (`let`, field, list), returned, or passed to a `take` parameter | `let f = { x -> x * k }` | **Copies** `k` when the closure is created (shares it if a closure changes `k`) |
+| **Non-escaping**: written directly as an argument, for a function that only calls it | `xs.map { it * k }` | Borrows `k` (no copy) |
+| **Escaping**: stored (`let`, field, list), returned, or passed to a function that keeps it, or that is called through `any P`, a type parameter or a function value | `let f = { x -> x * k }` | **Copies** `k` when the closure is created (shares it if a closure changes `k`) |
 | **`spawn` inside `scope`** | `scope { spawn work(data) }` | Borrows read-only (the scope guarantees the task finishes first) |
 
 A closure value is shared, not copied: like a class object, it is reference counted. When its last reference goes away (the end of a variable's scope, an overwritten field or element, a list that held it freed), the copies it made of its captures are released. A `fun` declared in a block holds no count on itself, so a function that calls itself is still freed.

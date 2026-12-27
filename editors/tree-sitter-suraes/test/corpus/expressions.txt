@@ -580,3 +580,61 @@ fun main() {
               (argument
                 (integer_literal))))
           (integer_literal))))))
+
+================================================================================
+A list after a call on one line
+================================================================================
+
+fun main() {
+    Row [ a, b ]
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (call_expression
+        (identifier)
+        (list_block
+          (identifier)
+          (identifier))))))
+
+================================================================================
+All elements of another list among those of a list
+================================================================================
+
+fun main() {
+    let a = [1, ..xs]
+    Column [
+        ..cards
+        if on { ..more }
+    ]
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (let_statement
+        (identifier)
+        (list_expression
+          (integer_literal)
+          (spread_element
+            (identifier))))
+      (call_expression
+        (identifier)
+        (list_block
+          (spread_element
+            (identifier))
+          (if_expression
+            (condition
+              (identifier))
+            (head_block
+              (spread_element
+                (identifier)))))))))
