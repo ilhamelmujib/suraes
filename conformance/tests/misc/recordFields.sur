@@ -1,0 +1,80 @@
+// Fields of a record that are not a plain scalar: an enum by its raw value, and a type that says itself
+// how it is read; alone, optional, in a list, and with a default.
+import std.record
+import std.record.{RecordField, RecordReader}
+
+@derive(Record)
+enum Status: String {
+    open
+    done = "finished"
+}
+
+@derive(Record)
+enum Level: Int {
+    low = 1
+    high = 9
+}
+
+struct Cents {
+    n: Int
+}
+
+extension Cents: RecordField {
+    public static fun fromField[R: RecordReader](r: R, at: Int, name: String) -> Result[Cents, Error] {
+        let n = r.fieldInt(at, name)?
+        if n < 0 { err(Error.msg("field {name}: below 0")) } else { ok(Cents(n: n)) }
+    }
+}
+
+@derive(Record)
+struct Order {
+    status: Status
+    level: Level
+    price: Cents
+    before: Status?
+    tip: Cents?
+    past: [Status]
+    kind: Status = .open
+}
+
+/// Values by name; a list is written with spaces between its items.
+struct Line {
+    values: [String: String] = [:]
+    items: [String] = []
+}
+
+extension Line: RecordReader {
+    fun fieldText(at: Int, name: String) -> Result[String, Error] =
+        if name == "" { ok(self.items[at]) } else { self.values.get(name).okOr(Error.msg("no {name}")) }
+
+    fun fieldInt(at: Int, name: String) -> Result[Int, Error] = ok((self.fieldText(at, name)?).parseInt()?)
+
+    fun fieldDouble(at: Int, name: String) -> Result[Double, Error] = ok((self.fieldText(at, name)?).parseDouble()?)
+
+    fun fieldBool(at: Int, name: String) -> Result[Bool, Error] = ok(self.fieldText(at, name)? == "true")
+
+    fun fieldIsNull(at: Int, name: String) -> Result[Bool, Error] = ok(!self.values.contains(name))
+
+    fun fieldList(at: Int, name: String) -> Result[Line, Error] = ok(Line(items: (self.fieldText(at, name)?).split(" ")))
+
+    fun itemCount() -> Int = self.items.count
+
+    fun hasField(at: Int, name: String) -> Bool = self.values.contains(name)
+}
+
+fun main() {
+    let full = ["status": "finished", "level": "9", "price": "250", "before": "open", "tip": "5", "past": "open finished", "kind": "finished"]
+    print(Order.fromRecord(Line(values: full)).unwrap())
+    var less = full
+    for k in ["before", "tip", "kind"] {
+        less.remove(k)
+    }
+    print(Order.fromRecord(Line(values: less)).unwrap())
+    for (k, v) in [("status", "done"), ("level", "2"), ("price", "-1"), ("past", "open shut")] {
+        var wrong = full
+        wrong[k] = v
+        if let .err(e) = Order.fromRecord(Line(values: wrong)) {
+            print(e.message())
+        }
+    }
+}

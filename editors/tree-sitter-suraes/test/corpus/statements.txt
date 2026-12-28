@@ -199,3 +199,55 @@ fun f() {
           (let_statement
             (identifier)
             (integer_literal)))))))
+
+================================================================================
+let else with a name for the error
+================================================================================
+
+fun f() {
+    let x = g() else { e -> return h(e) }
+    var y = g() else { _ ->
+        stop()
+        return
+    }
+    let z = g() else { return }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (let_statement
+        (identifier)
+        (call_expression
+          (identifier)
+          (arguments))
+        (error_block
+          (identifier)
+          (return_expression
+            (call_expression
+              (identifier)
+              (arguments
+                (argument
+                  (identifier)))))))
+      (var_statement
+        (identifier)
+        (call_expression
+          (identifier)
+          (arguments))
+        (error_block
+          (identifier)
+          (call_expression
+            (identifier)
+            (arguments))
+          (return_expression)))
+      (let_statement
+        (identifier)
+        (call_expression
+          (identifier)
+          (arguments))
+        (block
+          (return_expression))))))

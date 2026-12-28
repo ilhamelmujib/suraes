@@ -1,0 +1,16 @@
+enum Cbor { bytes([UInt8]), int(Int) }
+enum Body { bytes([UInt8]), none }
+fun a(n: Int) -> (Cbor, Int) { return (.int(n), n) }
+fun b(p: [UInt8]) -> (Cbor, Int)? {
+    if p.isEmpty { return nil }
+    return (.bytes(p), 1)
+}
+fun c(p: [UInt8]) -> (Cbor, Int)? {
+    if p.isEmpty { return nil }
+    (.bytes(p), 1)
+}
+fun d(p: [UInt8]) fails -> (Cbor, Int) { return (.bytes(p), 1) }
+fun e(p: [UInt8]) fails -> (Cbor, Int)? { (.bytes(p), 1) }
+fun f(p: [UInt8]) -> [(Cbor, Int)] = [(.bytes(p), 1)]
+fun g(p: [UInt8]) -> [Body]? = [.bytes(p), .none]
+fun main() { let x: (Cbor, Int)? = (.bytes([1]), 2); print(x.isSome()) }

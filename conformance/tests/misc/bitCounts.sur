@@ -1,0 +1,42 @@
+// trailingZeros, leadingZeros and countOnes: at the width of the type
+fun squares(set: UInt64) -> [Int] {
+    var out: [Int] = []
+    var rest = set
+    while rest != 0 {
+        out.append(rest.trailingZeros())
+        rest &= rest - 1
+    }
+    out
+}
+
+fun slow(x: UInt64) -> (Int, Int, Int) {
+    var ones = 0
+    var low = 64
+    var high = 64
+    for i in 0..<64 {
+        if (x >> i) & 1 == 1 {
+            ones += 1
+            if low == 64 { low = i }
+            high = 63 - i
+        }
+    }
+    (low, high, ones)
+}
+
+fun main() {
+    print(40.trailingZeros(), 0.trailingZeros(), 1.leadingZeros(), 0.leadingZeros(), 0b1011.countOnes(), 0.countOnes())
+    print((-1).trailingZeros(), (-1).leadingZeros(), (-1).countOnes(), Int.MIN.trailingZeros(), Int.MIN.countOnes())
+    print(UInt8(0).trailingZeros(), UInt8(1).leadingZeros(), UInt8(0).leadingZeros(), UInt8(255).countOnes(), UInt8(128).trailingZeros())
+    print(Int8(-1).countOnes(), Int8(-1).leadingZeros(), Int8(-128).trailingZeros(), Int8(-128).leadingZeros(), Int8(0).trailingZeros())
+    print(Int32(-1).countOnes(), Int32(-1).leadingZeros(), Int32(1).leadingZeros(), Int32(0).trailingZeros(), UInt32(0).leadingZeros(), UInt16(3).leadingZeros())
+    print(UInt64.MAX.countOnes(), UInt64(0).trailingZeros(), (UInt64(1) << 63).trailingZeros(), (UInt64(1) << 63).leadingZeros())
+    print(squares(0x8100_0000_0000_0081))
+    var seed = 88172645463325252
+    var wrong = 0
+    for i in 0..<2000 {
+        seed = seed.wrappingMul(6364136223846793005).wrappingAdd(1442695040888963407)
+        let x = UInt64.wrap(seed) >> (i % 64) << (i % 7)
+        if (x.trailingZeros(), x.leadingZeros(), x.countOnes()) != slow(x) { wrong += 1 }
+    }
+    print(wrong)
+}

@@ -1,0 +1,45 @@
+// a small list kept in variables (`let one = [P(…)]`) passed to a call that also reads
+// a field of an object (`open(b.id).gen(one)`): the list made for the call is freed,
+// also when `if let` does not match; and `Set(…).toList()` read in place is freed
+
+struct P {
+    n: Int
+    m: Int
+}
+
+class H {
+    let id: String
+    fun gen(l: [P]) -> Int = l.count
+}
+
+fun open(at: String) -> H = H(id: at)
+
+fun maybe(h: H, l: [P]) -> Int? = if l.count == 1 { h.id.count } else { nil }
+
+fun main() {
+    let b = open("a{1}")
+    let one = [P(n: 1, m: 2)]
+    let two = [P(n: 1, m: 2), P(n: 2, m: 2)]
+    print(open(b.id).gen(one))
+    let n = open(b.id).gen(two)
+    print(n)
+    if let k = maybe(open(b.id), one) { print("one {k}") } else { print("none") }
+    if let k = maybe(open(b.id), two) { print("two {k}") } else { print("none") }
+    if let k = maybe(b, one) && let j = maybe(open(b.id), two) { print("both {k} {j}") } else { print("not both") }
+    while let k = maybe(open(b.id), two) { print("never {k}") }
+    when maybe(open(b.id), one) {
+        nil -> print("none")
+        some(k) -> print("when {k}")
+    }
+    var sum = 0
+    for _ in 0..<3 {
+        sum += open(b.id).gen(two)
+    }
+    let f = { open(b.id).gen(one) }
+    print(sum + f())
+
+    let words = Set(["x{1}"])
+    print(words.toList().count, words.toList()[0], words.toList().first() ?? "")
+    let none: Set[String] = Set()
+    if let w = none.toList().first() { print(w) } else { print("empty") }
+}

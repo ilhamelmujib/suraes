@@ -1,0 +1,12 @@
+@@@ run
+@@@ stdout
+ok(User(id: "", name: "someone", age: 18, isOn: true, tags: ["new"], marks: [:], place: Place(city: "nowhere", zip: 1), note: some("none yet"), raw: 1))
+ok(User(id: "", name: "someone", age: 18, isOn: true, tags: ["new"], marks: [:], place: Place(city: "nowhere", zip: 1), note: nil, raw: null))
+ok(User(id: "u1", name: "Ana", age: 3, isOn: false, tags: [], marks: [:], place: Place(city: "nowhere", zip: 7), note: some("none yet"), raw: 1))
+err(Error("$.age: expected Int, found string \"3\""))
+err(Error("$.id: expected String, found null"))
+err(Error("$.tags[0]: expected String, found null"))
+err(Error("$.place.zip: expected Int, found null"))
+box
+ok(Page(items: [], first: 2))
+1000

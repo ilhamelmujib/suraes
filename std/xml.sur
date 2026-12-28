@@ -1,0 +1,503 @@
+//! Reading and writing XML: feeds, sitemaps, answers of older services, files of office
+//! programs.
+//!
+//! ```suraes
+//! import std.xml
+//!
+//! fun main() fails {
+//!     let feed = xml.parse("<rss><channel><title>News &amp; more</title><item id='1'/><item id='2'/></channel></rss>")?
+//!     let channel = feed.first("channel") ?? feed
+//!     print(channel.textOf("title") ?? "")                        // News & more
+//!     print(channel.all("item").compactMap { it.attribute("id") })  // ["1", "2"]
+//! }
+//! ```
+//!
+//! [parse] reads a whole document into [Element]s. It takes every well-formed document in
+//! UTF-8, and it is safe for text from strangers: a document type is skipped, so nothing
+//! is loaded from elsewhere and no entity of the document's own is put in (the way a
+//! small file grows to gigabytes), and elements lie at most [MAX_DEPTH] deep.
+//!
+//! Names are kept as they are written, with their prefix: `content:encoded` is found with
+//! `first("content:encoded")`. An entity that XML does not know, such as `&nbsp;` in many
+//! feeds, stays in the text as it is written.
+
+import std.net
+
+/// How deep elements may lie in each other.
+public const MAX_DEPTH = 500
+
+/// What stands inside an element.
+public enum Node {
+    /// An element.
+    element(Element)
+    /// Text, with its entities replaced.
+    text(String)
+}
+
+/// An element: its name, its attributes, and what is inside.
+public struct Element {
+    /// The name as it is written, with its prefix if it has one.
+    public name: String
+    /// The attributes, in order.
+    public attributes: [(String, String)] = []
+    /// The elements and the text inside, in order.
+    public nodes: [Node] = []
+
+    /// The elements directly inside.
+    public var children: [Element] {
+        var out: [Element] = []
+        for n in nodes {
+            if let .element(e) = n {
+                out.append(e)
+            }
+        }
+        out
+    }
+
+    /// All the text inside, also that of the elements inside.
+    public var text: String {
+        var parts: [String] = []
+        gather(self, &parts)
+        parts.join()
+    }
+
+    /// The value of the attribute `name`.
+    public fun attribute(name: String) -> String? {
+        for (k, v) in attributes {
+            if k == name {
+                return v
+            }
+        }
+        nil
+    }
+
+    /// The first element directly inside that is called `name`.
+    public fun first(name: String) -> Element? {
+        for n in nodes {
+            if let .element(e) = n {
+                if e.name == name {
+                    return e
+                }
+            }
+        }
+        nil
+    }
+
+    /// The elements directly inside that are called `name`.
+    public fun all(name: String) -> [Element] {
+        var out: [Element] = []
+        for n in nodes {
+            if let .element(e) = n {
+                if e.name == name {
+                    out.append(e)
+                }
+            }
+        }
+        out
+    }
+
+    /// The text of the first element directly inside that is called `name`, without the
+    /// space around it.
+    public fun textOf(name: String) -> String? = first(name).map { it.text.trim() }
+
+    /// The element as XML, on one line, with the text as it is.
+    public fun toString() -> String {
+        var parts: [String] = []
+        write(self, &parts)
+        parts.join()
+    }
+}
+
+fun gather(e: Element, inout parts: [String]) {
+    for n in e.nodes {
+        when n {
+            .text(t) -> parts.append(t)
+            .element(c) -> gather(c, &parts)
+        }
+    }
+}
+
+fun write(e: Element, inout parts: [String]) {
+    parts.append("<" + e.name)
+    for (k, v) in e.attributes {
+        parts.append(" {k}=\"{escape(v)}\"")
+    }
+    if e.nodes.isEmpty {
+        parts.append("/>")
+        return
+    }
+    parts.append(">")
+    for n in e.nodes {
+        when n {
+            .text(t) -> parts.append(escape(t))
+            .element(c) -> write(c, &parts)
+        }
+    }
+    parts.append("</{e.name}>")
+}
+
+/// `text` with the characters that mean something in XML written as entities, for text
+/// between tags and for the value of an attribute.
+public fun escape(text: String) -> String =
+    text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
+/// Reads a document: the element around everything.
+///
+/// @return an error that names the line, when the document is not well-formed.
+public fun parse(text: String) -> Result[Element, Error] = read(text.bytes())
+
+/// Reads a document from its bytes, which must be UTF-8; a byte order mark is skipped.
+public fun read(bytes: [UInt8]) -> Result[Element, Error] {
+    var p = Parser(b: bytes)
+    p.document()
+}
+
+const LT = 60
+const GT = 62
+const AMP = 38
+const SLASH = 47
+
+fun isSpace(c: Int) -> Bool = c == 32 || c == 10 || c == 13 || c == 9
+
+/// Whether `c` ends a name.
+fun endsName(c: Int) -> Bool = isSpace(c) || c == GT || c == SLASH || c == 61 || c == LT || c == 34 || c == 39 || c < 0
+
+struct Parser {
+    b: [UInt8]
+    at: Int = 0
+
+    /// The byte at `i`, -1 after the end.
+    fun byte(i: Int) -> Int = if i < b.count { Int(b[i]) } else { -1 }
+
+    fun fail[T](what: String, at: Int) -> Result[T, Error] {
+        var line = 1
+        for i in 0..<at.min(b.count) {
+            if b[i] == 10 {
+                line += 1
+            }
+        }
+        err(Error.msg("xml, line {line}: {what}"))
+    }
+
+    /// Whether `word` stands at the place reached.
+    fun sees(word: String) -> Bool {
+        let w = word.bytes()
+        for i in 0..<w.count {
+            if byte(at + i) != Int(w[i]) {
+                return false
+            }
+        }
+        true
+    }
+
+    /// The place where `word` stands next, from `from` on.
+    fun place(word: String, from: Int) -> Int? {
+        let w = word.bytes()
+        let head = w[0]
+        var i = from
+        while i + w.count <= b.count {
+            if b[i] == head {
+                var k = 1
+                while k < w.count && b[i + k] == w[k] {
+                    k += 1
+                }
+                if k == w.count {
+                    return i
+                }
+            }
+            i += 1
+        }
+        nil
+    }
+
+    /// The bytes from `from` to `to` as text.
+    fun cut(from: Int, to: Int) -> Result[String, Error] = when net.text(b, from, to) {
+        some(s) -> ok(s)
+        nil -> fail("the text is not UTF-8", from)
+    }
+
+    mutating fun skipSpace() {
+        while isSpace(byte(at)) {
+            at += 1
+        }
+    }
+
+    mutating fun document() -> Result[Element, Error] {
+        if byte(0) == 0xEF && byte(1) == 0xBB && byte(2) == 0xBF {
+            at = 3
+        }
+        skipSpace()
+        // the elements that are open, the outermost first
+        var open: [Element] = []
+        loop {
+            if open.isEmpty {
+                skipSpace()
+            }
+            if at >= b.count {
+                return if open.isEmpty { fail("there is no element", at) } else { fail("<{open[open.count - 1].name}> is not closed", at) }
+            }
+            if byte(at) != LT {
+                if open.isEmpty {
+                    return fail("text outside the element around everything", at)
+                }
+                let text = words()?
+                open[open.count - 1].nodes.append(.text(text))
+                continue
+            }
+            if sees("<!--") {
+                pass("-->", 4, "a comment")?
+                continue
+            }
+            if sees("<?") {
+                pass("?>", 2, "an instruction")?
+                continue
+            }
+            if sees("<![CDATA[") && !open.isEmpty {
+                let from = at + 9
+                pass("]]>", 9, "a CDATA section")?
+                let text = cut(from, at - 3)?
+                open[open.count - 1].nodes.append(.text(text))
+                continue
+            }
+            if sees("<!") {
+                doctype()?
+                continue
+            }
+            var done: Element? = nil
+            if byte(at + 1) == SLASH {
+                let start = at
+                at += 2
+                let name = name()?
+                skipSpace()
+                if byte(at) != GT {
+                    return fail("`>` is missing after </{name}", at)
+                }
+                at += 1
+                if open.isEmpty {
+                    return fail("</{name}> closes nothing", start)
+                }
+                let e = open[open.count - 1]
+                let _ = open.removeLast()
+                if e.name != name {
+                    return fail("</{name}> stands where <{e.name}> is to be closed", start)
+                }
+                done = e
+            } else {
+                let (e, isEmpty) = tag()?
+                if isEmpty {
+                    done = e
+                } else {
+                    if open.count >= MAX_DEPTH {
+                        return fail("elements lie more than {MAX_DEPTH} deep", at)
+                    }
+                    open.append(e)
+                }
+            }
+            if let e = done {
+                if open.isEmpty {
+                    after()?
+                    return ok(e)
+                }
+                open[open.count - 1].nodes.append(.element(e))
+            }
+        }
+    }
+
+    /// What may follow the last tag: space, comments and instructions.
+    mutating fun after() fails {
+        loop {
+            skipSpace()
+            if at >= b.count {
+                return
+            }
+            if sees("<!--") {
+                pass("-->", 4, "a comment")?
+            } else if sees("<?") {
+                pass("?>", 2, "an instruction")?
+            } else {
+                return fail("something follows the element around everything", at)
+            }
+        }
+    }
+
+    /// Goes on after the next `end`; `skip` bytes begin what it ends.
+    mutating fun pass(end: String, skip: Int, what: String) fails {
+        when place(end, at + skip) {
+            some(i) -> { at = i + end.byteCount() }
+            nil -> return fail("{what} has no end", at)
+        }
+    }
+
+    /// Skips `<!DOCTYPE …>`, with the declarations in it.
+    mutating fun doctype() fails {
+        let start = at
+        var depth = 0
+        var quote = 0
+        while at < b.count {
+            let c = byte(at)
+            if quote != 0 {
+                if c == quote {
+                    quote = 0
+                }
+            } else if sees("<!--") {
+                pass("-->", 4, "a comment")?
+                continue
+            } else if c == 34 || c == 39 {
+                quote = c
+            } else if c == LT {
+                depth += 1
+            } else if c == GT {
+                depth -= 1
+                if depth == 0 {
+                    at += 1
+                    return
+                }
+            }
+            at += 1
+        }
+        return fail("a declaration has no end", start)
+    }
+
+    mutating fun name() -> Result[String, Error] {
+        let from = at
+        while !endsName(byte(at)) {
+            at += 1
+        }
+        if at == from {
+            return fail("a name is missing", at)
+        }
+        cut(from, at)
+    }
+
+    /// A tag that opens an element, and whether it closes it too (`<a/>`).
+    mutating fun tag() -> Result[(Element, Bool), Error] {
+        let start = at
+        at += 1
+        var e = Element(name: name()?)
+        loop {
+            skipSpace()
+            let c = byte(at)
+            if c == GT {
+                at += 1
+                return ok((e, false))
+            }
+            if c == SLASH && byte(at + 1) == GT {
+                at += 2
+                return ok((e, true))
+            }
+            if c < 0 {
+                return fail("<{e.name} has no end", start)
+            }
+            let key = name()?
+            skipSpace()
+            if byte(at) != 61 {
+                return fail("the attribute `{key}` has no value", at)
+            }
+            at += 1
+            skipSpace()
+            let quote = byte(at)
+            if quote != 34 && quote != 39 {
+                return fail("the value of `{key}` is not in quotes", at)
+            }
+            let from = at + 1
+            var to = from
+            while byte(to) != quote {
+                if byte(to) < 0 {
+                    return fail("the value of `{key}` has no end", from)
+                }
+                to += 1
+            }
+            if e.attribute(key) != nil {
+                return fail("the attribute `{key}` stands twice", from)
+            }
+            e.attributes.append((key, plain(from, to)?))
+            at = to + 1
+        }
+    }
+
+    /// The text up to the next tag.
+    mutating fun words() -> Result[String, Error] {
+        let from = at
+        while at < b.count && byte(at) != LT {
+            at += 1
+        }
+        plain(from, at)
+    }
+
+    /// The bytes from `from` to `to` as text, with the entities replaced.
+    fun plain(from: Int, to: Int) -> Result[String, Error] {
+        var parts: [String] = []
+        var start = from
+        var i = from
+        while i < to {
+            if byte(i) != AMP {
+                i += 1
+                continue
+            }
+            // (an entity has a short name; a `&` alone is common in feeds)
+            var end = i + 1
+            while end < to && end - i < 12 && byte(end) != 59 && byte(end) != AMP {
+                end += 1
+            }
+            if end < to && byte(end) == 59 {
+                if let c = entity(cut(i + 1, end)?) {
+                    parts.append(cut(start, i)?)
+                    parts.append(c)
+                    start = end + 1
+                    i = end + 1
+                    continue
+                }
+            }
+            i += 1
+        }
+        if start == from {
+            return cut(from, to)
+        }
+        parts.append(cut(start, to)?)
+        ok(parts.join())
+    }
+}
+
+/// What the entity called `name` stands for: `&` for `amp`, `’` for `#8217` and `#x2019`; `nil` when XML
+/// does not know it. (HTML has many more by name, such as `nbsp`; those with a number are the same.)
+public fun entity(name: String) -> String? {
+    when name {
+        "amp" -> return "&"
+        "lt" -> return "<"
+        "gt" -> return ">"
+        "quot" -> return "\""
+        "apos" -> return "'"
+        else -> {}
+    }
+    if !name.startsWith("#") {
+        return nil
+    }
+    let code = if name.startsWith("#x") || name.startsWith("#X") { hexadecimal(name[2:]) } else { decimal(name[1:]) }
+    let c = code ?? 0
+    // (not a character: zero, half of a surrogate pair, or past the last one)
+    if c <= 0 || (c >= 0xD800 && c < 0xE000) || c > 0x10FFFF {
+        return nil
+    }
+    "{Char(c)}"
+}
+
+fun decimal(digits: String) -> Int? {
+    var n = 0
+    for d in digits.bytes() {
+        if d < 48 || d > 57 {
+            return nil
+        }
+        n = n * 10 + Int(d) - 48
+    }
+    if digits.isEmpty { nil } else { n }
+}
+
+fun hexadecimal(digits: String) -> Int? {
+    var n = 0
+    for d in digits.lowercased().bytes() {
+        let c = Int(d)
+        let v = if c >= 48 && c <= 57 { c - 48 } else if c >= 97 && c <= 102 { c - 87 } else { return nil }
+        n = n * 16 + v
+    }
+    if digits.isEmpty { nil } else { n }
+}

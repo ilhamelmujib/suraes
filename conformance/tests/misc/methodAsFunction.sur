@@ -1,0 +1,127 @@
+// a method or a case of an enum stands for the closure that only hands its values on
+
+enum Msg {
+    typed(String)
+    picked(Int, isNew: Bool)
+    done
+}
+
+class Desk {
+    log: [String] = []
+
+    fun send(m: Msg) {
+        self.log.append("{m}")
+    }
+
+    fun note(s: String, mark: String = "") {
+        self.log.append(s + mark)
+    }
+
+    fun close() {
+        self.log.append("closed")
+    }
+
+    fun start(p: Picker) {
+        p.pick(self.note)
+        p.pick(self.log.append)
+    }
+}
+
+class Picker {
+    fun pick(onPick: (String) -> ()) {
+        onPick("photo")
+    }
+}
+
+struct Page {
+    desk: Desk
+    onClose: () -> ()
+}
+
+struct Scale {
+    by: Int
+
+    fun of(x: Int) -> Int = x * self.by
+}
+
+fun follow(names: [String], change: (String) -> Msg) -> [Msg] = names.map(change)
+
+fun button(title: String, press: (() -> ())? = nil, later: (() -> ())? = nil) -> String {
+    if let press {
+        press()
+    }
+    if let later {
+        later()
+    }
+    title
+}
+
+fun two(f: (Int, Bool) -> Msg) -> Msg = f(4, true)
+
+fun kept(p: Page) -> [(String) -> ()] {
+    var out: [(String) -> ()] = []
+    for _ in 0..<2 {
+        out.append(p.desk.note)
+    }
+    out
+}
+
+/// After closures made for names, the variables that closures change are still the right ones.
+fun noted(names: [String], d: Desk) {
+    names.forEach(d.note)
+    names.forEach(d.note)
+}
+
+fun counted(size: Int) -> Int {
+    var seen = 0
+    let step = { n: Int ->
+        seen += n
+    }
+    step(size)
+    step(1)
+    seen * 10 + size
+}
+
+fun summed() -> Int {
+    var total = 0
+    let step = { n: Int ->
+        total += n
+    }
+    step(4)
+    total
+}
+
+fun main() {
+    let d = Desk()
+    noted(["p"], d)
+    print(counted(2), summed())
+    d.start(Picker())
+    for m in follow(["a", "b"], .typed) {
+        d.send(m)
+    }
+    for m in follow(["c"], Msg.typed) + ["d"].map(Msg.typed) {
+        d.send(m)
+    }
+    [Msg.done, two(.picked), two(Msg.picked)].forEach(d.send)
+    let p = Page(desk: d, onClose: d.close)
+    p.onClose()
+    for f in kept(p) {
+        f("kept")
+    }
+    // the first place that takes it, by position, as for any other argument
+    print(button("x", d.close))
+    print(button("y", later: p.desk.close))
+    let s = Scale(by: 10)
+    print([1, 2].map(s.of))
+    let f: (Int) -> Int = s.of
+    print(f(7))
+    let pick: ((String) -> ())? = d.note
+    if let pick {
+        pick("picked")
+    }
+    let make = Msg.typed
+    d.send(make("made"))
+    for l in d.log {
+        print(l)
+    }
+}

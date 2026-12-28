@@ -1,0 +1,71 @@
+// `compactMap`, `partition` and `firstIndex` of lists, and of what is read as a list.
+struct Task {
+    name: String
+    isDone: Bool = false
+    tags: [String] = []
+}
+
+class Node {
+    let name: String
+}
+
+fun words() -> [String] = ["a{1}", "bb{2}", "c{3}", "dd{4}"]
+
+fun firstLong(xs: [String]) fails String -> [String] {
+    xs.compactMap { x -> if x.count > 2 { "{x}!" } else { nil } }
+}
+
+fun main() {
+    // the nils are left out
+    print(["1", "x", "3"].compactMap { it.parseInt().ok() })
+    let gaps: [Double?] = [1.5, nil, 2.5, nil]
+    print(gaps.compactMap { it })
+    let names: [String?] = ["n{1}", nil, "n{2}"]
+    print(names.compactMap { it }, names.count)
+    print(words().compactMap { if it.count > 2 { "{it}!" } else { nil } })
+    print(firstLong(words()).ok() ?? [])
+    let none: [Int] = []
+    print(none.compactMap { some(it) }, words().compactMap { _ -> none.first })
+
+    // lists, structs, tuples and objects as elements
+    let tasks = [Task(name: "wash", isDone: true, tags: ["home{1}"]), Task(name: "write", tags: ["work{1}", "x"]), Task(name: "walk", isDone: true)]
+    print(tasks.compactMap { it.tags.first })
+    print(tasks.compactMap { if it.tags.isEmpty { nil } else { it.tags } })
+    print(tasks.compactMap { if it.isDone { (it.name, it.tags.count) } else { nil } })
+    var (done, open) = tasks.partition { it.isDone }
+    print(done.map { it.name }, open.map { it.name })
+    done[0].tags.append("changed")
+    open = []
+    print(done[0].tags, tasks[0].tags, open.count, tasks.count)
+    let nodes = [Node(name: "p{1}"), Node(name: "q{2}")]
+    let (p, others) = nodes.partition { it.name == "p1" }
+    print(p[0].name, others[0].name)
+    print(nodes.compactMap { if it.name == "q2" { it } else { nil } }.map { it.name })
+
+    // partition of what is only made for it, and as one value
+    print([1, 2, 3, 4].partition { it % 2 == 0 })
+    print(words().partition { it.count > 2 })
+    print(words().partition { it.count > 2 }.0, words().map { it + "z" }.partition { _ -> false }.1)
+    let halves = words().partition { it < "bz" }
+    print(halves.0.count, halves.1)
+
+    // the place of the first
+    print([3, 8, 5].firstIndex { it > 4 } ?? -1, [3].firstIndex { it > 4 } ?? -1)
+    print(words().firstIndex { it.startsWith("c") }, none.firstIndex { _ -> true })
+    if let i = tasks.firstIndex { !it.isDone } { print(tasks[i].name) }
+
+    // ranges, sets, maps and parts of lists
+    print((1..=9).compactMap { if it % 4 == 0 { it * 10 } else { nil } }, (1..=5).partition { it < 3 }, (5..<9).firstIndex { it == 7 })
+    let ages = ["bo": 31, "al": 27]
+    print(ages.compactMap { (k, v) -> if v > 30 { k } else { nil } })
+    let (old, young) = ages.partition { (_, v) -> v > 30 }
+    print(old, young)
+    print(Set(["x", "yy"]).partition { it.count > 1 }, words()[1:3].firstIndex { it == "c3" })
+
+    // chained, inside closures, and with a value kept outside
+    var seen = 0
+    let r = words().compactMap { w -> seen += 1; if seen > 2 { w } else { nil } }.partition { it == "c3" }
+    print(r, seen)
+    print([[1, 2], [], [3]].map { xs -> xs.firstIndex { it > 1 } ?? -1 })
+    print([["1", "b"], ["2"]].flatMap { xs -> xs.compactMap { it.parseInt().ok() } })
+}

@@ -52,3 +52,15 @@ extension Int {
     public fun euros() -> String = "{self} EUR"
     fun hidden() -> Int = self
 }
+
+public extension Point {
+    fun sum() -> Int = x + y
+    var isOrigin: Bool { x == 0 && y == 0 }
+    static fun origin() -> Point = Point(x: 0, y: 0)
+    internal fun label() -> String = tag
+}
+
+internal extension Point {
+    fun swapped() -> Point = Point(x: y, y: x)
+    public fun mirrored() -> Point = Point(x: -x, y: -y)
+}

@@ -118,7 +118,7 @@ Types and protocols are written in `UpperCamelCase`. Nearly everything else is
   There is no prefix for a conversion that uses up its argument. A function that keeps a
   value says so in its signature with `take`.
 - **Functions that build a value.** A static function is named for where the value comes
-  from, not after the type: `Color.fromHex("#c9a45c")`, `Uuid.fromBytes(b)`. A method that
+  from, not after the type: `Color.fromHex("#9fbab4")`, `Uuid.fromBytes(b)`. A method that
   creates a separate object to work with starts with `make`: `table.makeCursor()`.
 - **Write words out.** Abbreviate only what is a term in its own right: `sin`, `min`,
   `max`, `url`.
@@ -215,6 +215,9 @@ fun shippingLabel(orders: [Order], id: Int) -> String {
 }
 ```
 
+- Of a `Result` it takes the value too, and `else { e -> … }` names the error:
+  `let text = fs.readText(path) else { e -> return e.message() }`. Use `?` where the error
+  is only passed on.
 - `if let x { … }` is for a value that is needed only inside the block.
 - `??` gives a default, and `?.` continues a chain only while there is a value.
 - Two nested `if let` are the limit. Turn the outer ones into `let … else`.

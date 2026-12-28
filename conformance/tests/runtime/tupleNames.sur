@@ -1,0 +1,119 @@
+// Tuples with names for their parts: `(row: 3, loss: 0.2)`. The names are labels, a tuple
+// without them fits.
+import std.json
+
+struct Best {
+    at: (row: Int, loss: Double)
+    all: [(row: Int, loss: Double)] = []
+}
+
+enum Found {
+    none
+    one((name: String, size: Int))
+    two(first: (x: Int, y: Int), Int)
+}
+
+struct Box[T] {
+    value: T
+}
+
+fun best(xs: [Double]) -> (row: Int, loss: Double) {
+    var b = (row: -1, loss: 1.0e9)
+    for (i, x) in xs.enumerate() {
+        if x < b.loss { b = (i, x) }
+    }
+    b
+}
+
+fun parts(name: String) fails -> (stem: String, ending: String) {
+    let ps = name.split(".")
+    if ps.count != 2 { return err(Error.msg("no ending")) }
+    (ps[0], ps[1])
+}
+
+fun first[T](xs: [T]) -> T = xs[0]
+
+protocol Place {
+    fun at() -> (x: Int, y: Int)
+    fun all() -> [(Int, Int)]
+}
+
+struct Dot: Place {
+    fun at() -> (Int, Int) = (1, 2)
+    fun all() -> [(x: Int, y: Int)] = [at()]
+}
+
+fun size() -> (width: Int, height: Int)? = (3, 4)
+
+fun moved(inout p: (x: Int, y: Int)) {
+    p.x += 10
+    p.1 = 7
+}
+
+fun main() {
+    // values, types, `.0`, taking apart
+    let b = best([3.0, 0.5, 2.0])
+    print(b.row, b.loss, b.0, b.1, b)
+    let (row, loss) = b
+    print(row, loss, best([2.5]).loss)
+
+    // a tuple without names fits, both ways and inside a list
+    let plain: (Int, Double) = b
+    let pairs = [1, 2].zip([0.5, 0.25])
+    let rows: [(row: Int, loss: Double)] = pairs
+    print(plain, pairs, rows)
+    print(rows.map { it.loss }.sum(), rows.sortedBy { it.loss }.map { it.row }, first(rows).row, rows.last?.loss)
+    let back: [(Int, Double)] = rows
+    print(back == pairs, rows == pairs, b == (1, 0.5), b < (row: 2, loss: 0.0))
+
+    // in structs, enums, optionals, generics, maps
+    print(Best(at: b, all: rows), Best(at: (1, 2.0)).at.loss)
+    print(Found.one((name: "a", size: 2)), Found.two(first: (1, 2), 3), Found.none)
+    print(size(), size()?.width, size().map { it.width * it.height })
+    print(Box(value: (x: 1, y: 2)), Box(value: (x: 1, y: 2)).value.y)
+    var seen: [(x: Int, y: Int): String] = [:]
+    seen[(1, 2)] = "a"
+    seen[(x: 1, y: 2)] = "b"
+    print(seen, Set([(x: 1, y: 1), (1, 1)]).count)
+    print("{b} {b.loss:.2} {rows[0]} {[(at: (x: 1, y: 2), n: 1)]}")
+
+    // changing a part
+    var p = (x: 1, y: 2)
+    p.x = 5
+    p.y += 1
+    print(p)
+    moved(&p)
+    print(p)
+    var ps = [(x: 1, y: 2), (x: 3, y: 4)]
+    ps[1].x = 9
+    print(ps, ps[1].x)
+    let words = (first: "a" + "b", rest: ["c", "d"])
+    print(words.first, words.rest, words.rest.count, words)
+
+    // a function as a part, nested names, patterns
+    let op = (name: "twice", run: { n: Int -> n * 2 })
+    print(op.run(4), (op.run)(5), op.name)
+    let deep = (at: (x: 1, y: 2), n: 3)
+    print(deep.at.y, deep)
+    when b {
+        (1, l) -> print("one", l)
+        _ -> print("other")
+    }
+    for (r, l) in rows { print(r, l) }
+    print({ c: (row: Int, loss: Double) -> c.row }(b))
+    when parts("a.txt") {
+        ok(p) -> print(p.stem, p.ending, p)
+        err(e) -> print(e)
+    }
+
+    // JSON: an array, with or without names
+    print(json.encode(b), json.encode(rows))
+    let again: Result[(row: Int, loss: Double), Error] = json.decode[(row: Int, loss: Double)]("[4,0.5]")
+    print(again)
+    let mixed = if b.row == 1 { b } else { (0, 0.0) }
+    print(mixed.loss)
+    let other = if b.row == 1 { some((3, 4)) } else { some((n: 1, m: 2)) }
+    print(other?.n, other)
+    let d: any Place = Dot()
+    print(d.at().x, d.all()[0].1, d.at())
+}

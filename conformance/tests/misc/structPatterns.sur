@@ -1,0 +1,70 @@
+// patterns for structs and objects: their fields, by place or by name
+struct Point {
+    x: Int
+    y: Int
+}
+
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+
+class Node {
+    name: String
+    at: Point
+    next: Node?
+}
+
+enum Shape {
+    line(Point, Point)
+    dot(Point)
+}
+
+fun told(p: Point) -> String = when p {
+    Point(0, 0) -> "origin"
+    Point(x: 0, ..) -> "on y"
+    Point(y: 0, x: n) if n > 0 -> "right {n}"
+    Point(x, y) -> "{x},{y}"
+}
+
+fun shape(s: Shape) -> String = when s {
+    .line(Point(x: a, ..), Point(x: b, ..)) if a == b -> "upright at {a}"
+    .line(from, Point(x, y)) -> "{from} to {x} {y}"
+    .dot(Point(..)) -> "dot"
+}
+
+fun texts(p: Pair[String, [Int]]) -> String = when p {
+    Pair("a", _) -> "a"
+    Pair(t, [n, ..rest]) -> "{t} {n} {rest}"
+    Pair(second: s, first: t) -> "{t} {s}"
+}
+
+fun names(n: Node) -> String = when n {
+    Node(name, _, nil) -> name
+    Node(name: a, next: some(Node(name: b, ..)), ..) -> "{a} then {b}"
+}
+
+fun main() {
+    print(told(Point(0, 0)), told(Point(0, 2)), told(Point(3, 0)), told(Point(-3, 0)), told(Point(3, 4)))
+    print(shape(.line(Point(1, 2), Point(1, 5))), shape(.line(Point(1, 2), Point(3, 4))), shape(.dot(Point(1, 1))))
+    print(texts(Pair("a", [])), texts(Pair("b" + "c", [1, 2, 3])), texts(Pair("d" + "e", [])))
+    let last = Node(name: "l" + "ast", at: Point(1, 1), next: nil)
+    let n = Node(name: "fi" + "rst", at: Point(2, 1), next: last)
+    print(names(n), names(last), names(Node(name: "t" + "mp", at: Point(0, 0), next: n)))
+    when n {
+        Node(name, Point(x, _), _) -> {
+            n.name = "other"
+            n.at = Point(9, 9)
+            print(name, x, n.name)
+        }
+    }
+    let Point(a, b) = Point(7, 8)
+    print(a, b)
+    for Point(x, y) in [Point(1, 2), Point(3, 4)] {
+        print(x * y)
+    }
+    if let Pair(first, _) = [Pair("p" + "q", 1)].first {
+        print(first)
+    }
+    print([Point(5, 6), Point(7, 8)].map { p -> when p { Point(x, y) -> x + y } })
+}

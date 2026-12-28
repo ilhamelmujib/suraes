@@ -15,7 +15,9 @@
 //! from a [RecordReader]: field `k` (0 for the first) with its name, so that a reader
 //! can match fields to its columns by position or by name. A field may be an
 //! integer, `Double`, `Bool`, or `String`, another struct with `@derive(Record)`, a list
-//! of any of these, or an optional of one of them (a missing value is `nil`). Structs and
+//! of any of these, or an optional of one of them (a missing value is `nil`). An enum with raw
+//! values and `@derive(Record)` is read by its raw value, and any type that implements
+//! [RecordField] says itself how it is read (`std.decimal`'s `Decimal` does). Structs and
 //! lists inside a record need a reader that has them ([RecordReader.fieldRecord],
 //! [RecordReader.fieldList]): a document database's, not a table's rows. A field with a default keeps it when the record does not have
 //! the field ([RecordReader.hasField]): `SELECT id, title` fills a `Todo` whose
@@ -67,6 +69,27 @@ public protocol Record {
     static fun fromRecord[R: RecordReader](r: R) -> Result[Self, Error]
 }
 
+/// A type that a field of a record can have: a struct or an enum with raw values gets it from
+/// `@derive(Record)`; a type that is kept as one value implements it by hand.
+///
+/// ```
+/// /// Kept as text: `#a1b2c3`.
+/// extension Color: record.RecordField {
+///     public static fun fromField[R: record.RecordReader](r: R, at: Int, name: String) -> Result[Color, Error] {
+///         let text = r.fieldText(at, name)?
+///         Color.parse(text).okOr(Error.msg("field {name}: `{text}` is no colour"))
+///     }
+/// }
+/// ```
+public protocol RecordField {
+    /// The value of field `at` of `r`, named `name` (`""` for an item of a list).
+    static fun fromField[R: RecordReader](r: R, at: Int, name: String) -> Result[Self, Error]
+}
+
+/// The error for a value that is no case of the enum `type` (what `@derive(Record)` calls).
+public fun noCase(name: String, raw: String, type: String) -> Error =
+    Error.msg("{if name == "" { "an item of a list" } else { "field {name}" }}: `{raw}` is no case of {type}")
+
 /// The integers of the list at field `at` of `r` (what `@derive(Record)` calls for a
 /// field `[Int]`).
 public fun readInts[R: RecordReader](r: R, at: Int, name: String) -> Result[[Int], Error] {
@@ -116,14 +139,14 @@ public fun readTexts[R: RecordReader](r: R, at: Int, name: String) -> Result[[St
     ok(out)
 }
 
-/// The records of the list at field `at` of `r`, each a `T`.
-public fun readRecords[R: RecordReader, T: Record](r: R, at: Int, name: String) -> Result[[T], Error] {
+/// The items of the list at field `at` of `r`, each a `T`.
+public fun readRecords[R: RecordReader, T: RecordField](r: R, at: Int, name: String) -> Result[[T], Error] {
     let l = r.fieldList(at, name)?
     let n = l.itemCount()
     var out: [T] = []
     out.reserveCapacity(n)
     for i in 0..<n {
-        out.append(T.fromRecord(l.fieldRecord(i, "")?)?)
+        out.append(T.fromField(l, i, "")?)
     }
     ok(out)
 }

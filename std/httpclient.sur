@@ -14,7 +14,9 @@
 //! ```
 //!
 //! A `Client` is shared by tasks (it is `Sync`): make one for the app and use it everywhere,
-//! so its connections are kept. `std.http`'s `get`, `post` and `request` stay as they are: they
+//! so its connections are kept. A kept connection that the server closes just then is replaced and
+//! the request goes out again, but not a `POST` or `PATCH` that the server may have seen: that is an
+//! error, unless it has an `Idempotency-Key`. `std.http`'s `get`, `post` and `request` stay as they are: they
 //! open a connection for each request.
 import std.compress
 import std.file.{File}
@@ -144,12 +146,32 @@ fun sizeOf(p: Piece) -> Result[Int, Error] {
 
 // ---------- responses ----------
 
+/// How long the parts of a request took, in seconds.
+public struct Timing {
+    /// finding the address of the server and connecting to it; 0 over a kept connection
+    public connecting: Double = 0.0
+    /// agreeing on keys (TLS); 0 over a kept connection, and for `http://`
+    public securing: Double = 0.0
+    /// sending the request
+    public sending: Double = 0.0
+    /// from the last byte sent to the first of the answer
+    public waiting: Double = 0.0
+    /// from the first byte of the answer to the last
+    public receiving: Double = 0.0
+
+    /// All of it.
+    public var total: Double { connecting + securing + sending + waiting + receiving }
+}
+
 /// What the server answered.
 public struct Response {
     /// the status code
     public status: Int
     /// the headers, with lowercase names; repeated ones joined with ", "
     public headers: [String: String]
+    /// each header line as it came, in order: the name as the server spells it, and repeated ones apart,
+    /// which `set-cookie` needs (a cookie may hold a comma). In a browser, as `headers`.
+    public headerLines: [(String, String)] = []
     /// the body (empty when it went to a file), unpacked if it came gzipped
     public body: [UInt8] = []
     /// the URL that answered, after redirects
@@ -158,6 +180,14 @@ public struct Response {
     public reused: Bool = false
     /// whether the body was longer than the client's `maxBody`, and only its start is here
     public isCut: Bool = false
+    /// how long it took (of the last request, after redirects); in a browser nothing is known of it
+    public timing: Timing = Timing()
+
+    /// The values of the header `name` (any case), one for each time it came.
+    public fun values(name: String) -> [String] {
+        let n = name.lowercased()
+        self.headerLines.filter { h -> h.0.lowercased() == n }.map { h -> h.1 }
+    }
 
     /// The body as text.
     public fun text() -> Result[String, Error] = when net.text(self.body) {
@@ -215,6 +245,9 @@ class Link {
     let raw: net.Conn
     let sec: Mutex[tls.TlsConn?]
     let secure: Bool
+    /// how long connecting took, and TLS
+    let connecting: Double = 0.0
+    let securing: Double = 0.0
     /// when it was put back in the pool, in milliseconds
     idleSince: Atomic[Int] = Atomic(0)
 
@@ -267,13 +300,19 @@ fun nowMs() -> Int = Int(time.now() * 1000.0)
 
 /// Why one exchange failed, and whether the server had answered nothing yet (then a kept
 /// connection that it had closed is the likely cause, and the request is tried again once
-/// on a new one).
+/// on a new one). After a `whole` request the server may have done what it asks all the same.
 struct Fail {
     error: Error
     early: Bool = false
+    whole: Bool = false
 }
 
-fun failed(msg: String, early: Bool = false) -> Fail = Fail(error: Error.msg(msg), early: early)
+fun failed(msg: String, early: Bool = false, whole: Bool = false) -> Fail = Fail(error: Error.msg(msg), early: early, whole: whole)
+
+/// Whether a request that the server may have seen can go out once more without harm: its method says so (RFC 9110, 9.2.2), or
+/// it has a key by which the server knows it again.
+fun repeatable(method: String, headers: [String: String]) -> Bool =
+    ["GET", "HEAD", "PUT", "DELETE", "OPTIONS", "TRACE"].contains(method) || headers.keys().any { it.lowercased() == "idempotency-key" }
 
 // ---------- the client ----------
 
@@ -283,7 +322,8 @@ public class Client {
     public let timeout: Double = 30.0
     /// the `User-Agent` sent unless a request gives its own
     public let userAgent: String = "suraes"
-    /// how many redirects are followed before giving up
+    /// how many redirects are followed before giving up; with 0, the redirect itself is the answer.
+    /// `Authorization`, `Cookie` and `Proxy-Authorization` do not go along to another server
     public let maxRedirects: Int = 10
     /// how many idle connections are kept for each server
     public let maxIdlePerHost: Int = 4
@@ -293,6 +333,11 @@ public class Client {
     public let roots: [Cert] = []
     /// whether `https://` servers are checked (their chain and their name)
     public let verify: Bool = true
+    /// the SHA-256 (hex, either case) that the certificate of an `https://` server must have, for a
+    /// server known from before; it takes the place of the chain and name checks
+    public let fingerprint: String = ""
+    /// who this client is, for `https://` servers that ask for a certificate
+    public let identity: tls.Identity? = nil
     /// In a browser (WebAssembly in a page): whether cookies and sign-in headers of the page's
     /// site go with a request to another site (`fetch`'s `credentials: "include"`). The server must
     /// allow it. Everywhere else a client has no cookies, and this does nothing.
@@ -368,12 +413,13 @@ public class Client {
         var m = method.uppercased()
         var at = target
         var b = body
+        var h = headers
         var hops = 0
         loop {
-            let r = self.once(m, at, b, headers, call, toFile, onUpload, onDownload, onData).mapErr { e -> Error.msg("{m} {at}: {e.message()}") }?
+            let r = self.once(m, at, b, h, call, toFile, onUpload, onDownload, onData).mapErr { e -> Error.msg("{m} {at}: {e.message()}") }?
             let loc = r.headers.get("location") ?? ""
             let moved = r.status == 301 || r.status == 302 || r.status == 303 || r.status == 307 || r.status == 308
-            if !moved || loc == "" {
+            if !moved || loc == "" || self.maxRedirects == 0 {
                 var out = r
                 out.url = at
                 return ok(out)
@@ -382,7 +428,16 @@ public class Client {
             if hops > self.maxRedirects {
                 return err(Error.msg("{m} {target}: more than {self.maxRedirects} redirects"))
             }
-            at = resolve(at, loc)
+            let next = resolve(at, loc)
+            if !sameServer(at, next) {
+                // meant for the first server only: the next one could use them in the name of the user
+                for name in h.keys() {
+                    if ["authorization", "cookie", "proxy-authorization"].contains(name.lowercased()) {
+                        h.remove(name)
+                    }
+                }
+            }
+            at = next
             if r.status == 303 || ((r.status == 301 || r.status == 302) && m == "POST") {
                 if m != "HEAD" {
                     m = "GET"
@@ -434,6 +489,7 @@ public class Client {
             if let some(c) = call {
                 c.attach(some(link.raw))
             }
+            let began = time.now()
             let res = self.exchange(link, m, head, pieces, total, call, toFile, onUpload, onDownload, onData)
             if let some(c) = call {
                 c.attach(nil)
@@ -447,6 +503,11 @@ public class Client {
                     }
                     var out = resp
                     out.reused = reused
+                    out.timing.sending = (time.now() - began - resp.timing.total).max(0.0)
+                    if !reused {
+                        out.timing.connecting = link.connecting
+                        out.timing.securing = link.securing
+                    }
                     return ok(out)
                 }
                 err(f) -> {
@@ -454,7 +515,7 @@ public class Client {
                     if cancelledNow(call) {
                         return err(Error.msg("cancelled"))
                     }
-                    if reused && f.early && tries == 0 {
+                    if reused && f.early && tries == 0 && (!f.whole || repeatable(m, headers)) {
                         tries += 1
                         continue
                     }
@@ -550,7 +611,9 @@ public class Client {
     /// A new connection.
     fun open(scheme: String, host: String, port: Int) -> Result[Link, Error] {
         let addr = if host.contains(":") { "[{host}]:{port}" } else { "{host}:{port}" }
+        let began = time.now()
         let c = net.connect(addr, timeout: self.timeout)?
+        let connected = time.now()
         if let some(f) = self.allows {
             let peer = c.peerAddress()
             if !f("{scheme}://{addr}", peer) {
@@ -561,10 +624,10 @@ public class Client {
         c.setTimeout(self.timeout)
         self.opened.add(1)
         if scheme == "https" {
-            let t = tls.client(c, tls.Config(serverName: host, verifyChain: self.verify, verifyName: self.verify, roots: self.roots))?
-            return ok(Link(raw: c, sec: Mutex(some(t)), secure: true))
+            let t = tls.client(c, tls.Config(serverName: host, verifyChain: self.verify, verifyName: self.verify, roots: self.roots, fingerprint: self.fingerprint, identity: self.identity))?
+            return ok(Link(raw: c, sec: Mutex(some(t)), secure: true, connecting: connected - began, securing: time.now() - connected))
         }
-        ok(Link(raw: c, sec: Mutex(nil), secure: false))
+        ok(Link(raw: c, sec: Mutex(nil), secure: false, connecting: connected - began))
     }
 
     /// Sends the request on `link` and reads the answer: the response, and whether the
@@ -803,12 +866,14 @@ unsafe fun browserExchange(m: String, target: String, hs: String, body: [UInt8],
         hn = Int(hostHeaders(Int32(h), UInt32(mem.transmute[Int](hb)), UInt32(cap)))
     }
     var headers: [String: String] = [:]
+    var lines: [(String, String)] = []
     if hn > 0 {
         for line in (net.text(bytesIn(hb, hn)) ?? "").split("\n") {
             if let some((name, value)) = line.splitOnce(":") {
                 let n = name.trim().lowercased()
                 let v = value.trim()
                 headers[n] = if let some(old) = headers.get(n) { "{old}, {v}" } else { v }
+                lines.append((name.trim(), v))
             }
         }
     }
@@ -868,7 +933,7 @@ unsafe fun browserExchange(m: String, target: String, hs: String, body: [UInt8],
     if headers.containsKey("content-encoding") {
         out.remove("content-length")
     }
-    ok(Response(status: st, headers: out, body: sink.data))
+    ok(Response(status: st, headers: out, headerLines: lines, body: sink.data))
 }
 
 // ---------- reading an answer ----------
@@ -990,18 +1055,24 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
     var status = 0
     var version = ""
     var headers: [String: String] = [:]
+    var lines: [(String, String)] = []
+    let asked = time.now()
+    var answered = asked
     loop {
         end = headEnd(buf, 0)
         if end < 0 {
             let n = when link.readInto(&buf) {
                 ok(k) -> k
-                err(e) -> return err(Fail(error: if cancelledNow(call) { Error.msg("cancelled") } else { e }, early: got == 0))
+                err(e) -> return err(Fail(error: if cancelledNow(call) { Error.msg("cancelled") } else { e }, early: got == 0, whole: true))
             }
             if cancelledNow(call) {
                 return err(failed("cancelled"))
             }
             if n == 0 {
-                return err(failed("the server closed the connection without answering", early: got == 0))
+                return err(failed("the server closed the connection without answering", early: got == 0, whole: true))
+            }
+            if got == 0 {
+                answered = time.now()
             }
             got += n
             if buf.count > 1 << 20 {
@@ -1010,8 +1081,8 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
             continue
         }
         let text = net.text(buf, from: 0, to: end) ?? ""
-        let lines = text.split("\r\n")
-        let first = lines[0].split(" ")
+        let rows = text.split("\r\n")
+        let first = rows[0].split(" ")
         if first.count < 2 || !first[0].startsWith("HTTP/1.") {
             return err(failed("the answer is not HTTP/1.x"))
         }
@@ -1021,11 +1092,13 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
             err(_) -> return err(failed("the answer has a bad status"))
         }
         headers = [:]
-        for k in 1..<lines.count {
-            if let some((name, value)) = lines[k].splitOnce(":") {
+        lines = []
+        for k in 1..<rows.count {
+            if let some((name, value)) = rows[k].splitOnce(":") {
                 let n = name.trim().lowercased()
                 let v = value.trim()
                 headers[n] = if let some(old) = headers.get(n) { "{old}, {v}" } else { v }
+                lines.append((name.trim(), v))
             }
         }
         if status >= 100 && status < 200 && status != 101 {
@@ -1067,7 +1140,7 @@ fun readAnswer(link: Link, m: String, call: Call?, toFile: String, onDownload: (
     }
     let closeAsked = (headers.get("connection") ?? "").lowercased().contains("close")
     let keep = keepBody && version == "HTTP/1.1" && !closeAsked
-    ok((Response(status: status, headers: hs, body: body, isCut: sink.cut), keep))
+    ok((Response(status: status, headers: hs, headerLines: lines, body: body, isCut: sink.cut, timing: Timing(waiting: answered - asked, receiving: time.now() - answered)), keep))
 }
 
 /// Reads the body that starts at `pos` of `buf` into `sink`: whether the connection is left
@@ -1278,36 +1351,16 @@ fun groups(text: String) -> [Int]? {
     some(out)
 }
 
+/// Whether two URLs have the same scheme, host and port.
+fun sameServer(a: String, b: String) -> Bool {
+    let x = url.parse(a).ok() ?? return false
+    let y = url.parse(b).ok() ?? return false
+    let port = { u: url.Url -> u.port() ?? (if u.scheme() == "https" { 443 } else { 80 }) }
+    x.scheme() == y.scheme() && x.host().lowercased() == y.host().lowercased() && port(x) == port(y)
+}
+
 /// The URL `loc` names, seen from `base` (absolute, from the host's root, or relative).
 fun resolve(base: String, loc: String) -> String {
-    if loc.startsWith("http://") || loc.startsWith("https://") {
-        return loc
-    }
-    let u = when url.parse(base) {
-        ok(x) -> x
-        err(_) -> return loc
-    }
-    let scheme = u.scheme()
-    if loc.startsWith("//") {
-        return "{scheme}:{loc}"
-    }
-    let host = if u.host().contains(":") { "[{u.host()}]" } else { u.host() }
-    let origin = when u.port() {
-        some(p) -> "{scheme}://{host}:{p}"
-        nil -> "{scheme}://{host}"
-    }
-    if loc.startsWith("/") {
-        return "{origin}{loc}"
-    }
-    let path = u.escapedPath()
-    var cut = -1
-    var i = 0
-    for ch in path.chars() {
-        if ch == '/' {
-            cut = i
-        }
-        i += 1
-    }
-    let dir = if cut < 0 { "/" } else { path[:cut + 1] }
-    "{origin}{dir}{loc}"
+    let from = url.parse(base).ok() ?? return loc
+    from.resolve(loc).ok()?.original() ?? loc
 }

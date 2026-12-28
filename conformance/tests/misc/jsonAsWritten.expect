@@ -1,0 +1,70 @@
+@@@ run
+@@@ stdout
+{
+  "id": 9007199254740993,
+  "price": 1.50,
+  "e": -1E+2,
+  "id": 2,
+  "none": [],
+  "empty": {},
+  "s": "a\u00e9\"[1, 2]{",
+  "l": [
+    1,
+    [
+      true,
+      null
+    ]
+  ]
+}
+{"id":9007199254740993,"price":1.50,"e":-1E+2,"id":2,"none":[],"empty":{},"s":"a\u00e9\"[1, 2]{","l":[1,[true,null]]}
+[
+1,
+2
+]
+{"id":9007199254740993,"price":1.50,"e":-1E+2,"id":2,"none":[],"empty":{},"s":"a\u00e9\"[1, 2]{","l":[1,[true,null]]}
+0
+-0.0
+"é"
+null
+error: invalid JSON at line 1 column 1: the text ends too early
+error: invalid JSON at line 1 column 3: the text ends too early
+error: invalid JSON at line 1 column 4: expected a value
+error: invalid JSON at line 1 column 6: expected `:`
+error: invalid JSON at line 1 column 2: expected a name in quotes
+error: invalid JSON at line 1 column 4: expected `,` or `]`
+error: invalid JSON at line 1 column 1: a number that starts with 0
+error: invalid JSON at line 1 column 2: expected a digit after the point
+error: invalid JSON at line 1 column 1: expected a value
+error: invalid JSON at line 1 column 3: expected a digit in the exponent
+error: invalid JSON at line 1 column 1: a string without an end
+error: invalid JSON at line 1 column 2: an unknown escape in a string
+error: invalid JSON at line 1 column 2: `\u` needs four hexadecimal digits
+error: invalid JSON at line 1 column 3: expected `,` or `]`
+error: invalid JSON at line 1 column 1: expected a value
+error: invalid JSON at line 1 column 3: more text after the value
+error: invalid JSON at line 2 column 8: expected a value
+error: invalid JSON at line 1 column 2: the text ends too early
+error: invalid JSON at line 1 column 8: expected a name in quotes
+$ ["{\"items\":[{\"id\":9007199254740993,\"tags\":[\"a\",\"b\"]},{\"id\":2,\"a.b\":{\"id\":true}}],\"it\\u0065m\":\"x\"}"]
+$.items[0].id ["9007199254740993"]
+$.items[-1].id ["2"]
+$.items[*].id ["9007199254740993", "2"]
+$..id ["9007199254740993", "2", "true"]
+$.items[1]['a.b'] ["{\"id\":true}"]
+$.items[0].* ["9007199254740993", "[\"a\",\"b\"]"]
+$..[0] ["{\"id\":9007199254740993,\"tags\":[\"a\",\"b\"]}", "\"a\""]
+$.item ["\"x\""]
+$.items.id []
+$.items[9] []
+$.no.where []
+true
+true
+true
+true
+true
+true
+true
+true
+true
+true
+true

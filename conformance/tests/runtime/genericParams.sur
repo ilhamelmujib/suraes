@@ -1,0 +1,111 @@
+// `Params` in generic code, and arithmetic on every number of a model, also in lists.
+import std.ai.*
+import std.ai.nn.{Linear}
+import std.ai.optim.{Adam, Sgd}
+
+protocol Model: Params {
+    fun score(x: Float[?, ?]) -> Float[?]
+}
+
+struct Line: Model {
+    w: Float[?]
+    b: Float
+
+    fun score(x: Float[?, ?]) -> Float[?] = x @ w + b
+}
+
+struct Deep: Model {
+    name: String
+    layers: [Linear[?, ?]]
+
+    fun score(x: Float[?, ?]) -> Float[?] {
+        var h = x
+        for l in layers {
+            h = l(h)
+        }
+        h[:, 0]
+    }
+}
+
+fun loss[M: Model](m: M, x: Float[?, ?], y: Float[?]) -> Float = ((m.score(x) - y) ** 2.0).mean()
+
+fun byHand[M: Params + Model](start: M, x: Float[?, ?], y: Float[?]) -> M {
+    var m = start
+    for _ in 0..<200 {
+        let (_, g) = valueAndGrad(loss)(m, x, y)
+        m = m - 0.1 * g
+    }
+    m
+}
+
+fun train[M: Model](start: M, x: Float[?, ?], y: Float[?]) -> M {
+    var m = start
+    var opt = Sgd(lr: 0.1)
+    for _ in 0..<200 {
+        let (_, g) = valueAndGrad(loss)(m, x, y)
+        opt.step(&m, g)
+    }
+    m
+}
+
+struct Trainer[M: Params] {
+    model: M
+    opt: Adam
+
+    mutating fun step(g: M) {
+        opt.step(&model, g)
+    }
+}
+
+fun halfway[M: Params](a: M, b: M) -> M = (a + b) / 2.0
+
+struct Mixed {
+    name: String
+    tags: [String]
+    count: Int
+    l: [Float]
+    pair: (Float, Int)
+    deep: [[Float]]
+    named: [(String, Float)]
+}
+
+fun one2() -> Float = 1.0
+
+fun main() {
+    let x: Float[?, ?] = tensor([[0.0, 1.0], [1.0, 0.0], [1.0, 1.0], [2.0, 1.0]])
+    let y: Float[?] = tensor([1.0, 3.0, 3.5, 6.0])
+    let line = Line(w: zeros(2), b: 0.0)
+    let deep = Deep(name: "de" + "ep", layers: [Linear(w: ones(2, 2) * 0.5, b: zeros(2)), Linear(w: ones(2, 1) * 0.5, b: zeros(1))])
+    print("{loss(train(line, x, y), x, y):.3} {loss(byHand(line, x, y), x, y):.3}")
+    print("{loss(deep, x, y):.3} {loss(train(deep, x, y), x, y):.3} {loss(byHand(deep, x, y), x, y):.3}")
+    print(byHand(deep, x, y).name)
+
+    var t = Trainer(model: Line(w: zeros(2), b: 1.0), opt: Adam(lr: 0.5))
+    t.step(Line(w: ones(2), b: 1.0))
+    print("{t.model.b:.2}")
+
+    // numbers, tensors, tuples, and lists (which `+` would join outside of generic code)
+    let l: [Float] = [1.0, 2.0]
+    let k: [Float] = [3.0, 6.0]
+    print(halfway(l, k), l + k)
+    print(add(l, k), add((one2(), 1), (one2(), 2)))
+    let one: Float = 1.0
+    let four: Float = 4.0
+    print(halfway(one, four), halfway(tensor([1.0]), tensor([2.0])), halfway((one, 7), (four, 8)))
+
+    let m = Mixed(name: "a{1}", tags: ["t{2}"], count: 3, l: [1.0, 2.0], pair: (4.0, 5), deep: [[1.0], [], [2.0, 3.0]], named: [("n{3}", 8.0)])
+    var n = m
+    for _ in 0..<3 {
+        n = n - 0.5 * n
+        n += m
+    }
+    print(n)
+    print(2.0 * m, m)
+}
+
+fun add[M: Params](a: M, b: M) -> M {
+    var m = a
+    m += b
+    m = m + b
+    m
+}

@@ -1,0 +1,124 @@
+// Our TLS server with our client: each way of agreeing on keys, long data both ways, a changed identity,
+// and clients that make no sense.
+import std.crypto
+import std.net
+import std.tls
+
+fun echo(listener: net.Listener, cfg: tls.ServerConfig) -> String {
+    let conn = listener.accept().unwrap()
+    conn.setTimeout(20.0)
+    when tls.server(conn, cfg) {
+        .ok(c) -> {
+            var got: [UInt8] = []
+            while c.readInto(&got).unwrapOr(0) > 0 {
+                if got.last() == 0 {
+                    break
+                }
+            }
+            c.write(got).unwrap()
+            c.close()
+            "{got.count} bytes, alpn {c.alpn}"
+        }
+        .err(e) -> e.message()
+    }
+}
+
+/// Answers a client with the fingerprint of its certificate.
+fun whoComes(listener: net.Listener, cfg: tls.ServerConfig) -> String {
+    let conn = listener.accept().unwrap()
+    conn.setTimeout(20.0)
+    when tls.server(conn, cfg) {
+        .ok(c) -> {
+            c.write(crypto.hex(crypto.sha256(c.peerCerts[0])).bytes()).unwrap()
+            c.close()
+            "came in"
+        }
+        .err(e) -> e.message()
+    }
+}
+
+fun main() {
+    let who = tls.selfSigned("test", hosts: ["localhost", "127.0.0.1"])
+    let listener = net.listen("127.0.0.1:0").unwrap()
+    let cfg = tls.ServerConfig(identity: who, alpn: ["h2", "http/1.1"])
+
+    // the certificate is checked as any other, with itself as the root
+    scope {
+        let served = spawn echo(listener, cfg)
+        let roots = who.trusted()
+        let c = tls.connect(listener.address, tls.Config(serverName: "localhost", roots: roots, alpn: ["http/1.1"])).unwrap()
+        print(c.alpn, crypto.hex(crypto.sha256(c.peerCerts[0])) == who.fingerprint())
+        var sent = List.filled(300_000, UInt8(7))
+        sent.append(0)
+        c.write(sent).unwrap()
+        var back: [UInt8] = []
+        while c.readInto(&back).unwrapOr(0) > 0 {}
+        print(back == sent)
+        print(served.join())
+    }
+    // another name, and no trust
+    for client in [tls.Config(serverName: "example.com", roots: who.trusted()), tls.Config(serverName: "localhost")] {
+        scope {
+            let served = spawn echo(listener, cfg)
+            print(tls.connect(listener.address, client).isErr())
+            served.join()
+        }
+    }
+    // pinned by fingerprint: no roots needed; another one is refused
+    for pin in [who.fingerprint().uppercased(), "00" + who.fingerprint()[2:]] {
+        scope {
+            let served = spawn echo(listener, cfg)
+            when tls.connect(listener.address, tls.Config(fingerprint: pin)) {
+                .ok(c) -> {
+                    print("pinned")
+                    c.write([0]).unwrap()
+                    c.close()
+                }
+                .err(e) -> print(e.message())
+            }
+            served.join()
+        }
+    }
+    // a server that asks who the client is
+    let strict = tls.ServerConfig(identity: who, asksClient: true)
+    let guest = tls.selfSigned("guest")
+    for shown in [some(guest), nil] {
+        scope {
+            let served = spawn whoComes(listener, strict)
+            let c = tls.connect(listener.address, tls.Config(fingerprint: who.fingerprint(), identity: shown)).unwrap()
+            // (a refusal comes after the client's part is done, with the first read)
+            var back: [UInt8] = []
+            print(c.readInto(&back).isOk(), (net.text(back) ?? "") == guest.fingerprint())
+            print(served.join())
+        }
+    }
+    // no protocol in common
+    scope {
+        let served = spawn echo(listener, cfg)
+        print(tls.connect(listener.address, tls.Config(verifyChain: false, verifyName: false, alpn: ["smtp"])).isErr())
+        print(served.join())
+    }
+    // bytes that are no TLS, a hello cut short inside, and a client that goes away
+    let short: [UInt8] = [22, 3, 1, 0, 8, 1, 0, 0, 4, 3, 3, 9, 9]
+    for bytes in ["GET / HTTP/1.1\r\n\r\n".bytes(), short, []] {
+        scope {
+            let served = spawn echo(listener, cfg)
+            let c = net.connect(listener.address).unwrap()
+            if !bytes.isEmpty {
+                c.write(bytes).unwrap()
+            }
+            c.shutdown()
+            print(served.join().startsWith("tls: "))
+        }
+    }
+    // written down and read again
+    let again = tls.identity(who.pem()).unwrap()
+    print(again.fingerprint() == who.fingerprint(), again.pem() == who.pem())
+    let other = tls.selfSigned("other").pem()
+    let mixed = who.pem().split("-----BEGIN EC")[0] + "-----BEGIN EC" + other.split("-----BEGIN EC")[1]
+    for text in ["", who.pem().split("-----BEGIN EC")[0], mixed] {
+        if let .err(e) = tls.identity(text) {
+            print(e.message())
+        }
+    }
+}

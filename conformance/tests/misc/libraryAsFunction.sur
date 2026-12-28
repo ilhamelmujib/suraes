@@ -1,0 +1,17 @@
+// a function of the standard library stands for the closure that only hands its values on
+import std.env
+import std.fs
+import std.math
+import std.time
+
+fun main() {
+    let paths = ["/", "/there is no such folder"]
+    print(paths.filter(fs.exists))
+    print(paths.map(fs.readText).count)
+    print([4.0, 9.0].map(math.sqrt))
+    print(["SURAES_NO_SUCH_NAME"].map(env.var))
+    // where nothing asks for a function
+    let isThere = fs.exists
+    let now = time.now
+    print(isThere("/"), now() > 0.0)
+}

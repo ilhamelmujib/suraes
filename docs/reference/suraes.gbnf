@@ -42,8 +42,9 @@ extend-decl ::= "extension" sp type ( ":" ws type-list )? ( where-clause )? "{" 
 extension-item ::= ( attribute )* ( "public" sp | "internal" sp )? ( fn-decl | property )
 type-list ::= type ( cont "+" wsn type )*
 
-type ::= base-type ( "?" ws )?
-base-type ::= path ( type-args )? | dtype ( "[" wsn dim-list cont "]" ws )? | "[" wsn type cont "]" ws | "[" wsn type ";" ws expr cont "]" ws | "[" wsn type ":" ws type cont "]" ws | "(" wsn ( type ( "," wsn type )* ( "," wsn )? )? cont ")" ws ( result )? | "any" sp path ( type-args )? | "*" wsn type | "weak" sp type | "Self" ws
+type ::= base-type ( "?" ws )? ( "fails" sp ( type )? )? | "fails" sp ( type )?
+base-type ::= path ( type-args )? | dtype ( "[" wsn dim-list cont "]" ws )? | "[" wsn type cont "]" ws | "[" wsn type ";" ws expr cont "]" ws | "[" wsn type ":" ws type cont "]" ws | "(" wsn ( type ( "," wsn type )* ( "," wsn )? )? cont ")" ws ( result )? | "(" wsn part-type "," wsn part-type ( "," wsn part-type )* ( "," wsn )? cont ")" ws | "any" sp path ( type-args )? | "*" wsn type | "weak" sp type | "Self" ws
+part-type ::= ident ":" ws type
 path ::= ident ( cont "." wsn ident )*
 type-args ::= "[" wsn type-arg ( "," wsn type-arg )* ( "," wsn )? cont "]" ws
 type-arg ::= type | dim
@@ -54,8 +55,9 @@ dim-term ::= int-lit | ident | "?" ws | "(" wsn dim cont ")" ws
 
 block ::= "{" ws ( nl )* ( stmt ( nl ( nl )* stmt )* ( nl ( nl )* )? )? "}" ws
 stmt ::= let-stmt | var-stmt | defer-stmt | do-stmt | item | expr-stmt
-let-stmt ::= "let" sp pattern ( ":" ws type )? "=" wsn expr ( "else" sp block )?
-var-stmt ::= "var" sp pattern ( ":" ws type )? ( "=" wsn expr ( "else" sp block )? )?
+let-stmt ::= "let" sp pattern ( ":" ws type )? "=" wsn expr ( "else" sp else-block )?
+var-stmt ::= "var" sp pattern ( ":" ws type )? ( "=" wsn expr ( "else" sp else-block )? )?
+else-block ::= block | "{" ws ( ident | "_" ws ) "->" wsn ( nl )* ( stmt ( nl ( nl )* stmt )* ( nl ( nl )* )? )? "}" ws
 expr-stmt ::= expr ( assign-op expr )?
 defer-stmt ::= "defer" sp ( block | expr-nolambda )
 do-stmt ::= "do" sp block
@@ -63,7 +65,8 @@ do-stmt ::= "do" sp block
 expr ::= jump | coalesce-expr
 jump ::= "return" ws ( expr )? | "break" ws ( ident | expr )? | "continue" ws ( ident )?
 if-expr ::= "if" sp cond block ( "else" sp ( if-expr | block ) )?
-cond ::= expr-nomap | "let" sp pattern "=" wsn expr-nomap | "let" sp ident
+cond ::= cond-part ( cont "&&" wsn cond-part )*
+cond-part ::= expr-nomap | ( "let" sp | "var" sp ) pattern "=" wsn expr-nomap | ( "let" sp | "var" sp ) ident
 when-expr ::= "when" sp expr-nomap "{" ws ( nl )* ( when-arm ( sep ( nl )* when-arm )* ( sep ( nl )* )? )? "}" ws | "when" sp "{" ws ( nl )* ( cond-arm ( sep ( nl )* cond-arm )* ( sep ( nl )* )? )? "}" ws
 when-arm ::= ( pattern | "else" sp ) ( "if" sp expr )? "->" wsn arm-body
 cond-arm ::= ( expr-nomap | "else" sp ) "->" wsn arm-body
@@ -91,25 +94,26 @@ call-suffix ::= ( type-args )? "(" wsn ( arg-list )? cont ")" ws
 list-block ::= "[" wsn ( nl )* ( list-line ( "," wsn | nl ) ( nl )* )* ( list-line )? cont "]" ws
 list-line ::= stmt | spread
 spread ::= ".." ws expr
+part ::= ident ":" ws expr
 arg-list ::= arg ( "," wsn arg )* ( "," wsn )?
 arg ::= ( ident ":" ws )? ( "&" wsn )? expr
 index-suffix ::= "[" wsn index-item ( "," wsn index-item )* ( "," wsn )? cont "]" ws
 index-item ::= expr | ( expr )? ":" ws ( expr )? ( ":" ws ( expr )? )? | "?" ws
-primary ::= literal | ident | "self" ws | "Self" ws | dtype | cont "." wsn ( ident | keyword ) | control-expr | "(" wsn ( expr ( "," wsn ( expr ( "," wsn expr )* ( "," wsn )? )? )? )? cont ")" ws | "[" wsn ( brackets )? cont "]" ws | lambda
+primary ::= literal | ident | "self" ws | "Self" ws | dtype | cont "." wsn ( ident | keyword ) | control-expr | "(" wsn ( expr ( "," wsn ( expr ( "," wsn expr )* ( "," wsn )? )? )? )? cont ")" ws | "(" wsn part "," wsn part ( "," wsn part )* ( "," wsn )? cont ")" ws | "[" wsn ( brackets )? cont "]" ws | lambda
 expr-nomap ::= jump | coalesce-expr-nomap
 coalesce-expr-nomap ::= or-expr-nomap ( cont "??" wsn ( jump | coalesce-expr-nomap ) )?
 or-expr-nomap ::= ( range-op )? unary-expr-nomap ( ( cont "||" wsn | cont "&&" wsn | cmp-op | range-op | cont "|" wsn | cont "^" wsn | "&" wsn | cont "<<" wsn | cont ">>" wsn | cont "+" wsn | "-" wsn | "*" wsn | cont "/" wsn | cont "%" wsn | cont "@" wsn ) unary-expr-nomap )* ( ".." ws )?
 unary-expr-nomap ::= ( "-" wsn | "~" ws | "!" ws ) unary-expr-nomap | pow-expr-nomap
 pow-expr-nomap ::= postfix-expr-nomap ( "**" wsn unary-expr-nomap )?
 postfix-expr-nomap ::= primary-nomap ( call-suffix | index-suffix | cont "." wsn member-name | cont "?." wsn member-name | "?" ws | list-block | lambda )*
-primary-nomap ::= literal | ident | "self" ws | "Self" ws | dtype | cont "." wsn ( ident | keyword ) | control-expr | "(" wsn ( expr ( "," wsn ( expr ( "," wsn expr )* ( "," wsn )? )? )? )? cont ")" ws | "[" wsn ( brackets )? cont "]" ws
+primary-nomap ::= literal | ident | "self" ws | "Self" ws | dtype | cont "." wsn ( ident | keyword ) | control-expr | "(" wsn ( expr ( "," wsn ( expr ( "," wsn expr )* ( "," wsn )? )? )? )? cont ")" ws | "(" wsn part "," wsn part ( "," wsn part )* ( "," wsn )? cont ")" ws | "[" wsn ( brackets )? cont "]" ws
 expr-nolambda ::= jump | coalesce-expr-nolambda
 coalesce-expr-nolambda ::= or-expr-nolambda ( cont "??" wsn ( jump | coalesce-expr-nolambda ) )?
 or-expr-nolambda ::= ( range-op )? unary-expr-nolambda ( ( cont "||" wsn | cont "&&" wsn | cmp-op | range-op | cont "|" wsn | cont "^" wsn | "&" wsn | cont "<<" wsn | cont ">>" wsn | cont "+" wsn | "-" wsn | "*" wsn | cont "/" wsn | cont "%" wsn | cont "@" wsn ) unary-expr-nolambda )* ( ".." ws )?
 unary-expr-nolambda ::= ( "-" wsn | "~" ws | "!" ws ) unary-expr-nolambda | pow-expr-nolambda
 pow-expr-nolambda ::= postfix-expr-nolambda ( "**" wsn unary-expr-nolambda )?
 postfix-expr-nolambda ::= primary-nolambda ( call-suffix | index-suffix | cont "." wsn member-name | cont "?." wsn member-name | "?" ws | list-block | lambda )*
-primary-nolambda ::= literal | ident | "self" ws | "Self" ws | dtype | cont "." wsn ( ident | keyword ) | control-expr | "(" wsn ( expr ( "," wsn ( expr ( "," wsn expr )* ( "," wsn )? )? )? )? cont ")" ws | "[" wsn ( brackets )? cont "]" ws
+primary-nolambda ::= literal | ident | "self" ws | "Self" ws | dtype | cont "." wsn ( ident | keyword ) | control-expr | "(" wsn ( expr ( "," wsn ( expr ( "," wsn expr )* ( "," wsn )? )? )? )? cont ")" ws | "(" wsn part "," wsn part ( "," wsn part )* ( "," wsn )? cont ")" ws | "[" wsn ( brackets )? cont "]" ws
 brackets ::= spread ( "," wsn ( expr | spread ) )* ( "," wsn )? | expr ( ( "," wsn ( expr | spread ) )* ( "," wsn )? | ";" ws expr | comprehension | ":" ws expr ( ( "," wsn expr ":" ws expr )* ( "," wsn )? | comprehension ) ) | ":" ws
 comprehension ::= "for" sp pattern "in" sp expr ( "if" sp expr )?
 control-expr ::= if-expr | when-expr | select-expr | for-expr | while-expr | loop-expr | scope-expr | arena-expr | unsafe-expr | spawn-expr

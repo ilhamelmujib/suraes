@@ -883,6 +883,122 @@ fun blockLen(h: Digest) -> Int = when h {
     else -> 128
 }
 
+/// A hash made piece by piece, for what is too large to have in memory whole or comes
+/// in parts: a file, a download.
+///
+/// ```suraes
+/// var h = crypto.Hasher(.sha256)
+/// var at = 0
+/// while true {
+///     let part = file.readAt(at, 65536)?
+///     if part.isEmpty { break }
+///     h.update(part)
+///     at += part.count
+/// }
+/// print(crypto.hex(h.finish()))
+/// ```
+///
+/// A copy goes on by itself, so the hash of a common beginning is made once.
+public struct Hasher {
+    /// The hash function.
+    public kind: Digest = .sha256
+    /// The state after the whole blocks so far; empty before the first of them.
+    state: [Int] = []
+    /// The bytes after the last whole block: fewer than a block.
+    rest: [UInt8] = []
+    /// How many bytes are in `state`.
+    done: Int = 0
+
+    /// How many bytes were given so far.
+    public var count: Int { done + rest.count }
+
+    /// Goes on with `data`, as if it followed what was given before.
+    public mutating fun update(data: [UInt8]) {
+        let size = blockLen(kind)
+        var from = 0
+        if !rest.isEmpty {
+            from = (size - rest.count).min(data.count)
+            for i in 0..<from {
+                rest.append(data[i])
+            }
+            if rest.count < size {
+                return
+            }
+            takeIn(rest, 0, 1)
+            rest = []
+        }
+        let blocks = (data.count - from) / size
+        if blocks > 0 {
+            takeIn(data, from, blocks)
+        }
+        for i in (from + blocks * size)..<data.count {
+            rest.append(data[i])
+        }
+    }
+
+    mutating fun takeIn(data: [UInt8], from: Int, blocks: Int) {
+        if state.isEmpty {
+            state = startOf(kind)
+        }
+        if kind == Digest.sha256 {
+            blocks256(&state, data, from, blocks)
+        } else {
+            blocks512(&state, data, from, blocks)
+        }
+        done += blocks * blockLen(kind)
+    }
+
+    /// The hash of everything given so far. More may follow: the hasher stays as it is.
+    public fun finish() -> [UInt8] = endOf(kind, if state.isEmpty { startOf(kind) } else { state }, rest, done)
+}
+
+/// The hash of a message that ends with `rest`, after `before` bytes that are in `state`.
+fun endOf(kind: Digest, state: [Int], rest: [UInt8], before: Int) -> [UInt8] {
+    var h = state
+    if kind == Digest.sha256 {
+        finish(&h, rest, before)
+        return digest(h)
+    }
+    finish512(&h, rest, before)
+    digest512(h, hashLen(kind) / 8)
+}
+
+fun startOf(h: Digest) -> [Int] = when h {
+    .sha256 -> START
+    .sha384 -> START384
+    .sha512 -> START512
+}
+
+/// `blocks` 64-byte blocks of `data`, from byte `from` on, into the state `h`.
+fun blocks256(inout h: [Int], data: [UInt8], from: Int, blocks: Int) {
+    if hasSha2() {
+        let st = le(h)
+        let d = packed(data)
+        unsafe { sha256Blocks(bytesAt(st) ?? 0, (bytesAt(d) ?? 0) + from, blocks) }
+        fromLe(st, 0, &h)
+        return
+    }
+    var w = List.filled(64, 0)
+    for b in 0..<blocks {
+        for j in 0..<16 {
+            let p = from + 64 * b + 4 * j
+            w[j] = (Int(data[p]) << 24) | (Int(data[p + 1]) << 16) | (Int(data[p + 2]) << 8) | Int(data[p + 3])
+        }
+        compress(&h, &w)
+    }
+}
+
+/// `blocks` 128-byte blocks of `data`, from byte `from` on, into the state `h`.
+fun blocks512(inout h: [Int], data: [UInt8], from: Int, blocks: Int) {
+    var w = List.filled(80, 0)
+    for b in 0..<blocks {
+        for j in 0..<16 {
+            w[j] = word64(data, from + 128 * b + 8 * j)
+        }
+        compress512(&h, &w)
+    }
+}
+
 /// A key prepared for HMAC (RFC 2104) over one hash: the hash's state after the first
 /// block of each pass (key ^ ipad, key ^ opad), made once. A message then costs its own
 /// blocks and two more (the outer hash), so a short message takes two compressions:

@@ -1,0 +1,23 @@
+@@@ run 0
+@@@ stdout
+3 5 0
+line(w: [1, 1], b: 1.0) pair(1.0, 2.0)
+ok(line(w: [1, 1], b: 1.0)) ok(pair(1.0, 2.0)) ok(nothing)
+ok(many([line(w: [1, 1], b: 1.0), pair(3.0, 4.0), many([nothing])]))
+err(Error("gradEnumWhole.safetensors: parameter `Full` not found in file"))
+many([line(w: [0.729, 0.729], b: 0.7290000000000001), pair(0.7290000000000001, 1.4580000000000002), nothing])
+@@@ run 1
+@@@ code 101
+@@@ stderr
+panic: gradients do not match the ones accumulated before (an enum in another case)
+ --> tests/misc/gradEnumWhole.sur:42:33
+@@@ run 2
+@@@ code 101
+@@@ stderr
+panic: gradients do not match the ones accumulated before (an enum in another case)
+ --> tests/misc/gradEnumWhole.sur:45:17
+@@@ run 3
+@@@ code 101
+@@@ stderr
+panic: gradients do not match the ones accumulated before (an enum in another case)
+ --> tests/misc/gradEnumWhole.sur:51:18

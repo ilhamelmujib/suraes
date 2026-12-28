@@ -81,7 +81,8 @@ extension std.ai {
     /// standard deviation 1).
     ///
     /// The sizes and dtype work as for [zeros]. The numbers come from the current thread's
-    /// generator; call [seed] first for reproducible results.
+    /// generator; call [seed] first for reproducible results. With `rng: &r` they come
+    /// from `r`, a `std.random.Rng`, instead.
     ///
     /// @param rows the size of the first dimension.
     /// @param cols the size of the second dimension.
@@ -91,7 +92,8 @@ extension std.ai {
     /// Creates a tensor of random numbers drawn uniformly from `0.0..<1.0` (1 excluded).
     ///
     /// The sizes and dtype work as for [zeros]. The numbers come from the current thread's
-    /// generator; call [seed] first for reproducible results.
+    /// generator; call [seed] first for reproducible results. With `rng: &r` they come
+    /// from `r`, a `std.random.Rng`, instead.
     ///
     /// @param rows the size of the first dimension.
     /// @param cols the size of the second dimension.
@@ -216,7 +218,7 @@ extension std.ai {
     /// - `f` must return a float scalar (`Float` or `Double`); reduce a tensor with `.sum()`
     ///   or `.mean()` first.
     /// - The differentiated arguments must be `Params`: floats, float tensors, or structs,
-    ///   tuples, and lists of them.
+    ///   tuples, lists, and enums of them.
     /// - `f` must be a top-level function, and `grad(f)` must be called immediately:
     ///   `let g = grad(f)` is not supported yet. `f` cannot be generic, have `inout`
     ///   parameters, or be called with named or default arguments, and `grad` cannot be

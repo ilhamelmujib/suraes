@@ -1,0 +1,65 @@
+// std.xml: elements, attributes, text, entities, CDATA, what is skipped, and errors.
+import std.xml
+
+fun bad(text: String) {
+    when xml.parse(text) {
+        ok(e) -> print("read: {e.toString()}")
+        err(e) -> print(e.message())
+    }
+}
+
+fun main() fails {
+    let feed = xml.parse("""
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE rss [ <!ENTITY big "boom > boom"> <!-- a > in here --> ]>
+<!-- before -->
+<rss version='2.0' xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>News &amp; <b>more</b> &#8211; &#x1F600;</title>
+    <item id="1" note="a &lt; b &quot;c&quot; 'd'"><content:encoded><![CDATA[<p>1 & 2</p>]]></content:encoded></item>
+    <item id="2"><title>  R&D &nbsp;&big; at&t; </title><!-- inside --></item>
+    <empty/>
+  </channel>
+</rss>
+<!-- after -->
+""")?
+    let channel = feed.first("channel") ?? feed
+    print(feed.name, feed.attribute("version"), feed.attribute("none"))
+    print(channel.textOf("title"), channel.textOf("none"))
+    print(channel.children.map { it.name })
+    let items = channel.all("item")
+    print(items.map { it.attribute("id") ?? "-" }, items[0].attribute("note"))
+    print(items[0].textOf("content:encoded"), items[1].textOf("title"))
+
+    print(["amp", "#8217", "#x1F600", "nbsp", "#xD800", "#"].map(xml.entity))
+
+    // written and read again, it is the same
+    let again = xml.parse(channel.toString())?
+    print(again.toString() == channel.toString(), items[0].toString())
+    let made = xml.Element(name: "a", attributes: [("href", "/?x=1&y=\"2\"")], nodes: [.text("1 < 2"), .element(xml.Element(name: "br"))])
+    print(made.toString())
+    let marked = xml.parse("\u{FEFF}<é ü='ö'>ß</é>")?
+    let odd = xml.parse("<a>x&#0;&#xD800;&#x110000;&#;&#xZ;&#12a;&;</a>")?
+    print(marked.toString(), odd.text)
+
+    bad("")
+    bad("just text")
+    bad("<a>\n<b>\n</a>")
+    bad("<a>\n<b></b>\n")
+    bad("</a>")
+    bad("<a></a><b/>")
+    bad("<a></a> x")
+    bad("<a x></a>")
+    bad("<a x=1></a>")
+    bad("<a x='1' x='2'/>")
+    bad("<a x='1")
+    bad("<a <b/></a>")
+    bad("<a><!-- no end</a>")
+    bad("<a><![CDATA[ no end</a>")
+    bad("<!DOCTYPE a [")
+    bad("< a/>")
+    bad("<a")
+    print(xml.read([60, 97, 62, 255, 60, 47, 97, 62]).isOk())
+    bad("<a>".repeat(600))
+    print(xml.parse("<a>".repeat(500) + "</a>".repeat(500)).isOk())
+}

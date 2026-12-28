@@ -6,5 +6,5 @@ error: `Outer` uses @derive(Record), but field `p` of type `Plain` cannot be rea
   |
 9 | struct Outer {
   | ^
-  = add `@derive(Record)` to `Plain` as well
+  = add `@derive(Record)` to `Plain` as well, or let it implement `RecordField`
   = 1 more type errors; fix this one first

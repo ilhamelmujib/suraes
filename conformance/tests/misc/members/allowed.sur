@@ -12,5 +12,7 @@ fun main() {
     print(t.title())
     let p = Point(x: 1, y: 2)
     print(p.with(x: 5).text())
+    // members of a `public extension` and of an `internal extension`
+    print(p.sum(), Point.origin().isOrigin, p.label(), p.swapped().text(), p.mirrored().text())
     print(Account(owner: "Budi").total(), account.token().shown(), 3.euros())
 }

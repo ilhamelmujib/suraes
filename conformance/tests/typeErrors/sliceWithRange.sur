@@ -1,0 +1,5 @@
+// expect: an index is one `Int`: a part of a list is written `[a:b]`
+fun main() {
+    let xs = [1, 2, 3, 4]
+    print(xs[1..<3])
+}

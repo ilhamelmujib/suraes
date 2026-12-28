@@ -1,0 +1,22 @@
+// Everything the compiler does not support yet is reported at once, each at its own place.
+
+fun early(n: Int) -> [[Double]] {
+    if n > 1 { return [[1.0]].distinct() }
+    let q = [[2.0]].distinct()
+    q
+}
+
+class Box[T] {
+    let value: T
+    fun same(o: T) -> [[T]] { [[value], [o]].distinct() }
+}
+
+fun fine() -> Int = 3
+
+fun main() {
+    let xs = [[1.0]].distinct()
+    for x in xs { print(x) }
+    let n = [[1.0], [2.0]].distinct().count + fine()
+    print("{n} {[[3.0]].distinct()}")
+    print(Box(value: 1).same(2), early(1))
+}

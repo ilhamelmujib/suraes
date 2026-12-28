@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.12
+
+- A new icon: the S of the new Suraes logo, for the extension, the chat and `.sur` files.
+
 ## 0.6.11
 
 - On Windows, Hermes now works in the project that is open. After a change of the project it

@@ -1,0 +1,56 @@
+// Shuffled batches from an `Rng` of the program: the same seed gives the same order, whatever
+// the generator of the thread (`seed(n)`) and other threads do.
+import std.ai.*
+import std.ai.data
+import std.ai.data.{Dataset, batches}
+import std.random.{Rng}
+
+struct Loader {
+    rng: Rng
+    rows: Dataset[Float[10, 2], Int64[10]]
+
+    mutating fun epoch() -> [[Int]] = labels(batches(rows, size: 4, shuffle: true, rng: &rng))
+}
+
+fun rows() -> Dataset[Float[10, 2], Int64[10]] = Dataset(x: tensor([[Double(i), 0.5] for i in 0..<10]).reshape(10, 2), y: arange(10))
+
+fun labels(bs: [(Float[?, 2], Int64[?])]) -> [[Int]] = [y.toList() for (_, y) in bs]
+
+/// The labels in the order of two epochs, from one seed.
+fun orders(seed: Int) -> [[Int]] {
+    var rng = Rng(seed: seed)
+    var out: [[Int]] = []
+    for _ in 0..<2 {
+        for (x, y) in batches(rows(), size: 4, shuffle: true, rng: &rng) {
+            assert(x.toList().map { Int(it[0]) } == y.toList())
+            out.append(y.toList())
+        }
+    }
+    out
+}
+
+fun main() {
+    let a = orders(7)
+    print(a.map { it.count }, a == orders(7), a == orders(8), a[:3] == a[3:])
+    print(a[:3].flatten().sorted())
+
+    // the thread's own generator goes on as if nothing had been drawn
+    seed(1)
+    let own = randn(4).toList()
+    seed(1)
+    let first = randn(2).toList()
+    var r = Rng(seed: 3)
+    let isRandom = true
+    let some3 = data.batches(rows(), size: 5, shuffle: isRandom, drop_last: true, rng: &r)
+    print(some3.count, first + randn(2).toList() == own)
+
+    // a generator that is a field; positional arguments; models side by side
+    var l = Loader(rng: Rng(seed: 1), rows: rows())
+    print(l.epoch() == l.epoch())
+    var s = Rng(seed: 3)
+    print(labels(batches(rows(), 5, true, rng: &s)) == labels(some3))
+    print(data.batches(rows(), size: 3).count)
+    print(batches(data: rows(), size: 4).count, batches(rows(), 4, false, true).count)
+    let seeds = [1, 2, 3, 4, 5, 6]
+    print(seeds.parMap { orders(it) } == seeds.map { orders(it) })
+}

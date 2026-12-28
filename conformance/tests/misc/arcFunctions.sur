@@ -1,0 +1,14 @@
+// The angles of the sine, the cosine and the tangent, and the logarithm to base 2.
+import std.math
+
+fun near(a: Double, b: Double) -> Bool = (a - b).abs() < 1e-12
+
+fun main() {
+    print(near(1.0.asin(), math.PI / 2.0), near((-1.0).acos(), math.PI), near(1.0.atan(), math.PI / 4.0), 2.0.asin().isNan())
+    print(near(1.0.atan2(-1.0), 0.75 * math.PI), near((-1.0).atan2(-1.0), -0.75 * math.PI), 0.0.atan2(1.0))
+    print(8.0.log2(), near(3.0.log2(), 1.584962500721156), 0.0.log2())
+    for x in [-0.9, -0.3, 0.0, 0.5, 0.99] {
+        assert(near(x.asin().sin(), x) && near(x.acos().cos(), x) && near(x.atan().tan(), x))
+    }
+    print(Float(1.0).atan2(Float(1.0)), Float(4.0).log2())
+}

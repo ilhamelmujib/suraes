@@ -1,0 +1,135 @@
+// Operators on the program's own types call its methods: `a + b` is `a.add(b)`, `-a` is
+// `a.neg()`, `a += b` is `a = a.add(b)`; and `<`, `sorted`, `min` and `max` follow a type's own
+// `compare`.
+
+struct Money: Comparable {
+    cents: Int
+    fun compare(other: Money) -> Int = cents - other.cents
+}
+
+extension Money: Add {
+    fun add(other: Money) -> Money = Money(cents: cents + other.cents)
+}
+
+extension Money: Sub {
+    fun sub(other: Money) -> Money = Money(cents: cents - other.cents)
+}
+
+extension Money: Neg {
+    fun neg() -> Money = Money(cents: -cents)
+}
+
+struct Complex {
+    re: Double
+    im: Double
+}
+
+extension Complex: Mul {
+    fun mul(o: Complex) -> Complex = Complex(re * o.re - im * o.im, re * o.im + im * o.re)
+}
+
+// the other side, and the result, may be of another type
+struct Vec {
+    x: Double
+    y: Double
+    fun mul(k: Double) -> Vec = Vec(x * k, y * k)
+    fun matmul(o: Vec) -> Double = x * o.x + y * o.y
+}
+
+// values with memory of their own
+struct Path {
+    parts: [String]
+    fun div(name: String) -> Path = Path(parts: parts + [name])
+    fun text() -> String = parts.join("/")
+}
+
+enum Level: Comparable {
+    low
+    high
+    custom(rank: Int, name: String)
+
+    fun rank() -> Int = when self {
+        .low -> 1
+        .high -> 10
+        .custom(rank, _) -> rank
+    }
+    fun compare(other: Level) -> Int = rank() - other.rank()
+}
+
+// the fields are in the opposite order of `compare`
+struct Version: Comparable {
+    label: String
+    n: Int
+    fun compare(other: Version) -> Int = n - other.n
+}
+
+class Job: Comparable {
+    let name: String
+    let due: Int
+    fun compare(other: Job) -> Int = due - other.due
+}
+
+// `a[i]` is `a.index(i)`
+struct Grid {
+    width: Int
+    cells: [String]
+    fun index(at: (Int, Int)) -> String = cells[at.1 * width + at.0]
+}
+
+struct Shelf {
+    totals: [Money]
+    best: Money
+}
+
+fun largest[T: Comparable](items: [T]) -> T? {
+    var best = items.first()?
+    for x in items {
+        if x > best {
+            best = x
+        }
+    }
+    some(best)
+}
+
+fun total[T: Add](items: [T], zero: T) -> T = items.fold(zero) { sum, x -> sum + x }
+fun away[T: Neg + Sub](x: T, y: T) -> T = -(x - y)
+
+fun main() {
+    let a = Money(cents: 150)
+    let b = Money(cents: 275)
+    print(a + b, a - b, -a, a + b + a)
+    var m = a
+    m += b
+    m -= Money(cents: 25)
+    print(m)
+    var s = Shelf(totals: [a, b], best: a)
+    s.totals[1] += a
+    s.best += s.totals[1]
+    print(s.totals, s.best)
+
+    print(Complex(1.0, 2.0) * Complex(3.0, 4.0))
+    print(Vec(1.0, 2.0) * 3.0, Vec(1.0, 2.0) @ Vec(3.0, 4.0))
+
+    var p = Path(parts: ["home"])
+    for i in 0..<3 {
+        p /= "d{i}"
+    }
+    print((p / "notes" / "today.txt").text(), p.text())
+
+    print(a < b, a >= b, [b, a].min(), [a, b].max())
+    let old = Version(label: "zebra", n: 1)
+    let new = Version(label: "ant", n: 2)
+    print(old < new, [new, old].sorted().map { it.label }, largest([old, new])?.label)
+    print([new, old].sortedBy { (it, 0) }.map { it.n })
+    let levels: [Level] = [.high, .custom(rank: 5, name: "mid"), .low]
+    print(levels.sorted(), levels.max(), Level.low < Level.high)
+    var jobs = [Job(name: "b", due: 9), Job(name: "a", due: 3)]
+    jobs.sort()
+    print(jobs.map { it.name }, jobs[0] < jobs[1])
+    print(some(new) > some(old), [old, new] < [new], (1, old) < (1, new))
+
+    print(total([a, b, a], Money(cents: 0)), total([1, 2], 0), total(["x", "y"], ""), away(a, b), away(5, 3))
+    let g = Grid(width: 2, cells: ["a", "b", "c", "d"])
+    let corner = g[(1, 1)]
+    print(g[(0, 1)], corner)
+}

@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: mismatched types: expected `(loss: Int, row: Double)`, found `(row: Int, loss: Double)`
+ --> tests/typeck/tupleNames.sur:4:43
+  |
+4 |     let a: (loss: Int, row: Double) = best()
+  |                                           ^
+  = 4 more type errors; fix this one first

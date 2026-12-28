@@ -1,0 +1,85 @@
+// Enums with tensors as Params: gradients, steps, optimizers and files.
+import std.ai.*
+import std.ai.nn
+import std.ai.nn.{Linear}
+import std.ai.optim.{Adam, Sgd}
+import std.random.{Rng}
+
+enum Layer {
+    linear(Linear[?, ?])
+    scale(by: Float[?], times: Int)
+    shift(Double)
+    relu
+
+    fun forward(x: Float[?, ?]) -> Float[?, ?] = when self {
+        .linear(l) -> l(x)
+        .scale(by, _) -> x * by
+        .shift(d) -> x + d
+        .relu -> x.relu()
+    }
+}
+
+struct Net {
+    layers: [Layer]
+    last: Layer
+    name: String = "net"
+}
+
+enum Full { one(Float[?]), two(Double) }
+struct Other { first: Layer }
+struct Third { first: Full }
+
+fun forward(m: Net, x: Float[?, ?]) -> Float[?, ?] {
+    var h = x
+    for l in m.layers { h = l.forward(h) }
+    m.last.forward(h)
+}
+
+fun loss(m: Net, x: Float[?, ?], y: Float[?, ?]) -> Float = nn.mse(forward(m, x), y)
+
+fun net(inout r: Rng) -> Net = Net(layers: [.linear(Linear.init(3, 4, rng: &r)), .relu, .scale(by: ones(4), times: 7), .shift(0.5)], last: .linear(Linear.init(4, 1, rng: &r)))
+
+fun main() -> Result[(), Error] {
+    var r = Rng(seed: 1)
+    let start = net(&r)
+    let x = randn(16, 3, rng: &r)
+    let y = x.sum(axis: 1, keepdim: true)
+    let (l, g) = valueAndGrad(loss)(start, x, y)
+    print(Double(l) > 0.0, g.layers.count, start.numParams())
+    // against small steps
+    if let .shift(d) = g.layers[3] {
+        var up = start
+        up.layers[3] = .shift(0.5 + 1.0e-3)
+        var down = start
+        down.layers[3] = .shift(0.5 - 1.0e-3)
+        let n = (Double(loss(up, x, y)) - Double(loss(down, x, y))) / 2.0e-3
+        print("shift", (d - n).abs() < 1.0e-2)
+    }
+    if let .scale(by, times) = g.layers[2] { print(by.shape, times) }
+
+    var m = start
+    for _ in 0..<200 { m -= 0.05 * grad(loss)(m, x, y) }
+    print("by hand", Double(loss(m, x, y)) < 0.1 * Double(l))
+    var opt = Adam(lr: 0.02, maxNorm: 1.0)
+    var m2 = start
+    for _ in 0..<200 { opt.step(&m2, grad(loss)(m2, x, y)) }
+    print("adam", Double(loss(m2, x, y)) < 0.1 * Double(l))
+    var sgd = Sgd(lr: 0.05, momentum: 0.5)
+    var m3 = start
+    for _ in 0..<50 {
+        sgd.accumulate(grad(loss)(m3, x, y))
+        sgd.accumulate(grad(loss)(m3, x, y))
+        sgd.step(&m3)
+    }
+    print("sgd", Double(loss(m3, x, y)) < 0.5 * Double(l))
+    print("start unchanged", Double(loss(start, x, y)) == Double(l))
+
+    m2.save("gradEnumNet.safetensors")?
+    let back = Net.load("gradEnumNet.safetensors")?
+    print("loaded", Double(loss(back, x, y)) == Double(loss(m2, x, y)), back.layers.count)
+    print(Double(loss(m2.to(cpu), x, y)) == Double(loss(m2, x, y)))
+    // a file of another model
+    print(Other.load("gradEnumNet.safetensors"))
+    print(Third.load("gradEnumNet.safetensors"))
+    ok(())
+}

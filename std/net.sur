@@ -1,4 +1,4 @@
-//! TCP sockets: a server that accepts connections and a client that opens them.
+//! Sockets: a TCP server that accepts connections, a client that opens them, and datagrams (UDP).
 //!
 //! ```
 //! import std.net
@@ -85,6 +85,21 @@ unsafe fun srUnlink(path: String)
 
 @extern("sr_net_close")
 unsafe fun srClose(fd: Int)
+
+@extern("sr_udp_bind")
+unsafe fun srUdpBind(addr: String, shared: Bool, out: *Int) -> Int
+
+@extern("sr_udp_join")
+unsafe fun srUdpJoin(fd: Int, group: String, via: String) -> Int
+
+@extern("sr_udp_send")
+unsafe fun srUdpSend(fd: Int, bytes: [UInt8], addr: String, via: String) -> Int
+
+@extern("sr_udp_receive")
+unsafe fun srUdpReceive(fd: Int, max: Int, from: *Int, out: *Int) -> [UInt8]
+
+@extern("sr_net_addresses")
+unsafe fun srAddresses() -> String
 
 /// A word of C memory for the runtime's answer.
 unsafe fun slot() -> *Int {
@@ -412,4 +427,177 @@ public fun text(bytes: [UInt8], from: Int = 0, to: Int = -1) -> String? {
         }
         some(mem.transmute[String](w))
     }
+}
+
+// ---------------------------------------------------------------- datagrams
+
+/// One datagram that arrived.
+public struct Datagram {
+    /// What it carried.
+    public bytes: [UInt8]
+    /// Who sent it, `host:port`: where an answer goes.
+    public sender: String
+}
+
+/// A UDP socket, from [udp]: it sends datagrams to any address, and receives what is sent to its own.
+///
+/// A datagram arrives whole or not at all, and nobody says which. What must arrive goes over TCP.
+///
+/// ```
+/// let here = net.udp("127.0.0.1:0")?
+/// let there = net.udp("127.0.0.1:0")?
+/// here.send("ping".bytes(), to: there.address)?
+/// let d = there.receive()?
+/// print(net.text(d.bytes) ?? "?", d.sender == here.address)     // ping true
+/// ```
+public class Udp: Drop {
+    fd: Atomic[Int]
+
+    /// The address it receives on, `host:port`, with the port that the system picked for port 0.
+    public let address: String
+
+    /// Sends one datagram: at most 65,507 bytes, and those of more than about 1,400 are likely to be
+    /// lost on the way.
+    ///
+    /// @param to `host:port`. The address of a multicast group (224.0.0.0 to 239.255.255.255) reaches those who
+    ///   [Udp.join]ed it on the network that the system picks; [Udp.sendToAll] takes every network.
+    public fun send(bytes: [UInt8], to: String) -> Result[(), Error] = post(bytes, to, "")
+
+    /// Sends one datagram to a multicast group on each network that this computer is on.
+    ///
+    /// @return an error only when it left on none of them.
+    public fun sendToAll(bytes: [UInt8], group: String) -> Result[(), Error] {
+        var last: Result[(), Error] = post(bytes, group, "")
+        var isSent = last.isOk()
+        for ip in addresses() {
+            let r = post(bytes, group, ip)
+            if r.isOk() {
+                isSent = true
+            } else {
+                last = r
+            }
+        }
+        if isSent { ok(()) } else { last }
+    }
+
+    fun post(bytes: [UInt8], to: String, via: String) -> Result[(), Error] {
+        let fd = self.fd.load()
+        if fd < 0 {
+            return err(Error.msg("cannot send to {to}: the socket is closed"))
+        }
+        unsafe {
+            let m = srUdpSend(fd, bytes, to, via)
+            if m != 0 {
+                let msg = mem.transmute[String](m)
+                return err(Error.msg(msg))
+            }
+        }
+        ok(())
+    }
+
+    /// Waits for the next datagram.
+    ///
+    /// @param max the most bytes to take: the rest of a longer one is lost.
+    public fun receive(max: Int = 65536) -> Result[Datagram, Error] {
+        let fd = self.fd.load()
+        if fd < 0 {
+            return err(Error.msg("receive failed: the socket is closed"))
+        }
+        unsafe {
+            let from = slot()
+            let p = slot()
+            let bytes = srUdpReceive(fd, max, from, p)
+            if p.read() != 0 {
+                cFree(from.cast[UInt8]())
+                return err(failure(p))
+            }
+            cFree(p.cast[UInt8]())
+            let sender = mem.transmute[String](from.read())
+            cFree(from.cast[UInt8]())
+            ok(Datagram(bytes: bytes, sender: sender))
+        }
+    }
+
+    /// Receives also what is sent to the multicast `group` (an IPv4 address), on each network that
+    /// this computer is on.
+    ///
+    /// @return an error only when no network took it.
+    public fun join(group: String) -> Result[(), Error] {
+        let fd = self.fd.load()
+        if fd < 0 {
+            return err(Error.msg("cannot join {group}: the socket is closed"))
+        }
+        // (the system refuses a network that it was joined on already: the first one may be one of them)
+        var last = joinBy(fd, group, "")
+        var isIn = last.isOk()
+        for ip in addresses() {
+            let r = joinBy(fd, group, ip)
+            if r.isOk() {
+                isIn = true
+            } else {
+                last = r
+            }
+        }
+        if isIn { ok(()) } else { last }
+    }
+
+    /// Limits how long each later [Udp.receive] waits, as [Conn.setTimeout] does: past it, it gives an
+    /// error with a message ending in `timed out`. 0 waits without limit.
+    public fun setTimeout(seconds: Double) {
+        let fd = self.fd.load()
+        if fd >= 0 {
+            unsafe { srTimeout(fd, seconds) }
+        }
+    }
+
+    /// Closes the socket. Further calls do nothing.
+    public fun close() {
+        let fd = self.fd.load()
+        if fd >= 0 && self.fd.compareSwap(fd, -1) {
+            unsafe {
+                srShutdown(fd)
+                srClose(fd)
+            }
+        }
+    }
+
+    fun drop() {
+        self.close()
+    }
+}
+
+fun joinBy(fd: Int, group: String, via: String) -> Result[(), Error] {
+    unsafe {
+        let m = srUdpJoin(fd, group, via)
+        if m != 0 {
+            let msg = mem.transmute[String](m)
+            return err(Error.msg(msg))
+        }
+    }
+    ok(())
+}
+
+/// A UDP socket that receives on `addr`.
+///
+/// @param addr `host:port`: `"0.0.0.0:53317"` for every network, port 0 for a free one.
+/// @param shared other programs (and sockets of this one) that say so too may use the same port: each
+///   gets every multicast and broadcast. What is sent to this computer alone reaches one of them.
+/// @return the socket, or `err(…)` with a message like `cannot bind to 0.0.0.0:53: Permission denied (os error 13)`.
+public fun udp(addr: String, shared: Bool = false) -> Result[Udp, Error] {
+    unsafe {
+        let p = slot()
+        let fd = srUdpBind(addr, shared, p)
+        if fd < 0 {
+            return err(failure(p))
+        }
+        cFree(p.cast[UInt8]())
+        ok(Udp(fd: Atomic(fd), address: srLocal(fd)))
+    }
+}
+
+/// The IPv4 addresses that this computer has on its networks, without the loopback (`127.0.0.1`): none
+/// when it is on no network. Asked of the system each time.
+public fun addresses() -> [String] {
+    let all = unsafe { srAddresses() }
+    if all == "" { [] } else { all.split(" ") }
 }

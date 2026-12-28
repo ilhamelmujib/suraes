@@ -1,0 +1,31 @@
+// a key made for `get` on a JSON value (`v.get("a{n}")`) is freed after the call
+
+import std.json as js
+
+fun name(n: Int) -> String = "a{n}"
+
+fun look(d: js.Value, n: Int) -> Int {
+    var found = 0
+    if d.get("a{n}") != nil {
+        found += 1
+    }
+    if d.get(name(n)) != nil {
+        found += 1
+    }
+    if d.get(d.get("is")?.asStr() ?? "") != nil {
+        found += 1
+    }
+    if d.get(name(n))?.get(d.get("no")?.asStr() ?? "b{n}") != nil {
+        found += 1
+    }
+    let k = "a{n}"
+    if d.get(k) != nil && d.get(k) != nil && k == "a1" {
+        found += 1
+    }
+    found
+}
+
+fun main() {
+    let d = js.decode[js.Value]("\{\"a1\":\{\"b1\":[1,2]\},\"is\":\"a1\"\}").unwrap()
+    print(look(d, 1), look(d, 2))
+}

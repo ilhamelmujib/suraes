@@ -1,0 +1,31 @@
+// `with(x: 1)` in a method of a struct is `self.with(x: 1)`, as for its other methods
+struct P {
+    x: Int = 0
+    y: Int = 0
+
+    fun right() -> P = with(x: x + 1)
+
+    fun moved(by: Int) -> [P] = [1, 2].map { with(x: x + it * by) }
+
+    mutating fun reset() {
+        self = with(x: 0, y: 0)
+    }
+
+    // a local function comes first
+    fun local() -> Int {
+        let with = { n: Int -> n * 2 }
+        with(y)
+    }
+}
+
+extension P {
+    fun up() -> P = right().with(y: y + 1)
+    fun up2() -> P = with(y: y + 2)
+}
+
+fun main() {
+    var p = P(1, 2)
+    print("{p.right()} {p.moved(10)} {p.up()} {p.up2()} {p.local()}")
+    p.reset()
+    print(p)
+}

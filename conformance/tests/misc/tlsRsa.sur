@@ -1,0 +1,162 @@
+// Our TLS server and client with an RSA identity: as the server's, as the client's, and written down in both forms.
+// The keys were made for this test alone.
+import std.crypto
+import std.net
+import std.tls
+
+const CERT: String = """
+-----BEGIN CERTIFICATE-----
+MIIDFzCCAf+gAwIBAgIUKewpp7oXJFrT8xOCe2I0UqBaQEAwDQYJKoZIhvcNAQEL
+BQAwDzENMAsGA1UEAwwEdGVzdDAgFw0yNjEyMjgwMzU2MzVaGA8yMTI2MTIwNDAz
+NTYzNVowDzENMAsGA1UEAwwEdGVzdDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCC
+AQoCggEBALMsMn0OKA+Lb70TN5TeY84SDqMYHy1XC2yf1F2ERA6DGrpcmSxGDkx6
+NejY+hKyxzF0uly3L1UtDIVnUulSYH+CSnVuBnxQMC7YPAbaZYzk2PAptXVWKTBA
+X1cSlFZNc+Goa9gHP2ikXE1cWybGoBdBXwr6Ijt4CBnenL0EiO/9TQ/rAdCMS0EC
+xvj4lZ0LEoLybtwCEpBLl7WldFnm/CTQD7jUarnqGbsYU2qkk2lSV5LShEaUl5K8
+b2UmQU+HnrW72gB5PvtK4cKjS8OHj/DY9NtAKhDI/jozUmQxwz6UJ4p/FrXpo3nk
+fSG/ok/EDMID42P+7brqmufVKJ9LM7MCAwEAAaNpMGcwHQYDVR0OBBYEFJaJC36Q
+wC+n5MwEuxcR3vQ53tISMB8GA1UdIwQYMBaAFJaJC36QwC+n5MwEuxcR3vQ53tIS
+MA8GA1UdEwEB/wQFMAMBAf8wFAYDVR0RBA0wC4IJbG9jYWxob3N0MA0GCSqGSIb3
+DQEBCwUAA4IBAQB2aJoyekYLVoMbxYcQvkQUq5eNVzldON+HdOI0NdNvQJ//txKa
+PUXYlxi7soejE0iMhBDF/VoVCiXJwuOsdl4X2xH7OY6WhJ1rCVJ8kOzhXF7bD5I2
+Ye43TDA2A4HDzPI1sAgQGhfN4XWhOULxqsuzFwjUM/Fw1h11kzpiB6ubrD71oXoz
+x4TFEs1CrlKnn84wOIuPNBPx7d83yFw+nmnQmq4i/oVC48ZpmWnRScOSDi/NFfTu
+fFPJDYcs5Hr9zRVfD/SzZOni4e1+liYTkQIYRXodu7e3J1qvIcCdOSkxWQDgA9AL
+n7VGCORQprK9VXAASaxRAAsnyMpMpJGLF1x6
+-----END CERTIFICATE-----
+"""
+
+const PKCS8: String = """
+-----BEGIN PRIVATE KEY-----
+MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCzLDJ9DigPi2+9
+EzeU3mPOEg6jGB8tVwtsn9RdhEQOgxq6XJksRg5MejXo2PoSsscxdLpcty9VLQyF
+Z1LpUmB/gkp1bgZ8UDAu2DwG2mWM5NjwKbV1VikwQF9XEpRWTXPhqGvYBz9opFxN
+XFsmxqAXQV8K+iI7eAgZ3py9BIjv/U0P6wHQjEtBAsb4+JWdCxKC8m7cAhKQS5e1
+pXRZ5vwk0A+41Gq56hm7GFNqpJNpUleS0oRGlJeSvG9lJkFPh561u9oAeT77SuHC
+o0vDh4/w2PTbQCoQyP46M1JkMcM+lCeKfxa16aN55H0hv6JPxAzCA+Nj/u266prn
+1SifSzOzAgMBAAECggEAAonXQ0dOkP3QPPUHPhAyiMpfs7bVRj6r9kODbjm//xaj
+a82BDAwICtRWbDCaxmYLBWvachLUVFgZi9BNb+nPXS8a3/QJmnxGWnuMyioQ80CQ
+xEJLBFkOp1TaJPEp8dkSEbnhoUNlBhYCCsSKtA9vWDUAZDbsAjyunLM3NERark+5
+0RpDDSLxEWI9M6UpN4Ic+mDdLr9ByEuyadiXKKLvCe9KMx8EO5PASV28iy6lJ5G/
+S84J/b7gFXH6SyY/jZ2lfjYppLitX/OPEBnefs9+ZHakYSIUlS8F7R4mabbFidy1
+PzX6EarfcUm6F0W2Z5Yh9n6NkWNCRutvbK4TUbcexQKBgQDlSEmQqu8u88BqYdZv
+oZqnupoAribPULFvOVrnR1a/0EkVMqD/3P2QV+jK/iWXuyraI82PboW4aodskk81
+rp3S1UjRvZZC6vxBqIdH4RAxWdNWi7N/j7AFzjoBTNXRFIrxmuP6hhlOMj+gpy8p
+cRo7rne42Nxs6wp+l5cQ+ym5HQKBgQDIDRa3NMem5V5SslQ6eeaQa3k5NiUCBxYr
+64pgnrz9pEF2NM5FVxHLqgmlq/71jjLU0gvEhACU5tiUx2LqB2x0YHmwen4MBQVr
+ZYkr0EWvYsPEJT0QK3WUb9AW0LnBvVY+F4XNkZH91Zb4mgzFKPU189YKTSWg4ibf
+wzcP10rXDwKBgQC8Kg71gtK4HaKTq6doBZ/+ds1cMY/4I6j6Nn+7vngbArx3gQ1P
+7fTKONr7fIctdpU8YJWaWIG1TvfEym3nCF7NX+xa9NQUJvTOjZg4DSRU2/rs08mD
+rlAu84f2+S+gXtOIZC0ktFigK+y703iI8iEtSYlHUfHUETCTo6R+cyFSoQKBgG+8
+h8yKiV1ZzaZI/qyuu648qTfgWylXxfWAGQlAgHT3Uqzwb6nhKQpljf/gIocLBq9C
+Jtp7lEuW6K+o8kGfJd+Wp0GAGXkjMNS8oLI9IT8F3ixnVET80S64iTTFHovs8ge6
+YbzhKvbpXuq6OJnC97tL12hnkLXcuzPOOKn7aUzXAoGBAMkTlcEzRvvD3SO/DikV
+rMxg478nN6YUhs1RLJjc7+naSTTkIMMj/nuKQE6LlCTQIu86RiGWeZvK31mqg0dn
+npJTGQlEyMyw88jVEWmAX9dghaN5vRCDOZb1plLn/Bh728y+/BzZsfHLt3G3WTj4
+GTyF4YcyyJoaR2cZK3CHgGop
+-----END PRIVATE KEY-----
+"""
+
+const PKCS1: String = """
+-----BEGIN RSA PRIVATE KEY-----
+MIIEpAIBAAKCAQEAsywyfQ4oD4tvvRM3lN5jzhIOoxgfLVcLbJ/UXYREDoMaulyZ
+LEYOTHo16Nj6ErLHMXS6XLcvVS0MhWdS6VJgf4JKdW4GfFAwLtg8BtpljOTY8Cm1
+dVYpMEBfVxKUVk1z4ahr2Ac/aKRcTVxbJsagF0FfCvoiO3gIGd6cvQSI7/1ND+sB
+0IxLQQLG+PiVnQsSgvJu3AISkEuXtaV0Web8JNAPuNRqueoZuxhTaqSTaVJXktKE
+RpSXkrxvZSZBT4eetbvaAHk++0rhwqNLw4eP8Nj020AqEMj+OjNSZDHDPpQnin8W
+temjeeR9Ib+iT8QMwgPjY/7tuuqa59Uon0szswIDAQABAoIBAAKJ10NHTpD90Dz1
+Bz4QMojKX7O21UY+q/ZDg245v/8Wo2vNgQwMCArUVmwwmsZmCwVr2nIS1FRYGYvQ
+TW/pz10vGt/0CZp8Rlp7jMoqEPNAkMRCSwRZDqdU2iTxKfHZEhG54aFDZQYWAgrE
+irQPb1g1AGQ27AI8rpyzNzREWq5PudEaQw0i8RFiPTOlKTeCHPpg3S6/QchLsmnY
+lyii7wnvSjMfBDuTwEldvIsupSeRv0vOCf2+4BVx+ksmP42dpX42KaS4rV/zjxAZ
+3n7PfmR2pGEiFJUvBe0eJmm2xYnctT81+hGq33FJuhdFtmeWIfZ+jZFjQkbrb2yu
+E1G3HsUCgYEA5UhJkKrvLvPAamHWb6Gap7qaAK4mz1Cxbzla50dWv9BJFTKg/9z9
+kFfoyv4ll7sq2iPNj26FuGqHbJJPNa6d0tVI0b2WQur8QaiHR+EQMVnTVouzf4+w
+Bc46AUzV0RSK8Zrj+oYZTjI/oKcvKXEaO653uNjcbOsKfpeXEPspuR0CgYEAyA0W
+tzTHpuVeUrJUOnnmkGt5OTYlAgcWK+uKYJ68/aRBdjTORVcRy6oJpav+9Y4y1NIL
+xIQAlObYlMdi6gdsdGB5sHp+DAUFa2WJK9BFr2LDxCU9ECt1lG/QFtC5wb1WPheF
+zZGR/dWW+JoMxSj1NfPWCk0loOIm38M3D9dK1w8CgYEAvCoO9YLSuB2ik6unaAWf
+/nbNXDGP+COo+jZ/u754GwK8d4ENT+30yjja+3yHLXaVPGCVmliBtU73xMpt5whe
+zV/sWvTUFCb0zo2YOA0kVNv67NPJg65QLvOH9vkvoF7TiGQtJLRYoCvsu9N4iPIh
+LUmJR1Hx1BEwk6OkfnMhUqECgYBvvIfMioldWc2mSP6srruuPKk34FspV8X1gBkJ
+QIB091Ks8G+p4SkKZY3/4CKHCwavQibae5RLluivqPJBnyXflqdBgBl5IzDUvKCy
+PSE/Bd4sZ1RE/NEuuIk0xR6L7PIHumG84Sr26V7qujiZwve7S9doZ5C13Lszzjip
++2lM1wKBgQDJE5XBM0b7w90jvw4pFazMYOO/JzemFIbNUSyY3O/p2kk05CDDI/57
+ikBOi5Qk0CLvOkYhlnmbyt9ZqoNHZ56SUxkJRMjMsPPI1RFpgF/XYIWjeb0QgzmW
+9aZS5/wYe9vMvvwc2bHxy7dxt1k4+Bk8heGHMsiaGkdnGStwh4BqKQ==
+-----END RSA PRIVATE KEY-----
+"""
+
+const OTHER: String = """
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEAwWRyYfnWns1VNp2A3RdKNo+o7g6SfbelVSUx+/qH7Tt64Vn6
+41TjOlFY/a1TlbCqS96uw8IzfopGpRsny7pErQdArOfOVf7i+AsAYa2GfWeprKx9
+NlP1C6ECf5mZQnbSNSuzguFWOR3g3CEQf+A2Q7+0WraIrZpBYhEe0F1o83b3LVWE
+1KYKCCcmZVd97FjcFikScpF9oclDlje6RjEeMmCb5sixEafiamRuubWsu0qFZxjp
+M6SPpxrKim1gxay0juijAUTEi0XfXK0w5v8kcCmfc/XBQXVVIcdoTGIx5GuEWiSu
+ELL55Brfb5VaxDlsE2VELgSH2Wwt9wBnbIQhewIDAQABAoIBAAGTBUFZ7M7XIhHz
+P0jNdzuxeLETakres1hZmKoR9IhQWyQ5fMrb9ouTfPN3tT37Na+vbOHIE248xu1y
+JqVIa2WzMOoXav0VOZjGUib5aCZeMSnoL47BKTYChggu4moBmJ15MRloJzEI1rtE
+A6Pe2eI8TcYNRViQcGbRd9w/XmrY8fMGgNJgKuvWRIbRR7t0JOkt0C10sdLiMArD
+T9qz4YsrxsOgCB00dxLaz1OmrnEX0IEC32P7nzG7fWdyKXmtmlgUVMwkm2e3xblA
+AFnT0TwPamE52Dc08bkmYR9+RCZbVyyzmvkpGXxozvzvUCa1m13fibXYODcCKyTK
+Wv6IBjECgYEA56EbMMtOx9rIUs6Q0ePWzddGLZNXi0NYzQmuKuKJ5udd/3+qiH3y
+iqUG/WUJg1+VpyAOl3sj/PHdgkXAfrofFQxztQ+Zq3Rneew8F3B105RHTAm1KUw3
+ZvqTBeI+3dPrXHR0cQi432TWEChzSD4/6c4Jdm/7tgMNn+bjyuyRzwsCgYEA1b1v
+bM6QdUdufLH686iY6dymQwiOBrma9ywoVY9yUHXNnl6UFjqofj7Src+CnCaPZLga
+rmaujb1O+KTagawGiN6A/BypJ88LxSiYo4CIU46OYYCylgOPidG9+G3KP18zXWFa
++yoC6RF7UmZrNU06ffY6p2kido5yordXBDOkPVECgYA5X21lu6YK2MUvxZyXcJDf
+MYhfd5SCmS7gspoiYzR3Li3ZQF0UK+Yss0207BbcJIvj9ovGt6ilWZ9dSjuw6BcU
+1p2+ZlvQ3SdYSsxjneaBfsPeMLVfwlIivsQ1++FIftpYbzv8V4W7R7XCENLlPQ4F
+spQjcv9tCPqR9dXMiKZhGwKBgEX2eB6ZjteUximy6H4RVdxXCWUvy62P25XEsn8v
+MS/9H40TUE3mbXjFf5i9L/eE97L0QGeN3N0wdkUVUSDY+lqa2oWrrAMH1sZ2f2Al
+lnojU5++zLYl/DoUmaZT6bvMobeTQoCsQ7+epUtXkwgje13310MtOsar4gI5GRab
+AMvBAoGBAKXgefNfrFJXBXo/sXKjJTTLpl2jwTleQvzbpeAZr0oNWX36YYqXZ6p0
+WF11B9/gNXtQBE1olkx1Lc6UpGT0lAX+zlOXraDJpYCH+BupCLsSlP3ENvI6rlUj
+WPDVNcqW1sA8MpgAOVf1MMNGPaKTJ1H9qimvYvvhCckLK3dPhqPr
+-----END RSA PRIVATE KEY-----
+"""
+
+/// Answers a client with the fingerprint of its certificate.
+fun whoComes(listener: net.Listener, cfg: tls.ServerConfig) -> String {
+    let conn = listener.accept().unwrap()
+    conn.setTimeout(20.0)
+    when tls.server(conn, cfg) {
+        .ok(c) -> {
+            c.write(crypto.hex(crypto.sha256(c.peerCerts[0])).bytes()).unwrap()
+            c.close()
+            "came in"
+        }
+        .err(e) -> e.message()
+    }
+}
+
+fun main() {
+    let rsa = tls.identity(CERT + PKCS8).unwrap()
+    let same = tls.identity(PKCS1 + CERT).unwrap()
+    print(rsa.fingerprint() == same.fingerprint(), rsa.pem() == same.pem(), tls.identity(rsa.pem()).unwrap().pem() == rsa.pem())
+    let p256 = tls.selfSigned("other")
+    let listener = net.listen("127.0.0.1:0").unwrap()
+    for (server, client) in [(rsa, p256), (p256, rsa), (rsa, same)] {
+        scope {
+            let served = spawn whoComes(listener, tls.ServerConfig(identity: server, asksClient: true))
+            // (its signature is checked by both ways of trust)
+            let c = tls.connect(listener.address, tls.Config(fingerprint: server.fingerprint(), identity: client)).unwrap()
+            var back: [UInt8] = []
+            while c.readInto(&back).unwrapOr(0) > 0 {}
+            print((net.text(back) ?? "") == client.fingerprint(), served.join())
+        }
+    }
+    scope {
+        let served = spawn whoComes(listener, tls.ServerConfig(identity: rsa, asksClient: true))
+        let c = tls.connect(listener.address, tls.Config(serverName: "localhost", roots: rsa.trusted(), identity: rsa)).unwrap()
+        var back: [UInt8] = []
+        while c.readInto(&back).unwrapOr(0) > 0 {}
+        print(served.join())
+    }
+    for text in [CERT + OTHER, p256.pem().split("-----BEGIN EC")[0] + PKCS1, CERT + "-----BEGIN PRIVATE KEY-----\nMAA=\n-----END PRIVATE KEY-----"] {
+        if let .err(e) = tls.identity(text) {
+            print(e.message())
+        }
+    }
+}

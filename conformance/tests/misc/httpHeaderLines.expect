@@ -1,0 +1,10 @@
+@@@ run
+@@@ stdout
+[("Set-Cookie", "a=1; Expires=Wed, 01 Jan 2030 00:00:00 GMT"), ("X-Turn", "0"), ("set-cookie", "b=2"), ("Content-Length", "2")]
+2 ["0"] []
+a=1; Expires=Wed, 01 Jan 2030 00:00:00 GMT, b=2
+false true true true true
+[("Set-Cookie", "a=1; Expires=Wed, 01 Jan 2030 00:00:00 GMT"), ("X-Turn", "1"), ("set-cookie", "b=2"), ("Content-Length", "2")]
+2 ["1"] []
+a=1; Expires=Wed, 01 Jan 2030 00:00:00 GMT, b=2
+true false true true true

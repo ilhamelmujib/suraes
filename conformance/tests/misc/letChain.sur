@@ -1,0 +1,95 @@
+// Several conditions with `let` in one `if` or `while`: each sees what those before it bound, and what was
+// bound is freed whichever part does not hold.
+struct User {
+    name: String
+    age: Int
+    mail: String? = nil
+}
+
+enum Shape {
+    circle(Double)
+    named(String, Shape)
+    none
+}
+
+fun find(users: [User], name: String) -> User? = users.find { it.name == name }
+
+fun loud(s: String) -> String? {
+    print("asked {s}")
+    if s == "" { nil } else { some(s.uppercased()) }
+}
+
+fun about(users: [User], name: String) -> String {
+    if let u = find(users, name) && u.age >= 18 && let m = u.mail {
+        "{u.name} {m}"
+    } else if let u = find(users, name) && u.age < 18 {
+        "{u.name} is {u.age}"
+    } else {
+        "no {name}"
+    }
+}
+
+fun leaves(users: [User]) -> String {
+    for u in users {
+        if u.age > 30 && let m = u.mail && let some(up) = loud(m + "!") {
+            return up
+        }
+    }
+    "none"
+}
+
+fun main() {
+    let users = [User(name: "Ada", age: 36, mail: "ada@x.example"), User(name: "Bo", age: 9), User(name: "Cy", age: 40)]
+    for n in ["Ada", "Bo", "Cy", "Di"] {
+        print(about(users, n))
+    }
+    print(leaves(users))
+
+    // the second is not asked when the first does not hold
+    if let a = loud("") && let b = loud(a) {
+        print("no", b)
+    }
+    // the last fails, with strings bound by those before
+    if let a = loud("a" + "b") && let b = loud(a + "c") && b == "x" {
+        print("no")
+    } else {
+        print("freed")
+    }
+
+    // patterns with fields, a short `let x`, `??` in a value, and an `||` in parentheses
+    let s = Shape.named("ring" + "s", .circle(2.0))
+    if let .named(n, inner) = s && let .circle(r) = inner && (r > 5.0 || n.startsWith("r")) {
+        print(n, r)
+    }
+    let maybe: Int? = 4
+    if let maybe && maybe > 3 {
+        print("short", maybe)
+    }
+    let missing: Int? = nil
+    if let x = missing ?? maybe && x == 4 {
+        print("default", x)
+    }
+
+    // while, with break and continue
+    var queue = ["a", "bb", "", "ccc", "d"]
+    var limit = 10
+    while limit > 0 && let some(q) = queue.removeLast() && q != "a" {
+        limit -= 1
+        if q == "" {
+            continue
+        }
+        print(q)
+    }
+    print(queue.count, limit)
+
+    // as a value
+    print(if let u = find(users, "Ada") && let m = u.mail { m.count } else { 0 })
+    // many times over: what is bound must not pile up
+    var n = 0
+    for i in 0..<100_000 {
+        if let u = find(users, "Ada") && let m = u.mail.map({ it + "{i}" }) && m.endsWith("7") {
+            n += 1
+        }
+    }
+    print(n)
+}

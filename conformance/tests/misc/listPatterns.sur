@@ -1,0 +1,107 @@
+// list patterns: the length first, then the elements, then `..rest`
+enum Page {
+    home
+    chat(String)
+    story(String)
+    lost([String])
+}
+
+struct Way {
+    name: String
+    at: Int
+}
+
+class Node: Drop {
+    name: String
+    fun drop() {
+        print("drop {name}")
+    }
+}
+
+fun pageOf(path: [String]) -> Page = when path {
+    [] -> .home
+    ["chat", id] if !id.isEmpty -> .chat(id)
+    ["story", id] -> .story(id)
+    [..all] -> .lost(all)
+}
+
+fun told(xs: [Int]) -> String = when xs {
+    [] -> "none"
+    [a] -> "one {a}"
+    [a, b] -> "two {a} {b}"
+    [first, ..rest, last] -> "{first} then {rest} then {last}"
+}
+
+fun ends(xs: [Bool]) -> String = when xs {
+    [] -> "none"
+    [true, ..] -> "starts true"
+    [.., true] -> "ends true"
+    [false, .., false] -> "both false"
+    [false] -> "one false"
+}
+
+fun nested(xs: [[Int]]) -> String = when xs {
+    [[a, ..], [.., b]] -> "{a} {b}"
+    [[..r]] -> "only {r}"
+    _ -> "other"
+}
+
+fun either(xs: [String]) -> String = when xs {
+    ["get", name] | ["take", name, ..] -> "get {name}"
+    ["put", ..names] | [..names, "put"] -> "put {names}"
+    _ -> "?"
+}
+
+fun total(xs: [Int]) -> Int = when xs {
+    [] -> 0
+    [x, ..rest] -> x + total(rest)
+}
+
+fun command(line: String) -> String {
+    let [word, ..args] = line.split(" ") else { return "nothing" }
+    if let [n] = args {
+        return "{word} with {n}"
+    }
+    "{word} {args.count}"
+}
+
+fun bytes(b: [UInt8]) -> String = when b {
+    [0x89, 0x50, ..rest] -> "png {rest.count}"
+    [.., 0] -> "ends in 0"
+    _ -> "unknown"
+}
+
+fun ways(l: [Way]) -> String = when l {
+    [w, ..rest] if w.at > 0 -> "{w.name} {rest}"
+    [_, w] -> "second {w.name}"
+    _ -> "no way"
+}
+
+fun nodes() {
+    var l = [Node(name: "a"), Node(name: "b"), Node(name: "c")]
+    when l {
+        [first, .., last] -> {
+            l.clear()
+            print("kept {first.name} {last.name}")
+        }
+        _ -> {}
+    }
+    print("end of nodes")
+}
+
+fun main() {
+    print("{pageOf([])} {pageOf(["chat", "7"])} {pageOf(["chat", ""])} {pageOf(["story", "x"])} {pageOf(["a", "b", "c"])}")
+    print(told([]), told([1]), told([1, 2]), told([1, 2, 3]), told([1, 2, 3, 4, 5]))
+    print(ends([]), ends([true]), ends([false, true]), ends([false, true, false]), ends([false]))
+    print(nested([[1, 2], [3, 4]]), nested([[5, 6]]), nested([[], [1]]), nested([]))
+    print(either(["get", "a" + "b"]), either(["take", "c", "d"]), either(["put", "e", "f"]), either(["g", "put"]), either([]))
+    print(total([1, 2, 3, 4]), command("add 3"), command("add"), command("add 3 4"))
+    print(bytes([0x89, 0x50, 1, 2]), bytes([5, 0]), bytes([]))
+    print(ways([Way("a", 1), Way("b", 2)]), ways([Way("a", 0), Way("b", 2)]), ways([]))
+    nodes()
+    var xs = ["x" + "1", "y" + "2", "z" + "3"]
+    while let [x, ..more] = xs {
+        print("{x} {more}")
+        xs = more
+    }
+}

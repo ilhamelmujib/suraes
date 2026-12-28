@@ -1,0 +1,6 @@
+// expect: a value of type `String` is never `nil`, so there is nothing to ask
+fun nameOf(id: Int) -> String = "n{id}"
+fun main() {
+    let name = nameOf(1) else { return }
+    print(name)
+}

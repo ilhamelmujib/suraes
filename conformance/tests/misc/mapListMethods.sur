@@ -1,0 +1,26 @@
+// List methods of maps and sets, in a variable and made for the call: the list they work
+// on is freed, and what they give holds nothing of the map (checked with SURAES_LEAKS).
+fun words() -> Set[String] = Set(["a{1}", "bb{2}", "c{3}"])
+
+fun lists() -> [String: [String]] = ["k{1}": ["v{1}", "w{2}"], "j{2}": []]
+
+fun main() {
+    let s = words()
+    let m = lists()
+    print(s.take(2), words().take(2))
+    print(s.skip(1), words().skip(1), words().skip(1).count)
+    print(s.enumerate(), words().enumerate())
+    print(s.zip([1, 2]), words().zip([1, 2]))
+    print(s.chunked(2), words().windowed(2))
+    print(s.groupBy { it.count }, words().groupBy { it.count })
+    print(words().map { it + "x" }, words().filter { it != "a1" }, words().find { it == "c3" })
+    print(words().sorted(), words().sortedBy { it.count }, words().flatMap { [it, it] }.count)
+    print(m.take(1), lists().take(1))
+    print(m.enumerate(), lists().enumerate())
+    print(m.groupBy { (_, v) -> v.count }, lists().groupBy { (_, v) -> v.count })
+    print(lists().map { (_, v) -> v }, lists().filter { (_, v) -> v.isEmpty })
+    print(lists().sortedBy { (k, _) -> k }, lists().flatMap { (_, v) -> v })
+    var kept = lists().map { (_, v) -> v }
+    kept[0].append("more")
+    print(kept, m["k1"], s.count)
+}

@@ -140,6 +140,141 @@ public fun parseDay(text: String) -> (Int, Int, Int)? {
     (y, m, d)
 }
 
+/// The timestamp of a date with a time and a zone as programs write it: ISO 8601 and
+/// RFC 3339 (`2026-12-28T10:30:00+07:00`, `2026-12-28 10:30:00.25Z`), and the form of
+/// mails, HTTP and RSS (`Mon, 28 Dec 2026 10:30:00 +0700`, `… GMT`). `nil` if `text` is
+/// neither, or names a moment that does not exist.
+///
+/// A time without a zone is taken as UTC, and a day alone as its start.
+///
+/// ```suraes
+/// print(date.utc(date.parse("Mon, 28 Dec 2026 10:30:00 +0700") ?? 0.0))  // 2026-12-28 03:30:00
+/// ```
+public fun parse(text: String) -> Double? {
+    let t = text.trim()
+    if t.byteCount() > 64 {
+        return nil
+    }
+    let first = t.bytes().first ?? 0
+    if first >= 48 && first <= 57 && t.byteCount() >= 10 && t.bytes()[4] == 45 {
+        return parseIso(t)
+    }
+    parseMail(t)
+}
+
+fun parseIso(t: String) -> Double? {
+    let (y, m, d) = parseDay(t[:10])?
+    let rest = t[10:]
+    if rest.isEmpty {
+        return Double(daysFromCivil(y, m, d) * 86400)
+    }
+    if !rest.startsWith("T") && !rest.startsWith("t") && !rest.startsWith(" ") {
+        return nil
+    }
+    // the clock ends where the zone begins
+    let clock = rest[1:].trim()
+    let at = clock.chars().firstIndex { it == 'Z' || it == 'z' || it == '+' || it == '-' || it == ' ' } ?? clock.count
+    let secs = clockOf(clock[:at])?
+    let zone = zoneOf(clock[at:].trim())?
+    Double(daysFromCivil(y, m, d) * 86400 - zone) + secs
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+
+fun parseMail(t: String) -> Double? {
+    var words = t.replace(",", " ").splitWhitespace()
+    // the weekday may be missing, and says nothing new
+    if let w = words.first {
+        if digits(w) == nil {
+            words = words[1:]
+        }
+    }
+    if words.count < 4 || words.count > 5 {
+        return nil
+    }
+    let d = digits(words[0])?
+    let m = (MONTHS.indexOf(words[1].lowercased()[:3]) ?? -1) + 1
+    let written = digits(words[2])?
+    // (two digits, as in the old standard: 70 to 99 are of the last century)
+    let y = if words[2].count > 2 { written } else if written < 70 { 2000 + written } else { 1900 + written }
+    let _ = parseDay("{y:04}-{m:02}-{d:02}")?
+    let secs = clockOf(words[3])?
+    let zone = zoneOf(if words.count == 5 { words[4] } else { "" })?
+    Double(daysFromCivil(y, m, d) * 86400 - zone) + secs
+}
+
+/// A number of up to four digits, and nothing else.
+fun digits(t: String) -> Int? {
+    if t.isEmpty || t.byteCount() > 4 {
+        return nil
+    }
+    var n = 0
+    for b in t.bytes() {
+        if b < 48 || b > 57 {
+            return nil
+        }
+        n = n * 10 + Int(b) - 48
+    }
+    n
+}
+
+/// The seconds since midnight of `hh:mm`, `hh:mm:ss` or `hh:mm:ss.fff`.
+fun clockOf(t: String) -> Double? {
+    let parts = t.split(":")
+    if parts.count < 2 || parts.count > 3 {
+        return nil
+    }
+    let h = digits(parts[0])?
+    let m = digits(parts[1])?
+    var s = 0
+    var part = 0.0
+    if parts.count == 3 {
+        let halves = parts[2].replace(",", ".").split(".")
+        s = digits(halves[0])?
+        if halves.count > 2 {
+            return nil
+        }
+        if halves.count == 2 {
+            if halves[1].isEmpty || halves[1].byteCount() > 12 || halves[1].bytes().any { it < 48 || it > 57 } {
+                return nil
+            }
+            part = "0.{halves[1]}".parseDouble().ok()?
+        }
+    }
+    if h > 23 || m > 59 || s > 60 {
+        return nil
+    }
+    Double(h * 3600 + m * 60 + s) + part
+}
+
+/// The seconds that a zone lies ahead of UTC: `Z`, `+07:00`, `+0700`, `+07`, `GMT`, or a
+/// name of the old mail standard.
+fun zoneOf(t: String) -> Int? {
+    when t.uppercased() {
+        "" | "Z" | "GMT" | "UTC" | "UT" -> return 0
+        "EST" -> return -5 * 3600
+        "EDT" -> return -4 * 3600
+        "CST" -> return -6 * 3600
+        "CDT" -> return -5 * 3600
+        "MST" -> return -7 * 3600
+        "MDT" -> return -6 * 3600
+        "PST" -> return -8 * 3600
+        "PDT" -> return -7 * 3600
+        else -> {}
+    }
+    let sign = if t.startsWith("+") { 1 } else if t.startsWith("-") { -1 } else { return nil }
+    let d = t[1:].replace(":", "")
+    if d.count != 2 && d.count != 4 {
+        return nil
+    }
+    let h = digits(d[:2])?
+    let m = if d.count == 4 { digits(d[2:])? } else { 0 }
+    if h > 23 || m > 59 {
+        return nil
+    }
+    sign * (h * 3600 + m * 60)
+}
+
 /// The timestamp of local midnight at the start of the day `yyyy-mm-dd`, or `nil` if
 /// `day` is not a valid date. The day ends where the next one starts (23, 24, or 25
 /// hours later where daylight saving time changes).

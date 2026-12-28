@@ -1,0 +1,65 @@
+import std.decimal
+import std.decimal.{Decimal}
+import std.random
+
+fun d(text: String) -> Decimal = decimal.exact(text)
+
+fun main() {
+    print(d("0.1") + d("0.2") == d("0.3"), d("2.50") == d("2.5"), d("-0") == Decimal())
+    print(d("19.99") * decimal.of(3), d("100") - d("0.01"), -d("1.5"), d("1200"))
+    print(d("1") / d("3"), d("2") / d("3"), d("1") / d("8"), d("10") / d("-4"), d("0.000001") / d("1000"))
+    print(d("1") / d("999999999999999999"), d("999999999999999999") / d("1"))
+
+    // money: fixed places, and every way to round
+    print(d("5").fixed(2), d("1234.5").fixed(2), d("-0.005").fixed(2), d("0.015").fixed(2), d("-7.25").fixed(0))
+    let ties = ["2.5", "3.5", "-2.5", "2.51", "2.49"]
+    print(ties.map { "{d(it).rounded(0)}" })
+    print(ties.map { "{d(it).rounded(0, by: .halfUp)}" })
+    print(ties.map { "{d(it).rounded(0, by: .down)}" })
+    print(ties.map { "{d(it).rounded(0, by: .up)}" })
+
+    // parts that add up to the whole
+    let parts = d("100").shared(3, places: 2)
+    print(parts.map { it.fixed(2) }, parts.total())
+    print(d("-0.05").shared(2, places: 2).map { it.fixed(2) })
+
+    // order is that of the numbers, not of what holds them
+    print(["10", "9.99", "-3", "0.5", "9.990", "-3.1"].map { d(it) }.sorted().map { "{it}" })
+    print(d("2") < d("10.5"), d("-1.5") < d("-1.25"), [d("3"), d("20")].max().unwrap())
+    let prices: [Decimal: String] = [d("2.50"): "tea"]
+    print(prices.get(d("2.5")))
+
+    // longer than 18 digits: the nearest, a tie to the even one
+    print(d("1.23456789012") * d("1.23456789012"))
+    print(d("123456789012345678") + d("0.5"), d("123456789012345677") + d("0.5"))
+    print(d("0.000000001") * d("0.0000000001"), d("0.0000000001") * d("0.0000000005"))
+    print(d("999999999999999999") * d("0.999999999999999999"))
+
+    for text in ["", "-", ".", "1,5", "1e3", " 1", "1.2.3", "--1", "1234567890123456789", "0.1234567890123456789", "٣"] {
+        when decimal.parse(text) {
+            ok(n) -> print("read as {n}")
+            err(why) -> print(why)
+        }
+    }
+    print(d(".5"), d("+3.20"), d("007"), d("1.000000000000000000000"))
+    print(decimal.near(0.1 + 0.2, places: 2)?.toString(), decimal.near(1.0 / 0.0, places: 2) == nil, decimal.near(1e18, places: 0) == nil)
+    print(d("12.75").toDouble(), d("-12.75").toInt(), decimal.scaled(1999, 2))
+
+    // laws that hold for numbers that fit, on many of them
+    var rng = random.Rng(seed: 7)
+    var wrong = 0
+    for _ in 0..<20000 {
+        let a = decimal.scaled(rng.nextInt(-1000000000, 1000000000), rng.nextInt(0, 7))
+        let b = decimal.scaled(rng.nextInt(-10000000, 10000000), rng.nextInt(0, 5))
+        if a + b != b + a || a + b - b != a || a * b != b * a {
+            wrong += 1
+        }
+        if decimal.parse("{a}").unwrap() != a || (a < b) != ((a - b).isNegative) {
+            wrong += 1
+        }
+        if !b.isZero && ((a * b) / b != a) {
+            wrong += 1
+        }
+    }
+    print("wrong: {wrong}")
+}

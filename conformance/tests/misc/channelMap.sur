@@ -1,0 +1,45 @@
+// `channel.map`: a few at a time, the results in order, a slow one alone, and a panic that goes on.
+import std.channel
+import std.task.{Atomic}
+import std.time
+
+class Page {
+    let name: String
+}
+
+fun half(n: Int) -> Int? = if n % 2 == 0 { some(n / 2) } else { nil }
+
+fun main() {
+    let now = Atomic(0)
+    let most = Atomic(0)
+    let words = channel.map((1..=20).toList(), atOnce: 4) { n ->
+        let k = now.add(1) + 1
+        while k > most.load() {
+            most.compareSwap(most.load(), k)
+        }
+        time.sleep(0.005)
+        now.add(-1)
+        "w{n}"
+    }
+    print(words, most.load())
+
+    // the first takes as long as all the others together, which go on without it
+    let start = time.now()
+    let slow = channel.map([0.3, 0.05, 0.05, 0.05, 0.05, 0.05], atOnce: 2) { s ->
+        time.sleep(s)
+        s
+    }
+    print(slow, time.now() - start < 0.5)
+
+    let none: [Int] = []
+    print(channel.map(none, atOnce: 3) { it + 1 }, channel.map([1], atOnce: 3) { it + 1 })
+    print(channel.map([1, 2, 3, 4], atOnce: 2, half))
+    print(channel.map(["a", "b"], atOnce: 2) { Page(name: "page {it}") }.map { it.name })
+    let r = channel.map([1, 2, 3], atOnce: 2) { n -> if n > 1 { err("no {n}") } else { ok(n) } }
+    print(r)
+
+    scope {
+        let t = spawn channel.map([1, 2, 3], atOnce: 2) { n -> if n == 2 { panic("page {n} is broken") } else { n } }
+        print(t.joinResult().isErr())
+    }
+}

@@ -1,0 +1,8 @@
+@@@ run
+@@@ stdout
+Order(status: done, level: high, price: Cents(n: 250), before: some(open), tip: some(Cents(n: 5)), past: [open, done], kind: done)
+Order(status: done, level: high, price: Cents(n: 250), before: nil, tip: nil, past: [open, done], kind: open)
+field status: `done` is no case of Status
+field level: `2` is no case of Level
+field price: below 0
+an item of a list: `shut` is no case of Status

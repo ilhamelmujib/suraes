@@ -1,0 +1,93 @@
+// `let … else` for what may fail: the value of a `Result`, or a way out, with the error or without
+
+enum Trouble {
+    odd(Int)
+    empty
+}
+
+fun half(n: Int) fails Trouble -> Int = if n == 0 { err(.empty) } else if n % 2 == 1 { err(.odd(n)) } else { n / 2 }
+
+fun pair(s: String) fails -> (Int, Int) {
+    let parts = s.split(",")
+    if parts.count != 2 {
+        return err(Error.msg("not a pair: {s}"))
+    }
+    (parts[0].parseInt()?, parts[1].parseInt()?)
+}
+
+fun told(n: Int) -> String {
+    let h = half(n) else { e ->
+        let why = when e {
+            .odd(k) -> "{k} is odd"
+            .empty -> "nothing"
+        }
+        return why
+    }
+    "half is {h}"
+}
+
+fun short(n: Int) -> Int {
+    let h = half(n) else { return -1 }
+    h
+}
+
+fun sum(s: String) fails -> Int {
+    let (a, b) = pair(s) else { e -> return err(Error.msg("sum: {e.message()}")) }
+    a + b
+}
+
+fun sumOr(s: String) -> Int {
+    let (a, b) = pair(s) else { return 0 }
+    a + b
+}
+
+fun evens(xs: [Int]) -> [Int] {
+    var out: [Int] = []
+    for x in xs {
+        var h = half(x) else { continue }
+        h += 100
+        out.append(h)
+    }
+    out
+}
+
+fun first(xs: [Int]) fails Trouble -> Int? = if xs.isEmpty { err(.empty) } else { xs.first() }
+
+fun saved(good: Bool) fails = if good { ok(()) } else { err(Error.msg("full")) }
+
+class Log {
+    lines: [String] = []
+
+    fun save(good: Bool) -> Bool {
+        let _ = saved(good) else { e ->
+            self.lines.append(e.message())
+            return false
+        }
+        true
+    }
+
+    // an optional that holds a `Result`: `else` is for the `nil`
+    fun last(r: (Int fails Trouble)?) -> String {
+        let x = r else { return "none" }
+        let n = x else { _ -> return "bad" }
+        "{n}"
+    }
+}
+
+fun main() {
+    print(told(8), told(3), told(0))
+    print(short(8), short(3))
+    print(sum("1,2"), sum("1"), sum("a,2").isErr(), sumOr("3,4"), sumOr("3"))
+    print(evens([2, 3, 4]))
+    let f = first([7]) else { panic("empty") }
+    print(f ?? 0)
+    let l = Log()
+    print(l.save(true), l.save(false), l.lines)
+    print(l.last(nil), l.last(some(half(4))), l.last(some(half(5))))
+    // in a closure, and the pattern written in full
+    let ask = { n: Int ->
+        let .ok(h) = half(n) else { return "no" }
+        "yes {h}"
+    }
+    print(ask(6), ask(7))
+}

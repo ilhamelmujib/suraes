@@ -1,0 +1,63 @@
+// `(a, b) = e` changes variables that are there; `e` is worked out before anything changes
+enum Mode {
+    idle
+    busy(Int)
+}
+
+struct Spot {
+    x: Int = 0
+    y: Int = 0
+    l: [Int] = []
+
+    mutating fun turn() {
+        (x, y) = (y, x)
+    }
+}
+
+fun reduce(s: Spot, by: Int) -> (Spot, [String]) = (s.with(x: s.x + by), ["moved {by}"])
+
+fun pair() fails -> (Int, String) = (7, "seven")
+
+fun all() fails {
+    var n = 0
+    var t = ""
+    (n, t) = pair()?
+    print(n, t)
+}
+
+fun main() {
+    var a = 1
+    var b = 2
+    (a, b) = (b, a)
+    print(a, b)
+    (a, b) = (a + b, a * b)
+    print(a, b)
+    var s = Spot()
+    var e: [String] = []
+    for i in 1..=3 {
+        (s, e) = reduce(s, i)
+    }
+    print(s, e)
+    s.turn()
+    print(s)
+    var xs = ["a" + "1", "b" + "2", "c" + "3"]
+    (xs[0], xs[2]) = (xs[2], xs[0])
+    print(xs)
+    (s.x, _, (a, s.l)) = (9, 0, (4, [1, 2]))
+    print(s, a)
+    var o: Int? = 5
+    var m = Mode.busy(2)
+    var small: Int32 = 1
+    (o, m, small) = (nil, .idle, 3)
+    print(o, m, small)
+    let step = { (a, b) = (b, a + b) }
+    step()
+    step()
+    print(a, b)
+    when b {
+        0 -> {}
+        else -> (a, b) = (0, 0)
+    }
+    print(a, b)
+    all().unwrap()
+}

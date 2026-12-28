@@ -42,7 +42,7 @@ tensor type uses them too: `Float[B, 784]`, `Int64[?]`.
 - Division by zero → panic.
 - `%` takes the sign of the dividend (truncated): `-7 % 3 == -1`. For mathematical modulo: `(-7).mod(3) == 2`.
 - `UInt64` holds 0 to 18446744073709551615 (2^64 − 1): it compares, divides, shifts and checks overflow as unsigned. A literal above `Int.MAX` is a `UInt64`: `let mask = 0xFFFF_FFFF_FFFF_FFFF`.
-- `a << n` and `a >> n` (arithmetic for signed types, logical for unsigned ones) need `0 <= n < ` the type's width in bits (64 for `Int`, 8 for `Int8` and `UInt8`, …); another count panics. The bits shifted out are dropped, as in Rust, so a shift builds bit masks and hashes without overflow checks: `1 << 63 == Int.MIN`, `Int8(1) << 7 == -128`.
+- `a << n` and `a >> n` (arithmetic for signed types, logical for unsigned ones; `n` of any integer type) need `0 <= n < ` the type's width in bits (64 for `Int`, 8 for `Int8` and `UInt8`, …); another count panics. The bits shifted out are dropped, as in Rust, so a shift builds bit masks and hashes without overflow checks: `1 << 63 == Int.MIN`, `Int8(1) << 7 == -128`.
 
 ### Floating-point arithmetic
 - Operations follow IEEE-754 with rounding to nearest. Division by zero gives `inf` or `nan`, not a panic.
@@ -82,9 +82,8 @@ If a literal does not fit in the target type, it is a compile error: `let b: UIn
 
 | Type | Short syntax | Example value | Notes |
 |---|---|---|---|
-| Tuple | `(Int, String)` | `(1, "a")` | Accessed as `t.0`, `t.1`, or by destructuring |
+| Tuple | `(Int, String)`, `(row: Int, loss: Double)` | `(1, "a")`, `(row: 3, loss: 0.2)` | Accessed as `t.0`, `t.1`, by the name of the part (`t.row`), or by destructuring; see below |
 | List | `[T]` = `List[T]` | `[1, 2, 3]` | Dynamic, CoW, negative indices allowed (`xs[-1]`) |
-| Fixed array | `[T; N]` | `[0.0; 16]`* | The size is part of the type; stored on the stack |
 | Map | `[K: V]` = `Map[K, V]` | `["a": 1]`, `[:]` (empty) | Preserves insertion order; the older `{K: V}` and `{"a": 1}` are the same |
 | Set | `Set[T]` | `Set([1, 2])` | |
 | Range | `Range[Int]` | `0..<10`, `0..=9`, `5..`, `..3` | A value: `let r = 0..10`, printed as `0..10` |
@@ -92,10 +91,12 @@ If a literal does not fit in the target type, it is a compile error: `let b: UIn
 | Function | `(Int) -> Int` | `{ x -> x + 1 }` | |
 | Tensor | `Float[B, 784]` | `zeros(32, 784)` | See [07](07-ai.md) |
 
-\* The literal `[v; N]` is valid only in a position typed as a fixed array. For a list, use `List.filled(N, v)`.
+A list of one value many times is `List.filled(64, 0)`. Arrays of a fixed size (`[T; N]`) are read by the parser, but there are none yet.
 
 - **An out-of-bounds index → panic.** The safe version is `xs.get(i)` → `T?`.
 - **Slicing** `xs[a:b]`, `xs[:k]`, `xs[::2]` → a new list (sharing the buffer through CoW, so it is cheap).
+- **The parts of a tuple can have names:** `fun best() -> (row: Int, loss: Double)`, read as `best().row`. All parts have one, or none. The names are labels: a tuple without names fits a type with them and the other way round, also inside a list or map (`let rows: [(row: Int, loss: Double)] = ids.zip(losses)`), and `==`, order, map keys and JSON (an array) do not look at them. Two tuples whose names differ, or stand in another order, do not fit. `let (r, l) = t` goes by position. `print` shows the names where the type of the value has them; a generic function (`fun show[T](x: T)`) does not know them. For a value with methods, defaults or a JSON object of its own, declare a struct.
+- **Keys of maps and elements of sets** are integers, `String`, `Char`, `Bool`, and structs, tuples and enums made of these: `[Kind: Int]`, `Set[(Int, Int)]`, `rows.groupBy { it.kind }`. Two keys are the same when they are equal in all their parts; for an enum, the case and its values.
 - **Iterating** a `Map` yields `(K, V)` tuples.
 - **A range** holds `Int`s. `0..<10` excludes the end and `0..=10` includes it. `5..` goes up to the largest `Int`, and `..<3` starts at 0. Besides `count` and `contains(x)`, a range has the methods of a list of its values (`(1..=4).sum()`, `(0..<5).map { it * it }`). A line that ends with `..` continues on the next line (01 §1.2), so an open range at the end of a line is written `(5..)`.
 - **A lazy sequence** `Seq[T]` comes from `.lazy()` on a list, set, map (of `(K, V)`) or range. Its steps (`map`, `filter`, `take`, `skip`, `takeWhile`, `skipWhile`, `enumerate`, `zip`) run one element at a time, without lists in between. It is fused into one loop when compiled. The chain ends in the same expression with a terminal (`toList()`, `forEach`, `sum()`, `count()`, `first()`, `find`, `any`, `all`, `reduce`, `fold`, `min()`, `max()`) or is the iterable of a `for`. A `Seq` cannot be stored, returned or passed on (E0318). `find`, `first`, `any`, `all`, `take` and `takeWhile` stop early, so `(1..).lazy()` is a valid source.
@@ -122,7 +123,7 @@ c.scale(2.0)                             // a mutating fun requires a var variab
 ```
 
 - The automatic constructor `Type(field1, field2, …)` follows field order. Named arguments may be used. Fields with defaults may be omitted.
-- **A copy with some fields changed**: `p.with(x: 3, y: 4)` gives a new value with the named fields set and the others copied from `p` (Kotlin's `copy`, Rust's `P { x: 3, ..p }`); `p` is not changed. It works for `let` fields too, and wherever the automatic constructor may be called. A struct that declares its own `with` method keeps it.
+- **A copy with some fields changed**: `p.with(x: 3, y: 4)` gives a new value with the named fields set and the others copied from `p` (Kotlin's `copy`, Rust's `P { x: 3, ..p }`); `p` is not changed. In a method of the struct it is `with(x: 3)`, like the other methods. It works for `let` fields too, and wherever the automatic constructor may be called. A struct that declares its own `with` method keeps it.
 - Inside a method, the type's fields and methods can be used by name: `x` means `self.x` and `scaled(2.0)` means `self.scaled(2.0)`. A local variable or parameter with the same name hides the member; write `self.x` to reach it (`fun withX(x: Double) -> Vec2 = Vec2(x, self.y)`). Members added by `extension` blocks count too.
 - `self` is read-only in a regular `fun` and mutable in a `mutating fun`.
 - Fields can be modified through a `var` variable. Through a `let`, all fields are read-only.
@@ -205,6 +206,23 @@ fun classify(n: Int) -> String = when {
 }
 ```
 
+- **A pattern for a struct or an object** names its type: `Point(0, y)` by place, `Point(x: 0, ..)` by name, where `..` stands
+  for the fields that are not written. `let Point(x, y) = p` takes one apart.
+- **List patterns** ask for the length and the elements at once. `..rest` is the part in between, a list of its own, and
+  `..` leaves it out; there is one of them at most. The lengths count for exhaustiveness: `[]`, `[a]` and `[a, ..]` cover
+  every list. They also work in `if let` and `let … else`:
+
+```suraes
+fun pageOf(path: [String]) -> Page? = when path {
+    [] -> .home
+    ["chat", id] if isName(id) -> .chat(id)
+    ["files", ..names] -> .folder(names)
+    else -> nil
+}
+
+let [word, ..args] = line.split(" ") else { return }
+```
+
 - An arm's body is an expression or a block. An assignment fits on the arm's line too,
   and is the block `{ … }` around it (so the arm's value is `()`):
 
@@ -262,14 +280,32 @@ enum Option[T] { some(T), nil }       // defined in the prelude
 |---|---|
 | `let x: Int? = 5` | A `T` value is automatically wrapped as `some(5)` |
 | `x ?? 0` | Take the value, or the default if `nil` |
-| `user?.email` | Chaining: `nil` if `user` is `nil`. Optional results are flattened (`String??` → `String?`) |
+| `user?.email` | Chaining: `nil` if `user` is `nil`, without working out the rest. What follows goes on with the value, so one `?.` is enough: `kind?.trim().lowercased()`. Optional results are flattened (`String??` → `String?`). `isSome`, `isNone`, `unwrap`, `expect`, `unwrapOr`, `okOr` and `orErr` after it ask the optional result itself: `user?.email.isSome()` |
+| `x.andThen(f)` | `f` of the value, where `f` may be `nil` too: `env.var("PORT").andThen { it.parseInt().ok() }` is an `Int?`. With `map`, which is for an `f` that always has an answer, it would be an `Int??` |
 | `if let u = x { … }` | Run the block if there is a value |
 | `if let x { … }` | Short for `if let x = x { … }`: inside the block, `x` is the value |
+| `if let u = x && u.isActive { … }` | Several conditions; each sees what those before it bound. Also `while`, and `ready && let u = x` |
+| `if var u = x { … }` | The same with a variable of its own: changing `u` does not change `x`. Also `if var x { … }`, and `while` |
 | `let u = x else { return … }` | Bind the value for the rest of the block, or leave |
 | `x == nil`, `x != nil` | Whether there is a value, for a `T?` of any type (also functions and `any P`, which have no `==`) |
 | `x?` | In a function returning `U?`: return `nil` early |
 | `x.unwrap()` | Take the value or **panic** (the linter suggests alternatives) |
 | `x.orErr(e)` | `T?` → `Result[T, E]` |
+
+Asking `nil` of a value that never is `nil` is an error in a project's own files: `if let u = x`,
+`let u = x else { … }`, `x == nil` and `x != nil` for an `x: String`. For an empty text or list, ask
+`isEmpty`.
+
+The arms of a `when` on a `T?` may ask for the `T` itself, next to `nil`; a name alone and `_` stand for the
+optional as a whole, so the value is taken out with `some(x)`:
+
+```suraes
+fun label(way: Way?) -> String = when way {
+    .left -> "left"                       // some(.left)
+    .right(n) -> "right {n}"
+    nil -> "nowhere"
+}
+```
 
 Where a `T?` is asked for (an argument, a result, a field, an annotated variable), a `T` may be
 given as it is, and an `if` without an `else` gives `nil` when its condition does not hold:
@@ -299,6 +335,22 @@ let .rect(w, h) = shape else { return 0.0 }
 
 An `else` block that can finish is a compile error. `let … else` takes no type
 annotation; annotate the value instead.
+
+Of a `Result` it takes the value of the `ok`, and `else { e -> … }` names the error:
+
+```suraes
+fun portOf(path: String) -> Int {
+    let text = fs.readText(path) else { e ->
+        print("{path}: {e.message()}")
+        return 80
+    }
+    let port = text.trim().parseInt() else { return 80 }
+    port
+}
+```
+
+With a name for the error the pattern has to match every value (`x`, `(a, b)`). To pass the error
+on as it is, `?` is shorter: `let text = fs.readText(path)?`.
 
 ## 3.7 Result
 
@@ -448,14 +500,18 @@ For a struct/enum whose fields all satisfy the protocol, the following protocols
 - `Params`: a structure containing tensors, for autodiff (see [07](07-ai.md))
 
 Protocols that **must be requested explicitly** with `@derive(…)` (non-exhaustive; libraries may add more): `Comparable`, `Default`, `Json`, `Csv`, `Args`, `Record`. A type that satisfies `Error` gets its `Display` from `message()`, and one with a method `toString() -> String` from that; its `Debug` text, which lists use for their elements, stays the one with the fields.
-- `Comparable` compares field by field, in declaration order; every field must be ordered. Tuples, options, and lists are ordered the same way.
+- `Comparable` compares field by field, in declaration order; every field must be ordered. A type with an order of its own implements it instead: `struct Version: Comparable` with `fun compare(other: Version) -> Int`, below 0 when `self` comes first, 0 when they are equal, above 0 otherwise. `<`, `sorted`, `sortedBy`, `min` and `max` call it, also inside lists, tuples and generic code, and enums and classes can have one too. `==` still compares the fields. Tuples, options, and lists are ordered the same way.
 - `Default` gives `T.default()`: each field's default value, or the default of its type (`0`, `""`, `false`, empty collections, `nil`).
 - `Csv` gives `T.from_csv(text)` and `T.to_csv(rows)` ([08](08-stdlib.md#stdcsv)); `Args` gives `T.parse_args()`, `T.from_args(argv)`, and `T.usage()` ([06 §6.2](06-modules-tooling.md#62-entry-point)). Both work on structs without type parameters whose fields are numbers, `Bool`, `Char`, `String`, or optionals of them (and, for `Args`, one `[String]` field).
 - `Record` gives `T.fromRecord(r)` ([08](08-stdlib.md#stdrecord)), which reads each field from a `record.RecordReader` (a database row, for one) by position and name; fields are numbers, `Bool`, `String`, or optionals of them.
 Protocols that **must be implemented by hand**: `Error`, `Into` (how `?` converts an error, [05 §A.1](05-errors-concurrency.md#a1-result-and-the--operator)), `Drop`, and the operator protocols (`Add`, `Mul`, `MatMul`, `Index`, `Call`, …).
 
 ### Operators are protocols
-`a + b` → `Add.add`, `a @ b` → `MatMul.matmul`, `a[i]` → `Index.index`, `f(x)` on a non-function value → `Call.call`. This is how `nn.Linear` can be called like a function.
+`a + b` → `Add.add`, `a - b` → `Sub.sub`, `a * b` → `Mul.mul`, `a / b` → `Div.div`, `a % b` → `Rem.rem`, `-a` → `Neg.neg`, `a @ b` → `MatMul.matmul`, `a[i]` → `Index.index` (reading), `f(x)` on a non-function value → `Call.call`. This is how `nn.Linear` can be called like a function. `a += b` is `a = a + b`.
+
+The other side and the result may be of another type (`fun mul(k: Double) -> Vec`). Generic code with a bound, `fun total[T: Add](items: [T], zero: T) -> T`, uses the operator between two values of `T` and gets a `T`, so a type fits there when its method does the same.
+
+A struct without `add`, `sub`, `mul` or `div` that holds floating-point numbers or tensors is still a set of `Params`: `model - lr * gradient` works field by field ([07](07-ai.md)).
 
 ## 3.10 Functions and closures
 
@@ -465,7 +521,14 @@ Protocols that **must be implemented by hand**: `Error`, `Into` (how `?` convert
   that takes it, and otherwise to the one parameter that does: `Text("Hi", .title, .center)` is
   `Text("Hi", style: .title, align: .center)`, and `Row(.center, gap: 8) [`. The type may be an enum with that case or have
   a static member of that name. When two could take it, the name is written (`align=.start`), as it is for numbers and texts.
+- **A name in its place counts as a position.** In `f(folder: "a", paths)` with `fun f(folder: String, paths: [String])` the
+  first argument is where it would be without its name, so the next one needs none. The same holds for a constructor and a case.
 - **Lists after a call.** `f(gap: 8) [`, a line for each element, and `]` is the call with that list as the argument after those given by position: `f([…], gap: 8)`. When the next parameter by position takes no list, or is given by name, the list goes to the first one after it that takes one: `card("Today", gap: 8) [` with `fun card(title: String, gap: Int = 0, children: [Node])`. With no other arguments the brackets can go: `f [`. The `[` follows the `)` or the name and a space, and ends its line or has a space after it too: `f(gap: 8) [ a, b ]` on one line (`f(gap: 8)[0]`, without the spaces, is an index). In it, as in a block, each line that is an expression is an element, `let` and `var` name things for the lines after them, and a comma may end an element. A trailing lambda may follow the `]`. See [Elements that depend on something](#elements-that-depend-on-something).
+- **A function, a method or a case by its name.** Where a function is asked for, its name is enough: `xs.map(chatOf)`,
+  `ui.pickPhoto(self.takeCover)`, `store.follow(people, .personChanged)`. A method is named after a variable, a parameter, `self` or their
+  fields (`w.desk.send`), and is the same as the closure that calls it, `{ x -> w.desk.send(x) }`, with the same rules for what it
+  captures; its parameters with a default value keep that when the function has fewer. A case stands for the function that makes it from its values.
+  Such an argument goes to the next parameter by position, as any value does.
 - **Trailing lambdas.** A closure written in braces right after a call (on the same line) is its last argument; with no other arguments the parentheses can go. It goes to the next parameter by position, or to the last one when that takes a function and the next does not: `card.pressable(radius: 8) { open() }` with `radius: Int = 0, label: String = "", onTap: (() -> ())? = nil`. Parameters come before `->`; without parameters, a closure that uses `it` takes one parameter named `it` (an `it` only used in closures inside it does not count). A closure with an implicit `it` inside another one is an error (E0112): name one of the parameters. Its body is a block, so the last expression is its value.
 
 ```suraes

@@ -1,0 +1,53 @@
+// A model that is an enum itself, and `accumulate` with enums; the runs from 1 on mix the cases.
+import std.ai.*
+import std.ai.optim.{Adam, Sgd}
+import std.env
+
+enum Model {
+    line(w: Float[?], b: Double)
+    pair(Double, Double)
+    many([Model])
+    nothing
+}
+
+enum Full {
+    one(Float[?])
+    two(Double)
+}
+
+fun roundTrip(m: Model) -> Result[Model, Error] {
+    m.save("gradEnumWhole.safetensors")?
+    Model.load("gradEnumWhole.safetensors")
+}
+
+fun main() {
+    let m = Model.line(w: ones(2), b: 1.0)
+    let k = env.args().get(1) ?? "0"
+    if k == "0" {
+        print(m.numParams(), Model.many([m, .pair(1.0, 2.0), .nothing]).numParams(), Model.nothing.numParams())
+        print(m.to(cpu), Model.pair(1.0, 2.0).to(cpu))
+        print(roundTrip(m), roundTrip(.pair(1.0, 2.0)), roundTrip(.nothing))
+        print(roundTrip(.many([m, .pair(3.0, 4.0), .many([.nothing])])))
+        print(Full.load("gradEnumWhole.safetensors"))
+        var many = Model.many([m, .pair(1.0, 2.0), .nothing])
+        var opt = Sgd(lr: 0.1)
+        for _ in 0..<3 {
+            for _ in 0..<2 { opt.accumulate(many) }
+            opt.step(&many)
+        }
+        print(many)
+    }
+    var opt = Sgd(lr: 0.1)
+    opt.accumulate(m)
+    if k == "1" { opt.accumulate(.pair(5.0, 7.0)) }
+    if k == "2" {
+        var n = Model.pair(1.0, 1.0)
+        opt.step(&n)
+    }
+    if k == "3" {
+        var adam = Adam(lr: 0.1, maxNorm: 1.0)
+        adam.accumulate(.pair(1.0, 2.0))
+        var n = m
+        adam.step(&n)
+    }
+}

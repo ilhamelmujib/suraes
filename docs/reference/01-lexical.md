@@ -12,7 +12,7 @@
 - A newline does **not** end a statement (the statement continues on the next line) when:
   1. it occurs inside an unclosed `( … )` or `[ … ]`;
   2. the last token on the line is a binary operator, `,`, `=`, `->`, or `.`;
-  3. the next line begins with `.`, `?.`, or `??` (for method chains). **Exception:** rule 3 does not apply where the parser expects a new `when` arm, because an arm such as `.circle(r) ->` always starts on a new line. Newline handling is therefore performed by the context-aware parser, not by the lexer alone. Outside `when`, an implicit member expression must not appear at the start of a line (write `Tree.leaf`, not `.leaf`):
+  3. the next line begins with `.`, `?.`, or `??` (for method chains), or with `&&` or `||`. Two **exceptions**, where a line that begins with `.name` is a line of its own: a new arm of a `when` (`.circle(r) ->`), and the line after a `let` or `var` when it is no further in than that (a `let` gives no value, so the block goes on with its own: `.found(m)` after `let m = …`). Newline handling is therefore performed by the context-aware parser, not by the lexer alone. After any other statement, write the type (`Tree.leaf`, not `.leaf`) or `return .leaf`:
 
 ```suraes
 let result = data
@@ -128,8 +128,9 @@ leaves the `none`s of a file that declares that name as they are.
 - A value of a type with a method `toString() -> String` of its own is written with it: `"order {id}"` for a `Uuid` (`print(id)` does the same). Any other struct or enum is written as its fields, `Money(cents: 5)`, and so is one inside a list, an optional or another value.
 - An `if` without an `else` writes nothing where its condition does not hold: `"{name}{if isNew { ", new" }}"`. Its branches may give any value that can be written. (With a format spec it needs an `else`.)
 - A format spec starts only at a `:` at **bracket depth 0** inside `{…}`. Thus `"{xs[-3:]}"` is slicing, not formatting.
-- Format spec: `[[fill]align][0][width][.precision][type]`.
+- Format spec: `[[fill]align][+][0][width][.precision][type]`.
   - Alignment: `<` left, `^` center, `>` right. Without one, numbers go right and other values left. The fill is any character, a space by default: `"{n:*>8}"`.
+  - `+` writes the sign of a number that is not negative too: `"{0.25:+.2}"` is `+0.25`, `"{0:+}"` is `+0`. A NaN has none.
   - `0` before the width pads a number with zeros after its sign: `"{-7:05}"` is `-0007`.
   - Width counts characters, and a longer value is never cut.
   - Precision: digits after the point for numbers (`"{x:.2}"`), also with `e` and `%`.

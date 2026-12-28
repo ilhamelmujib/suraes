@@ -50,8 +50,11 @@ fun debug_assert(cond: Bool, msg: String = "")
 ///     right: 3
 /// ```
 ///
+/// In a loop over cases, `msg` says which one it was: `assertEq(f(x), y, "for {x}")`.
+///
+/// @param msg what the panic message starts with, in place of `assertEq failed`.
 /// @panics if `a != b`.
-fun assert_eq[T: Equatable](a: T, b: T)
+fun assert_eq[T: Equatable](a: T, b: T, msg: String = "")
 
 /// Panics unless `a` and `b` differ by at most `tol`, printing both values.
 ///
@@ -149,6 +152,28 @@ extension Int {
     /// overflows.
     fun saturating_sub(n: Self) -> Self
 
+    /// Returns how many bits below the lowest 1 are 0: `40.trailingZeros() == 3`, the place
+    /// of the lowest 1. For `0` it is the width of `Self`: `UInt8(0).trailingZeros() == 8`.
+    ///
+    /// To walk over the places of the ones:
+    ///
+    /// ```suraes
+    /// var rest = 0b10110
+    /// while rest != 0 {
+    ///     print(rest.trailingZeros())    // 1, 2, 4
+    ///     rest &= rest - 1               // takes the lowest 1 away
+    /// }
+    /// ```
+    fun trailing_zeros() -> Int
+
+    /// Returns how many bits above the highest 1 are 0, at the width of `Self`:
+    /// `1.leadingZeros() == 63`, `UInt8(1).leadingZeros() == 7`. For `0` it is that width.
+    fun leading_zeros() -> Int
+
+    /// Returns how many bits are 1: `0b1011.countOnes() == 3`. A negative number has the
+    /// bits of its two's complement: `(-1).countOnes() == 64`.
+    fun count_ones() -> Int
+
     /// Returns the decimal text of the number, such as `"-42"`.
     fun to_str() -> String
 
@@ -220,6 +245,9 @@ extension Double {
     /// Returns the base-10 logarithm.
     fun log10() -> Self
 
+    /// Returns the base-2 logarithm.
+    fun log2() -> Self
+
     /// Returns the sine of `self` (in radians).
     fun sin() -> Self
 
@@ -228,6 +256,19 @@ extension Double {
 
     /// Returns the tangent of `self` (in radians).
     fun tan() -> Self
+
+    /// Returns the angle (in radians, from -PI/2 to PI/2) whose sine is `self`; NaN outside `-1..=1`.
+    fun asin() -> Self
+
+    /// Returns the angle (in radians, from 0 to PI) whose cosine is `self`; NaN outside `-1..=1`.
+    fun acos() -> Self
+
+    /// Returns the angle (in radians, from -PI/2 to PI/2) whose tangent is `self`.
+    fun atan() -> Self
+
+    /// Returns the angle (in radians, from -PI to PI) of the point `(x, self)`, seen from the
+    /// middle: `1.0.atan2(-1.0)` is three quarters of PI.
+    fun atan2(x: Self) -> Self
 
     /// Returns the hyperbolic tangent.
     fun tanh() -> Self
@@ -256,11 +297,13 @@ extension Double {
     /// Whether the value is neither infinite nor NaN.
     fun is_finite() -> Bool
 
-    /// Returns the raw IEEE 754 bits of the value: `1.0.toBits() == 4607182418800017408`.
+    /// Returns the raw IEEE 754 bits of the value: `1.0.toBits() == 4607182418800017408`. A
+    /// `Float` gives the 32 bits of its own: `Float(1.0).toBits() == 1065353216`.
     fun to_bits() -> Int
 
-    /// The `Double` with the raw IEEE 754 bits `n`: the inverse of `toBits()`, for
-    /// reading binary formats. `Double.fromBits(4607182418800017408) == 1.0`.
+    /// The number with the raw IEEE 754 bits `n`: the inverse of `toBits()`, for
+    /// reading binary formats (`std.bytes` reads many at once).
+    /// `Double.fromBits(4607182418800017408) == 1.0`, `Float.fromBits(1065353216) == 1.0`.
     static fun from_bits(n: Int) -> Self
 
     /// Returns the shortest text that reads back as the same value.
@@ -390,6 +433,14 @@ extension String {
     /// Returns the string without trailing whitespace.
     fun trim_end() -> String
 
+    /// Returns the string without `prefix` at its start: `"/a/b".removePrefix("/")` is `"a/b"`. One
+    /// that does not begin with it stays as it is.
+    fun remove_prefix(prefix: String) -> String
+
+    /// Returns the string without `suffix` at its end: `"main.sur".removeSuffix(".sur")` is `"main"`.
+    /// One that does not end with it stays as it is.
+    fun remove_suffix(suffix: String) -> String
+
     /// Splits the string at every occurrence of `sep`.
     ///
     /// Adjacent separators produce empty parts, and the result always has at least one
@@ -480,9 +531,13 @@ extension String {
     /// }
     /// ```
     ///
+    /// Another `radix`, from 2 to 36, reads digits in that base, with letters of either case
+    /// after 9 and no `0x` before them: `"ff".parseInt(radix: 16)` is `ok(255)`.
+    ///
     /// @return the number, or `err` with the message `"<text>" is not an integer` if the
     ///   text is not an integer or does not fit in `Int`.
-    fun parse_int() -> Result[Int, Error]
+    /// @panics if `radix` is not in 2 to 36.
+    fun parse_int(radix: Int = 10) -> Result[Int, Error]
 
     /// Parses the string as a `Double`.
     ///
@@ -701,6 +756,25 @@ extension List[T] {
     /// `suraes` currently computes it on the calling thread; the result is the same.
     fun par_filter(f: (T) -> Bool) -> [T]
 
+    /// Returns what `f` gives for the elements, in order, without the `nil`s.
+    ///
+    /// `{ it }` takes the `nil`s out of a list of optionals.
+    ///
+    /// ```suraes
+    /// print(["1", "x", "3"].compactMap { it.parseInt().ok() })  // [1, 3]
+    /// print([1.5, nil, 2.5].compactMap { it })                  // [1.5, 2.5]
+    /// ```
+    fun compact_map[U](f: (T) -> U?) -> [U]
+
+    /// Returns the elements for which `f` returns `true`, and then the others, each in
+    /// order.
+    ///
+    /// ```suraes
+    /// let (even, odd) = [1, 2, 3, 4].partition { it % 2 == 0 }
+    /// print(even, odd)  // [2, 4] [1, 3]
+    /// ```
+    fun partition(f: (T) -> Bool) -> ([T], [T])
+
     /// Calls `f` on each element, in order.
     fun for_each(f: (T) -> ())
 
@@ -721,6 +795,14 @@ extension List[T] {
 
     /// Returns the first element for which `f` returns `true`, or `nil` if there is none.
     fun find(f: (T) -> Bool) -> T?
+
+    /// Returns the index of the first element for which `f` returns `true`, or `nil` if
+    /// there is none. For the index of a given value see [List.indexOf].
+    ///
+    /// ```suraes
+    /// print([3, 8, 5].firstIndex { it > 4 } ?? -1)  // 1
+    /// ```
+    fun first_index(f: (T) -> Bool) -> Int?
 
     /// Groups the elements by the key `key` returns for each.
     ///
@@ -801,6 +883,9 @@ extension List[T] {
     fun reversed() -> [T]
 
     /// Returns the elements without repeats: the first of equal elements, in order.
+    ///
+    /// The elements are what can be a key of a map, or `Double`s and optional values, also
+    /// inside structs and tuples. Of several NaNs one is kept.
     ///
     /// ```suraes
     /// print([3, 1, 3, 2, 1].distinct())     // [3, 1, 2]
@@ -1138,6 +1223,15 @@ extension Option[T] {
     ///
     /// @return `some(f(x))` for `some(x)`, or `nil`; `f` is not called for `nil`.
     fun map[U](f: (T) -> U) -> U?
+
+    /// Applies `f`, which may have no answer itself, to the value, if there is one.
+    ///
+    /// ```suraes
+    /// let port: Int? = env.var("PORT").andThen { it.parseInt().ok() }
+    /// ```
+    ///
+    /// @return what `f` gives for `some(x)`, or `nil`; [Option.map] would give a `U??` here.
+    fun and_then[U](f: (T) -> U?) -> U?
 }
 
 /// Methods of `Result[T, E]`: the value of an operation that can fail.

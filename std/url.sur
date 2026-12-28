@@ -724,6 +724,50 @@ public struct Url {
         unsafe { pairsAt(strAt(self.src) ?? 0, self.queryLo, self.queryHi, true) ?? [] }
     }
 
+    /// The URL that `ref` names in a page or an answer of this one (RFC 3986, section 5): a link, a
+    /// picture, a redirect. A `ref` with a scheme stands for itself.
+    ///
+    /// ```
+    /// let page = url.parse("https://h/blog/one?p=2")?
+    /// print((page.resolve("two")?).toString())       // https://h/blog/two
+    /// print((page.resolve("../feed")?).toString())   // https://h/feed
+    /// print((page.resolve("?p=3")?).toString())      // https://h/blog/one?p=3
+    /// ```
+    public fun resolve(ref: String) -> Result[Url, String] {
+        if hasScheme(ref) {
+            return (parse(ref)?).withoutDots()
+        }
+        if ref.startsWith("//") {
+            return (parse("{self.scheme()}:{ref}")?).withoutDots()
+        }
+        let (rest, fragment) = cutBefore(ref, "#")
+        let (given, asked) = cutBefore(rest, "?")
+        let own = self.part(self.pathLo, self.pathHi, false)
+        let path = if given == "" {
+            own
+        } else if given.startsWith("/") {
+            dotless(given)
+        } else if own == "" {
+            dotless("/" + given)
+        } else {
+            // (what follows the last `/` of the page's own path is the page)
+            let steps = own.split("/")
+            dotless([..steps[:steps.count - 1], given].join("/"))
+        }
+        let query = if given == "" && asked == "" && self.queryLo >= 0 { "?" + self.query() } else { asked }
+        parse(self.part(0, self.pathLo, false) + path + query + fragment)
+    }
+
+    /// The same without `.` and `..` in its path.
+    fun withoutDots() -> Result[Url, String] {
+        let own = self.part(self.pathLo, self.pathHi, false)
+        let path = if own.startsWith("/") { dotless(own) } else { own }
+        if path == own {
+            return ok(self)
+        }
+        parse(self.part(0, self.pathLo, false) + path + self.part(self.pathHi, self.src.byteCount(), false))
+    }
+
     /// The parts, decoded, to change and [build] a new URL from.
     public fun parts() -> Parts {
         Parts(scheme: self.scheme(), user: self.user(), password: self.password(), host: self.host(), port: self.port(), more: self.more(), path: self.path(), query: self.query(), fragment: self.fragment())
@@ -736,6 +780,46 @@ public struct Url {
         let authority = self.hostLo < self.hostHi || self.userLo >= 0 || self.portNum >= 0 || self.moreLo >= 0 || path.startsWith("/")
         write(self.scheme(), authority, self.user(), self.password(), self.host(), self.port(), self.more(), self.escapedPath(), self.query(), self.fragment())
     }
+}
+
+/// Whether `ref` begins with a scheme, as `mailto:a@b` does and `a/b:c` does not.
+fun hasScheme(ref: String) -> Bool {
+    let (scheme, rest) = cutBefore(ref, ":")
+    if rest == "" {
+        return false
+    }
+    for (i, c) in scheme.bytes().enumerate() {
+        let letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+        if !letter && (i == 0 || !((c >= 48 && c <= 57) || c == 43 || c == 45 || c == 46)) {
+            return false
+        }
+    }
+    scheme != ""
+}
+
+/// `text` up to the first `mark`, and the rest with it.
+fun cutBefore(text: String, mark: String) -> (String, String) = when text.splitOnce(mark) {
+    some((a, b)) -> (a, mark + b)
+    nil -> (text, "")
+}
+
+/// `path` (which begins with `/`) with each `.` left out, and each `..` with what it goes back over.
+fun dotless(path: String) -> String {
+    var out: [String] = []
+    let parts = path.split("/")
+    for (i, part) in parts.enumerate() {
+        if part != "." && part != ".." {
+            out.append(part)
+            continue
+        }
+        if part == ".." && out.count > 1 {
+            let _ = out.pop()
+        }
+        if i == parts.count - 1 {
+            out.append("")
+        }
+    }
+    out.join("/")
 }
 
 /// The parts of a URL, decoded (but the query), to [build] one from.

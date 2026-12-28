@@ -1,0 +1,219 @@
+// Enums as the keys of maps and the elements of sets: the map keeps its own copy of a key,
+// and two keys are equal when their variants and all their fields are.
+import std.json
+
+enum Kind {
+    food
+    rent
+    travel
+}
+
+enum Id {
+    none
+    number(Int)
+    name(String)
+    both(first: String, second: Int)
+}
+
+// an enum that holds itself, inside a tuple
+enum Path {
+    root
+    child((Path, String))
+}
+
+struct Cell {
+    let kind: Kind
+    let id: Id
+}
+
+struct Only {
+    let id: Id
+}
+
+struct Name {
+    let text: String
+}
+
+struct Row {
+    let kind: Kind
+    let id: Id
+    let cost: Int
+}
+
+fun long(i: Int) -> String = "a name of more than a few letters {i}"
+
+fun plain() {
+    var sums: [Kind: Int] = [.food: 1, .rent: 2]
+    sums[.food] = sums[.food] + 10
+    sums[.travel] = (sums.get(.travel) ?? 0) + 5
+    sums[.food] += 1
+    print(sums, sums.count, sums.containsKey(.rent))
+    print(sums.remove(.rent), sums.remove(.rent), sums.get(.rent))
+    for (k, v) in sums {
+        print(k, v)
+    }
+    print(sums.keys(), sums.items())
+    print(Set([Kind.food, .rent, .food]), [Kind.rent, .food, .rent].distinct())
+}
+
+fun payload() {
+    var m: [Id: String] = [.none: "none", .number(1): "one", .name(long(1)): "long"]
+    m[.name("x")] = "x"
+    m[.name(long(1))] = "long again"
+    m.insert(.both(first: long(2), second: 2), "both")
+    m.insert(.both(first: long(2), second: 3), "other")
+    print(m.count, m[.name(long(1))], m[.both(first: long(2), second: 2)])
+    print(m.get(.number(2)), m.get(.both(first: "", second: 2)), m.get(.none))
+    let k = Id.name(long(7))
+    m[k] = "seven"
+    m[k] = "seven again"
+    print(m[k], k)
+    // a copy is its own
+    var other = m
+    other.remove(k)
+    other[.number(9)] = "nine"
+    print(m.count, other.count, m == other, m == m.clone())
+    m.remove(.name(long(1)))
+    print(m)
+    m.clear()
+    print(m.isEmpty, k)
+    let squares = [Id.number(i % 3): i * i for i in 0..<6]
+    print(squares)
+}
+
+fun sets() {
+    var s: Set[Id] = Set()
+    print(s.insert(.name(long(1))), s.insert(.name(long(1))), s.insert(.none), s.insert(.none))
+    print(s.contains(.name(long(1))), s.contains(.name(long(2))), s.remove(.none), s.remove(.none))
+    let ids: [Id] = [.name(long(3)), .number(3), .name(long(3)), .number(3), .none]
+    print(Set(ids), ids.distinct(), ids.count)
+}
+
+fun nested() {
+    var cells: [Cell: Int] = [:]
+    var only: [Only: Int] = [:]
+    var pairs: [(Kind, Int): String] = [:]
+    var paths: Set[Path] = Set()
+    var names: [Name: Int] = [:]
+    for i in 0..<4 {
+        cells[Cell(kind: if i % 2 == 0 { .food } else { .rent }, id: .name(long(i / 2)))] = i
+        only[Only(id: .name(long(i % 2)))] = i
+        pairs[(.travel, i % 3)] = long(i)
+        paths.insert(.child((.child((.root, "a")), long(i % 2))))
+        names[Name(text: long(i % 2))] = i
+    }
+    print(cells.count, cells[Cell(kind: .rent, id: .name(long(1)))], only, pairs)
+    print(paths.count, paths.contains(.child((.child((.root, "a")), long(1)))), paths.contains(.child((.root, long(1)))))
+    print(names)
+}
+
+fun groups() {
+    let rows = [Row(kind: if i % 3 == 0 { .food } else { .rent }, id: .name(long(i % 2)), cost: i) for i in 0..<6]
+    let byKind = rows.groupBy { it.kind }
+    for (k, xs) in byKind {
+        print(k, xs.map { it.cost })
+    }
+    print(rows.groupBy { it.id }.items().map { (k, xs) -> (k, xs.count) })
+    print(rows.groupBy { Name(text: long(it.cost % 2)) }.count)
+}
+
+// keys made in an arena, or outside it, for a map outside
+fun arenas() {
+    var m: [Id: Int] = [:]
+    var s: Set[Id] = Set()
+    var cells: [Cell: Int] = [:]
+    var cellSet: Set[Cell] = Set()
+    let outer = Id.name(long(100))
+    let outerCell = Cell(kind: .rent, id: outer)
+    for i in 0..<4 {
+        arena {
+            let k = Id.name(long(i % 3))
+            m[k] = i
+            m.insert(.name(long(i + 10)), i)
+            m[outer] = i
+            m[.none] = m.get(.none) ?? i
+            s.insert(k)
+            s.insert(.both(first: long(i), second: i))
+            s.insert(outer)
+            print(s.remove(.both(first: long(i), second: i)), m.remove(.name(long(i + 10))), m.remove(outer))
+            let c = Cell(kind: .food, id: k)
+            cells[c] = i
+            cells.insert(Cell(kind: .travel, id: .name(long(i))), i)
+            cells[outerCell] = i
+            cellSet.insert(c)
+            cellSet.insert(outerCell)
+            let inside = [k: 1, outer: 2]
+            print(inside.count, inside[outer])
+        }
+    }
+    let kept = arena { [Id.name(long(5)): Set([Id.number(5)])] }
+    print(m, s, kept)
+    print(cells.count, cells[outerCell], cellSet.count, outer)
+}
+
+fun many() {
+    var m: [Id: Int] = [:]
+    for i in 0..<20000 {
+        m[if i % 2 == 0 { .number(i) } else { .name("n{i}") }] = i
+    }
+    var sum = 0
+    for i in 0..<20000 {
+        sum += m[if i % 2 == 0 { .number(i) } else { .name("n{i}") }]
+    }
+    print(m.count, sum)
+}
+
+/// The hash of `.at(n)`, as the runtime makes it (coll.sur `mix64`): the variant is the first.
+fun atHash(n: Int) -> Int {
+    let z = (n ^ n.shrU(33)).wrappingMul(-49064778989728563)
+    z ^ z.shrU(33)
+}
+
+@derive(Json)
+enum Slot {
+    at(Int)
+    named(String)
+}
+
+// keys chosen to share a slot of the index table: the map goes over to a secret hash
+fun colliding() {
+    var keys: [Slot] = []
+    var n = 0
+    while keys.count < 400 {
+        if atHash(n) & 1023 == 5 {
+            keys.append(.at(n))
+        }
+        n += 1
+    }
+    var m: [Slot: Int] = [:]
+    for (i, k) in keys.enumerate() {
+        m[k] = i
+        m[.named("n{i}")] = -i
+    }
+    for (i, k) in keys.enumerate() {
+        assert(m.get(k) == some(i) && m.get(.named("n{i}")) == some(-i), "key {i}")
+    }
+    for (i, k) in keys.enumerate() {
+        if i % 2 == 0 {
+            m.remove(k)
+        }
+    }
+    print(m.count, m.get(keys[0]), m.get(keys[1]), m.get(.at(1)))
+}
+
+fun decoded() {
+    let ids = json.decode[Set[Slot]](json.encode([Slot.at(1), .named(long(1)), .at(1)]))
+    print(ids)
+}
+
+fun main() {
+    colliding()
+    decoded()
+    plain()
+    payload()
+    sets()
+    nested()
+    groups()
+    arenas()
+    many()
+}

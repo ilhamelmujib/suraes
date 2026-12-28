@@ -1,0 +1,15 @@
+// `parseInt(radix:)`: every base, both ends of `Int`, and what is no number there.
+fun main() {
+    print("ff".parseInt(radix: 16), " -FF ".parseInt(radix: 16), "+10".parseInt(radix: 2), "zZ".parseInt(radix: 36))
+    print("7fffffffffffffff".parseInt(radix: 16), "-8000000000000000".parseInt(radix: 16))
+    for (text, radix) in [("8000000000000000", 16), ("-8000000000000001", 16), ("0xff", 16), ("2", 2), ("", 16), ("-", 8), ("é", 16)] {
+        when text.parseInt(radix: radix) {
+            ok(n) -> print("read: {n}")
+            err(e) -> print(e.message())
+        }
+    }
+    print("12".parseInt(radix: 10) == "12".parseInt(), "a{1}".parseInt(radix: 16).ok() ?? 0)
+    print(["1", "10", "x"].compactMap { it.parseInt(radix: 8).ok() })
+    let given: String? = "2019"
+    print(given.andThen { it.parseInt(radix: 16).ok() }.map { Char(it) })
+}

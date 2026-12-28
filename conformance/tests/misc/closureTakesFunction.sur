@@ -1,0 +1,13 @@
+// a closure whose parameter is a function: its type is written in brackets
+fun main() {
+    let twice = { f: ((Int) -> Int), x: Int -> f(f(x)) }
+    print(twice({ it + 3 }, 1))
+    let each = { name: String, f: ((Double, Double) -> Double) ->
+        let r = f(6.0, 2.0)
+        "{name} {r}"
+    }
+    print(each("over") { a, b -> a / b })
+    let later = { g: (() -> String) -> g() }
+    print(later({ "now" }))
+    print([1, 2].map { x -> (x, x * 2) }.map { (a, b) -> a + b })
+}

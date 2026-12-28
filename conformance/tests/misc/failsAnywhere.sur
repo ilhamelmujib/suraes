@@ -1,0 +1,57 @@
+// `T fails` as a type: a `T`, or why there is none
+enum Failure: Error {
+    gone
+    late(Int)
+
+    fun message() -> String = when self {
+        .gone -> "gone"
+        .late(n) -> "late by {n}"
+    }
+}
+
+struct Ad {
+    id: String
+}
+
+enum Intent {
+    loaded(Ad fails, now: Int)
+    listed(String, [Ad] fails)
+    deleted(String, fails)
+    asked(id: String, what: fails String)
+    maybe(Ad? fails, now: Int)
+    closed
+}
+
+fun said(r: Ad fails) -> String = when r {
+    ok(ad) -> ad.id
+    err(e) -> e.message()
+}
+
+fun find(id: String) fails -> Ad = if id == "" { err(.gone) } else { ok(Ad(id)) }
+
+fun again(r: Ad fails, f: (Ad fails) -> String) -> String = f(r)
+
+fun reduce(i: Intent) -> String = when i {
+    .loaded(r, now) -> "{said(r)} at {now}"
+    .listed(name, r) -> "{name}: {r.map { l -> l.count }.unwrapOr(-1)}"
+    .deleted(id, ok(_)) -> "{id} is gone"
+    .deleted(id, err(e)) -> "{id} stays: {e.message()}"
+    .asked(id, what) -> "{id} {what.isOk()}"
+    .maybe(r, now) -> "{r.isOk()} {now}"
+    .closed -> "closed"
+}
+
+fun main() {
+    let kept: Ad fails = find("a")
+    let all: [Ad fails] = [kept, find(""), err(.late(3))]
+    for r in all {
+        print(again(r) { x -> said(x) })
+    }
+    print(reduce(.loaded(kept, now: 5)))
+    print(reduce(.loaded(find(""), now: 6)))
+    print(reduce(.listed("l", ok([Ad("x")]))))
+    print(reduce(.deleted("d", ok(()))), reduce(.deleted("d", err(.gone))))
+    print(reduce(.asked(id: "q", what: err("no"))), reduce(.maybe(ok(nil), now: 1)), reduce(.closed))
+    let job: () fails -> Int = { ok(3) }
+    print(job().unwrap())
+}

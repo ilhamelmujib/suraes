@@ -1,0 +1,11 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+1 1
+32 1
+9223372036854775808 1
+12 12 -16 8
+4194304 4096
+@@@ stderr
+panic: shift count out of range: it must be 0 to 63 for a 64-bit integer
+ --> tests/misc/shiftCounts.sur:17:15

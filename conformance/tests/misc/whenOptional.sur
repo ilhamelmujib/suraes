@@ -1,0 +1,41 @@
+// The arms of a `when` on an optional may ask for the value in it, without a `some(…)`.
+enum Way { left, right(Int) }
+
+fun pair(n: Int) -> (Int, String)? = if n > 0 { (n, "n{n}") }
+
+fun told(n: Int) -> String = when pair(n) {
+    (1, s) -> "one {s}"
+    (k, _) if k > 5 -> "many"
+    (k, s) -> "{k} {s}"
+    nil -> "none"
+}
+
+fun way(w: Way?) -> String = when w {
+    .left -> "left"
+    .right(n) -> "right {n}"
+    nil -> "nowhere"
+}
+
+fun size(n: Int?) -> String = when n {
+    0 | nil -> "nothing"
+    1..<10 -> "few"
+    some(x) -> "{x}"
+}
+
+fun whole(n: Int?) -> String = when n {
+    3 -> "three"
+    x -> "other {x}"
+}
+
+fun read(r: Result[Way?, String]) -> String = when r {
+    ok(some(.left)) -> "left"
+    ok(_) -> "else"
+    err(e) -> e
+}
+
+fun main() {
+    print(told(1), told(9), told(3), told(0))
+    print(way(.left), way(.right(4)), way(nil))
+    print(size(0), size(nil), size(4), size(40), whole(3), whole(nil), whole(5))
+    print(read(ok(.left)), read(ok(nil)), read(err("bad")))
+}

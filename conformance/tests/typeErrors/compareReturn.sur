@@ -1,0 +1,6 @@
+// expect: `Size.compare` returns `Bool`, and `Comparable` needs an `Int`
+struct Size: Comparable {
+    n: Int
+    fun compare(other: Size) -> Bool = n < other.n
+}
+fun main() { print(Size(1) < Size(2)) }

@@ -1,0 +1,9 @@
+// expect: type `Vec` does not implement protocol `Mul`, required by `square`
+struct Vec {
+    x: Double
+}
+extension Vec: Mul {
+    fun mul(k: Double) -> Vec = Vec(x * k)
+}
+fun square[T: Mul](v: T) -> T = v * v
+fun main() { print(square(Vec(1.0))) }

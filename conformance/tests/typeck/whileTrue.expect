@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: mismatched types in return value of `next`: expected `Int`, found `()`
+ --> tests/typeck/whileTrue.sur:4:5
+  |
+4 |     while true {
+  |     ^
+  = a `while` may end, so a value is needed after it; `loop { … }` goes on until `return`, and needs none

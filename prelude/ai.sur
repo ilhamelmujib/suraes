@@ -71,6 +71,9 @@ struct Linear[I: dim, O: dim] {
     /// be literals or `const`s. A layer that gets its sizes from neither stays
     /// uninitialized, and calling it panics.
     ///
+    /// `Linear.init(784, 128, rng: &r)` draws the weights from `r`, a `std.random.Rng`, so that
+    /// models trained side by side can each have a seed.
+    ///
     /// @param inputs the number of inputs, `I`.
     /// @param outputs the number of outputs, `O`.
     static fun init(inputs: Int = 0, outputs: Int = 0) -> Linear[I, O]
@@ -380,8 +383,8 @@ struct Dataset[X, Y] {
 /// (`zeros`, `tensor`, `arange`, `grad`, and all tensor methods); they are documented in
 /// `prelude/intrinsics.sur`. Import the whole module with `import std.ai.*`.
 ///
-/// Every struct whose float fields are all `Params` (float tensors, floats, or such
-/// structs, tuples, and lists) automatically gets `m.to(device)`, `m.numParams()`,
+/// Every struct or enum whose float fields are all `Params` (float tensors, floats, or such
+/// structs, tuples, lists, and enums) automatically gets `m.to(device)`, `m.numParams()`,
 /// `m.save(path)` and `T.load(path)` (safetensors files), and arithmetic with numbers and
 /// other values of its type (`m - lr * g`).
 ///
@@ -755,6 +758,9 @@ extension std.ai.data {
     /// All batches are created at once, as a list of `(x, y)` pairs that hold copies of
     /// the rows. The last batch is smaller when the number of rows is not a multiple of
     /// `size`, unless `drop_last` is set.
+    ///
+    /// With `shuffle: true, rng: &r` the order comes from `r`, a `std.random.Rng`, so that
+    /// models trained side by side can each have a seed.
     ///
     /// @param data the dataset; its `x` and `y` must be tensors with the same number of rows.
     /// @param size the number of rows per batch.

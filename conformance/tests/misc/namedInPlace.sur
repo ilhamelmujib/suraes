@@ -1,0 +1,32 @@
+// an argument with a name that is where it belongs counts as a position: the next needs no name
+enum Panel {
+    plot(folder: String, [String])
+    both(a: Int, b: Int, c: Int)
+}
+
+struct Box {
+    name: String
+    size: Int
+    isOpen: Bool = false
+}
+
+fun line(a: Int, b: Int, c: Int = 9, d: Int = 7) -> String = "{a} {b} {c} {d}"
+
+fun each(name: String, xs: [Int], f: (Int) -> Int) -> String = "{name} {xs.map(f)}"
+
+fun fill(inout l: [Int], n: Int, x: Int) {
+    for _ in 0..<n {
+        l.push(x)
+    }
+}
+
+fun main() {
+    let p: Panel = .plot(folder: "a", ["x", "y"])
+    print(p, Panel.both(a: 1, 2, c: 3), Panel.both(a: 1, b: 2, 3))
+    print(Box(name: "b", 3, isOpen: true), Box(name: "c", 4))
+    print(line(a: 1, 2), line(1, b: 2, 3), line(a: 1, b: 2, 3, 4), line(1, 2, d: 5))
+    print(each(name: "n", [1, 2]) { it * 2 })
+    var l: [Int] = []
+    fill(&l, n: 2, 5)
+    print(l)
+}

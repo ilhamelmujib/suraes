@@ -1,0 +1,61 @@
+// `null` for a field with a default value gives the default, as a field that is not there does
+import std.json
+
+enum Kind {
+    plain
+    loud
+}
+
+@derive(Json)
+struct Place {
+    city: String = "nowhere"
+    zip: Int
+}
+
+@derive(Json)
+struct User {
+    id: String = ""
+    @json("full_name") name: String = "someone"
+    age: Int = 18
+    isOn: Bool = true
+    tags: [String] = ["new"]
+    marks: [String: Int] = [:]
+    place: Place = Place(zip: 1)
+    // these take `null` themselves
+    note: String? = "none yet"
+    raw: json.Value = json.Value.num(1.0)
+}
+
+@derive(Json)
+class Box {
+    label: String = "box"
+}
+
+@derive(Json)
+struct Strict {
+    id: String
+}
+
+@derive(Json)
+struct Page[T] {
+    items: [T] = []
+    first: T
+}
+
+fun main() {
+    print(json.decode[User]("{{}}"))
+    print(json.decode[User]("{{\"id\":null,\"full_name\":null,\"age\":null,\"isOn\":null,\"tags\":null,\"marks\":null,\"place\":null,\"note\":null,\"raw\":null}}"))
+    print(json.decode[User]("{{\"id\":\"u1\",\"full_name\":\"Ana\",\"age\":3,\"isOn\":false,\"tags\":[],\"place\":{{\"city\":null,\"zip\":7}}}}"))
+    // a wrong type is still an error, and so is `null` where there is no default
+    print(json.decode[User]("{{\"age\":\"3\"}}"))
+    print(json.decode[Strict]("{{\"id\":null}}"))
+    print(json.decode[User]("{{\"tags\":[null]}}"))
+    print(json.decode[User]("{{\"place\":{{\"zip\":null}}}}"))
+    print(json.decode[Box]("{{\"label\":null}}").unwrap().label)
+    print(json.decode[Page[Int]]("{{\"items\":null,\"first\":2}}"))
+    var n = 0
+    for _ in 0..<1000 {
+        n += json.decode[User]("{{\"tags\":null,\"id\":null}}").unwrap().tags.count
+    }
+    print(n)
+}

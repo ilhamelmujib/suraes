@@ -1,0 +1,6 @@
+// expect: `else { e -> … }` names the error of a `Result`, and this is `Int?`
+fun main() {
+    let o: Int? = 3
+    let x = o else { e -> return }
+    print(x)
+}
