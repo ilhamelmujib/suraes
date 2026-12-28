@@ -417,9 +417,12 @@ public fun textOr(bytes: [UInt8], from: Int, to: Int, inout bad: Bool) -> String
 
 /// The text of `bytes[from..<to]` (all of `bytes` by default).
 ///
+/// @param cut the bytes may end within a letter, as the first part of a file or what came of
+///   a stream until now does: the bytes of that letter are left out
 /// @return the text, or `nil` when the bytes are not valid UTF-8.
-public fun text(bytes: [UInt8], from: Int = 0, to: Int = -1) -> String? {
-    let end = if to < 0 { bytes.count } else { to }
+public fun text(bytes: [UInt8], from: Int = 0, to: Int = -1, cut: Bool = false) -> String? {
+    let last = if to < 0 { bytes.count } else { to }
+    let end = if cut { wholeEnd(bytes, from, last) } else { last }
     unsafe {
         let w = srText(bytes, from, end)
         if w == 0 {
@@ -427,6 +430,53 @@ public fun text(bytes: [UInt8], from: Int = 0, to: Int = -1) -> String? {
         }
         some(mem.transmute[String](w))
     }
+}
+
+/// Where the last whole letter of `bytes[from..<to]` ends.
+fun wholeEnd(bytes: [UInt8], from: Int, to: Int) -> Int {
+    var i = to - 1
+    // back over the bytes that go on with a letter, to the one that begins it
+    while i >= from && i > to - 4 && Int(bytes[i]) & 0xC0 == 0x80 {
+        i -= 1
+    }
+    if i < from {
+        return to
+    }
+    let b = Int(bytes[i])
+    let n = if b >= 0xF0 { 4 } else if b >= 0xE0 { 3 } else if b >= 0xC0 { 2 } else { 1 }
+    if i + n > to { i } else { to }
+}
+
+/// The text of `bytes[from..<to]` (all of `bytes` by default), whatever is in them: a byte
+/// that is not part of valid UTF-8 becomes `\u{FFFD}` (`�`).
+///
+/// For text to look at, such as the output of a program. What is read this way cannot be
+/// written back as it was.
+public fun anyText(bytes: [UInt8], from: Int = 0, to: Int = -1) -> String {
+    let end = if to < 0 { bytes.count } else { to }
+    if let some(s) = text(bytes, from: from, to: end) {
+        return s
+    }
+    var out: [String] = []
+    var i = from
+    while i < end {
+        let b = Int(bytes[i])
+        // as many bytes as the first one says, then the ASCII after them at once
+        var n = if b >= 0xF0 { 4 } else if b >= 0xE0 { 3 } else if b >= 0xC0 { 2 } else { 1 }
+        if n == 1 && b < 0x80 {
+            while i + n < end && Int(bytes[i + n]) < 0x80 {
+                n += 1
+            }
+        }
+        if i + n <= end && let some(s) = text(bytes, from: i, to: i + n) {
+            out.append(s)
+            i += n
+        } else {
+            out.append("\u{FFFD}")
+            i += 1
+        }
+    }
+    out.join("")
 }
 
 // ---------------------------------------------------------------- datagrams

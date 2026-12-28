@@ -1,0 +1,62 @@
+// Whole sets at a time: `addAll`, `union`, `intersection`, `difference`, `isSubset`, with keys
+// that are numbers, texts, tuples and structs.
+
+struct Point {
+    x: Int
+    name: String
+}
+
+class Shelf {
+    seen: Set[String] = Set()
+
+    fun more() -> [String] = seen.toList().map { it + "!" }
+}
+
+enum Way { up, down }
+
+fun words(s: String) -> Set[String] = Set(s.split(" "))
+
+fun main() {
+    var a = Set([3, 1])
+    a.addAll([1, 2, 2])
+    a.addAll([])
+    print(a, a.count)
+    let b = Set([2, 9])
+    print(a.union(b), a.intersection(b), a.difference(b), b.difference(a))
+    print(Set([2]).isSubset(a), b.isSubset(a), Set[Int]().isSubset(b), a.isSubset(a))
+    // the two are as they were
+    print(a, b)
+
+    // texts made here, from places, and of temporary sets
+    var s = words("a b")
+    let more = ["b", "c{a.count}"]
+    s.addAll(more)
+    s.addAll(more.map { it + "x" })
+    s.addAll("d e".split(" "))
+    print(s, more)
+    print(words("a b c").union(words("c d")).difference(words("a")).sorted())
+    print(words("a b").intersection(s).toList(), words("a b").isSubset(s))
+    var copy = s
+    copy.addAll(["only here"])
+    print(s.count, copy.count, copy.difference(s))
+    s.addAll(s.toList())
+    print(s.count)
+
+    var pairs = Set([(1, "one")])
+    pairs.addAll([(1, "o" + "ne"), (2, "two")])
+    print(pairs, pairs.intersection(Set([(2, "two")])))
+    let points = Set([Point(x: 1, name: "a"), Point(x: 2, name: "b")])
+    print(points.difference(Set([Point(x: 1, name: "a")])).count, points.union(points).count)
+    print(Set([Way.up]).union(Set([Way.down, .up])))
+
+    // in a class, with what is made from the set itself
+    let shelf = Shelf()
+    shelf.seen.addAll(["x"])
+    shelf.seen.addAll(shelf.more())
+    print(shelf.seen)
+    var kept = Set[String]()
+    for i in 0..<3 {
+        kept = kept.union(words("{i} {i + 1}"))
+    }
+    print(kept)
+}

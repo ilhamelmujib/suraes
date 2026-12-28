@@ -1,0 +1,14 @@
+// Bytes that end within a letter, and bytes that are no text.
+
+import std.net
+
+fun main() {
+    let b = "naïve 🌋".bytes()
+    for n in 0..=b.count {
+        print(n, net.text(b, to: n) ?? "-", net.text(b, to: n, cut: true) ?? "-")
+    }
+    // wrong in the middle is still wrong
+    print(net.text([97, 255, 98], cut: true), net.text([128, 128], cut: true), net.text([], cut: true))
+    print(net.anyText([97, 255, 98, 99, 0xC3, 0xA9, 0xC3]), net.anyText(b), net.anyText([], from: 0), net.anyText([0xF0, 0x9F, 0x8C]))
+    print(net.anyText(b, from: 1, to: 3))
+}

@@ -98,7 +98,10 @@ fun err[T, E](take e: E) -> Result[T, E]
 /// print(7 / 2, -7 % 3)             // 3 -1
 /// print(big.wrappingAdd(1))        // -9223372036854775808
 /// print((-5).abs(), 3.min(4), 16.sqrt())  // 5 3 4.0
+/// print(UInt8.MAX, Int32.MIN, Int.MAX)   // 255 -2147483648 9223372036854775807
 /// ```
+///
+/// Each type has its largest and its smallest number as `MAX` and `MIN`.
 extension Int {
     /// Returns the absolute value.
     ///
@@ -1052,6 +1055,26 @@ extension Set[T] {
     ///
     /// @return `true` if `x` was added, `false` if it was already in the set.
     mutating fun insert(x: T) -> Bool
+
+    /// Adds every value of `xs`: `seen.addAll(names)`.
+    mutating fun add_all(xs: [T])
+
+    /// The values that are in this set or in `other`: a new set.
+    ///
+    /// ```suraes
+    /// let (a, b) = (Set([1, 2, 3]), Set([3, 4]))
+    /// print(a.union(b), a.intersection(b), a.difference(b))   // {1, 2, 3, 4} {3} {1, 2}
+    /// ```
+    fun union(other: Set[T]) -> Set[T]
+
+    /// The values that are in this set and in `other`: a new set.
+    fun intersection(other: Set[T]) -> Set[T]
+
+    /// The values of this set that are not in `other`: a new set.
+    fun difference(other: Set[T]) -> Set[T]
+
+    /// Whether every value of this set is in `other`.
+    fun is_subset(other: Set[T]) -> Bool
 
     /// Removes `x` from the set.
     ///

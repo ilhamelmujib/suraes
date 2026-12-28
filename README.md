@@ -145,7 +145,7 @@ Neovim, Emacs and Sublime Text install from this repository: [editors/](editors/
 
 ## Packages
 
-Seventy-two packages for databases, messaging, storage, the web, AI and apps, written in Suraes with
+Seventy-four packages for databases, messaging, storage, the web, AI and apps, written in Suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -580,6 +580,18 @@ Add one with `suraes add postgres`:
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-prometheus.svg?v=1" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/prometheus">prometheus</a></b><br>
       Prometheus: metrics whose labels are structs, queries whose answers are structs, and metrics of short jobs.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-chrome.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/chrome">chrome</a></b><br>
+      Google Chrome, worked by your program: tests of websites, pages as structs, pictures and PDFs.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-ssh.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ssh">ssh</a></b><br>
+      Other computers over SSH: commands, files over SFTP and tunnels, with your config, known hosts and agent.
     </td>
   </tr>
 </table>

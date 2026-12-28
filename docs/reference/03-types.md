@@ -88,7 +88,7 @@ If a literal does not fit in the target type, it is a compile error: `let b: UIn
 | Tuple | `(Int, String)`, `(row: Int, loss: Double)` | `(1, "a")`, `(row: 3, loss: 0.2)` | Accessed as `t.0`, `t.1`, by the name of the part (`t.row`), or by destructuring; see below |
 | List | `[T]` = `List[T]` | `[1, 2, 3]` | Dynamic, CoW, negative indices allowed (`xs[-1]`) |
 | Map | `[K: V]` = `Map[K, V]` | `["a": 1]`, `[:]` (empty) | Preserves insertion order; the older `{K: V}` and `{"a": 1}` are the same |
-| Set | `Set[T]` | `Set([1, 2])` | |
+| Set | `Set[T]` | `Set([1, 2])` | `insert contains remove addAll(list)`; new sets: `a.union(b)`, `a.intersection(b)`, `a.difference(b)`; `a.isSubset(b)`. Keeps insertion order |
 | Range | `Range[Int]` | `0..<10`, `0..=9`, `5..`, `..3` | A value: `let r = 0..10`, printed as `0..10` |
 | Lazy sequence | `Seq[T]` | `xs.lazy().map { it * 2 }` | Used where it is made; see below |
 | Function | `(Int) -> Int` | `{ x -> x + 1 }` | |
