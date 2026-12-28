@@ -24,10 +24,11 @@ class NodeFS {
   write(path, data) {
     nodefs.writeFileSync(path, data);
   }
-  stat(path) {
+  /** What is at `path`; with `follow` false, a symbolic link is told as one. */
+  stat(path, follow = true) {
     try {
-      const s = nodefs.statSync(path);
-      return { dir: s.isDirectory(), size: s.size };
+      const s = follow ? nodefs.statSync(path) : nodefs.lstatSync(path);
+      return { dir: s.isDirectory(), link: s.isSymbolicLink(), size: s.size, changed: s.mtimeMs, dev: s.dev, ino: s.ino };
     } catch {
       return null;
     }
@@ -46,6 +47,14 @@ class NodeFS {
       return ERRNO.SUCCESS;
     } catch (e) {
       return e.code === 'EISDIR' || e.code === 'EPERM' ? ERRNO.ISDIR : ERRNO.NOENT;
+    }
+  }
+  rmdir(path) {
+    try {
+      nodefs.rmdirSync(path);
+      return ERRNO.SUCCESS;
+    } catch (e) {
+      return e.code === 'ENOTEMPTY' ? ERRNO.NOTEMPTY : e.code === 'ENOTDIR' ? ERRNO.NOTDIR : ERRNO.NOENT;
     }
   }
   rename(from, to) {

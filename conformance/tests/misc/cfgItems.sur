@@ -1,0 +1,79 @@
+// `@cfg` before every kind of declaration, also inside types and extensions; several hold together
+
+struct Point {
+    x: Int
+
+    @cfg("wasm32")
+    fun place() -> String = "a web page"
+
+    @cfg("!wasm32")
+    fun place() -> String = "a computer"
+}
+
+@cfg("nowhere")
+extension Point {
+    fun name() -> String = nothingOfThisName(self)
+}
+
+// (the first holds and the second does not)
+@cfg("!nowhere")
+@cfg("nowhere")
+extension Point {
+    fun name() -> String = "both have to hold"
+}
+
+@cfg("!nowhere")
+extension Point {
+    fun name() -> String = "point"
+
+    @cfg("nowhere")
+    fun size() -> Int = missing
+
+    @cfg("!nowhere")
+    fun size() -> Int = 1
+}
+
+@cfg("nowhere")
+const LIMIT = 1
+
+@cfg("!nowhere")
+const LIMIT = 2
+
+@cfg("nowhere")
+static let table: [Int] = [1]
+
+@cfg("!nowhere")
+static let table: [Int] = [1, 2]
+
+@cfg("nowhere")
+enum Way {
+    left
+}
+
+@cfg("!nowhere")
+enum Way {
+    right
+}
+
+@cfg("nowhere")
+protocol Named {
+    fun other() -> Unknown
+}
+
+@cfg("!nowhere")
+protocol Named {
+    fun name() -> String
+}
+
+@cfg("!nowhere")
+struct Dot: Named {
+    fun name() -> String = "dot"
+}
+
+@cfg("nowhere")
+struct Dot {}
+
+fun main() {
+    print(Point(x: 1).place(), Point(x: 1).name(), Point(x: 1).size())
+    print(LIMIT, table, Way.right, Dot().name())
+}

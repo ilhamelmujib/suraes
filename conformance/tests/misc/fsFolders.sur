@@ -1,0 +1,66 @@
+// std.fs: what is known about a file, what is in a folder, a walk through folders, copying,
+// and deleting a folder. All in a folder of its own.
+
+import std.fs
+import std.iter
+import std.time
+
+fun problem[T](r: Result[T, Error]) -> String = when r {
+    ok(_) -> "no error"
+    err(e) -> e.message()
+}
+
+fun main() -> Result[(), Error] {
+    let top = "suraes_fs_folders"
+    if fs.exists(top) {
+        print("{top} is there already")
+        return ok(())
+    }
+    fs.mkdir("{top}/a/deep")?
+    fs.mkdir("{top}/.hidden")?
+    fs.mkdir("{top}/empty")?
+    fs.writeText("{top}/b.txt", "bee")?
+    fs.writeText("{top}/a/one.txt", "hello")?
+    fs.writeText("{top}/a/deep/two.txt", "x".repeat(5000))?
+    fs.writeText("{top}/.hidden/no.txt", "")?
+    // a folder before what is in it, sorted by name
+    for e in fs.walk(top, into: { !it.name.startsWith(".") }) {
+        print("{"  ".repeat(e.depth)}{e.name} {e.kind} {e.path}")
+    }
+    print(fs.walk("{top}/").count(), (fs.entries("{top}/a")?).map { it.name }, (fs.entries("{top}/empty")?).isEmpty)
+    // one that ends early lets go of what it holds
+    print(fs.walk(top).filter({ it.kind == .file }).map({ it.name }).take(2).toList())
+    let i = fs.info("{top}/a/deep/two.txt")?
+    print(i.kind, i.size, i.onDisk > 0, (time.now() - i.changedAt).abs() < 60.0)
+    print((fs.info(top)?).kind)
+    // copying: longer than what was there, shorter, and a file larger than a piece
+    fs.copy("{top}/a/deep/two.txt", "{top}/b.txt")?
+    print((fs.info("{top}/b.txt")?).size)
+    fs.copy("{top}/a/one.txt", "{top}/b.txt")?
+    print(fs.readText("{top}/b.txt")?)
+    let big = "0123456789".repeat(250000)
+    fs.writeText("{top}/big", big)?
+    fs.copy("{top}/big", "{top}/big2")?
+    print(fs.readText("{top}/big2")? == big)
+    print(problem(fs.copy("{top}/b.txt", "{top}/b.txt")))
+    print(problem(fs.copy("{top}/a", "{top}/c")))
+    print(problem(fs.info("{top}/nope")))
+    print(problem(fs.entries("{top}/b.txt")).startsWith("{top}/b.txt: "))
+    print(problem(fs.removeFolder("{top}/b.txt")))
+    print(problem(fs.removeFolder("{top}/a/.")))
+    for e in fs.walk("{top}/nope") {
+        print(e.path, e.error.map { it.message() })
+    }
+    // a folder with many names is read in the order of the names
+    fs.mkdir("{top}/many")?
+    for k in 0..<3000 {
+        fs.writeText("{top}/many/{(k * 7919) % 3001}", "")?
+    }
+    let names = fs.listDir("{top}/many")?
+    print(names.count, names == names.sorted(), names == (fs.entries("{top}/many")?).map { it.name })
+    fs.removeFolder("{top}/a")?
+    print(fs.exists("{top}/a"), fs.exists("{top}/b.txt"))
+    fs.removeFolder(top)?
+    print(fs.exists(top))
+    ok(())
+}

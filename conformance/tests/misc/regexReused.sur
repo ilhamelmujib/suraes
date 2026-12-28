@@ -1,0 +1,25 @@
+// one `Regex` used on many short-lived texts: a new text is often where a freed one was, and
+// what was found out about the old one must not be used for it
+
+import std.regex
+
+fun main() {
+    // (each pattern looks for its texts in another way)
+    for pattern in ["[cC]at", "cat", "cat|Cat|dog", "[cC]at[0-9]*", "([cC])(at)", "[cC]a+t", "(?i)cat"] {
+        let r = regex.compile(pattern).unwrap()
+        var bad: [String: Int] = ["find": 0, "isMatch": 0, "count": 0, "captures": 0, "replaceAll": 0, "findAll": 0, "split": 0]
+        for i in 0..<2000 {
+            let has = i % 3 != 0
+            let word = if has { "cat" } else { "cow" }
+            let front = "-".repeat(i * 7 % 40)
+            if r.find("{front}{word}{i}").map { it.start() } != (if has { some(front.count) } else { nil }) { bad["find"] += 1 }
+            if r.isMatch("{front}{word}{i}") != has { bad["isMatch"] += 1 }
+            if r.count("{front}{word} {word}{i}") != (if has { 2 } else { 0 }) { bad["count"] += 1 }
+            if (r.captures("{front}{word}{i}") != nil) != has { bad["captures"] += 1 }
+            if (r.replaceAll("{front}{word}{i}", "#") == "{front}{word}{i}") == has { bad["replaceAll"] += 1 }
+            if r.findAll("{front}{word}{i}").count != (if has { 1 } else { 0 }) { bad["findAll"] += 1 }
+            if r.split("{front}{word}, {i}").count != (if has { 2 } else { 1 }) { bad["split"] += 1 }
+        }
+        print(pattern, bad.items().filter { it.1 > 0 })
+    }
+}

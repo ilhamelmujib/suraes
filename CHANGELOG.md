@@ -11,6 +11,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Breaking
 
+- **`Float` is a number of 32 bits everywhere.** Only `Float(x)`, parameters and results were rounded; the result of an
+  operation, or a literal in a list, kept the digits of a `Double`, so `let xs: [Float] = [0.1]` had `xs[0] != Float(0.1)`.
+  Now every operation rounds. A `Float` also prints (and goes into JSON) with its own shortest digits: `0.1`, not
+  `0.10000000149011612`. To move: a computation that needs the digits of a `Double` should say `Double`.
 - **Private fields and methods are private.** The reference always said that a field or method
   without `public` belongs to its module, but the compiler did not check it. Now reading,
   writing or calling one from another module is an error (E0203), and so is a constructor
@@ -22,6 +26,9 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Changed
 
+- **Lists of narrow numbers are as small as their numbers:** an element of `[Int32]`, `[UInt32]` and `[Float]` takes 4 bytes,
+  of `[Int16]` and `[UInt16]` 2, and of `[Int8]` 1, where each took 8. Code that reads the memory of such a list by its address
+  (`std.unsafe`) has to change with it; the `openai` package up to 0.2.3 does so for embeddings in base64.
 - **`trailingZeros()`, `leadingZeros()` and `countOnes()` on whole numbers,** one or a few instructions each: the places of the
   ones in a set of bits, such as the squares of a chess board in a `UInt64`.
 - **How far to shift can be of any integer type:** `bits >> i` for a `UInt64` and an `Int`, where `UInt64(i)` had to be written.
@@ -50,6 +57,7 @@ version is `0.x`, a minor release may break code: every such change is listed un
 - **A method or a case by its name where a function is asked for:** `ui.pickPhoto(self.takeCover)` and `follow(people, .changed)` for
   `ui.pickPhoto { p -> self.takeCover(p) }` and `follow(people) { c -> .changed(c) }`, as functions could already. `suraes fix` writes it.
   So can the functions of the standard library: `paths.filter(fs.exists)`, `paths.map(fs.readText)`.
+- **`time.sleep` in a task lasts as long as asked for on Windows;** it took about 1.6 times as long.
 - **`let … else` takes the value of a `Result`,** and can name the error: `let text = fs.readText(path) else { e -> return e.message() }`
   for a `when` with `ok(t) -> t` and an `err(e)` that leaves. Without the name, `let n = s.parseInt() else { continue }`, it needs no
   `.ok()` any more. `suraes fix` writes both. `if let x = result` says how to take the value.
@@ -116,6 +124,15 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- `@cfg` before a type, an extension, a constant, a protocol or a method did nothing, without an error: the declaration was there on
+  every system. It works for all of them now, and before an `import` or a `typealias` it is an error.
+- **Editors show the documentation of the functions of `std`** in the list of completions, also for the modules written in
+  Suraes (`std.crypto`, `std.base64`, …): it was looked for in the file that is open.
+- `fs.listDir` took time that grew with the square of the number of names: 4.9 seconds for a folder of 40,000 files, now
+  34 ms.
+- **`std.regex`: a `Regex` used on many texts no longer misses matches.** For patterns such as `[cC]at` and `(?i)cat`, what was
+  found out about one text was kept by its address, and used for the next text when that one was put where the first had
+  been: `find`, `isMatch`, `count`, `captures` and `replaceAll` could say that there is no match when there is one.
 - **A parameter set to a constant later had that constant from the start.** In
   `for row in 0..=bottom { … }` followed by `bottom = -1` (a field of `self` in a `mutating`
   method, or an `inout` parameter) the loop never ran, and `let y = x * by` followed by
@@ -159,6 +176,13 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- **`std.fs.watch` tells when something changes in a folder:** `for paths in Watcher.open("src", skip: [".git"])? { … }`, with
+  what is in the folders in it, on macOS (FSEvents), Linux (inotify) and Windows (`ReadDirectoryChangesW`). Changes that belong
+  together come together; `wait(seconds)` has a limit, and another task may `close()` it.
+- **`std.fs` knows what is in a folder:** `fs.info(path)` (what it is, its size, the space it takes, when it was changed, who
+  may read it), `fs.entries(folder)` (the names with what each is), `for e in fs.walk(folder)` (everything in it and in the
+  folders in it, links not followed, an unreadable folder told by `e.error`), `fs.copy`, `fs.removeFolder`, `fs.realPath`,
+  `fs.makeLink` and `fs.linkTarget`. In WebAssembly too, without the links.
 - **The way back from a tangent.** `x.asin()`, `x.acos()`, `x.atan()` and `y.atan2(x)` give the
   angle, in radians; `x.log2()` is the logarithm to base 2.
 - **An enum can hold parameters:** `grad`, the optimizers, `m - lr * g`, `.to`, `.save` and `load` take a model with

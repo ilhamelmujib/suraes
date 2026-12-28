@@ -1,0 +1,40 @@
+// std.fs: symbolic links are told apart, not followed by a walk, and deleted without what they
+// point to; and what Unix knows of a file.
+
+import std.fs
+
+fun problem[T](r: Result[T, Error]) -> String = when r {
+    ok(_) -> "no error"
+    err(e) -> e.message()
+}
+
+fun main() -> Result[(), Error] {
+    let top = "suraes_fs_links"
+    if fs.exists(top) {
+        print("{top} is there already")
+        return ok(())
+    }
+    fs.mkdir("{top}/a/inner")?
+    fs.mkdir("{top}/other")?
+    fs.writeText("{top}/a/one.txt", "hello")?
+    fs.makeLink("{top}/other/toA", "../a")?
+    fs.makeLink("{top}/other/up", "..")?
+    fs.makeLink("{top}/other/nowhere", "not/there")?
+    for e in fs.walk(top) { print(e.path, e.kind) }
+    print((fs.info("{top}/other/toA")?).kind, (fs.info("{top}/other/toA", followLinks: false)?).kind)
+    print(fs.linkTarget("{top}/other/toA")?, problem(fs.info("{top}/other/nowhere")))
+    print(problem(fs.linkTarget("{top}/a")))
+    print(problem(fs.makeLink("{top}/a", "x")))
+    let real = fs.realPath("{top}/other/toA/../a/./one.txt")?
+    print(real.startsWith("/"), real.endsWith("/{top}/a/one.txt"))
+    let i = fs.info("{top}/a/one.txt")?
+    print(i.mode == 0o644, i.id != nil, i.id == (fs.info("{top}/other/toA/one.txt")?).id, i.id == (fs.info("{top}/a")?).id)
+    print(problem(fs.copy("{top}/a/one.txt", "{top}/other/toA/one.txt")))
+    print(problem(fs.removeFolder("{top}/other/toA")))
+    // the links go, and `a` stays as it was
+    fs.removeFolder("{top}/other")?
+    print(fs.exists("{top}/other"), fs.readText("{top}/a/one.txt")?)
+    fs.removeFolder(top)?
+    print(fs.exists(top))
+    ok(())
+}

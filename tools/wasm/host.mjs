@@ -23,6 +23,8 @@ export class MemFS {
   constructor(files = {}) {
     this.files = new Map();
     this.dirs = new Set(['/']);
+    // when each file was written (milliseconds)
+    this.times = new Map();
     for (const [path, data] of Object.entries(files)) this.write(path, data);
   }
   static parent(path) {
@@ -33,6 +35,7 @@ export class MemFS {
     const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
     for (let d = MemFS.parent(path); d !== '/'; d = MemFS.parent(d)) this.dirs.add(d);
     this.files.set(path, bytes);
+    this.times.set(path, Date.now());
   }
   read(path) {
     return this.files.get(path);
@@ -40,7 +43,7 @@ export class MemFS {
   stat(path) {
     if (this.dirs.has(path)) return { dir: true, size: 0 };
     const f = this.files.get(path);
-    return f ? { dir: false, size: f.length } : null;
+    return f ? { dir: false, size: f.length, changed: this.times.get(path) } : null;
   }
   mkdir(path) {
     if (this.dirs.has(path) || this.files.has(path)) return ERRNO.EXIST;
@@ -51,7 +54,14 @@ export class MemFS {
   }
   unlink(path) {
     if (this.dirs.has(path)) return ERRNO.ISDIR;
+    this.times.delete(path);
     return this.files.delete(path) ? ERRNO.SUCCESS : ERRNO.NOENT;
+  }
+  rmdir(path) {
+    if (!this.dirs.has(path)) return this.files.has(path) ? ERRNO.NOTDIR : ERRNO.NOENT;
+    if (this.list(path).length) return ERRNO.NOTEMPTY;
+    this.dirs.delete(path);
+    return ERRNO.SUCCESS;
   }
   rename(from, to) {
     if (this.dirs.has(from)) {
@@ -66,6 +76,8 @@ export class MemFS {
         if (p.startsWith(from + '/')) {
           this.files.delete(p);
           this.files.set(to + p.slice(from.length), data);
+          this.times.set(to + p.slice(from.length), this.times.get(p));
+          this.times.delete(p);
         }
       }
       return ERRNO.SUCCESS;
@@ -76,6 +88,8 @@ export class MemFS {
     if (!this.dirs.has(MemFS.parent(to))) return ERRNO.NOENT;
     this.files.delete(from);
     this.files.set(to, data);
+    this.times.set(to, this.times.get(from));
+    this.times.delete(from);
     return ERRNO.SUCCESS;
   }
   list(path) {
@@ -325,13 +339,20 @@ export async function runWasi(wasm, opts = {}) {
       const path = pathOf(dirfd, p, n);
       return path ? fs.unlink(path) : ERRNO.BADF;
     },
-    path_filestat_get: (dirfd, _flags, p, n, buf) => {
+    path_remove_directory: (dirfd, p, n) => {
       const path = pathOf(dirfd, p, n);
-      const st = path && fs.stat(path);
+      return path ? fs.rmdir(path) : ERRNO.BADF;
+    },
+    path_filestat_get: (dirfd, flags, p, n, buf) => {
+      const path = pathOf(dirfd, p, n);
+      const st = path && fs.stat(path, (flags & 1) !== 0);
       if (!st) return ERRNO.NOENT;
       u8().fill(0, buf, buf + 64);
-      view().setUint8(buf + 16, st.dir ? 3 : 4);
+      view().setBigUint64(buf, BigInt(st.dev ?? 0), true);
+      view().setBigUint64(buf + 8, BigInt(st.ino ?? 0), true);
+      view().setUint8(buf + 16, st.link ? 7 : st.dir ? 3 : 4);
       view().setBigUint64(buf + 32, BigInt(st.size), true);
+      view().setBigUint64(buf + 48, BigInt(Math.round((st.changed ?? 0) * 1e6)), true);
       return ERRNO.SUCCESS;
     },
     fd_readdir: (fd, buf, len, cookie, used) => {
@@ -345,7 +366,8 @@ export async function runWasi(wasm, opts = {}) {
         const dv = new DataView(entry.buffer);
         dv.setBigUint64(0, BigInt(i + 1), true);
         dv.setUint32(16, name.length, true);
-        dv.setUint8(20, fs.stat(resolve(f.path, names[i]))?.dir ? 3 : 4);
+        const st = fs.stat(resolve(f.path, names[i]), false);
+        dv.setUint8(20, st?.link ? 7 : st?.dir ? 3 : 4);
         entry.set(name, 24);
         const n = Math.min(entry.length, len - p);
         u8().set(entry.subarray(0, n), buf + p);

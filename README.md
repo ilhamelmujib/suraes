@@ -145,7 +145,7 @@ Neovim, Emacs and Sublime Text install from this repository: [editors/](editors/
 
 ## Packages
 
-Sixty-nine packages for databases, messaging, storage, the web, AI and apps, written in Suraes with
+Seventy-two packages for databases, messaging, storage, the web, AI and apps, written in Suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -564,7 +564,23 @@ Add one with `suraes add postgres`:
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/azblob">azblob</a></b><br>
       Azure Blob Storage: your own structs, large files, links, and locks that Azure itself guards.
     </td>
-    <td width="50%" valign="top"></td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-temporal.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/temporal">temporal</a></b><br>
+      Temporal: functions that come to their end, whatever happens to the program that runs them.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-gcs.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/gcs">gcs</a></b><br>
+      Google Cloud Storage: your own structs, large files, links, and changes that nobody loses.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-prometheus.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/prometheus">prometheus</a></b><br>
+      Prometheus: metrics whose labels are structs, queries whose answers are structs, and metrics of short jobs.
+    </td>
   </tr>
 </table>
 

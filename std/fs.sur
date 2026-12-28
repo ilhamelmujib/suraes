@@ -1,0 +1,519 @@
+//! File system access: reading and writing files and folders, what is known about them, and walks
+//! through all that a folder holds.
+//!
+//! Paths are strings, relative to the current directory unless absolute. Failures are
+//! returned as `err` with the message `<path>: <reason> (os error N)`, for example
+//! `data.txt: No such file or directory (os error 2)`. A path containing a NUL byte is an
+//! error too.
+//!
+//! ```suraes
+//! import std.fs
+//!
+//! fun main() -> Result[(), Error] {
+//!     fs.mkdir("out/logs")?
+//!     fs.writeText("out/logs/run.txt", "loss 0.25\n")?
+//!     let text = fs.readText("out/logs/run.txt")?
+//!     print(text.trim())              // loss 0.25
+//!     print(fs.listDir("out/logs")?)   // ["run.txt"]
+//!     fs.remove("out/logs/run.txt")?
+//!     print(fs.exists("out/logs/run.txt"))  // false
+//!     for e in fs.walk("src") {
+//!         if e.kind == .file { print(e.path, (fs.info(e.path)?).size) }
+//!     }
+//!     ok(())
+//! }
+//! ```
+
+import std.file.{File}
+import std.sysfs
+import std.unsafe as mem
+
+/// Reads a whole file as text.
+///
+/// @return the contents, or `err` if the file cannot be read or is not valid UTF-8
+///   (`<path>: stream did not contain valid UTF-8`).
+public fun readText(path: String) -> Result[String, Error] = sysfs.readText(path)
+
+/// Reads a whole file as bytes, for files that are not text (images, model weights).
+///
+/// @return the contents, one `UInt8` an element, or `err` if the file cannot be read
+public fun readBytes(path: String) -> Result[[UInt8], Error] = sysfs.readBytes(path)
+
+/// Writes `text` to a file, creating it or replacing its contents.
+///
+/// The parent directory must exist. A new file gets permissions `0666`, reduced by the
+/// process umask.
+public fun writeText(path: String, text: String) -> Result[(), Error] = sysfs.writeText(path, text)
+
+/// Writes bytes to a file, creating it or replacing its contents.
+///
+/// The same rules as for [writeText] apply.
+public fun writeBytes(path: String, data: [UInt8]) -> Result[(), Error] = sysfs.writeBytes(path, data)
+
+/// Adds `text` to the end of a file, creating it if it does not exist.
+///
+/// Each call writes its text with one `write` in append mode, so lines added by
+/// several processes are not mixed. The text is in the system's cache when the call
+/// returns; [sync] writes it to the disk.
+public fun appendText(path: String, text: String) -> Result[(), Error] = sysfs.appendText(path, text)
+
+/// Adds bytes to the end of a file, creating it if it does not exist.
+///
+/// The same rules as for [appendText] apply.
+public fun appendBytes(path: String, data: [UInt8]) -> Result[(), Error] = sysfs.appendBytes(path, data)
+
+/// Moves a file or directory from `from` to `to` in one step, replacing a file at `to`.
+///
+/// Other programs see either the old file at `to` or the new one, never a part: write
+/// to a new file, [sync] it, then rename it over the old one to replace a file
+/// safely. Both paths must be on the same file system.
+public fun rename(from: String, to: String) -> Result[(), Error] = sysfs.rename(from, to)
+
+/// Writes what the system holds in its cache of a file to the disk, and returns once
+/// the disk has it.
+///
+/// After `sync`, the file's contents survive a crash or a power cut. Syncing a
+/// directory makes its entries (files created, removed, or renamed in it) survive the
+/// same way.
+public fun sync(path: String) -> Result[(), Error] = sysfs.sync(path)
+
+/// Whether a file or directory exists at `path`.
+///
+/// Returns `false` also when the path cannot be checked, for example when it contains
+/// a NUL byte.
+public fun exists(path: String) -> Bool = sysfs.exists(path)
+
+/// Deletes a file.
+///
+/// Directories cannot be removed with this function; removing one is an error.
+public fun remove(path: String) -> Result[(), Error] = sysfs.remove(path)
+
+/// Returns the names of the entries in a directory.
+///
+/// The names do not include the directory path, and `.` and `..` are left out. They
+/// are sorted by byte value, so the result does not depend on the file system.
+///
+/// @return the sorted names, or `err` if `path` is not a readable directory.
+public fun listDir(path: String) -> Result[[String], Error] = sysfs.listDir(path)
+
+/// Creates a directory, together with any missing parent directories.
+///
+/// It is not an error if the directory already exists.
+///
+/// @return `ok(())`, or `err` if a directory cannot be created or the path exists as
+///   a file.
+public fun mkdir(path: String) -> Result[(), Error] = sysfs.mkdir(path)
+
+/// What is at a path.
+public enum Kind {
+    /// A file with bytes in it.
+    file
+    /// A folder.
+    folder
+    /// A symbolic link: a name that stands for another path.
+    link
+    /// Something else: a device, a pipe, a socket.
+    other
+}
+
+/// What the file system knows about a file or a folder ([info]).
+public struct Info {
+    /// What it is.
+    public kind: Kind
+    /// How many bytes are in it. For a folder, a number of the file system's own, not the size of
+    /// what is in the folder.
+    public size: Int
+    /// How many bytes it takes on the disk: more than `size` for a small file (the disk is given
+    /// out in blocks), less for one that is compressed or has gaps. On Windows the same as `size`.
+    public onDisk: Int
+    /// When its contents were changed last, in seconds as [std.time.now] gives them.
+    public changedAt: Double
+    /// Who may read, write and run it: `0o644`. Windows has only whether it may be written.
+    public mode: Int
+    /// Two paths with the same `id` are one file with two names: count its size once. `nil` on
+    /// Windows.
+    public id: (Int, Int)?
+}
+
+/// What is known about the file or folder at `path`.
+///
+/// ```suraes
+/// let i = fs.info("photo.jpg")?
+/// print(i.size, i.kind == .file, time.now() - i.changedAt)
+/// ```
+///
+/// @param followLinks for a symbolic link: tells about what it points to (the default), or with
+///   `false` about the link itself
+/// @return what is known, or `err` if there is nothing at `path` or it cannot be read
+public fun info(path: String, followLinks: Bool = true) -> Result[Info, Error] {
+    unsafe {
+        // (what `sr_fs_info` writes: runtime/sys.sur)
+        let w = cMallocWords(56)
+        defer { cFreeWords(w) }
+        let e = srInfo(path, followLinks, w)
+        if e != 0 {
+            return err(failure(path, e))
+        }
+        ok(Info(kind: kindOf(w.read() >> 12), size: w.offset(1).read(), onDisk: w.offset(4).read(),
+            changedAt: Double(w.offset(2).read()) + Double(w.offset(3).read()) / 1000000000.0, mode: w.read() & 0o7777,
+            id: if w.offset(6).read() == 0 { nil } else { some((w.offset(5).read(), w.offset(6).read())) }))
+    }
+}
+
+/// The kind that the number `n` of a `mode`, or of an entry of a folder, stands for.
+fun kindOf(n: Int) -> Kind = when n {
+    8 -> .file
+    4 -> .folder
+    10 -> .link
+    else -> .other
+}
+
+/// One of the things in a folder ([entries], [walk]).
+public struct Entry {
+    /// The folder that was asked for, and the way from there: a path to open it with.
+    public path: String
+    /// Its name, without the folder.
+    public name: String
+    /// What it is. A symbolic link is a `.link`, whatever it points to.
+    public kind: Kind
+    /// How many folders deep it is: 0 for what is in the folder itself.
+    public depth: Int = 0
+    /// Why the folder could not be read, in a [walk] that goes into it: the walk goes on
+    /// without what is in it.
+    public error: Error? = nil
+}
+
+/// What is in the folder at `path`, sorted by name (by byte value), with what each one is.
+///
+/// This costs little more than the names ([listDir]): the disk is not asked about each file, as
+/// [info] does.
+public fun entries(path: String) -> Result[[Entry], Error] = entriesAt(path, 0)
+
+fun entriesAt(path: String, depth: Int) -> Result[[Entry], Error] {
+    var names: [String] = []
+    var kinds: [UInt8] = []
+    unsafe {
+        let e = srEntries(path, names, kinds)
+        if e != 0 {
+            return err(failure(path, e))
+        }
+    }
+    let front = if path.endsWith("/") { path } else { "{path}/" }
+    var out: [Entry] = []
+    for i in 0..<names.count {
+        let full = front + names[i]
+        // (some file systems do not say in the folder what a name is)
+        let kind = if kinds[i] == 0 { info(full, followLinks: false).map({ it.kind }).ok() ?? .other } else { kindOf(Int(kinds[i])) }
+        out.append(Entry(path: full, name: names[i], kind: kind, depth: depth))
+    }
+    out.sortBy { it.name }
+    ok(out)
+}
+
+/// Everything in the folder at `path` and in the folders in it, one at a time: a folder before
+/// what is in it, and the things of one folder sorted by name.
+///
+/// Only the names on the way down are in memory, so a disk with millions of files can be walked.
+/// Symbolic links are given as `.link` and not followed, so a walk always ends. A folder that
+/// cannot be read is given with its `error`; if that is the folder at `path` itself, it is the
+/// only entry.
+///
+/// ```suraes
+/// for e in fs.walk("src", into: { !it.name.startsWith(".") }) {
+///     if e.kind == .file { print(e.path) }
+/// }
+/// ```
+///
+/// @param into whether to go into a folder; it is asked once for each. The folder itself is
+///   given either way
+public fun walk(path: String, into: (Entry) -> Bool = { _ -> true }) -> Walk = Walk(root: path, into: into)
+
+/// The iterator of [walk].
+public struct Walk: Iterator[Entry] {
+    root: String
+    into: (Entry) -> Bool
+    started: Bool = false
+    // the folders on the way down: what is in each, last name first
+    stack: [[Entry]] = []
+
+    /// The next file or folder, or `nil` at the end.
+    public mutating fun next() -> Entry? {
+        if !self.started {
+            self.started = true
+            when entriesAt(self.root, 0) {
+                ok(es) -> self.stack.append(es.reversed())
+                err(e) -> return some(Entry(path: self.root, name: self.root, kind: .folder, error: some(e)))
+            }
+        }
+        while !self.stack.isEmpty {
+            let top = self.stack.count - 1
+            let some(found) = self.stack[top].removeLast() else {
+                let _ = self.stack.removeLast()
+                continue
+            }
+            var e = found
+            if e.kind == .folder && self.into(e) {
+                when entriesAt(e.path, e.depth + 1) {
+                    ok(es) -> self.stack.append(es.reversed())
+                    err(x) -> e.error = some(x)
+                }
+            }
+            return some(e)
+        }
+        nil
+    }
+}
+
+/// Copies the file `from` to `to`, with who may read, write and run it. A file at `to` is
+/// replaced.
+///
+/// It is copied in pieces, so its size does not matter. To replace a file that others read
+/// meanwhile, copy to a new name and [rename] it.
+///
+/// @return `ok(())`, or `err` if `from` is not a file, or `to` cannot be written, or both are the
+///   same file
+public fun copy(from: String, to: String) -> Result[(), Error] {
+    let a = info(from)?
+    if a.kind != .file {
+        return err(Error.msg("{from}: only a file can be copied"))
+    }
+    if let ok(b) = info(to) {
+        if from == to || a.id != nil && a.id == b.id {
+            return err(Error.msg("{from}: cannot be copied onto itself"))
+        }
+    }
+    let src = File.open(from, readOnly: true)?
+    let dst = File.open(to, mode: a.mode)?
+    dst.truncate(0)?
+    var at = 0
+    var part: [UInt8] = []
+    loop {
+        part.clear()
+        let n = src.readInto(&part, at, 1048576)?
+        if n == 0 {
+            break
+        }
+        dst.writeAt(at, part)?
+        at += n
+    }
+    ok(())
+}
+
+/// Deletes the folder at `path` and everything in it, for good: nothing goes to a trash.
+///
+/// Symbolic links in it are deleted, not what they point to. It stops at the first thing that
+/// cannot be deleted; what was deleted before stays deleted.
+///
+/// @return `ok(())`, or `err` if `path` is not a folder (a link to one is not), is the root of a
+///   disk, or ends with `.` or `..`
+public fun removeFolder(path: String) -> Result[(), Error] {
+    // (what `rm` refuses too, before anything else: the folder one is in, or above; and a whole
+    // disk, however it is written)
+    let last = path.replace("\\", "/").split("/").filter({ !it.isEmpty }).last() ?? ""
+    if last == "" || last == "." || last == ".." || last.endsWith(":") {
+        return err(Error.msg("{path}: is not deleted: it is a whole disk, or the folder one is in"))
+    }
+    if (info(path, followLinks: false)?).kind != .folder {
+        return err(Error.msg("{path}: not a folder"))
+    }
+    clearOut(path)
+}
+
+fun clearOut(path: String) -> Result[(), Error] {
+    for e in entries(path)? {
+        if e.kind == .folder { clearOut(e.path)? } else { remove(e.path)? }
+    }
+    unsafe {
+        let c = cString(path)
+        let r = Int(cRmdir(c))
+        let e = errno()
+        cFree(c)
+        if r != 0 {
+            return err(failure(path, e))
+        }
+    }
+    ok(())
+}
+
+/// Makes a symbolic link at `path` that stands for `target`. A `target` that is not absolute is
+/// taken from the folder the link is in, and need not exist.
+///
+/// Not on Windows and WebAssembly, where it is an error.
+public fun makeLink(path: String, target: String) -> Result[(), Error] = linkAt(path, target)
+
+/// What the symbolic link at `path` stands for, as it was written.
+///
+/// @return the target, or `err` if `path` is not a symbolic link
+public fun linkTarget(path: String) -> Result[String, Error] = targetOf(path)
+
+/// The absolute path of what is at `path`, with no `.`, `..` or symbolic link in it.
+///
+/// @return the path, or `err` if there is nothing at `path`
+public fun realPath(path: String) -> Result[String, Error] {
+    let _ = info(path)?
+    unsafe {
+        let c = cString(path)
+        let r = cRealpath(c, 0)
+        let e = errno()
+        cFree(c)
+        if r.addr() == 0 {
+            return err(failure(path, e))
+        }
+        defer { cFree(r) }
+        when textAt(r, lengthOf(r)) {
+            some(t) -> ok(t)
+            nil -> err(Error.msg("{path}: its path is not valid UTF-8"))
+        }
+    }
+}
+
+@cfg("linux", "macos")
+@cfg("!wasm32")
+fun linkAt(path: String, target: String) -> Result[(), Error] {
+    if target.contains("\0") || path.contains("\0") {
+        return err(Error.msg("{path}: a path cannot have a NUL byte in it"))
+    }
+    unsafe {
+        let (t, p) = (cString(target), cString(path))
+        let r = Int(cSymlink(t, p))
+        let e = errno()
+        cFree(t)
+        cFree(p)
+        if r != 0 { err(failure(path, e)) } else { ok(()) }
+    }
+}
+
+@cfg("linux", "macos")
+@cfg("!wasm32")
+fun targetOf(path: String) -> Result[String, Error] {
+    unsafe {
+        let (p, buf) = (cString(path), cMalloc(4096))
+        let n = cReadlink(p, buf, 4096)
+        let e = errno()
+        cFree(p)
+        defer { cFree(buf) }
+        if n < 0 {
+            return err(failure(path, e))
+        }
+        when textAt(buf, n) {
+            some(t) -> ok(t)
+            nil -> err(Error.msg("{path}: its target is not valid UTF-8"))
+        }
+    }
+}
+
+@cfg("windows", "wasm32")
+fun linkAt(path: String, target: String) -> Result[(), Error] = err(Error.msg("{path}: no symbolic links on this system"))
+
+@cfg("windows", "wasm32")
+fun targetOf(path: String) -> Result[String, Error] = err(Error.msg("{path}: no symbolic links on this system"))
+
+/// The text of the `n` bytes at `p`; `nil` if they are not UTF-8.
+unsafe fun textAt(p: *UInt8, n: Int) -> String? {
+    var bytes: [UInt8] = []
+    for i in 0..<n {
+        bytes.append(p.offset(i).read())
+    }
+    textOf(bytes)
+}
+
+unsafe fun lengthOf(p: *UInt8) -> Int {
+    var n = 0
+    while Int(p.offset(n).read()) != 0 {
+        n += 1
+    }
+    n
+}
+
+fun failure(path: String, code: Int) -> Error {
+    unsafe {
+        let p = cStrerror(Int32(code))
+        let text = textAt(p, lengthOf(p)) ?? "error"
+        Error.msg("{path}: {text} (os error {code})")
+    }
+}
+
+@extern("sr_fs_info")
+unsafe fun srInfo(path: String, follow: Bool, out: *Int) -> Int
+
+@extern("sr_fs_entries")
+unsafe fun srEntries(path: String, names: [String], kinds: [UInt8]) -> Int
+
+@extern("rmdir")
+unsafe fun cRmdir(path: *UInt8) -> Int32
+
+@cfg("linux", "macos")
+@cfg("!wasm32")
+@extern("symlink")
+unsafe fun cSymlink(target: *UInt8, path: *UInt8) -> Int32
+
+@cfg("linux", "macos")
+@cfg("!wasm32")
+@extern("readlink")
+unsafe fun cReadlink(path: *UInt8, buf: *UInt8, n: Int) -> Int
+
+unsafe fun cString(s: String) -> *UInt8 {
+    let b = s.bytes()
+    let p = cMalloc(b.count + 1)
+    for i in 0..<b.count {
+        p.offset(i).write(b[i])
+    }
+    p.offset(b.count).write(0)
+    p
+}
+
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> *UInt8
+
+@extern("free")
+unsafe fun cFree(p: *UInt8)
+
+@extern("malloc")
+unsafe fun cMallocWords(n: Int) -> *Int
+
+@extern("free")
+unsafe fun cFreeWords(p: *Int)
+
+@cfg("linux", "macos")
+@extern("realpath")
+unsafe fun cRealpath(path: *UInt8, out: Int) -> *UInt8
+
+@cfg("windows")
+unsafe fun cRealpath(path: *UInt8, out: Int) -> *UInt8 = cFullpath(0, path, 0)
+
+@cfg("windows")
+@extern("_fullpath")
+unsafe fun cFullpath(out: Int, path: *UInt8, n: Int) -> *UInt8
+
+unsafe fun errno() -> Int = Int(cErrno().read())
+
+@extern("strerror")
+unsafe fun cStrerror(code: Int32) -> *UInt8
+
+@cfg("macos")
+@extern("__error")
+unsafe fun cErrno() -> *Int32
+
+@cfg("linux")
+@cfg("!android")
+@extern("__errno_location")
+unsafe fun cErrno() -> *Int32
+
+// Bionic (Android) has no `__errno_location`
+@cfg("android")
+@extern("__errno")
+unsafe fun cErrno() -> *Int32
+
+@cfg("windows")
+@extern("_errno")
+unsafe fun cErrno() -> *Int32
+
+/// The text that `bytes` are, or `nil` when they are not valid UTF-8 (as `net.text`: `std.net` is
+/// large, and every program that reads a file would wait for it).
+unsafe fun textOf(bytes: [UInt8]) -> String? {
+    let w = srText(bytes, 0, bytes.count)
+    if w == 0 { nil } else { some(mem.transmute[String](w)) }
+}
+
+@extern("sr_net_text")
+unsafe fun srText(b: [UInt8], from: Int, to: Int) -> Int
