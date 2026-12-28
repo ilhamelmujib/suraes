@@ -341,7 +341,7 @@ public struct Whisper {
                 bytes.addAll(vocab[t])
             }
         }
-        utf8(bytes, 0, bytes.count)
+        net.anyText(bytes, 0, bytes.count)
     }
 
     /// The encoder's output for 30 s of mel frames (`[mels, 3000]`): `[1500, width]`.
@@ -513,33 +513,6 @@ public struct Whisper {
     }
 }
 
-/// The text of `b[from..<to]`; a byte that is not part of valid UTF-8 becomes U+FFFD.
-fun utf8(b: [UInt8], from: Int, to: Int) -> String {
-    if let some(s) = net.text(b, from: from, to: to) {
-        return s
-    }
-    var s = ""
-    var i = from
-    while i < to {
-        // the longest valid piece from i, at most 4 bytes
-        var done = false
-        for n in [4, 3, 2, 1] {
-            if !done && i + n <= to {
-                if let some(c) = net.text(b, from: i, to: i + n) {
-                    s += c
-                    i += n
-                    done = true
-                }
-            }
-        }
-        if !done {
-            s += "\u{FFFD}"
-            i += 1
-        }
-    }
-    s
-}
-
 /// `b[from..<to]` as a key of the vocabulary: one character for each byte.
 fun key(b: [UInt8], from: Int, to: Int) -> String {
     var s = ""
@@ -690,7 +663,7 @@ fun ggufOf(bin: String) -> Result[String, Error] {
             ne.append(d)
             n *= d
         }
-        let name = utf8(b, r.at, r.at + nameLength)
+        let name = net.anyText(b, r.at, r.at + nameLength)
         r.at += nameLength
         let size = n * (if kind == 0 { 4 } else if kind == 1 { 2 } else { 0 })
         if size == 0 {

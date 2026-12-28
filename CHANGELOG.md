@@ -176,6 +176,10 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Added
 
+- `Set` has `addAll(list)`, `union`, `intersection`, `difference` and `isSubset`.
+- `net.text(bytes, cut: true)` reads bytes that end within a letter, such as the first part of a file, and `net.anyText(bytes)` any
+  bytes, with `�` for what is not UTF-8.
+- `Int.max` says that the largest `Int` is `Int.MAX`.
 - **`std.fs.watch` tells when something changes in a folder:** `for paths in Watcher.open("src", skip: [".git"])? { … }`, with
   what is in the folders in it, on macOS (FSEvents), Linux (inotify) and Windows (`ReadDirectoryChangesW`). Changes that belong
   together come together; `wait(seconds)` has a limit, and another task may `close()` it.
