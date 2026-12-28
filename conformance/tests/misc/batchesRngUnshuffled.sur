@@ -1,0 +1,9 @@
+import std.ai.*
+import std.ai.data.{Dataset, batches}
+import std.random.{Rng}
+
+fun main() {
+    let ds = Dataset(x: randn(6, 2), y: arange(6))
+    var r = Rng(seed: 1)
+    print(batches(ds, size: 2, rng: &r).count)
+}

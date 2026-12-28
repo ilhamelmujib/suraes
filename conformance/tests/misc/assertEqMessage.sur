@@ -1,0 +1,14 @@
+// the third argument of `assertEq` is what its panic says first; it is only made when they differ
+fun told(x: Int) -> String {
+    print("made for {x}")
+    "the square of {x}"
+}
+
+fun main() {
+    assertEq("a" + "b", "ab", "not made")
+    let o: Int? = 3
+    assertEq(o, 3, msg: "nor this")
+    for x in [1, 2] {
+        assertEq(x * x, x, told(x))
+    }
+}

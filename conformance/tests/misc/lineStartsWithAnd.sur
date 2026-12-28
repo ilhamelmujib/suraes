@@ -1,0 +1,31 @@
+// a line that begins with `&&` or `||` goes on with the one before it
+fun kind(n: Int) -> Bool = n > 10 && n < 20
+    || n == 42
+    // of a comment too
+    || n == 7
+
+fun open(day: Int, name: String?) -> String {
+    let work = day >= 1
+        && day <= 5
+    if work
+        && day != 3
+        || day == 9 {
+        return "open"
+    }
+    if let name
+        && name != ""
+        && day == 3 {
+        return "open for {name}"
+    }
+    let r = when day {
+        3 -> work
+            && name == nil
+        else -> false
+    }
+    "closed {r}"
+}
+
+fun main() {
+    print([5, 7, 15, 42].map { kind(it) })
+    print(open(1, nil), open(3, "Ani"), open(3, nil), open(7, nil), open(9, nil))
+}

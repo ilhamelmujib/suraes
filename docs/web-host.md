@@ -8,6 +8,18 @@ The program's exports: `memory`, `_start`, `sr_wasm_flush()` (writes the output 
 a host calls it after a trap, before it reports the failure), and `sr_wasm_task_run` in programs that
 can start tasks. An address above 2 GiB arrives in JavaScript as a negative number: use `p >>> 0`.
 
+## A debugger
+
+Only a program built with `SURAES_DEBUG_BUILD=1` imports these two. A host without a debugger returns -1 from
+`debug_say` and 0 from `debug_take`; then the program runs as any other.
+
+| import | meaning |
+|---|---|
+| `debug_say(p: i32, n: i32, mail: i32) -> i32` | Suspending. The `n` bytes at `p` are lines for the debugger (the protocol at the top of runtime/debug.sur, without its first line, `hello`). The host copies them before it waits, and returns 0 once the debugger said how to go on (a line that begins with one of `g o i u k q`), or -1 when there is no debugger. At `mail` it writes the 32-bit number 1 whenever a line came from the debugger. |
+| `debug_take(p: i32, cap: i32) -> i32` | Copies lines that came from the debugger to `p`, whole ones, at most `cap` bytes, and returns how many bytes; 0 when there are none left. |
+
+`tools/wasm/host.mjs` gives a host a debugger through `runWasi`'s option `debugger`, an object with `async say(bytes, mail, view)` and `take(p, cap, u8)`; tests/dap/web_host.mjs is one that talks to `suraes dap` over a TCP connection.
+
 ## Tasks
 
 WebAssembly runs one thing at a time. The tasks of a program (`spawn`, `par for`) and the bodies of its

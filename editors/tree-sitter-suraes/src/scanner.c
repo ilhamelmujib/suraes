@@ -254,8 +254,8 @@ bool tree_sitter_suraes_external_scanner_scan(void *payload, TSLexer *l, const b
       if (valid[NEWLINE]) {
         adv(l);
         l->mark_end(l);
-        // look past blank lines and comments: a line that starts with `.`, `?.`
-        // or `??` continues the expression
+        // look past blank lines and comments: a line that starts with `.`, `?.`,
+        // `??`, `&&` or `||` continues the expression
         for (;;) {
           int32_t d = l->lookahead;
           if (d == ' ' || d == '\t' || d == '\r' || d == '\n' || d == '\f') { adv(l); continue; }
@@ -294,6 +294,9 @@ bool tree_sitter_suraes_external_scanner_scan(void *payload, TSLexer *l, const b
         } else if (d == '?') {
           adv(l);
           if (l->lookahead == '.' || l->lookahead == '?') return false;
+        } else if (d == '&' || d == '|') {
+          adv(l);
+          if (l->lookahead == d) return false;
         }
         l->result_symbol = NEWLINE;
         return true;

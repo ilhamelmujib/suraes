@@ -1,0 +1,23 @@
+// The examples of RFC 3986, sections 5.4.1 and 5.4.2.
+import std.url
+
+fun main() fails String {
+    let base = url.parse("http://a/b/c/d;p?q")?
+    let refs = [
+        "g:h", "g", "./g", "g/", "/g", "//g", "?y", "g?y", "#s", "g#s", "g?y#s", ";x", "g;x", "g;x?y#s", "", ".", "./",
+        "..", "../", "../g", "../..", "../../", "../../g", "../../../g", "../../../../g", "/./g", "/../g", "g.", ".g",
+        "g..", "..g", "./../g", "./g/.", "g/./h", "g/../h", "g;x=1/./y", "g;x=1/../y", "g?y/./x", "g?y/../x",
+        "g#s/./x", "g#s/../x",
+    ]
+    for r in refs {
+        print("{r} -> {(base.resolve(r)?).original()}")
+    }
+    // what the path of the page is, and what is kept of its address
+    for (page, r) in [
+        ("https://ana:p%40s@h:8443", "feed.xml"), ("https://[::1]:80/a%20b/c", "d%2Fe"), ("https://h/a/", "b:c/d"),
+        ("https://h/a?x=1#top", ""), ("https://h/a", "HTTPS://Other/x/../y"), ("https://h/a", "mailto:a@b/../c"),
+    ] {
+        print("{page} {r} -> {((url.parse(page)?).resolve(r)?).original()}")
+    }
+    print(base.resolve("//h:99999/").isErr())
+}

@@ -1,0 +1,39 @@
+// `distinct` on elements that cannot be map keys: floats and optional values, on their own
+// and in structs and tuples. 0.0 and -0.0 are one number, and one NaN is kept.
+struct Point {
+    x: Double
+    name: String
+}
+
+struct Meters {
+    value: Double
+}
+
+fun long(i: Int) -> String = "a name of more than a few letters {i}"
+
+fun main() {
+    print([2.5, 1.0, 2.5, -1.0, 1.0].distinct(), [0.0, -0.0, 0.0].distinct().count)
+    let nan = 0.0 / 0.0
+    print([nan, 1.0, nan, -nan, 1.0 / 0.0, -1.0 / 0.0, 1.0 / 0.0].distinct().count)
+    let none: [Double] = []
+    print(none.distinct(), [0.1 + 0.2, 0.3].distinct().count)
+    let given: [Double?] = [1.5, nil, 1.5, nil, 0.0, -0.0, nan, nan]
+    print(given.distinct().count, given.distinct()[:3])
+    let names: [String?] = [long(1), nil, long(2), long(1), nil, ""]
+    print(names.distinct())
+    let counts: [Int?] = [3, nil, 3, 0, nil]
+    print(counts.distinct())
+    let points = [Point(x: Double(i % 2), name: long(i % 3)) for i in 0..<12]
+    print(points.distinct().count, points.distinct()[0])
+    print([Meters(value: 1.0), Meters(value: 2.0), Meters(value: 1.0)].distinct())
+    print([(1.0, long(1)), (1.0, long(2)), (1.0, long(1)), (nan, ""), (nan, "")].distinct().count)
+    let nested: [(Int, Double?)?] = [(1, nil), nil, (1, nil), (1, 2.0), nil]
+    print(nested.distinct())
+    // many: by hash, not by comparing each with each
+    let many = [Double(i % 50000) / 7.0 for i in 0..<200000]
+    let d = many.distinct()
+    print(d.count, d == many[:50000], List.filled(100000, nan).distinct().count)
+    arena {
+        print(points.distinct().count, names.distinct().count, many[:100].distinct().count)
+    }
+}

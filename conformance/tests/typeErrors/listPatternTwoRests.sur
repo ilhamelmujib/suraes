@@ -1,0 +1,7 @@
+// expect: a list pattern has at most one `..`
+fun main() {
+    when [1, 2] {
+        [.., 1, ..] -> print("a")
+        else -> print("b")
+    }
+}

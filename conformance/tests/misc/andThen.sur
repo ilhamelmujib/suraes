@@ -1,0 +1,33 @@
+// `andThen` on an optional: a step that may have no answer itself. And a text without its start or end.
+import std.date
+
+struct User {
+    name: String
+    boss: String?
+}
+
+fun half(n: Int) -> Int? = if n % 2 == 0 { some(n / 2) } else { nil }
+
+fun boss(all: [User], name: String) -> String? = all.find { it.name == name }.andThen { it.boss }
+
+fun given(text: String?) -> String? = text
+
+fun main() {
+    print(some(8).andThen(half), some(7).andThen(half), some(8).andThen(half).andThen(half).andThen(half))
+    let none: Int? = nil
+    print(none.andThen(half), none.andThen { _ -> some("called") })
+
+    // texts and lists, kept and made for the call
+    let all = [User(name: "Ana {1}", boss: "Budi {2}"), User(name: "Budi {2}", boss: nil)]
+    print(boss(all, "Ana 1"), boss(all, "Budi 2"), boss(all, "Citra"))
+    let words = given("one {2} three")
+    print(words.andThen { it.split(" ").last }, words.andThen { w -> if w == "" { nil } else { some([w, w]) } }, words)
+    print(given("x {1}").andThen { given(it) }.andThen { it.splitOnce(" ") })
+    print(given("42").andThen { it.parseInt().ok() } ?? 0, given("4 {2}").andThen { it.parseInt().ok() } ?? 0)
+    print(given("2026-12-28").andThen(date.parse), given(nil).andThen(date.parse))
+
+    print(["/a/b", "//", "a", "", "/"].map { it.removePrefix("/") })
+    print(["main.sur", "main", ".sur", ""].map { it.removeSuffix(".sur") })
+    print("éa".removePrefix("é"), "aé".removeSuffix("é"), "abc".removePrefix(""), "abc".removeSuffix("abcd"))
+    print("https://{"h"}/".removePrefix("https://").removeSuffix("/"))
+}

@@ -1,0 +1,6 @@
+// expect: a `Result` is never `nil`: this is `Result[Int, Error]`
+fun main() {
+    if let x = "2".parseInt() {
+        print(x)
+    }
+}

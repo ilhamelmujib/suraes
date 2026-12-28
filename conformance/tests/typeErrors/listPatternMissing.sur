@@ -1,0 +1,8 @@
+// expect: non-exhaustive `when`: pattern `[_, _, ..]` is not covered
+fun main() {
+    let xs = [1, 2]
+    when xs {
+        [] -> print("none")
+        [_] -> print("one")
+    }
+}

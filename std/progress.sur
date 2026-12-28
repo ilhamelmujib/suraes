@@ -31,7 +31,7 @@ import std.env
 import std.io
 import std.time
 
-const BRASS = "38;2;201;164;92"
+const MIST = "38;2;134;164;157"
 const DIM = "2"
 const GREEN = "32"
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
@@ -176,12 +176,12 @@ public struct Bar {
         drawn = now
         frame += 1
         var l = Line(max: lineWidth(), color: color)
-        l.add(SPINNER[frame % SPINNER.count] + " ", BRASS)
+        l.add(SPINNER[frame % SPINNER.count] + " ", MIST)
         if label != "" {
             l.add(label + "  ")
         }
         if total > 0 {
-            l.add(cells(Double(done) / Double(total), width), BRASS)
+            l.add(cells(Double(done) / Double(total), width), MIST)
             l.add(" " + count())
             l.add("  {percent()}%", DIM)
         } else {

@@ -1,0 +1,28 @@
+// Struct keys with text in them, made in an arena, for maps and sets from outside it: the
+// map keeps a copy of its own.
+struct P {
+    let a: String
+    let b: Int
+}
+
+fun main() {
+    var s: Set[P] = Set()
+    var m: [P: Int] = [:]
+    var m2: [P: Int] = [:]
+    for i in 0..<3 {
+        arena {
+            let p = P(a: "key number {i} long enough", b: i)
+            s.insert(p)
+            m[p] = i
+            m2.insert(P(a: "ins number {i} long enough", b: i), i)
+        }
+    }
+    arena {
+        var junk: [String] = []
+        for i in 0..<50 { junk.append("junk junk junk {i} junk junk") }
+        print(junk.count)
+    }
+    print(s)
+    print(m)
+    print(m2)
+}

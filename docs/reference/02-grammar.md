@@ -94,19 +94,21 @@ type_list      = type { "+" type } ;
 ## 2.4 Types
 
 ```ebnf
-type           = base_type [ "?" ] ;
+type           = base_type [ "?" ] [ "fails" [ type ] ] | "fails" [ type ] ;   (* `T fails E` = Result[T, E]; `fails` alone: Result[(), Failure] *)
 base_type      = path [ type_args ]                       (* List[Int], Map[String, Float], Model *)
                | DTYPE [ "[" dim_list "]" ]               (* Float, Float[B, 784], Int64[?] = tensor *)
                | "[" type "]"                             (* [T]  = List[T] *)
                | "[" type ";" expr "]"                    (* [T; N] = fixed-size array *)
                | "[" type ":" type "]"                    (* [K: V] = Map[K, V] *)
                | "(" [ type { "," type } [ "," ] ] ")" [ result ]
-                 (* () = unit; (T) = T; (A, B) and (A,) = tuple; with `->`, a function type:
+               | "(" part_type "," part_type { "," part_type } [ "," ] ")"
+                 (* () = unit; (T) = T; (A, B), (A,) and (a: A, b: B) = tuple; with `->`, a function type:
                     (Int) -> Int; -> () = no result *)
                | "any" path [ type_args ]                 (* existential: any Shape; `any` is contextual *)
                | "*" type                                 (* raw pointer, unsafe only *)
                | "weak" type                              (* weak reference to a class; `weak` is contextual *)
                | "Self" ;
+part_type      = IDENT ":" type ;                        (* a tuple with names for its parts *)
 path           = IDENT { "." IDENT } ;
 type_args      = "[" type_arg { "," type_arg } [ "," ] "]" ;
 type_arg       = type | dim ;
@@ -125,11 +127,13 @@ block          = "{" { NL } { stmt NL { NL } } [ stmt ] "}" ;
 
 stmt           = let_stmt | var_stmt | defer_stmt | do_stmt | item | expr_stmt ;
 
-let_stmt       = "let" pattern [ ":" type ] "=" expr [ "else" block ] ;
-var_stmt       = "var" pattern [ ":" type ] [ "=" expr [ "else" block ] ] ;
+let_stmt       = "let" pattern [ ":" type ] "=" expr [ "else" else_block ] ;
+var_stmt       = "var" pattern [ ":" type ] [ "=" expr [ "else" else_block ] ] ;
+else_block     = block | "{" ( IDENT | "_" ) "->" { NL } { stmt NL { NL } } [ stmt ] "}" ;       (* the name is that of the error of a `Result` *)
                  (* `let … else`: the block has type Never, and there is no type annotation *)
 expr_stmt      = expr [ ASSIGN_OP expr ] ;                 (* with ASSIGN_OP, an assignment: the left side must be
-                                                              a place (variable, field, or index), checked after parsing *)
+                                                              a place (variable, field, or index), or for `=` a
+                                                              tuple of them, checked after parsing *)
 defer_stmt     = "defer" ( block | expr ) ;
 do_stmt        = "do" block ;                              (* standalone block that limits scope *)
 ```
@@ -166,8 +170,9 @@ jump           = "return" [ expr ] | "break" [ IDENT | expr ] | "continue" [ IDE
                  (* of type Never, so also a `when` arm, or the right side of `??`: `x ?? return 0` *)
 
 if_expr        = "if" cond block [ "else" ( if_expr | block ) ] ;
-cond           = expr_nomap | "let" pattern "=" expr_nomap
-               | "let" IDENT ;                              (* `if let x { … }` is `if let x = x { … }` *)
+cond           = cond_part { "&&" cond_part } ;             (* a part sees what those before it bound *)
+cond_part      = expr_nomap | ( "let" | "var" ) pattern "=" expr_nomap  (* beside a `let`, `||` needs parentheses *)
+               | ( "let" | "var" ) IDENT ;                  (* `if let x { … }` is `if let x = x { … }` *)
 when_expr      = "when" expr_nomap "{" { NL } { when_arm SEP { NL } } [ when_arm ] "}"
                | "when" "{" { NL } { cond_arm SEP { NL } } [ cond_arm ] "}" ;
 when_arm       = ( pattern | "else" ) [ "if" expr ] "->" arm_body ;
@@ -225,6 +230,7 @@ list_block     = "[" { NL } { list_line ( "," | NL ) { NL } } [ list_line ] "]" 
 list_line      = stmt | spread ;
 spread         = ".." expr ;                                           (* in a list, also in an `if`, `when` or
                                                                           `for` there: all elements of that list *)
+part           = IDENT ":" expr ;                                     (* a tuple with names for its parts *)
 arg_list       = arg { "," arg } [ "," ] ;
 arg            = [ IDENT ":" ] [ "&" ] expr ;                          (* named argument, inout *)
 index_suffix   = "[" index_item { "," index_item } [ "," ] "]" ;
@@ -235,6 +241,7 @@ primary        = literal | IDENT | "self" | "Self" | DTYPE
                | "." ( IDENT | KEYWORD )                               (* implicit member: .circle *)
                | control_expr                                          (* also an operand: n + if c { 1 } else { 0 } *)
                | "(" [ expr [ "," [ expr { "," expr } [ "," ] ] ] ] ")"   (* (), (x), tuples (x,) and (a, b) *)
+               | "(" part "," part { "," part } [ "," ] ")"            (* (row: a, loss: b) *)
                | "[" [ brackets ] "]"
                | lambda ;
 brackets       = spread { "," ( expr | spread ) } [ "," ]              (* [..xs, 3] *)

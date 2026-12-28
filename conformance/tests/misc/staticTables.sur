@@ -1,0 +1,25 @@
+// a `static let` list of numbers is one table, made at its first use, and nobody changes it
+import std.testing
+
+static let squares: [Int] = {
+    print("made")
+    [i * i for i in 0..<5]
+}()
+static let sets: [UInt64] = [UInt64(1) << i for i in 0..<64]
+static let words: [String: Int] = ["a": 1, "b": 2]
+
+fun total(xs: [Int]) -> Int = xs.sum()
+
+fun main() {
+    print("start")
+    print(squares[3], total(squares), sets[63])
+    var mine = squares
+    mine.append(25)
+    mine[0] = 7
+    print(mine, squares)
+    let sums = scope { [t.join() for t in [spawn total(squares) for _ in 0..<4]] }
+    print(sums, words["b"])
+    testing.releaseStatics()
+    print(words.count, squares.count)
+    print(testing.allocsPerRun { assert(squares[2] == 4) })
+}

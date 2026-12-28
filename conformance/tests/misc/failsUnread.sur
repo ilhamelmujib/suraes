@@ -1,0 +1,35 @@
+// A function that fails without a value may end with a call whose value nobody reads; a `Result` still
+// has to be used, and `db.write { … }` still gives what its closure gives.
+class Box {
+    public n: Int = 0
+    fun put(x: Int) fails -> Int {
+        if x < 0 {
+            return err(Error.msg("less than nothing"))
+        }
+        self.n += x
+        self.n
+    }
+    fun add(x: Int) -> Int {
+        self.n += x
+        self.n
+    }
+    fun keep(x: Int) fails {
+        self.put(x)?
+    }
+    fun both(x: Int) fails {
+        if x > 5 {
+            self.put(x)?
+        } else {
+            self.add(x)
+        }
+    }
+}
+
+fun with[T](f: () fails -> T) fails -> T = f()
+
+fun main() {
+    let b = Box()
+    print(b.keep(1).isOk(), b.keep(-1).isOk(), b.both(7).isOk(), b.both(2).isOk(), b.n)
+    print(with { b.put(1) }.unwrap())
+    print(with { b.add(1) }.unwrap())
+}

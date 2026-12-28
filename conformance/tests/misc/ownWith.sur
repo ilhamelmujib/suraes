@@ -1,0 +1,12 @@
+// a function of the program called `with` is still the one that is called in a method
+struct P {
+    x: Int = 0
+
+    fun twice() -> Int = with(x: x)
+}
+
+fun with(x: Int) -> Int = x * 2
+
+fun main() {
+    print(P(4).twice())
+}

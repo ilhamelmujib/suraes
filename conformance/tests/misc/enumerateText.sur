@@ -1,0 +1,7 @@
+// the characters of a text with their places
+fun main() {
+    for (i, c) in "aéz".enumerate() { print(i, c) }
+    let word = "KQkq" + "!"
+    print([String(c) for (i, c) in word.enumerate() if i % 2 == 0].join(""))
+    print(["{i}{c}" for (i, c) in word.uppercased().enumerate()])
+}

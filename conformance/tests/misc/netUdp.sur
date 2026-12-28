@@ -1,0 +1,54 @@
+// Datagrams: there and back, an empty one, a time limit, two sockets on one port, in tasks and outside.
+import std.net
+import std.time
+
+fun echo(sock: net.Udp, times: Int) {
+    for _ in 0..<times {
+        let d = sock.receive().unwrap()
+        sock.send(d.bytes, to: d.sender).unwrap()
+    }
+}
+
+fun main() {
+    let here = net.udp("127.0.0.1:0").unwrap()
+    let there = net.udp("127.0.0.1:0").unwrap()
+    here.setTimeout(10.0)
+    there.setTimeout(10.0)
+
+    here.send("ping".bytes(), to: there.address).unwrap()
+    let d = there.receive().unwrap()
+    print(net.text(d.bytes) ?? "?", d.sender == here.address)
+    here.send([], to: there.address).unwrap()
+    print(there.receive().unwrap().bytes.count)
+    // the rest of a long one is lost, and the next one is whole
+    here.send("abcdef".bytes(), to: there.address).unwrap()
+    here.send("xyz".bytes(), to: there.address).unwrap()
+    print(there.receive(max: 3).unwrap().bytes.count, net.text(there.receive().unwrap().bytes) ?? "?")
+
+    // the answers come while other tasks run
+    scope {
+        spawn echo(there, 200)
+        spawn {
+            var same = 0
+            for i in 0..<200 {
+                here.send("{i}".bytes(), to: there.address).unwrap()
+                same += if net.text(here.receive().unwrap().bytes) == "{i}" { 1 } else { 0 }
+            }
+            print("{same} answers")
+        }
+    }
+
+    here.setTimeout(0.05)
+    let start = time.now()
+    if let .err(e) = here.receive() {
+        print(e.message(), time.now() - start < 5.0)
+    }
+    print(net.udp(there.address).isErr())
+    let first = net.udp("127.0.0.1:0", shared: true).unwrap()
+    print(net.udp(first.address, shared: true).isOk())
+    here.close()
+    print(here.receive().isErr(), here.send([1], to: there.address).isErr())
+    print(there.join("not a group").isErr(), there.send([1], to: "127.0.0.1").isErr())
+    // a computer without a network has none
+    print(net.addresses().all { it.split(".").count == 4 && !it.startsWith("127.") })
+}

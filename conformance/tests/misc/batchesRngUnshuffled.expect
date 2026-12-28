@@ -1,0 +1,9 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `rng:` has no effect on batches that are not shuffled
+ --> tests/misc/batchesRngUnshuffled.sur:8:18
+  |
+8 |     print(batches(ds, size: 2, rng: &r).count)
+  |                  ^
+  = write `shuffle: true` too, or leave out `rng:`

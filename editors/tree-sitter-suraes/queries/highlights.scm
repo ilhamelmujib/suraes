@@ -140,6 +140,12 @@
 (argument
   name: (identifier) @variable.parameter)
 
+(named_part
+  name: (identifier) @property)
+
+(named_part_type
+  name: (identifier) @property)
+
 (implicit_member_expression
   name: (identifier) @constant)
 

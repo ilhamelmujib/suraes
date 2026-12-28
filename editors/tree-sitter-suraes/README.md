@@ -20,7 +20,7 @@ The syntax follows `docs/reference/01-lexical.md` and `02-grammar.md`; the refer
 
 The scanner is needed because the language is newline sensitive:
 
-- a newline ends a statement, except before a line that starts with `.`, `?.` or `??`, or with `else`;
+- a newline ends a statement, except before a line that starts with `.`, `?.`, `??`, `&&` or `||`, or with `else`;
 - a line that starts with `.` after a `when` arm is a new arm, not a continuation;
 - `{` is a lambda, a block after a condition, or a block after `->`; in the head of `if`, `while`,
   `for` and `when` the scanner looks one line further, as the compiler does;

@@ -1,0 +1,34 @@
+// The headers of an answer as they came, and how long it took.
+import std.httpclient as http
+import std.net
+import std.task
+import std.time
+
+fun serve(l: net.Listener) {
+    let c = l.accept().unwrap()
+    for i in 0..<2 {
+        var got: [UInt8] = []
+        while !(net.text(got) ?? "").endsWith("\r\n\r\n") {
+            c.readInto(&got).unwrap()
+        }
+        time.sleep(0.05)
+        c.write("HTTP/1.1 200 OK\r\nSet-Cookie: a=1; Expires=Wed, 01 Jan 2030 00:00:00 GMT\r\nX-Turn: {i}\r\nset-cookie: b=2\r\nContent-Length: 2\r\n\r\nok".bytes()).unwrap()
+    }
+    c.close()
+}
+
+fun main() {
+    let l = net.listen("127.0.0.1:0").unwrap()
+    scope {
+        spawn serve(l)
+        let client = http.Client()
+        for _ in 0..<2 {
+            let r = client.get("http://{l.address}/").unwrap()
+            print(r.headerLines)
+            print(r.values("SET-COOKIE").count, r.values("x-turn"), r.values("nothing"))
+            print(r.headers["set-cookie"])
+            let t = r.timing
+            print(r.reused, t.connecting > 0.0, t.securing == 0.0, t.waiting >= 0.04, t.total < 5.0)
+        }
+    }
+}

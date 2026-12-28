@@ -1,0 +1,10 @@
+// `f(…) []` and `f []` give the call an empty list
+fun row(gap: Int = 0, items: [String] = ["none"]) -> String = "{gap} {items}"
+
+fun main() {
+    print(row(gap: 2) [])
+    print(row [])
+    print(row(gap: 3) [ "a" ])
+    let xs: [Int] = []
+    print(xs == [], [xs, []])
+}

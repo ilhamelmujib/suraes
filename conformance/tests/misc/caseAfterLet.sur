@@ -1,0 +1,49 @@
+// a line that starts with `.name` after a `let`, no further in than it, is the value of the block;
+// further in, it goes on with the line before
+enum Answer {
+    found(Int)
+    nothing
+}
+
+fun look(xs: [Int]) -> Answer {
+    let big = xs
+        .filter { it > 2 }
+        .map { it * 10 }
+    if big.isEmpty {
+        let _ = 0
+        .nothing
+    } else {
+        var first = big[0]
+        first += 1
+        let best = big.map { x ->
+            let twice = x * 2
+            twice
+        }
+        .found(first + best.count)
+    }
+}
+
+fun name(a: Answer) -> String {
+    let word = when a {
+        .found(n) -> "found {n}"
+        .nothing -> "nothing"
+    }
+        .uppercased()
+    word
+}
+
+fun main() {
+    print(name(look([1, 2, 3, 4])), name(look([1])))
+    let same = [3, 1, 2]
+        .sorted()
+    print(same)
+    let l: [Answer] = [1, 2].map { n ->
+        let m = n * 100
+        .found(m)
+    }
+    print(l)
+    let far = [5, 6]
+
+        .count
+    print(far)
+}

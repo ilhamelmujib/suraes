@@ -1,0 +1,36 @@
+// A Decimal is a field of a record: from text, or from a whole number.
+import std.decimal.{Decimal}
+import std.record
+
+@derive(Record)
+struct Item {
+    price: Decimal
+    count: Decimal
+    discount: Decimal?
+}
+
+struct Cells {
+    price: String
+}
+
+extension Cells: record.RecordReader {
+    fun fieldText(at: Int, name: String) -> Result[String, Error] =
+        if name == "price" { ok(self.price) } else { err(Error.msg("{name} is no text")) }
+
+    fun fieldInt(at: Int, name: String) -> Result[Int, Error] =
+        if name == "count" { ok(3) } else { err(Error.msg("{name} is no whole number")) }
+
+    fun fieldDouble(at: Int, name: String) -> Result[Double, Error] = err(Error.msg("no numbers"))
+
+    fun fieldBool(at: Int, name: String) -> Result[Bool, Error] = err(Error.msg("no booleans"))
+
+    fun fieldIsNull(at: Int, name: String) -> Result[Bool, Error] = ok(name == "discount")
+}
+
+fun main() {
+    let item = Item.fromRecord(Cells(price: "19.90")).unwrap()
+    print(item.price * item.count, item.discount == nil)
+    if let .err(e) = Item.fromRecord(Cells(price: "cheap")) {
+        print(e.message())
+    }
+}

@@ -1,0 +1,261 @@
+//! Numbers in binary data: file formats, protocols, columns of measurements.
+//!
+//! ```suraes
+//! import std.bytes
+//!
+//! fun main() fails {
+//!     var w = bytes.Writer()
+//!     w.uint32(7)
+//!     w.float32(1.5)
+//!     w.text("ok")
+//!     print(w.data.count)                       // 10
+//!
+//!     var r = bytes.Reader(data: w.data)
+//!     print(r.uint32()?, r.float32()?)          // 7 1.5
+//!     print(r.text(2)?, r.left)                 // ok 0
+//! }
+//! ```
+//!
+//! The lowest byte comes first, as in most file formats and in the memory of the usual processors;
+//! `isBig: true` is for data with the highest byte first, as most network protocols have it.
+//!
+//! A [Reader] never reads past the end: it gives an error that says where, and stays where it was. Whole columns of numbers
+//! are read with one check (`float32s(count)`), which is much faster than one by one.
+
+import std.net
+
+const LOW32 = 0xffffffff
+
+fun swap16(v: Int) -> Int = ((v & 0xff) << 8) | ((v >> 8) & 0xff)
+
+fun swap32(v: Int) -> Int = ((v & 0xff) << 24) | ((v & 0xff00) << 8) | ((v >> 8) & 0xff00) | ((v >> 24) & 0xff)
+
+fun swap64(v: Int) -> Int = swap32(v).wrappingShl32() | swap32((v >> 32) & LOW32)
+
+extension Int {
+    /// The low 32 bits as the high ones.
+    fun wrappingShl32() -> Int = (self & LOW32).wrappingMul(0x100000000)
+}
+
+/// The lowest `bits` bits of `v` as a signed number.
+fun signed(v: Int, bits: Int) -> Int = if v >= 1 << (bits - 1) { v - (1 << bits) } else { v }
+
+/// Reads numbers from `data`, one after the other, from `at` on.
+public struct Reader {
+    /// What is read.
+    public data: [UInt8]
+    /// Where the next read begins.
+    public at: Int = 0
+    /// Whether the highest byte of a number comes first.
+    public isBig: Bool = false
+
+    /// How many bytes are left.
+    public var left: Int { (data.count - at).max(0) }
+
+    /// Whether everything was read.
+    public var isAtEnd: Bool { at >= data.count }
+
+    /// Goes on by `count` bytes, and gives where they begin.
+    mutating fun advance(count: Int) fails -> Int {
+        if count < 0 || at < 0 || count > left {
+            return err(Error.msg("{count} bytes wanted at {at}, and there are {left}"))
+        }
+        let from = at
+        at += count
+        ok(from)
+    }
+
+    fun load32(i: Int) -> Int {
+        let v = data.int32BE(i) & LOW32
+        if isBig { v } else { swap32(v) }
+    }
+
+    fun load64(i: Int) -> Int {
+        let v = data.int64BE(i)
+        if isBig { v } else { swap64(v) }
+    }
+
+    /// Goes on by `count` bytes without reading them.
+    public mutating fun skip(count: Int) fails {
+        let _ = advance(count)?
+    }
+
+    /// The next byte, 0 to 255.
+    public mutating fun uint8() fails -> Int = ok(Int(data[advance(1)?]))
+
+    /// The next byte, -128 to 127.
+    public mutating fun int8() fails -> Int = ok(signed(uint8()?, 8))
+
+    /// The next 2 bytes, 0 to 65,535.
+    public mutating fun uint16() fails -> Int {
+        let v = data.int16BE(advance(2)?) & 0xffff
+        ok(if isBig { v } else { swap16(v) })
+    }
+
+    /// The next 2 bytes, -32,768 to 32,767.
+    public mutating fun int16() fails -> Int = ok(signed(uint16()?, 16))
+
+    /// The next 4 bytes, 0 to 4,294,967,295.
+    public mutating fun uint32() fails -> Int = ok(load32(advance(4)?))
+
+    /// The next 4 bytes, -2,147,483,648 to 2,147,483,647.
+    public mutating fun int32() fails -> Int = ok(signed(uint32()?, 32))
+
+    /// The next 8 bytes. (An unsigned number of 2^63 or more is negative here.)
+    public mutating fun int64() fails -> Int = ok(load64(advance(8)?))
+
+    /// The next 4 bytes, an IEEE 754 number.
+    public mutating fun float32() fails -> Float = ok(Float.fromBits(load32(advance(4)?)))
+
+    /// The next 8 bytes, an IEEE 754 number.
+    public mutating fun float64() fails -> Double = ok(Double.fromBits(load64(advance(8)?)))
+
+    /// The next `count` bytes.
+    public mutating fun bytes(count: Int) fails -> [UInt8] {
+        let from = advance(count)?
+        ok(data[from:from + count])
+    }
+
+    /// The next `count` bytes, which must be UTF-8, as a text.
+    public mutating fun text(count: Int) fails -> String {
+        let from = advance(count)?
+        when net.text(data, from, from + count) {
+            some(s) -> ok(s)
+            nil -> {
+                at = from
+                err(Error.msg("the {count} bytes at {from} are not UTF-8"))
+            }
+        }
+    }
+
+    /// The next `count` numbers of 4 bytes each, -2,147,483,648 to 2,147,483,647.
+    public mutating fun int32s(count: Int) fails -> [Int] {
+        let from = many(count, 4)?
+        ok((0..<count).map { i -> signed(load32(from + i * 4), 32) })
+    }
+
+    /// The next `count` numbers of 8 bytes each.
+    public mutating fun int64s(count: Int) fails -> [Int] {
+        let from = many(count, 8)?
+        ok((0..<count).map { i -> load64(from + i * 8) })
+    }
+
+    /// The next `count` numbers of 4 bytes each, IEEE 754.
+    public mutating fun float32s(count: Int) fails -> [Float] {
+        let from = many(count, 4)?
+        ok((0..<count).map { i -> Float.fromBits(load32(from + i * 4)) })
+    }
+
+    /// The next `count` numbers of 8 bytes each, IEEE 754.
+    public mutating fun float64s(count: Int) fails -> [Double] {
+        let from = many(count, 8)?
+        ok((0..<count).map { i -> Double.fromBits(load64(from + i * 8)) })
+    }
+
+    /// (a count read from damaged data may be so large that `count * size` is no `Int`)
+    mutating fun many(count: Int, size: Int) fails -> Int {
+        if count > left / size {
+            return err(Error.msg("{count} numbers of {size} bytes wanted at {at}, and there are {left} bytes"))
+        }
+        advance(count * size)
+    }
+}
+
+/// Writes numbers one after the other to the end of `data`.
+///
+/// A number that does not fit loses its high bits: `uint8(256)` writes 0.
+public struct Writer {
+    /// What was written.
+    public data: [UInt8] = []
+    /// Whether the highest byte of a number comes first.
+    public isBig: Bool = false
+
+    /// Makes room for `count` more bytes, when it is known how much will come.
+    public mutating fun reserve(count: Int) {
+        data.reserveCapacity(data.count + count)
+    }
+
+    /// Writes the low byte of `v`.
+    public mutating fun uint8(v: Int) {
+        data.push(UInt8.wrap(v))
+    }
+
+    /// Writes the low 2 bytes of `v`.
+    public mutating fun uint16(v: Int) {
+        let x = if isBig { swap16(v) } else { v }
+        data.push(UInt8.wrap(x))
+        data.push(UInt8.wrap(x >> 8))
+    }
+
+    /// Writes the low 4 bytes of `v`, signed or not.
+    public mutating fun uint32(v: Int) {
+        let x = if isBig { swap32(v) } else { v }
+        data.push(UInt8.wrap(x))
+        data.push(UInt8.wrap(x >> 8))
+        data.push(UInt8.wrap(x >> 16))
+        data.push(UInt8.wrap(x >> 24))
+    }
+
+    /// Writes the 8 bytes of `v`.
+    public mutating fun int64(v: Int) {
+        if isBig {
+            uint32(v >> 32)
+            uint32(v)
+        } else {
+            uint32(v)
+            uint32(v >> 32)
+        }
+    }
+
+    /// Writes `v` in 4 bytes, IEEE 754.
+    public mutating fun float32(v: Float) {
+        uint32(v.toBits())
+    }
+
+    /// Writes `v` in 8 bytes, IEEE 754.
+    public mutating fun float64(v: Double) {
+        int64(v.toBits())
+    }
+
+    /// Writes `b` as it is.
+    public mutating fun bytes(b: [UInt8]) {
+        data.addAll(b)
+    }
+
+    /// Writes the UTF-8 bytes of `s`, without their number.
+    public mutating fun text(s: String) {
+        data.addAll(s.bytes())
+    }
+
+    /// Writes each of `l` in 4 bytes, IEEE 754.
+    public mutating fun float32s(l: [Float]) {
+        reserve(l.count * 4)
+        for v in l {
+            float32(v)
+        }
+    }
+
+    /// Writes each of `l` in 8 bytes, IEEE 754.
+    public mutating fun float64s(l: [Double]) {
+        reserve(l.count * 8)
+        for v in l {
+            float64(v)
+        }
+    }
+
+    /// Writes the low 4 bytes of each of `l`.
+    public mutating fun int32s(l: [Int]) {
+        reserve(l.count * 4)
+        for v in l {
+            uint32(v)
+        }
+    }
+
+    /// Writes each of `l` in 8 bytes.
+    public mutating fun int64s(l: [Int]) {
+        reserve(l.count * 8)
+        for v in l {
+            int64(v)
+        }
+    }
+}

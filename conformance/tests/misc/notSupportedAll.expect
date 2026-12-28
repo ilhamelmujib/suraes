@@ -1,0 +1,38 @@
+@@@ check
+@@@ code 1
+@@@ stderr
+error: `distinct` on `[[Double]]` (elements without a hash) is not supported by Suraes yet
+ --> tests/misc/notSupportedAll.sur:4:39
+  |
+4 |     if n > 1 { return [[1.0]].distinct() }
+  |                                       ^
+
+error: `distinct` on `[[Double]]` (elements without a hash) is not supported by Suraes yet
+ --> tests/misc/notSupportedAll.sur:5:29
+  |
+5 |     let q = [[2.0]].distinct()
+  |                             ^
+
+error: `distinct` on `[[Int]]` (elements without a hash) is not supported by Suraes yet
+  --> tests/misc/notSupportedAll.sur:11:54
+   |
+11 |     fun same(o: T) -> [[T]] { [[value], [o]].distinct() }
+   |                                                      ^
+
+error: `distinct` on `[[Double]]` (elements without a hash) is not supported by Suraes yet
+  --> tests/misc/notSupportedAll.sur:17:30
+   |
+17 |     let xs = [[1.0]].distinct()
+   |                              ^
+
+error: `distinct` on `[[Double]]` (elements without a hash) is not supported by Suraes yet
+  --> tests/misc/notSupportedAll.sur:19:36
+   |
+19 |     let n = [[1.0], [2.0]].distinct().count + fine()
+   |                                    ^
+
+error: `distinct` on `[[Double]]` (elements without a hash) is not supported by Suraes yet
+  --> tests/misc/notSupportedAll.sur:20:33
+   |
+20 |     print("{n} {[[3.0]].distinct()}")
+   |                                 ^

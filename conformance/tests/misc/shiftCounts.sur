@@ -1,0 +1,18 @@
+// how far to shift can be of another integer type than what is shifted
+struct Board { squares: UInt64 = 0 }
+
+fun main() {
+    let one: UInt64 = 1
+    for i in [0, 5, 63] { print(one << i, (one << i) >> i) }
+    let byte: UInt8 = 3
+    let far: Int32 = 2
+    print(byte << far, 100 >> byte, Int8(-64) >> far, one << byte)
+    var b = Board()
+    let at = 12
+    b.squares |= one << at
+    b.squares <<= at
+    b.squares >>= far
+    print(b.squares, 1 << at)
+    let bad = -1
+    print(one << bad)
+}

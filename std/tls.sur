@@ -1,5 +1,5 @@
-// A TLS client over a std.net connection, in Suraes: no C library. TLS 1.3 (RFC 8446),
-// and TLS 1.2 (RFC 5246) for servers without it.
+// TLS over a std.net connection, in Suraes: no C library. A client for TLS 1.3 (RFC 8446),
+// and TLS 1.2 (RFC 5246) for servers without it; and a server for TLS 1.3 (`server`).
 //
 // Key exchange X25519, P-256 or P-384 (the server picks); records AES-GCM or
 // ChaCha20-Poly1305; the server proves itself with an RSA (PKCS #1 in TLS 1.2, PSS) or
@@ -17,6 +17,8 @@ import std.crypto.x25519.*
 import std.crypto.ec.*
 import std.crypto.rsa.*
 import std.x509.*
+import std.base64
+import std.date
 
 // ---------- settings ----------
 
@@ -32,6 +34,12 @@ public struct Config {
     public roots: [Cert] = []
     /// application protocols to offer (ALPN), for example ["postgresql"]
     public alpn: [String] = []
+    /// The SHA-256 (hex, either case) the server's certificate must have, for a server known from
+    /// before or told of by other means; it takes the place of the chain and name checks.
+    public fingerprint: String = ""
+    /// Who the client is, for a server that asks for a certificate (TLS 1.3 only); nil: it says that it
+    /// has none.
+    public identity: Identity? = nil
 }
 
 // ---------- bytes ----------
@@ -306,6 +314,11 @@ public class TlsConn: Drop {
     /// of this turn not yet sent
     carrier: Carrier? = nil
     turn: [UInt8] = []
+    /// this side is the server
+    isServer: Bool = false
+
+    /// The other side, in messages.
+    fun other() -> String = if self.isServer { "client" } else { "server" }
 
     /// Sends handshake records, or keeps them until the turn ends when a carrier takes them.
     fun put(records: [UInt8]) -> Result[(), Error] {
@@ -425,7 +438,7 @@ public class TlsConn: Drop {
                 if self.established && self.rawPos >= self.raw.count {
                     return ok((21, [1, 0]))
                 }
-                return err(fail("the server closed the connection"))
+                return err(fail("the {self.other()} closed the connection"))
             }
         }
         err(fail("unreachable"))
@@ -496,7 +509,7 @@ public class TlsConn: Drop {
             // TLS 1.2 warnings (no_renegotiation, …) are not errors
             return ok(())
         }
-        err(fail("the server sent alert {code}"))
+        err(fail("the {self.other()} sent alert {code}"))
     }
 
     /// Handshake messages after the handshake: NewSessionTicket (ignored), KeyUpdate.
@@ -508,6 +521,9 @@ public class TlsConn: Drop {
         self.hsBuf.addAll(data)
         while self.hsBuf.count >= 4 {
             let len = be24(self.hsBuf, 1)
+            if len > LONGEST_MESSAGE {
+                return err(fail("a handshake message too long"))
+            }
             if self.hsBuf.count < 4 + len {
                 break
             }
@@ -702,6 +718,10 @@ public class TlsConn: Drop {
 
 // ---------- the handshake ----------
 
+/// The most bytes of one handshake message: a long chain of certificates fits, and the other side
+/// cannot fill the memory.
+const LONGEST_MESSAGE = 262144
+
 const HRR_RANDOM = "cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c"
 
 const X25519 = 0x001d
@@ -871,6 +891,9 @@ fun nextMsg(t: TlsConn, inout buf: [UInt8]) -> Result[(Int, [UInt8]), Error] {
     loop {
         if buf.count >= 4 {
             let len = be24(buf, 1)
+            if len > LONGEST_MESSAGE {
+                return err(fail("a handshake message too long"))
+            }
             if buf.count >= 4 + len {
                 let m = buf[:4 + len]
                 buf = buf[4 + len:]
@@ -881,7 +904,7 @@ fun nextMsg(t: TlsConn, inout buf: [UInt8]) -> Result[(Int, [UInt8]), Error] {
         if typ == 21 {
             let code = if data.count >= 2 { Int(data[1]) } else { -1 }
             let why = if code == 40 { ": no cipher suite, key exchange or signature in common" } else if code == 70 { ": it speaks only TLS 1.1 or older" } else { "" }
-            return err(fail("the server refused the handshake (alert {code}){why}"))
+            return err(fail("the {t.other()} refused the handshake (alert {code}){why}"))
         }
         if typ != 22 {
             return err(fail("unexpected record type {typ} in the handshake"))
@@ -891,12 +914,33 @@ fun nextMsg(t: TlsConn, inout buf: [UInt8]) -> Result[(Int, [UInt8]), Error] {
     err(fail("unreachable"))
 }
 
-/// Checks the server's CertificateVerify: `scheme` and `sig` over the transcript hash.
-fun checkVerify(leaf: Cert, scheme: Int, sig: [UInt8], th: [UInt8]) -> Bool {
+/// What `who` ("server" or "client") signs to prove that it has the key of its certificate.
+fun signedContent(who: String, th: [UInt8]) -> [UInt8] {
     var content = List.filled(64, UInt8(32))
-    content.addAll("TLS 1.3, server CertificateVerify".bytes())
+    content.addAll("TLS 1.3, {who} CertificateVerify".bytes())
     content.append(0)
     content.addAll(th)
+    content
+}
+
+/// Certificate and CertificateVerify of `who`, whose identity is `id`, after `transcript`.
+fun proofOf(id: Identity, who: String, context: [UInt8], h: Digest, transcript: [UInt8]) -> [UInt8] {
+    let entries = id.certs.map { c -> [vec(3, c), [0, 0]].flatten() }
+    var out = hsMsg(11, [vec(1, context), vec(3, entries.flatten())].flatten())
+    let toSign = signedContent(who, hashOf(h, [transcript, out].flatten()))
+    let digest = crypto.sha256(toSign)
+    // (`identity` has tried an RSA key: it signs)
+    let signature = when id.rsa {
+        some(k) -> signPss(k, Digest.sha256, digest) ?? []
+        nil -> derSignature(sign(p256(), id.key, digest, Digest.sha256))
+    }
+    out.addAll(hsMsg(15, [[UInt8(id.scheme() >> 8), UInt8(id.scheme() & 255)], vec(2, signature)].flatten()))
+    out
+}
+
+/// Checks the CertificateVerify of `who`: `scheme` and `sig` over the transcript hash.
+fun checkVerify(leaf: Cert, who: String, scheme: Int, sig: [UInt8], th: [UInt8]) -> Bool {
+    let content = signedContent(who, th)
     if scheme == 0x0403 || scheme == 0x0503 {
         let c = if leaf.keyType == "p256" && scheme == 0x0403 { p256() } else if leaf.keyType == "p384" && scheme == 0x0503 { p384() } else { return false }
         let h = if scheme == 0x0403 { Digest.sha256 } else { Digest.sha384 }
@@ -919,6 +963,12 @@ fun checkVerify(leaf: Cert, scheme: Int, sig: [UInt8], th: [UInt8]) -> Bool {
 fun checkServer(cfg: Config, certs: [Cert]) -> Result[(), Error] {
     if certs.isEmpty {
         return err(fail("the server sent no certificate"))
+    }
+    if !cfg.fingerprint.isEmpty {
+        if crypto.hex(crypto.sha256(certs[0].der)) != cfg.fingerprint.lowercased() {
+            return err(fail("the server's certificate is not the one expected"))
+        }
+        return ok(())
     }
     if cfg.verifyChain {
         let roots = if cfg.roots.isEmpty { systemRoots() } else { cfg.roots }
@@ -1225,6 +1275,7 @@ fun handshake(conn: net.Conn, cfg: Config, carrier: Carrier?) -> Result[TlsConn,
     var certs: [Cert] = []
     var askedForCert = false
     var certContext: [UInt8] = []
+    var theirSchemes: [Int] = []
     loop {
         let (typ, m) = nextMsg(t, &buf)?
         let body = m[4:]
@@ -1242,8 +1293,10 @@ fun handshake(conn: net.Conn, cfg: Config, carrier: Carrier?) -> Result[TlsConn,
             }
             transcript.addAll(m)
         } else if typ == 13 {
+            let (context, schemes) = parseCertificateRequest(body) ?? return err(fail("a malformed CertificateRequest"))
             askedForCert = true
-            certContext = body[1:1 + Int(body[0])]
+            certContext = context
+            theirSchemes = schemes
             transcript.addAll(m)
         } else if typ == 11 {
             var p = 1 + Int(body[0])
@@ -1267,7 +1320,7 @@ fun handshake(conn: net.Conn, cfg: Config, carrier: Carrier?) -> Result[TlsConn,
             }
             let scheme = be16(body, 0)
             let sig = body[4:4 + be16(body, 2)]
-            if !checkVerify(certs[0], scheme, sig, hashOf(h, transcript)) {
+            if !checkVerify(certs[0], "server", scheme, sig, hashOf(h, transcript)) {
                 return err(fail("the server's signature does not match its certificate"))
             }
             transcript.addAll(m)
@@ -1288,15 +1341,16 @@ fun handshake(conn: net.Conn, cfg: Config, carrier: Carrier?) -> Result[TlsConn,
     let master = hkdfExtract(h, deriveSecret(h, hsSecret, "derived", []), zeros)
     let cAp = deriveSecret(h, master, "c ap traffic", transcript)
     let sAp = deriveSecret(h, master, "s ap traffic", transcript)
-    // our side: change_cipher_spec (for middleboxes), [an empty Certificate], Finished
+    // our side: change_cipher_spec (for middleboxes), [Certificate, maybe empty, CertificateVerify], Finished
     t.put([20, 3, 3, 0, 1, 1])?
     var flight: [UInt8] = []
     if askedForCert {
-        var cb = vec(1, certContext)
-        cb.addAll([0, 0, 0])
-        let cm = hsMsg(11, cb)
-        transcript.addAll(cm)
-        flight.addAll(cm)
+        let ours = when cfg.identity {
+            some(id) if theirSchemes.contains(id.scheme()) -> proofOf(id, "client", certContext, h, transcript)
+            else -> hsMsg(11, [vec(1, certContext), [0, 0, 0]].flatten())
+        }
+        transcript.addAll(ours)
+        flight.addAll(ours)
     }
     let fk = expandLabel(h, cHs, "finished", [], hashLen(h))
     flight.addAll(hsMsg(20, hmac(h, fk, hashOf(h, transcript))))
@@ -1321,7 +1375,572 @@ public fun connect(addr: String, cfg: Config = Config()) -> Result[TlsConn, Erro
             some(i) -> addr[:i]
             nil -> addr
         }
-        c = Config(serverName: host, verifyChain: cfg.verifyChain, verifyName: cfg.verifyName, roots: cfg.roots, alpn: cfg.alpn)
+        c = cfg.with(serverName: host)
     }
     client(conn, c)
+}
+
+// ---------- the server ----------
+
+/// Who a server is, or a client that has a certificate: its certificates, and the private key of the
+/// first one (P-256, or RSA).
+public struct Identity {
+    /// DER, its own first, then those that lead to a root.
+    public certs: [[UInt8]]
+    /// The P-256 key; for an RSA key, its RSAPrivateKey (RFC 8017) as DER.
+    key: [UInt8]
+    rsa: RsaPrivateKey? = nil
+
+    /// The signature scheme of its key (RFC 8446, 4.2.3): rsa_pss_rsae_sha256, or ecdsa_secp256r1_sha256.
+    fun scheme() -> Int = if rsa != nil { 0x0804 } else { 0x0403 }
+
+    /// The SHA-256 of its certificate, in lowercase hex: what someone who saw it once compares
+    /// to know it again, where no authority vouches for it.
+    public fun fingerprint() -> String = crypto.hex(crypto.sha256(certs[0]))
+
+    /// Its certificates as roots for a client's [Config], which then trusts this server alone.
+    public fun trusted() -> [Cert] = certs.map { c -> parseCert(c).unwrap() }
+
+    /// The certificates and the private key as PEM, for [identity]. Whoever reads it can pass for its
+    /// owner: keep it where only the program reads it.
+    public fun pem() -> String {
+        var out = ""
+        for c in certs {
+            out += pemBlock("CERTIFICATE", c)
+        }
+        if rsa != nil {
+            return out + pemBlock("RSA PRIVATE KEY", key)
+        }
+        // SEC 1: version 1, the key, and the curve [0]
+        out + pemBlock("EC PRIVATE KEY", der(0x30, [der(0x02, [1]), der(0x04, key), der(0xa0, der(0x06, P256_OID))].flatten()))
+    }
+}
+
+/// How a server answers.
+public struct ServerConfig {
+    /// The certificates and private key it answers with.
+    public identity: Identity
+    /// Application protocols it speaks, the best first (ALPN): `["http/1.1"]`. The first one that the
+    /// client has too is taken, and a client that names none of them is refused. Empty: not asked.
+    public alpn: [String] = []
+    /// Whether a client must show a certificate; one without is refused. It is then in the connection's
+    /// `peerCerts`, and the client has its key: who may come in is for the program to say, by its
+    /// fingerprint or with `x509.verifyChain`.
+    public asksClient: Bool = false
+}
+
+/// The object identifiers of a certificate that this module makes.
+const EC_OID: [UInt8] = [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01]
+/// rsaEncryption
+const RSA_OID: [UInt8] = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01]
+const P256_OID: [UInt8] = [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07]
+const ECDSA_SHA256_OID: [UInt8] = [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02]
+const COMMON_NAME_OID: [UInt8] = [0x55, 0x04, 0x03]
+const ALT_NAME_OID: [UInt8] = [0x55, 0x1d, 0x11]
+
+/// A DER value: its tag, its length, `body`.
+fun der(tag: Int, body: [UInt8]) -> [UInt8] {
+    var out: [UInt8] = [UInt8(tag)]
+    let n = body.count
+    if n < 128 {
+        out.append(UInt8(n))
+    } else if n < 256 {
+        out.addAll([0x81, UInt8(n)])
+    } else {
+        out.append(0x82)
+        be16put(&out, n)
+    }
+    out.addAll(body)
+    out
+}
+
+/// A DER INTEGER of the unsigned number `n` (big-endian).
+fun derNumber(n: [UInt8]) -> [UInt8] {
+    var i = 0
+    while i < n.count - 1 && n[i] == 0 {
+        i += 1
+    }
+    var body: [UInt8] = if n[i] >= 128 { [0] } else { [] }
+    body.addAll(n[i:])
+    der(0x02, body)
+}
+
+/// A time as certificates write it: two digits of the year up to 2049, four after that.
+fun derTime(t: Int) -> [UInt8] {
+    let d = date.utc(Double(t))
+    let rest = "{d.month:02}{d.dayOfMonth:02}{d.hour:02}{d.minute:02}{d.second:02}Z"
+    if d.year < 2050 { der(0x17, "{d.year % 100:02}{rest}".bytes()) } else { der(0x18, "{d.year:04}{rest}".bytes()) }
+}
+
+fun derSignature(rs: [UInt8]) -> [UInt8] {
+    let half = rs.count / 2
+    der(0x30, [derNumber(rs[:half]), derNumber(rs[half:])].flatten())
+}
+
+fun pemBlock(kind: String, bytes: [UInt8]) -> String {
+    let text = base64.encode(bytes)
+    var out = "-----BEGIN {kind}-----\n"
+    var i = 0
+    while i < text.count {
+        out += text[i:(i + 64).min(text.count)] + "\n"
+        i += 64
+    }
+    out + "-----END {kind}-----\n"
+}
+
+/// The 4 bytes of an IPv4 address, nil for anything else.
+fun ipv4(host: String) -> [UInt8]? {
+    let parts = host.split(".")
+    if parts.count != 4 {
+        return nil
+    }
+    var out: [UInt8] = []
+    for p in parts {
+        let n = p.parseInt().ok() ?? -1
+        if n < 0 || n > 255 {
+            return nil
+        }
+        out.append(UInt8(n))
+    }
+    some(out)
+}
+
+/// A new key and a certificate for it that nobody vouches for: for devices on a local network that
+/// compare [Identity.fingerprint]s, and for tests. A browser warns of it.
+///
+/// @param name what the certificate says it is for (its common name).
+/// @param hosts the names and IPv4 addresses that clients connect to, for those that check them.
+/// @param days how long it is valid, from yesterday on (clocks differ).
+public fun selfSigned(name: String, hosts: [String] = [], days: Int = 3650) -> Identity {
+    let c = p256()
+    let key = newPrivate(c)
+    var serial = crypto.randomBytes(16)
+    // (above 0)
+    serial[0] = UInt8(Int(serial[0]) & 127 | 64)
+    let algorithm = der(0x30, der(0x06, ECDSA_SHA256_OID))
+    let subject = der(0x30, der(0x31, der(0x30, [der(0x06, COMMON_NAME_OID), der(0x0c, name.bytes())].flatten())))
+    let from = nowSeconds() - 86400
+    let curveOid = der(0x30, [der(0x06, EC_OID), der(0x06, P256_OID)].flatten())
+    var parts = [
+        der(0xa0, der(0x02, [2])),
+        derNumber(serial),
+        algorithm,
+        subject,
+        der(0x30, [derTime(from), derTime(from + days * 86400)].flatten()),
+        subject,
+        der(0x30, [curveOid, der(0x03, [[0], publicKey(c, key)].flatten())].flatten()),
+    ]
+    if !hosts.isEmpty {
+        let names = hosts.map { h -> if let ip = ipv4(h) { der(0x87, ip) } else { der(0x82, h.bytes()) } }
+        let alt = der(0x30, [der(0x06, ALT_NAME_OID), der(0x04, der(0x30, names.flatten()))].flatten())
+        parts.append(der(0xa3, der(0x30, alt)))
+    }
+    let body = der(0x30, parts.flatten())
+    let signature = derSignature(sign(c, key, crypto.sha256(body), Digest.sha256))
+    let cert = der(0x30, [body, algorithm, der(0x03, [[0], signature].flatten())].flatten())
+    Identity(certs: [cert], key: key)
+}
+
+/// The identity in a PEM text: the certificates, the server's own first, and its private key
+/// (`EC PRIVATE KEY`, `RSA PRIVATE KEY`, or `PRIVATE KEY` as `openssl` and ACME clients write it), in any order.
+/// The key must be a P-256 or an RSA one, and not encrypted.
+public fun identity(pem: String) -> Result[Identity, Error] {
+    let certs = parsePem(pem)
+    if certs.isEmpty {
+        return err(fail("the text has no certificate"))
+    }
+    let (kind, block) = privateBlock(pem) ?? return err(fail("the text has no private key that is not encrypted"))
+    let bytes = fromBase64(block.bytes()) ?? return err(fail("the private key is not base64"))
+    if let (der, k) = rsaOf(bytes, kind) {
+        // (a key whose parts do not fit together signs nothing)
+        let its = rsaKey(certs[0])
+        let isIts = certs[0].keyType == "rsa" && plain(its.n) == k.n && plain(its.e) == k.e
+        if !isIts || signPss(k, Digest.sha256, crypto.sha256([])) == nil {
+            return err(fail("the private key is not that of the first certificate"))
+        }
+        return ok(Identity(certs: certs.map { c -> c.der }, key: der, rsa: some(k)))
+    }
+    let key = scalarOf(bytes, kind) ?? return err(fail("the private key is neither a P-256 nor an RSA one"))
+    if certs[0].keyType != "p256" || ecPoint(certs[0]) != publicKey(p256(), key) {
+        return err(fail("the private key is not that of the first certificate"))
+    }
+    ok(Identity(certs: certs.map { c -> c.der }, key: key))
+}
+
+/// The private key of a PEM text: the name of its block, and the base64 in it.
+fun privateBlock(pem: String) -> (String, String)? {
+    for kind in ["EC PRIVATE KEY", "RSA PRIVATE KEY", "PRIVATE KEY"] {
+        let begin = "-----BEGIN {kind}-----"
+        if let from = pem.find(begin) {
+            let rest = pem[from + begin.count:]
+            let end = rest.find("-----END {kind}-----")?
+            let text = rest[:end]
+            // (an encrypted one has headers)
+            return if text.contains(":") { nil } else { some((kind, text.replace("\r", "").replace("\n", ""))) }
+        }
+    }
+    nil
+}
+
+/// An RSA private key, from RSAPrivateKey (RFC 8017) or PKCS #8: its RSAPrivateKey as DER, and its parts.
+fun rsaOf(b: [UInt8], kind: String) -> ([UInt8], RsaPrivateKey)? {
+    let top = children(b, derAt(b, 0, b.count)?)?
+    if kind == "PRIVATE KEY" {
+        // PKCS #8: version, (algorithm, NULL), the RSAPrivateKey as an OCTET STRING
+        if top.count < 3 || !contains(b[top[1].start:top[1].end], RSA_OID) {
+            return nil
+        }
+        return rsaOf(b[top[2].start:top[2].end], "RSA PRIVATE KEY")
+    }
+    // version, n, e, d, p, q, dp, dq, qinv
+    if kind != "RSA PRIVATE KEY" || top.count < 9 || top.any { x -> x.tag != 0x02 } {
+        return nil
+    }
+    let part = { i: Int -> plain(b[top[i].start:top[i].end]) }
+    some((b, RsaPrivateKey(n: part(1), e: part(2), d: part(3), p: part(4), q: part(5), dp: part(6), dq: part(7), qinv: part(8))))
+}
+
+/// The bytes of a number without the zeros before it.
+fun plain(b: [UInt8]) -> [UInt8] {
+    var i = 0
+    while i < b.count && b[i] == 0 {
+        i += 1
+    }
+    b[i:]
+}
+
+/// The 32 bytes of a P-256 private key, from SEC 1 or PKCS #8.
+fun scalarOf(b: [UInt8], kind: String) -> [UInt8]? {
+    let top = children(b, derAt(b, 0, b.count)?)?
+    if kind == "PRIVATE KEY" {
+        // PKCS #8: version, (algorithm, curve), the SEC 1 key as an OCTET STRING
+        if top.count < 3 || !contains(b[top[1].start:top[1].end], P256_OID) {
+            return nil
+        }
+        return scalarOf(b[top[2].start:top[2].end], "EC PRIVATE KEY")
+    }
+    if top.count < 2 || top[1].tag != 0x04 || top[1].end - top[1].start != 32 {
+        return nil
+    }
+    some(b[top[1].start:top[1].end])
+}
+
+fun contains(b: [UInt8], part: [UInt8]) -> Bool {
+    for i in 0..<(b.count - part.count + 1).max(0) {
+        if b[i:i + part.count] == part {
+            return true
+        }
+    }
+    false
+}
+
+/// What a ClientHello asks for.
+struct Hello {
+    session: [UInt8] = []
+    suites: [Int] = []
+    groups: [Int] = []
+    shares: [(Int, [UInt8])] = []
+    schemes: [Int] = []
+    versions: [Int] = []
+    alpn: [String] = []
+}
+
+/// Bytes from someone not known yet, read in order: nil past the end, never a panic.
+struct Reader {
+    b: [UInt8]
+    p: Int = 0
+
+    var isAtEnd: Bool { p >= b.count }
+
+    mutating fun bytes(n: Int) -> [UInt8]? {
+        if n > b.count - p {
+            return nil
+        }
+        p += n
+        some(b[p - n:p])
+    }
+
+    mutating fun number(n: Int) -> Int? {
+        var x = 0
+        for v in bytes(n)? {
+            x = x << 8 | Int(v)
+        }
+        some(x)
+    }
+
+    /// What follows its length in `n` bytes.
+    mutating fun vector(n: Int) -> Reader? {
+        let len = number(n)?
+        some(Reader(b: bytes(len)?))
+    }
+
+    /// The bytes of what follows its length in `n` bytes.
+    mutating fun chunk(n: Int) -> [UInt8]? {
+        let v = vector(n)?
+        some(v.b)
+    }
+
+    /// 16-bit numbers up to the end.
+    mutating fun numbers() -> [Int]? {
+        var out: [Int] = []
+        while !isAtEnd {
+            out.append(number(2)?)
+        }
+        some(out)
+    }
+}
+
+fun parseClientHello(b: [UInt8]) -> Hello? {
+    var r = Reader(b: b)
+    // the old version field, and the random
+    r.bytes(34)?
+    var h = Hello(session: r.chunk(1)?)
+    var suites = r.vector(2)?
+    h.suites = suites.numbers()?
+    // compression
+    r.vector(1)?
+    if r.isAtEnd {
+        return some(h)
+    }
+    var exts = r.vector(2)?
+    while !exts.isAtEnd {
+        let typ = exts.number(2)?
+        var e = exts.vector(2)?
+        when typ {
+            10 -> {
+                var l = e.vector(2)?
+                h.groups = l.numbers()?
+            }
+            13 -> {
+                var l = e.vector(2)?
+                h.schemes = l.numbers()?
+            }
+            16 -> {
+                var l = e.vector(2)?
+                while !l.isAtEnd {
+                    h.alpn.append(net.text(l.chunk(1)?)?)
+                }
+            }
+            43 -> {
+                var l = e.vector(1)?
+                h.versions = l.numbers()?
+            }
+            51 -> {
+                var l = e.vector(2)?
+                while !l.isAtEnd {
+                    let group = l.number(2)?
+                    h.shares.append((group, l.chunk(2)?))
+                }
+            }
+            else -> {}
+        }
+    }
+    some(h)
+}
+
+/// A ServerHello, or with `retry` a HelloRetryRequest, which has no key.
+fun serverHello(session: [UInt8], suite: Int, group: Int, key: [UInt8], retry: Bool) -> [UInt8] {
+    var body: [UInt8] = [3, 3]
+    body.addAll(if retry { crypto.fromHex(HRR_RANDOM).unwrap() } else { crypto.randomBytes(32) })
+    body.addAll(vec(1, session))
+    be16put(&body, suite)
+    body.append(0)
+    var share: [UInt8] = []
+    be16put(&share, group)
+    if !retry {
+        share.addAll(vec(2, key))
+    }
+    body.addAll(vec(2, [ext(43, [3, 4]), ext(51, share)].flatten()))
+    hsMsg(2, body)
+}
+
+/// The context of a CertificateRequest, and the signatures that the other side takes.
+fun parseCertificateRequest(body: [UInt8]) -> ([UInt8], [Int])? {
+    var r = Reader(b: body)
+    let context = r.chunk(1)?
+    var exts = r.vector(2)?
+    var schemes: [Int] = []
+    while !exts.isAtEnd {
+        let typ = exts.number(2)?
+        var e = exts.vector(2)?
+        if typ == 13 {
+            var list = e.vector(2)?
+            schemes = list.numbers()?
+        }
+    }
+    some((context, schemes))
+}
+
+/// The certificates of a Certificate message.
+fun parseCertificates(body: [UInt8]) -> [[UInt8]]? {
+    var r = Reader(b: body)
+    r.vector(1)?
+    var list = r.vector(3)?
+    var out: [[UInt8]] = []
+    while !list.isAtEnd {
+        out.append(list.chunk(3)?)
+        list.vector(2)?
+    }
+    some(out)
+}
+
+/// The client's Certificate and CertificateVerify, which `transcript` then has too.
+fun readClient(t: TlsConn, inout buf: [UInt8], h: Digest, inout transcript: [UInt8]) -> Result[(), Error] {
+    let (typ, m) = nextMsg(t, &buf)?
+    if typ != 11 {
+        return err(refuse(t, 10, "expected the client's Certificate, got message {typ}"))
+    }
+    let certs = parseCertificates(m[4:]) ?? return err(refuse(t, 50, "a malformed Certificate"))
+    if certs.isEmpty {
+        return err(refuse(t, 116, "the client showed no certificate"))
+    }
+    let leaf = parseCert(certs[0]) ?? return err(refuse(t, 42, "a certificate that cannot be read"))
+    transcript.addAll(m)
+    let (typ2, v) = nextMsg(t, &buf)?
+    if typ2 != 15 {
+        return err(refuse(t, 10, "expected the client's CertificateVerify, got message {typ2}"))
+    }
+    var r = Reader(b: v[4:])
+    let scheme = r.number(2) ?? return err(refuse(t, 50, "a malformed CertificateVerify"))
+    let sig = r.vector(2) ?? return err(refuse(t, 50, "a malformed CertificateVerify"))
+    if !checkVerify(leaf, "client", scheme, sig.b, hashOf(h, transcript)) {
+        return err(refuse(t, 51, "the client's signature does not match its certificate"))
+    }
+    transcript.addAll(v)
+    t.peerCerts = certs
+    ok(())
+}
+
+/// Tells the client why with alert `code`, and is that error.
+fun refuse(t: TlsConn, code: Int, why: String) -> Error {
+    let _ = if t.wk.key.isEmpty { t.conn.write([21, 3, 3, 0, 2, 2, UInt8(code)]) } else { t.writeRecords(21, [2, UInt8(code)]) }
+    fail(why)
+}
+
+/// The next ClientHello: the message, and what it says.
+fun readHello(t: TlsConn, inout buf: [UInt8]) -> Result[([UInt8], Hello), Error] {
+    let (typ, m) = nextMsg(t, &buf)?
+    if typ != 1 {
+        return err(refuse(t, 10, "expected ClientHello, got message {typ}"))
+    }
+    let h = parseClientHello(m[4:]) ?? return err(refuse(t, 50, "a malformed ClientHello"))
+    ok((m, h))
+}
+
+/// Runs the server's side of the TLS 1.3 handshake on `conn`, which `Listener.accept` of std.net gave, and
+/// returns the protected connection. It waits for the client: do it in the task of the connection, not
+/// where the next one is accepted, and set a time limit first (`Conn.setTimeout`).
+///
+/// ```
+/// let who = tls.selfSigned("printer", hosts: ["192.168.1.20"])
+/// let listener = net.listen("0.0.0.0:8443")?
+/// scope {
+///     loop {
+///         let conn = listener.accept()?
+///         spawn {
+///             conn.setTimeout(10.0)
+///             if let ok(c) = tls.server(conn, tls.ServerConfig(identity: who)) {
+///                 c.write("hello\n".bytes()).unwrap()
+///                 c.close()
+///             }
+///         }
+///     }
+/// }
+/// ```
+///
+/// Clients that have only TLS 1.2 are refused. No client certificate is asked for, and no session is
+/// resumed.
+public fun server(conn: net.Conn, cfg: ServerConfig) -> Result[TlsConn, Error] {
+    let none = Keys(key: [], iv: [], seq: 0)
+    let t = TlsConn(conn: conn, hash: Digest.sha256, rk: none, wk: none, rsecret: [], wsecret: [], isServer: true)
+    var buf: [UInt8] = []
+    var (ch, hello) = readHello(t, &buf)?
+    if !hello.versions.contains(0x0304) {
+        return err(refuse(t, 70, "the client has no TLS 1.3"))
+    }
+    let suite = suitesOffered().find { x -> hello.suites.contains(x) } ?? return err(refuse(t, 40, "no cipher suite in common"))
+    if !hello.schemes.contains(cfg.identity.scheme()) {
+        return err(refuse(t, 40, "the client takes no {if cfg.identity.rsa != nil { "RSA-PSS" } else { "ECDSA P-256" }} signature"))
+    }
+    let h = suiteHash(suite)
+    t.suite = suite
+    t.hash = h
+    // a group that the client sent a key for, else one that it has
+    let groups = [X25519, SECP256R1, SECP384R1]
+    let sent = groups.find { g -> hello.shares.any { s -> s.0 == g } }
+    let group = sent ?? groups.find { g -> hello.groups.contains(g) } ?? return err(refuse(t, 40, "no key exchange in common"))
+    var transcript: [UInt8] = []
+    let changeCipher: [UInt8] = [20, 3, 3, 0, 1, 1]
+    if sent == nil {
+        transcript = [254, 0, 0, UInt8(hashLen(h))]
+        transcript.addAll(hashOf(h, ch))
+        let again = serverHello(hello.session, suite, group, [], true)
+        transcript.addAll(again)
+        t.put([record(22, again), changeCipher].flatten())?
+        let second = readHello(t, &buf)?
+        ch = second.0
+        hello = second.1
+        if !hello.suites.contains(suite) {
+            return err(refuse(t, 47, "the client changed its cipher suites"))
+        }
+    }
+    transcript.addAll(ch)
+    let (_, theirs) = hello.shares.find { s -> s.0 == group } ?? return err(refuse(t, 47, "the client sent no key of the group asked for"))
+    let share = newShare(group)
+    let shared = sharedSecret(share, theirs) ?? return err(refuse(t, 47, "the client's key share is not valid"))
+    t.group = group
+    if !cfg.alpn.isEmpty && !hello.alpn.isEmpty {
+        t.alpn = cfg.alpn.find { a -> hello.alpn.contains(a) } ?? return err(refuse(t, 120, "no application protocol in common"))
+    }
+    let sh = serverHello(hello.session, suite, group, share.key, false)
+    transcript.addAll(sh)
+    t.put([record(22, sh), if sent == nil { [] } else { changeCipher }].flatten())?
+    if !buf.isEmpty {
+        return err(fail("more than a ClientHello came"))
+    }
+
+    let zeros = List.filled(hashLen(h), UInt8(0))
+    let early = hkdfExtract(h, [], zeros)
+    let hsSecret = hkdfExtract(h, deriveSecret(h, early, "derived", []), shared)
+    let cHs = deriveSecret(h, hsSecret, "c hs traffic", transcript)
+    let sHs = deriveSecret(h, hsSecret, "s hs traffic", transcript)
+    t.rk = keysOf(suite, h, cHs)
+    t.wk = keysOf(suite, h, sHs)
+
+    // EncryptedExtensions, [CertificateRequest], Certificate, CertificateVerify, Finished
+    let chosen = if t.alpn == "" { [] } else { ext(16, vec(2, vec(1, t.alpn.bytes()))) }
+    var flight = hsMsg(8, vec(2, chosen))
+    if cfg.asksClient {
+        // (the signatures that `checkVerify` knows)
+        let schemes = ext(13, vec(2, [4, 3, 5, 3, 8, 4, 8, 5, 8, 6]))
+        flight.addAll(hsMsg(13, [[0], vec(2, schemes)].flatten()))
+    }
+    flight.addAll(proofOf(cfg.identity, "server", [], h, [transcript, flight].flatten()))
+    let sFinished = expandLabel(h, sHs, "finished", [], hashLen(h))
+    flight.addAll(hsMsg(20, hmac(h, sFinished, hashOf(h, [transcript, flight].flatten()))))
+    transcript.addAll(flight)
+    t.writeRecords(22, flight)?
+
+    let master = hkdfExtract(h, deriveSecret(h, hsSecret, "derived", []), zeros)
+    let cAp = deriveSecret(h, master, "c ap traffic", transcript)
+    let sAp = deriveSecret(h, master, "s ap traffic", transcript)
+    // What the server writes from now on (an alert too) is under the application keys: the client has
+    // switched to them for reading when it has the server's Finished (RFC 8446 section 7.2).
+    t.wk = keysOf(suite, h, sAp)
+    if cfg.asksClient {
+        readClient(t, &buf, h, &transcript)?
+    }
+    let (typ, m) = nextMsg(t, &buf)?
+    if typ != 20 || !buf.isEmpty {
+        return err(refuse(t, 10, "expected the client's Finished, got message {typ}"))
+    }
+    let cFinished = expandLabel(h, cHs, "finished", [], hashLen(h))
+    if !crypto.equal(m[4:], hmac(h, cFinished, hashOf(h, transcript))) {
+        return err(refuse(t, 51, "the client's Finished does not match"))
+    }
+    t.rsecret = cAp
+    t.wsecret = sAp
+    t.rk = keysOf(suite, h, cAp)
+    t.established = true
+    ok(t)
 }

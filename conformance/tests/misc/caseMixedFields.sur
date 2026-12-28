@@ -1,0 +1,21 @@
+// A case with a named field and one without: `.case(id: x, .word)` (the word named by its place).
+enum Stage {
+    asking
+    done
+}
+
+enum Happened {
+    ended(id: String, Stage)
+    moved(id: String, bytes: Int)
+}
+
+fun show(h: Happened) -> String = when h {
+    .ended(id, stage) -> "ended {id} {stage}"
+    .moved(id, bytes) -> "moved {id} {bytes}"
+}
+
+fun main() {
+    print(show(.ended(id: "1", .done)))
+    print(show(.ended("2", .asking)))
+    print(show(.moved(id: "3", bytes: 4)))
+}

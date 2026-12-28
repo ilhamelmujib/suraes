@@ -1,0 +1,32 @@
+// an extension of one width of a number
+extension UInt64 {
+    fun has(place: Int) -> Bool = (self >> place) & 1 == 1
+
+    fun places() -> [Int] {
+        var out: [Int] = []
+        var rest = self
+        while rest != 0 {
+            out.append(rest.trailingZeros())
+            rest &= rest - 1
+        }
+        out
+    }
+}
+
+extension Float {
+    fun half() -> Float = self / 2
+}
+
+extension Int {
+    fun twice() -> Int = self * 2
+}
+
+extension UInt8 {
+    fun twice() -> Int = Int(self) * 20
+}
+
+fun main() {
+    let set: UInt64 = 0x8000_0000_0000_0005
+    print(set.has(63), set.has(1), set.places())
+    print(Float(3).half(), 4.twice(), UInt8(4).twice())
+}

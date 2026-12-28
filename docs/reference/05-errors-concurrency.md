@@ -54,19 +54,49 @@ fun readConfig(path: String) fails -> Config {
   It is the same type as `-> Result[T, E]`: the caller uses `?`, `when` or a method of `Result`, and nothing is thrown.
   A case of an enum marked so carries the result, of one value. Without a type, `fails` means the type **`Failure`**
   where the file declares or imports one by that name, and `Error` elsewhere. An app names its own error once,
-  `public typealias Failure = AppError`, and its files import `Failure`. In other places (a `let`, a list, a
-  `Channel`) the type is written `Result[T, E]`. `suraes fix` writes `fails`.
+  `public typealias Failure = AppError`, and its files import `Failure`. `suraes fix` writes `fails`.
+- **`T fails`** is that type in any other place, a parameter, a field or a `let`, and **`fails`** alone the one that carries
+  nothing. So a case that says more than how it went names each part:
+
+  ```suraes
+  enum Intent {
+      loaded(Ad fails, now: Int)              // Result[Ad, Error]
+      deleted(id: String, fails)              // Result[(), Error]
+      saved(Page fails PgError, at: Int)      // Result[Page, PgError]
+  }
+  fun shown(r: Ad fails) -> String = when r { ok(ad) -> ad.title, err(e) -> e.message() }
+  ```
+
+  After brackets, `(A, B) fails` is a function that can fail; a tuple is written `Result[(A, B), E]`. Before `->` it is
+  the function that fails: `fails -> T`, never `-> T fails`.
 - **A value given back is `ok(value)`.** Where a function or a closure gives back a `Result[T, E]`, a `T` stands for `ok(value)`: as its last value, as that of a branch of an `if` or an arm of a `when` there, and after `return`. `T` may also be optional or a protocol type (`nil`, and `x` for `some(x)`, work as elsewhere). A `Result` is passed on as it is, and an error is always written: `err(…)`. In other places (an argument, a `let` with a type) `ok(x)` is written, and so is an `ok` whose value is itself a `Result`.
   ```suraes
   fun ageOf(s: String) fails String -> Int {
-      let n = s.parseInt().ok() else { return err("not a number") }
+      let n = s.parseInt() else { return err("not a number") }
       if n == 0 {
           return 1                        // ok(1)
       }
       n                                   // ok(n)
   }
   ```
-- **Nothing to give back is `ok(())`.** Where a `Result[(), E]` is asked for, code that ends without a value gives `ok(())`: at the end of a function or closure, of a branch of an `if` or an arm of a `when` there, and at a bare `return`. Writing `ok(())` is allowed too. A last expression that has a value (`xs.pop()`) is an error, as before: discard it with `let _ = `.
+- **`let x = r else { e -> … }`** takes the value of a `Result`, or leaves with the error at hand; without the name, `else { … }`, where the error does not matter ([3.6](03-types.md#36-optionals-t)):
+
+  ```suraes
+  let conn = net.connect(addr) else { e -> return err(.connect("{addr}: {e.message()}")) }
+  let n = s.parseInt() else { continue }
+  ```
+- **The same holds wherever a `Result` is asked for:** an argument, a case, a field, an element of a list or map, a default
+  value, an assignment, a `let` with a type. `()` stands for `ok(())` there. A `Result` is passed on as it is:
+
+  ```suraes
+  enum Intent { storyLoaded([Story]) fails, saved() fails }
+
+  store.send(.storyLoaded(stories))       // .storyLoaded(ok(stories))
+  store.send(.storyLoaded(api.stories())) // the Result of the call
+  store.send(.saved(()))                  // .saved(ok(()))
+  store.send(.saved(err(.offline)))
+  ```
+- **Nothing to give back is `ok(())`.** Where a `Result[(), E]` is asked for, code that ends without a value gives `ok(())`: at the end of a function or closure, of a branch of an `if` or an arm of a `when` there, and at a bare `return`. Writing `ok(())` is allowed too.
 
   ```suraes
   fun save(user: User) fails {
@@ -77,7 +107,13 @@ fun readConfig(path: String) fails -> Config {
       fs.writeText("user.json", text)?
       log("saved")
   }                                       // ok(())
+  fun forget(id: String) fails {
+      db.delete(id)?                      // how many went is not read: ok(())
+  }
   ```
+
+  The last line may be a call whose value nobody reads, as in the middle of a function; a `Result` there still has to
+  be used, so it needs its `?`.
 
 - **`Result` values must be used.** Ignoring one is a compile error. Use `let _ = f()` to discard it deliberately.
 
@@ -243,6 +279,7 @@ config.write { inout c -> c["mode"] = "safe" }  // one writer, alone
 
   Each arm receives from one channel; its name is `T?`. The arm of a channel that has an item runs with `some(item)`; when several have one, the choice rotates so that no arm is always preferred. A name is `nil` only when every channel of the `select` is closed and empty; then the first arm runs. With `else`, `select` does not wait: `else` runs when no channel has an item (and not every channel is closed).
 
+- `channel.map(addresses, atOnce: 8) { client.get(it) }` (`std.channel`) does work that waits for each element of a list, with so many on their way at the same time, and gives the results in the order of the list. A slow one holds up none of the others. (`parMap` is for work that computes: one for each core.)
 - `std.channel` builds on channels: `channel.after(s)` and `channel.ticker(s)` are timers that `select` waits on (close a ticker to stop it), `channel.withTimeout(s) { … }` gives the result of work or `nil` (cancelling it) when it takes longer, `channel.Broadcast[T]()` gives each value to every subscriber, `channel.watch(x)` holds a value whose subscribers get it as it changes (the latest only), and `channel.stream(ch)` chains operators over a channel (`map`, `filter`, `scan`, `take`, `debounce`, `throttle`, `merge`, `zip`), each stage a task of its own:
 
   ```suraes

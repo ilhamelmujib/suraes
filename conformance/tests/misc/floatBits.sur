@@ -1,0 +1,14 @@
+// the bits of a `Float` are the 32 of its own, and a `Float` is made from them
+fun main() {
+    let x: Float = 1.5
+    let tenth = Float(0.1)
+    print(x.toBits(), tenth.toBits(), (-tenth).toBits(), 1.5.toBits())
+    print(Float.fromBits(1069547520), Float.fromBits(1036831949) == tenth, Float.fromBits(0xbf800000), Double.fromBits(4609434218613702656))
+    var same = 0
+    for i in 0..<100000 {
+        let bits = i * 42949 // (all exponents, both signs)
+        let v = Float.fromBits(bits)
+        if v.isNan() || v.toBits() == bits { same += 1 }
+    }
+    print(same, [x, tenth].map { it.toBits() })
+}

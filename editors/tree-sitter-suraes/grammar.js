@@ -406,7 +406,12 @@ module.exports = grammar({
     array_type: ($) => seq('[', $._type, ';', $._expression, ']'),
     map_type: ($) => seq('[', $._type, ':', $._type, ']'),
 
-    tuple_type: ($) => seq('(', $._type, choice(seq(',', ')'), seq(repeat1(seq(',', $._type)), optional(','), ')'))),
+    tuple_type: ($) =>
+      choice(
+        seq('(', $._type, choice(seq(',', ')'), seq(repeat1(seq(',', $._type)), optional(','), ')'))),
+        seq('(', $.named_part_type, repeat1(seq(',', $.named_part_type)), optional(','), ')'),
+      ),
+    named_part_type: ($) => seq(field('name', $.identifier), ':', field('type', $._type)),
     unit_type: (_) => seq('(', ')'),
     parenthesized_type: ($) => seq('(', $._type, ')'),
 
@@ -450,15 +455,18 @@ module.exports = grammar({
         optional(seq(':', field('type', $._type))),
         '=',
         field('value', $._expression),
-        optional(seq('else', field('alternative', $.block))),
+        optional(seq('else', field('alternative', choice($.block, $.error_block)))),
       ),
+
+    // `else { e -> … }`, with a name for the error
+    error_block: ($) => seq(choice('{', alias($._body_open, '{')), field('error', $.identifier), '->', blockBody($), '}'),
 
     var_statement: ($) =>
       seq(
         'var',
         field('pattern', $._pattern),
         optional(seq(':', field('type', $._type))),
-        optional(seq('=', field('value', $._expression), optional(seq('else', field('alternative', $.block))))),
+        optional(seq('=', field('value', $._expression), optional(seq('else', field('alternative', choice($.block, $.error_block)))))),
       ),
 
     defer_statement: ($) => seq('defer', choice($.block, $._expression)),
@@ -615,7 +623,12 @@ module.exports = grammar({
 
     parenthesized_expression: ($) => seq('(', $._expression, ')'),
     unit_expression: (_) => seq('(', ')'),
-    tuple_expression: ($) => seq('(', $._expression, choice(seq(',', ')'), seq(repeat1(seq(',', $._expression)), optional(','), ')'))),
+    tuple_expression: ($) =>
+      choice(
+        seq('(', $._expression, choice(seq(',', ')'), seq(repeat1(seq(',', $._expression)), optional(','), ')'))),
+        seq('(', $.named_part, repeat1(seq(',', $.named_part)), optional(','), ')'),
+      ),
+    named_part: ($) => seq(field('name', $.identifier), ':', field('value', $._expression)),
 
     list_expression: ($) => seq('[', commaSep(choice($._expression, $.spread_element)), ']'),
 

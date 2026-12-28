@@ -87,3 +87,30 @@ let q: a.b.Model = x
         (type_identifier))
       (type_identifier))
     (identifier)))
+
+==================
+tuples with names
+==================
+
+fun best() -> (row: Int, loss: Double) = (row: 3, loss: 0.2)
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (tuple_type
+      (named_part_type
+        (identifier)
+        (type_identifier))
+      (named_part_type
+        (identifier)
+        (type_identifier)))
+    (tuple_expression
+      (named_part
+        (identifier)
+        (integer_literal))
+      (named_part
+        (identifier)
+        (float_literal)))))

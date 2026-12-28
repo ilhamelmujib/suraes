@@ -1,0 +1,30 @@
+@@@ run 0
+@@@ stdout
+1.0 node(at: 5.0, left: leaf(2.0), right: node(at: 4.0, left: leaf(-2.0), right: empty))
+node(at: -0.5, left: leaf(2.0), right: node(at: -1.5, left: leaf(2.0), right: empty))
+node(at: 4.0, left: leaf(6.0), right: node(at: 1.0, left: leaf(2.0), right: empty)) node(at: 1.0, left: leaf(1.5), right: node(at: 0.25, left: leaf(0.5), right: empty)) node(at: 4.0, left: leaf(6.0), right: node(at: 1.0, left: leaf(2.0), right: empty))
+true 5 node(at: 2.0, left: leaf(3.0), right: node(at: 0.5, left: leaf(1.0), right: empty))
+true
+Head(w: many([[6, 12], [6, 12]]), all: (one(18.0), [none, many([4.0, 8.0]), many([])]), kind: bold)
+Head(w: many([[0, 0], [1, 1]]), all: (one(2.0), [none, many([0.0, 1.0]), many([])]), kind: bold)
+12.0 square(side: 12.0) (9.0, square(side: 12.0))
+0.103975
+true
+ok(Head(w: many([[1, 1], [2, 2]]), all: (one(3.0), [none, many([1.0, 2.0]), many([])]), kind: plain))
+@@@ run 1
+@@@ code 101
+@@@ stdout
+1.0 node(at: 5.0, left: leaf(2.0), right: node(at: 4.0, left: leaf(-2.0), right: empty))
+node(at: -0.5, left: leaf(2.0), right: node(at: -1.5, left: leaf(2.0), right: empty))
+node(at: 4.0, left: leaf(6.0), right: node(at: 1.0, left: leaf(2.0), right: empty)) node(at: 1.0, left: leaf(1.5), right: node(at: 0.25, left: leaf(0.5), right: empty)) node(at: 4.0, left: leaf(6.0), right: node(at: 1.0, left: leaf(2.0), right: empty))
+true 5 node(at: 2.0, left: leaf(3.0), right: node(at: 0.5, left: leaf(1.0), right: empty))
+true
+Head(w: many([[6, 12], [6, 12]]), all: (one(18.0), [none, many([4.0, 8.0]), many([])]), kind: bold)
+Head(w: many([[0, 0], [1, 1]]), all: (one(2.0), [none, many([0.0, 1.0]), many([])]), kind: bold)
+12.0 square(side: 12.0) (9.0, square(side: 12.0))
+0.103975
+true
+ok(Head(w: many([[1, 1], [2, 2]]), all: (one(3.0), [none, many([1.0, 2.0]), many([])]), kind: plain))
+@@@ stderr
+panic: gradients do not match the model (an enum in another case)
+ --> tests/misc/gradEnumShapes.sur:94:43

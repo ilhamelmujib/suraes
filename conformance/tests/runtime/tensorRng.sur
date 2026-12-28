@@ -1,0 +1,84 @@
+// Random tensors and layers from an `Rng` of the program: the same seed gives the same
+// numbers, whatever the generator of the thread (`seed(n)`) and other threads do.
+import std.ai.*
+import std.ai.nn
+import std.ai.nn.{Linear}
+import std.random.{Rng}
+
+const HIDDEN = 5
+
+struct Net {
+    l1: Linear[4, HIDDEN]
+    l2: Linear[HIDDEN, 2]
+}
+
+struct Trainer {
+    rng: Rng
+    size: Int
+
+    mutating fun batch() -> Float[?, ?] = randn(size, 2, rng: &rng)
+}
+
+fun net(inout rng: Rng) -> Net = Net(l1: Linear.init(rng: &rng), l2: Linear.init(rng: &rng))
+
+fun loss(m: Net, x: Float[?, 4], y: Float[?, 2]) -> Float = nn.mse(m.l2(m.l1(x).relu()), y)
+
+/// A few steps of training, from one seed: the loss at the end.
+fun train(seed: Int) -> Double {
+    var rng = Rng(seed: seed)
+    var m = net(&rng)
+    for _ in 0..<20 {
+        let x: Float[8, 4] = randn(8, 4, rng: &rng)
+        let y: Float[8, 2] = rand(8, 2, rng: &rng)
+        m -= 0.05 * grad(loss)(m, x, y)
+    }
+    let x: Float[8, 4] = randn(8, 4, rng: &rng)
+    Double(loss(m, x, zeros(8, 2)))
+}
+
+fun main() {
+    var a = Rng(seed: 7)
+    var b = Rng(seed: 7)
+    let x = randn(3, 4, rng: &a)
+    print(x.shape, x.toList() == randn(3, 4, rng: &b).toList(), x.toList() == randn(3, 4, rng: &a).toList())
+    let _ = randn(1, rng: &b)
+    print(rand(5, rng: &a).toList() == rand(5, rng: &b).toList(), randint(0, 1000, 6, rng: &a).toList() == randint(0, 1000, 6, rng: &b).toList())
+    print(randn[Float64](2, rng: &a).dtype, randint(3, 5, 200, rng: &a).min(), randint(3, 5, 200, rng: &a).max())
+
+    // the thread's own generator goes on as if nothing had been drawn
+    seed(1)
+    let own = randn(4)
+    seed(1)
+    let first = randn(2)
+    let _ = randn(100, rng: &a)
+    let _ = Linear.init(3, 3, rng: &a)
+    let second = randn(2)
+    print(first.toList() + second.toList() == own.toList())
+
+    // layers: sizes from the arguments, or from the type
+    var c = Rng(seed: 3)
+    var d = Rng(seed: 3)
+    let l1 = Linear.init(4, 5, rng: &c)
+    let l2: Linear[4, HIDDEN] = Linear.init(rng: &d)
+    let l3 = Linear.init(inputs: 4, outputs: 5, rng: &c)
+    print(l1, l2, l3, l1.w.toList() == l2.w.toList(), l1.w.toList() == l3.w.toList(), l1.b.sum())
+    let layers = [Linear.init(3, 3, rng: &c) for _ in 0..<2]
+    print(layers[0].w.toList() == layers[1].w.toList())
+
+    // mean 0 and variance 1, also of the first numbers of many tensors
+    let big = randn(20000, rng: &c)
+    print(Double(big.mean().abs()) < 0.03, (Double((big * big).mean()) - 1.0).abs() < 0.05)
+    var firsts: [Double] = []
+    for _ in 0..<5000 {
+        firsts.append(Double(rand(1, rng: &c)[0]))
+    }
+    print((firsts.sum() / 5000.0 - 0.5).abs() < 0.02)
+
+    // a generator that is a field, and models trained side by side
+    var t = Trainer(rng: Rng(seed: 1), size: 3)
+    let one = t.batch()
+    print(one.shape, one.toList() == t.batch().toList())
+    let seeds = [1, 2, 3, 4, 5, 6]
+    let alone = seeds.map { train(it) }
+    print(seeds.parMap { train(it) } == alone, alone[0] != alone[1])
+}

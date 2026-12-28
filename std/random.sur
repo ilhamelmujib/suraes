@@ -43,8 +43,9 @@ public struct Rng {
     public seed: Int? = nil
     state: Int = 0
 
-    /// A number in `0.0..<1.0`; every other method is built on it.
-    public mutating fun next() -> Double {
+    /// 64 random bits, as an `Int`; every other method is built on it. (The lowest bits are the
+    /// weakest: for a whole number in a range use [Rng.nextInt].)
+    public mutating fun bits() -> Int {
         if state == 0 {
             let s = seed ?? clockSeed()
             state = (s ^ 7046029254386353131) | 1
@@ -54,9 +55,11 @@ public struct Rng {
         x = x ^ (x << 25)
         x = x ^ ((x >> 27) & 137438953471)
         state = x
-        let r = x.wrappingMul(2685821657736338717)
-        Double((r >> 11) & 9007199254740991) / 9007199254740992.0
+        x.wrappingMul(2685821657736338717)
     }
+
+    /// A number in `0.0..<1.0`.
+    public mutating fun next() -> Double = Double((bits() >> 11) & 9007199254740991) / 9007199254740992.0
 
     /// A whole number in `lo..<hi`. Panics if `hi <= lo`.
     ///

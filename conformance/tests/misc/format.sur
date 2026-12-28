@@ -1,4 +1,4 @@
-// Format specs in interpolation: `[[fill]align][0][width][.precision][type]` (spec 01 §1.6).
+// Format specs in interpolation: `[[fill]align][+][0][width][.precision][type]` (spec 01 §1.6).
 fun main() {
     let n = 42
     let x = 1234.5678
@@ -18,4 +18,11 @@ fun main() {
     print("[{true:>6}]")
     print("[{x:10}]")
     print("[{"ab":5}]")
+    // the sign of every number
+    for d in [0.25, -0.25, 0.0, -0.0, 1.0 / 0.0, -1.0 / 0.0, 0.0 / 0.0] {
+        print("[{d:+.2}] [{d:+}] [{d:+8.1}] [{d:<+8.1}]")
+    }
+    let big: UInt64 = 18446744073709551615
+    print("[{n:+}] [{-n:+}] [{0:+}] [{n:+06}] [{-n:+06}] [{big:+}] [{n:+x}]")
+    print("[{0.256:+.1%}] [{x:+.2e}] [{n:*>+8}] [{n:+>8}] [{n:+>+8}] [{n:+.2}]")
 }

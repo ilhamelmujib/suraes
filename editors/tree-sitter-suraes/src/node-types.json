@@ -1270,6 +1270,64 @@
     }
   },
   {
+    "type": "error_block",
+    "named": true,
+    "fields": {
+      "error": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "_declaration",
+          "named": true
+        },
+        {
+          "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "assignment",
+          "named": true
+        },
+        {
+          "type": "defer_statement",
+          "named": true
+        },
+        {
+          "type": "do_statement",
+          "named": true
+        },
+        {
+          "type": "labeled_loop",
+          "named": true
+        },
+        {
+          "type": "let_statement",
+          "named": true
+        },
+        {
+          "type": "spread_element",
+          "named": true
+        },
+        {
+          "type": "var_statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "existential_type",
     "named": true,
     "fields": {},
@@ -2041,6 +2099,10 @@
           {
             "type": "block",
             "named": true
+          },
+          {
+            "type": "error_block",
+            "named": true
           }
         ]
       },
@@ -2407,6 +2469,58 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "named_part",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "named_part_type",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "type": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_type",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -3366,6 +3480,10 @@
         {
           "type": "_expression",
           "named": true
+        },
+        {
+          "type": "named_part",
+          "named": true
         }
       ]
     }
@@ -3395,6 +3513,10 @@
       "types": [
         {
           "type": "_type",
+          "named": true
+        },
+        {
+          "type": "named_part_type",
           "named": true
         }
       ]
@@ -3610,6 +3732,10 @@
         "types": [
           {
             "type": "block",
+            "named": true
+          },
+          {
+            "type": "error_block",
             "named": true
           }
         ]

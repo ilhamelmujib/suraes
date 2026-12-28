@@ -1,0 +1,37 @@
+// JSON set out and searched as text: numbers, names, their order and their doubles stay as written.
+import std.json.text as jsontext
+
+fun show(r: Result[String, Error]) {
+    when r {
+        .ok(s) -> print(s)
+        .err(e) -> print("error: {e.message()}")
+    }
+}
+
+fun main() {
+    let odd = " {{ \"id\" : 9007199254740993, \"price\":1.50,\"e\":-1E+2, \"id\":2,\n\"none\":[ ],\"empty\":{{}},\"s\":\"a\\u00e9\\\"[1, 2]{{\", \"l\":[1,[true,null]] }} "
+    show(jsontext.pretty(odd))
+    show(jsontext.compact(odd))
+    show(jsontext.pretty("[1,2]", indent: 0))
+    show(jsontext.compact(jsontext.pretty(odd, indent: 4).unwrap()))
+    for scalar in ["0", "-0.0", "\"é\"", "null"] {
+        show(jsontext.pretty(scalar))
+    }
+
+    for bad in ["", "  ", "[1,]", "{{\"a\" 1}}", "{{a:1}}", "[1 2]", "01", "1.", "-", "1e", "\"a", "\"\\x\"", "\"\\u12g4\"", "[1}}", "tru", "1 1", "{{\n  \"é\": ?\n}}", "[", "{{\"a\":1,}}"] {
+        show(jsontext.compact(bad))
+    }
+
+    let shop = "{{\"items\":[{{\"id\":9007199254740993,\"tags\":[\"a\",\"b\"]}},{{\"id\":2,\"a.b\":{{\"id\":true}}}}],\"it\\u0065m\":\"x\"}}"
+    for path in ["$", "$.items[0].id", "$.items[-1].id", "$.items[*].id", "$..id", "$.items[1]['a.b']", "$.items[0].*", "$..[0]", "$.item", "$.items.id", "$.items[9]", "$.no.where"] {
+        print(path, jsontext.find(shop, path).unwrap())
+    }
+    for path in ["", "items", "$.", "$..", "$x", "$[", "$[a]", "$['a", "$.items["] {
+        print(jsontext.find(shop, path).isErr())
+    }
+    print(jsontext.find("[1", "$").isErr())
+
+    // deep: no recursion
+    let deep = "[".repeat(100_000) + "]".repeat(100_000)
+    print(jsontext.compact(deep).unwrap() == deep)
+}

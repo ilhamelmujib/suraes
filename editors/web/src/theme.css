@@ -1,87 +1,87 @@
 /* The chat's design tokens (editors/chat-ui/src/chat.css) in the Suraes brand: ink,
-   brass, and paper; light and dark. And the page around the chat. */
+   mist, and paper; light and dark. And the page around the chat. */
 
 :root {
-  --sx-bg: #f7f7f3;
-  --sx-fg: #0e1512;
-  --sx-muted: #5d6660;
-  --sx-border: #dcdfd5;
-  --sx-accent: #9a7426;
-  --sx-link: #8a6418;
+  --sx-bg: #eff0f1;
+  --sx-fg: #101113;
+  --sx-muted: #5b5f64;
+  --sx-border: #d2d5d9;
+  --sx-accent: #3d434a;
+  --sx-link: #4f6b65;
   --sx-font: "Avenir Next", "Helvetica Neue", "Segoe UI", system-ui, -apple-system, "Noto Sans", Arial, sans-serif;
   --sx-font-size: 15px;
   --sx-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --sx-mono-size: 13px;
   --sx-surface: #ffffff;
-  --sx-panel: #eceee6;
-  --sx-code-bg: #e9ebe3;
+  --sx-panel: #e3e5e7;
+  --sx-code-bg: #e0e2e5;
   --sx-input-bg: #ffffff;
-  --sx-input-fg: #0e1512;
-  --sx-input-border: #dcdfd5;
-  --sx-placeholder: #7d8780;
-  --sx-hover: rgba(14, 21, 18, 0.07);
-  --sx-row-hover: rgba(14, 21, 18, 0.05);
-  --sx-selected: #eceee6;
-  --sx-button-bg: #0e1512;
-  --sx-button-fg: #f2f3ee;
-  --sx-button-hover: #26322c;
-  --sx-button2-bg: #eceee6;
-  --sx-button2-fg: #0e1512;
-  --sx-tok-keyword: #8a5a12;
+  --sx-input-fg: #101113;
+  --sx-input-border: #d2d5d9;
+  --sx-placeholder: #7a7f84;
+  --sx-hover: rgba(16, 17, 19, 0.07);
+  --sx-row-hover: rgba(16, 17, 19, 0.05);
+  --sx-selected: #e3e5e7;
+  --sx-button-bg: #101113;
+  --sx-button-fg: #eaeced;
+  --sx-button-hover: #272b2f;
+  --sx-button2-bg: #e3e5e7;
+  --sx-button2-fg: #101113;
+  --sx-tok-keyword: #3f5f78;
   --sx-tok-type: #276552;
   --sx-tok-string: #4f7a28;
   --sx-tok-number: #a9472d;
   --sx-error: #b3261e;
   --sx-ok: #276552;
-  --sx-warn: #9a7426;
+  --sx-warn: #aaacad;
   --sx-diff-del: rgba(179, 38, 30, 0.12);
   --sx-diff-ins: rgba(39, 101, 82, 0.14);
   /* the page's own */
-  --pg-side: #efefe9;
-  --pg-bubble: #eaebe3;
-  --pg-shadow: 0 1px 2px rgba(14, 21, 18, 0.05), 0 8px 28px rgba(14, 21, 18, 0.08);
+  --pg-side: #e5e7e9;
+  --pg-bubble: #e0e2e5;
+  --pg-shadow: 0 1px 2px rgba(16, 17, 19, 0.05), 0 8px 28px rgba(16, 17, 19, 0.08);
   --pg-col: 768px;
   --pg-side-w: 268px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --sx-bg: #0e1512;
-    --sx-fg: #eef0ea;
-    --sx-muted: #98a29c;
-    --sx-border: #26322c;
-    --sx-accent: #c9a45c;
-    --sx-link: #d2b06a;
-    --sx-surface: #121b17;
-    --sx-panel: #151e1a;
-    --sx-code-bg: #151e1a;
-    --sx-input-bg: #121b17;
-    --sx-input-fg: #eef0ea;
-    --sx-input-border: #26322c;
-    --sx-placeholder: #6f7c74;
-    --sx-hover: rgba(238, 240, 234, 0.08);
-    --sx-row-hover: rgba(238, 240, 234, 0.05);
-    --sx-selected: #1b2621;
-    --sx-button-bg: #c9a45c;
-    --sx-button-fg: #0e1512;
-    --sx-button-hover: #d2b06a;
-    --sx-button2-bg: #1b2621;
-    --sx-button2-fg: #eef0ea;
-    --sx-tok-keyword: #c9a45c;
+    --sx-bg: #101113;
+    --sx-fg: #e6e8ea;
+    --sx-muted: #959a9f;
+    --sx-border: #272b2f;
+    --sx-accent: #eceeef;
+    --sx-link: #b9cdc8;
+    --sx-surface: #141618;
+    --sx-panel: #17191b;
+    --sx-code-bg: #17191b;
+    --sx-input-bg: #141618;
+    --sx-input-fg: #e6e8ea;
+    --sx-input-border: #272b2f;
+    --sx-placeholder: #6d737a;
+    --sx-hover: rgba(230, 232, 234, 0.08);
+    --sx-row-hover: rgba(230, 232, 234, 0.05);
+    --sx-selected: #1d2023;
+    --sx-button-bg: #eceeef;
+    --sx-button-fg: #101113;
+    --sx-button-hover: #eef0f0;
+    --sx-button2-bg: #1d2023;
+    --sx-button2-fg: #e6e8ea;
+    --sx-tok-keyword: #a3b9c6;
     --sx-tok-type: #8fc3a8;
     --sx-tok-string: #a9c98f;
     --sx-tok-number: #e3a079;
     --sx-error: #f2877e;
     --sx-ok: #8fc3a8;
-    --sx-warn: #c9a45c;
+    --sx-warn: #eceeef;
     --sx-diff-del: rgba(242, 135, 126, 0.15);
     --sx-diff-ins: rgba(143, 195, 168, 0.15);
-    --sx-bg: #0d1210;
-    --sx-surface: #141b18;
-    --sx-input-bg: #161e1a;
-    --sx-input-border: #2a3530;
-    --pg-side: #0a0f0d;
-    --pg-bubble: #1c2621;
+    --sx-bg: #0e0f11;
+    --sx-surface: #151719;
+    --sx-input-bg: #17191c;
+    --sx-input-border: #2b2e33;
+    --pg-side: #0b0c0d;
+    --pg-bubble: #1d2023;
     --pg-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.35);
   }
 }
@@ -600,7 +600,7 @@ body:not(.side-closed) #new-top {
     position: fixed;
     inset: 0;
     z-index: 10;
-    background: rgba(14, 21, 18, 0.4);
+    background: rgba(16, 17, 19, 0.4);
   }
 
   body:not(.side-closed) #side-open,
@@ -641,7 +641,7 @@ body:not(.side-closed) #new-top {
 }
 
 .sx-dialog::backdrop {
-  background: rgba(14, 21, 18, 0.45);
+  background: rgba(16, 17, 19, 0.45);
   backdrop-filter: blur(2px);
 }
 

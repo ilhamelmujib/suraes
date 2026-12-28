@@ -1,0 +1,79 @@
+// A parameter (or a field of `self`) that is set to a constant later has its first value until then.
+struct Rows {
+    top: Int = 0
+    bottom: Int = 2
+    by: Double = 3.0
+    cells: [Int] = [5, 6, 7]
+}
+
+extension Rows {
+    mutating fun drain() -> [Int] {
+        var out: [Int] = []
+        for row in top..=bottom { out.push(row) }
+        top = 3
+        bottom = -1
+        out
+    }
+
+    mutating fun twice(x: Double) -> Double {
+        let y = x * by
+        by = 2.0
+        y
+    }
+
+    mutating fun once(x: Double) -> Double {
+        let y = x * by
+        by = 1.0
+        y
+    }
+
+    mutating fun both(x: Double) -> Double {
+        let y = x * by + 0.5
+        by = 0.5
+        y + 0.5
+    }
+
+    mutating fun sum() -> Int {
+        var n = 0
+        var i = 0
+        while i <= bottom {
+            n += cells[i]
+            i += 1
+        }
+        bottom = 0
+        n
+    }
+
+    mutating fun half(n: Int) -> Int {
+        let h = n / bottom
+        bottom = 4
+        h
+    }
+}
+
+fun count(inout step: Int, to: Int) -> Int {
+    var (i, n) = (0, 0)
+    while i < to {
+        i += step
+        n += 1
+    }
+    step = 1
+    n
+}
+
+fun main() {
+    var r = Rows()
+    print(r.drain(), r.top, r.bottom)
+    r = Rows()
+    print(r.twice(5.0), r.by, r.once(5.0), r.by)
+    r = Rows()
+    print(r.once(5.0), r.once(5.0))
+    r = Rows()
+    print(r.both(4.0), r.both(4.0))
+    r = Rows()
+    print(r.sum(), r.sum())
+    r = Rows()
+    print(r.half(12), r.half(12))
+    var s = 3
+    print(count(&s, 9), count(&s, 9))
+}

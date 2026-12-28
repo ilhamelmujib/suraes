@@ -1,0 +1,9 @@
+fun best() -> (row: Int, loss: Double) = (0, 1.0)
+
+fun main() {
+    let a: (loss: Int, row: Double) = best()
+    let b: [(row: Int, loss: Double)] = [(n: 1, loss: 2.0)]
+    let c = best()
+    print(a, b, c.los, c.2)
+    c.row = 1
+}

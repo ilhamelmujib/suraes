@@ -1,0 +1,28 @@
+// date.parse: a date with a time and a zone, as feeds, mails, HTTP and JSON write it.
+import std.date
+
+fun show(text: String) {
+    if let t = date.parse(text) {
+        print("{text} -> {date.utc(t)} ({t})")
+    } else {
+        print("{text} -> nil")
+    }
+}
+
+fun main() {
+    show("2026-12-28T10:30:00+07:00")
+    show("2026-12-28T03:30:00Z")
+    show("2026-12-28 03:30:00.25z")
+    show("2026-12-28T10:30+0700")
+    show("2026-12-28T10:30:05")
+    show("2026-12-28")
+    show("1969-12-31T23:59:59Z")
+    show("Mon, 28 Dec 2026 10:30:00 +0700")
+    show("Mon, 28 Dec 2026 03:30:00 GMT")
+    show("  28 dec 26 03:30 -0130 ")
+    show("Sun, 06 Nov 1994 08:49:37 EST")
+    show("Tuesday, 1 September 70 00:00:00 UT")
+    for bad in ["", "yesterday", "2026-02-30T00:00:00Z", "2026-12-28T24:00:00Z", "2026-12-28T10:60:00Z", "2026-12-28T10:30:00+7", "2026-12-28X10:30", "2026-12-28T10:30:00.Z", "2026-12-28T10:30:00 +07:00 x", "Mon, 31 Feb 2026 10:30:00 GMT", "Mon, 28 Dez 2026 10:30:00 GMT", "Mon, 28 Dec 2026 10:30:00 XYZ", "Mon, 28 Dec 2026", "2026", "é026-12-28T10:30:00Z", "2026-12-28T+10:30Z"] {
+        show(bad)
+    }
+}

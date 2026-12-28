@@ -83,6 +83,44 @@ public fun withTimeout[T](seconds: Double, take f: () -> T) -> T? {
     got
 }
 
+/// `f` of each element of `xs`, with `atOnce` of them on their way at the same time: for work that waits,
+/// such as asking many servers, where a task for each would open too many connections at once and one
+/// after the other takes too long. ([List.parMap] is for work that computes: one for each core.)
+///
+/// ```
+/// let pages = channel.map(addresses, atOnce: 8) { client.get(it) }
+/// ```
+///
+/// A slow one holds up none of the others. When `f` panics, the ones on their way are cancelled and the
+/// panic goes on to the caller, as in a `scope`.
+///
+/// @return the results, in the order of `xs`.
+/// @panics if `atOnce` is less than 1.
+public fun map[T, U](xs: [T], atOnce: Int, f: (T) -> U) -> [U] {
+    assert(atOnce > 0, "channel.map: atOnce is {atOnce}")
+    let next = Atomic(0)
+    var out: [U?] = List.filled(xs.count, nil)
+    scope {
+        let workers = (0..<atOnce.min(xs.count)).map { _ ->
+            spawn {
+                var mine: [(Int, U)] = []
+                var i = next.add(1)
+                while i < xs.count {
+                    mine.append((i, f(xs[i])))
+                    i = next.add(1)
+                }
+                mine
+            }
+        }
+        for w in workers {
+            for (i, y) in w.join() {
+                out[i] = some(y)
+            }
+        }
+    }
+    out.compactMap { it }
+}
+
 /// Gives each value sent to every subscriber, each with a channel of its own.
 ///
 /// ```

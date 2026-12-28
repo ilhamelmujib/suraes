@@ -1,0 +1,401 @@
+//! Exact decimal numbers, for money and whatever else is counted in tenths and hundredths.
+//!
+//! ```
+//! import std.decimal
+//!
+//! let price = decimal.exact("19.99")
+//! let total = price * decimal.of(3)
+//! print(total)                                        // 59.97
+//! print((total * decimal.exact("0.11")).fixed(2))     // 6.60
+//! print(0.1 + 0.2 == 0.3)                             // false: a Double holds halves, not tenths
+//! print(decimal.exact("0.1") + decimal.exact("0.2") == decimal.exact("0.3"))  // true
+//! ```
+//!
+//! A [Decimal] holds up to 18 digits, at most 18 of them after the point: amounts of money up to a
+//! thousand million million with three decimals. It is two words, with no allocation. A number is
+//! kept in its shortest form, so `2.50` and `2.5` are equal, also as the keys of a map; [Decimal.fixed]
+//! writes the zeros.
+//!
+//! `+`, `-` and `*` are exact as long as the result has 18 digits or fewer. A longer one, and what does
+//! not end (`1 / 3`), is rounded to the nearest number of 18 digits, a tie to the even one, and never
+//! turned into a `Double` on the way. A result with more than 18 digits before the point is a panic,
+//! as an `Int` that overflows is.
+
+import std.record
+
+/// The most digits a number has, and the most after the point.
+const DIGITS = 18
+/// 10 to the 18th: every coefficient is below it.
+const LIMIT = 1_000_000_000_000_000_000
+/// 10 to the 9th: a coefficient is two of these.
+const HALF = 1_000_000_000
+
+const POWERS = [
+    1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000, 10_000_000_000,
+    100_000_000_000, 1_000_000_000_000, 10_000_000_000_000, 100_000_000_000_000, 1_000_000_000_000_000,
+    10_000_000_000_000_000, 100_000_000_000_000_000, 1_000_000_000_000_000_000,
+]
+
+/// What becomes of the digits that [Decimal.rounded] leaves out.
+public enum Rounding {
+    /// The nearest; a tie goes to the even digit (`2.5` to `2`, `3.5` to `4`), so that many roundings
+    /// do not add up in one direction. What banks and accounts use.
+    halfEven
+    /// The nearest; a tie goes away from zero (`2.5` to `3`). What is taught at school.
+    halfUp
+    /// They are dropped: towards zero.
+    down
+    /// Away from zero, whatever they are.
+    up
+}
+
+/// An exact decimal number (see the module). `Decimal()` is 0.
+public struct Decimal {
+    /// The digits, with the sign: below `LIMIT`.
+    units: Int = 0
+    /// How many of them are after the point. The last one is not 0.
+    scale: Int = 0
+
+    /// Whether it is 0, however many places it has.
+    public var isZero: Bool { units == 0 }
+    /// Whether it is below 0.
+    public var isNegative: Bool { units < 0 }
+
+    /// Below 0 when this is the smaller, 0 when they are equal, above 0 otherwise.
+    public fun compare(other: Decimal) -> Int {
+        let whole = units / POWERS[scale]
+        let theirs = other.units / POWERS[other.scale]
+        if whole != theirs {
+            return if whole < theirs { -1 } else { 1 }
+        }
+        // (what is after the point, in units of the last place there can be)
+        let rest = units % POWERS[scale] * POWERS[DIGITS - scale]
+        let theirRest = other.units % POWERS[other.scale] * POWERS[DIGITS - other.scale]
+        if rest < theirRest { -1 } else if rest > theirRest { 1 } else { 0 }
+    }
+
+    /// The value without its sign.
+    public fun abs() -> Decimal = Decimal(units.abs(), scale)
+
+    /// Rounded to `places` digits after the point.
+    ///
+    /// ```
+    /// let x = decimal.exact("2.345")
+    /// print(x.rounded(2), x.rounded(2, by: .halfUp), x.rounded(0, by: .up))   // 2.34 2.35 3
+    /// ```
+    ///
+    /// @panics if `places` is not 0 to 18.
+    public fun rounded(places: Int, by: Rounding = .halfEven) -> Decimal {
+        assert(places >= 0 && places <= DIGITS, "a Decimal is rounded to 0 to 18 places, not {places}")
+        if places >= scale { self } else { made(cut(units, scale - places, by), places) }
+    }
+
+    /// The text with exactly `places` digits after the point, rounded where there are more:
+    /// `decimal.of(5).fixed(2)` is `5.00`.
+    public fun fixed(places: Int, by: Rounding = .halfEven) -> String {
+        let r = rounded(places, by)
+        written(r.units, r.scale, places)
+    }
+
+    /// Shared out in `count` parts that differ by one last place at most, and add up to the whole
+    /// again: 100 in 3 parts of 2 places is 33.34, 33.33 and 33.33.
+    ///
+    /// @panics if `count` is not above 0, or if the number has more than `places` places.
+    public fun shared(count: Int, places: Int) -> [Decimal] {
+        assert(count > 0, "a Decimal is shared out in 1 part or more, not {count}")
+        assert(scale <= places, "{self} has more than {places} places")
+        let all = unitsAt(places) ?? panic("{self} has too many digits for {places} places")
+        let left = (all % count).abs()
+        let one = if all < 0 { -1 } else { 1 }
+        (0..<count).map { i -> made(all / count + (if i < left { one } else { 0 }), places) }
+    }
+
+    /// The nearest `Double`: for charts and statistics, not for reckoning on with money.
+    public fun toDouble() -> Double = Double(units) / Double(POWERS[scale])
+
+    /// The whole part, without what is after the point.
+    public fun toInt() -> Int = units / POWERS[scale]
+
+    /// The shortest text that gives the same number: `2.5`, `-0.01`, `1200`.
+    public fun toString() -> String = written(units, scale, scale)
+
+    /// The coefficient with `places` digits after the point, as many as there are or more; nil when
+    /// it has too many digits.
+    fun unitsAt(places: Int) -> Int? {
+        let k = POWERS[places - scale]
+        if units.abs() > (LIMIT - 1) / k { nil } else { some(units * k) }
+    }
+}
+
+extension Decimal: Comparable {}
+
+extension Decimal: Add {
+    /// The sum, exact, with as many places as the one that has more.
+    public fun add(other: Decimal) -> Decimal {
+        if scale == other.scale && (units + other.units).abs() < LIMIT {
+            return made(units + other.units, scale)
+        }
+        // what is before the point and after it, each added up for itself
+        var whole = units / POWERS[scale] + other.units / POWERS[other.scale]
+        var rest = units % POWERS[scale] * POWERS[DIGITS - scale] +
+            other.units % POWERS[other.scale] * POWERS[DIGITS - other.scale]
+        whole += rest / LIMIT
+        rest %= LIMIT
+        // both of one sign
+        if whole > 0 && rest < 0 {
+            whole -= 1
+            rest += LIMIT
+        } else if whole < 0 && rest > 0 {
+            whole += 1
+            rest -= LIMIT
+        }
+        if whole.abs() >= LIMIT {
+            panic("{self} + {other} has more than 18 digits before the point")
+        }
+        let over = digitsOf(whole.abs())
+        let sum = if over == 0 { rest.abs() } else { cutWide(whole.abs(), rest.abs(), over) }
+        made(if whole < 0 || rest < 0 { -sum } else { sum }, DIGITS - over)
+    }
+}
+
+extension Decimal: Sub {
+    /// The difference, exact.
+    public fun sub(other: Decimal) -> Decimal = self + -other
+}
+
+extension Decimal: Neg {
+    /// The same amount with the other sign.
+    public fun neg() -> Decimal = Decimal(-units, scale)
+}
+
+extension Decimal: Mul {
+    /// The product, exact, with the places of both added.
+    public fun mul(other: Decimal) -> Decimal {
+        let (high, low) = wide(units.abs(), other.units.abs())
+        let one = if (units < 0) == (other.units < 0) { 1 } else { -1 }
+        var places = scale + other.scale
+        // the digits past the 18th, and those past the 18th place, are rounded away together
+        let over = digitsOf(high).max(places - DIGITS)
+        if over <= 0 {
+            return made(one * low, places)
+        }
+        places -= over
+        if places < 0 {
+            panic("{self} * {other} has more than 18 digits before the point")
+        }
+        made(one * cutWide(high, low, over), places)
+    }
+}
+
+extension Decimal: Div {
+    /// @panics if `other` is 0.
+    public fun div(other: Decimal) -> Decimal {
+        if other.isZero {
+            panic("{self} / 0")
+        }
+        let by = UInt64(other.units.abs())
+        var whole = units.abs() / other.units.abs()
+        var rest = UInt64(units.abs() % other.units.abs())
+        var places = scale - other.scale
+        // one digit after another, as on paper (a rest is below 10^18, ten of it fit in 64 bits)
+        while places < 0 || rest != 0 && places < DIGITS && whole < LIMIT / 10 {
+            if whole >= LIMIT / 10 {
+                panic("{self} / {other} has more than 18 digits before the point")
+            }
+            let next = rest * 10
+            whole = whole * 10 + Int(next / by)
+            rest = next % by
+            places += 1
+        }
+        let twice = rest * 2
+        if twice > by || twice == by && whole % 2 == 1 {
+            whole += 1
+        }
+        made(if isNegative == other.isNegative { whole } else { -whole }, places)
+    }
+}
+
+/// In a `@derive(Record)` struct: a column of text (`numeric` and `decimal` columns are read as text
+/// too) or of whole numbers.
+extension Decimal: record.RecordField {
+    /// Reads a `Decimal` from the text in a field of a record (`SELECT amount` kept as text).
+    public static fun fromField[R: record.RecordReader](r: R, at: Int, name: String) -> Result[Decimal, Error] =
+        if let .ok(text) = r.fieldText(at, name) {
+            parse(text).mapErr { why -> Error.msg("field {name}: {why}") }
+        } else {
+            r.fieldInt(at, name).map { n -> of(n) }
+        }
+}
+
+extension [Decimal] {
+    /// All of them together, 0 for none.
+    public fun total() -> Decimal {
+        var t = Decimal()
+        for x in self {
+            t += x
+        }
+        t
+    }
+}
+
+/// A whole number.
+///
+/// @panics if it has more than 18 digits.
+public fun of(n: Int) -> Decimal {
+    assert(n > -LIMIT && n < LIMIT, "{n} has more than 18 digits")
+    made(n, 0)
+}
+
+/// `n` counted in its last of `places` places: `decimal.scaled(1999, 2)` is 19.99, for amounts that
+/// are kept in cents.
+///
+/// @panics if `n` has more than 18 digits, or `places` is not 0 to 18.
+public fun scaled(n: Int, places: Int) -> Decimal {
+    assert(places >= 0 && places <= DIGITS, "a Decimal has 0 to 18 places, not {places}")
+    assert(n > -LIMIT && n < LIMIT, "{n} has more than 18 digits")
+    made(n, places)
+}
+
+/// Reads `12`, `-0.5`, `+3.20` or `.5`: digits and a point, no spaces, no separators of thousands, no
+/// exponent. A number that would have to be rounded is an error.
+public fun parse(text: String) fails String -> Decimal {
+    let wrong = "{text}: not a decimal number"
+    var cs = text.chars()
+    let isMinus = cs.first() == '-'
+    if isMinus || cs.first() == '+' {
+        cs = cs[1:]
+    }
+    var units = 0
+    // the zeros read since the last other digit: at the end of the number they do not count
+    var zeros = 0
+    var places = 0
+    var isPast = false
+    var digits = 0
+    for c in cs {
+        if c == '.' && !isPast {
+            isPast = true
+            continue
+        }
+        let d = if c.isAsciiDigit() { Int(c) - Int('0') } else { return err(wrong) }
+        digits += 1
+        if isPast && d == 0 {
+            zeros += 1
+            continue
+        }
+        for _ in 0..=zeros {
+            if units >= LIMIT / 10 {
+                return err("{text}: more than 18 digits")
+            }
+            units *= 10
+        }
+        places += if isPast { zeros + 1 } else { 0 }
+        zeros = 0
+        units += d
+        if places > DIGITS {
+            return err("{text}: more than 18 digits after the point")
+        }
+    }
+    if digits == 0 {
+        return err(wrong)
+    }
+    made(if isMinus { -units } else { units }, places)
+}
+
+/// The number written in the program: `decimal.exact("0.11")`. For a text from outside, [parse].
+///
+/// @panics if it is not a number that [parse] reads.
+public fun exact(text: String) -> Decimal = parse(text).unwrap()
+
+/// The decimal nearest to `x` with `places` digits after the point; nil for infinity, what is not a
+/// number, and more than 18 digits.
+public fun near(x: Double, places: Int) -> Decimal? {
+    if !x.isFinite() || places < 0 || places > DIGITS {
+        return nil
+    }
+    let units = (x * Double(POWERS[places])).round()
+    if units.abs() >= Double(LIMIT) { nil } else { some(made(Int(units), places)) }
+}
+
+/// `units` with `scale` places in the shortest form.
+fun made(units: Int, scale: Int) -> Decimal {
+    if units == 0 {
+        return Decimal()
+    }
+    var u = units
+    var s = scale
+    // (a coefficient that was rounded up to 10^18 ends in zeros too)
+    while s > 0 && u % 10 == 0 {
+        u /= 10
+        s -= 1
+    }
+    if u.abs() >= LIMIT {
+        panic("more than 18 digits before the point")
+    }
+    Decimal(u, s)
+}
+
+/// `units` without its last `n` digits, rounded; `n` is 1 to 18.
+fun cut(units: Int, n: Int, by: Rounding) -> Int {
+    let k = POWERS[n]
+    let kept = units / k
+    let rest = (units % k).abs()
+    let goesOn = when by {
+        .halfEven -> rest > k / 2 || rest == k / 2 && kept % 2 != 0
+        .halfUp -> rest >= k / 2
+        .down -> false
+        .up -> rest > 0
+    }
+    if !goesOn { kept } else if units < 0 { kept - 1 } else { kept + 1 }
+}
+
+/// The product of two numbers below 10^18, as (how many 10^18, the rest).
+fun wide(a: Int, b: Int) -> (Int, Int) {
+    let (a1, a0) = (a / HALF, a % HALF)
+    let (b1, b0) = (b / HALF, b % HALF)
+    let middle = a1 * b0 + a0 * b1
+    let low = middle % HALF * HALF + a0 * b0
+    (a1 * b1 + middle / HALF + low / LIMIT, low % LIMIT)
+}
+
+/// `high * 10^18 + low` without its last `n` digits, the nearest, a tie to the even one. What is left
+/// has 18 digits or fewer; `n` may be up to 36.
+fun cutWide(high: Int, low: Int, n: Int) -> Int {
+    if n < DIGITS {
+        let k = POWERS[n]
+        let kept = high * POWERS[DIGITS - n] + low / k
+        return nearest(kept, low % k, k, false)
+    }
+    // all of `low` goes, and the last digits of `high`
+    let k = POWERS[n - DIGITS]
+    if k == 1 {
+        return nearest(high, low, LIMIT, false)
+    }
+    nearest(high / k, high % k, k, low > 0)
+}
+
+/// `kept` and `rest / whole` more (and a little, when `hasMore`), to the nearest.
+fun nearest(kept: Int, rest: Int, whole: Int, hasMore: Bool) -> Int {
+    let half = whole / 2
+    if rest > half || rest == half && (hasMore || kept % 2 == 1) { kept + 1 } else { kept }
+}
+
+fun digitsOf(n: Int) -> Int {
+    var d = 0
+    while d < DIGITS && n >= POWERS[d] {
+        d += 1
+    }
+    d
+}
+
+/// The text of `units` with `scale` places, and zeros up to `places`.
+fun written(units: Int, scale: Int, places: Int) -> String {
+    let sign = if units < 0 { "-" } else { "" }
+    let u = units.abs()
+    let whole = u / POWERS[scale]
+    if places == 0 {
+        return "{sign}{whole}"
+    }
+    let rest = "{u % POWERS[scale]}"
+    let digits = if scale == 0 { "" } else { "0".repeat(scale - rest.count) + rest }
+    "{sign}{whole}.{digits}{"0".repeat(places - scale)}"
+}

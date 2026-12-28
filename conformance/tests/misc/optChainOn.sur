@@ -1,0 +1,54 @@
+// after `x?.` the whole chain goes on with the value; any `nil` on the way gives `nil`
+struct Req {
+    q: String?
+    fun query(name: String) -> String? = self.q
+}
+
+struct User {
+    name: String
+    friend: Friend?
+    tags: [String] = []
+    fun older(by: Int) -> User = User("{self.name}+{by}", friend: self.friend, tags: self.tags)
+}
+
+struct Friend {
+    name: String
+    nick: String?
+}
+
+fun limit(r: Req) -> Int = r.query("limit")?.parseInt().ok() ?? 20
+
+fun isForm(kind: String?) -> Bool = kind?.trim().lowercased().startsWith("multipart/") ?? false
+
+fun nick(u: User?) -> String? = u?.friend?.nick?.uppercased().trim()
+
+fun leaves(u: User?) -> String? {
+    let n = u?.friend?.nick?
+    "{n}!"
+}
+
+fun main() {
+    print(limit(Req(nil)), limit(Req("5")), limit(Req("x")))
+    print(isForm(nil), isForm(" MultiPart/form-data"), isForm("text/plain"))
+    let u: User? = User("Ana", friend: Friend("Budi", nick: " bud "), tags: ["a", "b"])
+    let none: User? = nil
+    print(nick(u) ?? "-", nick(none) ?? "-", nick(User("C", friend: nil)) ?? "-")
+    print(leaves(u) ?? "-", leaves(none) ?? "-")
+    print(u?.older(1).older(by: 2).name ?? "-", none?.older(1).name ?? "-")
+    print(u?.tags.map { t -> t + "!" }.join(",") ?? "-", none?.tags.count ?? 0)
+    print(u?.tags[1] ?? "-", u?.friend.isSome(), none?.friend.isNone())
+    print(u?.name.unwrapOr("x"), none?.name.unwrapOr("x"))
+    // over several lines
+    let long = u?.name
+        .lowercased()
+        .replace("a", "o")
+    print(long ?? "-")
+    if u?.tags.contains("a") ?? false {
+        print("in a head")
+    }
+    // each link is worked out once, and nothing after a `nil`
+    var n = 0
+    let text: String? = nil
+    let _ = text?.replace("a", { n += 1; "b" }()).trim()
+    print(n)
+}

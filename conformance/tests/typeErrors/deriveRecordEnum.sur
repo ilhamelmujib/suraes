@@ -1,0 +1,10 @@
+// expect: uses @derive(Record), but its cases have no raw values
+// An enum without raw values has nothing that a record could hold.
+@derive(Record)
+enum Status {
+    open
+    done
+}
+
+fun main() {
+}

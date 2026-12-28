@@ -395,6 +395,9 @@ export async function runWasi(wasm, opts = {}) {
       : () => 0,
     task_wait: jspi ? new WebAssembly.Suspending(wait) : () => -1,
     task_wake: (s) => waits.get(s)?.(),
+    // no debugger here (a host with one gives `opts.debugger`: `say` is async, see docs/web-host.md)
+    debug_say: opts.debugger ? new WebAssembly.Suspending((p, n, mail) => opts.debugger.say(u8().slice(p >>> 0, (p >>> 0) + n), mail >>> 0, view())) : () => -1,
+    debug_take: opts.debugger ? (p, cap) => opts.debugger.take(p >>> 0, cap >>> 0, u8()) : () => 0,
     // no network here: a request fails at once with the message `http_error` gives (docs/web-host.md)
     http_start: () => -1,
     http_status: () => -1,
@@ -468,7 +471,7 @@ export async function runWasi(wasm, opts = {}) {
   const instance = await WebAssembly.instantiate(module, imports);
   memory = instance.exports.memory;
   try {
-    if (reads || (jspi && imports.env.task_wait)) {
+    if (reads || (jspi && (imports.env.task_wait || opts.debugger))) {
       if (instance.exports.sr_wasm_task_run) runTask = WebAssembly.promising(instance.exports.sr_wasm_task_run);
       const main = WebAssembly.promising(instance.exports._start)();
       await Promise.race([main, failed]);

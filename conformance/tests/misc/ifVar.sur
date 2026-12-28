@@ -1,0 +1,61 @@
+// `if var x = e`: a name of its own for the value, that can be changed
+struct P {
+    x: Int = 0
+    l: [Int] = []
+}
+
+enum Shape {
+    dot
+    box(Int, Int)
+}
+
+fun size(s: Shape) -> Int {
+    if var .box(w, h) = s {
+        w += 1
+        h *= 2
+        return w * h
+    }
+    0
+}
+
+fun main() {
+    let o: Int? = 3
+    if var v = o {
+        v += 1
+        print(v, o)
+    }
+    let p: P? = P(x: 1, l: [1])
+    if var p {
+        p.x = 5
+        p.l.append(2)
+        print(p)
+    }
+    print(p)
+    if var v = o && v > 2 && let q = p {
+        let add = { v += q.x * 10 }
+        add()
+        add()
+        print(v)
+    } else {
+        print("none")
+    }
+    print(size(.box(2, 3)), size(.dot))
+    if let (var a, b) = (1, 2) {
+        a += b
+        print(a)
+    }
+    var left = [3, 1, 2]
+    while var n = left.removeLast() {
+        n *= 2
+        print(n)
+    }
+    let shown = if var [first, ..rest] = [1, 2, 3] {
+        first = 10
+        rest.append(4)
+        "{first} {rest}"
+    } else {
+        ""
+    }
+    print(shown)
+    print([if var v = o { v }, 0])
+}

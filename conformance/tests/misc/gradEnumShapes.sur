@@ -1,0 +1,95 @@
+// Enums as Params: recursive and generic ones, by hand, in tuples and lists; run 1 takes a step with another case.
+import std.ai.*
+import std.ai.optim.{Adam}
+import std.env
+
+enum Tree {
+    leaf(Double)
+    node(at: Double, left: Tree, right: Tree)
+    empty
+
+    fun value(x: Double) -> Double = when self {
+        .leaf(v) -> v
+        .node(at, l, r) -> l.value(x) * (at - x) + r.value(x) * at
+        .empty -> 0.0
+    }
+}
+
+enum Wrap[T] {
+    one(T)
+    many([T])
+    none
+}
+
+enum Shape {
+    circle(r: Double)
+    square(side: Double)
+}
+
+enum Kind { plain, bold }
+
+struct Head {
+    w: Wrap[Float[?]]
+    all: (Wrap[Float], [Wrap[Float]])
+    kind: Kind
+}
+
+struct Forest { trees: [Tree] }
+
+fun loss(t: Tree, x: Double) -> Double = (t.value(x) - 1.0) ** 2.0
+fun treeLoss(f: Forest, xs: [Double]) -> Double {
+    var s = 0.0
+    for x in xs { for t in f.trees { s += (t.value(x) - x) ** 2.0 } }
+    s
+}
+fun headLoss(h: Head, x: Float[?]) -> Float {
+    var s = zeros(1).sum()
+    when h.w {
+        .one(w) -> { s = s + (w * x).sum() }
+        .many(ws) -> for w in ws { s = s + (w * x).sum() }
+        .none -> {}
+    }
+    if let .one(a) = h.all.0 { s = s * a }
+    for w in h.all.1 {
+        if let .many(xs) = w { for x in xs { s = s + x * x } }
+    }
+    if h.kind == .bold { s = s * 2.0 }
+    s
+}
+fun area(k: Double, s: Shape) -> Double = k * (when s {
+    .circle(r) -> 3.0 * r * r
+    .square(side) -> side * side
+})
+
+fun fit[M: Params](start: M, g: (M) -> M) -> M {
+    var m = start
+    for _ in 0..<3 { m -= 0.1 * g(m) }
+    m
+}
+
+fun main() {
+    let t = Tree.node(at: 2.0, left: .leaf(3.0), right: .node(at: 0.5, left: .leaf(1.0), right: .empty))
+    let (v, g) = valueAndGrad(loss)(t, 1.0)
+    print(v, g)
+    print(t - 0.5 * g)
+    print(2.0 * t, t / 2.0, t + t)
+    var f = Forest(trees: [t, .empty, .leaf(0.2)])
+    let before = treeLoss(f, [0.5, 1.0])
+    var opt = Adam(lr: 0.05)
+    for _ in 0..<100 { opt.step(&f, grad(treeLoss)(f, [0.5, 1.0])) }
+    print(treeLoss(f, [0.5, 1.0]) < 0.3 * before, f.numParams(), t)
+    var alone = t
+    for _ in 0..<50 { opt.step(&alone, grad(loss)(alone, 1.0)) }
+    print(loss(alone, 1.0) < v)
+    let h = Head(w: .many([ones(2), full(2, value: 2.0)]), all: (.one(3.0), [.none, .many([1.0, 2.0]), .many([])]), kind: .bold)
+    print(grad(headLoss)(h, tensor([1.0, 2.0])))
+    print(h - 1.0)
+    print(grad(area)(2.0, .circle(r: 2.0)), grad(area, wrt: 1)(2.0, .square(side: 3.0)), grad(area, wrt: (0, 1))(2.0, .square(side: 3.0)))
+    let near = fit(t) { m -> grad(loss)(m, 1.0) }.value(1.0)
+    print("{near:.6}")
+    f.save("gradEnumForest.safetensors").unwrap()
+    print("{Forest.load("gradEnumForest.safetensors").unwrap()}" == "{f}")
+    h.save("gradEnumHead.safetensors").unwrap()
+    print(Head.load("gradEnumHead.safetensors"))
+    if env.args().get(1) == "1" { print(t - Tree.leaf(1.0)) }
+}

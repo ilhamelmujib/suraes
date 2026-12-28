@@ -1,0 +1,31 @@
+@@@ run
+@@@ stdout
+rss some("2.0") nil
+some("News & more – 😀") nil
+["title", "item", "item", "empty"]
+["1", "2"] some("a < b \"c\" 'd'")
+some("<p>1 & 2</p>") some("R&D &nbsp;&big; at&t;")
+[some("&"), some("’"), some("😀"), nil, nil, nil]
+true <item id="1" note="a &lt; b &quot;c&quot; 'd'"><content:encoded>&lt;p&gt;1 &amp; 2&lt;/p&gt;</content:encoded></item>
+<a href="/?x=1&amp;y=&quot;2&quot;">1 &lt; 2<br/></a>
+<é ü="ö">ß</é> x&#0;&#xD800;&#x110000;&#;&#xZ;&#12a;&;
+xml, line 1: there is no element
+xml, line 1: text outside the element around everything
+xml, line 3: </a> stands where <b> is to be closed
+xml, line 3: <a> is not closed
+xml, line 1: </a> closes nothing
+xml, line 1: something follows the element around everything
+xml, line 1: something follows the element around everything
+xml, line 1: the attribute `x` has no value
+xml, line 1: the value of `x` is not in quotes
+xml, line 1: the attribute `x` stands twice
+xml, line 1: the value of `x` has no end
+xml, line 1: a name is missing
+xml, line 1: a comment has no end
+xml, line 1: a CDATA section has no end
+xml, line 1: a declaration has no end
+xml, line 1: a name is missing
+xml, line 1: <a has no end
+false
+xml, line 1: elements lie more than 500 deep
+true

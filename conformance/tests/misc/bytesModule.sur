@@ -1,0 +1,35 @@
+// std.bytes: numbers in binary data, both byte orders, bulk reads, errors at the end
+import std.bytes
+
+fun round(isBig: Bool) fails {
+    var w = bytes.Writer(isBig: isBig)
+    w.uint8(200)
+    w.uint16(0xabcd)
+    w.uint32(0xdeadbeef)
+    w.uint32(-5)
+    w.int64(-1234567890123456789)
+    w.int64(0x0102030405060708)
+    w.float32(-1.5)
+    w.float64(0.1)
+    w.text("héé")
+    print(w.data)
+    var r = bytes.Reader(data: w.data, isBig: isBig)
+    print(r.uint8()?, r.uint16()?, r.uint32()?, r.int32()?, r.int64()?, r.int64()?, r.float32()?, r.float64()?, r.text(5)?, r.left, r.isAtEnd)
+}
+
+fun main() fails {
+    round(false)?
+    round(true)?
+    var w = bytes.Writer()
+    w.float32s([1.0, -2.5, 3.25])
+    w.float64s([1.0e300, -0.0])
+    w.int32s([-1, 2147483647, -2147483648])
+    w.int64s([-1, 9223372036854775807])
+    var r = bytes.Reader(data: w.data)
+    print(r.float32s(3)?, r.float64s(2)?, r.int32s(3)?, r.int64s(2)?)
+    print(r.uint8(), r.float32s(4611686018427387904), r.float32s(-1), r.skip(-3))
+    var s = bytes.Reader(data: [0xff, 0x41, 0x80, 0x7f, 0xfe, 0xff], at: 0)
+    print(s.text(2), s.at, s.int8()?, s.text(1)?, s.int8()?, s.int8()?, s.int16()?, s.int16())
+    print(bytes.Reader(data: [1], at: 9).left)
+    ok(())
+}

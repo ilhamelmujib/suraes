@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img alt="status: pre-beta" src="https://img.shields.io/badge/status-pre--beta-c9a45c?style=flat-square">
+  <img alt="status: pre-beta" src="https://img.shields.io/badge/status-pre--beta-9fbab4?style=flat-square">
   <img alt="platforms" src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux%20%C2%B7%20WebAssembly-0e1512?style=flat-square">
   <img alt="self-hosted" src="https://img.shields.io/badge/compiler-self--hosted-0e1512?style=flat-square">
   <a href="https://ilhamelmujib.github.io/suraes/play/"><img alt="playground" src="https://img.shields.io/badge/try%20it-in%20the%20browser-0e1512?style=flat-square"></a>
@@ -145,7 +145,7 @@ Neovim, Emacs and Sublime Text install from this repository: [editors/](editors/
 
 ## Packages
 
-Fifty packages for databases, messaging, storage, the web, AI and apps, written in Suraes with
+Sixty-nine packages for databases, messaging, storage, the web, AI and apps, written in Suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -449,6 +449,122 @@ Add one with `suraes add postgres`:
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/gemini">gemini</a></b><br>
       Google's Gemini models: conversations, answers as your structs, functions as tools, streams, pictures, speech and embeddings.
     </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-discord.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/discord">discord</a></b><br>
+      Apps for Discord: slash commands, buttons, menus and forms, messages with embeds and files, and events.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-neo4j.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/neo4j">neo4j</a></b><br>
+      Neo4j and Memgraph: nodes that come back as your structs, transactions that are tried again when that is safe, and clusters.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-qdrant.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/qdrant">qdrant</a></b><br>
+      Qdrant, the vector database: search by meaning, by words, or both at once, among your own structs.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-whatsapp.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/whatsapp">whatsapp</a></b><br>
+      WhatsApp for your business: messages, buttons, menus, files and templates, and what people write back.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-github.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/github">github</a></b><br>
+      GitHub: issues, pull requests, files and releases, bots as GitHub apps, and webhooks that are checked.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-meilisearch.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/meilisearch">meilisearch</a></b><br>
+      Meilisearch: search that forgives typing mistakes, with filters and counts, among your own structs.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-ollama.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ollama">ollama</a></b><br>
+      Ollama: language models on your own computer, with answers as your own structs.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-influxdb.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/influxdb">influxdb</a></b><br>
+      InfluxDB 3: measurements with their time, as your own structs.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-sheets.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sheets">sheets</a></b><br>
+      Google Sheets: the rows of a table as your own structs.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-sentry.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sentry">sentry</a></b><br>
+      Errors, panics and crashes told to Sentry, with their functions.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-notion.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/notion">notion</a></b><br>
+      The pages of a Notion database as your own structs, and their text as Markdown.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-firestore.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/firestore">firestore</a></b><br>
+      Cloud Firestore of Firebase: documents as your own structs, transactions, and changes as they happen.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-docker.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/docker">docker</a></b><br>
+      Containers that are ready when you get them and gone when you are done; commands, logs, files and images.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-kubernetes.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/kubernetes">kubernetes</a></b><br>
+      What runs in a cluster as your own structs: manifests applied, roll-outs, logs, commands in a pod and watching.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-vault.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/vault">vault</a></b><br>
+      HashiCorp Vault and OpenBao: secrets as your own structs, and accounts that are renewed and replaced before they end.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-pubsub.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pubsub">pubsub</a></b><br>
+      Google Cloud Pub/Sub: your own structs as messages, sending that groups by itself, and a stop that loses nothing.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-etcd.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/etcd">etcd</a></b><br>
+      etcd: your own structs under keys, transactions, changes of which none is missed, and locks that a write can prove.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-supabase.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/supabase">supabase</a></b><br>
+      Supabase: tables as your own structs, people who stay signed in, files, rooms, and rows in memory that change when the table does.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-azblob.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/azblob">azblob</a></b><br>
+      Azure Blob Storage: your own structs, large files, links, and locks that Azure itself guards.
+    </td>
+    <td width="50%" valign="top"></td>
   </tr>
 </table>
 

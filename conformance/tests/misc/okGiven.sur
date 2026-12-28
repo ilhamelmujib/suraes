@@ -1,0 +1,48 @@
+// Where a `Result` is asked for, a value stands for `ok(value)` also as an argument, a field, an element
+// and in an assignment; what is a `Result` already is passed on as it is.
+enum Told {
+    loaded([Int]) fails
+    saved() fails
+    found(Int?) fails String
+    named(id: Int, result: Int fails)
+    closed
+}
+
+struct Slot {
+    last: Int fails = 0
+    done: fails = ()
+}
+
+fun put(n: Int) fails -> Int = if n < 0 { err(Error.msg("less")) } else { n }
+
+fun told(t: Told) -> String = when t {
+    .loaded(ok(l)) -> "loaded {l}"
+    .loaded(err(e)) -> "not loaded: {e}"
+    .saved(r) -> "saved {r.isOk()}"
+    .found(ok(n)) -> "found {n ?? -1}"
+    .found(err(e)) -> "not found: {e}"
+    .named(_, r) -> "named {r.isOk()}"
+    .closed -> "closed"
+}
+
+fun show[T](r: T fails) -> String where T: Display = when r { ok(x) -> "{x}", err(e) -> e.message() }
+
+fun main() {
+    print(told(.loaded([1, 2])), told(.loaded(err(Error.msg("off")))), told(.saved(())), told(.saved(err(Error.msg("full")))))
+    print(told(.found(3)), told(.found(nil)), told(.found(err("lost"))))
+    print(told(.named(id: 1, result: 4)), told(.named(id: 1, result: put(-1))), told(.named(id: 1, result: put(1))))
+    print(show(5), show(put(6)), show(put(-6)), show("text"))
+    var s = Slot()
+    print(s.last.isOk(), s.done.isOk())
+    s.last = 7
+    s.last = put(-1)
+    s.done = ()
+    print(s.last.isOk(), s.done.isOk(), Slot(last: 9).last.unwrap())
+    let one: Int fails = if s.last.isOk() { 1 } else { err(Error.msg("no")) }
+    let all: [Int fails] = [1, put(2), put(-3)]
+    let by: [String: Int fails] = ["a": 1, "b": put(-1)]
+    print(one.isErr(), all.map { it.isOk() }, by["a"].isOk(), by["b"].isOk())
+    let f: (Int fails) -> Bool = { r -> r.isOk() }
+    print(f(3), f(put(-3)))
+    assertEq(put(4).ok(), 4)
+}

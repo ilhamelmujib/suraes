@@ -1,0 +1,7 @@
+// expect: this `let` pattern does not match every value: `ok(nil)` is not covered
+fun g() fails -> Int? = 3
+
+fun main() {
+    let .some(x) = g() else { _ -> return }
+    print(x)
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- A new icon: the S of the new Suraes logo, for the plugin and `.sur` files.
+
 ## 0.1.2
 
 - **Tools | Set Up Hermes (Free AI Agent)**: installs the Hermes agent with free models and

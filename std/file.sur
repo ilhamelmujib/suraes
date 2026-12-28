@@ -33,12 +33,13 @@ public class File: Drop {
     /// Opens the file at `path` for reading and writing, creating it (empty) when it
     /// does not exist and `create` is true; with `readOnly`, for reading only (a file the
     /// program may not change, such as the files a web server sends: `create` is then
-    /// ignored, and writing fails).
-    public static fun open(path: String, create: Bool = true, readOnly: Bool = false) -> Result[File, Error] {
+    /// ignored, and writing fails). A file that is created gets the permissions `mode` (Unix; less what the
+    /// umask takes): `mode: 0o600` for one that only this user may read, such as a private key.
+    public static fun open(path: String, create: Bool = true, readOnly: Bool = false, mode: Int = 0o644) -> Result[File, Error] {
         unsafe {
             let c = cString(path)
             let flags = if readOnly { oExtra() } else { 2 | (if create { oCreat() } else { 0 }) | oExtra() }
-            let fd = Int(cOpen(c, Int32(flags), 420))
+            let fd = Int(cOpen(c, Int32(flags), Int32(mode)))
             cFree(c)
             if fd < 0 {
                 return err(failure(path, errno()))
