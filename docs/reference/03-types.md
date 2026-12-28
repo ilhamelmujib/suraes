@@ -31,7 +31,9 @@ the new one, and `suraes fmt --migrate` rewrites them:
 | `Float` | `f32` | `Float16` `BFloat16` | `f16` `bf16` |
 | `String` | `str` | `Bool` `Char` | `bool` `char` |
 
-`Float` is 32-bit; `Double` is the default for floating-point literals. A
+`Float` is 32-bit: every operation on `Float`s rounds to 32 bits, and one prints with its
+own shortest digits (`print(Float(0.1))` is `0.1`; `Double(Float(0.1))` is
+`0.10000000149011612`). `Double` is the default for floating-point literals. A
 tensor type uses them too: `Float[B, 784]`, `Int64[?]`.
 
 **There is no `null`.** A value that may be absent has type `T?` (§3.6).
@@ -46,7 +48,8 @@ tensor type uses them too: `Float[B, 784]`, `Int64[?]`.
 
 ### Floating-point arithmetic
 - Operations follow IEEE-754 with rounding to nearest. Division by zero gives `inf` or `nan`, not a panic.
-- **`a * b + c` may be fused**, as in Go and in C compilers by default: on arm64 the compiler computes `a * b + c`, `c - a * b`, and `a * b - c` with one fused multiply-add, rounded once instead of twice. That is faster and at least as accurate, but the last bit of a result can differ from a target that does not fuse (x86-64 and WebAssembly). The tensor functions of `std.ai` never fuse, so a program with a `seed` computes the same tensors on every target.
+- **`a * b + c` may be fused**, as in Go and in C compilers by default: on arm64 the compiler computes `a * b + c`, `c - a * b`, and `a * b - c` with one fused multiply-add, rounded once instead of twice. That is faster and at least as accurate, but the last bit of a result can differ from a target that does not fuse (x86-64 and WebAssembly). The tensor functions of `std.ai` never fuse, so a program with a `seed` computes the same tensors on every target. Operations on `Float`s are never fused.
+- `sum()` of `Float`s adds them up as `Double`s and rounds once, at the end.
 
 ### Conversions
 **There are no implicit numeric conversions between variables.** Conversions are always explicit and are written like a call to the type name:
@@ -93,6 +96,7 @@ If a literal does not fit in the target type, it is a compile error: `let b: UIn
 
 A list of one value many times is `List.filled(64, 0)`. Arrays of a fixed size (`[T; N]`) are read by the parser, but there are none yet.
 
+- **A list keeps its numbers in the size of their type:** an element of `[UInt8]`, `[Int8]` and `[Bool]` takes 1 byte, of `[Int16]` and `[UInt16]` 2, of `[Int32]`, `[UInt32]` and `[Float]` 4, and of `[Int]`, `[UInt64]` and `[Double]` 8. For millions of numbers the narrow type is the smaller and often the faster one; a single variable takes a register whatever its type.
 - **An out-of-bounds index → panic.** The safe version is `xs.get(i)` → `T?`.
 - **Slicing** `xs[a:b]`, `xs[:k]`, `xs[::2]` → a new list (sharing the buffer through CoW, so it is cheap).
 - **The parts of a tuple can have names:** `fun best() -> (row: Int, loss: Double)`, read as `best().row`. All parts have one, or none. The names are labels: a tuple without names fits a type with them and the other way round, also inside a list or map (`let rows: [(row: Int, loss: Double)] = ids.zip(losses)`), and `==`, order, map keys and JSON (an array) do not look at them. Two tuples whose names differ, or stand in another order, do not fit. `let (r, l) = t` goes by position. `print` shows the names where the type of the value has them; a generic function (`fun show[T](x: T)`) does not know them. For a value with methods, defaults or a JSON object of its own, declare a struct.

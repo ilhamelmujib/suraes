@@ -1,0 +1,87 @@
+// std.fs.watch: what is made, changed, moved and deleted in a folder and the folders in it, what
+// is left out, waiting with a limit, and closing while a task waits.
+
+import std.fs
+import std.fs.watch.{Watcher}
+import std.time
+
+/// Waits until everything in `wanted` was told of (or 10 seconds passed), and says what was not.
+fun missing(w: Watcher, wanted: [String]) -> [String] {
+    var left = wanted
+    let begin = time.now()
+    while !left.isEmpty && time.now() - begin < 10.0 {
+        let paths = w.wait(1.0)
+        left = left.filter { !paths.contains(it) }
+        for p in paths {
+            if p.contains("skipped") { print("told of {p}") }
+            if !p.startsWith("suraes_fs_watch/top") { print("not below the folder: {p}") }
+        }
+    }
+    left
+}
+
+fun main() -> Result[(), Error] {
+    if fs.exists("suraes_fs_watch") {
+        print("suraes_fs_watch is there already")
+        return ok(())
+    }
+    let top = "suraes_fs_watch/top"
+    fs.mkdir("{top}/a/deep")?
+    fs.mkdir("{top}/skipped")?
+    fs.writeText("{top}/a/old.txt", "old")?
+    let w = Watcher.open(top, skip: ["skipped"])?
+    // (the system may still tell of what was just made)
+    while !w.wait(0.5).isEmpty {}
+    let begin = time.now()
+    print(w.wait(0.2), time.now() - begin >= 0.19)
+
+    fs.writeText("{top}/new.txt", "1")?
+    fs.writeText("{top}/a/deep/new.txt", "1")?
+    fs.writeText("{top}/skipped/new.txt", "1")?
+    print("made", missing(w, ["{top}/new.txt", "{top}/a/deep/new.txt"]))
+    fs.appendText("{top}/a/old.txt", " and new")?
+    print("changed", missing(w, ["{top}/a/old.txt"]))
+    fs.rename("{top}/new.txt", "{top}/a/moved.txt")?
+    print("moved", missing(w, ["{top}/new.txt", "{top}/a/moved.txt"]))
+    fs.remove("{top}/a/moved.txt")?
+    print("deleted", missing(w, ["{top}/a/moved.txt"]))
+    // a folder that is made later is watched too, also under another name
+    fs.mkdir("{top}/b/c")?
+    fs.writeText("{top}/b/c/one.txt", "1")?
+    print("in a new folder", missing(w, ["{top}/b/c/one.txt"]))
+    fs.writeText("{top}/b/c/two.txt", "2")?
+    print("and after that", missing(w, ["{top}/b/c/two.txt"]))
+    fs.rename("{top}/b", "{top}/renamed")?
+    print("a folder moved", missing(w, ["{top}/renamed"]))
+    fs.writeText("{top}/renamed/c/three.txt", "3")?
+    print("in the moved one", missing(w, ["{top}/renamed/c/three.txt"]))
+    // many at once
+    for i in 0..<500 {
+        fs.writeText("{top}/a/deep/{i}", "x")?
+    }
+    print("many", missing(w, (0..<500).map({ "{top}/a/deep/{it}" }).toList()).count)
+    // a task that waits ends when the watcher is closed
+    while !w.wait(0.5).isEmpty {}
+    scope {
+        let t = spawn w.next()
+        time.sleep(0.2)
+        w.close()
+        print(t.join(), w.next(), w.wait(0.1))
+    }
+    // only the folder itself
+    let one = Watcher.open(top, deep: false)?
+    while !one.wait(0.5).isEmpty {}
+    fs.writeText("{top}/a/below.txt", "1")?
+    fs.writeText("{top}/beside.txt", "1")?
+    var seen = Set[String]()
+    while !seen.contains("{top}/beside.txt") {
+        for p in one.wait(1.0) { seen.insert(p) }
+    }
+    for p in one.wait(0.3) { seen.insert(p) }
+    one.close()
+    print("one folder", seen.contains("{top}/a/below.txt"))
+    if let err(e) = Watcher.open("{top}/a/old.txt") { print(e.message()) }
+    if let err(e) = Watcher.open("{top}/nope") { print(e.message()) }
+    fs.removeFolder("suraes_fs_watch")?
+    ok(())
+}

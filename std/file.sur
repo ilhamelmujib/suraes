@@ -18,7 +18,6 @@
 //! A `File` is closed when its last reference goes away (or by `close`). It is meant
 //! for one task at a time: share it between tasks behind a `Mutex`.
 
-import std.net
 import std.unsafe as mem
 
 /// An open file, read and written at positions.
@@ -160,7 +159,7 @@ fun failure(path: String, code: Int) -> Error {
             bytes.append(p.offset(i).read())
             i += 1
         }
-        let text = net.text(bytes) ?? "error"
+        let text = textOf(bytes) ?? "error"
         Error.msg("{path}: {text} (os error {code})")
     }
 }
@@ -259,3 +258,13 @@ unsafe fun cTruncate(fd: Int32, size: Int) -> Int32
 @cfg("windows")
 @extern("_chsize_s")
 unsafe fun cTruncate(fd: Int32, size: Int) -> Int32
+
+/// The text that `bytes` are, or `nil` when they are not valid UTF-8 (as `net.text`: `std.net` is
+/// large, and every program that reads a file would wait for it).
+unsafe fun textOf(bytes: [UInt8]) -> String? {
+    let w = srText(bytes, 0, bytes.count)
+    if w == 0 { nil } else { some(mem.transmute[String](w)) }
+}
+
+@extern("sr_net_text")
+unsafe fun srText(b: [UInt8], from: Int, to: Int) -> Int

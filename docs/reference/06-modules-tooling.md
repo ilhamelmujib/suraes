@@ -118,7 +118,7 @@ fun main() {
 | `@deprecated("use x")` | Warning on use |
 | `@allow(slow)` | Turn off the slow-code errors inside this function (see below) |
 | `@allow(lint)`, `@deny(lint)` | Configure lints |
-| `@cfg(os: "linux")` | Conditional compilation |
+| `@cfg("linux")`, `@cfg("macos", "linux")`, `@cfg("!wasm32")` | Only for this system or processor, one of these, or all but this one: before a function, a method, a type, an extension or a constant. Several `@cfg` have to hold together |
 | `@no_grad`, `@custom_grad(f)` | Autodiff control (see 07 §7.5) |
 | `@kernel` | **(planned after 0.1)** Function compiled for the GPU ([07 §7.8](07-ai.md#78-custom-gpu-kernels-planned-after-01)) |
 | `@export("name")` | Export a function with the C ABI under the symbol `name` |

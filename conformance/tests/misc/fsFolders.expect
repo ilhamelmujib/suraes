@@ -1,0 +1,26 @@
+@@@ run
+@@@ stdout
+.hidden folder suraes_fs_folders/.hidden
+a folder suraes_fs_folders/a
+  deep folder suraes_fs_folders/a/deep
+    two.txt file suraes_fs_folders/a/deep/two.txt
+  one.txt file suraes_fs_folders/a/one.txt
+b.txt file suraes_fs_folders/b.txt
+empty folder suraes_fs_folders/empty
+8 ["deep", "one.txt"] true
+["no.txt", "two.txt"]
+file 5000 true true
+folder
+5000
+hello
+true
+suraes_fs_folders/b.txt: cannot be copied onto itself
+suraes_fs_folders/a: only a file can be copied
+suraes_fs_folders/nope: No such file or directory (os error 2)
+true
+suraes_fs_folders/b.txt: not a folder
+suraes_fs_folders/a/.: is not deleted: it is a whole disk, or the folder one is in
+suraes_fs_folders/nope some("suraes_fs_folders/nope: No such file or directory (os error 2)")
+3000 true true
+false true
+false

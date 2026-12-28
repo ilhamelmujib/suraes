@@ -1616,102 +1616,19 @@ extension Channel[T] {
     fun isClosed() -> Bool
 }
 
-/// File system access: reading and writing files and directories.
-///
-/// Paths are strings, relative to the current directory unless absolute. Failures are
-/// returned as `err` with the message `<path>: <reason> (os error N)`, for example
-/// `data.txt: No such file or directory (os error 2)`. A path containing a NUL byte is an
-/// error too.
-///
-/// ```suraes
-/// import std.fs
-///
-/// fun main() -> Result[(), Error] {
-///     fs.mkdir("out/logs")?
-///     fs.writeText("out/logs/run.txt", "loss 0.25\n")?
-///     let text = fs.readText("out/logs/run.txt")?
-///     print(text.trim())              // loss 0.25
-///     print(fs.listDir("out/logs")?)   // ["run.txt"]
-///     fs.remove("out/logs/run.txt")?
-///     print(fs.exists("out/logs/run.txt"))  // false
-///     ok(())
-/// }
-/// ```
-extension std.fs {
-    /// Reads a whole file as text.
-    ///
-    /// @return the contents, or `err` if the file cannot be read or is not valid UTF-8
-    ///   (`<path>: stream did not contain valid UTF-8`).
+/// What `std.fs` (`std/fs.sur`) calls.
+extension std.sysfs {
     fun read_text(path: String) -> Result[String, Error]
-
-    /// Reads a whole file as bytes, for files that are not text (images, model weights).
-    ///
-    /// @return the contents, one `UInt8` an element, or `err` if the file cannot be read
     fun read_bytes(path: String) -> Result[[UInt8], Error]
-
-    /// Writes `text` to a file, creating it or replacing its contents.
-    ///
-    /// The parent directory must exist. A new file gets permissions `0666`, reduced by the
-    /// process umask.
     fun write_text(path: String, text: String) -> Result[(), Error]
-
-    /// Writes bytes to a file, creating it or replacing its contents.
-    ///
-    /// The same rules as for [std.fs.writeText] apply.
     fun write_bytes(path: String, data: [UInt8]) -> Result[(), Error]
-
-    /// Adds `text` to the end of a file, creating it if it does not exist.
-    ///
-    /// Each call writes its text with one `write` in append mode, so lines added by
-    /// several processes are not mixed. The text is in the system's cache when the call
-    /// returns; [std.fs.sync] writes it to the disk.
     fun append_text(path: String, text: String) -> Result[(), Error]
-
-    /// Adds bytes to the end of a file, creating it if it does not exist.
-    ///
-    /// The same rules as for [std.fs.appendText] apply.
     fun append_bytes(path: String, data: [UInt8]) -> Result[(), Error]
-
-    /// Moves a file or directory from `from` to `to` in one step, replacing a file at `to`.
-    ///
-    /// Other programs see either the old file at `to` or the new one, never a part: write
-    /// to a new file, [std.fs.sync] it, then rename it over the old one to replace a file
-    /// safely. Both paths must be on the same file system.
     fun rename(from: String, to: String) -> Result[(), Error]
-
-    /// Writes what the system holds in its cache of a file to the disk, and returns once
-    /// the disk has it.
-    ///
-    /// After `sync`, the file's contents survive a crash or a power cut. Syncing a
-    /// directory makes its entries (files created, removed, or renamed in it) survive the
-    /// same way.
     fun sync(path: String) -> Result[(), Error]
-
-    /// Whether a file or directory exists at `path`.
-    ///
-    /// Returns `false` also when the path cannot be checked, for example when it contains
-    /// a NUL byte.
     fun exists(path: String) -> Bool
-
-    /// Deletes a file.
-    ///
-    /// Directories cannot be removed with this function; removing one is an error.
     fun remove(path: String) -> Result[(), Error]
-
-    /// Returns the names of the entries in a directory.
-    ///
-    /// The names do not include the directory path, and `.` and `..` are left out. They
-    /// are sorted by byte value, so the result does not depend on the file system.
-    ///
-    /// @return the sorted names, or `err` if `path` is not a readable directory.
     fun list_dir(path: String) -> Result[[String], Error]
-
-    /// Creates a directory, together with any missing parent directories.
-    ///
-    /// It is not an error if the directory already exists.
-    ///
-    /// @return `ok(())`, or `err` if a directory cannot be created or the path exists as
-    ///   a file.
     fun mkdir(path: String) -> Result[(), Error]
 }
 

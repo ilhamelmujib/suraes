@@ -1945,7 +1945,7 @@ class Prefilter {
     sOff: [Int] = []
     sByte: [Int] = []
     sNext: [Int] = []
-    // the text the streams' positions are for
+    // the text the streams' positions are for, while one operation goes through it ([begin])
     cBase: Int = -1
     cAt: Int = 0
     lit: [UInt8] = []
@@ -2120,6 +2120,12 @@ class Prefilter {
 
     // the address of `table` (0: not taken yet; the table does not change after setup)
     tableA: Int = 0
+
+    /// Forgets the text of the last operation. Every operation on a text begins with this:
+    /// the address of a text says nothing about it, since a new one may be where a freed one was.
+    fun begin() {
+        cBase = -1
+    }
 
     /// The first place at or after `at` where an alternative starts, or -1; `found`
     /// is the first alternative (in pattern order) that fits there.
@@ -3177,6 +3183,7 @@ public class Regex {
 
     /// Whether the text has a match.
     public fun isMatch(s: String) -> Bool {
+        pre.begin()
         let base = dataOf(s)
         let n = s.byte_count()
         if literal {
@@ -3205,6 +3212,7 @@ public class Regex {
 
     /// The first match at or after character `from`, or `nil`.
     public fun find(s: String, from: Int = 0) -> Match? {
+        pre.begin()
         let base = dataOf(s)
         let n = s.byte_count()
         var pos = Chars(hay: s, ascii: asciiOf(s), base: base, n: n)
@@ -3219,6 +3227,7 @@ public class Regex {
 
     /// The byte spans of every match, without overlaps, left to right.
     fun spans(base: Int, n: Int, limit: Int) -> [Int] {
+        pre.begin()
         var out: [Int] = []
         var at = 0
         var lastEnd = -1
@@ -3272,6 +3281,7 @@ public class Regex {
 
     /// The number of matches.
     public fun count(s: String) -> Int {
+        pre.begin()
         let base = dataOf(s)
         let n = s.byte_count()
         var k = 0
@@ -3359,6 +3369,7 @@ public class Regex {
 
     /// The groups of the first match, or `nil`.
     public fun captures(s: String) -> Captures? {
+        pre.begin()
         let base = dataOf(s)
         let n = s.byte_count()
         if !nextCounted(base, n, 0, -1) {

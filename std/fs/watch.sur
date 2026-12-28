@@ -1,0 +1,665 @@
+//! Tells when something changes in a folder, or in the folders in it: for a search that stays up
+//! to date, a program that builds again when a file is saved, a list of files on the screen.
+//!
+//! ```suraes
+//! import std.fs.watch.{Watcher}
+//!
+//! fun main() -> Result[(), Error] {
+//!     let w = Watcher.open("src", skip: [".git", "build"])?
+//!     for paths in w {
+//!         print(paths)     // ["src/app/view.sur"]
+//!     }
+//!     ok(())
+//! }
+//! ```
+//!
+//! The system tells of changes (FSEvents on macOS, inotify on Linux,
+//! `ReadDirectoryChangesW` on Windows), so a watcher costs nothing while nothing changes. It says
+//! where to look, not what happened: `fs.info` tells whether the path is still there.
+
+import std.fs
+import std.fs.{Entry}
+import std.time
+import std.unsafe as mem
+
+/// What changes while a folder is watched.
+struct State {
+    // the folders in the folder too
+    deep: Bool = true
+    // Linux: the folder of each watch
+    folders: [Int: String] = [:]
+    // macOS: read, and not yet a whole path
+    rest: [UInt8] = []
+}
+
+/// Watches a folder and everything in it, until it is closed or its last reference goes away.
+///
+/// Tasks may share it: one waits in `next`, and another closes it.
+public class Watcher: Iterator[[String]] + Drop {
+    /// The folder, as it was given.
+    public let folder: String
+    /// The names of folders that are left out, with what is in them.
+    public let skip: [String]
+    /// Whether the folders in it are watched too.
+    public let deep: Bool
+    // where the folder really is: the paths of the system begin with it
+    let real: String
+    // what the system gave to watch with ([start])
+    let handles: [Int]
+    state: Mutex[State] = Mutex(State())
+    closed: Atomic[Bool] = Atomic(false)
+
+    /// Begins to watch `folder`. What changes from now on is kept until `next` or `wait` asks.
+    ///
+    /// @param skip names of folders (`.git`, `node_modules`) that are left out wherever they
+    ///   are. On Linux each folder that is watched takes one of a limited number of watches, so it
+    ///   is worth to leave out large ones
+    /// @param deep `false` watches only what is in the folder itself, not in the folders in it:
+    ///   what a program that shows one folder needs
+    /// @return the watcher, or `err` if `folder` is not a folder that can be read, or the system
+    ///   has no more watches. Not in WebAssembly, where it is an error
+    public static fun open(folder: String, skip: [String] = [], deep: Bool = true) -> Result[Watcher, Error] {
+        if (fs.info(folder)?).kind != .folder {
+            return err(Error.msg("{folder}: not a folder"))
+        }
+        let real = fs.realPath(folder)?
+        var state = State(deep: deep)
+        let handles = start(real, skip, &state)
+            .mapErr { Error.msg("{folder}: {it.message()}") }?
+        ok(Watcher(folder: folder, skip: skip, deep: deep, real: real, handles: handles, state: Mutex(state)))
+    }
+
+    /// Waits for the next changes: the paths of what was made, changed, moved or deleted, each
+    /// once, beginning with `folder` as it was given.
+    ///
+    /// Changes that come shortly after each other come together: a file that is saved is one
+    /// change, also when the editor writes it in three steps. When more changed than the system
+    /// can tell, the path is a folder: what is in it is to be read again.
+    ///
+    /// @return the paths, or `nil` once the watcher is closed
+    public fun next() -> [String]? = nextWithin(-1.0)
+
+    /// `next`, waiting at most `seconds`.
+    ///
+    /// @return the paths; empty if nothing changed in that time, or the watcher is closed
+    public fun wait(seconds: Double) -> [String] = nextWithin(seconds.max(0.0)) ?? []
+
+    /// Stops watching. A task that waits in `next` gets `nil`. Closing twice does nothing.
+    public fun close() {
+        if closed.compareSwap(false, true) {
+            // (not while another task reads what came)
+            state.with { inout st -> stop(handles, &st) }
+        }
+    }
+
+    fun drop() {
+        close()
+    }
+
+    fun nextWithin(seconds: Double) -> [String]? {
+        let begin = time.now()
+        var found = Set[String]()
+        while !isClosed() {
+            let left = if seconds < 0.0 { -1.0 } else { (seconds - (time.now() - begin)).max(0.0) }
+            if !waitFor(left) {
+                return if isClosed() { nil } else { some([]) }
+            }
+            // what belongs to the same change comes within a moment
+            let first = time.now()
+            loop {
+                for p in arrived() {
+                    if isWanted(p) {
+                        found.insert(p)
+                    }
+                }
+                if isClosed() || time.now() - first > 0.5 || !waitFor(0.03) {
+                    break
+                }
+            }
+            if !found.isEmpty {
+                return some(found.toList().sorted())
+            }
+        }
+        nil
+    }
+
+    fun isClosed() -> Bool = closed.load()
+
+    /// The paths that came, as the program knows them.
+    fun arrived() -> [String] = state.with { inout st ->
+        if isClosed() { [] } else { read(handles, real, skip, &st).map { known(it) } }
+    }
+
+    /// Whether something came within `seconds` (negative: as long as it takes), and it is not
+    /// closed.
+    fun waitFor(seconds: Double) -> Bool = waitOn(self, seconds) && !isClosed()
+
+    /// Whether `path` is in none of the folders that are left out.
+    fun isWanted(path: String) -> Bool {
+        if skip.isEmpty && deep {
+            return true
+        }
+        let steps = path.removePrefix(folder).removePrefix("/").split("/")
+        (deep || steps.count == 1) && !steps.any { skip.contains(it) }
+    }
+
+    /// The path a program knows the real path `path` by.
+    fun known(path: String) -> String {
+        let inner = path.removePrefix(real).removePrefix("/")
+        if inner.isEmpty { folder } else if folder.endsWith("/") { folder + inner } else { "{folder}/{inner}" }
+    }
+}
+
+// ---------- macOS: FSEvents ----------
+
+// The system calls `told` on a thread of its own, which sends the paths through a pair of sockets:
+// a task can wait for the other end. The handles: the end that
+// is read, the stream, the queue, the end that `told` writes to, the library.
+
+@cfg("macos")
+fun start(real: String, skip: [String], inout st: State) -> Result[[Int], Error] {
+    unsafe {
+        let lib = withText("/System/Library/Frameworks/CoreServices.framework/CoreServices", { cDlopen(it, Int32(1)) })
+        if lib == 0 {
+            return err(Error.msg("this system does not tell of changes"))
+        }
+        let text = withText(real, { mem.call[Int](symbol(lib, "CFStringCreateWithCString"), 0, it, 0x08000100) })
+        let list = cMalloc(8)
+        word(list, 0, text)
+        let paths = mem.call[Int](symbol(lib, "CFArrayCreate"), 0, list, 1, symbol(lib, "kCFTypeArrayCallBacks"))
+        cFree(list)
+        let release = symbol(lib, "CFRelease")
+        mem.call[Int](release, text)
+        // (AF_UNIX, SOCK_STREAM)
+        let pair = cMalloc(8)
+        if Int(cSocketpair(Int32(1), Int32(1), Int32(0), pair)) != 0 {
+            mem.call[Int](release, paths)
+            cFree(pair)
+            return err(Error.msg("no descriptor is left to watch it"))
+        }
+        let (mine, theirs) = (Int(mem.ptr[Int32](pair).read()), Int(mem.ptr[Int32](pair + 4).read()))
+        // SO_NOSIGPIPE: writing after `close` is an error, not the end of the program
+        mem.ptr[Int32](pair).write(Int32(1))
+        cSetsockopt(Int32(theirs), Int32(65535), Int32(4130), pair, Int32(4))
+        cFree(pair)
+        // F_SETFD, FD_CLOEXEC; F_SETFL, O_NONBLOCK for the end that is read
+        cFcntl(Int32(mine), Int32(2), 1)
+        cFcntl(Int32(theirs), Int32(2), 1)
+        cFcntl(Int32(mine), Int32(4), 4)
+        let context = cMalloc(40)
+        for i in 0..<5 {
+            word(context, i, 0)
+        }
+        word(context, 1, theirs)
+        // from now on (-1), told after 20 ms; NoDefer, WatchRoot, FileEvents
+        let stream = mem.call[Int](symbol(lib, "FSEventStreamCreate"), 0, mem.fn_addr(told).addr(), context, paths, -1, 0.02, 2 | 4 | 16)
+        cFree(context)
+        mem.call[Int](release, paths)
+        let queue = cQueue(0, 0)
+        let handles = [mine, stream, queue, theirs, lib]
+        mem.call[Int](symbol(lib, "FSEventStreamSetDispatchQueue"), stream, queue)
+        let isOn = mem.call[Int](symbol(lib, "FSEventStreamStart"), stream) & 255
+        if isOn == 0 {
+            stop(handles, &st)
+            return err(Error.msg("the system does not watch it"))
+        }
+        ok(handles)
+    }
+}
+
+@cfg("macos")
+fun stop(handles: [Int], inout st: State) {
+    unsafe {
+        // (first the end that is read: `told` then waits for nobody)
+        srClose(handles[0])
+        for f in ["FSEventStreamStop", "FSEventStreamInvalidate", "FSEventStreamRelease"] {
+            mem.call[Int](symbol(handles[4], f), handles[1])
+        }
+        cRelease(handles[2])
+        cClose(Int32(handles[3]))
+    }
+}
+
+@cfg("macos")
+fun read(handles: [Int], real: String, skip: [String], inout st: State) -> [String] {
+    st.rest += readAll(handles[0])
+    var out: [String] = []
+    var from = 0
+    for i in 0..<st.rest.count {
+        if st.rest[i] == 0 {
+            if let some(t) = textOf(st.rest, from, i) {
+                out.append(t)
+            }
+            from = i + 1
+        }
+    }
+    st.rest = st.rest[from:]
+    out
+}
+
+/// What FSEvents calls: writes the `n` paths at `paths`, each with the 0 after it, to socket
+/// `to`. It runs on a thread of the system, so it uses nothing of the program's.
+@cfg("macos")
+unsafe fun told(stream: Int, to: Int, n: Int, paths: Int, flags: Int, ids: Int) {
+    for i in 0..<n {
+        let p = mem.ptr[Int](paths + 8 * i).read()
+        var left = cStrlen(p) + 1
+        var at = p
+        while left > 0 {
+            let k = cWrite(Int32(to), at, left)
+            if k <= 0 {
+                return
+            }
+            at += k
+            left -= k
+        }
+    }
+}
+
+@cfg("macos")
+unsafe fun symbol(lib: Int, name: String) -> Int = withText(name, { cDlsym(lib, it) })
+
+@cfg("macos")
+@extern("dlopen")
+unsafe fun cDlopen(path: Int, mode: Int32) -> Int
+
+@cfg("macos")
+@extern("dlsym")
+unsafe fun cDlsym(lib: Int, name: Int) -> Int
+
+@cfg("macos")
+@extern("dispatch_queue_create")
+unsafe fun cQueue(name: Int, attributes: Int) -> Int
+
+@cfg("macos")
+@extern("dispatch_release")
+unsafe fun cRelease(queue: Int)
+
+@cfg("macos")
+@extern("socketpair")
+unsafe fun cSocketpair(domain: Int32, kind: Int32, protocolNumber: Int32, out: Int) -> Int32
+
+@cfg("macos")
+@extern("setsockopt")
+unsafe fun cSetsockopt(fd: Int32, level: Int32, option: Int32, value: Int, n: Int32) -> Int32
+
+@cfg("macos")
+@extern("fcntl")
+@variadic
+unsafe fun cFcntl(fd: Int32, command: Int32) -> Int32
+
+@cfg("macos")
+@extern("write")
+unsafe fun cWrite(fd: Int32, p: Int, n: Int) -> Int
+
+@cfg("macos")
+@extern("close")
+unsafe fun cClose(fd: Int32) -> Int32
+
+@cfg("macos")
+@extern("strlen")
+unsafe fun cStrlen(p: Int) -> Int
+
+// ---------- Linux: inotify ----------
+
+@cfg("linux")
+@cfg("!wasm32")
+fun start(real: String, skip: [String], inout st: State) -> Result[[Int], Error] {
+    // IN_NONBLOCK | IN_CLOEXEC
+    let fd = unsafe { Int(cInotify(Int32(0x80800))) }
+    if fd < 0 {
+        return err(Error.msg("the system has no more watchers"))
+    }
+    if !add(fd, real, &st) {
+        stop([fd], &st)
+        return err(Error.msg("the system has no more watches (fs.inotify.max_user_watches), or it cannot be read"))
+    }
+    if st.deep {
+        let _ = addIn(fd, real, skip, &st)
+    }
+    ok([fd])
+}
+
+@cfg("linux")
+@cfg("!wasm32")
+fun stop(handles: [Int], inout st: State) {
+    unsafe {
+        srClose(handles[0])
+    }
+}
+
+/// Watches the one folder `path`.
+@cfg("linux")
+@cfg("!wasm32")
+fun add(fd: Int, path: String, inout st: State) -> Bool {
+    unsafe {
+        // changed, written, moved, made, deleted; only folders, no links
+        let what = Int32(0x2 | 0x4 | 0x8 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x1000000 | 0x2000000)
+        let wd = withText(path, { Int(cAddWatch(Int32(fd), it, what)) })
+        if wd < 0 {
+            return false
+        }
+        st.folders[wd] = path
+    }
+    true
+}
+
+/// Watches the folders in `path`, and says what is there already.
+@cfg("linux")
+@cfg("!wasm32")
+fun addIn(fd: Int, path: String, skip: [String], inout st: State) -> [String] {
+    var out: [String] = []
+    for e in fs.walk(path, into: { !skip.contains(it.name) }) {
+        out.append(e.path)
+        if e.kind == .folder && !skip.contains(e.name) {
+            let _ = add(fd, e.path, &st)
+        }
+    }
+    out
+}
+
+@cfg("linux")
+@cfg("!wasm32")
+fun read(handles: [Int], real: String, skip: [String], inout st: State) -> [String] {
+    let fd = handles[0]
+    // (an event is always read whole)
+    let b = readAll(fd)
+    var out: [String] = []
+    var at = 0
+    while at + 16 <= b.count {
+        let (wd, mask, n) = (int32(b, at), int32(b, at + 4), int32(b, at + 12))
+        let name = textOf(b, at + 16, nameEnd(b, at + 16, at + 16 + n)) ?? ""
+        at += 16 + n
+        if (mask & 0x4000) != 0 {
+            // more than the system keeps: everything is read again
+            out.append(real)
+            if st.deep {
+                out += addIn(fd, real, skip, &st)
+            }
+            continue
+        }
+        let some(dir) = st.folders.get(wd) else { continue }
+        if (mask & 0x8000) != 0 {
+            // the folder is gone, or its watch
+            let _ = st.folders.remove(wd)
+            continue
+        }
+        let path = if name.isEmpty { dir } else { "{dir}/{name}" }
+        out.append(path)
+        if st.deep && (mask & 0x40000000) != 0 && !skip.contains(name) {
+            if (mask & 0x40) != 0 {
+                // moved away: its watches would tell of it under the old name
+                for (k, _) in st.folders.items().filter({ it.1 == path || it.1.startsWith(path + "/") }) {
+                    unsafe {
+                        cRemoveWatch(Int32(fd), Int32(k))
+                    }
+                    let _ = st.folders.remove(k)
+                }
+            }
+            if (mask & (0x80 | 0x100)) != 0 && add(fd, path, &st) {
+                // what was put into it before it was watched
+                out += addIn(fd, path, skip, &st)
+            }
+        }
+    }
+    out
+}
+
+@cfg("linux")
+@cfg("!wasm32")
+fun nameEnd(b: [UInt8], from: Int, to: Int) -> Int {
+    for i in from..<to {
+        if b[i] == 0 {
+            return i
+        }
+    }
+    to
+}
+
+@cfg("linux")
+@cfg("!wasm32")
+@extern("inotify_init1")
+unsafe fun cInotify(flags: Int32) -> Int32
+
+@cfg("linux")
+@cfg("!wasm32")
+@extern("inotify_add_watch")
+unsafe fun cAddWatch(fd: Int32, path: Int, mask: Int32) -> Int32
+
+@cfg("linux")
+@cfg("!wasm32")
+@extern("inotify_rm_watch")
+unsafe fun cRemoveWatch(fd: Int32, wd: Int32) -> Int32
+
+// ---------- macOS and Linux: waiting for a descriptor ----------
+
+@cfg("linux", "macos")
+@cfg("!wasm32")
+fun waitOn(w: Watcher, seconds: Double) -> Bool {
+    unsafe {
+        srWait(w.handles[0], 1, if seconds < 0.0 { -1 } else { Int((seconds * 1000.0).ceil()) }) > 0
+    }
+}
+
+/// What can be read from `fd` now.
+@cfg("linux", "macos")
+@cfg("!wasm32")
+fun readAll(fd: Int) -> [UInt8] {
+    var out: [UInt8] = []
+    unsafe {
+        let p = cMalloc(65536)
+        loop {
+            let n = cRead(Int32(fd), p, 65536)
+            if n <= 0 {
+                break
+            }
+            for i in 0..<n {
+                out.append(mem.ptr[UInt8](p + i).read())
+            }
+        }
+        cFree(p)
+    }
+    out
+}
+
+@cfg("linux", "macos")
+@cfg("!wasm32")
+@extern("sr_net_wait")
+unsafe fun srWait(fd: Int, events: Int, ms: Int) -> Int
+
+@cfg("linux", "macos")
+@cfg("!wasm32")
+@extern("sr_net_close")
+unsafe fun srClose(fd: Int)
+
+@cfg("linux", "macos")
+@cfg("!wasm32")
+@extern("read")
+unsafe fun cRead(fd: Int32, p: Int, n: Int) -> Int
+
+// ---------- Windows: ReadDirectoryChangesW ----------
+
+// The system writes into a buffer of the watcher's, and is asked for more each time. The
+// handles: the folder, the buffer, and what tells how far the system is (`OVERLAPPED`).
+
+@cfg("windows")
+fun start(real: String, skip: [String], inout st: State) -> Result[[Int], Error] {
+    unsafe {
+        // FILE_LIST_DIRECTORY, shared with all, OPEN_EXISTING, BACKUP_SEMANTICS | OVERLAPPED
+        let fd = withText(real, { cCreateFile(it, Int32(1), Int32(7), 0, Int32(3), Int32(0x42000000), 0) })
+        if fd == -1 {
+            return err(Error.msg("cannot be watched"))
+        }
+        let handles = [fd, cMalloc(65536), cMalloc(32)]
+        if !ask(handles, st.deep) {
+            stop(handles, &st)
+            return err(Error.msg("the system does not watch it"))
+        }
+        ok(handles)
+    }
+}
+
+/// Asks for the next changes.
+@cfg("windows")
+unsafe fun ask(handles: [Int], deep: Bool) -> Bool {
+    for i in 0..<4 {
+        word(handles[2], i, 0)
+    }
+    // names of files and folders, sizes, times of writing, new files
+    Int(cChanges(handles[0], handles[1], Int32(65536), Int32(if deep { 1 } else { 0 }), Int32(0x1 | 0x2 | 0x8 | 0x10 | 0x40), 0, handles[2], 0)) != 0
+}
+
+/// Whether the system still waits for a change (STATUS_PENDING).
+@cfg("windows")
+unsafe fun isPending(handles: [Int]) -> Bool = mem.ptr[Int](handles[2]).read() == 259
+
+@cfg("windows")
+fun stop(handles: [Int], inout st: State) {
+    unsafe {
+        cCancel(handles[0], handles[2])
+        // the buffer is the system's until it says that it has stopped
+        while isPending(handles) {
+            time.sleep(0.001)
+        }
+        cCloseHandle(handles[0])
+        cFree(handles[1])
+        cFree(handles[2])
+    }
+}
+
+@cfg("windows")
+fun waitOn(w: Watcher, seconds: Double) -> Bool {
+    let begin = time.now()
+    while !w.isClosed() {
+        // (under the lock: closing frees what is looked at)
+        if w.state.with({ inout st -> !w.isClosed() && unsafe { !isPending(w.handles) } }) {
+            return true
+        }
+        let left = if seconds < 0.0 { 1.0 } else { seconds - (time.now() - begin) }
+        if left <= 0.0 {
+            return false
+        }
+        time.sleep(left.min(0.02))
+    }
+    false
+}
+
+@cfg("windows")
+fun read(handles: [Int], real: String, skip: [String], inout st: State) -> [String] {
+    var out: [String] = []
+    unsafe {
+        let n = mem.ptr[Int](handles[2] + 8).read()
+        var b: [UInt8] = []
+        for i in 0..<n {
+            b.append(mem.ptr[UInt8](handles[1] + i).read())
+        }
+        let _ = ask(handles, st.deep)
+        if n == 0 {
+            // more than fits: everything is read again
+            return [real]
+        }
+        // each: where the next one is, what happened, the length of the name, the name
+        var at = 0
+        loop {
+            let (next, size) = (int32(b, at), int32(b, at + 8))
+            let name = utf16(b, at + 12, at + 12 + size).replace("\\", "/")
+            out.append("{real}/{name}")
+            if next == 0 {
+                break
+            }
+            at += next
+        }
+    }
+    out
+}
+
+/// The text of the UTF-16 in `b[from..<to]`.
+@cfg("windows")
+fun utf16(b: [UInt8], from: Int, to: Int) -> String {
+    var out: [Char] = []
+    var i = from
+    while i + 1 < to {
+        var c = Int(b[i]) | Int(b[i + 1]) << 8
+        i += 2
+        if c >= 0xD800 && c < 0xDC00 && i + 1 < to {
+            let low = Int(b[i]) | Int(b[i + 1]) << 8
+            i += 2
+            c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00)
+        }
+        out.append(if c >= 0xD800 && c < 0xE000 { Char(0xFFFD) } else { Char(c) })
+    }
+    out.map({ it.toString() }).join("")
+}
+
+@cfg("windows")
+@extern("CreateFileA")
+unsafe fun cCreateFile(path: Int, access: Int32, share: Int32, security: Int, how: Int32, flags: Int32, template: Int) -> Int
+
+@cfg("windows")
+@extern("ReadDirectoryChangesW")
+unsafe fun cChanges(dir: Int, buf: Int, n: Int32, deep: Int32, what: Int32, got: Int, state: Int, done: Int) -> Int32
+
+@cfg("windows")
+@extern("CancelIoEx")
+unsafe fun cCancel(dir: Int, state: Int) -> Int32
+
+@cfg("windows")
+@extern("CloseHandle")
+unsafe fun cCloseHandle(h: Int) -> Int32
+
+// ---------- WebAssembly ----------
+
+@cfg("wasm32")
+fun start(real: String, skip: [String], inout st: State) -> Result[[Int], Error] = err(Error.msg("WebAssembly does not tell of changes"))
+
+@cfg("wasm32")
+fun stop(handles: [Int], inout st: State) {}
+
+@cfg("wasm32")
+fun waitOn(w: Watcher, seconds: Double) -> Bool = false
+
+@cfg("wasm32")
+fun read(handles: [Int], real: String, skip: [String], inout st: State) -> [String] = []
+
+// ---------- what all of them use ----------
+
+@cfg("!wasm32")
+unsafe fun word(p: Int, i: Int, x: Int) {
+    mem.ptr[Int](p + 8 * i).write(x)
+}
+
+/// What `f` makes of `s` as a text of C, which is there only as long as `f` runs.
+@cfg("!wasm32")
+unsafe fun withText(s: String, f: (Int) -> Int) -> Int {
+    let b = s.bytes()
+    let p = cMalloc(b.count + 1)
+    for i in 0..<b.count {
+        mem.ptr[UInt8](p + i).write(b[i])
+    }
+    mem.ptr[UInt8](p + b.count).write(0)
+    let r = f(p)
+    cFree(p)
+    r
+}
+
+@cfg("!wasm32")
+@extern("malloc")
+unsafe fun cMalloc(n: Int) -> Int
+
+@cfg("!wasm32")
+@extern("free")
+unsafe fun cFree(p: Int)
+
+/// The text of `b[from..<to]`; `nil` if it is not UTF-8.
+fun textOf(b: [UInt8], from: Int, to: Int) -> String? {
+    unsafe {
+        let w = srText(b, from, to)
+        if w == 0 { nil } else { some(mem.transmute[String](w)) }
+    }
+}
+
+@extern("sr_net_text")
+unsafe fun srText(b: [UInt8], from: Int, to: Int) -> Int
+
+@cfg("linux", "windows")
+fun int32(b: [UInt8], at: Int) -> Int = Int(b[at]) | Int(b[at + 1]) << 8 | Int(b[at + 2]) << 16 | Int(b[at + 3]) << 24

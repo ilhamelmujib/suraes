@@ -41,7 +41,7 @@ fun main() -> Result[(), Error] {
     let x = math.sqrt(2.0) + math.PI
     let y = sqrt(4.0) * pi
     let z = math.nope(1)
-    let q = fs.read_text("x")?
+    let q = fs.readText("x")?
     let q2 = read_text(1)
     let n = 5.double()
     let i8v: Int8 = 3

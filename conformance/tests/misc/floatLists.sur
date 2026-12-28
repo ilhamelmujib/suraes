@@ -1,0 +1,100 @@
+// A `Float` is a number of 32 bits: every operation rounds, its text is its own shortest
+// digits, and a list keeps it in 4 bytes, so what is read back is what was stored.
+
+import std.json
+
+@derive(Json)
+struct Reading {
+    at: Float
+    xs: [Float]
+    named: [String: Float]
+    maybe: Float?
+}
+
+class Meter {
+    level: Float = 0.1
+    log: [Float] = []
+
+    fun add(x: Float) {
+        level += x
+        log.append(level)
+    }
+}
+
+extension Float {
+    fun half() -> Float = self * 0.5
+}
+
+const STEP: Float = 0.1
+const TABLE: [Float] = [0.1, 0.2, 0.3]
+
+fun firstOf[T](xs: [T]) -> T? = xs.first
+
+fun third(x: Float = 0.3) -> Float = x / 3
+
+fun numbers() {
+    let a: Float = 0.1
+    let b: Float = 0.2
+    print(a, a + b, a * b, a / b, a - b, -a, a ** 2, a.sqrt(), Double(a), Double(a + b))
+    print(a + b == Float(Double(a) + Double(b)), a == Float(0.1), a == STEP, a.half(), third(), third(x: 1))
+    var sum = a
+    for _ in 0..<9 { sum += a }
+    print(sum, Float(16777217), Float(1) / 3, Float(1.0e20), Float(1.0e-7), 0.1.toBits() == a.toBits())
+    print("{a} {a:.3} {a:e}", a.toString(), (a, b), some(a), a.max(b), a.clamp(0.2, 0.3), a.sin() == Float(Double(a).sin()))
+    when b {
+        0.2 -> { print("two tenths") }
+        else -> { print("something else") }
+    }
+}
+
+fun lists() {
+    var xs: [Float] = [0.1, 0.2]
+    xs.append(0.3)
+    xs[0] += 0.5
+    xs[-1] = 7
+    xs.insert(1, 0.7)
+    print(xs, xs.count, xs[0], xs[0] == Float(0.1) + 0.5, xs.sum(), xs.min(), xs.max(), xs.contains(0.7))
+    print(xs.sorted(), xs.reversed(), xs[1:3], xs[::-2], xs.map { it * 2 }, xs.map { Double(it) }, xs.filter { it > 0.5 })
+    let ys = xs
+    xs.addAll(ys)
+    xs.addAll(ys[1:3])
+    print(xs, xs == ys, xs.pop(), xs.removeAt(0), xs.chunked(3), xs.distinct())
+    print(List.filled(3, Float(0.1)), List.filled(5, Float(-0.0)), List.filled(2, Float(1.5)), TABLE, TABLE[1] == 0.2)
+    print(xs.zip(ys), xs.enumerate().last, firstOf(ys), xs.lazy().map { it + 1 }.take(2).toList(), xs.fold(Float(0)) { s, x -> s + x })
+    let rows: [[Float]] = [[0.1], [0.2, 0.3]]
+    print(rows, rows.flatten(), rows.map { it.sum() })
+}
+
+/// Long lists, against the same work on Doubles rounded by hand.
+fun long() {
+    var xs: [Float] = []
+    var ds: [Double] = []
+    var x = 12345
+    for _ in 0..<5000 {
+        x = (x * 1103515245 + 12345) % 2147483648
+        let d = Double(x) / 1000 - 1000000
+        xs.append(Float(d))
+        ds.append(Double(Float(d)))
+    }
+    print(xs.map { Double(it) } == ds, xs.sorted().map { Double(it) } == ds.sorted(), xs.sum() == Float(ds.sum()))
+    print(xs.parMap { it * 0.1 } == xs.map { it * 0.1 }, xs.reversed()[4999] == xs[0], List.filled(10000, Float(0.1)).sum())
+    var ys = List.filled(5000, Float(0))
+    for i in 0..<5000 {
+        ys[i] = xs[i] * 0.5 + 1
+    }
+    print(ys.enumerate().all { (i, y) -> y == Float(ds[i] * 0.5) + 1 })
+}
+
+fun main() {
+    numbers()
+    lists()
+    long()
+    let m = Meter()
+    m.add(0.2)
+    m.add(0.3)
+    print(m.level, m.log)
+    let r = Reading(at: 0.1, xs: [0.1, 0.7], named: ["k": 0.3], maybe: 0.2)
+    let text = json.encode(r)
+    let back = json.decode[Reading](text).unwrap()
+    print(text, r, back.at == r.at, back.xs == r.xs, back.maybe == r.maybe)
+}
