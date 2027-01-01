@@ -145,7 +145,7 @@ Neovim, Emacs and Sublime Text install from this repository: [editors/](editors/
 
 ## Packages
 
-Seventy-four packages for databases, messaging, storage, the web, AI and apps, written in Suraes with
+168 packages for databases, messaging, storage, the web, AI and apps, written in Suraes with
 no C library and no OpenSSL ([suraes-packages](https://github.com/ilhamelmujib/suraes-packages)).
 Add one with `suraes add postgres`:
 
@@ -592,6 +592,570 @@ Add one with `suraes add postgres`:
       <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-ssh.svg?v=1" width="40" align="left" alt="">
       <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ssh">ssh</a></b><br>
       Other computers over SSH: commands, files over SFTP and tunnels, with your config, known hosts and agent.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-parquet.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/parquet">parquet</a></b><br>
+      Apache Parquet: tables for Pandas, DuckDB and Spark, as lists of your own structs.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-bigquery.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/bigquery">bigquery</a></b><br>
+      Google BigQuery: your own structs for rows, a limit on what a query may cost, and free loads.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-consul.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/consul">consul</a></b><br>
+      HashiCorp Consul: services that find each other, your own structs under keys, and locks.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-gitlab.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/gitlab">gitlab</a></b><br>
+      GitLab: issues, merge requests, files, releases, pipelines and webhooks, there or on your own server.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-jira.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jira">jira</a></b><br>
+      Jira Cloud: search, status, your own fields, comments, links, files and webhooks, all in Markdown.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-shopify.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/shopify">shopify</a></b><br>
+      Shopify: products, stock, orders, exports, carts for customers and webhooks, without writing GraphQL.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-wordpress.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/wordpress">wordpress</a></b><br>
+      WordPress: posts and pages in Markdown, pictures, categories, comments, and anything else of the site’s API.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-cloudflare.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cloudflare">cloudflare</a></b><br>
+      Cloudflare: DNS, the cache, KV, D1, queues, Workers AI and Turnstile, and it can run again and again.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-surrealdb.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/surrealdb">surrealdb</a></b><br>
+      SurrealDB: records as your structs, transactions, relations, and live queries that say when they missed something.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-keycloak.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/keycloak">keycloak</a></b><br>
+      Keycloak: checks tokens without asking it each time, signs people in and out, and keeps users, groups, roles and apps.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-grafana.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/grafana">grafana</a></b><br>
+      Grafana: dashboards and alerts written in Suraes, data sources, queries into your own structs, and marks for releases.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-pulsar.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pulsar">pulsar</a></b><br>
+      Apache Pulsar in its own protocol: sending in order, four kinds of consumers, work with retries, reading from any place.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-docx.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/docx">docx</a></b><br>
+      Word documents: templates that people write in Word, filled in with your structs, new ones out of code, and the text of any.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-calendar.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/calendar">calendar</a></b><br>
+      Events that repeat, time zones and calendar files (.ics), read and written, with invitations for a mail.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-imap.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/imap">imap</a></b><br>
+      Reads mailboxes: each new mail as it comes, search, folders, and mails taken apart into texts, people and files.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-barcode.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/barcode">barcode</a></b><br>
+      QR codes and barcodes, made as SVG or PNG and read out of photos.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-html.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/html">html</a></b><br>
+      Pages of the web read as browsers do: selectors, text, Markdown, and safe HTML.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-ldap.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ldap">ldap</a></b><br>
+      Sign-in with office accounts, people and groups: Active Directory, OpenLDAP and others.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-saml.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/saml">saml</a></b><br>
+      Single sign-on for companies with SAML 2.0: people sign in with their account at work.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-api.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/api">api</a></b><br>
+      A typed client for a JSON API, as Retrofit is for Kotlin: one line for each thing the server does, with tokens that renew and requests that are tried again.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-openapi.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/openapi">openapi</a></b><br>
+      The description of your API out of its routes, as FastAPI makes it, with a page to try them and bad requests refused.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-remote.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/remote">remote</a></b><br>
+      Lists that come from a server page after page: loading, there, failed, and old but still shown. For apps made with <code>ui</code>.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-validate.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/validate">validate</a></b><br>
+      Rules for what people type, written once: the form shows what is wrong under each field, and the server refuses the same.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-form.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/form">form</a></b><br>
+      What a person fills in and sends, as one value: what is typed, what is wrong with it, and whether it is on its way.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-sql.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sql">sql</a></b><br>
+      SQL files that become typed functions, checked against your database before the program runs, as with sqlc and Room.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-config.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/config">config</a></b><br>
+      The settings of a program, from the environment into a struct of yours. All that is missing or wrong is named at once.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-files.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/files">files</a></b><br>
+      Files under a key: in a folder, in a bucket of S3 or in memory. The address says which, and the program stays the same.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-upload.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/upload">upload</a></b><br>
+      Files that people send to your server: checked by what is in them, and large ones go on where the line broke.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-mail.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mail">mail</a></b><br>
+      Mails that look right: say what is in one, and it becomes HTML that mail programs show, and plain text. See them in a browser while you work.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-local.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/local">local</a></b><br>
+      An app that works without a network: what the server sent is kept on the device, and what people do is sent when the line is back.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-llm.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/llm">llm</a></b><br>
+      One way to ask a language model, whoever made it: answers as your structs, your functions as tools, and another model when one is down.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-rag.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/rag">rag</a></b><br>
+      Answers questions from your own texts, with their sources, and says so when the answer is not in them.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-agent.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/agent">agent</a></b><br>
+      An assistant that uses your functions: with limits, and a person who is asked before something that matters.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-evals.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/evals">evals</a></b><br>
+      Tests for what a language model answers, and a build that fails when it gets worse.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-tokens.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/tokens">tokens</a></b><br>
+      How many tokens a text is, counted as the model counts them, and a text cut so that it fits.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-search.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/search">search</a></b><br>
+      Search in your own notes, products or articles without a server. It knows endings, beginnings of words and typing mistakes.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-merge.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/merge">merge</a></b><br>
+      Texts, lists and maps that several people change at the same time, also without a connection. Reads and writes what Yjs does.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-protobuf.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/protobuf">protobuf</a></b><br>
+      Protocol Buffers: <code>.proto</code> files become structs that go to bytes, to JSON and back.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-cbor.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cbor">cbor</a></b><br>
+      CBOR (RFC 8949): what JSON holds and more, in bytes. Your structs both ways, and the fixed form that is signed.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-toml.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/toml">toml</a></b><br>
+      Reads TOML into your structs, writes them, and changes one value in a file while its notes and its order stay.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-schema.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/schema">schema</a></b><br>
+      Whether a JSON document is as its JSON Schema says, and what is wrong where.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-feed.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/feed">feed</a></b><br>
+      Reads and writes feeds: RSS, Atom, JSON Feed and podcasts, all as one struct.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-sitemap.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sitemap">sitemap</a></b><br>
+      Helps a site to be found: the list of its pages, <code>robots.txt</code>, and what each page says to search engines and chats.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-unfurl.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/unfurl">unfurl</a></b><br>
+      The card of a link, as chats show it: title, words and picture. Made for a server that opens links which strangers send.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-slug.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/slug">slug</a></b><br>
+      Addresses out of titles, in whatever script they are written: <code>/ten-ideas-for-a-rainy-day</code>.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-ids.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ids">ids</a></b><br>
+      Names for things in addresses and databases: short random ones, ones in the order of time, and numbers that do not show.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-semver.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/semver">semver</a></b><br>
+      Versions such as <code>1.4.2</code>: which one is newer, which ones a range allows, and what the next one is called.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-texts.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/texts">texts</a></b><br>
+      What a server says, in the language of whoever reads it: pages, mails, errors, with plurals, dates and money as each writes them.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-money.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/money">money</a></b><br>
+      Amounts of money: exact, with their currency, split without losing a cent.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-countries.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/countries">countries</a></b><br>
+      The countries of the world for a form: codes, names in 26 languages, currencies and calling codes.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-phone.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/phone">phone</a></b><br>
+      Telephone numbers of all countries: read as people type them, checked, kept in one form, and shown as people know them.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-geo.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/geo">geo</a></b><br>
+      How far, how large, inside or not, and what is nearest: sums with places on the earth, and GeoJSON.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-intake.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/intake">intake</a></b><br>
+      Takes in the CSV or Excel list a person brings, with their own column names, and gives rows that are right and a list of what is wrong.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-access.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/access">access</a></b><br>
+      Who may do what, said in one place: the server asks it, the app shows its buttons by it, and a query gives only the rows for that person.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-audit.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/audit">audit</a></b><br>
+      Who changed what, and when: a log in PostgreSQL, written with the change itself, that shows when somebody altered it.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-tenant.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/tenant">tenant</a></b><br>
+      Many customers in one database, and none sees the rows of another, also when a query forgets to ask for its own.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-once.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/once">once</a></b><br>
+      A phone sends an order, the answer gets lost, and it sends it again. With this, the order is placed once.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-notify.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/notify">notify</a></b><br>
+      Something happened, and people should hear of it: in the app, by mail, on their phone, each as they like it.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-flags.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/flags">flags</a></b><br>
+      A new thing for a few people first, then for more, and off again at once when it goes wrong: without a release.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-health.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/health">health</a></b><br>
+      What the host of a server asks it: are you alive, can you work, and please stop. A new version then goes out without a lost request.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-secure.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/secure">secure</a></b><br>
+      Header fields that make browsers protect the people who use your site: only your scripts run, and nobody shows it inside theirs.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-human.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/human">human</a></b><br>
+      Keeps robots from sending your forms, without pictures to click and without asking another company.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-seal.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/seal">seal</a></b><br>
+      Texts, files and columns of a table that only the right people can read, with keys that can be changed.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-strength.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/strength">strength</a></b><br>
+      How long a password holds against somebody who guesses, why, and what would make it better.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-retry.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/retry">retry</a></b><br>
+      What failed is tried again: after pauses that grow, within a time, and not at all while a service is down.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-parallel.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/parallel">parallel</a></b><br>
+      Work that waits for others, such as downloads: several at a time and not more, the urgent one first, none twice.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-pretend.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pretend">pretend</a></b><br>
+      A pretend HTTP server for tests. It answers as your test says, also slowly, wrongly or not at all.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-fake.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/fake">fake</a></b><br>
+      Made-up people, places, texts, times and pictures for tests and demos. The same seed always gives the same things.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-property.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/property">property</a></b><br>
+      Tests with values nobody thought of: you say what has to hold for all of them, and get the simplest one for which it does not.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-pressure.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pressure">pressure</a></b><br>
+      Many people using your server at once: how long it takes them, and what goes wrong.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-terminal.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/terminal">terminal</a></b><br>
+      For programs that people use in a terminal: colours, questions, tables, and a sign that work goes on. Quiet when nobody looks.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-updates.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/updates">updates</a></b><br>
+      New versions for a program on a computer: found, checked, put in place, and the version before is back when the new one does not start.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-discover.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/discover">discover</a></b><br>
+      Programs in the same network find each other, with no address typed in. It speaks what others call Bonjour or mDNS.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-diff.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/diff">diff</a></b><br>
+      What changed between two texts, lists or values; patches; and two changed copies made into one.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-undo.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/undo">undo</a></b><br>
+      Steps back and forward for any value: a document, a drawing, a form. It knows which changes belong together.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-highlight.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/highlight">highlight</a></b><br>
+      Colours code for a web page, an e-mail or a PDF, on the server. No script goes to the reader.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-math.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/math">math</a></b><br>
+      Formulas written in LaTeX: a view for apps, SVG pictures and MathML for pages, and plain text.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-chart.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/chart">chart</a></b><br>
+      Charts as pictures without a screen or a browser: for a mail, a PDF, a report or a page made on a server.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-diagram.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/diagram">diagram</a></b><br>
+      Drawings out of a few lines of text: flow charts, sequence and class drawings, placed by themselves.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-nodes.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/nodes">nodes</a></b><br>
+      Boxes with lines between them, to move and to join: for workflows, mind maps or drawings of a database. For apps made with <code>ui</code>.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-grid.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/grid">grid</a></b><br>
+      A table that people work in: thousands of rows, columns they order, move and widen, cells they change. For apps made with <code>ui</code>.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-editor.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/editor">editor</a></b><br>
+      A field for notes, posts and comments, where the text looks as it will be read. For apps made with <code>ui</code>.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-emoji.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/emoji">emoji</a></b><br>
+      A picker of emoji with a search in the language of the app, those used last, and the tone of the skin. For apps made with <code>ui</code>.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-maps.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/maps">maps</a></b><br>
+      A map drawn by the app itself: pins, routes, areas and where I am, without a map library of the phone. For apps made with <code>ui</code>.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-crop.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/crop">crop</a></b><br>
+      Lets people choose which part of a picture is kept: a round face, a wide picture, a photo of a receipt. For apps made with <code>ui</code>.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-signature.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/signature">signature</a></b><br>
+      A place to sign with a finger, a pen or the mouse, and the signature as SVG or PNG. For apps made with <code>ui</code>.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-wave.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/wave">wave</a></b><br>
+      Shows a sound as bars: a voice message that is played from where it is touched, and a recording while it goes on. For apps made with <code>ui</code>.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-tags.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/tags">tags</a></b><br>
+      Reads what a sound file says about itself: title, artist, album, cover and length. MP3, M4A, FLAC, Ogg Vorbis and Opus.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-blur.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/blur">blur</a></b><br>
+      A picture in about 25 bytes: sent with a list, and shown blurred in its place until the real one is there.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-pdfview.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pdfview">pdfview</a></b><br>
+      Reads PDF files: what their pages say, pictures of them, and a view for apps made with <code>ui</code>.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-epub.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/epub">epub</a></b><br>
+      Books in EPUB: read them, show them in an app made with <code>ui</code>, and make your own.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-pptx.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pptx">pptx</a></b><br>
+      PowerPoint decks made out of titles, lists, tables and pictures, and the text of any deck.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-vector.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/vector">vector</a></b><br>
+      Paths of lines and curves: drawn, measured, stroked, and combined with each other while curves stay curves.
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/ilhamelmujib/suraes-packages/main/assets/icon-scene.svg?v=1" width="40" align="left" alt="">
+      <b><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/scene">scene</a></b><br>
+      Draws shapes, gradients, pictures and layers of them on all cores and without a GPU, and only what changed.
     </td>
   </tr>
 </table>
