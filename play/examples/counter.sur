@@ -1,0 +1,18 @@
+import pkg.ui.*
+
+fun main() {
+    useTheme(themeFromAccent("mist", Color("#9fbab4"), greyHue: 240.0, radius: 14))
+    var count = 0
+    run {
+        Column(gap: 16, padding: 24, flex: 1, bg: currentTheme().page) [
+            Spacer()
+            Text("{count}", size: 96, bold: true, align: .center)
+            Paragraph("Tap a button, or change the code.", align: .center)
+            Spacer()
+            Row(gap: 12) [
+                Button("Less", style: .outline, size: .lg, block: true) { count -= 1 }.flex()
+                Button("More", size: .lg, block: true) { count += 1 }.flex()
+            ]
+        ]
+    }
+}

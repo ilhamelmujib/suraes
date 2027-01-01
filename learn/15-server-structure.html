@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15. How to structure a server - Suraes</title>
+<link rel="stylesheet" href="../site.css?v=537752173">
+<link rel="icon" href="../suraes.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-paper.svg" alt="">Suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<main class="content">
+<h1 id="15-how-to-structure-a-server">15. How to structure a server</h1>
+<p>The <a href="14-app-structure.html">chapter before</a> is about apps with screens. A server is different: it receives a
+request, does one thing, answers, and forgets it. So there is no MVI here. This is the way Suraes servers are
+built, and every new project, example and template follows it:</p>
+<ol>
+<li><strong>A folder for each feature:</strong> <code>accounts/</code>, <code>conversations/</code>.</li>
+<li><strong>In it, <code>routes → service → repository</code>,</strong> with the rules in <code>model</code>.</li>
+<li><strong>One use case is one transaction.</strong></li>
+</ol>
+<p><code>suraes new shop --kind server</code> writes a server that begins this way.</p>
+<h2 id="the-files-of-a-feature">The files of a feature</h2>
+<table>
+<thead>
+<tr><th>File</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>model.sur</code></td><td>the types, and the rules: functions from values to values</td></tr>
+<tr><td><code>repository.sur</code></td><td>all the SQL of the feature</td></tr>
+<tr><td><code>service.sur</code></td><td>one method for each thing the feature does</td></tr>
+<tr><td><code>routes.sur</code></td><td>HTTP: read the request, call one method, answer</td></tr>
+<tr><td><code>jobs.sur</code></td><td>what is done later: an e-mail, a thumbnail</td></tr>
+</tbody>
+</table>
+<p><code>main.sur</code> opens the connections, <code>app.sur</code> puts the features together, and <code>platform/</code> has what they share.</p>
+<h2 id="the-rules-decide-and-know-nothing-else">The rules decide, and know nothing else</h2>
+<p>A support conversation is open, waits for the customer, or is resolved. What a new message does to it is a
+rule, so it is a plain function in <code>model.sur</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">enum</span> <span class="ty">Status</span> {
+    open
+    pending
+    resolved
+}
+
+<span class="com">/// An agent's reply makes a conversation wait for the customer. The customer's message, also on a</span>
+<span class="com">/// resolved one, makes it wait for an agent.</span>
+<span class="kw">fun</span> <span class="fn">afterMessage</span>(status: <span class="ty">Status</span>, isFromAgent: <span class="ty">Bool</span>) -&gt; <span class="ty">Status</span> = <span class="kw">when</span> (status, isFromAgent) {
+    (.open, <span class="lit">true</span>) -&gt; .pending
+    (_, <span class="lit">false</span>) -&gt; .open
+    <span class="kw">else</span> -&gt; status
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(afterMessage(.open, <span class="lit">true</span>))
+    print(afterMessage(.resolved, <span class="lit">false</span>))
+    print(afterMessage(.resolved, <span class="lit">true</span>))
+}</code></pre>
+<p class="run"><a href="../play/#code=ZW51bSBTdGF0dXMgewogICAgb3BlbgogICAgcGVuZGluZwogICAgcmVzb2x2ZWQKfQoKLy8vIEFuIGFnZW50J3MgcmVwbHkgbWFrZXMgYSBjb252ZXJzYXRpb24gd2FpdCBmb3IgdGhlIGN1c3RvbWVyLiBUaGUgY3VzdG9tZXIncyBtZXNzYWdlLCBhbHNvIG9uIGEKLy8vIHJlc29sdmVkIG9uZSwgbWFrZXMgaXQgd2FpdCBmb3IgYW4gYWdlbnQuCmZ1biBhZnRlck1lc3NhZ2Uoc3RhdHVzOiBTdGF0dXMsIGlzRnJvbUFnZW50OiBCb29sKSAtPiBTdGF0dXMgPSB3aGVuIChzdGF0dXMsIGlzRnJvbUFnZW50KSB7CiAgICAoLm9wZW4sIHRydWUpIC0-IC5wZW5kaW5nCiAgICAoXywgZmFsc2UpIC0-IC5vcGVuCiAgICBlbHNlIC0-IHN0YXR1cwp9CgpmdW4gbWFpbigpIHsKICAgIHByaW50KGFmdGVyTWVzc2FnZSgub3BlbiwgdHJ1ZSkpCiAgICBwcmludChhZnRlck1lc3NhZ2UoLnJlc29sdmVkLCBmYWxzZSkpCiAgICBwcmludChhZnRlck1lc3NhZ2UoLnJlc29sdmVkLCB0cnVlKSkKfQ">Run in the playground</a></p>
+<p>It prints:</p>
+<pre class="code"><code class="language-text">pending
+open
+resolved</code></pre>
+<p>A test of it needs no server and no database.</p>
+<h2 id="the-service-one-use-case-one-transaction">The service: one use case, one transaction</h2>
+<p>The service checks who may, opens the transaction, and does three things in it: read, ask the rules, store.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">let</span> done = db.transaction { c -&gt;
+    <span class="kw">let</span> some(conv) = repository.conversation(c, id)? <span class="kw">else</span> { <span class="kw">return</span> ok(<span class="lit">nil</span>) }
+    <span class="kw">let</span> m = repository.addMessage(c, id, who.id, body)?
+    repository.setStatus(c, id, afterMessage(conv.status, who.isAgent()))?
+    jobs.enqueue(c, <span class="str">&quot;email.reply&quot;</span>, m.id)?
+    ok(some(m))
+}?</code></pre>
+<ul>
+<li><strong>Nothing slow is inside.</strong> The e-mail is not sent here. It is written down as a <em>job</em> in the same
+transaction, so it exists exactly when the message does. A worker sends it, and tries again when that fails.</li>
+<li><strong>The repository only stores and reads.</strong> It does not know who may, or what a status means.</li>
+<li><strong>The route only speaks HTTP.</strong> It turns the service's error into a status: <code>notFound</code> is 404.</li>
+</ul>
+<h2 id="between-features">Between features</h2>
+<p>A feature calls another one's service, and never writes to its tables. Two features don't import each other. That
+way the rules of a table are in one place, and a feature can be moved out into a program of its own later.</p>
+<h2 id="start-small">Start small</h2>
+<p>A service that does one thing has no folders: <code>main.sur</code>, <code>app.sur</code>, a module with the rules, and <code>repository.sur</code>.
+Don't write a protocol for a repository until there is a second database behind it.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A folder for each feature, and in it <code>routes → service → repository</code>, with the rules in <code>model</code>.</li>
+<li>The service opens one transaction for each use case: read, decide, store.</li>
+<li>What must happen afterwards is a job in the same transaction.</li>
+<li>Features talk through their services.</li>
+</ul>
+<p><a href="../docs/server-structure.html">How to structure a server</a> has the whole standard, with the reasons and a checklist.
+The <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/examples/helpdesk">helpdesk</a> example does it at full
+size, and <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/examples/notes-service">notes-service</a> is a
+small one to copy.</p>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#the-files-of-a-feature">The files of a feature</a></li>
+<li class="h2"><a href="#the-rules-decide-and-know-nothing-else">The rules decide, and know nothing else</a></li>
+<li class="h2"><a href="#the-service-one-use-case-one-transaction">The service: one use case, one transaction</a></li>
+<li class="h2"><a href="#between-features">Between features</a></li>
+<li class="h2"><a href="#start-small">Start small</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The Suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

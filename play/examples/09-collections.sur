@@ -1,0 +1,29 @@
+// Lists, maps, sets, list comprehensions, functional-style methods.
+
+fun main() {
+    var nums = [5, 3, 8, 1, 9, 2]                 // [int]
+    nums.append(7)
+    nums.sort()
+    print(nums)                                   // [1, 2, 3, 5, 7, 8, 9]
+
+    let evens = nums.filter { it % 2 == 0 }       // [2, 8]
+    let squares = [n * n for n in nums if n > 4]  // [25, 49, 64, 81]
+    print("evens={evens} squares={squares} total={nums.sum()}")
+    print("last={nums[-1]}, top three={nums[-3:]}")
+
+    // Map: count word frequencies
+    var counts: [String: Int] = [:]
+    for word in "the cat and the hat and the bat".split(" ") {
+        counts[word] = (counts.get(word) ?? 0) + 1
+    }
+    for (word, c) in counts.sortedBy({ (_, c) -> -c }).take(3) {
+        print("{word}: {c}")                      // the: 3, and: 2, cat: 1
+    }
+
+    // Set
+    let unique = Set(nums.map { it % 3 })
+    print("remainders mod 3 that appear: {unique}")   // {1, 2, 0}
+
+    // print(nums[100])                           // panic: index out of bounds
+    print(nums.get(100) ?? -1)                    // safe version: -1
+}

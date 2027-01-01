@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to structure a server - Suraes</title>
+<link rel="stylesheet" href="../site.css?v=537752173">
+<link rel="icon" href="../suraes.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-paper.svg" alt="">Suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<nav class="book">
+<ul>
+<li><a href="coding-conventions.html">Coding conventions</a></li>
+<li><a href="project-layout.html">Project layout</a></li>
+<li><a class="current" href="server-structure.html">How to structure a server</a></li>
+<li><a href="dependencies.html">Passing dependencies</a></li>
+<li><a href="doc-comments.html">Doc comments</a></li>
+<li><a href="influences.html">Influences</a></li>
+</ul>
+</nav>
+<main class="content">
+<a class="book-contents" href="index.html">Contents</a>
+<h1 id="how-to-structure-a-server">How to structure a server</h1>
+<p>This is the pattern for every Suraes server: new projects, examples and templates follow it. A program with
+screens has a pattern of its own, <a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/ui/STATE.md">State in a ui app</a>.
+<a href="project-layout.html">Project layout</a> says what is common to both.</p>
+<p><code>suraes new shop --kind server</code> writes a server that begins this way.</p>
+<p>In a few words: <strong>a folder for each feature, and in it <code>routes → service → repository</code>, with the rules in
+<code>model</code>.</strong> One use case is one method of a service and one transaction.</p>
+<p>There is no MVI here. MVI is for a screen, which lives on and shows its state. A server receives a request, does
+one thing, answers, and forgets it; what it knows is in the database.</p>
+<h2 id="one-request">One request</h2>
+<pre class="code"><code class="language-text">HTTP ──► routes ──► service ──► repository ──► database
+                       │
+                       └──► model: the types, and the rules that decide</code></pre>
+<table>
+<thead>
+<tr><th>File</th><th>What it does</th><th>What it does not know</th></tr>
+</thead>
+<tbody>
+<tr><td><code>model.sur</code></td><td>The types, and the rules: functions from values to values</td><td>HTTP, SQL, the clock, anything that waits</td></tr>
+<tr><td><code>repository.sur</code></td><td>All the SQL of the feature</td><td>who may do what, HTTP</td></tr>
+<tr><td><code>service.sur</code></td><td>One method for each thing the feature does: checks who may, opens the transaction, asks the rules, stores</td><td>HTTP, SQL</td></tr>
+<tr><td><code>routes.sur</code></td><td>Reads the request, calls one method, writes the answer</td><td>rules, SQL</td></tr>
+<tr><td><code>jobs.sur</code></td><td>What is done later, or again and again</td><td>HTTP</td></tr>
+</tbody>
+</table>
+<p>A feature has only the files it needs. Imports go one way: <code>model</code> ← <code>repository</code> ← <code>service</code> ← <code>routes</code>.</p>
+<pre class="code"><code class="language-text">src/
+├── main.sur              reads the settings, opens the connections, starts
+├── app.sur               builds the services and puts the routes together
+├── accounts/             model · repository · service · routes
+├── conversations/        model · repository · service · routes · jobs
+└── platform/             config, database, errors, mail: what the features share</code></pre>
+<p><code>main</code> chooses, <code>app</code> connects. A test calls the same functions of <code>app.sur</code> with parts of its own
+(<a href="dependencies.html">Passing dependencies</a>).</p>
+<h2 id="the-transaction">The transaction</h2>
+<p><strong>A use case that writes is one transaction. The service opens it, and in it there are three steps: read, ask the
+rules, store.</strong></p>
+<pre class="code"><code class="language-suraes"><span class="com">/// A message in conversation `id`.</span>
+<span class="kw">public</span> <span class="kw">fun</span> <span class="fn">write</span>(who: <span class="ty">Caller</span>, id: <span class="ty">Int</span>, body: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Message</span>, <span class="ty">AppError</span>] {
+    <span class="kw">if</span> <span class="kw">let</span> some(problem) = checkBody(body) {
+        <span class="kw">return</span> err(<span class="ty">AppError</span>.invalid(problem))
+    }
+    <span class="kw">let</span> done = db.transaction { c -&gt;
+        <span class="kw">let</span> some(conv) = repository.conversation(c, id)? <span class="kw">else</span> { <span class="kw">return</span> ok(<span class="lit">nil</span>) }
+        <span class="kw">let</span> m = repository.addMessage(c, id, who.id, body)?
+        repository.setStatus(c, id, afterMessage(conv.status, who.isAgent()))?
+        jobs.enqueue(c, <span class="str">&quot;email.reply&quot;</span>, m.id)?
+        ok(some(m))
+    }?
+    <span class="kw">let</span> some(m) = done <span class="kw">else</span> { <span class="kw">return</span> err(<span class="ty">AppError</span>.notFound(<span class="str">&quot;no conversation {id}&quot;</span>)) }
+    ok(m)
+}</code></pre>
+<ul>
+<li><strong>A repository's functions take the connection</strong> (<code>c</code>). They do not begin a transaction, so a service can use
+several of them in one.</li>
+<li><strong>The rule is a call to <code>model</code></strong> (<code>afterMessage</code>), so it is tested without a database.</li>
+<li><strong>Nothing slow is inside:</strong> no HTTP call, no e-mail, no password hash. The transaction holds a connection and
+locks.</li>
+<li><strong>When two requests may change the same row,</strong> read it with <code>for update</code>, or let a unique key decide.</li>
+<li><strong>A read has no rules to ask</strong> and may be one query with joins. Do not load objects to throw most of them away.</li>
+</ul>
+<h2 id="what-must-happen-afterwards">What must happen afterwards</h2>
+<table>
+<thead>
+<tr><th></th><th>How</th></tr>
+</thead>
+<tbody>
+<tr><td>It must happen: an e-mail, a message to another service</td><td><strong>A job, written in the same transaction</strong> (an outbox). It exists exactly when the change does; a worker does it and tries again when it fails</td></tr>
+<tr><td>It is nice to have: telling an open page</td><td>After the transaction has committed. A failure is logged, and the page catches up when it loads again</td></tr>
+</tbody>
+</table>
+<p>A job may run twice (the worker stops between doing it and saying so). Make the second time harmless.</p>
+<h2 id="between-features">Between features</h2>
+<ul>
+<li><strong>A feature calls another one's service,</strong> never its repository, and does not write to its tables. The rules of a
+table are then in one place.</li>
+<li><strong>A query that only reads may join</strong> a table of another feature. That is what a database is good at.</li>
+<li><strong>Two features never import each other;</strong> the compiler refuses it. Let one tell the other with a job, or move
+what they share to a third.</li>
+<li><strong>Features are not services of their own.</strong> Start as one program. A feature with its own tables and one service in
+front of it can be moved out when there is a reason.</li>
+</ul>
+<h2 id="errors">Errors</h2>
+<p>A service returns <code>Result[T, AppError]</code>, and says what went wrong in the words of the application: <code>notFound</code>,
+<code>invalid</code>, <code>forbidden</code>, <code>conflict</code>, <code>internal</code>. One function in <code>platform/errors.sur</code> gives each its HTTP status.
+The text of an <code>internal</code> error goes to the log and never to the client. Something that belongs to somebody else is
+<code>notFound</code>, so that nobody learns that it exists.</p>
+<h2 id="when-a-repository-is-a-protocol">When a repository is a protocol</h2>
+<p>Write it as functions. It becomes a protocol when there is a second implementation: SQLite on a laptop and
+PostgreSQL in production, or memory in tests. Then one test, the <em>contract</em>, runs against each of them
+(<a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/examples/notes-service">notes-service</a>). With one
+database, test the service against that database
+(<a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/examples/helpdesk">helpdesk</a>). What leaves the program
+(mail, a payment, a language model) is a protocol from the start, since the tests need another one.</p>
+<h2 id="tests">Tests</h2>
+<table>
+<thead>
+<tr><th>What</th><th>How</th><th>How many</th></tr>
+</thead>
+<tbody>
+<tr><td>the rules in <code>model</code></td><td>plain values</td><td>many; they take no time</td></tr>
+<tr><td>the services and their SQL</td><td>a real database, a schema for each test</td><td>one for each use case and each way it fails</td></tr>
+<tr><td>the routes</td><td><code>app.handle(web.request(…))</code>, no port</td><td>sign-in, statuses, the shape of the JSON</td></tr>
+<tr><td>the program</td><td><code>smoke.sh</code>: start it, one session with <code>curl</code></td><td>one</td></tr>
+</tbody>
+</table>
+<h2 id="a-small-server">A small server</h2>
+<p>A service with one feature is flat: <code>main.sur</code>, <code>app.sur</code>, a module with the rules, <code>repository.sur</code>
+(<a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/examples/payments-webhook">payments-webhook</a>). When
+there is nothing to decide, a route may call the repository itself. Add <code>service.sur</code> with the first rule, and
+folders with the second feature.</p>
+<h2 id="before-you-call-a-feature-done">Before you call a feature done</h2>
+<ul>
+<li>[ ] There is no SQL outside <code>repository.sur</code>, and no HTTP outside <code>routes.sur</code>.</li>
+<li>[ ] Each use case that writes is one transaction, with nothing slow in it.</li>
+<li>[ ] What must happen afterwards is a job in that transaction, and may run twice.</li>
+<li>[ ] The service checks who may do it; a test tries as somebody who may not.</li>
+<li>[ ] The rules have tests with plain values, and the use case has one against the database.</li>
+<li>[ ] It writes to no other feature's tables.</li>
+</ul>
+<h2 id="prior-art">Prior art</h2>
+<ul>
+<li><strong>Folders by feature, with one public face each:</strong> <a href="https://hexdocs.pm/phoenix/contexts.html">contexts</a> in Phoenix,
+the modules of <a href="https://docs.spring.io/spring-modulith/reference/fundamentals.html">Spring Modulith</a>, and
+<a href="https://www.jimmybogard.com/vertical-slice-architecture/">vertical slices</a>.</li>
+<li><strong>Read, decide, store in one transaction, with the decision apart:</strong> Three Dots Labs compare the ways to do it in Go
+in <a href="https://threedots.tech/post/database-transactions-in-go/">Database Transactions in Go with Layered Architecture</a>.
+They prefer a repository method that is given a function (<code>UpdateFn</code>), which keeps the transaction out of the logic.
+Here the service opens it, because a use case often stores in more than one place, and the logic is kept out by
+living in <code>model</code>.</li>
+<li><strong>An event written with the change:</strong> Spring Modulith's
+<a href="https://docs.spring.io/spring-modulith/reference/events.html">event publication registry</a>.</li>
+<li><strong>Dependencies as arguments, all routes in one place, tests through the whole program:</strong> Mat Ryer,
+<a href="https://grafana.com/blog/how-i-write-http-services-in-go-after-13-years/">How I write HTTP services in Go after 13 years</a>.</li>
+<li><strong>No interface before the second implementation</strong> is the usual complaint about layered servers, for instance in
+<a href="https://learn.microsoft.com/en-us/archive/blogs/cdndevs/repository-nightmares">Repository Nightmares</a>.</li>
+</ul>
+<p>None of this was measured against the alternatives. It is a judgment, made from those sources and from writing the
+examples.</p>
+<nav class="pager">
+<a class="prev" href="project-layout.html">← Project layout</a>
+<a class="next" href="dependencies.html">Passing dependencies →</a>
+</nav>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#one-request">One request</a></li>
+<li class="h2"><a href="#the-transaction">The transaction</a></li>
+<li class="h2"><a href="#what-must-happen-afterwards">What must happen afterwards</a></li>
+<li class="h2"><a href="#between-features">Between features</a></li>
+<li class="h2"><a href="#errors">Errors</a></li>
+<li class="h2"><a href="#when-a-repository-is-a-protocol">When a repository is a protocol</a></li>
+<li class="h2"><a href="#tests">Tests</a></li>
+<li class="h2"><a href="#a-small-server">A small server</a></li>
+<li class="h2"><a href="#before-you-call-a-feature-done">Before you call a feature done</a></li>
+<li class="h2"><a href="#prior-art">Prior art</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The Suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

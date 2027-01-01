@@ -1,0 +1,69 @@
+import pkg.ui.*
+
+const WEEKS = [
+    [3.0, 5.0, 4.0, 7.0, 6.0, 9.0, 8.0],
+    [6.0, 4.0, 7.0, 5.0, 8.0, 6.0, 10.0],
+]
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+fun figures() -> [Node] = [
+    Stat("Answered", "1,940", change: "+12%"),
+    Stat("Happy", "98%", change: "+2%"),
+    Stat("Open now", "37", note: "6 are yours"),
+    Stat("First reply", "4 min", note: "on average"),
+]
+
+fun overview(week: Int, isWide: Bool, onWeek: (Int) -> ()) -> Node =
+    Scroll(gap: 16, padding: if isWide { 32 } else { 20 }, bg: currentTheme().page) [
+        PageHeader("Overview", subtitle: "All inboxes")
+        Segmented(["This week", "Last week"], week, onChange: onWeek)
+        DashboardCard(
+            "Tickets closed",
+            ["1,284", "1,190"][week],
+            LineChart(WEEKS[week], labels: DAYS, height: if isWide { 220 } else { 130 }),
+            change: ["+8%", "+3%"][week],
+        )
+        GridOf(figures(), minWidth: 150)
+        SectionHeader("Activity")
+        ActivityFeed([
+            Event("Dewi", "closed the ticket", "2 min ago", icon: .check),
+            Event("Budi", "commented", "1 h ago", icon: .chat),
+            Event("System", "assigned to Sari", "3 h ago", icon: .user),
+        ])
+    ]
+
+/// One screen for every size: the places are at the side where there is
+/// room, at the bottom where not. Try Phone, Tablet, and Desktop.
+fun app() -> Component {
+    useTheme(themeFromAccent("mist", Color("#9fbab4"), greyHue: 240.0, radius: 14))
+    var week = 0
+    var place = 0
+    let places: [(IconName, String)] = [
+        (.home, "Overview"),
+        (.inbox, "Inbox"),
+        (.users, "People"),
+        (.settings, "Settings"),
+    ]
+    return {
+        Adaptive(flex: 1) { width ->
+            let content = overview(week, width >= 600) { week = it }
+            if width >= 840 {
+                let title = Column(padding: 14) [ Heading("Tidewater", level: 3) ]
+                SidebarLayout(
+                    Sidebar(places, place, header: title) { place = it },
+                    content,
+                    sideWidth: 240,
+                )
+            } else {
+                Column(flex: 1) [
+                    content
+                    BottomNav(places, place) { place = it }
+                ]
+            }
+        }
+    }
+}
+
+fun main() {
+    run(app())
+}

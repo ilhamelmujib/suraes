@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14. How to structure an app - Suraes</title>
+<link rel="stylesheet" href="../site.css?v=537752173">
+<link rel="icon" href="../suraes.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+</head>
+<body data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-paper.svg" alt="">Suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a class="current" href="../learn/">Learn</a>
+<a href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page">
+<main class="content">
+<h1 id="14-how-to-structure-an-app">14. How to structure an app</h1>
+<p>An app starts as one file and does not stay one. This chapter is the way Suraes apps are built:
+every new project, example and template follows it. It has three parts:</p>
+<ol>
+<li><strong>Each screen is MVI:</strong> <code>Intent</code> → <code>reduce</code> → <code>State</code>.</li>
+<li><strong>The layers follow Clean Architecture:</strong> <code>app → feature → domain ← data → core</code>.</li>
+<li><strong>Shared data has one source:</strong> the repository, which tells every screen when something changed.</li>
+</ol>
+<p><code>suraes new shop --kind app</code> writes an app that begins this way.</p>
+<p>Start small. A screen that shows and changes a few values needs only signals, and a small app needs
+only one package. Move on when the app asks for it.</p>
+<h2 id="a-screen-intent-reduce-state">A screen: intent, reduce, state</h2>
+<p><em>MVI</em> stands for model, view, intent. A screen has one value with all that it knows (the state), an
+<code>enum</code> of everything that can happen to it (the intents), and one function that says what each
+happening makes of the state:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">struct</span> <span class="ty">Likes</span> {
+    count: <span class="ty">Int</span> = <span class="num">0</span>
+    isMine: <span class="ty">Bool</span> = <span class="lit">false</span>
+}
+
+<span class="kw">enum</span> <span class="ty">LikesIntent</span> {
+    likePressed
+    othersLiked(<span class="ty">Int</span>)
+}
+
+<span class="com">/// The state after `i`. It only computes: no request, no clock, no random number.</span>
+<span class="kw">fun</span> <span class="fn">reduce</span>(s: <span class="ty">Likes</span>, i: <span class="ty">LikesIntent</span>) -&gt; <span class="ty">Likes</span> {
+    <span class="kw">var</span> n = s
+    <span class="kw">when</span> i {
+        .likePressed -&gt; {
+            n.isMine = !s.isMine
+            n.count += <span class="kw">if</span> s.isMine { -<span class="num">1</span> } <span class="kw">else</span> { <span class="num">1</span> }
+        }
+        .othersLiked(more) -&gt; n.count += more
+    }
+    n
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    <span class="kw">var</span> s = <span class="ty">Likes</span>(count: <span class="num">4</span>)
+    <span class="kw">for</span> i <span class="kw">in</span> [<span class="ty">LikesIntent</span>.likePressed, .othersLiked(<span class="num">2</span>), .likePressed] {
+        s = reduce(s, i)
+        print(<span class="str">&quot;{s.count} likes, mine: {s.isMine}&quot;</span>)
+    }
+}</code></pre>
+<p class="run"><a href="../play/#code=c3RydWN0IExpa2VzIHsKICAgIGNvdW50OiBJbnQgPSAwCiAgICBpc01pbmU6IEJvb2wgPSBmYWxzZQp9CgplbnVtIExpa2VzSW50ZW50IHsKICAgIGxpa2VQcmVzc2VkCiAgICBvdGhlcnNMaWtlZChJbnQpCn0KCi8vLyBUaGUgc3RhdGUgYWZ0ZXIgYGlgLiBJdCBvbmx5IGNvbXB1dGVzOiBubyByZXF1ZXN0LCBubyBjbG9jaywgbm8gcmFuZG9tIG51bWJlci4KZnVuIHJlZHVjZShzOiBMaWtlcywgaTogTGlrZXNJbnRlbnQpIC0-IExpa2VzIHsKICAgIHZhciBuID0gcwogICAgd2hlbiBpIHsKICAgICAgICAubGlrZVByZXNzZWQgLT4gewogICAgICAgICAgICBuLmlzTWluZSA9ICFzLmlzTWluZQogICAgICAgICAgICBuLmNvdW50ICs9IGlmIHMuaXNNaW5lIHsgLTEgfSBlbHNlIHsgMSB9CiAgICAgICAgfQogICAgICAgIC5vdGhlcnNMaWtlZChtb3JlKSAtPiBuLmNvdW50ICs9IG1vcmUKICAgIH0KICAgIG4KfQoKZnVuIG1haW4oKSB7CiAgICB2YXIgcyA9IExpa2VzKGNvdW50OiA0KQogICAgZm9yIGkgaW4gW0xpa2VzSW50ZW50Lmxpa2VQcmVzc2VkLCAub3RoZXJzTGlrZWQoMiksIC5saWtlUHJlc3NlZF0gewogICAgICAgIHMgPSByZWR1Y2UocywgaSkKICAgICAgICBwcmludCgie3MuY291bnR9IGxpa2VzLCBtaW5lOiB7cy5pc01pbmV9IikKICAgIH0KfQ">Run in the playground</a></p>
+<p>It prints:</p>
+<pre class="code"><code class="language-text">5 likes, mine: true
+7 likes, mine: true
+6 likes, mine: false</code></pre>
+<ul>
+<li><strong>An intent says what happened,</strong> not which value to set: <code>likePressed</code>, not <code>setCount</code>.</li>
+<li><strong><code>reduce</code> is an ordinary function,</strong> so a test calls it with plain values. It needs no window and no
+fake server.</li>
+<li><strong>The compiler checks that every intent is handled.</strong> A new button can't be forgotten.</li>
+</ul>
+<h3 id="work-that-takes-time">Work that takes time</h3>
+<p>A request to a server is not done in <code>reduce</code>. <code>reduce</code> returns it as a value, an <em>effect</em>, and the
+screen's <code>Store</code> carries it out. What comes of it is sent back as an intent:</p>
+<pre class="code"><code class="language-suraes">.retryPressed -&gt; {
+    n.found = s.found.started()
+    <span class="kw">return</span> (n, [.search(s.words)])
+}
+.searched(answer) -&gt; n.found = s.found.ended(answer)</code></pre>
+<p><code>found</code> is a <code>Load</code>: <code>idle</code>, <code>loading</code>, <code>ready</code> or <code>failed</code>, never two of them at once. The store
+drops an answer that comes after a newer one, and hears nothing once the screen is closed.</p>
+<h3 id="a-folder-for-each-screen">A folder for each screen</h3>
+<p>Once a screen has a store, it is a folder with the same files as every other screen:</p>
+<pre class="code"><code class="language-text">search/
+├── contract.sur       the state, the intents and the effects
+├── reducer.sur        what each intent makes of the state
+├── store.sur          the store, and what carries out its effects
+├── view.sur           the page
+└── components/        its parts: the field, a row, the empty page</code></pre>
+<p>Imports go one way: <code>contract</code> ← <code>reducer</code> ← <code>store</code> ← <code>components</code> ← <code>view</code>.</p>
+<h2 id="the-layers">The layers</h2>
+<p>A larger app makes each layer a package. A package can import only those its <code>suraes.toml</code> names, so
+the compiler refuses an import that goes the wrong way:</p>
+<pre class="code"><code class="language-text">app  →  feature  →  domain  ←  data  →  core</code></pre>
+<table>
+<thead>
+<tr><th>Layer</th><th>What is in it</th><th>What it does not know</th></tr>
+</thead>
+<tbody>
+<tr><td><code>app</code></td><td>puts everything together, once</td><td></td></tr>
+<tr><td><code>feature</code></td><td>the screens</td><td>what the server's JSON looks like</td></tr>
+<tr><td><code>domain</code></td><td>the app's types and rules, and what screens may ask for (protocols)</td><td>the screens, the network, the database</td></tr>
+<tr><td><code>data</code></td><td>the repositories: they answer the protocols of <code>domain</code></td><td>the screens</td></tr>
+<tr><td><code>core</code></td><td>what all of them use: the HTTP client, the app's looks</td><td>the app's features</td></tr>
+</tbody>
+</table>
+<p><code>domain</code> is in the middle and depends on no other layer but the API's plain values. The server can
+change its JSON, or the app its database, and no screen changes with it.</p>
+<h2 id="data-that-several-screens-show">Data that several screens show</h2>
+<p>A story is on the home page, on its author's profile, and in a search. Each of those screens has its
+own list in its state. When the title is edited on one of them, the others would show the old one.</p>
+<p>The repository makes the change, so it is the one that tells:</p>
+<pre class="code"><code class="language-text">repository  →  log  →  changes  →  every screen that follows  →  its reduce</code></pre>
+<p>What can change is an <code>enum</code> in <code>domain</code>:</p>
+<pre class="code"><code class="language-suraes"><span class="kw">public</span> <span class="kw">enum</span> <span class="ty">StoryChange</span> {
+    edited(<span class="ty">Story</span>)
+    deleted(id: <span class="ty">String</span>)
+    commented(id: <span class="ty">String</span>, by: <span class="ty">Int</span>)
+}</code></pre>
+<p>The repository writes a change down once the server has agreed to it. The app makes one <code>Changes</code> from
+that log, and each screen that shows stories follows it:</p>
+<pre class="code"><code class="language-suraes"><span class="com">// once, where the app is put together</span>
+<span class="kw">let</span> changes = ui.changes({ log.take() })
+<span class="kw">let</span> work = ui.work({ changes.deliver() })
+
+<span class="com">// in the store of each screen that shows stories</span>
+store.follow(changes) { c -&gt; .storyChanged(c) }</code></pre>
+<p>To the screen a change is one more intent, so <code>reduce</code> decides what it means there. No screen knows
+which others there are, and a new one needs one line to be in step.</p>
+<h2 id="what-not-to-do">What not to do</h2>
+<ul>
+<li><strong>Don't copy a value you can work out.</strong> A total or a &quot;can send&quot; flag is computed where it is shown.</li>
+<li><strong>Don't build all layers for a small app.</strong> One package with a folder for each screen is enough until
+the project has several people or products.</li>
+<li><strong>Don't put every frame through an intent.</strong> A scroll position or a finger on a slider is a signal
+beside the store.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A screen is MVI: intents are what happened, <code>reduce</code> computes the next state, effects are work.</li>
+<li>Each screen is a folder with <code>contract</code>, <code>reducer</code>, <code>store</code>, <code>view</code> and <code>components</code>.</li>
+<li>Layers are packages: <code>app → feature → domain ← data → core</code>.</li>
+<li>A repository is the one source of shared data; screens follow its changes.</li>
+</ul>
+<p><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/ui/STATE.md">State in a ui app</a> has the whole
+standard: the rules, the reasons, and a checklist for each screen.
+<a href="../docs/project-layout.html">Project layout</a> is about programs without screens as well.</p>
+</main>
+<aside class="toc">
+<p>On this page</p>
+<ul>
+<li class="h2"><a href="#a-screen-intent-reduce-state">A screen: intent, reduce, state</a></li>
+<li class="h3"><a href="#work-that-takes-time">Work that takes time</a></li>
+<li class="h3"><a href="#a-folder-for-each-screen">A folder for each screen</a></li>
+<li class="h2"><a href="#the-layers">The layers</a></li>
+<li class="h2"><a href="#data-that-several-screens-show">Data that several screens show</a></li>
+<li class="h2"><a href="#what-not-to-do">What not to do</a></li>
+<li class="h2"><a href="#summary">Summary</a></li>
+</ul>
+</aside>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The Suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

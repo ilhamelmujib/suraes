@@ -1,0 +1,55 @@
+import pkg.ui.*
+
+struct Chat {
+    name: String
+    text: String
+    time: String
+    unread: Int = 0
+}
+
+const CHATS = [
+    Chat("Sari Wulandari", "I still can't sign in", "09:41", unread: 2),
+    Chat("Budi Santoso", "The size was wrong", "09:12", unread: 1),
+    Chat("Dewi Lestari", "Thanks, that fixed it!", "Wed"),
+    Chat("Agus Pratama", "Is there a student plan?", "Tue"),
+    Chat("Rina Kusuma", "Invoice for December", "Mon"),
+]
+
+fun app() -> Component {
+    useTheme(themeFromAccent("mist", Color("#9fbab4"), greyHue: 240.0, radius: 14))
+    var words = ""
+    var only = 0
+    var place = 1
+    return {
+        let shown = CHATS.filter { c ->
+            (only == 0 || c.unread > 0) && c.name.lowercased().contains(words.lowercased())
+        }
+        Column(flex: 1, bg: currentTheme().page) [
+            Column(gap: 14, padding: 20) [
+                Heading("Inbox", level: 1)
+                SearchField(words, placeholder: "Search people") { words = it }
+                Tabs(["All", "Unread"], only, style: .pill) { only = it }
+            ]
+            Column(padding: 20, flex: 1) [
+                if shown.isEmpty {
+                    EmptyState(.search, "Nobody here", message: "Try another name.")
+                } else {
+                    ListGroup [
+                        for c in shown {
+                            ChatRow(c.name, c.text, c.time, unread: c.unread)
+                        }
+                    ]
+                }
+            ]
+            BottomNav(
+                [(.home, "Home"), (.inbox, "Inbox"), (.bell, "Alerts"), (.user, "Me")],
+                place,
+                counts: [0, 3, 0, 0],
+            ) { place = it }
+        ]
+    }
+}
+
+fun main() {
+    run(app())
+}

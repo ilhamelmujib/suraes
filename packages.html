@@ -1,0 +1,2117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packages - Suraes</title>
+<link rel="stylesheet" href="site.css?v=537752173">
+<link rel="icon" href="suraes.svg" type="image/svg+xml">
+<script defer src="site-index.js"></script>
+<script defer src="site.js"></script>
+</head>
+<body data-root="" data-api="api/">
+<header class="site">
+<a class="brand" href="index.html"><img src="assets/mark-paper.svg" alt="">Suraes</a>
+<nav>
+<a href="why.html">Why</a>
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/">Docs</a>
+<a class="current" href="packages.html">Packages</a>
+<a href="ui.html">UI</a>
+<a href="play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="page wide">
+<main class="content">
+
+<link rel="stylesheet" href="assets/packages.css">
+
+<section class="hero short pk-top">
+<div class="wrap">
+<div class="eyebrow">Packages</div>
+<h1>168 packages,<br><em>written in Suraes.</em></h1>
+<p class="sub">Databases, messaging, the web, AI, and a UI toolkit. The wire protocols, the logins
+and TLS are Suraes too: no C library and no OpenSSL. Only SQLite loads the system’s library.</p>
+
+<div class="pk-bar">
+<div class="pills" role="group" aria-label="Kinds of package">
+<button type="button" data-kind="all" aria-pressed="true">All <span>168</span></button>
+<button type="button" data-kind="data" aria-pressed="false">Data <span>31</span></button>
+<button type="button" data-kind="messaging" aria-pressed="false">Messaging <span>14</span></button>
+<button type="button" data-kind="web" aria-pressed="false">Web <span>70</span></button>
+<button type="button" data-kind="ai" aria-pressed="false">AI <span>12</span></button>
+<button type="button" data-kind="formats" aria-pressed="false">Formats <span>27</span></button>
+<button type="button" data-kind="ui" aria-pressed="false">UI <span>14</span></button>
+<i aria-hidden="true"></i>
+</div>
+<p class="pk-hint">Open a package for what it does and how to add it.</p>
+</div>
+
+<div class="pks">
+<details class="pk" id="pkg-postgres" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/postgres.svg" width="40" height="40" alt=""><div><h3>postgres</h3><span class="from">PostgreSQL 10 and later · <code>v0.6.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Up to 1.9× faster than libpq.</b> Faster than every other client in all seven workloads on Linux.</p>
+<ul class="checks">
+<li><span>Rows straight into your structs with <code>queryAs</code> and <code>@derive(Record)</code></span></li>
+<li><span>Transactions, migrations, pipelines, binary COPY, LISTEN/NOTIFY</span></li>
+<li><span>A connection pool for tasks, with no lock</span></li>
+<li><span>TLS and SCRAM-SHA-256 with channel binding; unix sockets</span></li>
+</ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add postgres</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/postgres#readme">Guide</a><a href="#postgres-bench">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/postgres/CHANGELOG.md">Changes</a><a href="https://www.postgresql.org/">PostgreSQL ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-redis" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/redis.svg" width="40" height="40" alt=""><div><h3>redis</h3><span class="from">Redis 2.6 and later, Valkey, KeyDB · <code>v0.4.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>At least 1.3× faster than the fastest other client</b> in each of seven workloads on Linux.</p>
+<ul class="checks">
+<li><span>Strings, hashes, lists, sets and sorted sets, with typed replies</span></li>
+<li><span>Pipelines, transactions, publish/subscribe, Lua scripts, scans</span></li>
+<li><span>A connection pool for tasks, with no lock</span></li>
+<li><span>Workers over streams: when one dies, another takes over its entries</span></li>
+<li><span>Subscriptions that come back after a lost connection</span></li>
+<li><span>TLS, ACL users, and unix sockets</span></li>
+</ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add redis</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/redis#readme">Guide</a><a href="#redis-bench">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/redis/CHANGELOG.md">Changes</a><a href="https://redis.io/">Redis ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-mysql" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/mysql.svg" width="40" height="40" alt=""><div><h3>mysql</h3><span class="from">MySQL 8.0 and later · <code>v0.5.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Up to 4.6× faster than the fastest other client</b> where the client is the cost; level where the server is.</p>
+<ul class="checks">
+<li><span>Prepared statements in the binary protocol, rows straight into your structs</span></li>
+<li><span>Transactions, migrations, pipelines, <code>LOAD DATA</code></span></li>
+<li><span>A connection pool for tasks, with no lock</span></li>
+<li><span>TLS 1.2 and 1.3, <code>caching_sha2</code> and native logins; unix sockets</span></li>
+</ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add mysql</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mysql#readme">Guide</a><a href="#mysql-bench">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/mysql/CHANGELOG.md">Changes</a><a href="https://www.mysql.com/">MySQL ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-sqlite" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/sqlite.svg" width="40" height="40" alt=""><div><h3>sqlite</h3><span class="from">The system’s SQLite 3, loaded at run time · needs Suraes 0.7 · <code>v0.5.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Level with rusqlite</b>, and 1.5–5× faster than the Go, JavaScript and Python clients on lookups, inserts and scans.</p>
+<ul class="checks">
+<li><span>Rows straight into your structs with <code>queryAs</code> and <code>@derive(Record)</code></span></li>
+<li><span>Statements prepared once and kept; transactions, migrations, <code>executeMany</code></span></li>
+<li><span>A pool for tasks: one connection that writes, several that read</span></li>
+<li><span>Functions written in Suraes, backups, blobs, WAL; no header and no linking</span></li>
+</ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add sqlite</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sqlite#readme">Guide</a><a href="#sqlite-bench">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/sqlite/CHANGELOG.md">Changes</a><a href="https://sqlite.org/">SQLite ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-mcp" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/mcp.svg" width="40" height="40" alt=""><div><h3>mcp</h3><span class="from">Model Context Protocol 2024-11-05 to 2026-07-28 · <code>v0.3.3</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>More tool calls a second than the official SDKs</b> of Rust, Go, TypeScript and Python in every throughput workload measured.</p>
+<ul class="checks">
+<li><span>A server over stdio and Streamable HTTP; your <code>@tool</code> functions become MCP tools</span></li>
+<li><span>Resources, prompts, progress, cancellation, elicitation and sampling</span></li>
+<li><span>A client for stdio, HTTP and HTTPS, whose tools a <code>Chat</code> can use</span></li>
+<li><span>Both eras of the protocol on both sides, chosen request by request</span></li>
+</ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add mcp</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mcp#readme">Guide</a><a href="#mcp-bench">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/mcp/CHANGELOG.md">Changes</a><a href="https://modelcontextprotocol.io/">Model Context Protocol ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-sqlserver" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/sqlserver.svg" width="40" height="40" alt=""><div><h3>sqlserver</h3><span class="from">Microsoft SQL Server 2022 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>No ODBC driver to install</b>: queries come back as your structs, and the certificate of the server is checked unless you say otherwise. Its speed is not measured yet.</p>
+<ul class="checks"><li><span>Bulk loads in one stream, where all rows arrive or none</span></li><li><span>Time limits that stop a statement on the server too, and keep the connection</span></li><li><span>A pool whose connections carry nothing over from their last user</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add sqlserver</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sqlserver#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/sqlserver/CHANGELOG.md">Changes</a><a href="https://www.microsoft.com/sql-server">Microsoft SQL Server ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-mongodb" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/mongodb.svg" width="40" height="40" alt=""><div><h3>mongodb</h3><span class="from">MongoDB, over TCP, TLS or a unix socket · needs Suraes 0.7 · <code>v0.5.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than the official Go and Rust drivers</b> at flat reads, many-document inserts and BSON; behind them at login and at reading nested structs.</p>
+<ul class="checks"><li><span>BSON, SCRAM-SHA-256 and SHA-1 logins, TLS</span></li><li><span>A pool, cursors, bulk writes, aggregation, indexes</span></li><li><span>Sessions, transactions, retryable writes</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add mongodb</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mongodb#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mongodb#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/mongodb/CHANGELOG.md">Changes</a><a href="https://www.mongodb.com/">MongoDB ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-dynamodb" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/dynamodb.svg" width="40" height="40" alt=""><div><h3>dynamodb</h3><span class="from">Amazon DynamoDB · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Your structs are the items</b>, and conditions, updates and transactions are written in Suraes, not in JSON. Tested with DynamoDB Local, not yet in AWS itself. Its speed is not measured yet.</p>
+<ul class="checks"><li><span>Writes that depend on what is there, and up to 100 that all happen or none</span></li><li><span>What the server has no room for goes again by itself, and nothing that could count twice</span></li><li><span>The keys of a machine or container of AWS, fetched again before they end</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add dynamodb</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/dynamodb#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/dynamodb/CHANGELOG.md">Changes</a><a href="https://aws.amazon.com/dynamodb/">Amazon DynamoDB ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-elasticsearch" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/elasticsearch.svg" width="40" height="40" alt=""><div><h3>elasticsearch</h3><span class="from">Elasticsearch 9 and OpenSearch 3 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>One program for both servers</b>: the same tests pass on Elasticsearch and OpenSearch. Your structs go in and come back, and queries need no JSON. Its speed is not measured yet.</p>
+<ul class="checks"><li><span>Words with typing errors, filters, sorting, marked pieces, and counts by group</span></li><li><span>Many documents in few requests, with the ones that failed named</span></li><li><span>Everything in an index, as it was at the beginning, while others write</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add elasticsearch</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/elasticsearch#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/elasticsearch/CHANGELOG.md">Changes</a><a href="https://www.elastic.co/elasticsearch">Elasticsearch ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-meilisearch" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/meilisearch.svg" width="40" height="40" alt=""><div><h3>meilisearch</h3><span class="from">Meilisearch 1.60 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Writes that did not work are errors</b>, although the server accepts them first and does them later. Tested with a real one; not yet with Meilisearch Cloud. Its speed is not measured yet.</p>
+<ul class="checks"><li><span>What is stored and found are your structs</span></li><li><span>New content takes the place of the old without a gap</span></li><li><span>Tickets with which everyone finds only their own</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add meilisearch</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/meilisearch#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/meilisearch/CHANGELOG.md">Changes</a><a href="https://www.meilisearch.com/">Meilisearch ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-influxdb" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/influxdb.svg" width="40" height="40" alt=""><div><h3>influxdb</h3><span class="from">InfluxDB 3 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Stored whole or not at all</b>, and no row silently takes the place of another. Tested with a real InfluxDB 3 Core; not yet with Enterprise or Cloud. Its speed is not measured yet.</p>
+<ul class="checks"><li><span>What is stored and found are your structs</span></li><li><span>A writer in the background, which waits while the server is away</span></li><li><span>Nanoseconds and 64-bit numbers keep every digit</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add influxdb</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/influxdb#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/influxdb/CHANGELOG.md">Changes</a><a href="https://www.influxdata.com/">InfluxDB ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-notion" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/notion.svg" width="40" height="40" alt=""><div><h3>notion</h3><span class="from">Notion API 2026-12-01 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>All rows come</b>, also after the 10,000 where Notion ends a query without a word. Tested with a server of our own that follows Notion's description of the API; not yet with a real Notion account.</p>
+<ul class="checks"><li><span>A page that was saved although Notion answered 503 is not made twice</span></li><li><span>Only what differs is written, so bold words and links in a text stay</span></li><li><span>A slip of the pen is an error with the names there are, and no new tag</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add notion</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/notion#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/notion/CHANGELOG.md">Changes</a><a href="https://www.notion.com/">Notion ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-supabase" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/supabase.svg" width="40" height="40" alt=""><div><h3>supabase</h3><span class="from">Supabase: tables, accounts, files, realtime · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>All rows means all rows.</b> Supabase stops at 1,000 without a word; this asks for the rest, or says that it cannot. Tested against its own servers in Docker; not yet with a project on supabase.com.</p>
+<ul class="checks"><li><span>Rows in memory are read again after a lost connection, so nothing stays wrong</span></li><li><span>A large file goes on where it was when the connection broke</span></li><li><span>Update or delete without a filter is an error, unless every row is meant</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add supabase</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/supabase#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/supabase/CHANGELOG.md">Changes</a><a href="https://supabase.com/">Supabase ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-firestore" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/firestore.svg" width="40" height="40" alt=""><div><h3>firestore</h3><span class="from">Firestore API v1 (gRPC) · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Changes come whole</b>: a batch or a transaction is told as one set, and after a lost connection nothing is told twice. Tested against Google's own emulator; not yet with a real Google project.</p>
+<ul class="checks"><li><span>A transaction runs again when others were faster, and writes all or nothing</span></li><li><span>What could be done twice is not sent again without knowing</span></li><li><span>All 64 bits of an Int, and times, places and references as what they are</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add firestore</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/firestore#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/firestore/CHANGELOG.md">Changes</a><a href="https://firebase.google.com/products/firestore">Cloud Firestore ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-cassandra" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/cassandra.svg" width="40" height="40" alt=""><div><h3>cassandra</h3><span class="from">Apache Cassandra 5.0 and ScyllaDB · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Each statement goes to a node that holds the row</b>, and to another one when that node fails. The same tests pass on both databases. Its speed is not measured yet.</p>
+<ul class="checks"><li><span>Thousands of statements at once over one connection to each node</span></li><li><span>Pages, batches, conditions, counters and vectors</span></li><li><span>A value that does not fit its column is an error before anything is sent</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add cassandra</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cassandra#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/cassandra/CHANGELOG.md">Changes</a><a href="https://cassandra.apache.org/">Apache Cassandra ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-surrealdb" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/surrealdb.svg" width="40" height="40" alt=""><div><h3>surrealdb</h3><span class="from">SurrealDB 3 and 4 · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A broken connection never does anything twice.</b> Tested with the real SurrealDB 3 and 4, cut before and after each step; SurrealDB Cloud was not tried.</p>
+<ul class="checks"><li><span>Links and dates stay what they are, not text</span></li><li><span>Transactions run again when two change the same</span></li><li><span>50 000 structs inserted in one second</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add surrealdb</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/surrealdb#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/surrealdb/CHANGELOG.md">Changes</a><a href="https://surrealdb.com/">SurrealDB ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-neo4j" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/neo4j.svg" width="40" height="40" alt=""><div><h3>neo4j</h3><span class="from">Neo4j 2026.11 and Memgraph · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A transaction is tried again when that is safe</b>, and when a lost commit leaves it open, you are told. The same tests pass on both databases; not tried yet with a real cluster. Its speed is not measured yet.</p>
+<ul class="checks"><li><span>Nodes, relationships and maps come back as your structs</span></li><li><span>A statement and its rows take one round trip</span></li><li><span>In a cluster, writes find the new leader and reads go to the others</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add neo4j</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/neo4j#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/neo4j/CHANGELOG.md">Changes</a><a href="https://neo4j.com/">Neo4j ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-qdrant" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/qdrant.svg" width="40" height="40" alt=""><div><h3>qdrant</h3><span class="from">Qdrant 1.21 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Search by meaning and by words at once</b>, with nothing to install but the server. Tested with a real one; not yet with Qdrant Cloud or a cluster. Its speed is not measured yet.</p>
+<ul class="checks"><li><span>What is stored and found are your structs</span></li><li><span>Filters, groups, suggestions, and the best few looked at again</span></li><li><span>Works with the vectors of embed, openai and gemini</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add qdrant</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/qdrant#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/qdrant/CHANGELOG.md">Changes</a><a href="https://qdrant.tech/">Qdrant ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-web" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/web.svg" width="40" height="40" alt=""><div><h3>web</h3><span class="from">Its own HTTP/1.1 server, routes and middleware · <code>v0.7.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Level with actix-web, axum and Fiber</b> in requests a second, with the smallest binary; behind actix-web and axum at the 99th percentile.</p>
+<ul class="checks"><li><span>Routes with <code>:params</code> and <code>*rest</code>, middleware, mounted apps</span></li><li><span>JSON into your structs, forms, multipart uploads, cookies</span></li><li><span>Static files with entity tags and ranges, server-sent events</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add web</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/web#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/web#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/web/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-websocket" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/websocket.svg" width="40" height="40" alt=""><div><h3>websocket</h3><span class="from">WebSocket (RFC 6455), <code>ws://</code> and <code>wss://</code> · needs Suraes 0.7 · <code>v0.5.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A client and a server</b>, with <code>wss://</code> over <code>std.tls</code> and no OpenSSL; not benchmarked yet.</p>
+<ul class="checks"><li><span>Subprotocols and extra headers on the client</span></li><li><span>The server alone, or behind <code>web</code> with <code>web.upgrade</code></span></li><li><span>Pings answered, fragments joined, UTF-8 and close codes checked</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add websocket</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/websocket#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/websocket/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-yaml" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/yaml.svg" width="40" height="40" alt=""><div><h3>yaml</h3><span class="from">YAML 1.2, into values or your own structs · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Passes 402 of 402 cases</b> of the yaml-test-suite, and stops alias bombs.</p>
+<ul class="checks"><li><span>Block and flow collections, every scalar style, anchors</span></li><li><span><code>decode[T]</code> and <code>encode[T]</code> for <code>@derive(Json)</code> types</span></li><li><span>Errors with line and column; limits on nodes and depth</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add yaml</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/yaml#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/yaml/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-azblob" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/azblob.svg" width="40" height="40" alt=""><div><h3>azblob</h3><span class="from">Azure Blob Storage · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A file that is sent again sends only what is not there yet.</b> Also after the program ended in the middle, or when a little of the file changed. Tested against Microsoft's Azurite; not yet with an account in Azure.</p>
+<ul class="checks"><li><span>A write whose answer got lost is known again, and not taken for somebody else's</span></li><li><span>A program that lost the lock writes nothing: Azure itself refuses</span></li><li><span>Two programs that send one name never leave a mix of their files</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add azblob</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/azblob#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/azblob/CHANGELOG.md">Changes</a><a href="https://azure.microsoft.com/products/storage/blobs">Azure Blob Storage ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-bigquery" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/bigquery.svg" width="40" height="40" alt=""><div><h3>bigquery</h3><span class="from">Google BigQuery · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A lost answer never loads or changes anything twice.</b> Every query and load has an id by which BigQuery knows it again. Tested against an emulator and a server of our own; the real BigQuery was not tried yet.</p>
+<ul class="checks"><li><span>200,000 rows into structs in 0.28 s, about 4 s with Google's library for Python</span></li><li><span>A query that would read more than you allow is refused before it costs anything</span></li><li><span>Structs are loaded as Parquet, all or none, which BigQuery takes for free</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add bigquery</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/bigquery#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/bigquery/CHANGELOG.md">Changes</a><a href="https://cloud.google.com/bigquery">Google BigQuery ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-gcs" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/gcs.svg" width="40" height="40" alt=""><div><h3>gcs</h3><span class="from">Google Cloud Storage · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>An upload goes on where it was, also after the program was killed.</b> Checksums are compared on both ways. Tested against Google's own test server; of the real service, only reading was tried.</p>
+<ul class="checks"><li><span>A write whose answer got lost is known again, and not taken for somebody else's</span></li><li><span>A broken download never appears as a file: its checksum is compared first</span></li><li><span>All parts of a large file are of one version, also when somebody writes meanwhile</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add gcs</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/gcs#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/gcs/CHANGELOG.md">Changes</a><a href="https://cloud.google.com/storage">Google Cloud Storage ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-s3" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/s3.svg" width="40" height="40" alt=""><div><h3>s3</h3><span class="from">AWS S3, MinIO, R2, B2, Ceph · <code>v0.2.4</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>1.7× the 4 KB GETs a second</b> of the fastest other SDK (Go, Rust); the Rust SDK downloads a large file to disk faster.</p>
+<ul class="checks"><li><span>Objects, buckets, listings, conditional requests</span></li><li><span>Multipart uploads and downloads in parallel parts</span></li><li><span>Presigned URLs, retries, a keep-alive pool</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add s3</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/s3#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/s3#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/s3/CHANGELOG.md">Changes</a><a href="https://aws.amazon.com/s3/">Amazon S3 ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-hf" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/hf.svg" width="40" height="40" alt=""><div><h3>hf</h3><span class="from">The Hugging Face Hub, in Python’s own cache · needs Suraes 0.7 · <code>v0.2.4</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A 61-file snapshot in 14 ms</b> from a local Hub (Python 193 ms, Rust 31–39 ms); on huggingface.co level with Python or about 14% behind.</p>
+<ul class="checks"><li><span>Resumable downloads, parallel parts for big files</span></li><li><span>SHA-256 checks of every large file</span></li><li><span>Snapshots with allow and ignore patterns</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add hf</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/hf#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/hf#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/hf/CHANGELOG.md">Changes</a><a href="https://huggingface.co/">The Hugging Face Hub ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-imap" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/imap.svg" width="40" height="40" alt=""><div><h3>imap</h3><span class="from">Mailboxes over IMAP, and mail taken apart · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Every new mail comes once, also when the connection breaks.</b> Not yet tried with Gmail or Outlook.</p>
+<ul class="checks"><li><span>150 of 150 mails, in order, while the server was stopped four times</span></li><li><span>Names, texts and files in 45 character sets</span></li><li><span>An address that can be read in two ways is nobody’s</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add imap</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/imap#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/imap/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-smtp" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/smtp.svg" width="40" height="40" alt=""><div><h3>smtp</h3><span class="from">Any SMTP server: STARTTLS or TLS · <code>v0.2.4</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>About twice the messages a second</b> of lettre, net/smtp, go-mail, nodemailer and smtplib; behind lettre at encoding an attachment.</p>
+<ul class="checks"><li><span>HTML, attachments, inline images, non-ASCII headers</span></li><li><span>PLAIN, LOGIN, CRAM-MD5 and XOAUTH2 logins</span></li><li><span>Pipelining, chunking, and a pool for many tasks</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add smtp</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/smtp#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/smtp#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/smtp/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-openai" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/openai.svg" width="40" height="40" alt=""><div><h3>openai</h3><span class="from">OpenAI and compatible: vLLM, llama.cpp, Ollama · <code>v0.2.5</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Chat, streaming, tool calls, structured output and embeddings</b> for OpenAI’s API and the servers that speak it.</p>
+<ul class="checks"><li><span>Streaming that can be cancelled</span></li><li><span>A tool-calling loop; <code>chatJson[T]</code> into your structs</span></li><li><span>Retries that follow <code>Retry-After</code>, a keep-alive pool</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add openai</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/openai#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/openai/CHANGELOG.md">Changes</a><a href="https://openai.com/">The OpenAI API ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-mqtt" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/mqtt.svg" width="40" height="40" alt=""><div><h3>mqtt</h3><span class="from">MQTT 3.1.1 and 5.0, over TCP, TLS and WebSocket · <code>v0.2.4</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>QoS 0, 1 and 2</b>, sessions that resume, and a client that reconnects by itself.</p>
+<ul class="checks"><li><span>Retained messages and last will</span></li><li><span>Shared subscriptions, request/response, topic aliases</span></li><li><span>Backoff on reconnect, and an offline buffer</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add mqtt</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mqtt#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/mqtt/CHANGELOG.md">Changes</a><a href="https://mqtt.org/">MQTT ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-pubsub" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/pubsub.svg" width="40" height="40" alt=""><div><h3>pubsub</h3><span class="from">Google Cloud Pub/Sub API v1 (gRPC) · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A message is yours for as long as you work on it.</b> More time is asked for by itself, and one that comes twice meanwhile is worked on once. Tested against Google's own emulator; not yet with a real Google project.</p>
+<ul class="checks"><li><span>What many tasks send at once goes out together, with nothing to set</span></li><li><span>Messages with the same key keep their order</span></li><li><span>A stop finishes what was begun and gives the rest back at once</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add pubsub</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pubsub#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/pubsub/CHANGELOG.md">Changes</a><a href="https://cloud.google.com/pubsub">Google Cloud Pub/Sub ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-temporal" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/temporal.svg" width="40" height="40" alt=""><div><h3>temporal</h3><span class="from">Temporal Server 1.33 · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>The program may change while workflows run.</b> Steps are found by their names in the history, not by their order. Tested against the server that Temporal gives for development; not yet with Temporal Cloud.</p>
+<ul class="checks"><li><span>Killed 20 times while 20 orders went through: all ended, each was paid once</span></li><li><span>A broken program stops a workflow and does not end it; the repaired one goes on</span></li><li><span>Works together with activities and workflows in Python</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add temporal</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/temporal#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/temporal/CHANGELOG.md">Changes</a><a href="https://temporal.io/">Temporal ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-pulsar" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/pulsar.svg" width="40" height="40" alt=""><div><h3>pulsar</h3><span class="from">Apache Pulsar 5 · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>What a broken connection interrupts is neither lost nor done twice.</b> Tested with the real Pulsar, killed in the middle of the work; a cluster was not tried.</p>
+<ul class="checks"><li><span>An import that broke off goes on where it was</span></li><li><span>A failed message holds up only its own key</span></li><li><span>Shares topics with programs in Java</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add pulsar</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pulsar#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/pulsar/CHANGELOG.md">Changes</a><a href="https://pulsar.apache.org/">Apache Pulsar ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-nats" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/nats.svg" width="40" height="40" alt=""><div><h3>nats</h3><span class="from">NATS, with JetStream and key-value · <code>v0.3.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than nats.go, async-nats and nats-py</b> at publishing and at request/reply; slower to connect.</p>
+<ul class="checks"><li><span>Wildcards, queue groups, headers</span></li><li><span>Request/reply that knows when no one answers</span></li><li><span>JetStream streams, pull consumers, key-value buckets</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add nats</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/nats#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/nats#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/nats/CHANGELOG.md">Changes</a><a href="https://nats.io/">NATS ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-amqp" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/amqp.svg" width="40" height="40" alt=""><div><h3>amqp</h3><span class="from">RabbitMQ, AMQP 0-9-1, over TCP or TLS · <code>v0.2.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>The highest rate in every throughput row</b> against amqp091-go, amqprs, lapin, pika and amqplib; amqprs and amqplib use less CPU when consuming.</p>
+<ul class="checks"><li><span>Publisher confirms and returned messages</span></li><li><span>Consumers with prefetch and acknowledgements</span></li><li><span>Exchanges, queues, bindings, transactions</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add amqp</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/amqp#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/amqp#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/amqp/CHANGELOG.md">Changes</a><a href="https://www.rabbitmq.com/">RabbitMQ ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-kafka" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/kafka.svg" width="40" height="40" alt=""><div><h3>kafka</h3><span class="from">Apache Kafka, over TCP or TLS · needs Suraes 0.7 · <code>v0.3.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than franz-go and librdkafka at producing small records</b>, with lower latency and less memory; franz-go consumes 1.2–1.7× faster.</p>
+<ul class="checks"><li><span>Batching producer: acks, idempotence, gzip, snappy, lz4, zstd</span></li><li><span>Consumer groups with auto and manual commit</span></li><li><span>Topic admin; TLS, SASL PLAIN and SCRAM</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add kafka</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/kafka#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/kafka#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/kafka/CHANGELOG.md">Changes</a><a href="https://kafka.apache.org/">Apache Kafka ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-telegram" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/telegram.svg" width="40" height="40" alt=""><div><h3>telegram</h3><span class="from">Telegram, Bot API 10.5 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>One bad update does not stop the bot</b>, a message is not sent twice, and the token stays out of the logs. Tested against the tables of Telegram's documentation, not yet with a real bot.</p>
+<ul class="checks"><li><span>Runs on any machine, without an address on the internet, or with a webhook</span></li><li><span>Buttons, pictures, files, and long texts cut at the ends of lines</span></li><li><span>Waits when Telegram says that there were too many messages</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add telegram</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/telegram#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/telegram/CHANGELOG.md">Changes</a><a href="https://telegram.org/">Telegram ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-slack" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/slack.svg" width="40" height="40" alt=""><div><h3>slack</h3><span class="from">Slack, Web API and Socket Mode · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>No gap when Slack replaces a connection</b>: the next one is open before the last is gone, and a message is not sent twice. Tested against the arguments in Slack's documentation, not yet with a real workspace.</p>
+<ul class="checks"><li><span>Runs on any machine, without an address on the internet, or with one</span></li><li><span>Mentions, commands, buttons, blocks and files</span></li><li><span>Lists page after page, and waits when Slack says that there were too many requests</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add slack</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/slack#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/slack/CHANGELOG.md">Changes</a><a href="https://slack.com/">Slack ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-push" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/push.svg" width="40" height="40" alt=""><div><h3>push</h3><span class="from">Push notifications through Apple and Firebase · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Errors that say what to do</b>: delete the token, send again after so many seconds, or look at the settings. Checked against servers of our own and, up to the key, the real ones; not yet with an account.</p>
+<ul class="checks"><li><span>Apple’s service directly over HTTP/2, with the <code>.p8</code> key</span></li><li><span>Firebase’s HTTP v1 API, with topics and conditions</span></li><li><span>One message for both, silent ones included; many at once</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add push</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/push#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/push/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-grpc" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/grpc.svg" width="40" height="40" alt=""><div><h3>grpc</h3><span class="from">gRPC over HTTP/2, with code from <code>.proto</code> files · needs Suraes 0.7 · <code>v0.3.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Servers level with tonic and ahead of grpc-go</b>; the unary client faster than both, server streams slower than tonic.</p>
+<ul class="checks"><li><span>Unary and streaming calls, deadlines, metadata</span></li><li><span>Status codes and gzip, checked against grpc-go</span></li><li><span>HTTP/2 flow control and HPACK, no C library</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add grpc</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/grpc#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/grpc#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/grpc/CHANGELOG.md">Changes</a><a href="https://grpc.io/">GRPC ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-prometheus" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/prometheus.svg" width="40" height="40" alt=""><div><h3>prometheus</h3><span class="from">Prometheus 3.17 · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A label with a million values does no harm.</b> What is too much is counted together, so sums stay right and Prometheus keeps its memory. A wrong label does not compile. Tested against Prometheus itself.</p>
+<ul class="checks"><li><span>Queries give your own structs; more than 11,000 points are asked for in parts</span></li><li><span>/metrics is written six times as fast as by the official library for Go</span></li><li><span>A short job sends its metrics itself, and a lost answer does not count twice</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add prometheus</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/prometheus#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/prometheus/CHANGELOG.md">Changes</a><a href="https://prometheus.io/">Prometheus ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-chrome" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/chrome.svg" width="40" height="40" alt=""><div><h3>chrome</h3><span class="from">Google Chrome 156 · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>An error says what stood in the way.</b> A click waits until a person could make it: the button is there, stands still and is covered by nothing. Tested against Chrome itself.</p>
+<ul class="checks"><li><span>What stands on a page becomes your own structs, with prices as numbers</span></li><li><span>No browser stays behind, even when your program is killed</span></li><li><span>A form in 130 ms, where Playwright for Python takes 165 ms on the same Mac</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add chrome</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/chrome#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/chrome/CHANGELOG.md">Changes</a><a href="https://www.google.com/chrome/">Google Chrome ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-ssh" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/ssh.svg" width="40" height="40" alt=""><div><h3>ssh</h3><span class="from">OpenSSH 10.3 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A name cannot become a command.</b> What you put behind a command arrives as one word, whatever is in it, and nobody ever sees half a file. Tested against OpenSSH itself.</p>
+<ul class="checks"><li><span>Reads your SSH config, known hosts and agent, and goes through jump hosts</span></li><li><span>Keys are agreed on with ML-KEM, as OpenSSH does since version 10</span></li><li><span>Commands, files and tunnels of many tasks share one connection</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add ssh</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ssh#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/ssh/CHANGELOG.md">Changes</a><a href="https://www.openssh.com/">OpenSSH ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-grafana" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/grafana.svg" width="40" height="40" alt=""><div><h3>grafana</h3><span class="from">Grafana 12 and 13 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Never writes over what somebody changed by hand.</b> Tested with the real Grafana, and an alert that fired; Grafana Cloud was not tried.</p>
+<ul class="checks"><li><span>Says who changed a dashboard, and when</span></li><li><span>Refuses a webhook that somebody else sent</span></li><li><span>Writes nothing when all is as it should be</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add grafana</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/grafana#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/grafana/CHANGELOG.md">Changes</a><a href="https://grafana.com/">Grafana ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-otel" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/otel.svg" width="40" height="40" alt=""><div><h3>otel</h3><span class="from">OpenTelemetry traces and metrics, OTLP over HTTP · needs Suraes 0.7 · <code>v0.1.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than the Go SDK</b> at spans, counters, histograms and export; the Rust SDK is faster at most of them.</p>
+<ul class="checks"><li><span>W3C trace context, samplers, a batch processor that never blocks</span></li><li><span>OTLP protobuf export with retries, and Prometheus text</span></li><li><span>Log correlation and a server span per request</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add otel</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/otel#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/otel#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/otel/CHANGELOG.md">Changes</a><a href="https://opentelemetry.io/">OpenTelemetry ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-sentry" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/sentry.svg" width="40" height="40" alt=""><div><h3>sentry</h3><span class="from">Sentry · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A crash is told too</b>, with the functions it happened in, after the program is up again. Events were checked against Sentry's own schema, and a real GlitchTip server took them; not yet tried with sentry.io.</p>
+<ul class="checks"><li><span>What led to an error comes along: notes, the request, the user</span></li><li><span>Headers, tags and data that sound like a secret go as <code>[removed]</code></span></li><li><span>Says when a job did not run at its time</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add sentry</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sentry#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/sentry/CHANGELOG.md">Changes</a><a href="https://sentry.io/">Sentry ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-jwt" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/jwt.svg" width="40" height="40" alt=""><div><h3>jwt</h3><span class="from">HS, RS, PS256/384/512, ES256/384 · needs Suraes 0.7 · <code>v0.2.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>HS256 signing and RS256 verification at Go’s level</b>, behind Rust; RSA and ECDSA signing slower than the other libraries.</p>
+<ul class="checks"><li><span>An allow-list of algorithms per verifier; <code>none</code> refused</span></li><li><span><code>exp</code>, <code>nbf</code>, <code>iss</code>, <code>aud</code> and more checked by default</span></li><li><span>Keys from PEM, DER and JWK; a JWKS client that caches</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add jwt</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jwt#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jwt#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/jwt/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-oauth" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/oauth.svg" width="40" height="40" alt=""><div><h3>oauth</h3><span class="from">OAuth 2.0 and OpenID Connect clients · needs Suraes 0.7 · <code>v0.2.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>RS256 ID tokens checked faster than go-oidc</b> and the Rust <code>openidconnect</code> crate; ES256 is about 8× slower than go-oidc.</p>
+<ul class="checks"><li><span>Code flow with PKCE, client credentials, refresh, device flow</span></li><li><span>Discovery, a key cache that follows rotation, ID token checks</span></li><li><span>Redirects never followed; state and nonce checked in constant time</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add oauth</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/oauth#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/oauth#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/oauth/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-image" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/image.svg" width="40" height="40" alt=""><div><h3>image</h3><span class="from">PNG, JPEG, GIF, BMP, PPM · needs Suraes 0.4 · <code>v0.1.4</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>The same JPEG pixels as libjpeg-turbo</b>, bit for bit, and resizes within 1 of Pillow’s.</p>
+<ul class="checks"><li><span>Every file of PngSuite read as libpng reads it</span></li><li><span>Four resize filters, crops, flips, turns</span></li><li><span><code>toTensor</code> for <code>std.ai</code>; limits for hostile files</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add image</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/image#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/image/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-discord" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/discord.svg" width="40" height="40" alt=""><div><h3>discord</h3><span class="from">Discord's API v10 · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>The connection goes on where it broke</b>, and a message that is sent again appears once. Checked against Discord's own OpenAPI file; not tried yet with a real app.</p>
+<ul class="checks"><li><span>Commands are answered side by side, as Discord waits only three seconds</span></li><li><span>Buttons, menus, forms, embeds and files</span></li><li><span>A name that somebody chose cannot call @everyone</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add discord</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/discord#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/discord/CHANGELOG.md">Changes</a><a href="https://discord.com/">Discord ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-whatsapp" data-kind="messaging">
+<summary><div class="pkg-head"><img src="assets/packages/whatsapp.svg" width="40" height="40" alt=""><div><h3>whatsapp</h3><span class="from">Meta's Cloud API v27.0 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Also answers people whose number is hidden</b>, and never sends a message twice. Checked against Meta's own OpenAPI file; not tried yet with a real number.</p>
+<ul class="checks"><li><span>Texts, buttons, menus, files, places and templates</span></li><li><span>Webhooks are read only when WhatsApp signed them</span></li><li><span>Waits by itself after too many messages</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add whatsapp</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/whatsapp#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/whatsapp/CHANGELOG.md">Changes</a><a href="https://www.whatsapp.com/">WhatsApp ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-ollama" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/ollama.svg" width="40" height="40" alt=""><div><h3>ollama</h3><span class="from">Ollama 0.40 · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Models on your own computer.</b> A conversation that has grown too long is an error, not one whose beginning is silently left out. Tested with a real Ollama; not yet with a model that sees. Its speed is not measured.</p>
+<ul class="checks"><li><span>Answers as your structs, and your functions as tools</span></li><li><span>Gets its model by itself, and goes on after a broken download</span></li><li><span>Vectors for qdrant, pgvector and meilisearch</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add ollama</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ollama#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/ollama/CHANGELOG.md">Changes</a><a href="https://ollama.com/">Ollama ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-gemini" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/gemini.svg" width="40" height="40" alt=""><div><h3>gemini</h3><span class="from">Google's Interactions API · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Ask, and get the answer as a struct of yours</b>, or let the model call your functions until it has it. Checked against the specification that Google publishes; not tried yet with a real key.</p>
+<ul class="checks"><li><span>Pictures, documents, sound and video in a question</span></li><li><span>Conversations go on whether Google keeps them or not</span></li><li><span>A stream that breaks is an error, never a silent end</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add gemini</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/gemini#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/gemini/CHANGELOG.md">Changes</a><a href="https://ai.google.dev/">Gemini ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-anthropic" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/anthropic.svg" width="40" height="40" alt=""><div><h3>anthropic</h3><span class="from">The Claude API, streaming and tools · needs Suraes 0.6 · <code>v0.1.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than every official SDK at single requests and the first token</b>, with 6 MB of memory; the Rust SDK parses streams and batch results 2.5–2.7× faster.</p>
+<ul class="checks"><li><span>Messages with streaming, tools and a tool loop</span></li><li><span><code>messageJson[T]</code> into your structs; thinking, caching, citations</span></li><li><span>Token counting, models and batches; retries that follow <code>x-should-retry</code></span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add anthropic</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/anthropic#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/anthropic#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/anthropic/CHANGELOG.md">Changes</a><a href="https://www.anthropic.com/">The Claude API ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-pgvector" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/pgvector.svg" width="40" height="40" alt=""><div><h3>pgvector</h3><span class="from">Vector search in PostgreSQL · needs Suraes 0.6 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Ahead of pgvector-go and pgvector-rust on COPY, reads and nearest-neighbor search</b>; their vector codecs are 2.6–5× faster.</p>
+<ul class="checks"><li><span>vector, halfvec, sparsevec and bit in pgvector’s binary form</span></li><li><span>HNSW and IVFFlat indexes, distance helpers</span></li><li><span>Binary COPY for bulk loads; reciprocal rank fusion for hybrid search</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add pgvector</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pgvector#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pgvector#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/pgvector/CHANGELOG.md">Changes</a><a href="https://github.com/pgvector/pgvector">Pgvector ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-jobs" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/jobs.svg" width="40" height="40" alt=""><div><h3>jobs</h3><span class="from">Background jobs in PostgreSQL · needs Suraes 0.6 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than River and apalis-postgres on every workload</b>; apalis uses half the memory and less CPU on bulk inserts.</p>
+<ul class="checks"><li><span>Retries with backoff, delays, priorities, unique jobs</span></li><li><span>Periodic jobs on cron schedules</span></li><li><span>Jobs inserted in your own transaction; LISTEN/NOTIFY wakes the runner</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add jobs</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jobs#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jobs#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/jobs/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-clickhouse" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/clickhouse.svg" width="40" height="40" alt=""><div><h3>clickhouse</h3><span class="from">ClickHouse over the native TCP protocol · needs Suraes 0.7 · <code>v0.2.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Faster than ch-go at round trips and at two of four scans</b>, with 30–40% of its memory; ch-go inserts 3–27% faster.</p>
+<ul class="checks"><li><span>Columnar blocks in and out, <code>Int256</code> to nested <code>Map</code></span></li><li><span>LZ4 and ZSTD with CityHash checksums, query parameters</span></li><li><span>A pool for tasks, and TLS</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add clickhouse</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/clickhouse#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/clickhouse#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/clickhouse/CHANGELOG.md">Changes</a><a href="https://clickhouse.com/">ClickHouse ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-cache" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/cache.svg" width="40" height="40" alt=""><div><h3>cache</h3><span class="from">An in-memory cache shared by tasks · needs Suraes 0.6 · <code>v0.1.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Hit ratio level with quick_cache’s, above otter’s and moka’s</b>; behind quick_cache in one task and otter’s lock-free reads from 8.</p>
+<ul class="checks"><li><span>CLOCK-Pro eviction over sharded tables</span></li><li><span>A size limit, entries that expire</span></li><li><span>Any key with a hash</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add cache</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cache#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cache#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/cache/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-templates" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/templates.svg" width="40" height="40" alt=""><div><h3>templates</h3><span class="from">HTML templates compiled to Suraes functions · needs Suraes 0.7 · <code>v0.2.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>5.5× as fast as templ and up to 27× as fast as html/template</b>, with a tenth of their memory; sailfish and askama are 2–7× faster.</p>
+<ul class="checks"><li><span>Expressions checked by the compiler</span></li><li><span>HTML escaping, layouts and includes</span></li><li><span>Loops with an empty case, whitespace control</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add templates</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/templates#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/templates#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/templates/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-ratelimit" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/ratelimit.svg" width="40" height="40" alt=""><div><h3>ratelimit</h3><span class="from">Rate limits in memory, in Redis, and for web · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>No window whose edge lets twice as much through, bounded memory, and callers held back also while Redis is away</b>. Its speed has not been measured against others yet.</p>
+<ul class="checks"><li><span>For each caller, or one limit for the calls a program makes, with waiting in turn</span></li><li><span>In Redis, one count for all servers</span></li><li><span>Middleware for <code>web</code>: 429, <code>Retry-After</code> and the IETF draft’s <code>RateLimit</code> fields</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add ratelimit</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ratelimit#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/ratelimit/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-lease" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/lease.svg" width="40" height="40" alt=""><div><h3>lease</h3><span class="from">Locks, seats and a leader for all servers · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A holder that lost its lease knows it before the next can have it</b>, also when the store is away. Its speed has not been measured against others yet.</p>
+<ul class="checks"><li><span>In Redis, PostgreSQL or memory, with the same calls</span></li><li><span>Who waits gets its turn in order, over all servers</span></li><li><span>A token that rises with every holder, against writing twice</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add lease</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/lease#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/lease/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-auth" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/auth.svg" width="40" height="40" alt=""><div><h3>auth</h3><span class="from">Passwords and a second step (Argon2id, TOTP) · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Hashes that other Argon2 libraries read and write</b>, so accounts can move here and away. It keeps no accounts and no sessions: storing is up to your program. A hash takes about 1.8 times as long as with the C library.</p>
+<ul class="checks"><li><span>The six digits of authenticator apps, each good only once</span></li><li><span>Codes on paper for when the phone is gone</span></li><li><span>Tells when a stored hash is out of date, and reads those of the standard library</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add auth</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/auth#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/auth/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-session" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/session.svg" width="40" height="40" alt=""><div><h3>session</h3><span class="from">Who is signed in: memory, Redis, PostgreSQL · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>An ended session is over with the next request</b>, on every server. Only the hash of a token is stored. Tried in Chromium; not yet in Safari or Firefox.</p>
+<ul class="checks"><li><span>The devices of an account, and signing out of the others</span></li><li><span>What another site makes a browser send is refused</span></li><li><span>A cookie for browsers, a bearer token for apps</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add session</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/session#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/session/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-passkeys" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/passkeys.svg" width="40" height="40" alt=""><div><h3>passkeys</h3><span class="from">Signing in without a password (WebAuthn) · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Checked with the test vectors of the standard</b>, and in Chromium from signing up to a key that was copied. It has not been tried with a real phone or security key yet.</p>
+<ul class="checks"><li><span>A fingerprint, a face or a PIN, and nobody types a name</span></li><li><span>The lines for the page come with it; no other package and no service</span></li><li><span>Tells a wrong page, an old answer and a copied key apart</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add passkeys</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/passkeys#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/passkeys/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-stripe" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/stripe.svg" width="40" height="40" alt=""><div><h3>stripe</h3><span class="from">Stripe, API of 2026-09-30 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Nobody pays twice</b>: a payment sent again after a broken connection is the same payment. Tested with Stripe's own mock server, not yet with an account.</p>
+<ul class="checks"><li><span>Checkout pages, the customer portal, refunds and subscriptions</span></li><li><span>Webhooks whose signature and age are checked</span></li><li><span>Amounts in currencies with no, two and three decimals, never rounded</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add stripe</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/stripe#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/stripe/CHANGELOG.md">Changes</a><a href="https://stripe.com/">Stripe ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-docker" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/docker.svg" width="40" height="40" alt=""><div><h3>docker</h3><span class="from">Docker Engine API 1.44 to 1.55 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Ready means ready, gone means gone</b>: a failed start says why with the container's last lines, and what a killed program left behind is removed by the next. Tested against Docker 29.8; Podman and Windows not yet.</p>
+<ul class="checks"><li><span>Finds Docker Desktop and other contexts without a setting</span></li><li><span>Ports are open to this computer only, not to the whole network</span></li><li><span>Commands, logs line by line, files in and out, networks, builds and registries</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add docker</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/docker#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/docker/CHANGELOG.md">Changes</a><a href="https://www.docker.com/">Docker ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-kubernetes" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/kubernetes.svg" width="40" height="40" alt=""><div><h3>kubernetes</h3><span class="from">Kubernetes 1.37 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A roll-out says why it does not get ready</b>, with the last lines of the container, and a watch that lost its connection tells nothing twice. Tested against Kubernetes 1.37; the clusters of the big clouds not yet.</p>
+<ul class="checks"><li><span>Finds the cluster as <code>kubectl</code> does, and in a pod its own account</span></li><li><span>Any kind of object, also those added to the cluster</span></li><li><span>Applies on the side of the server, so that two programs do not undo each other</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add kubernetes</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/kubernetes#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/kubernetes/CHANGELOG.md">Changes</a><a href="https://kubernetes.io/">Kubernetes ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-etcd" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/etcd.svg" width="40" height="40" alt=""><div><h3>etcd</h3><span class="from">etcd 3 · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>One who lost the lock writes nothing.</b> etcd itself makes the write only while the lock is held, so a program that stood still does no harm. Tested against a cluster of three servers that were killed and frozen meanwhile.</p>
+<ul class="checks"><li><span>Settings in memory that stay up to date, also while etcd is away</span></li><li><span>What was sent and got no answer is an error of its own, and is not made twice</span></li><li><span>In the same line for a lock as etcdctl and programs in Go</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add etcd</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/etcd#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/etcd/CHANGELOG.md">Changes</a><a href="https://etcd.io/">Etcd ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-consul" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/consul.svg" width="40" height="40" alt=""><div><h3>consul</h3><span class="from">HashiCorp Consul · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>The healthy instances of a service are in memory, also while Consul is away.</b> A program that the agent forgot registers again by itself. Tested against Consul 2.1, also with three servers that were killed and frozen.</p>
+<ul class="checks"><li><span>1207 counts made while servers were killed, 1207 were there</span></li><li><span>A lock where Consul itself refuses the write of one who lost it</span></li><li><span>An instance that does not answer is left out before Consul knows it</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add consul</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/consul#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/consul/CHANGELOG.md">Changes</a><a href="https://www.hashicorp.com/products/consul">HashiCorp Consul ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-vault" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/vault.svg" width="40" height="40" alt=""><div><h3>vault</h3><span class="from">HashiCorp Vault 2, OpenBao · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Passwords never end while you use them.</b> Accounts of a database are renewed, and replaced before they end, also when the program had to log in again. Tested against Vault 2.2 and OpenBao 2.7; HCP Vault not yet.</p>
+<ul class="checks"><li><span>Two that change the same secret do not lose each other's work</span></li><li><span>While the server is away, all goes on with what is there</span></li><li><span>No error message has a token or a secret in it</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add vault</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/vault#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/vault/CHANGELOG.md">Changes</a><a href="https://www.hashicorp.com/products/vault">HashiCorp Vault ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-github" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/github.svg" width="40" height="40" alt=""><div><h3>github</h3><span class="from">REST API 2026-03-10 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>For bots and tools around your code:</b> two that change the same file do not lose each other's work, and it waits when GitHub says so. Reading is tried with GitHub itself; writing and apps only against its OpenAPI file.</p>
+<ul class="checks"><li><span>Issues, pull requests, files, commits and releases</span></li><li><span>GitHub apps, whose tokens renew themselves</span></li><li><span>Webhooks are read only when GitHub signed them</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add github</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/github#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/github/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-gitlab" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/gitlab.svg" width="40" height="40" alt=""><div><h3>gitlab</h3><span class="from">GitLab, REST API v4 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Several files in one commit, and nobody's change is lost,</b> also when somebody else is faster or an answer gets lost. Reading was tested with gitlab.com itself; writing at a real GitLab was not tried.</p>
+<ul class="checks"><li><span>All 37 kinds of requests compared with the description that GitLab publishes</span></li><li><span>The signature and the age of a webhook are checked</span></li><li><span>In a job of GitLab CI it needs no settings</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add gitlab</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/gitlab#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/gitlab/CHANGELOG.md">Changes</a><a href="https://about.gitlab.com/">GitLab ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-jira" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/jira.svg" width="40" height="40" alt=""><div><h3>jira</h3><span class="from">Jira Cloud, REST API v3 · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>You read and write Markdown, and Jira gets its own documents.</b> 481 real texts went there and back without losing a word. Reading was tested with a real public Jira; writing at a real one was not tried.</p>
+<ul class="checks"><li><span>A status by its name, and never moved twice when an answer gets lost</span></li><li><span>Your own fields by the names that people see</span></li><li><span>What you have just opened is found at once</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add jira</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/jira#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/jira/CHANGELOG.md">Changes</a><a href="https://www.atlassian.com/software/jira">Jira ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-shopify" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/shopify.svg" width="40" height="40" alt=""><div><h3>shopify</h3><span class="from">Shopify, Admin and Storefront API 2026-10 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Stock is booked exactly once, also when an answer is lost.</b> Reading was tested with a real demo shop and carts with Shopify’s mock.shop; changing a real shop was not tried.</p>
+<ul class="checks"><li><span>Makes or changes a product by its handle, so it can run again</span></li><li><span>Exports a whole shop piece by piece</span></li><li><span>Knows what questions cost, and waits before Shopify says no</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add shopify</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/shopify#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/shopify/CHANGELOG.md">Changes</a><a href="https://www.shopify.com/">Shopify ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-wordpress" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/wordpress.svg" width="40" height="40" alt=""><div><h3>wordpress</h3><span class="from">WordPress, REST API · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>You write Markdown, and WordPress gets the blocks of its own editor.</b> What you do not touch stays as it was, also what Markdown cannot say. Tested with a real WordPress 7.2 and its editor.</p>
+<ul class="checks"><li><span>Saves a post by its address, so it can run again</span></li><li><span>Makes text from strangers safe: no scripts, no shortcodes</span></li><li><span>Reads any open site as plain Markdown</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add wordpress</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/wordpress#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/wordpress/CHANGELOG.md">Changes</a><a href="https://wordpress.org/">WordPress ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-cloudflare" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/cloudflare.svg" width="40" height="40" alt=""><div><h3>cloudflare</h3><span class="from">Cloudflare, API v4 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Say how it should be, as often as you like.</b> KV and D1 were tested with Cloudflare’s own simulator, and Turnstile for real; a real account was not tried.</p>
+<ul class="checks"><li><span>Sets the records of a name in one step, or changes nothing</span></li><li><span>Books an order in D1 once, also when an answer is lost</span></li><li><span>Rows of D1 as your own structs, 30 000 in one call</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add cloudflare</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cloudflare#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/cloudflare/CHANGELOG.md">Changes</a><a href="https://www.cloudflare.com/">Cloudflare ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-saml" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/saml.svg" width="40" height="40" alt=""><div><h3>saml</h3><span class="from">The standard of OASIS, SAML 2.0 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Who somebody is gets read only from the very bytes that the company signed.</b> Not yet tried with Entra, Okta or Google Workspace, and no encrypted assertions yet.</p>
+<ul class="checks"><li><span>63 forged and wrong answers refused, among them the eight known ways to wrap a signature</span></li><li><span>Signed in and out in a browser with a real Keycloak</span></li><li><span>20,000 random documents in the same signed form as lxml</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add saml</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/saml#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/saml/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-ldap" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/ldap.svg" width="40" height="40" alt=""><div><h3>ldap</h3><span class="from">The protocol of the IETF, RFC 4511 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>An empty password is never right, and what somebody types is never read as a part of a search.</b> Not yet tried with the Active Directory of Microsoft itself.</p>
+<ul class="checks"><li><span>The same 46,366 entries as ldapsearch, on two servers</span></li><li><span>Tried with OpenLDAP and with Samba as an Active Directory domain</span></li><li><span>Groups of 3,200 members and groups in groups come whole</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add ldap</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ldap#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/ldap/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-keycloak" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/keycloak.svg" width="40" height="40" alt=""><div><h3>keycloak</h3><span class="from">Keycloak 25 and 26 · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>It names the traps that Keycloak passes over in silence.</b> Tested with the real Keycloak, with a login through its own page; LDAP and a cluster were not tried.</p>
+<ul class="checks"><li><span>Refuses ID tokens, and tokens for another app</span></li><li><span>Hears when somebody signs out</span></li><li><span>Sets up a realm, and can run at every start</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add keycloak</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/keycloak#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/keycloak/CHANGELOG.md">Changes</a><a href="https://www.keycloak.org/">Keycloak ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-webhooks" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/webhooks.svg" width="40" height="40" alt=""><div><h3>webhooks</h3><span class="from">Webhooks, received and sent · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>An address that a customer typed in cannot reach into your network</b>: the one really connected to is looked at before anything is sent. Checked with the published examples, not yet with a real delivery.</p>
+<ul class="checks"><li><span>GitHub, Stripe, Slack, Shopify and Standard Webhooks, with one call</span></li><li><span>Old ones, sent again by somebody else, are refused where the sender says when</span></li><li><span>Says when to try again, by the plan of the specification</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add webhooks</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/webhooks#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/webhooks/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-live" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/live.svg" width="40" height="40" alt=""><div><h3>live</h3><span class="from">WebSockets by topic, at one server or several · needs Suraes 0.7 · <code>v0.1.2</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>No gap an app does not learn of</b>: a socket that does not keep up, and all of them after Redis was away, are closed so that the app reads again. Its speed has not been measured against others yet.</p>
+<ul class="checks"><li><span>One <code>tell</code> reaches every socket of a topic, at every server that shares the Redis</span></li><li><span>Opened from a route of <code>web</code>; pages of other sites are refused</span></li><li><span>What waits for a socket is bounded, and a slow one holds up nobody</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add live</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/live#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/live/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-embed" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/embed.svg" width="40" height="40" alt=""><div><h3>embed</h3><span class="from">Vectors for sentences, on the processor · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>The same tokens as Hugging Face’s tokenizers, and vectors as from ONNX Runtime</b>: cosine at least 0.998 with weights in 8 bits. As fast as ONNX Runtime in a first look; not yet measured with care.</p>
+<ul class="checks"><li><span>Search by meaning, topics and duplicates, across about 100 languages</span></li><li><span>Multilingual E5, MiniLM and BGE from the Hugging Face Hub</span></li><li><span>No service is asked, and no text leaves the machine</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add embed</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/embed#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/embed/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-markdown" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/markdown.svg" width="40" height="40" alt=""><div><h3>markdown</h3><span class="from">CommonMark and GitHub Flavored Markdown to HTML · needs Suraes 0.6 · <code>v0.3.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Ahead of goldmark and comrak on documents, inline-heavy text and small texts, with less memory than either</b>; pulldown-cmark is about twice as fast.</p>
+<ul class="checks"><li><span>Every example of CommonMark 0.31.2 and of GitHub’s extensions</span></li><li><span>Tables, strikethrough, task lists, links without brackets</span></li><li><span>Footnotes, alerts, heading ids, front matter and typographic punctuation, each an option</span></li><li><span>A safe mode for text from users; no quadratic inputs</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add markdown</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/markdown#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/markdown#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/markdown/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-parquet" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/parquet.svg" width="40" height="40" alt=""><div><h3>parquet</h3><span class="from">Apache Parquet · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Only what is needed is read.</b> The columns that your struct has, and the parts of the file that can have a fitting row. Tested against PyArrow, DuckDB and the files of the Apache project.</p>
+<ul class="checks"><li><span>5 million rows into structs in 2.4 s, 4.5 s with the usual library for Go</span></li><li><span>A file has its name only when it is complete</span></li><li><span>Exact decimals, days, moments, lists and maps; nothing is rounded without a word</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add parquet</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/parquet#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/parquet/CHANGELOG.md">Changes</a><a href="https://parquet.apache.org/">Apache Parquet ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-pdf" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/pdf.svg" width="40" height="40" alt=""><div><h3>pdf</h3><span class="from">Invoices, reports and tickets as PDF · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>You say what is in the document, and it is laid out over the pages</b>: a table goes on with its header repeated, and what belongs together stays together. Not yet for Arabic, Hebrew, Indic or Thai text.</p>
+<ul class="checks"><li><span>Text, tables, pictures, drawings, QR codes and links</span></li><li><span>Your own TrueType fonts, with only the letters in use stored</span></li><li><span>No browser and no other program</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add pdf</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pdf#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/pdf/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-sheets" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/sheets.svg" width="40" height="40" alt=""><div><h3>sheets</h3><span class="from">Google Sheets · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Text stays text</b>: <code>0812…</code> keeps its zero, and a name that begins with = is no formula. Tested with a server of our own that follows Google's description of the API; not yet with a real Google account.</p>
+<ul class="checks"><li><span>A field belongs to the column with its name, wherever people have moved it</span></li><li><span>A cell that does not fit is an error that says where: <code>Orders!C7</code></span></li><li><span>Changes by a key leave the columns and formulas of others as they are</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add sheets</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sheets#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/sheets/CHANGELOG.md">Changes</a><a href="https://workspace.google.com/products/sheets/">Google Sheets ↗</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-docx" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/docx.svg" width="40" height="40" alt=""><div><h3>docx</h3><span class="from">Word documents, filled in and written · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>A template that asks for something you did not give is an error that names every place</b>, not a letter with a hole. Passes Microsoft’s own checker; not yet tried in Word itself.</p>
+<ul class="checks"><li><span>Finds a name however Word has cut it into pieces</span></li><li><span>Rows of a table once for each item of a list</span></li><li><span>56 real documents read the same as python-docx does</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add docx</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/docx#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/docx/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-calendar" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/calendar.svg" width="40" height="40" alt=""><div><h3>calendar</h3><span class="from">Repeating events, time zones and .ics files · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>“Every last Friday at 9 in Berlin” stays at 9 when the clocks change.</b> Not yet tried in a real calendar app.</p>
+<ul class="checks"><li><span>1,500 random rules give the same times as Python’s dateutil</span></li><li><span>Reads the zone names that Outlook writes</span></li><li><span>Goes on after mistakes in a file, and names them</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add calendar</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/calendar#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/calendar/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-barcode" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/barcode.svg" width="40" height="40" alt=""><div><h3>barcode</h3><span class="from">QR codes, EAN, UPC, Code 128, Code 39 and ITF · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Reads the code on a photo that is crumpled, slanted or not sharp.</b> Not yet tried with the camera of a phone.</p>
+<ul class="checks"><li><span>25 photos that zxing-cpp cannot read</span></li><li><span>No wrong reading in 416 test pictures</span></li><li><span>300 of 300 codes made here are read by zxing-cpp</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add barcode</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/barcode#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/barcode/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-html" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/html.svg" width="40" height="40" alt=""><div><h3>html</h3><span class="from">The HTML standard of WHATWG · needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Passes all 3,890 page tests that browsers are tested with.</b> The sanitizer has had no review by others yet.</p>
+<ul class="checks"><li><span>3,890 of 3,890 page tests of web-platform-tests</span></li><li><span>Writes the same HTML as lexbor, byte by byte</span></li><li><span>No attack out of 375 known ones got through</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add html</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/html#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/html/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-xlsx" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/xlsx.svg" width="40" height="40" alt=""><div><h3>xlsx</h3><span class="from">Excel workbooks, written and read · needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>What does not fit in an upload is told for each row, with its cell</b>, and the rest comes as your structs. New workbooks only: it does not change one that exists. Passes Microsoft’s own checker; not yet tried in Excel itself.</p>
+<ul class="checks"><li><span>Formats, looks, links, formulas, choices, totals and filters</span></li><li><span>A million rows written as they come, without holding them</span></li><li><span>Texts are never read as formulas, and long numbers keep their digits</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add xlsx</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/xlsx#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/xlsx/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-zstd" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/zstd.svg" width="40" height="40" alt=""><div><h3>zstd</h3><span class="from">Zstandard (RFC 8878) without a C library · needs Suraes 0.7 · <code>v0.2.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Within about 2% of libzstd’s sizes at the same level, and 2–3× as fast as ruzstd in both directions</b> (an early run at levels 1 and 3); libzstd and klauspost/compress are faster: it compresses at 53–75% and decompresses at 69–84% of libzstd’s speed.</p>
+<ul class="checks"><li><span>Reads every frame the <code>zstd</code> program writes, at any level</span></li><li><span>Writes levels 1 to 12, which every other implementation reads</span></li><li><span>Dictionaries, from <code>zstd --train</code> or any bytes</span></li><li><span>Reads and writes streams in pieces</span></li><li><span>A size limit for data from someone else, and an optional checksum</span></li><li><span>Not yet: levels above 12, training a dictionary, WebAssembly</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add zstd</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/zstd#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/zstd#benchmarks">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/zstd/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-ui" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/ui.svg" width="40" height="40" alt=""><div><h3>ui</h3><span class="from">Declarative UI for iOS, Android and macOS · needs Suraes 0.7 · <code>v0.2.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim"><b>Less memory than Compose, Flutter and React Native on Android, and a faster cold start than SwiftUI, CMP and React Native on iOS</b> (simulator and emulator runs); Android scrolling is still behind Compose and Flutter.</p>
+<ul class="checks"><li><span>Drawn by Suraes, like Flutter: no Swift, Kotlin or Java, no platform widgets</span></li><li><span>Lists that build only the rows in view, IME text fields, navigation, PNG, JPEG, GIF, WebP and SVG, screen readers</span></li><li><span><code>suraes app</code> builds and runs the iOS app and the Android APK</span></li></ul>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add ui</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ui#readme">Guide</a><a href="ui.html">Components</a><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ui#performance">Benchmarks</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/ui/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-api" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/api.svg" width="40" height="40" alt=""><div><h3>api</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">A typed client for a JSON API, as Retrofit is for Kotlin: one line for each thing the server does, with tokens that renew and requests that are tried again.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add api</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/api#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/api/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-openapi" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/openapi.svg" width="40" height="40" alt=""><div><h3>openapi</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">The description of your API out of its routes, as FastAPI makes it, with a page to try them and bad requests refused.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add openapi</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/openapi#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/openapi/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-validate" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/validate.svg" width="40" height="40" alt=""><div><h3>validate</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Rules for what people type, written once: the form shows what is wrong under each field, and the server refuses the same.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add validate</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/validate#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/validate/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-form" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/form.svg" width="40" height="40" alt=""><div><h3>form</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">What a person fills in and sends, as one value: what is typed, what is wrong with it, and whether it is on its way.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add form</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/form#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/form/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-config" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/config.svg" width="40" height="40" alt=""><div><h3>config</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">The settings of a program, from the environment into a struct of yours. All that is missing or wrong is named at once.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add config</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/config#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/config/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-files" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/files.svg" width="40" height="40" alt=""><div><h3>files</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Files under a key: in a folder, in a bucket of S3 or in memory. The address says which, and the program stays the same.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add files</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/files#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/files/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-upload" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/upload.svg" width="40" height="40" alt=""><div><h3>upload</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Files that people send to your server: checked by what is in them, and large ones go on where the line broke.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add upload</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/upload#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/upload/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-mail" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/mail.svg" width="40" height="40" alt=""><div><h3>mail</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Mails that look right: say what is in one, and it becomes HTML that mail programs show, and plain text. See them in a browser while you work.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add mail</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mail#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/mail/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-feed" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/feed.svg" width="40" height="40" alt=""><div><h3>feed</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Reads and writes feeds: RSS, Atom, JSON Feed and podcasts, all as one struct.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add feed</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/feed#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/feed/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-sitemap" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/sitemap.svg" width="40" height="40" alt=""><div><h3>sitemap</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Helps a site to be found: the list of its pages, <code>robots.txt</code>, and what each page says to search engines and chats.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add sitemap</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sitemap#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/sitemap/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-unfurl" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/unfurl.svg" width="40" height="40" alt=""><div><h3>unfurl</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">The card of a link, as chats show it: title, words and picture. Made for a server that opens links which strangers send.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add unfurl</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/unfurl#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/unfurl/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-slug" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/slug.svg" width="40" height="40" alt=""><div><h3>slug</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Addresses out of titles, in whatever script they are written: <code>/ten-ideas-for-a-rainy-day</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add slug</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/slug#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/slug/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-ids" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/ids.svg" width="40" height="40" alt=""><div><h3>ids</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Names for things in addresses and databases: short random ones, ones in the order of time, and numbers that do not show.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add ids</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/ids#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/ids/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-semver" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/semver.svg" width="40" height="40" alt=""><div><h3>semver</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Versions such as <code>1.4.2</code>: which one is newer, which ones a range allows, and what the next one is called.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add semver</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/semver#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/semver/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-texts" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/texts.svg" width="40" height="40" alt=""><div><h3>texts</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">What a server says, in the language of whoever reads it: pages, mails, errors, with plurals, dates and money as each writes them.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add texts</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/texts#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/texts/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-money" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/money.svg" width="40" height="40" alt=""><div><h3>money</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Amounts of money: exact, with their currency, split without losing a cent.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add money</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/money#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/money/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-countries" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/countries.svg" width="40" height="40" alt=""><div><h3>countries</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">The countries of the world for a form: codes, names in 26 languages, currencies and calling codes.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add countries</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/countries#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/countries/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-phone" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/phone.svg" width="40" height="40" alt=""><div><h3>phone</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Telephone numbers of all countries: read as people type them, checked, kept in one form, and shown as people know them.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add phone</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/phone#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/phone/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-access" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/access.svg" width="40" height="40" alt=""><div><h3>access</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Who may do what, said in one place: the server asks it, the app shows its buttons by it, and a query gives only the rows for that person.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add access</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/access#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/access/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-audit" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/audit.svg" width="40" height="40" alt=""><div><h3>audit</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Who changed what, and when: a log in PostgreSQL, written with the change itself, that shows when somebody altered it.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add audit</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/audit#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/audit/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-tenant" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/tenant.svg" width="40" height="40" alt=""><div><h3>tenant</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Many customers in one database, and none sees the rows of another, also when a query forgets to ask for its own.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add tenant</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/tenant#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/tenant/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-once" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/once.svg" width="40" height="40" alt=""><div><h3>once</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">A phone sends an order, the answer gets lost, and it sends it again. With this, the order is placed once.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add once</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/once#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/once/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-notify" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/notify.svg" width="40" height="40" alt=""><div><h3>notify</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Something happened, and people should hear of it: in the app, by mail, on their phone, each as they like it.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add notify</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/notify#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/notify/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-flags" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/flags.svg" width="40" height="40" alt=""><div><h3>flags</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">A new thing for a few people first, then for more, and off again at once when it goes wrong: without a release.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add flags</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/flags#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/flags/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-health" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/health.svg" width="40" height="40" alt=""><div><h3>health</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">What the host of a server asks it: are you alive, can you work, and please stop. A new version then goes out without a lost request.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add health</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/health#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/health/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-secure" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/secure.svg" width="40" height="40" alt=""><div><h3>secure</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Header fields that make browsers protect the people who use your site: only your scripts run, and nobody shows it inside theirs.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add secure</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/secure#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/secure/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-human" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/human.svg" width="40" height="40" alt=""><div><h3>human</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Keeps robots from sending your forms, without pictures to click and without asking another company.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add human</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/human#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/human/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-seal" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/seal.svg" width="40" height="40" alt=""><div><h3>seal</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Texts, files and columns of a table that only the right people can read, with keys that can be changed.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add seal</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/seal#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/seal/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-strength" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/strength.svg" width="40" height="40" alt=""><div><h3>strength</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">How long a password holds against somebody who guesses, why, and what would make it better.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add strength</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/strength#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/strength/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-retry" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/retry.svg" width="40" height="40" alt=""><div><h3>retry</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">What failed is tried again: after pauses that grow, within a time, and not at all while a service is down.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add retry</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/retry#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/retry/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-parallel" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/parallel.svg" width="40" height="40" alt=""><div><h3>parallel</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Work that waits for others, such as downloads: several at a time and not more, the urgent one first, none twice.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add parallel</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/parallel#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/parallel/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-pretend" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/pretend.svg" width="40" height="40" alt=""><div><h3>pretend</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">A pretend HTTP server for tests. It answers as your test says, also slowly, wrongly or not at all.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add pretend</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pretend#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/pretend/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-fake" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/fake.svg" width="40" height="40" alt=""><div><h3>fake</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Made-up people, places, texts, times and pictures for tests and demos. The same seed always gives the same things.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add fake</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/fake#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/fake/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-property" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/property.svg" width="40" height="40" alt=""><div><h3>property</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Tests with values nobody thought of: you say what has to hold for all of them, and get the simplest one for which it does not.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add property</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/property#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/property/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-pressure" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/pressure.svg" width="40" height="40" alt=""><div><h3>pressure</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Many people using your server at once: how long it takes them, and what goes wrong.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add pressure</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pressure#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/pressure/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-discover" data-kind="web">
+<summary><div class="pkg-head"><img src="assets/packages/discover.svg" width="40" height="40" alt=""><div><h3>discover</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Programs in the same network find each other, with no address typed in. It speaks what others call Bonjour or mDNS.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add discover</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/discover#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/discover/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-sql" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/sql.svg" width="40" height="40" alt=""><div><h3>sql</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">SQL files that become typed functions, checked against your database before the program runs, as with sqlc and Room.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add sql</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sql#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/sql/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-local" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/local.svg" width="40" height="40" alt=""><div><h3>local</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">An app that works without a network: what the server sent is kept on the device, and what people do is sent when the line is back.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add local</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/local#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/local/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-search" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/search.svg" width="40" height="40" alt=""><div><h3>search</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Search in your own notes, products or articles without a server. It knows endings, beginnings of words and typing mistakes.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add search</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/search#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/search/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-merge" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/merge.svg" width="40" height="40" alt=""><div><h3>merge</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Texts, lists and maps that several people change at the same time, also without a connection. Reads and writes what Yjs does.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add merge</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/merge#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/merge/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-geo" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/geo.svg" width="40" height="40" alt=""><div><h3>geo</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">How far, how large, inside or not, and what is nearest: sums with places on the earth, and GeoJSON.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add geo</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/geo#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/geo/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-intake" data-kind="data">
+<summary><div class="pkg-head"><img src="assets/packages/intake.svg" width="40" height="40" alt=""><div><h3>intake</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Takes in the CSV or Excel list a person brings, with their own column names, and gives rows that are right and a list of what is wrong.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add intake</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/intake#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/intake/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-llm" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/llm.svg" width="40" height="40" alt=""><div><h3>llm</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">One way to ask a language model, whoever made it: answers as your structs, your functions as tools, and another model when one is down.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add llm</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/llm#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/llm/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-rag" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/rag.svg" width="40" height="40" alt=""><div><h3>rag</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Answers questions from your own texts, with their sources, and says so when the answer is not in them.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add rag</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/rag#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/rag/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-agent" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/agent.svg" width="40" height="40" alt=""><div><h3>agent</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">An assistant that uses your functions: with limits, and a person who is asked before something that matters.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add agent</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/agent#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/agent/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-evals" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/evals.svg" width="40" height="40" alt=""><div><h3>evals</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Tests for what a language model answers, and a build that fails when it gets worse.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add evals</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/evals#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/evals/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-tokens" data-kind="ai">
+<summary><div class="pkg-head"><img src="assets/packages/tokens.svg" width="40" height="40" alt=""><div><h3>tokens</h3><span class="from">needs Suraes 0.7 · <code>v0.1.1</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">How many tokens a text is, counted as the model counts them, and a text cut so that it fits.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add tokens</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/tokens#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/tokens/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-protobuf" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/protobuf.svg" width="40" height="40" alt=""><div><h3>protobuf</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Protocol Buffers: <code>.proto</code> files become structs that go to bytes, to JSON and back.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add protobuf</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/protobuf#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/protobuf/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-cbor" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/cbor.svg" width="40" height="40" alt=""><div><h3>cbor</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">CBOR (RFC 8949): what JSON holds and more, in bytes. Your structs both ways, and the fixed form that is signed.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add cbor</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/cbor#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/cbor/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-toml" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/toml.svg" width="40" height="40" alt=""><div><h3>toml</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Reads TOML into your structs, writes them, and changes one value in a file while its notes and its order stay.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add toml</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/toml#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/toml/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-schema" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/schema.svg" width="40" height="40" alt=""><div><h3>schema</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Whether a JSON document is as its JSON Schema says, and what is wrong where.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add schema</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/schema#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/schema/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-diff" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/diff.svg" width="40" height="40" alt=""><div><h3>diff</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">What changed between two texts, lists or values; patches; and two changed copies made into one.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add diff</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/diff#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/diff/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-highlight" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/highlight.svg" width="40" height="40" alt=""><div><h3>highlight</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Colours code for a web page, an e-mail or a PDF, on the server. No script goes to the reader.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add highlight</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/highlight#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/highlight/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-math" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/math.svg" width="40" height="40" alt=""><div><h3>math</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Formulas written in LaTeX: a view for apps, SVG pictures and MathML for pages, and plain text.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add math</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/math#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/math/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-chart" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/chart.svg" width="40" height="40" alt=""><div><h3>chart</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Charts as pictures without a screen or a browser: for a mail, a PDF, a report or a page made on a server.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add chart</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/chart#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/chart/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-diagram" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/diagram.svg" width="40" height="40" alt=""><div><h3>diagram</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Drawings out of a few lines of text: flow charts, sequence and class drawings, placed by themselves.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add diagram</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/diagram#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/diagram/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-tags" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/tags.svg" width="40" height="40" alt=""><div><h3>tags</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Reads what a sound file says about itself: title, artist, album, cover and length. MP3, M4A, FLAC, Ogg Vorbis and Opus.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add tags</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/tags#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/tags/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-blur" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/blur.svg" width="40" height="40" alt=""><div><h3>blur</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">A picture in about 25 bytes: sent with a list, and shown blurred in its place until the real one is there.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add blur</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/blur#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/blur/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-pdfview" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/pdfview.svg" width="40" height="40" alt=""><div><h3>pdfview</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Reads PDF files: what their pages say, pictures of them, and a view for apps made with <code>ui</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add pdfview</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pdfview#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/pdfview/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-epub" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/epub.svg" width="40" height="40" alt=""><div><h3>epub</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Books in EPUB: read them, show them in an app made with <code>ui</code>, and make your own.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add epub</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/epub#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/epub/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-pptx" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/pptx.svg" width="40" height="40" alt=""><div><h3>pptx</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">PowerPoint decks made out of titles, lists, tables and pictures, and the text of any deck.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add pptx</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/pptx#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/pptx/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-vector" data-kind="formats">
+<summary><div class="pkg-head"><img src="assets/packages/vector.svg" width="40" height="40" alt=""><div><h3>vector</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Paths of lines and curves: drawn, measured, stroked, and combined with each other while curves stay curves.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add vector</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/vector#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/vector/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-remote" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/remote.svg" width="40" height="40" alt=""><div><h3>remote</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Lists that come from a server page after page: loading, there, failed, and old but still shown. For apps made with <code>ui</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add remote</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/remote#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/remote/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-terminal" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/terminal.svg" width="40" height="40" alt=""><div><h3>terminal</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">For programs that people use in a terminal: colours, questions, tables, and a sign that work goes on. Quiet when nobody looks.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add terminal</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/terminal#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/terminal/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-updates" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/updates.svg" width="40" height="40" alt=""><div><h3>updates</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">New versions for a program on a computer: found, checked, put in place, and the version before is back when the new one does not start.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add updates</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/updates#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/updates/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-undo" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/undo.svg" width="40" height="40" alt=""><div><h3>undo</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Steps back and forward for any value: a document, a drawing, a form. It knows which changes belong together.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add undo</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/undo#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/undo/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-nodes" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/nodes.svg" width="40" height="40" alt=""><div><h3>nodes</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Boxes with lines between them, to move and to join: for workflows, mind maps or drawings of a database. For apps made with <code>ui</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add nodes</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/nodes#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/nodes/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-grid" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/grid.svg" width="40" height="40" alt=""><div><h3>grid</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">A table that people work in: thousands of rows, columns they order, move and widen, cells they change. For apps made with <code>ui</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add grid</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/grid#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/grid/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-editor" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/editor.svg" width="40" height="40" alt=""><div><h3>editor</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">A field for notes, posts and comments, where the text looks as it will be read. For apps made with <code>ui</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add editor</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/editor#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/editor/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-emoji" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/emoji.svg" width="40" height="40" alt=""><div><h3>emoji</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">A picker of emoji with a search in the language of the app, those used last, and the tone of the skin. For apps made with <code>ui</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add emoji</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/emoji#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/emoji/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-maps" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/maps.svg" width="40" height="40" alt=""><div><h3>maps</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">A map drawn by the app itself: pins, routes, areas and where I am, without a map library of the phone. For apps made with <code>ui</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add maps</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/maps#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/maps/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-crop" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/crop.svg" width="40" height="40" alt=""><div><h3>crop</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Lets people choose which part of a picture is kept: a round face, a wide picture, a photo of a receipt. For apps made with <code>ui</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add crop</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/crop#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/crop/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-signature" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/signature.svg" width="40" height="40" alt=""><div><h3>signature</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">A place to sign with a finger, a pen or the mouse, and the signature as SVG or PNG. For apps made with <code>ui</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add signature</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/signature#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/signature/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-wave" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/wave.svg" width="40" height="40" alt=""><div><h3>wave</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Shows a sound as bars: a voice message that is played from where it is touched, and a recording while it goes on. For apps made with <code>ui</code>.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add wave</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/wave#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/wave/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+<details class="pk" id="pkg-scene" data-kind="ui">
+<summary><div class="pkg-head"><img src="assets/packages/scene.svg" width="40" height="40" alt=""><div><h3>scene</h3><span class="from">needs Suraes 0.7 · <code>v0.1.0</code></span></div></div></summary>
+<div class="pk-body">
+<p class="pkg-claim">Draws shapes, gradients, pictures and layers of them on all cores and without a GPU, and only what changed.</p>
+<div class="pk-get">
+<pre class="code pkg-add"><code>suraes add scene</code></pre>
+<div class="pkg-links"><a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/scene#readme">Guide</a><a href="https://github.com/ilhamelmujib/suraes-packages/blob/main/scene/CHANGELOG.md">Changes</a></div>
+</div>
+</div>
+</details>
+</div>
+</div>
+</section>
+
+<section class="block" id="benchmarks">
+<div class="wrap">
+<div class="lead">
+<div class="eyebrow">Benchmarks</div>
+<h2>Against the fastest client <em>of each language</em></h2>
+<p>The same workloads in every client, each used in its library's fastest usual way. A bar is how many times faster the Suraes package is than the fastest of the others (a grey bar: another client is ahead). Each of the other packages shows in its guide where it wins and where it does not.</p>
+</div>
+<div class="charts" data-tabs="chart" data-tabs-label="h3">
+<div class="chart" id="postgres-bench">
+<h3>postgres</h3>
+<div class="sub">Speed-up over the fastest other client · Linux, PostgreSQL 17</div>
+<div class="bar-row wide us" title="point: Suraes 334 ms, fastest other Python 643 ms"><span class="lang">point</span><div class="track"><div class="fill" style="width:96.3%"></div></div><span class="val">1.93×</span></div>
+<div class="bar-row wide us" title="rows: Suraes 180 ms, fastest other Rust 185 ms"><span class="lang">rows</span><div class="track"><div class="fill" style="width:51.4%"></div></div><span class="val">1.03×</span></div>
+<div class="bar-row wide us" title="rows-all: Suraes 178 ms, fastest other Rust 209 ms"><span class="lang">rows-all</span><div class="track"><div class="fill" style="width:58.7%"></div></div><span class="val">1.17×</span></div>
+<div class="bar-row wide us" title="rows-named: Suraes 177 ms, fastest other Rust 212 ms"><span class="lang">rows-named</span><div class="track"><div class="fill" style="width:59.9%"></div></div><span class="val">1.20×</span></div>
+<div class="bar-row wide us" title="insert: Suraes 172 ms, fastest other Python 334 ms"><span class="lang">insert</span><div class="track"><div class="fill" style="width:97.1%"></div></div><span class="val">1.94×</span></div>
+<div class="bar-row wide us" title="pipeline: Suraes 12.3 ms, fastest other C 13.2 ms"><span class="lang">pipeline</span><div class="track"><div class="fill" style="width:53.7%"></div></div><span class="val">1.07×</span></div>
+<div class="bar-row wide us" title="copy: Suraes 28.7 ms, fastest other Rust 29.1 ms"><span class="lang">copy</span><div class="track"><div class="fill" style="width:50.7%"></div></div><span class="val">1.01×</span></div>
+<p class="note">Linux (arm64) in Docker on an Apple M5, the server in a container beside the clients; median of 3 rounds of best of 5. macOS results, the pool benchmark, and how to run them: <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/postgres#benchmarks">postgres/README</a>.</p>
+<details><summary>All six clients, in milliseconds</summary>
+<table class="nums"><thead><tr><th>Workload</th><th>Suraes</th><th>C<br><sub>libpq</sub></th><th>Rust<br><sub>tokio-postgres</sub></th><th>Go<br><sub>pgx</sub></th><th>JavaScript<br><sub>node-postgres</sub></th><th>Python<br><sub>psycopg 3</sub></th></tr></thead><tbody>
+<tr><td><b>point</b><br><sub>20,000 one-row queries</sub></td><td><b>334</b></td><td>654</td><td>671</td><td>820</td><td>686</td><td>643</td></tr>
+<tr><td><b>rows</b><br><sub>10 × 100,000 rows as they arrive</sub></td><td><b>180</b></td><td>255</td><td>185</td><td>188</td><td>300</td><td>563</td></tr>
+<tr><td><b>rows-all</b><br><sub>the same into structs</sub></td><td><b>178</b></td><td>—</td><td>209</td><td>241</td><td>357</td><td>372</td></tr>
+<tr><td><b>rows-named</b><br><sub>fields found by column name</sub></td><td><b>177</b></td><td>293</td><td>212</td><td>272</td><td>373</td><td>557</td></tr>
+<tr><td><b>insert</b><br><sub>10,000 in one transaction</sub></td><td><b>172</b></td><td>336</td><td>345</td><td>348</td><td>372</td><td>334</td></tr>
+<tr><td><b>pipeline</b><br><sub>10 × 1,000 inserts</sub></td><td><b>12.3</b></td><td>13.2</td><td>59.1</td><td>16.7</td><td>372</td><td>71.2</td></tr>
+<tr><td><b>copy</b><br><sub>200,000 rows</sub></td><td><b>28.7</b></td><td>38</td><td>29.1</td><td>32.5</td><td>38.7</td><td>37.9</td></tr>
+</tbody></table></details>
+</div>
+<div class="chart" id="redis-bench">
+<h3>redis</h3>
+<div class="sub">Speed-up over the fastest other client · Linux, Redis 7.0</div>
+<div class="bar-row wide us" title="set: Suraes 269 ms, fastest other Rust 457 ms"><span class="lang">set</span><div class="track"><div class="fill" style="width:84.9%"></div></div><span class="val">1.70×</span></div>
+<div class="bar-row wide us" title="get: Suraes 271 ms, fastest other C 454 ms"><span class="lang">get</span><div class="track"><div class="fill" style="width:83.8%"></div></div><span class="val">1.68×</span></div>
+<div class="bar-row wide us" title="mget: Suraes 22.7 ms, fastest other C 29.1 ms"><span class="lang">mget</span><div class="track"><div class="fill" style="width:64.1%"></div></div><span class="val">1.28×</span></div>
+<div class="bar-row wide us" title="pipeline: Suraes 17.9 ms, fastest other Go 25.4 ms"><span class="lang">pipeline</span><div class="track"><div class="fill" style="width:70.9%"></div></div><span class="val">1.42×</span></div>
+<div class="bar-row wide us" title="big: Suraes 16.9 ms, fastest other C 29.1 ms"><span class="lang">big</span><div class="track"><div class="fill" style="width:86.1%"></div></div><span class="val">1.72×</span></div>
+<div class="bar-row wide us" title="hgetall: Suraes 43.4 ms, fastest other C 79.7 ms"><span class="lang">hgetall</span><div class="track"><div class="fill" style="width:91.8%"></div></div><span class="val">1.84×</span></div>
+<div class="bar-row wide us" title="lrange: Suraes 51.8 ms, fastest other Python 74.6 ms"><span class="lang">lrange</span><div class="track"><div class="fill" style="width:72.0%"></div></div><span class="val">1.44×</span></div>
+<p class="note">Linux in Docker on an M-series Mac, 4 CPUs, one connection, RESP2; best of 5 runs. macOS results and how to run them: <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/redis#benchmarks">redis/README</a>.</p>
+<details><summary>All six clients, in milliseconds</summary>
+<table class="nums"><thead><tr><th>Workload</th><th>Suraes</th><th>C<br><sub>hiredis</sub></th><th>Rust<br><sub>redis-rs</sub></th><th>Go<br><sub>go-redis</sub></th><th>JavaScript<br><sub>ioredis</sub></th><th>Python<br><sub>redis-py</sub></th></tr></thead><tbody>
+<tr><td><b>set</b><br><sub>20,000 <code>SET</code>, one round trip each</sub></td><td><b>269</b></td><td>459</td><td>457</td><td>638</td><td>605</td><td>750</td></tr>
+<tr><td><b>get</b><br><sub>20,000 <code>GET</code>, one round trip each</sub></td><td><b>271</b></td><td>454</td><td>458</td><td>630</td><td>602</td><td>723</td></tr>
+<tr><td><b>mget</b><br><sub>200 × <code>MGET</code> of 1,000 keys</sub></td><td><b>22.7</b></td><td>29.1</td><td>42.1</td><td>32.1</td><td>38.1</td><td>76.2</td></tr>
+<tr><td><b>pipeline</b><br><sub>10 × 10,000 <code>INCR</code> in one round trip</sub></td><td><b>17.9</b></td><td>35.5</td><td>32</td><td>25.4</td><td>100.1</td><td>201.6</td></tr>
+<tr><td><b>big</b><br><sub>200 × <code>GET</code> of a 1 MB value</sub></td><td><b>16.9</b></td><td>29.1</td><td>34.9</td><td>37.4</td><td>44</td><td>32.7</td></tr>
+<tr><td><b>hgetall</b><br><sub>2,000 × <code>HGETALL</code> of 100 fields, into a map</sub></td><td><b>43.4</b></td><td>79.7</td><td>120.4</td><td>84.1</td><td>124.1</td><td>108.9</td></tr>
+<tr><td><b>lrange</b><br><sub>1,000 × <code>LRANGE</code> of a 1,000-value list</sub></td><td><b>51.8</b></td><td>85.9</td><td>153.3</td><td>76</td><td>107</td><td>74.6</td></tr>
+</tbody></table></details>
+</div>
+<div class="chart" id="mysql-bench">
+<h3>mysql</h3>
+<div class="sub">Speed-up over the fastest other client · Linux, MySQL 8.0</div>
+<div class="bar-row wide us" title="point: Suraes 340 ms, fastest other C 629 ms"><span class="lang">point</span><div class="track"><div class="fill" style="width:40.2%"></div></div><span class="val">1.85×</span></div>
+<div class="bar-row wide" title="rows: Suraes 103 ms, fastest other Rust 102 ms"><span class="lang">rows</span><div class="track"><div class="fill" style="width:21.5%"></div></div><span class="val">0.99×</span></div>
+<div class="bar-row wide us" title="rows-all: Suraes 107 ms, fastest other Rust 110 ms"><span class="lang">rows-all</span><div class="track"><div class="fill" style="width:22.4%"></div></div><span class="val">1.03×</span></div>
+<div class="bar-row wide" title="rows-named: Suraes 105 ms, fastest other Rust 102 ms"><span class="lang">rows-named</span><div class="track"><div class="fill" style="width:21.1%"></div></div><span class="val">0.97×</span></div>
+<div class="bar-row wide us" title="insert: Suraes 194 ms, fastest other C 340 ms"><span class="lang">insert</span><div class="track"><div class="fill" style="width:38.1%"></div></div><span class="val">1.75×</span></div>
+<div class="bar-row wide us" title="batch: Suraes 74.8 ms, fastest other C 344 ms"><span class="lang">batch</span><div class="track"><div class="fill" style="width:100.0%"></div></div><span class="val">4.60×</span></div>
+<div class="bar-row wide us" title="load: Suraes 129 ms, fastest other Go 129 ms"><span class="lang">load</span><div class="track"><div class="fill" style="width:21.7%"></div></div><span class="val">1.00×</span></div>
+<p class="note">Linux (arm64) in Docker on an Apple M5, MySQL 8.0 in a container beside the clients; median of 3 rounds of best of 5. In rows, rows-named and load every client waits for the server and the fastest are within a few percent: a grey bar is another client ahead. macOS results, the pool benchmark (1.2× ahead of Go’s pool) and how to run them: <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mysql#benchmarks">mysql/README</a>.</p>
+<details><summary>All six clients, in milliseconds</summary>
+<table class="nums"><thead><tr><th>Workload</th><th>Suraes</th><th>C<br><sub>MariaDB Connector/C</sub></th><th>Rust<br><sub>mysql</sub></th><th>Go<br><sub>go-sql-driver</sub></th><th>JavaScript<br><sub>mysql2</sub></th><th>Python<br><sub>mysqlclient</sub></th></tr></thead><tbody>
+<tr><td><b>point</b><br><sub>20,000 one-row queries</sub></td><td><b>340</b></td><td>629</td><td>750</td><td>659</td><td>829</td><td>738</td></tr>
+<tr><td><b>rows</b><br><sub>10 × 100,000 rows as they arrive</sub></td><td>103</td><td>104</td><td><b>102</b></td><td>106</td><td>213</td><td>404</td></tr>
+<tr><td><b>rows-all</b><br><sub>the same into structs</sub></td><td><b>107</b></td><td>127</td><td>110</td><td>110</td><td>237</td><td>383</td></tr>
+<tr><td><b>rows-named</b><br><sub>fields found by column name</sub></td><td>105</td><td>103</td><td><b>102</b></td><td>112</td><td>199</td><td>351</td></tr>
+<tr><td><b>insert</b><br><sub>10,000 in one transaction</sub></td><td><b>194</b></td><td>340</td><td>407</td><td>366</td><td>441</td><td>428</td></tr>
+<tr><td><b>batch</b><br><sub>10 × 1,000 inserts, pipelined</sub></td><td><b>74.8</b></td><td>344</td><td>415</td><td>363</td><td>428</td><td>423</td></tr>
+<tr><td><b>load</b><br><sub>200,000 rows by <code>LOAD DATA</code></sub></td><td>129</td><td>130</td><td>130</td><td><b>129</b></td><td>131</td><td>182</td></tr>
+</tbody></table></details>
+</div>
+<div class="chart" id="sqlite-bench">
+<h3>sqlite</h3>
+<div class="sub">Speed-up over the fastest other client (never the raw C API) · macOS, SQLite 3.55</div>
+<div class="bar-row wide" title="point: Suraes 45.3 ms, fastest other Rust 43.8 ms"><span class="lang">point</span><div class="track"><div class="fill" style="width:48.3%"></div></div><span class="val">0.97×</span></div>
+<div class="bar-row wide" title="point-sql: Suraes 47.2 ms, fastest other Rust 43.9 ms"><span class="lang">point-sql</span><div class="track"><div class="fill" style="width:46.5%"></div></div><span class="val">0.93×</span></div>
+<div class="bar-row wide us" title="insert: Suraes 20.3 ms, fastest other Rust 20.2 ms"><span class="lang">insert</span><div class="track"><div class="fill" style="width:49.8%"></div></div><span class="val">1.00×</span></div>
+<div class="bar-row wide us" title="insert-sql: Suraes 23.4 ms, fastest other Rust 25.7 ms"><span class="lang">insert-sql</span><div class="track"><div class="fill" style="width:54.9%"></div></div><span class="val">1.10×</span></div>
+<div class="bar-row wide us" title="scan: Suraes 79.4 ms, fastest other Rust 80.1 ms"><span class="lang">scan</span><div class="track"><div class="fill" style="width:50.4%"></div></div><span class="val">1.01×</span></div>
+<div class="bar-row wide us" title="structs: Suraes 114.3 ms, fastest other Rust 130.4 ms"><span class="lang">structs</span><div class="track"><div class="fill" style="width:57.0%"></div></div><span class="val">1.14×</span></div>
+<div class="bar-row wide" title="open: Suraes 66.4 ms, fastest other Rust 65.9 ms"><span class="lang">open</span><div class="track"><div class="fill" style="width:49.6%"></div></div><span class="val">0.99×</span></div>
+<div class="bar-row wide" title="concurrent: Suraes 545.7 ms, fastest other JavaScript 354.7 ms"><span class="lang">concurrent</span><div class="track"><div class="fill" style="width:32.5%"></div></div><span class="val">0.65×</span></div>
+<p class="note">macOS on an Apple M5, in memory except open and concurrent; median of 7 runs that took turns. Every client that can choose uses the same SQLite (Homebrew’s 3.55.0), so the differences are the bindings’; level with rusqlite, with a few percent either way from run to run. better-sqlite3 wins concurrent with its own SQLite build (a 16 MB page cache): against that build this package takes the same time. The raw C API, the system’s SQLite and how to run them: <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/sqlite#benchmarks">sqlite/README</a>.</p>
+<details><summary>All seven clients, in milliseconds</summary>
+<table class="nums"><thead><tr><th>Workload</th><th>Suraes</th><th>C<br><sub>raw API</sub></th><th>Rust<br><sub>rusqlite</sub></th><th>Go<br><sub>mattn</sub></th><th>JavaScript<br><sub>better-sqlite3</sub></th><th>Python<br><sub>sqlite3</sub></th><th>Go<br><sub>modernc</sub></th></tr></thead><tbody>
+<tr><td><b>point</b><br><sub>100,000 lookups, prepared</sub></td><td>45.3</td><td><b>40.0</b></td><td>43.8</td><td>104</td><td>66.6</td><td>—</td><td>130</td></tr>
+<tr><td><b>point-sql</b><br><sub>the same, SQL on each call</sub></td><td>47.2</td><td>—</td><td><b>43.9</b></td><td>—</td><td>—</td><td>105</td><td>—</td></tr>
+<tr><td><b>insert</b><br><sub>100,000 rows, prepared</sub></td><td>20.3</td><td><b>18.3</b></td><td>20.2</td><td>55.5</td><td>38.1</td><td>—</td><td>64.0</td></tr>
+<tr><td><b>insert-sql</b><br><sub>the same, SQL on each call</sub></td><td><b>23.4</b></td><td>—</td><td>25.7</td><td>—</td><td>—</td><td>51.9</td><td>—</td></tr>
+<tr><td><b>scan</b><br><sub>1,000,000 rows, every column</sub></td><td>79.4</td><td><b>41.2</b></td><td>80.1</td><td>260</td><td>355</td><td>314</td><td>171</td></tr>
+<tr><td><b>structs</b><br><sub>1,000,000 rows into structs</sub></td><td>114</td><td><b>59.6</b></td><td>130</td><td>263</td><td>421</td><td>618</td><td>173</td></tr>
+<tr><td><b>open</b><br><sub>2,000 opens, one read each</sub></td><td>66.4</td><td><b>65.4</b></td><td>65.9</td><td>97.2</td><td>73.1</td><td>74.1</td><td>93.3</td></tr>
+<tr><td><b>concurrent</b><br><sub>8 readers × 25,000 lookups</sub></td><td>546</td><td>543</td><td>550</td><td>596</td><td><b>355</b></td><td>9242</td><td>652</td></tr>
+</tbody></table></details>
+</div>
+<div class="chart" id="mcp-bench">
+<h3>mcp</h3>
+<div class="sub">Speed-up in tool calls a second over the fastest official SDK · macOS</div>
+<div class="bar-row wide us" title="stdio: Suraes 44,994 calls/s, fastest other TypeScript 34,887 calls/s"><span class="lang">stdio</span><div class="track"><div class="fill" style="width:64.5%"></div></div><span class="val">1.29×</span></div>
+<div class="bar-row wide us" title="stdio ×32: Suraes 132,191 calls/s, fastest other TypeScript 67,367 calls/s"><span class="lang">stdio ×32</span><div class="track"><div class="fill" style="width:98.1%"></div></div><span class="val">1.96×</span></div>
+<div class="bar-row wide us" title="stdio 10 KB: Suraes 82,039 calls/s, fastest other TypeScript 42,783 calls/s"><span class="lang">stdio 10 KB</span><div class="track"><div class="fill" style="width:95.9%"></div></div><span class="val">1.92×</span></div>
+<div class="bar-row wide us" title="HTTP: Suraes 23,230 calls/s, fastest other Rust 13,926 calls/s"><span class="lang">HTTP</span><div class="track"><div class="fill" style="width:83.4%"></div></div><span class="val">1.67×</span></div>
+<div class="bar-row wide us" title="HTTP ×16: Suraes 96,842 calls/s, fastest other Rust 60,448 calls/s"><span class="lang">HTTP ×16</span><div class="track"><div class="fill" style="width:80.1%"></div></div><span class="val">1.60×</span></div>
+<div class="bar-row wide us" title="HTTP 10 KB: Suraes 38,850 calls/s, fastest other Rust 34,655 calls/s"><span class="lang">HTTP 10 KB</span><div class="track"><div class="fill" style="width:56.1%"></div></div><span class="val">1.12×</span></div>
+<p class="note">Apple M5, macOS; the same three tools in a server written with each official SDK, driven by one program that speaks raw JSON-RPC, protocol 2026-07-28; median of 5 runs. Not ahead in memory: the Rust server stays at 5 MB, this one at 6 to 10 MB. The legacy revision and how to run them: <a href="https://github.com/ilhamelmujib/suraes-packages/tree/main/mcp#benchmarks">mcp/README</a>.</p>
+<details><summary>All five servers, in calls a second</summary>
+<table class="nums"><thead><tr><th>Workload</th><th>Suraes</th><th>Rust<br><sub>rmcp</sub></th><th>Go<br><sub>go-sdk</sub></th><th>TypeScript<br><sub>official SDK</sub></th><th>Python<br><sub>mcp</sub></th></tr></thead><tbody>
+<tr><td><b>stdio</b><br><sub>one call at a time</sub></td><td><b>44,994</b></td><td>31,231</td><td>26,945</td><td>34,887</td><td>2,324</td></tr>
+<tr><td><b>stdio ×32</b><br><sub>32 calls in flight</sub></td><td><b>132,191</b></td><td>37,159</td><td>53,113</td><td>67,367</td><td>3,302</td></tr>
+<tr><td><b>stdio 10 KB</b><br><sub>16 in flight, 10 KB results</sub></td><td><b>82,039</b></td><td>33,490</td><td>34,660</td><td>42,783</td><td>3,259</td></tr>
+<tr><td><b>HTTP</b><br><sub>one call at a time</sub></td><td><b>23,230</b></td><td>13,926</td><td>12,623</td><td>5,931</td><td>2,407</td></tr>
+<tr><td><b>HTTP ×16</b><br><sub>16 connections</sub></td><td><b>96,842</b></td><td>60,448</td><td>20,058</td><td>8,011</td><td>3,955</td></tr>
+<tr><td><b>HTTP 10 KB</b><br><sub>16 connections, 10 KB results</sub></td><td><b>38,850</b></td><td>34,655</td><td>13,387</td><td>6,542</td><td>3,727</td></tr>
+<tr><td><b>start</b><br><sub>to the first answer, ms</sub></td><td><b>2</b></td><td><b>2</b></td><td>4</td><td>72</td><td>231</td></tr>
+<tr><td><b>memory</b><br><sub>peak, stdio ×32, MB</sub></td><td>10</td><td><b>5</b></td><td>21</td><td>230</td><td>74</td></tr>
+</tbody></table></details>
+</div>
+</div>
+</section>
+
+<section class="block" id="start">
+<div class="wrap">
+<div class="lead">
+<div class="eyebrow">Quick start</div>
+<h2>A few lines, <em>no driver to install</em></h2>
+<p>Add the package, import it, and connect. The binary you build carries everything it needs (SQLite aside: it uses the system’s library).</p>
+</div>
+<div class="starts" data-tabs="window" data-tabs-label=".bar span">
+<div class="window">
+<div class="bar"><i></i><i></i><i></i><span>todos.sur</span></div>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> pkg.postgres
+
+<span class="attr">@derive</span>(<span class="ty">Record</span>)
+<span class="kw">struct</span> <span class="ty">Todo</span> {
+    id: <span class="ty">Int</span>
+    title: <span class="ty">String</span>
+    done: <span class="ty">Bool</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> db = postgres.connectUrl(<span class="str">&quot;postgres://app@localhost/app&quot;</span>)?
+    db.migrate(<span class="str">&quot;migrations&quot;</span>)?
+    <span class="kw">let</span> todos: [<span class="ty">Todo</span>] = db.queryAs(<span class="str">&quot;select * from todo&quot;</span>)?
+    <span class="kw">for</span> t <span class="kw">in</span> todos {
+        print(<span class="str">&quot;{t.id} {t.title} {t.done}&quot;</span>)
+    }
+    ok(())
+}</code></pre>
+</div>
+<div class="window">
+<div class="bar"><i></i><i></i><i></i><span>cache.sur</span></div>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> pkg.redis
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> db = redis.connectUrl(<span class="str">&quot;redis://localhost:6379&quot;</span>)?
+    db.set(<span class="str">&quot;greeting&quot;</span>, <span class="str">&quot;hello&quot;</span>, seconds: <span class="num">60</span>)?
+    print(db.get(<span class="str">&quot;greeting&quot;</span>)?)          <span class="com">// some(&quot;hello&quot;)</span>
+    print(db.incr(<span class="str">&quot;visits&quot;</span>)?)           <span class="com">// 1, then 2, …</span>
+    <span class="kw">let</span> _ = db.zAdd(<span class="str">&quot;board&quot;</span>, <span class="str">&quot;ana&quot;</span>, <span class="num">42.0</span>)?
+    print(db.zRangeWithScores(<span class="str">&quot;board&quot;</span>, reverse: <span class="lit">true</span>)?)
+    ok(())
+}</code></pre>
+</div>
+<div class="window">
+<div class="bar"><i></i><i></i><i></i><span>notes.sur</span></div>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> pkg.sqlite
+
+<span class="attr">@derive</span>(<span class="ty">Record</span>)
+<span class="kw">struct</span> <span class="ty">Note</span> {
+    id: <span class="ty">Int</span>
+    text: <span class="ty">String</span>
+}
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> db = sqlite.open(<span class="str">&quot;notes.db&quot;</span>)?
+    db.migrate(<span class="str">&quot;migrations&quot;</span>)?
+    <span class="kw">let</span> notes: [<span class="ty">Note</span>] = db.queryAs(<span class="str">&quot;select id, text from note&quot;</span>)?
+    <span class="kw">for</span> n <span class="kw">in</span> notes {
+        print(<span class="str">&quot;{n.id} {n.text}&quot;</span>)
+    }
+    ok(())
+}</code></pre>
+</div>
+<div class="window">
+<div class="bar"><i></i><i></i><i></i><span>weather.sur</span></div>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> pkg.mcp
+
+<span class="com">/// Returns the weather in a city.</span>
+<span class="com">/// @param city the city's name in English.</span>
+<span class="attr">@tool</span>
+<span class="kw">fun</span> <span class="fn">weather</span>(city: <span class="ty">String</span>) -&gt; <span class="ty">String</span> =
+    <span class="kw">if</span> city == <span class="str">&quot;Paris&quot;</span> { <span class="str">&quot;sunny, 21 °C&quot;</span> } <span class="kw">else</span> { <span class="str">&quot;rain, 12 °C&quot;</span> }
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">var</span> server = mcp.<span class="ty">Server</span>(name: <span class="str">&quot;weather&quot;</span>, version: <span class="str">&quot;0.1.0&quot;</span>)
+    server.tools([weatherTool()])
+    server.serveStdio()       <span class="com">// claude mcp add weather -- ./weather</span>
+}</code></pre>
+</div>
+</div>
+</section>
+
+<section class="block">
+<div class="wrap">
+<div class="lead">
+<div class="eyebrow">Using a package</div>
+<h2>Added by name, pinned to a tag</h2>
+<p><code>suraes add redis</code> finds the newest release that works with your Suraes (or the one you name: <code>redis@0.3.3</code>) and writes it into <code>suraes.toml</code> as a git dependency pinned to its tag; <code>import pkg.redis</code> uses it. Any other package comes from git or a folder: <code>suraes add x --git URL</code> or <code>--path DIR</code>.</p>
+</div>
+<div class="using">
+<pre class="code"><code>[package]
+name = "app"
+Suraes = "&gt;=0.6"
+
+[dependencies.postgres]
+git = "https://github.com/ilhamelmujib/suraes-packages.git"
+tag = "postgres-v0.6.0"
+dir = "postgres"
+
+[dependencies.redis]
+git = "https://github.com/ilhamelmujib/suraes-packages.git"
+tag = "redis-v0.3.3"
+dir = "redis"</code></pre>
+<ul class="checks">
+<li><span><b>Errors are values.</b> A network or server failure is a <code>Result</code> with the package's own error; only a caller's bug panics, and a library never prints.</span></li>
+<li><span><b>Nothing leaks.</b> Connections close themselves, every network call has a timeout, and every test ends with no leak.</span></li>
+<li><span><b>No global state.</b> A client is a value you create, and the public names follow the standard library's.</span></li>
+<li><span><b>Each package names the Suraes it needs.</b> The newest need 0.7; the oldest still work with 0.4, and <code>suraes add</code> picks the newest version that works with yours.</span></li>
+</ul>
+</div>
+<p class="sub" style="font-size:13px;max-width:none;margin-top:48px">All other names and logos belong to their owners. These packages are independent: they are not made by, affiliated with, endorsed or sponsored by any of these owners. Names and logos are shown only to say what each package talks to. Postgres, PostgreSQL and the Slonik Logo are trademarks or registered trademarks of the PostgreSQL Community Association of Canada. MySQL is a registered trademark of Oracle and/or its affiliates. Redis is a registered trademark of Redis Ltd. Any rights therein are reserved to Redis Ltd. SQLite is a trademark of Hipp, Wyrick &amp; Company, Inc. MongoDB® is a registered trademark of MongoDB, Inc. Supabase and the Supabase logo are trademarks of Supabase Inc. SurrealDB is a trademark of SurrealDB Ltd. Elasticsearch is a trademark of elasticsearch B.V., registered in the U.S. and in other countries. Meilisearch is a trademark of Meili SAS. ClickHouse is a registered trademark of ClickHouse, Inc. InfluxDB is a trademark owned by InfluxData, which is not affiliated with, and does not endorse, these packages. Neo4j® and Cypher® are trademarks of Neo4j, Inc. Qdrant is a trademark of Qdrant Solutions GmbH. Docker and the Docker logo are trademarks or registered trademarks of Docker, Inc. in the United States and/or other countries. Temporal is a trademark of Temporal Technologies Inc. Grafana is a trademark of Grafana Labs. RabbitMQ is a trademark of Broadcom, Inc. in the U.S. and other countries. MQTT is an OASIS standard; its name and logo belong to their owner. OpenSSH and its fish Puffy belong to the OpenBSD project. OpenAI and GPT are trademarks of OpenAI. Claude and Anthropic are trademarks of Anthropic PBC. Hugging Face is a trademark of Hugging Face, Inc. Ollama is a trademark of Ollama Inc. Sentry is a registered trademark of Functional Software, Inc. Stripe is a trademark of Stripe, LLC. Shopify is a trademark of Shopify Inc. WordPress® is a registered trademark of the WordPress Foundation. Cloudflare, the Cloudflare logo, and Cloudflare Workers are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. Telegram is a trademark of Telegram FZ-LLC. Slack is a trademark of Slack Technologies, LLC, a Salesforce company. Discord is a trademark of Discord Inc. WhatsApp is a trademark of WhatsApp LLC. Notion is a trademark of Notion Labs, Inc. GitHub and the GitHub logos are trademarks of GitHub, Inc. GitLab is a registered trademark of GitLab Inc. Jira is a trademark of Atlassian. Apache, Apache Kafka, Apache Cassandra, Apache Parquet and Apache Pulsar are either registered trademarks or trademarks of the Apache Software Foundation in the United States and/or other countries. Kubernetes®, gRPC® and Model Context Protocol® are registered trademarks of LF Projects, LLC. etcd, Prometheus, NATS, OpenTelemetry, Keycloak, OpenBao and OpenSearch are trademarks of The Linux Foundation or its projects. Microsoft, Azure, Excel, SQL Server and Word are trademarks of the Microsoft group of companies. Amazon Web Services, AWS, Amazon DynamoDB and Amazon S3 are trademarks of Amazon.com, Inc. or its affiliates. Google Cloud, BigQuery, Cloud Firestore, Firebase, Gemini, Google Chrome, Google Cloud Pub/Sub, Google Cloud Storage and Google Sheets are trademarks of Google LLC. Consul and Vault are trademarks of HashiCorp. ScyllaDB is a trademark of ScyllaDB, Inc.</p>
+</div>
+</section>
+
+<script defer src="assets/packages.js"></script>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="install.html">Install</a>
+<a href="learn/">Learn</a>
+<a href="docs/reference/">Reference</a>
+<a href="api/">API</a>
+<a href="packages.html">Packages</a>
+<a href="ui.html">UI</a>
+<a href="play/">Playground</a>
+<a href="benchmarks.html">Benchmarks</a>
+<a href="compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The Suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

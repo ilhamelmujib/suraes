@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.record - Suraes standard library</title>
+<link rel="stylesheet" href="../site.css?v=537752173">
+<link rel="stylesheet" href="doc.css">
+<link rel="icon" href="../suraes.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+<script defer src="../assets/api.js"></script>
+</head>
+<body class="api" data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-paper.svg" alt="">Suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="builtins.html">Built-in functions</a></li>
+</ul>
+<h2>Collections</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+</ul>
+<h2>Values</h2>
+<ul>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+</ul>
+<h2>Absence and failure</h2>
+<ul>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+</ul>
+<h2>Tasks</h2>
+<ul>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+</ul>
+<h2>Files and the system</h2>
+<ul>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.signal.html">std.signal</a></li>
+<li><a href="std.time.html">std.time</a></li>
+</ul>
+<h2>Data and text</h2>
+<ul>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.json.text.html">std.json.text</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a class="current" href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.unicode.html">std.unicode</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.decimal.html">std.decimal</a></li>
+<li><a href="std.bytes.html">std.bytes</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+</ul>
+<h2>The network</h2>
+<ul>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.httpclient.html">std.httpclient</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>AI</h2>
+<ul>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.template.html">std.ai.template</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+</ul>
+<h2>Collections and tasks</h2>
+<ul>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.iter.html">std.iter</a></li>
+<li><a href="std.flow.html">std.flow</a></li>
+<li><a href="std.channel.html">std.channel</a></li>
+</ul>
+<h2>Numbers</h2>
+<ul>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+</ul>
+<h2>Cryptography</h2>
+<ul>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+</ul>
+<h2>While you work</h2>
+<ul>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+</ul>
+<h2>More</h2>
+<ul>
+<li><a href="std.fs.watch.html">std.fs.watch</a></li>
+<li><a href="std.xml.html">std.xml</a></li>
+<li><a href="std.zip.html">std.zip</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.record</code></h1>
+<div class="doc">
+<p>Records read into structs: a database row, a line of a file, any source of
+values by position and name.</p>
+<pre class="code"><code class="language-suraes"><span class="attr">@derive</span>(<span class="ty">Record</span>)
+<span class="kw">struct</span> <span class="ty">Todo</span> {
+    id: <span class="ty">Int</span>
+    title: <span class="ty">String</span>
+    done: <span class="ty">Bool</span>
+    note: <span class="ty">String</span>?
+}</code></pre>
+<p><code>@derive(Record)</code> on a struct gives it <code>fromRecord(r)</code>, which reads each field
+from a <a href="std.record.html#trait.RecordReader"><code>RecordReader</code></a>: field <code>k</code> (0 for the first) with its name, so that a reader
+can match fields to its columns by position or by name. A field may be an
+integer, <code>Double</code>, <code>Bool</code>, or <code>String</code>, another struct with <code>@derive(Record)</code>, a list
+of any of these, or an optional of one of them (a missing value is <code>nil</code>). An enum with raw
+values and <code>@derive(Record)</code> is read by its raw value, and any type that implements
+<a href="std.record.html#trait.RecordField"><code>RecordField</code></a> says itself how it is read (<code>std.decimal</code>'s <code>Decimal</code> does). Structs and
+lists inside a record need a reader that has them (<a href="std.record.html#RecordReader.fieldRecord"><code>RecordReader.fieldRecord</code></a>,
+<a href="std.record.html#RecordReader.fieldList"><code>RecordReader.fieldList</code></a>): a document database's, not a table's rows. A field with a default keeps it when the record does not have
+the field (<a href="std.record.html#RecordReader.hasField"><code>RecordReader.hasField</code></a>): <code>SELECT id, title</code> fills a <code>Todo</code> whose
+<code>done: Bool = false</code>. A library that reads records (the <code>postgres</code> package's rows)
+implements <a href="std.record.html#trait.RecordReader"><code>RecordReader</code></a> and calls <code>T.fromRecord(reader)</code> for a <code>T: Record</code>, so
+its results come as values of the program's own types.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#trait.RecordReader"><code>RecordReader</code></a></td><td>The values of one record, for <a href="std.record.html#Record.fromRecord"><code>Record.fromRecord</code></a>: field <code>at</code> of the struct being read, named <code>name</code>.</td></tr>
+<tr><td><a href="#trait.Record"><code>Record</code></a></td><td>A type read from records: <code>@derive(Record)</code> writes <a href="std.record.html#Record.fromRecord"><code>Record.fromRecord</code></a>.</td></tr>
+<tr><td><a href="#trait.RecordField"><code>RecordField</code></a></td><td>A type that a field of a record can have: a struct or an enum with raw values gets it from <code>@derive(Record)</code>; a type that is kept as one value implements it by hand.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.noCase"><code>noCase</code></a></td><td>The error for a value that is no case of the enum <code>type</code> (what <code>@derive(Record)</code> calls).</td></tr>
+<tr><td><a href="#fn.readInts"><code>readInts</code></a></td><td>The integers of the list at field <code>at</code> of <code>r</code> (what <code>@derive(Record)</code> calls for a field <code>[Int]</code>).</td></tr>
+<tr><td><a href="#fn.readDoubles"><code>readDoubles</code></a></td><td>The numbers of the list at field <code>at</code> of <code>r</code>.</td></tr>
+<tr><td><a href="#fn.readBools"><code>readBools</code></a></td><td>The booleans of the list at field <code>at</code> of <code>r</code>.</td></tr>
+<tr><td><a href="#fn.readTexts"><code>readTexts</code></a></td><td>The texts of the list at field <code>at</code> of <code>r</code>.</td></tr>
+<tr><td><a href="#fn.readRecords"><code>readRecords</code></a></td><td>The items of the list at field <code>at</code> of <code>r</code>, each a <code>T</code>.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="trait.RecordReader">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">protocol</span> <span class="ty">RecordReader</span></code><a class="anchor" href="#trait.RecordReader" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The values of one record, for <a href="std.record.html#Record.fromRecord"><code>Record.fromRecord</code></a>: field <code>at</code> of the struct
+being read, named <code>name</code>. A reader of columns by name looks <code>name</code> up (once per
+result, at best); a reader by position uses <code>at</code>.</p>
+</div>
+<h4>Methods</h4>
+<section class="item" id="RecordReader.fieldInt">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">fieldInt</span>(at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#RecordReader.fieldInt" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>An integer.</p>
+</div>
+</section>
+<section class="item" id="RecordReader.fieldDouble">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">fieldDouble</span>(at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Double</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#RecordReader.fieldDouble" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A floating-point number (an integer is converted).</p>
+</div>
+</section>
+<section class="item" id="RecordReader.fieldBool">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">fieldBool</span>(at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Bool</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#RecordReader.fieldBool" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A boolean.</p>
+</div>
+</section>
+<section class="item" id="RecordReader.fieldText">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">fieldText</span>(at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">String</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#RecordReader.fieldText" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Text.</p>
+</div>
+</section>
+<section class="item" id="RecordReader.fieldIsNull">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">fieldIsNull</span>(at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Bool</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#RecordReader.fieldIsNull" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the value is missing (SQL <code>NULL</code>, an empty cell), for an optional field.</p>
+</div>
+</section>
+<section class="item" id="RecordReader.fieldRecord">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">fieldRecord</span>(at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="kw">Self</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#RecordReader.fieldRecord" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The record inside this one at field <code>at</code> (a document in a document), as a reader
+of the same kind: a field whose type is a struct with <code>@derive(Record)</code> is read from
+it. A reader of flat records (the rows of a table) keeps this default, an error.</p>
+</div>
+</section>
+<section class="item" id="RecordReader.fieldList">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">fieldList</span>(at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="kw">Self</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#RecordReader.fieldList" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The list at field <code>at</code>, as a reader of the same kind whose fields are the list's
+items: <a href="std.record.html#RecordReader.itemCount"><code>RecordReader.itemCount</code></a> of them, read by position with the name &quot;&quot;, in
+order from 0. A reader of flat records keeps this default, an error.</p>
+</div>
+</section>
+<section class="item" id="RecordReader.itemCount">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">itemCount</span>() -&gt; <span class="ty">Int</span></code><a class="anchor" href="#RecordReader.itemCount" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>How many items the list has that this reader reads (<a href="std.record.html#RecordReader.fieldList"><code>RecordReader.fieldList</code></a>).</p>
+</div>
+</section>
+<section class="item" id="RecordReader.hasField">
+<pre class="sig"><code><span class="kw">fun</span> <span class="fn">hasField</span>(at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#RecordReader.hasField" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether the record has the field at all (a query may leave out a column). A field
+the struct gives a default is read only when it is there, and keeps its default
+otherwise. A reader that cannot tell says yes, and the field is read.</p>
+</div>
+</section>
+</section>
+<section class="item" id="trait.Record">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">protocol</span> <span class="ty">Record</span></code><a class="anchor" href="#trait.Record" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A type read from records: <code>@derive(Record)</code> writes <a href="std.record.html#Record.fromRecord"><code>Record.fromRecord</code></a>.</p>
+</div>
+<h4>Methods</h4>
+<section class="item" id="Record.fromRecord">
+<pre class="sig"><code><span class="kw">static</span> <span class="kw">fun</span> <span class="fn">fromRecord</span>[<span class="ty">R</span>: <span class="ty">RecordReader</span>](r: <span class="ty">R</span>) -&gt; <span class="ty">Result</span>[<span class="kw">Self</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Record.fromRecord" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A value read from the fields of <code>r</code>.</p>
+</div>
+</section>
+</section>
+<section class="item" id="trait.RecordField">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">protocol</span> <span class="ty">RecordField</span></code><a class="anchor" href="#trait.RecordField" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A type that a field of a record can have: a struct or an enum with raw values gets it from
+<code>@derive(Record)</code>; a type that is kept as one value implements it by hand.</p>
+<pre class="code"><code class="language-suraes"><span class="com">/// Kept as text: `#a1b2c3`.</span>
+<span class="kw">extension</span> <span class="ty">Color</span>: record.<span class="ty">RecordField</span> {
+    <span class="kw">public</span> <span class="kw">static</span> <span class="kw">fun</span> <span class="fn">fromField</span>[<span class="ty">R</span>: record.<span class="ty">RecordReader</span>](r: <span class="ty">R</span>, at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Color</span>, <span class="ty">Error</span>] {
+        <span class="kw">let</span> text = r.fieldText(at, name)?
+        <span class="ty">Color</span>.parse(text).okOr(<span class="ty">Error</span>.msg(<span class="str">&quot;field {name}: `{text}` is no colour&quot;</span>))
+    }
+}</code></pre>
+</div>
+<h4>Methods</h4>
+<section class="item" id="RecordField.fromField">
+<pre class="sig"><code><span class="kw">static</span> <span class="kw">fun</span> <span class="fn">fromField</span>[<span class="ty">R</span>: <span class="ty">RecordReader</span>](r: <span class="ty">R</span>, at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="kw">Self</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#RecordField.fromField" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The value of field <code>at</code> of <code>r</code>, named <code>name</code> (<code>&quot;&quot;</code> for an item of a list).</p>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.noCase">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">noCase</span>(name: <span class="ty">String</span>, raw: <span class="ty">String</span>, type: <span class="ty">String</span>) -&gt; <span class="ty">Error</span></code><a class="anchor" href="#fn.noCase" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The error for a value that is no case of the enum <code>type</code> (what <code>@derive(Record)</code> calls).</p>
+</div>
+</section>
+<section class="item" id="fn.readInts">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">readInts</span>[<span class="ty">R</span>: <span class="ty">RecordReader</span>](r: <span class="ty">R</span>, at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[[<span class="ty">Int</span>], <span class="ty">Error</span>]</code><a class="anchor" href="#fn.readInts" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The integers of the list at field <code>at</code> of <code>r</code> (what <code>@derive(Record)</code> calls for a
+field <code>[Int]</code>).</p>
+</div>
+</section>
+<section class="item" id="fn.readDoubles">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">readDoubles</span>[<span class="ty">R</span>: <span class="ty">RecordReader</span>](r: <span class="ty">R</span>, at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[[<span class="ty">Double</span>], <span class="ty">Error</span>]</code><a class="anchor" href="#fn.readDoubles" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The numbers of the list at field <code>at</code> of <code>r</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.readBools">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">readBools</span>[<span class="ty">R</span>: <span class="ty">RecordReader</span>](r: <span class="ty">R</span>, at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[[<span class="ty">Bool</span>], <span class="ty">Error</span>]</code><a class="anchor" href="#fn.readBools" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The booleans of the list at field <code>at</code> of <code>r</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.readTexts">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">readTexts</span>[<span class="ty">R</span>: <span class="ty">RecordReader</span>](r: <span class="ty">R</span>, at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[[<span class="ty">String</span>], <span class="ty">Error</span>]</code><a class="anchor" href="#fn.readTexts" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The texts of the list at field <code>at</code> of <code>r</code>.</p>
+</div>
+</section>
+<section class="item" id="fn.readRecords">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">readRecords</span>[<span class="ty">R</span>: <span class="ty">RecordReader</span>, <span class="ty">T</span>: <span class="ty">RecordField</span>](r: <span class="ty">R</span>, at: <span class="ty">Int</span>, name: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[[<span class="ty">T</span>], <span class="ty">Error</span>]</code><a class="anchor" href="#fn.readRecords" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The items of the list at field <code>at</code> of <code>r</code>, each a <code>T</code>.</p>
+</div>
+</section>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The Suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

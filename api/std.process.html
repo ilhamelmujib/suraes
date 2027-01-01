@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.process - Suraes standard library</title>
+<link rel="stylesheet" href="../site.css?v=537752173">
+<link rel="stylesheet" href="doc.css">
+<link rel="icon" href="../suraes.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+<script defer src="../assets/api.js"></script>
+</head>
+<body class="api" data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-paper.svg" alt="">Suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="builtins.html">Built-in functions</a></li>
+</ul>
+<h2>Collections</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+</ul>
+<h2>Values</h2>
+<ul>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+</ul>
+<h2>Absence and failure</h2>
+<ul>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+</ul>
+<h2>Tasks</h2>
+<ul>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+</ul>
+<h2>Files and the system</h2>
+<ul>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a class="current" href="std.process.html">std.process</a></li>
+<li><a href="std.signal.html">std.signal</a></li>
+<li><a href="std.time.html">std.time</a></li>
+</ul>
+<h2>Data and text</h2>
+<ul>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.json.text.html">std.json.text</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.unicode.html">std.unicode</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.decimal.html">std.decimal</a></li>
+<li><a href="std.bytes.html">std.bytes</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+</ul>
+<h2>The network</h2>
+<ul>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.httpclient.html">std.httpclient</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>AI</h2>
+<ul>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.template.html">std.ai.template</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+</ul>
+<h2>Collections and tasks</h2>
+<ul>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.iter.html">std.iter</a></li>
+<li><a href="std.flow.html">std.flow</a></li>
+<li><a href="std.channel.html">std.channel</a></li>
+</ul>
+<h2>Numbers</h2>
+<ul>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+</ul>
+<h2>Cryptography</h2>
+<ul>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+</ul>
+<h2>While you work</h2>
+<ul>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+</ul>
+<h2>More</h2>
+<ul>
+<li><a href="std.fs.watch.html">std.fs.watch</a></li>
+<li><a href="std.xml.html">std.xml</a></li>
+<li><a href="std.zip.html">std.zip</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.process</code></h1>
+<div class="doc">
+<p>Running other programs: with this program's own streams (<a href="std.process.html#fn.run"><code>run</code></a>), to get what they
+print (<a href="std.process.html#fn.output"><code>output</code></a>), or talking to them while they run (<a href="std.process.html#fn.start"><code>start</code></a>).</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.process
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> code = process.run(<span class="str">&quot;sh&quot;</span>, [<span class="str">&quot;-c&quot;</span>, <span class="str">&quot;exit 3&quot;</span>])?
+    print(code)                                         <span class="com">// 3</span>
+
+    <span class="kw">let</span> sorted = process.output(<span class="str">&quot;sort&quot;</span>, [], input: <span class="str">&quot;b\na\n&quot;</span>.bytes(), timeout: <span class="num">5.0</span>)?
+    print(sorted.code, sorted.text())                   <span class="com">// 0 a\nb\n</span>
+    ok(())
+}</code></pre>
+<p>A program is named by its path, or by a name without <code>/</code> that is looked up in the
+folders of <code>PATH</code>. Its arguments are passed as they are, without a shell: a file name
+with spaces or quotes needs no care.</p>
+<p><a href="std.process.html#fn.output"><code>output</code></a> and <a href="std.process.html#fn.start"><code>start</code></a> do not work on Windows yet, and nothing here does in WebAssembly:
+they return <code>err(…)</code>.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Output"><code>Output</code></a></td><td>What a program that has ended left behind, from <a href="std.process.html#fn.output"><code>output</code></a>.</td></tr>
+<tr><td><a href="#class.Process"><code>Process</code></a></td><td>A program that runs beside this one, from <a href="std.process.html#fn.start"><code>start</code></a>.</td></tr>
+</table>
+<h2 id="functions">Functions</h2>
+<table class="summary">
+<tr><td><a href="#fn.run"><code>run</code></a></td><td>Runs a program and waits for it to finish.</td></tr>
+<tr><td><a href="#fn.exit"><code>exit</code></a></td><td>Ends the program immediately with exit code <code>code</code>.</td></tr>
+<tr><td><a href="#fn.output"><code>output</code></a></td><td>Runs a program to its end and gives what it printed.</td></tr>
+<tr><td><a href="#fn.start"><code>start</code></a></td><td>Starts a program and returns while it runs, with its three streams.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Output">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Output</span></code><a class="anchor" href="#struct.Output" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>What a program that has ended left behind, from <a href="std.process.html#fn.output"><code>output</code></a>.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Output.code"><code>code: <span class="ty">Int</span></code></dt>
+<dd><p>The exit code: 0 when all went well, by custom.</p>
+</dd>
+<dt id="Output.out"><code>out: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>What it wrote to its standard output.</p>
+</dd>
+<dt id="Output.errors"><code>errors: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>What it wrote to its standard error.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Output.text">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">text</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Output.text" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The standard output as text; <code>&quot;&quot;</code> when it is not UTF-8.</p>
+</div>
+</section>
+<section class="item" id="Output.errorText">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">errorText</span>() -&gt; <span class="ty">String</span></code><a class="anchor" href="#Output.errorText" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The standard error as text; <code>&quot;&quot;</code> when it is not UTF-8.</p>
+</div>
+</section>
+</section>
+<section class="item" id="class.Process">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">class</span> <span class="ty">Process</span></code><a class="anchor" href="#class.Process" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>A program that runs beside this one, from <a href="std.process.html#fn.start"><code>start</code></a>. Tasks may share it.</p>
+<p>Read <a href="std.process.html#Process.out"><code>Process.out</code></a> and <a href="std.process.html#Process.errors"><code>Process.errors</code></a> while it runs: a program waits when what it
+wrote is not read. Call <a href="std.process.html#Process.wait"><code>Process.wait</code></a> at the end: until then the system keeps a record
+of a program that has ended.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Process.name"><code><span class="kw">let</span> name: <span class="ty">String</span></code></dt>
+<dd><p>The program's name, as given to <a href="std.process.html#fn.start"><code>start</code></a>.</p>
+</dd>
+<dt id="Process.id"><code><span class="kw">let</span> id: <span class="ty">Int</span></code></dt>
+<dd><p>The system's number for it.</p>
+</dd>
+<dt id="Process.input"><code><span class="kw">let</span> input: net.<span class="ty">Conn</span></code></dt>
+<dd><p>Its standard input: <code>write</code> to it, and <code>close</code> it when there is no more.</p>
+</dd>
+<dt id="Process.out"><code><span class="kw">let</span> out: net.<span class="ty">Conn</span></code></dt>
+<dd><p>What it writes to its standard output: <code>read</code> gives an empty list at the end.</p>
+</dd>
+<dt id="Process.errors"><code><span class="kw">let</span> errors: net.<span class="ty">Conn</span></code></dt>
+<dd><p>What it writes to its standard error.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Process.isRunning">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">isRunning</span>() -&gt; <span class="ty">Bool</span></code><a class="anchor" href="#Process.isRunning" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether it has not ended yet.</p>
+</div>
+</section>
+<section class="item" id="Process.wait">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">wait</span>(timeout: <span class="ty">Double</span> = <span class="num">0.0</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#Process.wait" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Waits until it ends.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>timeout</code>: the most seconds to wait; 0 for no limit. The program goes on when they are over: <a href="std.process.html#Process.stop"><code>Process.stop</code></a> or <a href="std.process.html#Process.kill"><code>Process.kill</code></a> ends it.</dd>
+<dt>Returns</dt>
+<dd>the exit code, or <code>err</code> if a signal ended it or the time ran out.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="Process.stop">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">stop</span>()</code><a class="anchor" href="#Process.stop" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Asks it to end (SIGTERM): it may finish what it does, or not listen at all.</p>
+</div>
+</section>
+<section class="item" id="Process.kill">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">kill</span>()</code><a class="anchor" href="#Process.kill" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Ends it at once (SIGKILL).</p>
+</div>
+</section>
+</section>
+<h2>Functions in detail</h2>
+<section class="item" id="fn.run">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">run</span>(cmd: <span class="ty">String</span>, args: [<span class="ty">String</span>]) -&gt; <span class="ty">Result</span>[<span class="ty">Int</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.run" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Runs a program and waits for it to finish.</p>
+<p>The program shares stdin, stdout, and stderr with this process; buffered output is
+flushed before it starts.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>cmd</code>: the program name or path.</dd>
+<dd><code>args</code>: the arguments, not including the program name.</dd>
+<dt>Returns</dt>
+<dd>the exit code (also when it is not zero), or <code>err</code> if the program cannot be started (<code>cannot run `cmd`: …</code>) or was killed by a signal (<code>`cmd` was terminated by signal 9</code>).</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.exit">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">exit</span>(code: <span class="ty">Int</span>) -&gt; <span class="ty">Never</span></code><a class="anchor" href="#fn.exit" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Ends the program immediately with exit code <code>code</code>.</p>
+<p>Buffered standard output is flushed first. <code>defer</code> blocks do not run, and other
+tasks are stopped. Use it when the exit code matters, for example in a command-line
+tool; returning <code>err</code> from <code>main</code> exits with code 1.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.process
+
+<span class="kw">fun</span> <span class="fn">main</span>() {
+    print(<span class="str">&quot;done&quot;</span>)
+    process.exit(<span class="num">3</span>)
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>code</code>: the exit code; only the lowest 8 bits are seen by the parent process.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.output">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">output</span>(cmd: <span class="ty">String</span>, args: [<span class="ty">String</span>], input: [<span class="ty">UInt8</span>] = [], env: [<span class="ty">String</span>: <span class="ty">String</span>] = [:], dir: <span class="ty">String</span> = <span class="str">&quot;&quot;</span>, timeout: <span class="ty">Double</span> = <span class="num">0.0</span>, maxOutput: <span class="ty">Int</span> = <span class="num">67_108_864</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Output</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.output" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Runs a program to its end and gives what it printed.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.process
+
+<span class="com">/// The length of a video in seconds.</span>
+<span class="kw">fun</span> <span class="fn">seconds</span>(path: <span class="ty">String</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Double</span>, <span class="ty">Error</span>] {
+    <span class="kw">let</span> r = process.output(<span class="str">&quot;ffprobe&quot;</span>, [<span class="str">&quot;-v&quot;</span>, <span class="str">&quot;error&quot;</span>, <span class="str">&quot;-show_entries&quot;</span>, <span class="str">&quot;format=duration&quot;</span>, <span class="str">&quot;-of&quot;</span>, <span class="str">&quot;csv=p=0&quot;</span>, path], timeout: <span class="num">10.0</span>)?
+    <span class="kw">if</span> r.code != <span class="num">0</span> {
+        <span class="kw">return</span> err(<span class="ty">Error</span>.msg(<span class="str">&quot;ffprobe: {r.errorText().trim()}&quot;</span>))
+    }
+    r.text().trim().parseFloat()
+}</code></pre>
+<p>Only the task that calls it waits. The program is killed when it takes too long, writes
+too much, or the task is cancelled.</p>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>cmd</code>: the program name or path.</dd>
+<dd><code>args</code>: the arguments, not including the program name.</dd>
+<dd><code>input</code>: what the program reads from its standard input.</dd>
+<dd><code>env</code>: variables set for the program on top of this program's own.</dd>
+<dd><code>dir</code>: the folder it runs in; <code>&quot;&quot;</code> for this program's own.</dd>
+<dd><code>timeout</code>: the most seconds it may take; 0 for no limit.</dd>
+<dd><code>maxOutput</code>: the most bytes it may write to both streams together.</dd>
+<dt>Returns</dt>
+<dd>its exit code (also when it is not zero) and what it wrote, or <code>err</code> if it could not be started, was killed, or went over a limit.</dd>
+</dl>
+</div>
+</section>
+<section class="item" id="fn.start">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">fun</span> <span class="fn">start</span>(cmd: <span class="ty">String</span>, args: [<span class="ty">String</span>], env: [<span class="ty">String</span>: <span class="ty">String</span>] = [:], dir: <span class="ty">String</span> = <span class="str">&quot;&quot;</span>) -&gt; <span class="ty">Result</span>[<span class="ty">Process</span>, <span class="ty">Error</span>]</code><a class="anchor" href="#fn.start" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Starts a program and returns while it runs, with its three streams.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.net
+<span class="kw">import</span> std.process
+
+<span class="kw">fun</span> <span class="fn">main</span>() -&gt; <span class="ty">Result</span>[(), <span class="ty">Error</span>] {
+    <span class="kw">let</span> p = process.start(<span class="str">&quot;bc&quot;</span>, [<span class="str">&quot;-q&quot;</span>])?
+    p.input.writeText(<span class="str">&quot;6 * 7\n&quot;</span>)?
+    print(net.text(p.out.read()?) ?? <span class="str">&quot;&quot;</span>)     <span class="com">// 42</span>
+    p.input.close()
+    print(p.wait()?)                         <span class="com">// 0</span>
+    ok(())
+}</code></pre>
+<dl class="tags">
+<dt>Parameters</dt>
+<dd><code>cmd</code>: the program name or path.</dd>
+<dd><code>args</code>: the arguments, not including the program name.</dd>
+<dd><code>env</code>: variables set for the program on top of this program's own.</dd>
+<dd><code>dir</code>: the folder it runs in; <code>&quot;&quot;</code> for this program's own.</dd>
+<dt>Returns</dt>
+<dd>the running program, or <code>err</code> if it cannot be started.</dd>
+</dl>
+</div>
+</section>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The Suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

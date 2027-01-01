@@ -1,0 +1,42 @@
+import pkg.ui.*
+
+/// The same parts in the six themes of the toolkit. The moon above the
+/// screen turns light and dark.
+fun app() -> Component {
+    let names = themeNames()
+    var at = 1
+    var isOn = true
+    var volume = 40.0
+    chooseTheme(names[at])
+    return {
+        Scroll(gap: 20, padding: 24, bg: currentTheme().page) [
+            Heading(names[at], level: 1)
+            Cluster [
+                for (i, name) in names.enumerate() {
+                    Chip(name, at == i) { _ ->
+                        at = i
+                        chooseTheme(name)
+                    }
+                }
+            ]
+            Row(gap: 10) [
+                Button("Save") { }
+                Button("Later", style: .soft) { }
+                Button("Delete", tone: .danger, style: .outline, icon: .trash) { }
+            ]
+            Alert("Saved", message: "Your changes are live.", tone: .success)
+            Row(gap: 8) [
+                Badge("Paid", tone: .success)
+                Badge("Late", tone: .danger, style: .solid)
+                Badge("Draft", icon: .edit)
+            ]
+            SwitchRow(isOn, "Notifications", description: "On this phone") { isOn = it }
+            RangeField(volume, label: "Volume", unit: "%") { volume = it }
+            ProgressBar(volume / 100.0, label: "Storage", showValue: true)
+        ]
+    }
+}
+
+fun main() {
+    run(app())
+}

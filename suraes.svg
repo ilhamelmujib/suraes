@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 96 96" role="img" aria-label="Suraes">
+  <title>Suraes</title>
+  <style>
+    rect { display: none }
+    path { stroke: #0b0d0f }
+    @media (prefers-color-scheme: dark) { path { stroke: #f4f5f5 } }
+    /* Safari puts a plate of its own behind an icon with no ground, light or dark, and does
+       not tell the icon which: there it brings its ground, up to the edges */
+    @supports (font: -apple-system-body) {
+      rect { display: inline }
+      path { stroke: #ffffff; transform: translate(11px, 11px) scale(.78) }
+    }
+  </style>
+  <rect x="2" y="2" width="96" height="96" fill="#0b0d0f"/>
+  <path fill="none" stroke-width="14.2" d="M59 30A20 20 0 1 0 39 50H61A20 20 0 1 1 41 70"/>
+</svg>

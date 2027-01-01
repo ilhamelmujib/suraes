@@ -1,0 +1,53 @@
+import pkg.ui.*
+
+fun app() -> Component {
+    useTheme(themeFromAccent("mist", Color("#9fbab4"), greyHue: 240.0, radius: 14))
+    var email = ""
+    var password = ""
+    var isShown = false
+    var isDone = false
+    return {
+        let isBad = !email.isEmpty && !email.contains("@")
+        let isReady = !email.isEmpty && !isBad && password.count >= 6
+        Column(gap: 16, padding: 24, flex: 1, bg: currentTheme().page) [
+            Spacer()
+            if isDone {
+                EmptyState(.checkCircle, "Signed in", message: "Hello, {email}")
+                Button("Sign out", style: .outline, block: true) { isDone = false }
+            } else {
+                Heading("Welcome back", level: 1, align: .center)
+                Input(
+                    email,
+                    label: "Email",
+                    placeholder: "you@example.com",
+                    keyboard: .email,
+                    error: if isBad { "An address has an @" } else { "" },
+                ) { email = it }
+                PasswordField(
+                    password,
+                    isShown,
+                    strength: strengthOf(password),
+                    onToggle: { isShown = !isShown },
+                ) { password = it }
+                Button("Sign in", size: .lg, block: true, enabled: isReady) { isDone = true }
+                Divider(label: "or")
+                Button("Use a passkey", icon: .fingerprint, style: .outline, block: true) {
+                    isDone = true
+                }
+            }
+            Spacer()
+        ]
+    }
+}
+
+/// From 0 to 4: long enough, and how many kinds of character.
+fun strengthOf(p: String) -> Int = [
+    p.count >= 8,
+    p.count >= 12,
+    p.chars().any { it.isUpper() },
+    p.chars().any { it.isAsciiDigit() },
+].filter({ it }).count
+
+fun main() {
+    run(app())
+}

@@ -1,0 +1,54 @@
+import pkg.ui.*
+
+struct Good {
+    name: String
+    price: Int
+    count: Int
+}
+
+fun app() -> Component {
+    useTheme(themeFromAccent("mist", Color("#9fbab4"), greyHue: 240.0, radius: 14))
+    var goods = [
+        Good("Canvas tote bag", 18, count: 1),
+        Good("Ceramic mug", 12, count: 2),
+        Good("Notebook", 9, count: 0),
+    ]
+    var isPaid = false
+    return {
+        let sum = goods.map({ it.price * it.count }).sum()
+        let post = if sum == 0 || sum >= 60 { 0 } else { 4 }
+        Scroll(gap: 18, padding: 20, bg: currentTheme().page) [
+            Heading("Your order", level: 1)
+            Steps(["Cart", "Address", "Payment"], if isPaid { 3 } else { 0 })
+            ListGroup [
+                for (i, g) in goods.enumerate() {
+                    CartLine(CartItem(
+                        g.name,
+                        "${g.price} each",
+                        "${g.price * g.count}",
+                        quantity: g.count,
+                    )) { goods[i].count = it }
+                }
+            ]
+            if sum >= 60 {
+                Alert("Free shipping", message: "From $60 it is on us.", tone: .success)
+            } else {
+                Paragraph("${60 - sum} more for free shipping.")
+            }
+            OrderSummary(
+                [("Subtotal", "${sum}"), ("Shipping", "${post}")],
+                ("Total", "${sum + post}"),
+            )
+            Button(
+                if isPaid { "Paid" } else { "Pay ${sum + post}" },
+                size: .lg,
+                block: true,
+                enabled: sum > 0 && !isPaid,
+            ) { isPaid = true }
+        ]
+    }
+}
+
+fun main() {
+    run(app())
+}

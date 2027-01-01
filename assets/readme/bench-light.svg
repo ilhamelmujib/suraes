@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 888" width="1280" height="888">
+<defs>
+<radialGradient id="glow" cx="1140" cy="30" r="700" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9fbab4" stop-opacity="0.08"/><stop offset="1" stop-color="#9fbab4" stop-opacity="0"/></radialGradient>
+<radialGradient id="fade" cx="1140" cy="30" r="840.0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<mask id="dots"><rect width="1280" height="888" fill="url(#fade)"/></mask>
+<pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.1" fill="#4f6b65" fill-opacity="0.22"/></pattern>
+<linearGradient id="mist" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9fbab4"/><stop offset="1" stop-color="#4f6b65"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f6b65" stop-opacity="0.35"/><stop offset="1" stop-color="#4f6b65" stop-opacity="0.09"/></linearGradient>
+<clipPath id="card"><rect width="1280" height="888" rx="24"/></clipPath>
+</defs>
+<g clip-path="url(#card)">
+<rect width="1280" height="888" fill="#fafbfb"/>
+<rect width="1280" height="888" fill="url(#grid)" mask="url(#dots)"/>
+<rect width="1280" height="888" fill="url(#glow)"/>
+</g>
+<rect x="0.5" y="0.5" width="1279" height="887" rx="24" fill="none" stroke="#dfe2e4"/>
+<text x="64" y="74" font-family="'SF Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#4f6b65">BENCHMARK · APPLE M5 · MEDIAN OF 21 RUNS</text>
+<text x="62" y="132" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="46" font-weight="500" letter-spacing="-1.2" fill="#0b0d0f">The <tspan fill="#0b0d0f">fastest</tspan> in all nine benchmarks</text>
+<rect x="64" y="160" width="24" height="7" rx="3.5" fill="url(#mist)"/>
+<text x="98" y="168" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#2f353a">Suraes</text>
+<rect x="172" y="160" width="24" height="7" rx="3.5" fill="#d5d9dc"/>
+<text x="206" y="168" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#2f353a">the fastest of C, Rust, Go, JavaScript, Python</text>
+<text x="1216" y="168" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#656b71">milliseconds · lower is better</text>
+<line x1="64" y1="198" x2="1216" y2="198" stroke="#dfe2e4"/>
+<line x1="64" y1="266" x2="1216" y2="266" stroke="#dfe2e4"/>
+<text x="64" y="242" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#0b0d0f">startup</text>
+<rect x="280" y="221" width="544.9" height="8" rx="4" fill="url(#mist)"/>
+<text x="836.9" y="229" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0b0d0f">2.9 ms</text>
+<rect x="280" y="241" width="560.0" height="8" rx="4" fill="#d5d9dc"/>
+<text x="852.0" y="249" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#656b71">3.0 ms · C</text>
+<text x="1216" y="246" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#4f6b65">1.03×</text>
+<line x1="64" y1="334" x2="1216" y2="334" stroke="#dfe2e4"/>
+<text x="64" y="310" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#0b0d0f">fib</text>
+<rect x="280" y="289" width="549.4" height="8" rx="4" fill="url(#mist)"/>
+<text x="841.4" y="297" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0b0d0f">58.2 ms</text>
+<rect x="280" y="309" width="560.0" height="8" rx="4" fill="#d5d9dc"/>
+<text x="852.0" y="317" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#656b71">59.4 ms · Rust</text>
+<text x="1216" y="314" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#4f6b65">1.02×</text>
+<line x1="64" y1="402" x2="1216" y2="402" stroke="#dfe2e4"/>
+<text x="64" y="378" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#0b0d0f">mandelbrot</text>
+<rect x="280" y="357" width="482.5" height="8" rx="4" fill="url(#mist)"/>
+<text x="774.5" y="365" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0b0d0f">58.4 ms</text>
+<rect x="280" y="377" width="560.0" height="8" rx="4" fill="#d5d9dc"/>
+<text x="852.0" y="385" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#656b71">67.8 ms · Go</text>
+<text x="1216" y="382" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#4f6b65">1.16×</text>
+<line x1="64" y1="470" x2="1216" y2="470" stroke="#dfe2e4"/>
+<text x="64" y="446" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#0b0d0f">hash map</text>
+<rect x="280" y="425" width="477.5" height="8" rx="4" fill="url(#mist)"/>
+<text x="769.5" y="433" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0b0d0f">15.3 ms</text>
+<rect x="280" y="445" width="560.0" height="8" rx="4" fill="#d5d9dc"/>
+<text x="852.0" y="453" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#656b71">17.9 ms · C</text>
+<text x="1216" y="450" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#4f6b65">1.17×</text>
+<line x1="64" y1="538" x2="1216" y2="538" stroke="#dfe2e4"/>
+<text x="64" y="514" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#0b0d0f">binary trees</text>
+<rect x="280" y="493" width="145.4" height="8" rx="4" fill="url(#mist)"/>
+<text x="437.4" y="501" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0b0d0f">26.1 ms</text>
+<rect x="280" y="513" width="560.0" height="8" rx="4" fill="#d5d9dc"/>
+<text x="852.0" y="521" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#656b71">100 ms · JavaScript</text>
+<text x="1216" y="518" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#4f6b65">3.85×</text>
+<line x1="64" y1="606" x2="1216" y2="606" stroke="#dfe2e4"/>
+<text x="64" y="582" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#0b0d0f">n-body</text>
+<rect x="280" y="561" width="524.1" height="8" rx="4" fill="url(#mist)"/>
+<text x="816.1" y="569" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0b0d0f">19.7 ms</text>
+<rect x="280" y="581" width="560.0" height="8" rx="4" fill="#d5d9dc"/>
+<text x="852.0" y="589" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#656b71">21.0 ms · Rust</text>
+<text x="1216" y="586" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#4f6b65">1.07×</text>
+<line x1="64" y1="674" x2="1216" y2="674" stroke="#dfe2e4"/>
+<text x="64" y="650" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#0b0d0f">word count</text>
+<rect x="280" y="629" width="404.1" height="8" rx="4" fill="url(#mist)"/>
+<text x="696.1" y="637" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0b0d0f">27.8 ms</text>
+<rect x="280" y="649" width="560.0" height="8" rx="4" fill="#d5d9dc"/>
+<text x="852.0" y="657" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#656b71">38.5 ms · C</text>
+<text x="1216" y="654" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#4f6b65">1.39×</text>
+<line x1="64" y1="742" x2="1216" y2="742" stroke="#dfe2e4"/>
+<text x="64" y="718" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#0b0d0f">sort</text>
+<rect x="280" y="697" width="466.1" height="8" rx="4" fill="url(#mist)"/>
+<text x="758.1" y="705" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0b0d0f">11.6 ms</text>
+<rect x="280" y="717" width="560.0" height="8" rx="4" fill="#d5d9dc"/>
+<text x="852.0" y="725" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#656b71">13.9 ms · Rust</text>
+<text x="1216" y="722" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#4f6b65">1.20×</text>
+<line x1="64" y1="810" x2="1216" y2="810" stroke="#dfe2e4"/>
+<text x="64" y="786" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="21" fill="#0b0d0f">matrix multiply</text>
+<rect x="280" y="765" width="271.1" height="8" rx="4" fill="url(#mist)"/>
+<text x="563.1" y="773" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#0b0d0f">8.7 ms</text>
+<rect x="280" y="785" width="560.0" height="8" rx="4" fill="#d5d9dc"/>
+<text x="852.0" y="793" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#656b71">17.9 ms · C</text>
+<text x="1216" y="790" text-anchor="end" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5" fill="#4f6b65">2.07×</text>
+<text x="64" y="858" font-family="'Avenir Next', Avenir, 'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#656b71">Each row: Suraes against the fastest of C, Rust, Go, JavaScript and Python. Wall-clock time, startup included.</text>
+</svg>

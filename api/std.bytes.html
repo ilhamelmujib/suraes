@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module std.bytes - Suraes standard library</title>
+<link rel="stylesheet" href="../site.css?v=537752173">
+<link rel="stylesheet" href="doc.css">
+<link rel="icon" href="../suraes.svg" type="image/svg+xml">
+<script defer src="../site-index.js"></script>
+<script defer src="../site.js"></script>
+<script defer src="../assets/api.js"></script>
+</head>
+<body class="api" data-root="../" data-api="api/">
+<header class="site">
+<a class="brand" href="../index.html"><img src="../assets/mark-paper.svg" alt="">Suraes</a>
+<nav>
+<a href="../why.html">Why</a>
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a class="current" href="../docs/">Docs</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+</nav>
+<a class="repo" href="https://github.com/ilhamelmujib/suraes" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 1 2.53 15.59c-.4.08-.55-.17-.55-.38l.01-2.2c0-.75-.26-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.6 7.6 0 0 0-4 0C4.47 3.1 3.8 3.31 3.8 3.31c-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94l.01 1.49c0 .21-.15.45-.55.38A8 8 0 0 1 8 0Z"/></svg><span>GitHub</span></a>
+<a class="action" href="../chat/"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z"/></svg>Chat</a>
+<button class="search-open" id="search-open" type="button" aria-label="Search"><span>Search</span><kbd>⌘K</kbd></button>
+</header>
+<div class="layout">
+<nav class="sidebar">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="builtins.html">Built-in functions</a></li>
+</ul>
+<h2>Collections</h2>
+<ul>
+<li><a href="type.List.html">List</a></li>
+<li><a href="type.Map.html">Map</a></li>
+<li><a href="type.Set.html">Set</a></li>
+<li><a href="type.Range.html">Range</a></li>
+<li><a href="type.Seq.html">Seq</a></li>
+</ul>
+<h2>Values</h2>
+<ul>
+<li><a href="type.Int.html">Int</a></li>
+<li><a href="type.Double.html">Double</a></li>
+<li><a href="type.Char.html">Char</a></li>
+<li><a href="type.String.html">String</a></li>
+<li><a href="type.Tensor.html">Tensor</a></li>
+</ul>
+<h2>Absence and failure</h2>
+<ul>
+<li><a href="type.Option.html">Option</a></li>
+<li><a href="type.Result.html">Result</a></li>
+<li><a href="type.Error.html">Error</a></li>
+</ul>
+<h2>Tasks</h2>
+<ul>
+<li><a href="type.Task.html">Task</a></li>
+<li><a href="type.Channel.html">Channel</a></li>
+<li><a href="type.Mutex.html">Mutex</a></li>
+<li><a href="type.RwLock.html">RwLock</a></li>
+<li><a href="type.Atomic.html">Atomic</a></li>
+</ul>
+<h2>Files and the system</h2>
+<ul>
+<li><a href="std.fs.html">std.fs</a></li>
+<li><a href="std.file.html">std.file</a></li>
+<li><a href="std.io.html">std.io</a></li>
+<li><a href="std.env.html">std.env</a></li>
+<li><a href="std.args.html">std.args</a></li>
+<li><a href="std.process.html">std.process</a></li>
+<li><a href="std.signal.html">std.signal</a></li>
+<li><a href="std.time.html">std.time</a></li>
+</ul>
+<h2>Data and text</h2>
+<ul>
+<li><a href="std.json.html">std.json</a></li>
+<li><a href="std.json.text.html">std.json.text</a></li>
+<li><a href="std.csv.html">std.csv</a></li>
+<li><a href="std.record.html">std.record</a></li>
+<li><a href="std.regex.html">std.regex</a></li>
+<li><a href="std.unicode.html">std.unicode</a></li>
+<li><a href="std.date.html">std.date</a></li>
+<li><a href="std.decimal.html">std.decimal</a></li>
+<li><a class="current" href="std.bytes.html">std.bytes</a></li>
+<li><a href="std.url.html">std.url</a></li>
+<li><a href="std.uuid.html">std.uuid</a></li>
+<li><a href="std.base64.html">std.base64</a></li>
+<li><a href="std.compress.html">std.compress</a></li>
+</ul>
+<h2>The network</h2>
+<ul>
+<li><a href="std.http.html">std.http</a></li>
+<li><a href="std.httpclient.html">std.httpclient</a></li>
+<li><a href="std.net.html">std.net</a></li>
+<li><a href="std.tls.html">std.tls</a></li>
+<li><a href="std.x509.html">std.x509</a></li>
+</ul>
+<h2>AI</h2>
+<ul>
+<li><a href="std.ai.html">std.ai</a></li>
+<li><a href="std.ai.nn.html">std.ai.nn</a></li>
+<li><a href="std.ai.optim.html">std.ai.optim</a></li>
+<li><a href="std.ai.llm.html">std.ai.llm</a></li>
+<li><a href="std.ai.text.html">std.ai.text</a></li>
+<li><a href="std.ai.template.html">std.ai.template</a></li>
+<li><a href="std.ai.whisper.html">std.ai.whisper</a></li>
+<li><a href="std.ai.audio.html">std.ai.audio</a></li>
+<li><a href="std.ai.data.html">std.ai.data</a></li>
+<li><a href="std.ai.data.mnist.html">std.ai.data.mnist</a></li>
+<li><a href="std.ai.io.html">std.ai.io</a></li>
+</ul>
+<h2>Collections and tasks</h2>
+<ul>
+<li><a href="std.collections.html">std.collections</a></li>
+<li><a href="std.iter.html">std.iter</a></li>
+<li><a href="std.flow.html">std.flow</a></li>
+<li><a href="std.channel.html">std.channel</a></li>
+</ul>
+<h2>Numbers</h2>
+<ul>
+<li><a href="std.math.html">std.math</a></li>
+<li><a href="std.random.html">std.random</a></li>
+<li><a href="std.stats.html">std.stats</a></li>
+</ul>
+<h2>Cryptography</h2>
+<ul>
+<li><a href="std.crypto.html">std.crypto</a></li>
+<li><a href="std.crypto.aes.html">std.crypto.aes</a></li>
+<li><a href="std.crypto.chacha.html">std.crypto.chacha</a></li>
+<li><a href="std.crypto.ed25519.html">std.crypto.ed25519</a></li>
+<li><a href="std.crypto.x25519.html">std.crypto.x25519</a></li>
+<li><a href="std.crypto.ec.html">std.crypto.ec</a></li>
+<li><a href="std.crypto.rsa.html">std.crypto.rsa</a></li>
+</ul>
+<h2>While you work</h2>
+<ul>
+<li><a href="std.testing.html">std.testing</a></li>
+<li><a href="std.log.html">std.log</a></li>
+<li><a href="std.progress.html">std.progress</a></li>
+</ul>
+<h2>More</h2>
+<ul>
+<li><a href="std.fs.watch.html">std.fs.watch</a></li>
+<li><a href="std.xml.html">std.xml</a></li>
+<li><a href="std.zip.html">std.zip</a></li>
+</ul>
+</nav>
+<main>
+<h1><span class="kind">Module</span> <code>std.bytes</code></h1>
+<div class="doc">
+<p>Numbers in binary data: file formats, protocols, columns of measurements.</p>
+<pre class="code"><code class="language-suraes"><span class="kw">import</span> std.bytes
+
+<span class="kw">fun</span> <span class="fn">main</span>() fails {
+    <span class="kw">var</span> w = bytes.<span class="ty">Writer</span>()
+    w.uint32(<span class="num">7</span>)
+    w.float32(<span class="num">1.5</span>)
+    w.text(<span class="str">&quot;ok&quot;</span>)
+    print(w.data.count)                       <span class="com">// 10</span>
+
+    <span class="kw">var</span> r = bytes.<span class="ty">Reader</span>(data: w.data)
+    print(r.uint32()?, r.float32()?)          <span class="com">// 7 1.5</span>
+    print(r.text(<span class="num">2</span>)?, r.left)                 <span class="com">// ok 0</span>
+}</code></pre>
+<p>The lowest byte comes first, as in most file formats and in the memory of the usual processors;
+<code>isBig: true</code> is for data with the highest byte first, as most network protocols have it.</p>
+<p>A <a href="std.bytes.html#struct.Reader"><code>Reader</code></a> never reads past the end: it gives an error that says where, and stays where it was. Whole columns of numbers
+are read with one check (<code>float32s(count)</code>), which is much faster than one by one.</p>
+</div>
+<h2 id="types">Types</h2>
+<table class="summary">
+<tr><td><a href="#struct.Reader"><code>Reader</code></a></td><td>Reads numbers from <code>data</code>, one after the other, from <code>at</code> on.</td></tr>
+<tr><td><a href="#struct.Writer"><code>Writer</code></a></td><td>Writes numbers one after the other to the end of <code>data</code>.</td></tr>
+</table>
+<h2>Types in detail</h2>
+<section class="item" id="struct.Reader">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Reader</span></code><a class="anchor" href="#struct.Reader" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Reads numbers from <code>data</code>, one after the other, from <code>at</code> on.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Reader.data"><code>data: [<span class="ty">UInt8</span>]</code></dt>
+<dd><p>What is read.</p>
+</dd>
+<dt id="Reader.at"><code>at: <span class="ty">Int</span> = <span class="num">0</span></code></dt>
+<dd><p>Where the next read begins.</p>
+</dd>
+<dt id="Reader.isBig"><code>isBig: <span class="ty">Bool</span> = <span class="lit">false</span></code></dt>
+<dd><p>Whether the highest byte of a number comes first.</p>
+</dd>
+</dl>
+<h4>Properties</h4>
+<section class="item" id="Reader.left">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> left: <span class="ty">Int</span></code><a class="anchor" href="#Reader.left" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>How many bytes are left.</p>
+</div>
+</section>
+<section class="item" id="Reader.isAtEnd">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">var</span> isAtEnd: <span class="ty">Bool</span></code><a class="anchor" href="#Reader.isAtEnd" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Whether everything was read.</p>
+</div>
+</section>
+<h4>Methods</h4>
+<section class="item" id="Reader.skip">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">skip</span>(count: <span class="ty">Int</span>) fails</code><a class="anchor" href="#Reader.skip" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Goes on by <code>count</code> bytes without reading them.</p>
+</div>
+</section>
+<section class="item" id="Reader.uint8">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">uint8</span>() fails -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Reader.uint8" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next byte, 0 to 255.</p>
+</div>
+</section>
+<section class="item" id="Reader.int8">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">int8</span>() fails -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Reader.int8" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next byte, -128 to 127.</p>
+</div>
+</section>
+<section class="item" id="Reader.uint16">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">uint16</span>() fails -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Reader.uint16" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next 2 bytes, 0 to 65,535.</p>
+</div>
+</section>
+<section class="item" id="Reader.int16">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">int16</span>() fails -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Reader.int16" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next 2 bytes, -32,768 to 32,767.</p>
+</div>
+</section>
+<section class="item" id="Reader.uint32">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">uint32</span>() fails -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Reader.uint32" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next 4 bytes, 0 to 4,294,967,295.</p>
+</div>
+</section>
+<section class="item" id="Reader.int32">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">int32</span>() fails -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Reader.int32" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next 4 bytes, -2,147,483,648 to 2,147,483,647.</p>
+</div>
+</section>
+<section class="item" id="Reader.int64">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">int64</span>() fails -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Reader.int64" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next 8 bytes. (An unsigned number of 2^63 or more is negative here.)</p>
+</div>
+</section>
+<section class="item" id="Reader.float32">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">float32</span>() fails -&gt; <span class="ty">Float</span></code><a class="anchor" href="#Reader.float32" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next 4 bytes, an IEEE 754 number.</p>
+</div>
+</section>
+<section class="item" id="Reader.float64">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">float64</span>() fails -&gt; <span class="ty">Double</span></code><a class="anchor" href="#Reader.float64" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next 8 bytes, an IEEE 754 number.</p>
+</div>
+</section>
+<section class="item" id="Reader.bytes">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">bytes</span>(count: <span class="ty">Int</span>) fails -&gt; [<span class="ty">UInt8</span>]</code><a class="anchor" href="#Reader.bytes" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next <code>count</code> bytes.</p>
+</div>
+</section>
+<section class="item" id="Reader.text">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">text</span>(count: <span class="ty">Int</span>) fails -&gt; <span class="ty">String</span></code><a class="anchor" href="#Reader.text" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next <code>count</code> bytes, which must be UTF-8, as a text.</p>
+</div>
+</section>
+<section class="item" id="Reader.int32s">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">int32s</span>(count: <span class="ty">Int</span>) fails -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#Reader.int32s" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next <code>count</code> numbers of 4 bytes each, -2,147,483,648 to 2,147,483,647.</p>
+</div>
+</section>
+<section class="item" id="Reader.int64s">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">int64s</span>(count: <span class="ty">Int</span>) fails -&gt; [<span class="ty">Int</span>]</code><a class="anchor" href="#Reader.int64s" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next <code>count</code> numbers of 8 bytes each.</p>
+</div>
+</section>
+<section class="item" id="Reader.float32s">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">float32s</span>(count: <span class="ty">Int</span>) fails -&gt; [<span class="ty">Float</span>]</code><a class="anchor" href="#Reader.float32s" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next <code>count</code> numbers of 4 bytes each, IEEE 754.</p>
+</div>
+</section>
+<section class="item" id="Reader.float64s">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">float64s</span>(count: <span class="ty">Int</span>) fails -&gt; [<span class="ty">Double</span>]</code><a class="anchor" href="#Reader.float64s" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next <code>count</code> numbers of 8 bytes each, IEEE 754.</p>
+</div>
+</section>
+<section class="item" id="Reader.varint">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">varint</span>() fails -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Reader.varint" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next number that takes as many bytes as it needs, 7 bits in each and the lowest first (LEB128, the
+<code>varint</code> of Protocol Buffers): 1 byte up to 127, 10 for a negative one.</p>
+</div>
+</section>
+<section class="item" id="Reader.zigzag">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">zigzag</span>() fails -&gt; <span class="ty">Int</span></code><a class="anchor" href="#Reader.zigzag" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>The next number written by <code>zigzag</code>: a small negative one takes few bytes too (<code>sint64</code> of Protocol Buffers).</p>
+</div>
+</section>
+</section>
+<section class="item" id="struct.Writer">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">struct</span> <span class="ty">Writer</span></code><a class="anchor" href="#struct.Writer" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes numbers one after the other to the end of <code>data</code>.</p>
+<p>A number that does not fit loses its high bits: <code>uint8(256)</code> writes 0.</p>
+</div>
+<h4>Fields</h4>
+<dl class="members">
+<dt id="Writer.data"><code>data: [<span class="ty">UInt8</span>] = []</code></dt>
+<dd><p>What was written.</p>
+</dd>
+<dt id="Writer.isBig"><code>isBig: <span class="ty">Bool</span> = <span class="lit">false</span></code></dt>
+<dd><p>Whether the highest byte of a number comes first.</p>
+</dd>
+</dl>
+<h4>Methods</h4>
+<section class="item" id="Writer.reserve">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">reserve</span>(count: <span class="ty">Int</span>)</code><a class="anchor" href="#Writer.reserve" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Makes room for <code>count</code> more bytes, when it is known how much will come.</p>
+</div>
+</section>
+<section class="item" id="Writer.uint8">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">uint8</span>(v: <span class="ty">Int</span>)</code><a class="anchor" href="#Writer.uint8" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes the low byte of <code>v</code>.</p>
+</div>
+</section>
+<section class="item" id="Writer.uint16">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">uint16</span>(v: <span class="ty">Int</span>)</code><a class="anchor" href="#Writer.uint16" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes the low 2 bytes of <code>v</code>.</p>
+</div>
+</section>
+<section class="item" id="Writer.uint32">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">uint32</span>(v: <span class="ty">Int</span>)</code><a class="anchor" href="#Writer.uint32" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes the low 4 bytes of <code>v</code>, signed or not.</p>
+</div>
+</section>
+<section class="item" id="Writer.varint">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">varint</span>(v: <span class="ty">Int</span>)</code><a class="anchor" href="#Writer.varint" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes <code>v</code> in as many bytes as it needs, 7 bits in each and the lowest first (<code>Reader.varint</code>).</p>
+</div>
+</section>
+<section class="item" id="Writer.zigzag">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">zigzag</span>(v: <span class="ty">Int</span>)</code><a class="anchor" href="#Writer.zigzag" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes <code>v</code> as a <code>varint</code> in which 0, -1, 1, -2 … are 0, 1, 2, 3 …</p>
+</div>
+</section>
+<section class="item" id="Writer.int64">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">int64</span>(v: <span class="ty">Int</span>)</code><a class="anchor" href="#Writer.int64" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes the 8 bytes of <code>v</code>.</p>
+</div>
+</section>
+<section class="item" id="Writer.float32">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">float32</span>(v: <span class="ty">Float</span>)</code><a class="anchor" href="#Writer.float32" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes <code>v</code> in 4 bytes, IEEE 754.</p>
+</div>
+</section>
+<section class="item" id="Writer.float64">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">float64</span>(v: <span class="ty">Double</span>)</code><a class="anchor" href="#Writer.float64" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes <code>v</code> in 8 bytes, IEEE 754.</p>
+</div>
+</section>
+<section class="item" id="Writer.bytes">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">bytes</span>(b: [<span class="ty">UInt8</span>])</code><a class="anchor" href="#Writer.bytes" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes <code>b</code> as it is.</p>
+</div>
+</section>
+<section class="item" id="Writer.text">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">text</span>(s: <span class="ty">String</span>)</code><a class="anchor" href="#Writer.text" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes the UTF-8 bytes of <code>s</code>, without their number.</p>
+</div>
+</section>
+<section class="item" id="Writer.float32s">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">float32s</span>(l: [<span class="ty">Float</span>])</code><a class="anchor" href="#Writer.float32s" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes each of <code>l</code> in 4 bytes, IEEE 754.</p>
+</div>
+</section>
+<section class="item" id="Writer.float64s">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">float64s</span>(l: [<span class="ty">Double</span>])</code><a class="anchor" href="#Writer.float64s" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes each of <code>l</code> in 8 bytes, IEEE 754.</p>
+</div>
+</section>
+<section class="item" id="Writer.int32s">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">int32s</span>(l: [<span class="ty">Int</span>])</code><a class="anchor" href="#Writer.int32s" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes the low 4 bytes of each of <code>l</code>.</p>
+</div>
+</section>
+<section class="item" id="Writer.int64s">
+<pre class="sig"><code><span class="kw">public</span> <span class="kw">mutating</span> <span class="kw">fun</span> <span class="fn">int64s</span>(l: [<span class="ty">Int</span>])</code><a class="anchor" href="#Writer.int64s" aria-label="Link to this declaration">#</a></pre>
+<div class="doc">
+<p>Writes each of <code>l</code> in 8 bytes.</p>
+</div>
+</section>
+</section>
+</main>
+</div>
+<footer class="site">
+<nav class="links">
+<a href="../install.html">Install</a>
+<a href="../learn/">Learn</a>
+<a href="../docs/reference/">Reference</a>
+<a href="../api/">API</a>
+<a href="../packages.html">Packages</a>
+<a href="../ui.html">UI</a>
+<a href="../play/">Playground</a>
+<a href="../benchmarks.html">Benchmarks</a>
+<a href="../compare/">Compare</a>
+<a href="https://github.com/ilhamelmujib/suraes/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/ilhamelmujib/suraes">GitHub</a>
+<a href="https://github.com/ilhamelmujib/suraes/issues">Issues</a>
+</nav>
+<p>The Suraes compiler is free to use and closed source. The standard library, examples, and documentation are published under the Apache License 2.0.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,49 @@
+import pkg.ui.*
+
+/// Colours of your own, by name. A pair is one for light and one for
+/// dark: try the moon above the screen.
+extension Color {
+    static let quiet = Color("#74716c|#a5a5a5")
+    static let sea = Color("#0e7c86|#5cc4cd")
+    static let clay = Color("#b4532a|#e59a78")
+    static let moss = Color("#4d7c2f|#a3cc85")
+}
+
+struct Mood {
+    name: String
+    note: String
+    tint: Color
+}
+
+fun app() -> Component {
+    let moods = [
+        Mood("Calm", "By the water", tint: .sea),
+        Mood("Warm", "Late in the day", tint: .clay),
+        Mood("Fresh", "After the rain", tint: .moss),
+    ]
+    var at = 0
+    return {
+        Scroll(gap: 12, padding: 24, bg: .background) [
+            Heading("How is today?", level: 1)
+            Text("Pick one", color: .quiet)
+            for (i, mood) in moods.enumerate() {
+                // the same colour, 16% or 6% of it
+                let bg = mood.tint.opacity(if at == i { 0.16 } else { 0.06 })
+                Pressable(
+                    Row(gap: 14, padding: 16, radius: 14, align: .center, bg: bg) [
+                        Circle(12, bg: mood.tint)
+                        Column(gap: 2) [
+                            Text(mood.name, bold: true, color: mood.tint)
+                            Text(mood.note, color: .quiet)
+                        ]
+                    ],
+                    label: mood.name,
+                ) { at = i }
+            }
+        ]
+    }
+}
+
+fun main() {
+    run(app())
+}
