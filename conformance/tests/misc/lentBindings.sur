@@ -1,0 +1,28 @@
+// Values bound from a field stay as they were when the field changes, also when a call
+// leaves early.
+enum E { many([Int])
+    none }
+class B {
+    items: [Int] = []
+    opt: [Int]? = nil
+    e: E = .none
+    grid: [[Int]] = []
+    m: [String: [Int]] = [:]
+    fun rec(x: [Int], n: Int) -> Int { if n == 0 { x.count } else { items += [n]; self.rec(x, n - 1) + self.rec(items, 0) } }
+    fun early(x: [Int], n: Int?) -> Int? { items.append(n?); x.count }
+}
+fun mk() -> B { let b = B(); b.items.append(1); b.items.append(2); b.opt = b.items.map { it }; b.e = .many(b.items.map { it }); b.grid.append([1, b.items.count]); b.m["a"] = [1, b.items.count]; b }
+fun main() {
+    let b = mk()
+    when b.items { xs -> { b.items.append(3); print("when", xs) } }
+    if let x = b.opt { b.opt = nil; print("if let", x) }
+    let c = mk()
+    when c.e { .many(xs) -> { c.e = .none; c.items.append(1); print("case", xs) }
+        .none -> {} }
+    for r in c.grid { c.grid[0].append(7); c.grid.append([5]); print("row", r) }
+    for (k, v) in c.m { c.m["a", or: []].append(4); print(k, v) }
+    let (p, q) = (c.items, c.grid[0]); c.items.append(8); c.grid[0].append(8); print(p, q)
+    let d = mk(); d.grid[0].forEach { x -> d.grid[0].append(x) }; print(d.grid)
+    print(d.rec(d.items, 5), d.items)
+    print(d.early(d.items, nil) ?? -1, d.early(d.items, 4) ?? -1, d.early(d.m["a"], 4) ?? -1)
+}

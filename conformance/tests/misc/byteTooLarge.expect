@@ -1,0 +1,9 @@
+@@@ run
+@@@ code 101
+@@@ stdout
+0
+1
+2
+@@@ stderr
+panic: -1 does not fit in UInt8 (range 0..=255)
+ --> tests/misc/byteTooLarge.sur:6:23

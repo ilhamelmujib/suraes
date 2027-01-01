@@ -176,6 +176,46 @@ fun squares() {
     }
 }
 
+/// `powMont` against square and multiply with `mul`, also for an odd number of limbs: the
+/// x86-64 product wrote a word above its frame there, over a register of its caller
+fun oddPowers() {
+    var seed = 9001
+    for n in [1, 3, 5, 7, 9, 17, 24] {
+        var m = List.filled(n, 0)
+        var a = List.filled(n, 0)
+        for i in 0..<n {
+            seed = lcg(seed)
+            m[i] = seed
+            seed = lcg(seed)
+            a[i] = seed
+        }
+        m[0] = m[0] | 1
+        m[n - 1] = m[n - 1] | (1 << 63)
+        a[n - 1] = a[n - 1] & ((1 << 62) - 1)
+        let c = mont(m)
+        var good = true
+        for count in 1..=3 {
+            var e: [Int] = []
+            for _ in 0..<count {
+                seed = lcg(seed)
+                e.append(seed)
+            }
+            var want = c.one
+            for i in 0..<(64 * count) {
+                let bit = 64 * count - 1 - i
+                want = mul(c, want, want)
+                if (e[bit / 64].shr_u(bit % 64) & 1) == 1 {
+                    want = mul(c, want, a)
+                }
+            }
+            if fromMont(c, powMont(c, a, e)) != fromMont(c, want) {
+                good = false
+            }
+        }
+        yes("powMont = square and multiply n={n}", good)
+    }
+}
+
 /// `powSecret` against `powMont` for exponents of 1 to 3 limbs, with zero nibbles at the
 /// top and in the middle
 fun secretPowers() {
@@ -268,4 +308,5 @@ fun main() {
     selects()
     squares()
     secretPowers()
+    oddPowers()
 }

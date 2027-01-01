@@ -1,0 +1,5 @@
+// expect: a pattern in a condition is written with `let`
+fun main() {
+    let x: Int? = 1
+    if case .some(y) = x { print(y) }
+}

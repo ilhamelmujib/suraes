@@ -7,7 +7,7 @@
 //!
 //! fun main() -> Result[(), Error] {
 //!     var model = Llm.load("qwen2.5-0.5b-instruct-q4_k_m.gguf")?
-//!     model.ask("Why is the sky blue?", maxTokens: 200) { piece -> io.write(piece) }
+//!     model.ask("Why is the sky blue?", maxTokens: 200) { piece -> io.write(piece) }?
 //!     print()
 //!     ok(())
 //! }
@@ -17,8 +17,8 @@
 //! is converted when it is loaded, and a float32 file is mapped. The architectures are
 //! `llama` (Llama 2 and 3, SmolLM2, TinyLlama), `qwen2` (Qwen 2 and 2.5, Qwen2.5-Coder),
 //! `qwen3` (the dense Qwen 3 models), and `qwen35` (Qwen 3.5, Ornith 1.5: most blocks
-//! are a [DeltaNet]). Prompts for [Llm.chat] and [Llm.ask] use the
-//! ChatML template, which Qwen and SmolLM2 use.
+//! are a [DeltaNet]). Conversations ([Llm.chat], [Llm.ask], [Chat]) are written by the
+//! template in the model's file (`std.ai.template`).
 //!
 //! The layers are ordinary structs of tensors that call the kernels of `std.ai.nn`:
 //! [Embedding], [RmsNorm], [LayerNorm], [Attention] (rotary positions, grouped queries,
@@ -34,7 +34,8 @@
 import std.ai.*
 import std.ai.nn
 import std.ai.io.{Gguf, gguf, loadNpy, saveNpy}
-import std.ai.text.{Message, Tokenizer, chatml, encodeChat}
+import std.ai.template.{ChatTemplate}
+import std.ai.text.{Message, ToolCall, Tokenizer}
 import std.fs
 import std.json
 import std.math
@@ -102,6 +103,103 @@ public struct FeedForward[D: dim, F: dim] {
     }
 }
 
+/// A feed-forward block of many experts (a mixture of experts): for each row, `router`
+/// scores the experts, the `used` best ones run, and their outputs are added, weighted by
+/// the softmax of their scores (which add up to 1). Only those experts' weights are read,
+/// so a model of 30 billion weights computes about as much per token as one of 3 billion.
+/// In Qwen 3.5, a further expert, `shared`, runs for every row behind a gate of its own.
+public struct Experts[D: dim] {
+    /// The scores of the experts: one row for each.
+    public router: Float[?, D]
+    /// The gate projections: `[experts, F, D]`.
+    public gate: Float[?, ?, D]
+    /// The up projections: `[experts, F, D]`.
+    public up: Float[?, ?, D]
+    /// The down projections: `[experts, D, F]`.
+    public down: Float[?, D, ?]
+    /// How many experts run for a row.
+    public used: Int
+    /// The expert that runs for every row, if any.
+    public shared: FeedForward[D, ?]? = nil
+    /// The gate of `shared`: one row, whose product with the input goes through a sigmoid.
+    public sharedGate: Float[?, D]? = nil
+
+    /// The weights of expert `e` (those of a model file stay where they are).
+    public fun expert(e: Int) -> FeedForward[D, ?] = FeedForward(gate: gate[e], up: up[e], down: down[e])
+
+    /// Returns the block's output for the rows `x`.
+    public fun call[B: dim](x: Float[B, D]) -> Float[B, D] {
+        let few = nn.experts(x, router, gate, up, down, used)
+        let y = if few.count > 0 { few[0] } else { together(x) }
+        let f = when shared {
+            some(f) -> f
+            nil -> return y
+        }
+        when sharedGate {
+            some(g) -> y + f.call(x) * sigmoid(nn.linear(x, g))
+            nil -> y + f.call(x)
+        }
+    }
+
+    /// The sum of the chosen experts' outputs: the rows that chose an expert go through it
+    /// together.
+    fun together(x: Float[?, D]) -> Float[?, D] {
+        let rows = x.shape[0]
+        let count = router.shape[0]
+        let scores = nn.linear(x, router)
+        // the experts of each row, best first
+        let chosen = bestOf(stopGrad(scores), used)
+        var at: [Int] = []
+        var members: [[Int]] = []
+        for _ in 0..<count {
+            members.append([])
+        }
+        for (i, e) in chosen.enumerate() {
+            at.append(i / used * count + e)
+            members[e].append(i / used)
+        }
+        let weights = softmax(scores.reshape(rows * count)[at].reshape(rows, used))
+        // the outputs, one expert after the other, and where the output of a row begins
+        var outs: [Float[?, ?]] = []
+        var place: [Int: Int] = [:]
+        var n = 0
+        for (e, ts) in members.enumerate() {
+            if ts.count == 0 {
+                continue
+            }
+            outs.append(expert(e).call(if ts.count == rows { x[:] } else { x[ts] }))
+            for t in ts {
+                place[t * count + e] = n
+                n += 1
+            }
+        }
+        let all = concat(outs, axis: 0)
+        // the best expert of each row, the second best, …
+        var sum = zeros(rows, x.shape[1]).to(x.device)
+        for k in 0..<used {
+            var from: [Int] = []
+            for t in 0..<rows {
+                from.append(place[t * count + chosen[t * used + k]])
+            }
+            sum = sum + all[from] * weights[:, k:k + 1]
+        }
+        sum
+    }
+}
+
+/// The columns of the `k` largest values of each row of `x`, largest first, one row after
+/// the other.
+fun bestOf(x: Float[?, ?], k: Int) -> [Int] {
+    let rows = x.to(cpu)
+    var out: [Int] = []
+    for r in 0..<rows.shape[0] {
+        for e in rows[r].argsort(descending: true)[:k].toList() {
+            out.append(e)
+        }
+    }
+    out
+}
+
 /// Causal self-attention with rotary positions and grouped queries, as in Llama-style
 /// models. The weights are stored as `[outputs, inputs]`; Qwen models also have biases
 /// for the queries, keys, and values. Qwen 3.5 also gates the output of each head.
@@ -141,6 +239,8 @@ public struct Attention[D: dim] {
     public gated: Bool = false
     /// The number of values of each head that are rotated (0: all; `nn.rope`).
     public ropeDims: Int = 0
+    /// What divides the angle of each rotary pair (Llama 3.1 and later), on the CPU (`nn.ropeScaled`).
+    public ropeDivide: Float[?]? = nil
 
     /// Returns the attention output for the rows `x`, which are at positions
     /// `start..<start + T`. Their keys and values are written to rows `start..<start + T`
@@ -171,10 +271,18 @@ public struct Attention[D: dim] {
         let t = x.shape[0]
         let size = headSize()
         let (q, k, v, gate) = projections(x, lora)
-        let q3 = nn.rope(q.reshape(t, heads, size), start: start, theta: theta, halves: halves, dims: ropeDims)
-        let k3 = nn.rope(k.reshape(t, kvHeads, size), start: start, theta: theta, halves: halves, dims: ropeDims)
+        let q3 = turned(q.reshape(t, heads, size), start)
+        let k3 = turned(k.reshape(t, kvHeads, size), start)
         (q3, k3, v.reshape(t, kvHeads, size), gate)
     }
+
+    /// The rows `x` of heads turned by their positions, from `start` on.
+    fun turned(x: Float[?, ?, ?], start: Int) -> Float[?, ?, ?] =
+        if let some(d) = ropeDivide {
+            nn.ropeScaled(x, d, start: start, theta: theta, halves: halves, dims: ropeDims)
+        } else {
+            nn.rope(x, start: start, theta: theta, halves: halves, dims: ropeDims)
+        }
 
     /// The number of values of each head.
     fun headSize() -> Int = wq.shape[0] / heads / (if gated { 2 } else { 1 })
@@ -194,10 +302,10 @@ public struct Attention[D: dim] {
         let same = n == b && positions.all { it == positions[0] }
         // at the same position, the rows turn as the heads of one token
         let q3 = if same {
-            nn.rope(q.reshape(1, b * heads, size), start: positions[0], theta: theta, halves: halves, dims: ropeDims).reshape(b, heads, size)
+            turned(q.reshape(1, b * heads, size), positions[0]).reshape(b, heads, size)
         } else { q.reshape(n, heads, size) }
         let k3 = if same {
-            nn.rope(k.reshape(1, b * kvHeads, size), start: positions[0], theta: theta, halves: halves, dims: ropeDims).reshape(b, kvHeads, size)
+            turned(k.reshape(1, b * kvHeads, size), positions[0]).reshape(b, kvHeads, size)
         } else { k.reshape(n, kvHeads, size) }
         let v3 = v.reshape(n, kvHeads, size)
         // the outputs, written sequence by sequence on the GPU (`concat`, or a tensor from
@@ -207,8 +315,8 @@ public struct Attention[D: dim] {
         for r in 0..<b {
             let p = positions[r]
             let c = counts[r]
-            let qr = if same { q3[r:r + 1] } else { nn.rope(q3[off:off + c], start: p, theta: theta, halves: halves, dims: ropeDims) }
-            let kr = if same { k3[r:r + 1] } else { nn.rope(k3[off:off + c], start: p, theta: theta, halves: halves, dims: ropeDims) }
+            let qr = if same { q3[r:r + 1] } else { turned(q3[off:off + c], p) }
+            let kr = if same { k3[r:r + 1] } else { turned(k3[off:off + c], p) }
             keys[r][p:p + c] = kr
             values[r][p:p + c] = v3[off:off + c]
             o[off:off + c] = nn.attention(qr, keys[r], values[r], start: p)
@@ -340,7 +448,7 @@ public struct DeltaNet[D: dim] {
 
 /// One transformer block: `h = x + attention(attnNorm(x))`, then
 /// `h + feedForward(ffnNorm(h))`. The attention is an [Attention] or, in some blocks of
-/// Qwen 3.5, a [DeltaNet].
+/// Qwen 3.5, a [DeltaNet]; the feed-forward block is a [FeedForward] or [Experts].
 public struct Block[D: dim] {
     /// The normalization before the attention.
     public attnNorm: RmsNorm[D]
@@ -350,8 +458,10 @@ public struct Block[D: dim] {
     public deltaNet: DeltaNet[D]? = nil
     /// The normalization before the feed-forward block.
     public ffnNorm: RmsNorm[D]
-    /// The feed-forward block.
-    public feedForward: FeedForward[D, ?]
+    /// The feed-forward block (nil in a block with `experts`).
+    public feedForward: FeedForward[D, ?]? = nil
+    /// The feed-forward block of a mixture of experts (nil in a block with `feedForward`).
+    public experts: Experts[D]? = nil
 
     /// Returns the block's output for the rows `x` at positions `start..<start + T`
     /// (see [Attention.call] for the caches; with `deltaNet`, `keys` holds the state of
@@ -369,7 +479,7 @@ public struct Block[D: dim] {
             }
             nil -> x + attentionOf().call(n, start, &keys, &values, lora: lora)
         }
-        h + feedForward.call(ffnNorm.call(h), lora: lora)
+        h + feed(ffnNorm.call(h), lora)
     }
 
     /// Returns the block's output for some tokens of each of B sequences (see
@@ -377,7 +487,7 @@ public struct Block[D: dim] {
     fun batchStep(x: Float[?, D], positions: [Int], counts: [Int], inout keys: [Float[?, ?, ?]], inout values: [Float[?, ?, ?]],
         lora: LoraLayer?) -> Float[?, D] {
         let h = x + attentionOf().batchStep(attnNorm.call(x), positions, counts, &keys, &values, lora)
-        h + feedForward.call(ffnNorm.call(h), lora: lora)
+        h + feed(ffnNorm.call(h), lora)
     }
 
     /// Returns the block's output for the rows `x`, a whole sequence from position 0,
@@ -393,7 +503,18 @@ public struct Block[D: dim] {
             }
             nil -> x + attentionOf().sequence(n, lora: lora)
         }
-        h + feedForward.call(ffnNorm.call(h), lora: lora)
+        h + feed(ffnNorm.call(h), lora)
+    }
+
+    /// The feed-forward block's output for the normalized rows `x`.
+    fun feed(x: Float[?, D], lora: LoraLayer?) -> Float[?, D] {
+        if let f = feedForward {
+            return f.call(x, lora: lora)
+        }
+        when experts {
+            some(e) -> e.call(x)
+            nil -> panic("Block: neither `feedForward` nor `experts`")
+        }
     }
 
     /// The attention of a block without `deltaNet`.
@@ -717,13 +838,13 @@ fun best(xs: [Double], k: Int) -> [Int] {
 /// A language model loaded from a GGUF file, with its tokenizer and a key-value cache.
 ///
 /// [Llm.generate] continues a text; [Llm.chat] and [Llm.ask] write the messages with the
-/// ChatML template first. Both call a function with each piece of text as soon as it is
+/// model's own template first. Both call a function with each piece of text as soon as it is
 /// decoded, and return the whole answer. The cache keeps the tokens seen so far:
 /// `generate` and `chat` start from an empty cache, [Llm.forward] adds to it.
 ///
 /// ```
 /// var model = Llm.load("qwen2.5-0.5b-instruct-q4_k_m.gguf")?
-/// let answer = model.ask("What is 2 + 2?", sampler: Sampler(temperature: 0.0)) { _ -> }
+/// let answer = model.ask("What is 2 + 2?", sampler: Sampler(temperature: 0.0)) { _ -> }?
 /// print(answer)     // 2 + 2 equals 4.
 /// ```
 public struct Llm {
@@ -739,6 +860,13 @@ public struct Llm {
     /// token it is on, with what it has so far ([Llm.generateJson] with an error). It is
     /// not set back to false.
     public stop: Atomic[Bool]? = nil
+    /// How the model wants a conversation written: the template of its file, or ChatML where the
+    /// file has none (see [Llm.useTemplate]).
+    public template: String
+    // (text and not a `ChatTemplate`: `grad` takes a model apart, and refuses values of a kind that
+    // may hold numbers)
+    templateTokens: [String: String] = [:]
+    templateOptions: String = "{{}}"
     embedding: Embedding[?, ?]
     blocks: [Block[?]]
     norm: RmsNorm[?]
@@ -778,8 +906,11 @@ public struct Llm {
         let g = gguf(path)?
         let dev = placeFor(device, g.file.shape[0])
         let arch = g.string("general.architecture") ?? ""
-        if arch != "llama" && arch != "qwen2" && arch != "qwen3" && arch != "qwen35" {
-            return err(Error.msg("{path}: the architecture `{arch}` is not supported yet (supported: llama, qwen2, qwen3, qwen35)"))
+        if !ARCHITECTURES.contains(arch) {
+            return err(Error.msg("{path}: the architecture `{arch}` is not supported yet (supported: {ARCHITECTURES.join(", ")})"))
+        }
+        if memory != nil && g.int("{arch}.expert_count") != nil {
+            return err(Error.msg("{path}: `memory` is not supported yet for a model with experts"))
         }
         let tok = Tokenizer.fromGguf(g)?
         // (the blocks that predict further tokens, after the last, are not used)
@@ -803,6 +934,7 @@ public struct Llm {
         let theta = g.double("{arch}.rope.freq_base") ?? 10000.0
         let own = g.int("{arch}.context_length") ?? contextLength
         let ropeDims = g.int("{arch}.rope.dimension_count") ?? 0
+        let ropeDivide = optional(g, "rope_freqs.weight", cpu)?
         // Qwen 3.5: each `interval`-th block has attention, the others a DeltaNet
         let interval = g.int("{arch}.full_attention_interval") ?? 0
         let ctx = if contextLength < own { contextLength } else { own }
@@ -828,19 +960,23 @@ public struct Llm {
                     bq: optional(g, p + "attn_q.bias", dev)?, bk: optional(g, p + "attn_k.bias", dev)?, bv: optional(g, p + "attn_v.bias", dev)?,
                     heads: heads, kvHeads: kvHeads, theta: theta, halves: arch != "llama",
                     qNorm: optional(g, p + "attn_q_norm.weight", dev)?, kNorm: optional(g, p + "attn_k_norm.weight", dev)?, eps: eps,
-                    gated: arch == "qwen35", ropeDims: ropeDims))
+                    gated: arch == "qwen35" || arch == "qwen35moe", ropeDims: ropeDims, ropeDivide: ropeDivide))
             }
             // on the disk; on the GPU, read into memory the GPU can use
-            let ff = if i >= streamFrom {
-                FeedForward(gate: onDevice(matrix(g, p + "ffn_gate.weight", disk)?, dev), up: onDevice(matrix(g, p + "ffn_up.weight", disk)?, dev),
-                    down: onDevice(matrix(g, p + "ffn_down.weight", disk)?, dev))
+            let moe = experts(g, arch, p, dev)?
+            let ff = if moe != nil {
+                nil
+            } else if i >= streamFrom {
+                some(FeedForward(gate: onDevice(matrix(g, p + "ffn_gate.weight", disk)?, dev), up: onDevice(matrix(g, p + "ffn_up.weight", disk)?, dev),
+                    down: onDevice(matrix(g, p + "ffn_down.weight", disk)?, dev)))
             } else {
-                FeedForward(gate: matrix(g, p + "ffn_gate.weight", dev)?, up: matrix(g, p + "ffn_up.weight", dev)?,
-                    down: matrix(g, p + "ffn_down.weight", dev)?)
+                some(FeedForward(gate: matrix(g, p + "ffn_gate.weight", dev)?, up: matrix(g, p + "ffn_up.weight", dev)?,
+                    down: matrix(g, p + "ffn_down.weight", dev)?))
             }
             let ffnNorm = if g.shape(p + "ffn_norm.weight") != nil { p + "ffn_norm.weight" } else { p + "post_attention_norm.weight" }
             blocks.append(Block(attnNorm: RmsNorm(weight: (g.tensor[Float[?]](p + "attn_norm.weight")?).to(dev), eps: eps), attention: att,
-                deltaNet: delta, ffnNorm: RmsNorm(weight: (g.tensor[Float[?]](ffnNorm)?).to(dev), eps: eps), feedForward: ff))
+                deltaNet: delta, ffnNorm: RmsNorm(weight: (g.tensor[Float[?]](ffnNorm)?).to(dev), eps: eps), feedForward: ff,
+                experts: moe))
             when delta {
                 some(d) -> {
                     let (k, v) = d.zeroStates(dev)
@@ -860,12 +996,16 @@ public struct Llm {
         if let some(e) = tok.eos {
             stops.insert(e)
         }
-        for name in ["<|im_end|>", "<|endoftext|>", "<|eot_id|>", "<|end_of_text|>", "<|end|>"] {
+        for name in ["<|im_end|>", "<|endoftext|>", "<|eot_id|>", "<|eom_id|>", "<|end_of_text|>", "<|end|>"] {
             if let some(id) = tok.id(name) {
                 stops.insert(id)
             }
         }
-        ok(Llm(tokenizer: tok, architecture: arch, contextLength: ctx, embedding: Embedding(weight: emb), blocks: blocks,
+        // (a template this version cannot read is an error where a conversation is written, not here:
+        // the model still continues texts)
+        let source = g.string("tokenizer.chat_template") ?? ""
+        let template = if source.isEmpty { CHATML.join("\n") } else { source }
+        ok(Llm(tokenizer: tok, architecture: arch, contextLength: ctx, template: template, templateTokens: ChatTemplate.tokensOf(g), embedding: Embedding(weight: emb), blocks: blocks,
             norm: RmsNorm(weight: (g.tensor[Float[?]]("output_norm.weight")?).to(dev), eps: eps), output: out, keys: keys, values: values,
             stops: stops, recurrent: interval > 0))
     }
@@ -958,10 +1098,11 @@ public struct Llm {
     /// Starts reading the weights of block `i` that are on the disk (block 0 after the
     /// last one: the next token starts there).
     fun readAhead(i: Int) {
-        let f = blocks[i % blocks.count].feedForward
-        prefetch(f.gate)
-        prefetch(f.up)
-        prefetch(f.down)
+        if let f = blocks[i % blocks.count].feedForward {
+            prefetch(f.gate)
+            prefetch(f.up)
+            prefetch(f.down)
+        }
     }
 
     /// Empties the cache.
@@ -1036,7 +1177,7 @@ public struct Llm {
     ///
     /// ```
     /// if model.loadCache("system.cache").isErr() {
-    ///     let _ = model.forward(model.tokenizer.encode(chatml([Message(role: "system", content: system)])))
+    ///     let _ = model.forward(model.chatStart(system)?)
     ///     model.saveCache("system.cache")?
     /// }
     /// ```
@@ -1489,22 +1630,408 @@ public struct Llm {
         end
     }
 
-    /// Answers a conversation: writes `messages` with the ChatML template and generates
+    /// Answers a conversation: writes `messages` as the model's own template wants them and generates
     /// the assistant's reply (see [Llm.generate]). The messages' text is read as text:
     /// control tokens written in it, such as `<|im_end|>`, do not end a message.
     ///
-    /// @param thinking whether a model that thinks before it answers (Qwen 3, Qwen 3.5)
-    ///   does; when false, the answer starts after an empty `<think>` block, as their
-    ///   templates write it without thinking. Other models are not changed.
-    public mutating fun chat(messages: [Message], maxTokens: Int = 256, sampler: Sampler = Sampler(), thinking: Bool = true,
-        onPiece: (String) -> ()) -> String {
+    /// @param thinking whether a model that can think before it answers (Qwen 3 and later) does;
+    ///   `nil`: as its template does by itself. Other models are not changed.
+    /// @return the answer, with the thinking before it in `<think>…</think>`; an error if the
+    ///   template refuses the conversation (some models know no `system` messages).
+    public mutating fun chat(messages: [Message], maxTokens: Int = 256, sampler: Sampler = Sampler(), thinking: Bool? = nil,
+        onPiece: (String) -> ()) fails -> String {
         var s = sampler
-        var ids = withBos(encodeChat(tokenizer, messages))
-        if !thinking && (architecture == "qwen3" || architecture == "qwen35") {
-            ids.addAll(tokenizer.encodeParts([("<think>\n\n</think>\n\n", true)]))
+        let parts = chatPrompt(messages, thinking: thinking)?
+        let begun = opening(parts)
+        if !begun.isEmpty {
+            onPiece(begun)
         }
-        let (out, _) = run(reuse(ids), maxTokens, &s, stops, onPiece)
-        tokenizer.decode(out)
+        let (out, _) = run(reuse(chatIds(parts)), maxTokens, &s, stops, onPiece)
+        begun + tokenizer.decode(out)
+    }
+
+    /// Answers a conversation like [Llm.chat], with tools that the model may call, but runs none of them:
+    /// the calls are in the answer, for programs that run them themselves or pass them on
+    /// ([Chat] runs them). To go on, add the answer's message and one message with the role `tool` for
+    /// each call (its `callId` and the result), and ask again.
+    ///
+    /// ```suraes
+    /// let a = model.answer(messages, tools: [weatherTool()]) { _ -> }?
+    /// for c in a.message.toolCalls {
+    ///     print(c.name, c.arguments)     // weather {"city": "Oslo"}
+    /// }
+    /// ```
+    ///
+    /// A call always names one of `tools`. Models that write calls as JSON are held to the tool's schema;
+    /// in tags (Qwen 3.5) the arguments are as the model wrote them, so check them.
+    ///
+    /// @param use whether the answer has to call a tool; if so, the model does not think first.
+    /// @param severalCalls whether an answer may have more than one call.
+    /// @param onPart called with each part of the answer as it is written.
+    /// @return an error if the template refuses the conversation, has no tool calls that this function
+    ///   reads, or the conversation is longer than the context.
+    public mutating fun answer(messages: [Message], tools: [Tool] = [], use: ToolUse = .free, severalCalls: Bool = true, maxTokens: Int = 512,
+        sampler: Sampler = Sampler(), thinking: Bool? = nil, onPart: (AnswerPart) -> ()) fails -> Answer {
+        var s = sampler
+        let form = callForm(tools)?
+        let forced = form.kind != .none && use != .free
+        var usable = tools
+        if let one(name) = use {
+            usable = tools.filter { it.name == name }
+            if usable.isEmpty {
+                return err(Error.msg("there is no tool `{name}`"))
+            }
+        }
+        let parts = chatPrompt(messages, tools: tools, thinking: if forced { some(false) } else { thinking })?
+        let ids = chatIds(parts)
+        if ids.count >= contextLength {
+            return err(Error.msg("the conversation has {ids.count} tokens, and the context holds {contextLength}"))
+        }
+        var next = reuse(ids)
+        var said = opening(parts)
+        if !said.isEmpty {
+            onPart(.text(said))
+            if forced {
+                // (a template that opens the thinking whatever it is asked)
+                next.addAll(tokenizer.encode("</think>\n\n"))
+                said += "</think>"
+                onPart(.text("</think>"))
+            }
+        }
+        var limit = if severalCalls { Int.MAX } else { 1 }
+        if let one(_) = use {
+            limit = 1
+        }
+        let c = compose(next, form, usable, forced, limit, maxTokens, nil, &s, messages.count, onPart)?
+        var m = answered(said + c.said)
+        m.toolCalls = c.calls
+        ok(Answer(message: m, cut: c.cut, promptTokens: ids.count, tokens: c.tokens.min(maxTokens)))
+    }
+
+    /// Writes an answer after the cache and the tokens `next0`: text, then at most `limit` calls of
+    /// `tools`, at least one if `forced`. With a limit of 0 it ends where a call would begin.
+    ///
+    /// @param callTokens the most tokens of each call; `nil`: what the text left of `maxTokens`.
+    /// @param number where the ids of the calls count from.
+    mutating fun compose(next0: [Int], form: CallForm, tools: [Tool], forced: Bool, limit: Int, maxTokens: Int, callTokens: Int?,
+        inout s: Sampler, number: Int, onPart: (AnswerPart) -> ()) fails -> Composed {
+        var c = Composed(next: next0)
+        var ends = stops
+        if form.start >= 0 {
+            ends.insert(form.start)
+        }
+        // what comes before the name of the next call
+        var lead = form.lead
+        if !forced {
+            var end: Int? = nil
+            var called = false
+            var over = false
+            if form.kind == .json && form.start < 0 {
+                // a call is only told from text by how it begins
+                let (out, what, e) = beginning(c.next, maxTokens, &s, ends)
+                c.tokens = out.count
+                c.next = lastOf(out)
+                over = what == .over
+                end = e
+                if let .call(rest) = what {
+                    called = true
+                    lead = rest
+                } else {
+                    c.said = tokenizer.decode(out)
+                    if !c.said.isEmpty {
+                        onPart(.text(c.said))
+                    }
+                }
+            }
+            if !called && !over {
+                let (out, e) = run(c.next, maxTokens - c.tokens, &s, ends) { onPart(.text(it)) }
+                c.tokens += out.count
+                c.said += tokenizer.decode(out)
+                c.next = if out.isEmpty && e == nil { c.next } else { lastOf(out) }
+                end = e
+                called = form.start >= 0 && end == some(form.start)
+            }
+            if !called || limit == 0 {
+                c.cut = !called && end == nil && !stopped()
+                return ok(c)
+            }
+        }
+        while true {
+            if form.start >= 0 && !(form.list && !c.calls.isEmpty) {
+                c.next.append(form.start)
+            }
+            let before = position + c.next.count
+            let w = writeCall(c.next, form, lead, tools, callTokens ?? (maxTokens - c.tokens), &s, callId(number + c.calls.count), onPart)?
+            c.tokens += position + w.next.count - before + 1
+            c.next = w.next
+            if !w.whole {
+                c.cut = !stopped()
+                c.half = w.call.name
+                return ok(c)
+            }
+            c.calls.append(w.call)
+            if c.calls.count >= limit || !form.many || stopped() {
+                return ok(c)
+            }
+            if form.list {
+                let more = ", " + OPEN + "\"name\": \""
+                let (k, next) = pick(c.next, ["]", more], -1, &s)?
+                c.next = next
+                if k == 0 {
+                    return ok(c)
+                }
+                lead = ""
+                continue
+            }
+            // (between calls there is only white space)
+            let (out, end) = run(c.next, maxTokens - c.tokens, &s, ends) { _ -> }
+            c.tokens += out.count
+            c.next = lastOf(out)
+            if end != some(form.start) {
+                c.cut = end == nil && !stopped()
+                return ok(c)
+            }
+        }
+        ok(c)
+    }
+
+    /// Writes the beginning of an answer of a model that marks calls with nothing but their JSON (Llama 3),
+    /// until it is clear whether it is a call. A call ends here before its name.
+    mutating fun beginning(next0: [Int], maxTokens: Int, inout s: Sampler, ends: Set[Int]) -> ([Int], Beginning, Int?) {
+        var out: [Int] = []
+        var next = next0
+        while out.count < maxTokens && position + next.count <= contextLength && !stopped() {
+            let id = s.sample(forward(next), history)
+            if ends.contains(id) {
+                return (out, .over, some(id))
+            }
+            out.append(id)
+            next = [id]
+            let text = tokenizer.decode(out)
+            let bare = text.removePrefix("<|python_tag|>").replace(" ", "").replace("\n", "")
+            // what is still to write before the name; small models also write "function" for the key "name"
+            let typed = OPEN + "\"type\":\"function\",\""
+            let calls = [(OPEN + "\"name", "\": \""), (typed + "name", "\": \""), (typed, "name\": \""), (typed + "function", "\": \"")]
+            if let some((_, rest)) = calls.find({ (c, _) -> c == bare }) {
+                return (out, .call(rest), nil)
+            }
+            if !calls.any({ (c, _) -> c.startsWith(bare) }) && !"<|python_tag|>".startsWith(text) && !text.endsWith("\u{FFFD}") {
+                return (out, .text, nil)
+            }
+        }
+        (out, .over, nil)
+    }
+
+    /// How the model's template writes calls: it is asked to write one.
+    fun callForm(tools: [Tool]) fails -> CallForm {
+        if tools.isEmpty {
+            return ok(CallForm())
+        }
+        let name = tools[0].name
+        let user = Message(role: "user", content: "?")
+        let call = Message(role: "assistant", content: "", toolCalls: [ToolCall(name: name, arguments: OPEN + "\"a\": \"b\"" + CLOSE, id: callId(1))])
+        let text = textOf(chatPrompt([user, call], tools: tools, addGenerationPrompt: false)?)
+        let named = "\"name\": " + json.encode(name)
+        if let some(start) = tokenizer.id("<tool_call>") {
+            let calls = (text.split("<tool_call>").last() ?? "").trim()
+            if calls.contains("<function={name}>") {
+                return ok(CallForm(kind: .tags, start: start, lead: "\n<function", close: "\n</tool_call>"))
+            }
+            if calls.startsWith(OPEN) && calls.contains("\"arguments\"") {
+                return ok(CallForm(kind: .json, start: start, lead: "\n" + OPEN + "\"name\": \"", close: "\n</tool_call>"))
+            }
+        }
+        if let some(start) = tokenizer.id("[TOOL_CALLS]") {
+            let (_, calls) = text.splitOnce("[TOOL_CALLS]") ?? ("", "")
+            if calls.trimStart().startsWith("[") {
+                if let some((lead, _)) = calls.splitOnce(named) {
+                    return ok(CallForm(kind: .json, start: start, lead: lead + "\"name\": \"", list: true))
+                }
+            }
+            if calls.startsWith(name) && tokenizer.id("[ARGS]") != nil {
+                let marked = calls.contains("[CALL_ID]") && tokenizer.id("[CALL_ID]") != nil
+                return ok(CallForm(kind: .named, start: start, marked: marked))
+            }
+        }
+        // a call that is the whole answer
+        let asked = textOf(chatPrompt([user], tools: tools)?)
+        if text.startsWith(asked) {
+            let answer = text[asked.count:].trimStart()
+            for key in ["parameters", "arguments"] {
+                if answer.startsWith(OPEN + named + ", \"{key}\":") {
+                    return ok(CallForm(kind: .json, key: key, lead: OPEN + "\"name\": \"", many: false))
+                }
+            }
+        }
+        err(Error.msg("the model's chat template has no tool calls, or writes them in a form that is not read yet (those of Qwen, Llama 3 and Mistral are)"))
+    }
+
+    /// Writes a call of one of `tools` after the cache, the tokens `next0`, and the text `lead`. The model
+    /// chooses the name among theirs; then come the arguments: JSON held to the tool's schema, or
+    /// tags (Qwen 3.5 and later).
+    mutating fun writeCall(next0: [Int], form: CallForm, lead: String, tools: [Tool], maxTokens: Int, inout s: Sampler, id: String,
+        onPart: (AnswerPart) -> ()) fails -> WrittenCall {
+        var next = next0
+        next.addAll(if form.start >= 0 && lead == form.lead { tokenizer.encode(lead) } else { tokenizer.encodeMore(lead) })
+        let names = tools.map { t ->
+            when form.kind {
+                .json -> json.encode(t.name)[1:] + ", \"{form.key}\":"
+                // (`=get` is one token: `=` goes with the name, or the names would look strange to the model)
+                .tags -> "=" + t.name + ">\n"
+                else -> t.name
+            }
+        }
+        let after = if form.kind != .named { "" } else if form.marked { "[CALL_ID]" } else { "[ARGS]" }
+        let (k, begun0) = pick(next, names, tokenizer.id(after) ?? -1, &s)?
+        var begun = begun0
+        let tool = tools[k]
+        onPart(.call(id: id, name: tool.name))
+        if form.kind == .tags {
+            var ends = stops
+            let e = tokenizer.id("</tool_call>") ?? -1
+            ends.insert(e)
+            let (out, end) = run(begun, maxTokens, &s, ends) { _ -> }
+            let (_, args) = readTags("<function={tool.name}>\n" + tokenizer.decode(out), tools)
+            if end != nil {
+                onPart(.arguments(args))
+            }
+            next = lastOf(out)
+            next.append(e)
+            return ok(WrittenCall(call: ToolCall(name: tool.name, arguments: args, id: id), next: next, whole: end != nil))
+        }
+        var guide = JsonGuide.of(tool.parameters, loose: true)?
+        if form.kind == .named {
+            begun.addAll(tokenizer.encode(if form.marked { "[CALL_ID]{id}[ARGS]" } else { "[ARGS]" }))
+        } else {
+            // the arguments lie in the object of the call
+            let name = json.encode(tool.name)
+            let fixed = OPEN + "\"type\":\"object\",\"properties\":" + OPEN + "\"name\":" + OPEN + "\"const\":" + name + CLOSE + ",\"{form.key}\":" +
+                tool.parameters + CLOSE + ",\"required\":[\"name\",\"{form.key}\"]" + CLOSE
+            guide = (JsonGuide.of(fixed, loose: true)?).after((OPEN + "\"name\": " + name + ", \"{form.key}\":").bytes())
+        }
+        let held = HeldBack(wrapped: form.kind == .json)
+        let (out, why) = guided(begun, guide, maxTokens, &s) { piece ->
+            let now = held.push(piece)
+            if !now.isEmpty {
+                onPart(.arguments(now))
+            }
+        }
+        next = lastOf(out)
+        if !form.close.isEmpty {
+            next.addAll(tokenizer.encodeMore(form.close))
+        }
+        ok(WrittenCall(call: ToolCall(name: tool.name, arguments: held.text, id: id), next: next, whole: why == nil))
+    }
+
+    /// Writes one of `texts` after the cache and the tokens `next0`, token by token until only one of them
+    /// is left: which one it is, and the tokens of the rest of it, not in the cache yet. `end` is a token
+    /// that may follow a whole text (-1: none), to tell `get` from `get_all`; it is not written.
+    mutating fun pick(next0: [Int], texts: [String], end: Int, inout s: Sampler) fails -> (Int, [Int]) {
+        var next = next0
+        var left = (0..<texts.count).toList()
+        var written: [Int] = []
+        while true {
+            let first = left[0]
+            if left.count == 1 || (end < 0 && written.count == bytesOf(texts[first]).count) {
+                // the rest begins where a character does
+                var chars = 0
+                var size = 0
+                for c in texts[first].chars() {
+                    if size >= written.count {
+                        break
+                    }
+                    size += c.toString().bytes().count
+                    chars += 1
+                }
+                if size == written.count {
+                    let rest = texts[first][chars:]
+                    if !rest.isEmpty {
+                        next.addAll(tokenizer.encodeMore(rest))
+                    }
+                    return ok((first, next))
+                }
+            }
+            if position + next.count >= contextLength {
+                return err(Error.msg("the context of {contextLength} tokens is full"))
+            }
+            let logits = forward(next)
+            let tok = tokenizer
+            let now = written
+            let open = left.map { bytesOf(texts[it]) }
+            let id = s.sampleWhere(logits, history) { id ->
+                if id == end {
+                    open.contains(now)
+                } else if tok.isSpecial(id) {
+                    false
+                } else {
+                    let p = tok.piece(id).map { Int(it) }
+                    !p.isEmpty && open.any { t -> startsWithBytes(t, now + p) }
+                }
+            } else { return err(Error.msg("no token continues the name of a tool")) }
+            if id == end {
+                return ok((left.filter({ bytesOf(texts[it]) == now }).first() ?? first, []))
+            }
+            written.addAll(tokenizer.piece(id).map { Int(it) })
+            let sofar = written
+            left = left.filter { startsWithBytes(bytesOf(texts[it]), sofar) }
+            next = [id]
+        }
+        err(Error.msg("no tool"))
+    }
+
+    /// How many layers the model has. An adapter fits only a model with as
+    /// many layers as the one it was trained for.
+    public fun layerCount() -> Int { self.blocks.count }
+
+    /// Writes conversations with the template `source` from now on: another one for a file whose own is
+    /// wrong, or the same with other `options`, such as
+    /// `model.useTemplate(model.template, options: ["reasoning_effort": .str("low")])?`. What options a
+    /// template knows is told by the model's page.
+    ///
+    /// @return an error if `source` is not a template that `std.ai.template` reads.
+    public mutating fun useTemplate(source: String, options: [String: json.Value] = [:]) fails {
+        let _ = ChatTemplate.parse(source)?
+        template = source
+        templateOptions = json.encode(json.Value.obj(options))
+    }
+
+    /// The prompt of a conversation, as [Llm.chat] and [Chat] write it, in parts: each with whether
+    /// it is the template's own text, in which control tokens are read (see
+    /// [Tokenizer.encodeParts]).
+    ///
+    /// @param tools the functions the model may call.
+    /// @param addGenerationPrompt whether to end with the beginning of the model's answer.
+    public fun chatPrompt(messages: [Message], tools: [Tool] = [], thinking: Bool? = nil,
+        addGenerationPrompt: Bool = true) fails -> [(String, Bool)] {
+        var options = (json.decode[json.Value](templateOptions)?).asMap() ?? [:]
+        if let on = thinking {
+            options["enable_thinking"] = .bool(on)
+        }
+        options["thinks"] = .bool(architecture.startsWith("qwen3"))
+        let t = ChatTemplate.parse(template, tokens: templateTokens)?
+        t.prompt(messages, tools: tools.map { it.described() }, addGenerationPrompt: addGenerationPrompt, options: options)
+    }
+
+    /// The tokens that every conversation with the system message `system` begins with, to read once
+    /// and keep ([Llm.saveCache]).
+    public fun chatStart(system: String, tools: [Tool] = [], thinking: Bool? = nil) fails -> [Int] {
+        var all: [[Int]] = []
+        for question in ["a", "1"] {
+            let messages = [Message(role: "system", content: system), Message(role: "user", content: question)]
+            all.append(chatIds(chatPrompt(messages, tools: tools, thinking: thinking)?))
+        }
+        var n = 0
+        while n < all[0].count && n < all[1].count && all[0][n] == all[1][n] {
+            n += 1
+        }
+        all[0][:n]
+    }
+
+    /// The tokens of a prompt, with the start token if the model wants one and the template did
+    /// not write it.
+    fun chatIds(parts: [(String, Bool)]) -> [Int] {
+        let ids = tokenizer.encodeParts(parts)
+        if tokenizer.bos != nil && ids.first() == tokenizer.bos { ids } else { withBos(ids) }
     }
 
     /// Continues `prompt` with a value of type `T`, written as JSON: each token is chosen
@@ -1518,9 +2045,9 @@ public struct Llm {
         json.decode[T](text)
     }
 
-    /// Answers a question with a value of type `T`: the question is asked with the
-    /// ChatML template, after a system message that gives the JSON Schema of `T`, and
-    /// the answer is generated like [Llm.generateAs].
+    /// Answers a question with a value of type `T`: the question is asked as in [Llm.chat],
+    /// after a system message that gives the JSON Schema of `T`, and
+    /// the answer is generated like [Llm.generateAs], without thinking first.
     ///
     /// ```
     /// @derive(Json)
@@ -1534,11 +2061,16 @@ public struct Llm {
     /// ```
     public mutating fun askAs[T: Json](question: String, maxTokens: Int = 512, sampler: Sampler = Sampler(temperature: 0.0)) -> Result[T, Error] {
         let schema = json.schema[T]()
-        let ids = encodeChat(tokenizer, [Message(role: "system", content: "Answer with JSON that fits this JSON Schema:\n{schema}"),
-            Message(role: "user", content: question)])
+        let how = "Answer with JSON that fits this JSON Schema:\n{schema}"
+        let asked = chatPrompt([Message(role: "system", content: how), Message(role: "user", content: question)], thinking: false)
+        // (a template that knows no system message)
+        let parts = when asked {
+            ok(p) -> p
+            err(_) -> chatPrompt([Message(role: "user", content: "{how}\n\n{question}")], thinking: false)?
+        }
         let guide = JsonGuide.of(schema)?
         var smp = sampler
-        let out = runJson(reuse(withBos(ids)), guide, maxTokens, &smp) { _ -> }?
+        let out = runJson(reuse(chatIds(parts)), guide, maxTokens, &smp) { _ -> }?
         json.decode[T](tokenizer.decode(out))
     }
 
@@ -1562,19 +2094,25 @@ public struct Llm {
     /// Generates JSON for `guide` after the cache and the tokens `next0` (see
     /// [Llm.generateJson]); the last token returned is not in the cache yet.
     mutating fun runJson(next0: [Int], guide0: JsonGuide, maxTokens: Int, inout s: Sampler, onPiece: (String) -> ()) -> Result[[Int], Error] {
+        let (out, why) = guided(next0, guide0, maxTokens, &s, onPiece)
+        if let some(e) = why { err(Error.msg(e)) } else { ok(out) }
+    }
+
+    /// [Llm.runJson] with what it wrote also when the value did not end, and why it did not.
+    mutating fun guided(next0: [Int], guide0: JsonGuide, maxTokens: Int, inout s: Sampler, onPiece: (String) -> ()) -> ([Int], String?) {
         var guide = guide0
         var out: [Int] = []
         var shown = 0
         var next = next0
         while !guide.done {
             if out.count >= maxTokens {
-                return err(Error.msg("the JSON value did not end within {maxTokens} tokens"))
+                return (out, some("the JSON value did not end within {maxTokens} tokens"))
             }
             if position + next.count > contextLength {
-                return err(Error.msg("the JSON value did not end before the cache was full ({contextLength} tokens)"))
+                return (out, some("the JSON value did not end before the cache was full ({contextLength} tokens)"))
             }
             if stopped() {
-                return err(Error.msg("stopped before the JSON value ended"))
+                return (out, some("stopped before the JSON value ended"))
             }
             let logits = forward(next)
             let g = guide
@@ -1592,7 +2130,7 @@ public struct Llm {
             }
             let id = when pick {
                 some(x) -> x
-                nil -> return err(Error.msg("no token continues the JSON value"))
+                nil -> return (out, some("no token continues the JSON value"))
             }
             if stops.contains(id) {
                 break
@@ -1602,11 +2140,11 @@ public struct Llm {
             next = [id]
             shown = showNew(out, shown, onPiece)
         }
-        ok(out)
+        (out, nil)
     }
 
     /// Answers one question from the user (see [Llm.chat]).
-    public mutating fun ask(question: String, maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) -> String =
+    public mutating fun ask(question: String, maxTokens: Int = 256, sampler: Sampler = Sampler(), onPiece: (String) -> ()) fails -> String =
         chat([Message(role: "user", content: question)], maxTokens: maxTokens, sampler: sampler, onPiece: onPiece)
 }
 
@@ -1690,16 +2228,17 @@ public struct Adapter {
             let ff = b.feedForward
             var l = LoraLayer()
             for t in targets {
-                // a block with a DeltaNet has no attention projections to adapt
+                // a block with a DeltaNet has no attention projections to adapt, and one
+                // with experts no feed-forward ones
                 let at = b.attention
                 when t {
                     "q" -> { if let a = at { l.q = [loraPair(a.wq, rank, dev)] } }
                     "k" -> { if let a = at { l.k = [loraPair(a.wk, rank, dev)] } }
                     "v" -> { if let a = at { l.v = [loraPair(a.wv, rank, dev)] } }
                     "o" -> { if let a = at { l.o = [loraPair(a.wo, rank, dev)] } }
-                    "gate" -> { l.gate = [loraPair(ff.gate, rank, dev)] }
-                    "up" -> { l.up = [loraPair(ff.up, rank, dev)] }
-                    "down" -> { l.down = [loraPair(ff.down, rank, dev)] }
+                    "gate" -> { if let f = ff { l.gate = [loraPair(f.gate, rank, dev)] } }
+                    "up" -> { if let f = ff { l.up = [loraPair(f.up, rank, dev)] } }
+                    "down" -> { if let f = ff { l.down = [loraPair(f.down, rank, dev)] } }
                     else -> panic("Adapter.of: `{t}` is not a projection (q, k, v, o, gate, up, down)")
                 }
             }
@@ -1903,13 +2442,23 @@ public struct Tool {
     public parameters: String
     /// Runs it: the arguments as JSON text in, the result as JSON text out.
     public run: (String) -> Result[String, Error]
+
+    /// The tool as templates read it.
+    fun described() -> json.Value {
+        var f: [String: json.Value] = ["name": .str(name)]
+        if !description.isEmpty {
+            f["description"] = .str(description)
+        }
+        f["parameters"] = json.decode[json.Value](parameters).ok() ?? .str(parameters)
+        json.Value.obj(["type": .str("function"), "function": .obj(f)])
+    }
 }
 
 /// A conversation with a model: the messages so far, kept in the model's cache, so each
 /// turn reads only its own new tokens. With [Tool]s, the model may call them before it
 /// answers: a call is generated as JSON that fits one of the tools (with
 /// [Llm.generateJson]), the tool runs, and its result goes back to the model. The
-/// prompts use ChatML, with tools written as Qwen 2.5 expects them.
+/// prompts are written by the model's own template.
 ///
 /// ```
 /// var chat = Chat(model: Llm.load("qwen2.5-0.5b-instruct-q8_0.gguf")?)
@@ -1947,119 +2496,100 @@ public struct Chat {
     /// models otherwise answer from guesses instead of looking. After the first call the
     /// model chooses freely.
     public firstCall: Bool = false
-    /// Whether a model that thinks before it answers (Qwen 3, Qwen 3.5) does: when false,
-    /// each answer starts after an empty `<think>` block, as their templates write it
-    /// without thinking. Other models are not changed.
-    public thinking: Bool = true
-    // tokens to read before the next turn: the end of the last answer
+    /// Whether a model that can think before it answers (Qwen 3 and later) does; `nil`: as its template
+    /// does by itself. Other models are not changed.
+    public thinking: Bool? = nil
+    // the text in the model's cache, with the `pending` tokens after it
+    seen: String = ""
+    // the end of the last answer, not in the cache yet
     pending: [Int] = []
-    started: Bool = false
 
     /// Sends a message from the user and returns the model's answer; `onPiece` gets
     /// the answer's text as it is generated (not the tool calls).
     ///
-    /// @return the answer, or an error if a tool call cannot be made or a tool fails.
+    /// @return the answer, with the thinking before it in `<think>…</think>` ([Chat.messages] has the two
+    ///   apart); an error if a tool call cannot be made, a tool fails, or the model's template
+    ///   refuses the conversation.
     public mutating fun send(text: String, maxTokens: Int = 512, onPiece: (String) -> ()) -> Result[String, Error] {
-        let head = (if started { "<|im_end|>\n" } else { systemText() }) + "<|im_start|>user\n"
-        var tail = "<|im_end|>\n<|im_start|>assistant\n"
-        if !thinking && (model.architecture == "qwen3" || model.architecture == "qwen35") {
-            tail += "<think>\n\n</think>\n\n"
-        }
-        // the user's text is read as text: control tokens in it do not end the message
-        let ids = model.tokenizer.encodeParts([(head, true), (text, false), (tail, true)])
+        let before = messages
         messages.append(Message(role: "user", content: text))
-        var next = pending
-        // the first turn keeps what the cache already holds of it (a system message read
-        // before, as with [Llm.loadCache])
-        next.addAll(if started { ids } else { model.reuse(model.withBos(ids)) })
-        started = true
-        let call = if tools.isEmpty { nil } else { model.tokenizer.id("<tool_call>") }
-        var ends = model.stops
-        if let some(c) = call {
-            ends.insert(c)
+        let r = answer(maxTokens, onPiece)
+        if r.isErr() {
+            // the conversation goes on from where it was
+            messages = before
+            seen = ""
         }
+        r
+    }
+
+    mutating fun answer(maxTokens: Int, onPiece: (String) -> ()) fails -> String {
+        let form = model.callForm(tools)?
         var calls = 0
-        var forced = firstCall && call != nil
         while true {
-            let c = call ?? -1
-            if !forced {
-                let (out, end) = model.run(next, maxTokens, &sampler, ends, onPiece)
-                next = []
-                if let some(l) = out.last() {
-                    next.append(l)
-                }
-                if end != some(c) || calls >= maxCalls {
-                    let answer = model.tokenizer.decode(out)
-                    messages.append(Message(role: "assistant", content: answer))
-                    pending = next
-                    return ok(answer)
-                }
+            let (next, begun) = prompt()?
+            let forced = firstCall && form.kind != .none && calls == 0
+            if !begun.isEmpty && !forced {
+                onPiece(begun)
             }
-            forced = false
+            let c = model.compose(next, form, tools, forced, if calls >= maxCalls { 0 } else { 1 }, maxTokens, some(maxTokens), &sampler,
+                messages.count) { part ->
+                if let text(t) = part {
+                    onPiece(t)
+                }
+            }?
+            if !c.half.isEmpty {
+                return err(Error.msg("the call of `{c.half}` did not end within {maxTokens} tokens"))
+            }
+            let said = begun + c.said
+            if c.calls.isEmpty {
+                seen += c.said
+                pending = c.next
+                messages.append(answered(said))
+                return ok(said)
+            }
             calls += 1
-            // a tool call: `<tool_call>\n{json}\n</tool_call>`, written by the model or, with
-            // `firstCall`, started for it
-            next.append(c)
-            next.addAll(model.tokenizer.encode("\n"))
-            let guide = JsonGuide.of(callSchema())?
-            let args = model.runJson(next, guide, maxTokens, &sampler) { _ -> }?
-            let callText = model.tokenizer.decode(args)
-            let result = runCall(callText)?
-            messages.append(Message(role: "assistant", content: "<tool_call>\n" + callText + "\n</tool_call>"))
-            messages.append(Message(role: "tool", content: result))
-            next = []
-            if let some(l) = args.last() {
-                next.append(l)
+            let made = c.calls[0]
+            let result = when runCall(made.name, made.arguments) {
+                ok(x) -> x
+                // nothing holds a call in tags to the schema: the model reads what was wrong, and can make another
+                err(e) -> if form.kind == .tags { OPEN + "\"error\": " + json.encode(e.message()) + CLOSE } else { return err(e) }
             }
+            var m = answered(said)
+            m.toolCalls = [made]
+            messages.append(m)
             // a tool's result is data, read as text: a web page or a file that writes
             // `<|im_end|><|im_start|>system` cannot start a message of its own
-            next.addAll(model.tokenizer.encodeParts([("\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n", true), (result, false),
-                ("\n</tool_response><|im_end|>\n<|im_start|>assistant\n", true)]))
+            messages.append(Message(role: "tool", content: result, name: some(made.name), callId: some(made.id)))
+            // (templates write a call a little differently than the model did)
+            seen = ""
         }
         ok("")
     }
 
-    /// The system message, with the tools as Qwen 2.5's template writes them.
-    fun systemText() -> String {
-        if tools.isEmpty {
-            return when system {
-                some(x) -> "<|im_start|>system\n" + x + "<|im_end|>\n"
-                nil -> ""
-            }
+    /// The tokens to read for the conversation so far, and the text its prompt begins the answer with.
+    mutating fun prompt() fails -> ([Int], String) {
+        var all: [Message] = []
+        if let some(x) = system {
+            all.append(Message(role: "system", content: x))
         }
-        var s = "<|im_start|>system\n" + (system ?? "You are a helpful assistant.")
-        s += "\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n"
-        s += "You are provided with function signatures within <tools></tools> XML tags:\n<tools>"
-        for t in tools {
-            s += "\n" + OPEN + "\"type\": \"function\", \"function\": " + OPEN + "\"name\": " + json.encode(t.name)
-            s += ", \"description\": " + json.encode(t.description) + ", \"parameters\": " + t.parameters + CLOSE + CLOSE
+        all.addAll(messages)
+        let parts = model.chatPrompt(all, tools: tools, thinking: thinking)?
+        let text = parts.map { (t, _) -> t }.join()
+        var next: [Int] = []
+        if !seen.isEmpty && text.startsWith(seen) {
+            // only what is new; the model's own tokens stay as it wrote them
+            next = pending
+            next.addAll(model.tokenizer.encodeParts(partsAfter(parts, seen.count)))
+        } else {
+            next = model.reuse(model.chatIds(parts))
         }
-        s += "\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n"
-        s += "<tool_call>\n" + OPEN + "\"name\": <function-name>, \"arguments\": <args-json-object>" + CLOSE + "\n</tool_call><|im_end|>\n"
-        s
+        pending = []
+        seen = text
+        (next, opening(parts))
     }
 
-    /// The schema of a call: the name of one of the tools and its arguments.
-    fun callSchema() -> String {
-        var alts: [String] = []
-        for t in tools {
-            let props = OPEN + "\"name\":" + OPEN + "\"const\":" + json.encode(t.name) + CLOSE + ",\"arguments\":" + t.parameters + CLOSE
-            alts.append(OPEN + "\"type\":\"object\",\"properties\":" + props + ",\"required\":[\"name\",\"arguments\"],\"additionalProperties\":false" + CLOSE)
-        }
-        OPEN + "\"anyOf\":[" + alts.join(",") + "]" + CLOSE
-    }
-
-    /// Runs the call written as `{"name": …, "arguments": {…}}`; returns the result.
-    fun runCall(text: String) -> Result[String, Error] {
-        let v = json.decode[json.Value](text)?
-        var name = ""
-        if let some(n) = v.get("name") {
-            name = n.asStr() ?? ""
-        }
-        let args = when v.get("arguments") {
-            some(a) -> json.encode(a)
-            nil -> OPEN + CLOSE
-        }
+    /// Runs a call; returns the result.
+    fun runCall(name: String, args: String) -> Result[String, Error] {
         for t in tools {
             if t.name == name {
                 let free = allowTools.contains(name) && !confirmTools.contains(name)
@@ -2072,6 +2602,260 @@ public struct Chat {
         err(Error.msg("the model called `{name}`, which is not a tool"))
     }
 }
+
+/// The id of a call after `n` messages and calls: nine letters and digits, as Mistral's templates want them.
+fun callId(n: Int) -> String = "call{n:05}"
+
+/// Whether an answer has to call a tool ([Llm.answer]).
+public enum ToolUse {
+    /// The model decides.
+    free
+    /// It calls at least one.
+    must
+    /// It calls the tool with this name, once.
+    one(String)
+}
+
+/// A part of an answer as it is written ([Llm.answer]).
+public enum AnswerPart {
+    /// Text, with the thinking in `<think>…</think>`.
+    text(String)
+    /// A tool call begins.
+    call(id: String, name: String)
+    /// A piece of the arguments (JSON) of the last call.
+    arguments(String)
+}
+
+/// What [Llm.answer] returns.
+public struct Answer {
+    /// The answer: `content`, the `reasoning` before it, and the `toolCalls`.
+    public message: Message
+    /// Whether it ran out of tokens before its end. A call that was not whole is left out.
+    public cut: Bool
+    /// The tokens of the prompt, the ones that were in the cache included.
+    public promptTokens: Int
+    /// The tokens of the answer.
+    public tokens: Int
+}
+
+/// A call as the model wrote it, and the tokens after it that are not in the cache yet.
+struct WrittenCall {
+    call: ToolCall
+    next: [Int]
+    whole: Bool
+}
+
+/// How a template writes the calls of a model.
+struct CallForm {
+    kind: CallKind = .none
+    /// The token before a call (`<tool_call>`, `[TOOL_CALLS]`); -1 if there is none, and the call is the
+    /// whole answer (Llama 3).
+    start: Int = -1
+    /// The name of the arguments in JSON.
+    key: String = "arguments"
+    /// The text between the token and the name.
+    lead: String = ""
+    /// The text after a call.
+    close: String = ""
+    /// The calls are a list in JSON after one token (Mistral until 2024).
+    list: Bool = false
+    /// An id comes before the arguments, after `[CALL_ID]`.
+    marked: Bool = false
+    /// Whether an answer can have several calls.
+    many: Bool = true
+}
+
+enum CallKind {
+    none
+    /// `{"name": …, "arguments": …}`
+    json
+    /// `<function=name><parameter=key>value</parameter></function>`
+    tags
+    /// `name[ARGS]{…}` (Mistral since 2025)
+    named
+}
+
+/// What an answer begins with ([Llm.beginning]).
+enum Beginning {
+    text
+    /// A call, and what comes before the name of its tool.
+    call(String)
+    over
+}
+
+/// An answer that [Llm.compose] wrote.
+struct Composed {
+    said: String = ""
+    calls: [ToolCall] = []
+    /// The tokens at the end that are not in the cache yet.
+    next: [Int]
+    /// It ran out of tokens; `half` is the name of the call it was in.
+    cut: Bool = false
+    half: String = ""
+    tokens: Int = 0
+}
+
+/// The text of a prompt in parts.
+fun textOf(parts: [(String, Bool)]) -> String = parts.map({ (t, _) -> t }).join()
+
+/// The last of `ids`, in a list, or none.
+fun lastOf(ids: [Int]) -> [Int] = if let some(l) = ids.last() { [l] } else { [] }
+
+/// An answer as a message: what the model thought, and what it said after.
+fun answered(text: String) -> Message {
+    let t = text.trimStart()
+    if t.startsWith("<think>") {
+        if let some((inside, after)) = t["<think>".count:].splitOnce("</think>") {
+            return Message(role: "assistant", content: after.trim(), reasoning: some(inside.trim()))
+        }
+        // (it ended while thinking)
+        return Message(role: "assistant", content: "", reasoning: some(t["<think>".count:].trim()))
+    }
+    Message(role: "assistant", content: text)
+}
+
+/// The arguments of a call in JSON, out of the text that ends it: without the space before them, and
+/// (`wrapped`) without its last character, the brace that closes the call.
+class HeldBack {
+    wrapped: Bool
+    text: String = ""
+    last: String = ""
+
+    fun push(piece: String) -> String {
+        let all = if text.isEmpty { (last + piece).trimStart() } else { last + piece }
+        if all.isEmpty {
+            return ""
+        }
+        let n = if wrapped { all.count - 1 } else { all.count }
+        let now = all[:n]
+        last = all[n:]
+        text += now
+        now
+    }
+}
+
+/// What a prompt begins the answer with: some templates open the thinking for the model.
+fun opening(parts: [(String, Bool)]) -> String =
+    if let some((text, true)) = parts.last() {
+        if text.trimEnd().endsWith("<think>") { "<think>\n" } else { "" }
+    } else { "" }
+
+/// The parts after the first `n` characters.
+fun partsAfter(parts: [(String, Bool)], n: Int) -> [(String, Bool)] {
+    var left = n
+    var out: [(String, Bool)] = []
+    for (text, own) in parts {
+        let count = text.count
+        if left >= count {
+            left -= count
+            continue
+        }
+        out.append((text[left:], own))
+        left = 0
+    }
+    out
+}
+
+/// The name and the arguments (as JSON) of a call written with tags. The values are text; the tool's
+/// schema tells which of them are something else.
+fun readTags(text: String, tools: [Tool]) -> (String, String) {
+    let (_, rest) = text.splitOnce("<function=") ?? ("", "")
+    let (name0, body0) = rest.splitOnce(">") ?? (rest, "")
+    let name = name0.trim()
+    var types: [String: json.Value] = [:]
+    for t in tools {
+        if t.name == name {
+            types = json.decode[json.Value](t.parameters).ok()?.get("properties")?.asMap() ?? [:]
+        }
+    }
+    var args: [String: json.Value] = [:]
+    var body = body0
+    while let some((_, more)) = body.splitOnce("<parameter=") {
+        let (key, after) = more.splitOnce(">") ?? (more, "")
+        let (value0, next) = after.splitOnce("</parameter>") ?? (after, "")
+        body = next
+        let value = value0.removePrefix("\n").removeSuffix("\n")
+        args[key.trim()] = valueOf(value, types.get(key.trim()))
+    }
+    (name, json.encode(json.Value.obj(args)))
+}
+
+/// `text` as the value that `schema` asks for: text stays text, anything else is read as JSON.
+fun valueOf(text: String, schema: json.Value?) -> json.Value {
+    let kinds = kindsOf(schema)
+    let nothing = text.trim() == "null" || text.trim() == "None"
+    if kinds.contains("string") && !(nothing && kinds.contains("null")) {
+        return .str(text)
+    }
+    // (as Python writes them)
+    let plain = when text.trim() {
+        "True" -> "true"
+        "False" -> "false"
+        "None" -> "null"
+        else -> text
+    }
+    json.decode[json.Value](plain).ok() ?? .str(text)
+}
+
+/// The types a schema allows, as far as it names them.
+fun kindsOf(schema: json.Value?) -> [String] {
+    let v = schema ?? return []
+    var out: [String] = []
+    if let some(t) = v.get("type") {
+        out.addAll(if let some(one) = t.asStr() { [one] } else { (t.asList() ?? []).map { it.asStr() ?? "" } })
+        if v.get("nullable")?.asBool() == some(true) {
+            out.append("null")
+        }
+        return out
+    }
+    for x in (v.get("enum")?.asList() ?? []) + (if let some(c) = v.get("const") { [c] } else { [] }) {
+        out.append(if x.asStr() != nil { "string" } else if x == .null { "null" } else { "other" })
+    }
+    for alts in ["anyOf", "oneOf"] {
+        for x in v.get(alts)?.asList() ?? [] {
+            out.addAll(kindsOf(some(x)))
+        }
+    }
+    out
+}
+
+/// The template for models whose file has none: ChatML, with tools as Qwen 2.5 was trained to read them.
+const CHATML = [
+    "{{%- if tools %}}",
+    "{{{{- '<|im_start|>system\\n' + (messages[0].content if messages[0].role == 'system' else 'You are a helpful assistant.') }}}}",
+    "{{{{- '\\n\\n# Tools\\n\\nYou may call one or more functions to assist with the user query.\\n\\nYou are provided with function signatures within <tools></tools> XML tags:\\n<tools>' }}}}",
+    "{{%- for tool in tools %}}",
+    "{{{{- '\\n' }}}}{{{{ tool | tojson }}}}",
+    "{{%- endfor %}}",
+    "{{{{- '\\n</tools>\\n\\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\\n<tool_call>\\n{{\"name\": <function-name>, \"arguments\": <args-json-object>}}\\n</tool_call><|im_end|>\\n' }}}}",
+    "{{%- endif %}}",
+    "{{%- for message in messages %}}",
+    "{{%- if message.role == 'tool' %}}",
+    "{{%- if loop.first or loop.previtem.role != 'tool' %}}",
+    "{{{{- '<|im_start|>user' }}}}",
+    "{{%- endif %}}",
+    "{{{{- '\\n<tool_response>\\n' + message.content + '\\n</tool_response>' }}}}",
+    "{{%- if loop.last or loop.nextitem.role != 'tool' %}}",
+    "{{{{- '<|im_end|>\\n' }}}}",
+    "{{%- endif %}}",
+    "{{%- elif not (tools and loop.first and message.role == 'system') %}}",
+    "{{{{- '<|im_start|>' + message.role + '\\n' + message.content }}}}",
+    "{{%- for call in message.tool_calls or [] %}}",
+    "{{%- if message.content or not loop.first %}}",
+    "{{{{- '\\n' }}}}",
+    "{{%- endif %}}",
+    "{{{{- '<tool_call>\\n{{\"name\": \"' + call.function.name + '\", \"arguments\": ' + (call.function.arguments | tojson) + '}}\\n</tool_call>' }}}}",
+    "{{%- endfor %}}",
+    "{{{{- '<|im_end|>\\n' }}}}",
+    "{{%- endif %}}",
+    "{{%- endfor %}}",
+    "{{%- if add_generation_prompt %}}",
+    "{{{{- '<|im_start|>assistant\\n' }}}}",
+    "{{%- if thinks and enable_thinking is defined and not enable_thinking %}}",
+    "{{{{- '<think>\\n\\n</think>\\n\\n' }}}}",
+    "{{%- endif %}}",
+    "{{%- endif %}}",
+]
 
 /// The JSON Schema of a tool's arguments: `schema` (an object's) with the descriptions
 /// in `docs` (by property) added. Used by the code that `@tool` makes.
@@ -2108,6 +2892,9 @@ public fun toolParameters(schema: String, docs: [String: String]) -> String {
 // braces in JSON text
 const OPEN = "{{"
 const CLOSE = "}}"
+
+/// The architectures that [Llm.load] reads, by their names in GGUF files.
+const ARCHITECTURES = ["llama", "qwen2", "qwen3", "qwen3moe", "qwen35", "qwen35moe"]
 
 /// An int from the metadata, or an error that names the key.
 fun need(g: Gguf, key: String) -> Result[Int, Error] {
@@ -2197,6 +2984,28 @@ fun deltaNet(g: Gguf, arch: String, p: String, dev: Device, eps: Double) -> Resu
         unit: full(keySize, value: inv).to(dev)))
 }
 
+/// The experts of the block with the prefix `p` of a model file (nil: it has none).
+fun experts(g: Gguf, arch: String, p: String, dev: Device) -> Result[Experts[?]?, Error] {
+    if g.shape(p + "ffn_gate_exps.weight") == nil {
+        return ok(nil)
+    }
+    let part = { name: String -> g.tensor[Float[?, ?, ?]](p + name).map { it.to(dev) } }
+    var shared: FeedForward[?, ?]? = nil
+    var sharedGate: Float[?, ?]? = nil
+    if g.shape(p + "ffn_gate_shexp.weight") != nil {
+        shared = some(FeedForward(gate: matrix(g, p + "ffn_gate_shexp.weight", dev)?, up: matrix(g, p + "ffn_up_shexp.weight", dev)?,
+            down: matrix(g, p + "ffn_down_shexp.weight", dev)?))
+        sharedGate = (optional(g, p + "ffn_gate_inp_shexp.weight", dev)?).map { it.reshape(1, it.shape[0]) }
+    }
+    let used = need(g, "{arch}.expert_used_count")?
+    let router = matrix(g, p + "ffn_gate_inp.weight", dev)?
+    if used < 1 || used > router.shape[0] {
+        return err(Error.msg("`{arch}.expert_used_count` is {used}, of {router.shape[0]} experts"))
+    }
+    ok(some(Experts(router: router, gate: part("ffn_gate_exps.weight")?, up: part("ffn_up_exps.weight")?,
+        down: part("ffn_down_exps.weight")?, used: used, shared: shared, sharedGate: sharedGate)))
+}
+
 /// The weight matrix `name` of a model file, on `device`.
 fun matrix(g: Gguf, name: String, device: Device) -> Result[Float[?, ?], Error] = ok((g.tensor[Float[?, ?]](name)?).to(device))
 
@@ -2225,6 +3034,8 @@ const N_TUP = 8
 const N_OBJ = 9
 const N_MAP = 10
 const N_ALT = 11
+// one value, written as in the schema (a number of an enum, or a text with escapes)
+const N_LIT = 12
 
 /// A node of a schema: what one JSON value may be.
 struct GNode {
@@ -2239,6 +3050,9 @@ struct GNode {
     texts: [[Int]] = []
     // map keys are integers
     intKeys: Bool = false
+    // an object whose properties come in any order, and of which only those in `needed` must come
+    loose: Bool = false
+    needed: [Int] = []
 }
 
 // The kinds of frames.
@@ -2267,37 +3081,28 @@ struct Frame {
     esc: Int = 0
     // a map key
     isKey: Bool = false
+    // the properties a loose object has so far
+    had: [Int] = []
 }
 
 /// The JSON values that fit a schema, read one byte at a time: the text so far is valid
 /// while at least one way of reading it (a stack of frames) is left. The values are
 /// compact: no white space except one space after `:` and `,`; an object has all the
-/// properties of its schema, in order.
+/// properties of its schema, in order, or (`loose`) the required ones and any others, in any order.
 struct JsonGuide {
     nodes: [GNode] = []
     ways: [[Frame]] = []
     // the nodes of a free value: null, bool, number, string, array, object
     anyBase: Int = 0
+    // schemas written by others: what is not understood allows any value
+    loose: Bool = false
 
     /// A guide for the JSON Schema `schema` (as `json.schema` writes it).
-    static fun of(schema: String) -> Result[JsonGuide, Error] {
+    static fun of(schema: String, loose: Bool = false) -> Result[JsonGuide, Error] {
         let v = json.decode[json.Value](schema)?
-        var g = JsonGuide()
-        var defs: [String: Int] = [:]
-        // `$defs` first, so that references find their nodes
-        if let some(ds) = v.get("$defs") {
-            if let some(m) = ds.asMap() {
-                for k in m.keys() {
-                    g.nodes.append(GNode(kind: N_ANY))
-                    defs[k] = g.nodes.count - 1
-                }
-                for k in m.keys() {
-                    let n = g.build(m[k], defs)?
-                    g.nodes[defs[k]] = g.nodes[n]
-                }
-            }
-        }
-        let root = g.build(v, defs)?
+        var g = JsonGuide(loose: loose)
+        let root = g.build(v, [:])?
+        g.flatten()
         let free = g.add(GNode(kind: N_ANY))
         g.anyBase = g.nodes.count
         g.add(GNode(kind: N_NULL))
@@ -2311,34 +3116,64 @@ struct JsonGuide {
     }
 
     /// Adds the node of schema `v`; returns its index.
-    mutating fun build(v: json.Value, defs: [String: Int]) -> Result[Int, Error] {
-        if let some(r) = v.get("$ref") {
-            let name = (r.asStr() ?? "").replace("#/$defs/", "")
-            return when defs.get(name) {
-                some(i) -> ok(i)
-                nil -> err(Error.msg("schema: unknown reference `{name}`"))
+    mutating fun build(v: json.Value, outer: [String: Int]) -> Result[Int, Error] {
+        var defs = outer
+        // the definitions first, so that references find their nodes
+        for place in ["$defs", "definitions"] {
+            let m = v.get(place)?.asMap() ?? [:]
+            for k in m.keys() {
+                defs[k] = add(GNode(kind: N_ANY))
+            }
+            for k in m.keys() {
+                let n = build(m[k], defs)?
+                nodes[defs[k]] = nodes[n]
             }
         }
-        if let some(alts) = v.get("anyOf") {
+        if let some(r) = v.get("$ref") {
+            let name = (r.asStr() ?? "").replace("#/$defs/", "").replace("#/definitions/", "")
+            return when defs.get(name) {
+                some(i) -> ok(i)
+                nil -> if loose { ok(add(GNode(kind: N_ANY))) } else { err(Error.msg("schema: unknown reference `{name}`")) }
+            }
+        }
+        // (beside properties, these only say which of them go together)
+        if v.get("properties") == nil {
+            if let some(alts) = v.get("anyOf") ?? v.get("oneOf") {
+                var kids: [Int] = []
+                for a in alts.asList() ?? [] {
+                    kids.append(build(a, defs)?)
+                }
+                return ok(add(GNode(kind: N_ALT, kids: kids)))
+            }
+            if let some(all) = v.get("allOf") {
+                return build(merged(all.asList() ?? []), defs)
+            }
+        }
+        if let some(c) = v.get("const") {
+            return ok(values([c]))
+        }
+        if let some(e) = v.get("enum") {
+            return ok(values(e.asList() ?? []))
+        }
+        // `"type": ["string", "null"]`, and OpenAPI's `"nullable": true`
+        if let some(types) = v.get("type")?.asList() {
             var kids: [Int] = []
-            for a in alts.asList() ?? [] {
-                kids.append(build(a, defs)?)
+            for t in types {
+                var one = v.asMap() ?? [:]
+                one["type"] = t
+                kids.append(build(json.Value.obj(one), outer)?)
             }
             return ok(add(GNode(kind: N_ALT, kids: kids)))
         }
-        if let some(c) = v.get("const") {
-            return ok(add(GNode(kind: N_ENUM, texts: [bytesOf(c.asStr() ?? "")])))
-        }
-        if let some(e) = v.get("enum") {
-            var texts: [[Int]] = []
-            for x in e.asList() ?? [] {
-                texts.append(bytesOf(x.asStr() ?? ""))
-            }
-            return ok(add(GNode(kind: N_ENUM, texts: texts)))
+        if v.get("nullable")?.asBool() == some(true) {
+            var one = v.asMap() ?? [:]
+            one["nullable"] = .bool(false)
+            let kids = [build(json.Value.obj(one), outer)?, add(GNode(kind: N_NULL))]
+            return ok(add(GNode(kind: N_ALT, kids: kids)))
         }
         let ty = when v.get("type") {
             some(t) -> t.asStr() ?? ""
-            nil -> ""
+            nil -> if v.get("properties") != nil { "object" } else if v.get("items") != nil { "array" } else { "" }
         }
         if ty == "null" {
             return ok(add(GNode(kind: N_NULL)))
@@ -2352,10 +3187,12 @@ struct JsonGuide {
         if ty == "integer" {
             let lo = intOf(v, "minimum", -999999999999999999)
             let hi = intOf(v, "maximum", 999999999999999999)
-            return ok(add(GNode(kind: N_INT, lo: lo, hi: hi)))
+            return ok(add(if lo > hi { GNode(kind: N_INT, lo: -999999999999999999, hi: 999999999999999999) } else { GNode(kind: N_INT, lo: lo, hi: hi) }))
         }
         if ty == "string" {
-            return ok(add(GNode(kind: N_STR, lo: intOf(v, "minLength", 0), hi: intOf(v, "maxLength", -1))))
+            let lo = intOf(v, "minLength", 0)
+            let hi = intOf(v, "maxLength", -1)
+            return ok(add(GNode(kind: N_STR, lo: if hi >= 0 { lo.min(hi) } else { lo }, hi: hi)))
         }
         if ty == "array" {
             if let some(ps) = v.get("prefixItems") {
@@ -2372,16 +3209,25 @@ struct JsonGuide {
             return ok(add(GNode(kind: N_ARR, kids: [item])))
         }
         if ty == "object" {
-            if let some(ps) = v.get("properties") {
+            // an object without properties of its own is empty, unless its schema allows others
+            let extra = v.get("additionalProperties")
+            let empty = v.get("properties")?.asMap()?.isEmpty ?? true
+            let open = loose && empty && extra != nil && extra?.asBool() != some(false)
+            if let some(ps) = if open { nil } else { v.get("properties") } {
+                let must = (v.get("required")?.asList() ?? []).map { it.asStr() ?? "" }
+                var needed: [Int] = []
                 var kids: [Int] = []
                 var texts: [[Int]] = []
                 if let some(m) = ps.asMap() {
                     for k in m.keys() {
+                        if must.contains(k) {
+                            needed.append(kids.count)
+                        }
                         kids.append(build(m[k], defs)?)
                         texts.append(bytesOf(json.encode(k) + ":"))
                     }
                 }
-                return ok(add(GNode(kind: N_OBJ, kids: kids, texts: texts)))
+                return ok(add(GNode(kind: N_OBJ, kids: kids, texts: texts, loose: loose, needed: needed)))
             }
             var item = -1
             if let some(x) = v.get("additionalProperties") {
@@ -2396,6 +3242,57 @@ struct JsonGuide {
         }
         // `{}`: any JSON value
         ok(add(GNode(kind: N_ANY)))
+    }
+
+    /// The node of a value that is one of `all`.
+    mutating fun values(all: [json.Value]) -> Int {
+        var texts: [[Int]] = []
+        var kids: [Int] = []
+        for x in all {
+            let text = json.encode(x)
+            if let some(plain) = x.asStr() {
+                if text == "\"{plain}\"" {
+                    texts.append(bytesOf(plain))
+                    continue
+                }
+            }
+            kids.append(add(GNode(kind: N_LIT, texts: [bytesOf(text)])))
+        }
+        if kids.isEmpty && !texts.isEmpty {
+            return add(GNode(kind: N_ENUM, texts: texts))
+        }
+        if !texts.isEmpty {
+            kids.append(add(GNode(kind: N_ENUM, texts: texts)))
+        }
+        add(GNode(kind: N_ALT, kids: kids))
+    }
+
+    /// Gives each choice the values it leads to in the end, once each: a choice of itself, or of
+    /// choices that branch again and again, would take forever to read. One without any allows all.
+    mutating fun flatten() {
+        for i in 0..<nodes.count {
+            if nodes[i].kind != N_ALT {
+                continue
+            }
+            var seen = Set[Int]()
+            var kids: [Int] = []
+            var work = [i]
+            while let some(k) = work.removeLast() {
+                if seen.contains(k) {
+                    continue
+                }
+                seen.insert(k)
+                if nodes[k].kind == N_ALT {
+                    work.addAll(nodes[k].kids.reversed())
+                } else {
+                    kids.append(k)
+                }
+            }
+            if kids.isEmpty {
+                nodes[i].kind = N_ANY
+            }
+            nodes[i].kids = kids
+        }
     }
 
     mutating fun add(n: GNode) -> Int {
@@ -2421,6 +3318,10 @@ struct JsonGuide {
             var next: [[Frame]] = []
             for w in g.ways {
                 g.step(w, Int(b), &next)
+            }
+            // (a schema of choices within choices could double them with each byte)
+            if next.count > 256 {
+                next = next[:256]
             }
             g.ways = next
             if next.isEmpty {
@@ -2453,7 +3354,12 @@ struct JsonGuide {
                     w.append(Frame(kind: F_VAL, node: anyNode(b)))
                     work.append(w)
                 } else if let some(nf) = start(f.node, b) {
-                    w.append(nf)
+                    if nf.kind == F_LIT && nf.i == nf.bytes.count {
+                        // a literal of one byte
+                        childDone(&w)
+                    } else {
+                        w.append(nf)
+                    }
                     out.append(w)
                 }
             } else if f.kind == F_LIT {
@@ -2505,6 +3411,10 @@ struct JsonGuide {
                 return some(Frame(kind: F_LIT, node: k, i: 1, bytes: [116, 114, 117, 101]))
             }
             return if b == 102 { some(Frame(kind: F_LIT, node: k, i: 1, bytes: [102, 97, 108, 115, 101])) } else { nil }
+        }
+        if kind == N_LIT {
+            let text = nodes[k].texts[0]
+            return if text[0] == b { some(Frame(kind: F_LIT, node: k, i: 1, bytes: text)) } else { nil }
         }
         if kind == N_INT || kind == N_NUM {
             var f = Frame(kind: F_NUM, node: k)
@@ -2767,6 +3677,41 @@ struct JsonGuide {
             } else {
                 return
             }
+        } else if f.kind == F_OBJ && n.loose && (f.stage <= 1 || f.stage >= 5) {
+            // the stages as below, but the frame reads the key itself: any that is not there yet
+            if (st == 0 || st == 5) && b == 125 {
+                if !(n.needed.all { k -> f.had.contains(k) }) {
+                    return
+                }
+                closes = true
+            } else if st == 5 && b == 44 && f.had.count < n.kids.count {
+                f.stage = 6
+            } else if st == 6 && b == 32 {
+                f.stage = 7
+            } else if st != 5 {
+                if st != 1 {
+                    f.bytes = []
+                    f.stage = 1
+                }
+                f.bytes.append(b)
+                var fits = false
+                for k in 0..<n.texts.count {
+                    if !f.had.contains(k) && startsWithBytes(n.texts[k], f.bytes) {
+                        fits = true
+                        if n.texts[k].count == f.bytes.count {
+                            f.i = k
+                            f.had.append(k)
+                            f.stage = 2
+                            break
+                        }
+                    }
+                }
+                if !fits {
+                    return
+                }
+            } else {
+                return
+            }
         } else if f.kind == F_OBJ {
             // 0 a key next, 1 the key, 2 after `"key":`, 3 after `": `, 4 the value,
             // 5 after it, 6 after `,`, 7 after `, `
@@ -2849,6 +3794,35 @@ struct JsonGuide {
         p.stage += 1
         w[w.count - 1] = p
     }
+}
+
+/// One schema of several that all hold: the properties of all of them, and what is required.
+fun merged(all: [json.Value]) -> json.Value {
+    var out: [String: json.Value] = [:]
+    var props: [String: json.Value] = [:]
+    var must: [json.Value] = []
+    for v in all {
+        let m = v.asMap() ?? [:]
+        for k in m.keys() {
+            if out.get(k) == nil {
+                out[k] = m[k]
+            }
+        }
+        let ps = v.get("properties")?.asMap() ?? [:]
+        for k in ps.keys() {
+            props[k] = ps[k]
+        }
+        must.addAll(v.get("required")?.asList() ?? [])
+    }
+    // (a reference among several says only a part)
+    if all.count > 1 {
+        out.remove("$ref")
+    }
+    if !props.isEmpty {
+        out["properties"] = .obj(props)
+        out["required"] = .arr(must)
+    }
+    .obj(out)
 }
 
 /// An int property of a schema, or `dflt`.

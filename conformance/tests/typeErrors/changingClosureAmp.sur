@@ -1,0 +1,6 @@
+// expect: this parameter is `inout`
+fun change(inout x: Int, f: (inout Int) -> ()) { f(x) }
+fun main() {
+    var x = 1
+    change(&x) { inout n -> n += 1 }
+}

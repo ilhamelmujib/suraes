@@ -39,13 +39,13 @@ fun main() -> Result[(), Error] {
     let answer = model.chat(messages, maxTokens: 300) { piece ->
         io.write(piece)
         io.flush()
-    }
+    }?
     let seconds = time.now() - t1
     let tokens = model.tokenizer.encode(answer).count
     print("\n\n{tokens} tokens in {Double(Int(seconds * 10.0)) / 10.0} s")
 
     // greedy sampling: the same question always gets the same answer
     let greedy = Sampler(temperature: 0.0)
-    print(model.ask("What is 17 * 23? Reply with the number only.", sampler: greedy) { _ -> })
+    print(model.ask("What is 17 * 23? Reply with the number only.", sampler: greedy) { _ -> }?)
     ok(())
 }

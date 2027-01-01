@@ -1,0 +1,52 @@
+// What is asked for reaches further in: an enum's case in `x.map { … } ?? …`, the type of
+// `json.decode`, a closure without a parameter where a `()` comes; and a method named `take`.
+import std.json
+
+enum Preview {
+    text(String, isCut: Bool)
+    nothing
+}
+
+enum Other {
+    text(String)
+    keep(String)
+}
+
+enum Command {
+    keep(Int)
+    stop(Int)
+}
+
+@derive(Json)
+struct Point {
+    x: Int
+    name: String = "p{1 + 1}"
+}
+
+struct Pile {
+    n: Int
+
+    fun take(k: Int) -> Int = n + k
+    fun twice(k: Int) -> Int = take(k) + self.take(k)
+}
+
+fun preview(x: String?) -> Preview = x.map { .text(it, isCut: false) } ?? .nothing
+
+fun commands(ids: [Int]) -> [Command] = [.keep(1)] + ids.map { .stop(it) }
+
+fun saved(isFull: Bool) -> Result[(), String] = if isFull { err("full") } else { ok(()) }
+
+fun point(text: String) -> Result[Point, Error] = json.decode(text)
+
+fun sum(text: String) -> Result[Int, Error] {
+    let ps: [Point] = json.decode(text)?
+    ok(ps.map { it.x }.sum())
+}
+
+fun main() {
+    print(preview("a"), preview(nil), commands([2, 3]))
+    let path = "to/{commands([]).count}"
+    print(saved(false).map { path }, saved(true).map { path })
+    print(point("{{\"x\": 3}}"), sum("[{{\"x\": 3}}, {{\"x\": 4}}]"), sum("[").isErr())
+    print(Pile(n: 1).twice(2))
+}

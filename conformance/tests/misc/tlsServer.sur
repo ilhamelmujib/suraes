@@ -65,7 +65,9 @@ fun main() {
         }
     }
     // pinned by fingerprint: no roots needed; another one is refused
-    for pin in [who.fingerprint().uppercased(), "00" + who.fingerprint()[2:]] {
+    let mark = who.fingerprint()
+    let wrong = (if mark.startsWith("00") { "11" } else { "00" }) + mark[2:]
+    for pin in [mark.uppercased(), wrong] {
         scope {
             let served = spawn echo(listener, cfg)
             when tls.connect(listener.address, tls.Config(fingerprint: pin)) {

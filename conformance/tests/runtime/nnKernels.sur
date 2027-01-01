@@ -113,6 +113,12 @@ fun main() {
     let pr = nn.rope(rx, start: 5, theta: 100.0, halves: true, dims: 4)
     let fr = nn.rope(rx[:, :, 0:4], start: 5, theta: 100.0, halves: true)
     print("rope dims", diff(pr[:, :, 0:4].reshape(2, 12), fr.reshape(2, 12)) < 1e-6, diff(pr[:, :, 4:8].reshape(2, 12), rx[:, :, 4:8].reshape(2, 12)) == 0.0)
+    // angles divided by a number for each pair: here 5 / 2, and 5 * 0.1 / 4
+    let divide = tensor([2.0, 4.0])
+    let sc = nn.ropeScaled(ones(1, 1, 4), divide, start: 5, theta: 100.0)
+    let by = tensor([[(2.5).cos() - (2.5).sin(), (2.5).cos() + (2.5).sin(), (0.125).cos() - (0.125).sin(), (0.125).cos() + (0.125).sin()]])
+    print("rope scaled", diff(sc.reshape(1, 4), by) < 1e-6)
+    print("rope scaled by one", diff(nn.ropeScaled(rx, ones(4), start: 5, halves: true).reshape(2, 24), nn.rope(rx, start: 5, halves: true).reshape(2, 24)) == 0.0)
 
     // nothing is left alive by a loop of kernels
     let n0 = live()

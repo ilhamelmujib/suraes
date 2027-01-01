@@ -138,6 +138,7 @@ protocol Error: Debug + Sendable {         // Display derived automatically from
 |---|---|---|
 | `T?` | `Result[T, E]` | `x.orErr(e)` |
 | `Result[T, E]` | `T?` | `r.ok()` |
+| `Result[T, E]` | `Result[U, E]` | `r.map { x -> … }`, or `r.andThen { x -> … }` with a step that may fail itself: `fs.readText(p).andThen(xml.parse)` |
 | `Result[T, E]` | `Result[T, E2]` | `r.mapErr { e -> … }` or `r.orErr(e2)` |
 
 ### A.4 Panics

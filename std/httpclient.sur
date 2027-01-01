@@ -205,7 +205,7 @@ public struct Response {
 /// The request then stops at once (a read or write it waits in is woken) and returns
 /// `err` with the message `cancelled`.
 public class Call {
-    cancelled: Atomic[Bool] = Atomic(false)
+    let cancelled: Atomic[Bool] = Atomic(false)
     conn: Mutex[net.Conn?] = Mutex(nil)
 
     /// Stops the request, now or as soon as it starts.
@@ -249,7 +249,7 @@ class Link {
     let connecting: Double = 0.0
     let securing: Double = 0.0
     /// when it was put back in the pool, in milliseconds
-    idleSince: Atomic[Int] = Atomic(0)
+    let idleSince: Atomic[Int] = Atomic(0)
 
     fun readInto(inout buf: [UInt8]) -> Result[Int, Error] {
         if !self.secure {
@@ -353,8 +353,8 @@ public class Client {
     /// read: the response says `isCut`. The body is not asked for gzipped then, and stays as it
     /// came. In a browser it does nothing.
     public let maxBody: Int = 0
-    idle: Mutex[[String: [Link]]] = Mutex([:])
-    opened: Atomic[Int] = Atomic(0)
+    let idle: Mutex[[String: [Link]]] = Mutex([:])
+    let opened: Atomic[Int] = Atomic(0)
 
     /// How many connections this client has opened so far.
     public fun connectionsOpened() -> Int = self.opened.load()

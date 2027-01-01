@@ -1,0 +1,9 @@
+// expect: `LIMIT` in a pattern is a new variable, which every value matches, not the `LIMIT` of the program
+const LIMIT = 3
+
+fun name(x: Int?) -> String = when x {
+    .some(LIMIT) -> "full"
+    _ -> "room"
+}
+
+fun main() { print(name(1)) }

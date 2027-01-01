@@ -1,0 +1,44 @@
+// A field that is lent to a call gets a reference of its own only when the call can reach the
+// object: `alone(buf)` sees a list that nobody else holds.
+import std.unsafe as mem
+
+@extern("sr_str_addr")
+unsafe fun listAddr(l: [UInt8]) -> Int
+
+/// Whether nothing but its owner holds `l`.
+fun alone(l: [UInt8], n: Int) -> Bool {
+    let p = unsafe { listAddr(l) }
+    unsafe { mem.ptr[Int](p + 32).read() == 1 }
+}
+
+struct Step { n: Int
+    fun add(o: Step) -> Step = Step(n + o.n) }
+
+class Doc {
+    buf: [UInt8] = []
+    kids: [Doc] = []
+    other: Int = 0
+    // named like an operator, and it changes the field
+    fun add(b: UInt8) { buf.append(b) }
+    fun room(n: Int) -> Bool = alone(self.buf, n)
+    fun need(n: Int) -> Int { other += n; n }
+    fun grow(n: Int) -> Int { buf.append(UInt8(n)); n }
+    fun seen(l: [UInt8], n: Int) { print(l, n) }
+}
+
+fun twice(n: Int) -> Int = n * 2
+fun through(kids: [Doc], l: [UInt8]) { kids[0].buf.append(9); print(l) }
+fun run(l: [UInt8], f: () -> ()) { f(); print(l) }
+
+fun main() {
+    let d = Doc()
+    d.add(1)
+    d.add(2)
+    print(d.room(1), alone(d.buf, 1), alone(d.buf, twice(3)), alone(d.buf, d.buf.count + d.other))
+    // here the call, or a later argument, does change the field
+    d.seen(d.buf, d.grow(3))
+    through([d], d.buf)
+    d.kids.append(Doc())
+    run(d.buf) { d.add(4) }
+    print(d.buf, d.need(1), Step(1).add(Step(2)).n)
+}

@@ -1,0 +1,68 @@
+// a loop with more live values than there are registers, in a function that calls nothing: every
+// register is in use, also the one that holds where to go back to
+@inline(never)
+fun mix(n: Int, s: Int) -> Int {
+    var a = s
+    var b = s.wrappingMul(3)
+    var c = s.wrappingMul(5)
+    var d = s.wrappingMul(7)
+    var e = s.wrappingMul(11)
+    var f = s.wrappingMul(13)
+    var g = s.wrappingMul(17)
+    var h = s.wrappingMul(19)
+    var i = s.wrappingMul(23)
+    var j = s.wrappingMul(29)
+    var k = s.wrappingMul(31)
+    var l = s.wrappingMul(37)
+    var m = s.wrappingMul(41)
+    var o = s.wrappingMul(43)
+    var p = s.wrappingMul(47)
+    var q = s.wrappingMul(53)
+    var r = s.wrappingMul(59)
+    var t = s.wrappingMul(61)
+    var u = s.wrappingMul(67)
+    var v = s.wrappingMul(71)
+    var w = s.wrappingMul(73)
+    var x = s.wrappingMul(79)
+    var y = s.wrappingMul(83)
+    var z = s.wrappingMul(89)
+    var turn = 0
+    while turn < n {
+        let first = a
+        a = b ^ (c >> 3)
+        b = c.wrappingAdd(d)
+        c = d ^ (e << 1)
+        d = e.wrappingSub(f)
+        e = f ^ (g >> 5)
+        f = g.wrappingAdd(h)
+        g = h ^ (i << 2)
+        h = i.wrappingSub(j)
+        i = j ^ (k >> 7)
+        j = k.wrappingAdd(l)
+        k = l ^ (m << 3)
+        l = m.wrappingSub(o)
+        m = o ^ (p >> 2)
+        o = p.wrappingAdd(q)
+        p = q ^ (r << 1)
+        q = r.wrappingSub(t)
+        r = t ^ (u >> 4)
+        t = u.wrappingAdd(v)
+        u = v ^ (w << 2)
+        v = w.wrappingSub(x)
+        w = x ^ (y >> 6)
+        x = y.wrappingAdd(z)
+        y = z ^ (first << 1)
+        z = first.wrappingSub(turn)
+        turn += 1
+    }
+    a ^ b ^ c ^ d ^ e ^ f ^ g ^ h ^ i ^ j ^ k ^ l ^ m ^ o ^ p ^ q ^ r ^ t ^ u ^ v ^ w ^ x ^ y ^ z
+}
+
+fun main() {
+    var sum = 0
+    for i in 1..=5 {
+        let one = mix(i * 10, i)
+        sum = sum ^ one
+        print("{i} {one} {sum}")
+    }
+}

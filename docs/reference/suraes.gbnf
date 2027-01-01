@@ -43,7 +43,8 @@ extension-item ::= ( attribute )* ( "public" sp | "internal" sp )? ( fn-decl | p
 type-list ::= type ( cont "+" wsn type )*
 
 type ::= base-type ( "?" ws )? ( "fails" sp ( type )? )? | "fails" sp ( type )?
-base-type ::= path ( type-args )? | dtype ( "[" wsn dim-list cont "]" ws )? | "[" wsn type cont "]" ws | "[" wsn type ";" ws expr cont "]" ws | "[" wsn type ":" ws type cont "]" ws | "(" wsn ( type ( "," wsn type )* ( "," wsn )? )? cont ")" ws ( result )? | "(" wsn part-type "," wsn part-type ( "," wsn part-type )* ( "," wsn )? cont ")" ws | "any" sp path ( type-args )? | "*" wsn type | "weak" sp type | "Self" ws
+base-type ::= path ( type-args )? | dtype ( "[" wsn dim-list cont "]" ws )? | "[" wsn type cont "]" ws | "[" wsn type ";" ws expr cont "]" ws | "[" wsn type ":" ws type cont "]" ws | "(" wsn ( fn-part ( "," wsn fn-part )* ( "," wsn )? )? cont ")" ws ( result )? | "(" wsn part-type "," wsn part-type ( "," wsn part-type )* ( "," wsn )? cont ")" ws | "any" sp path ( type-args )? | "*" wsn type | "weak" sp type | "Self" ws
+fn-part ::= ( "inout" sp )? type
 part-type ::= ident ":" ws type
 path ::= ident ( cont "." wsn ident )*
 type-args ::= "[" wsn type-arg ( "," wsn type-arg )* ( "," wsn )? cont "]" ws

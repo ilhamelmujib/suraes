@@ -1,0 +1,16 @@
+@@@ run
+@@@ stdout
+zip: a.txt is in the archive already true true true
+zip: a.txt is in the archive already true true true
+true
+["a.txt", "folder/é.bin", "run.sh", "empty/", "nothing"] [(38, true, false, 420), (3, false, false, 420), (9, false, false, 493), (0, false, true, 493), (0, false, false, 420)]
+to be or not to be, to be or not to be [1, 2, 3] [] false zip: there is no b
+zip: a.txt has 38 bytes, more than the 10 allowed
+zip: the file is damaged: the checksum of run.sh is wrong
+zip: this is not a ZIP archive, or its end is missing zip: this is not a ZIP archive, or its end is missing zip: this is not a ZIP archive, or its end is missing
+0
+zip: ../../xé.bin would be written outside of the folder false
+to be or not to be, to be or not to be [1, 2, 3] 0
+0
+["in/a.txt", "in/empty/", "in/folder/", "in/folder/é.bin", "in/large", "in/nothing", "in/run.sh"] true
+38 true

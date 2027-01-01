@@ -1,7 +1,0 @@
-// expect: a function declared inside a block cannot have an `inout` parameter; declare `add` at the top level
-fun main() {
-    var n = 5
-    fun add(inout k: Int) { k += 1 }
-    add(&n)
-    print(n)
-}

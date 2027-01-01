@@ -1,0 +1,3 @@
+// expect: an error with a text is `Error.msg("…")`
+fun f() fails -> Int = err(Error("no"))
+fun main() { print(f().isOk()) }

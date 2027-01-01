@@ -1,0 +1,5 @@
+// expect: expected `Set[Int]`, found a list
+fun main() {
+    let s: Set[Int] = [1, 2]
+    print(s.count)
+}

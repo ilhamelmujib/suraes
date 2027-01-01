@@ -71,6 +71,16 @@ struct Writer {
         r = (r * 1103515245 + 12345) % 2147483648
         num(0x2000 + ((r >> 16) & 0x3ff), 2)
     }
+
+    /// Four words of 12 pseudo-random bits, and at their top a float16 as of [scale].
+    mutating fun spread() {
+        r = (r * 1103515245 + 12345) % 2147483648
+        let d = 0x2000 + ((r >> 16) & 0x3ff)
+        for i in 0..<4 {
+            r = (r * 1103515245 + 12345) % 2147483648
+            num(((r >> 16) & 0xfff) | (((d >> (4 * i)) & 15) << 12), 2)
+        }
+    }
 }
 
 /// One weight: name, columns, rows, GGML type, bytes per block, elements per block.
@@ -91,6 +101,18 @@ fun specs() -> [Spec] = [
     Spec(name: "q8_0", cols: 64, rows: 37, kind: 8, bytes: 34, per: 32),
     Spec(name: "q4_k", cols: 512, rows: 37, kind: 12, bytes: 144, per: 256),
     Spec(name: "q6_k", cols: 512, rows: 37, kind: 14, bytes: 210, per: 256),
+    Spec(name: "q5_k", cols: 512, rows: 37, kind: 13, bytes: 176, per: 256),
+    Spec(name: "iq4_xs", cols: 512, rows: 37, kind: 23, bytes: 136, per: 256),
+    Spec(name: "iq4_nl", cols: 64, rows: 37, kind: 20, bytes: 18, per: 32),
+    Spec(name: "q3_k", cols: 512, rows: 37, kind: 11, bytes: 110, per: 256),
+    Spec(name: "q2_k", cols: 512, rows: 37, kind: 10, bytes: 84, per: 256),
+    Spec(name: "iq2_xxs", cols: 512, rows: 37, kind: 16, bytes: 66, per: 256),
+    Spec(name: "iq2_xs", cols: 512, rows: 37, kind: 17, bytes: 74, per: 256),
+    Spec(name: "iq2_s", cols: 512, rows: 37, kind: 22, bytes: 82, per: 256),
+    Spec(name: "iq3_xxs", cols: 512, rows: 37, kind: 18, bytes: 98, per: 256),
+    Spec(name: "iq3_s", cols: 512, rows: 37, kind: 21, bytes: 110, per: 256),
+    Spec(name: "iq1_s", cols: 512, rows: 37, kind: 19, bytes: 50, per: 256),
+    Spec(name: "iq1_m", cols: 512, rows: 37, kind: 29, bytes: 56, per: 256),
     // many inputs: the pipelined kernel of short prompts splits them
     Spec(name: "q8_0 long", cols: 2048, rows: 37, kind: 8, bytes: 34, per: 32),
     Spec(name: "f16 long", cols: 2048, rows: 37, kind: 1, bytes: 2, per: 1),
@@ -125,8 +147,19 @@ fun write(path: String) -> Result[(), Error] {
                 w.scale()
                 w.scale()
                 w.noise(140)
-            } else if s.kind == 14 {
-                w.noise(208)
+            } else if s.kind == 13 {
+                w.scale()
+                w.scale()
+                w.noise(172)
+            } else if s.kind == 29 {
+                w.noise(48)
+                w.spread()
+            } else if s.kind == 10 {
+                w.noise(80)
+                w.scale()
+                w.scale()
+            } else if s.kind == 14 || s.kind == 11 {
+                w.noise(s.bytes - 2)
                 w.scale()
             } else {
                 w.scale()
@@ -150,6 +183,9 @@ fun linearLoss(x: Float[?, ?], w: Float[?, ?], c: Float[?, ?]) -> Float = (nn.li
 
 // one kernel at a time, for the gradients on the device
 fun rmsLoss(x: Float[?, ?], w: Float[?], c: Float[?, ?]) -> Float = (nn.rmsNorm(x, w, eps: 1e-5) * c).sum()
+fun scaledLoss(x: Float[?, ?, ?], c: Float[?, ?, ?], d: Float[?], halves: Bool) -> Float =
+    (nn.ropeScaled(x, d, start: 700, theta: 500.0, halves: halves) * c).sum()
+
 fun ropeLoss(x: Float[?, ?, ?], c: Float[?, ?, ?]) -> Float = (nn.rope(x, start: 3, theta: 10000.0, halves: true) * c).sum()
 fun attentionLoss(q: Float[?, ?, ?], k: Float[?, ?, ?], v: Float[?, ?, ?], c: Float[?, ?, ?]) -> Float = (nn.attention(q, k, v, start: 3) * c).sum()
 fun swigluLoss(a: Float[?, ?], b: Float[?, ?], c: Float[?, ?]) -> Float = (nn.swiglu(a, b) * c).sum()
@@ -457,6 +493,20 @@ fun recurrent() {
     let pr = nn.rope(x, start: 5, theta: 100.0, halves: true, dims: 4)
     let gr = nn.rope(x.to(auto), start: 5, theta: 100.0, halves: true, dims: 4)
     print("rope dims", close(gr.reshape(2, 24), pr.reshape(2, 24), 1e-5))
+    // angles divided by a number for each pair, forward and backward
+    for halves in [false, true] {
+        // (heads of 64, as in Llama 3.2: 32 numbers for the kernel)
+        let x = randn(2, 3, 64)
+        let d = randn(32).abs() * 8.0 + 1.0
+        let ps = nn.ropeScaled(x, d, start: 700, theta: 500.0, halves: halves)
+        let gs = nn.ropeScaled(x.to(auto), d, start: 700, theta: 500.0, halves: halves)
+        let c = randn(2, 3, 64)
+        let pb = grad(scaledLoss)(x, c, d, halves)
+        let gb = grad(scaledLoss)(x.to(auto), c.to(auto), d, halves)
+        // (a rotation: the loss is the gradient times x)
+        let turned = (Double((pb * x).sum()) - Double((ps * c).sum())).abs() < 1e-3
+        print("rope scaled", close(gs.reshape(2, 192), ps.reshape(2, 192), 1e-4), close(gb.reshape(2, 192), pb.reshape(2, 192), 1e-4), turned)
+    }
     let gc = x.to(auto)[:, :, 2:6]
     print("last-axis slice", onGpu("{gc.device}"), close(gc.reshape(2, 12), x[:, :, 2:6].reshape(2, 12), 0.0))
 }

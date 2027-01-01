@@ -31,7 +31,7 @@
 //! function given to `collect`, `forEach` or `fold` may.
 //!
 //! This is Kotlin's `Flow`. For values that come whether or not anyone listens, use a
-//! `Channel`, or `channel.Broadcast` and `channel.watch` ([std.channel](std.channel));
+//! `Channel`, or `channel.Broadcast` and `channel.watch` (`std.channel`);
 //! [from] and [Flow.stream] convert between the two.
 //!
 //! This module is written in Suraes and embedded in the compiler (see `tools/genstd.sur`).

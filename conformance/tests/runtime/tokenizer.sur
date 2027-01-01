@@ -1,5 +1,6 @@
 // Tokenizers read from GGUF files (Phase 6b): byte-pair encoding with the GPT-2, Llama 3,
-// Qwen 2, and Qwen 3.5 pre-tokenizers (Qwen 3.5 keeps combining marks in words), SentencePiece with byte tokens, control tokens in the text,
+// Qwen 2, and Qwen 3.5 pre-tokenizers (Qwen 3.5 keeps combining marks in words), and that of Mistral Nemo
+// (digits one by one, a new word where small letters end), SentencePiece with byte tokens, control tokens in the text,
 // decoding, and ChatML. The test writes small vocabularies of its own. On the real
 // vocabularies of GPT-2, Qwen 2, Llama 3, and Llama 2 the ids were compared with Hugging Face
 // `tokenizers` and SentencePiece on 1,000 lines of mixed text: all equal.
@@ -82,7 +83,7 @@ fun byteChars() -> [String] {
 }
 
 fun bpeFile(path: String, pre: String) -> Result[(), Error] {
-    let merges = ["Ġ t", "h e", "Ġt he", "i n", "Ġ a", "e r", "Ġ w", "o r", "Ġw or", "Ġwor ld", "1 2", "12 3", "' s", "T H", "TH E", "Ċ Ċ", "i Ì", "iÌ Ī"]
+    let merges = ["Ġ t", "h e", "Ġt he", "i n", "Ġ a", "e r", "Ġ w", "o r", "Ġw or", "Ġwor ld", "1 2", "12 3", "' s", "T H", "TH E", "Ċ Ċ", "i Ì", "iÌ Ī", "n T"]
     var tokens = byteChars()
     for m in merges {
         tokens.append(m.replace(" ", ""))
@@ -151,8 +152,8 @@ fun f32Bits(x: Double) -> Int {
 fun show(t: Tokenizer, s: String) -> String = t.encode(s).map { t.tokens[it] }.join("|")
 
 fun main() -> Result[(), Error] {
-    let texts = ["the world's 12345 THE'S", "in\n\n  the  air\n", "<|im_end|>héllo 😀", "x'LL  'Re!!  ", "٣٤٥ ½ 7", "nai\u{308}ve x\u{301}"]
-    for pre in ["gpt-2", "llama-bpe", "qwen2", "qwen35"] {
+    let texts = ["the world's 12345 THE'S", "in\n\n  the  air\n", "<|im_end|>héllo 😀", "x'LL  'Re!!  ", "٣٤٥ ½ 7", "nai\u{308}ve x\u{301}", "nTa"]
+    for pre in ["gpt-2", "llama-bpe", "qwen2", "qwen35", "tekken"] {
         bpeFile("bpe.gguf", pre)?
         let t = Tokenizer.fromGguf(io.gguf("bpe.gguf")?)?
         print(pre, t.count, t.bos, t.addBos)

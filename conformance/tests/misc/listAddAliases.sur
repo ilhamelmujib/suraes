@@ -1,0 +1,42 @@
+// `xs += ys` in place where other values share or were lent the list.
+class B {
+    items: [Int] = [1, 2]
+    names: [String] = ["a", "b"]
+    grid: [[Int]] = [[1], [2]]
+    fun list(x: [Int]) { items += [4]; print("list", x, items); items += x; items += x; print(x, items) }
+    fun words(x: [String]) { names += ["c"]; print("words", x, names); names += x; print(x, names) }
+    fun row(x: [Int]) { grid[0] += [7]; print("row", x, grid); grid += [x]; grid[0] += x; print(x, grid) }
+    fun both(f: ([Int]) -> ()) { f(items) }
+    fun clear() -> [Int] { items = []; [5] }
+}
+struct S { a: [Int] = [1]; b: [Int] = [2]
+    mutating fun g(x: [Int]) { a += [3]; print("struct", x, a); a += x; b += a; print(x, a, b) } }
+fun put(inout a: [Int], b: [Int]) { a += [9]; print("put", a, b); a += b; print(a, b) }
+fun puts(inout a: [String], b: [String]) { a += ["z"]; print("puts", a, b); a += b; print(a, b) }
+fun two(inout a: [Int], inout b: [Int]) { a += b; b += a }
+fun opt(x: [Int]?) -> Int? { x?.count }
+fun early(b: B, n: Int?) -> Int? { b.items += [n?]; b.items += [1, n?]; b.items.count }
+fun main() {
+    let b = B()
+    b.list(b.items); b.words(b.names); b.row(b.grid[0])
+    b.both { x -> b.items += [100]; print("both", x.count, b.items.count) }
+    for x in b.items { b.items += [x] }
+    print(b.items.count)
+    for (i, x) in b.items.enumerate() { if i < 3 { b.items += [x] } }
+    b.items.forEach { x -> if x == 100 { b.items += [x, x] } }
+    print(b.items.count, b.items.map { x -> b.items += [0]; x }.count, b.items.count)
+    b.items += b.clear(); print(b.items)
+    let old = b.items; b.items += old; b.items += b.items.map { it + 1 }; b.items += b.items[1:]; print(old, b.items)
+    var s = S(); s.g(s.a); let s2 = s; s.a += s2.b; s.a += s.a; print(s, s2)
+    var t = [1, 2]; put(&t, t); let u = t; put(&t, t); print(u.count)
+    var w = ["p"]; puts(&w, w); let v = w; puts(&w, v); print(v, w.count)
+    var m = [1]; var n = [2]; two(&m, &n); print(m, n)
+    var g = [[1], [2], [3]]; for r in g { g[0] += r; g += [r] }; print(g)
+    for i in 0..<g.count { g[i] += g[(i + 1) % g.count] }; print(g.map { it.count })
+    print(early(b, 3) ?? -1, early(b, nil) ?? -1, b.items.count)
+    var d: [Double] = [1.0]
+    d += [Double(b.items.count)]; d += d.map { it * 2.0 }; print(d)
+    var tup = [(1, "a")]; tup += [(2, "b")]; tup += tup; print(tup)
+    var os: [Int?] = [nil]; os += [1, nil]; os += os; print(os)
+    let c = { x -> var o: [String] = []; for i in 0..<x { o += ["{i}"]; o += o }; o.count }; print(c(4))
+}

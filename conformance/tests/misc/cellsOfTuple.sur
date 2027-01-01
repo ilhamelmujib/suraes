@@ -1,0 +1,45 @@
+// Closures that are kept change variables that were declared together: `var (a, b) = …`.
+class Kept {
+    f: () -> Int
+}
+
+fun later(f: (Int) -> ()) -> (Int) -> () = f
+
+fun range(xs: [Int]) -> (Int, Int) {
+    var (lo, hi) = (Int.MAX, 0)
+    let f = later { x ->
+        lo = lo.min(x)
+        hi = hi.max(x)
+    }
+    for x in xs { f(x) }
+    (lo, hi)
+}
+
+/// Two counters of their own for each call, the last line a closure.
+fun counter(start: Int) -> () -> String {
+    var ((n, name), words) = ((start, "n{start}"), ["a"])
+    return {
+        n += 1
+        words.append("w{n}")
+        "{name} {n} {words}"
+    }
+}
+
+fun main() {
+    print(range([3, 7, 5]))
+    let (a, b) = (counter(1), counter(10))
+    print(a(), a(), b(), a())
+    // one of them changes in a closure, one outside, one not at all
+    var (x, y, z) = (1, 2, 3)
+    let k = Kept(f: { x += 1; x + z })
+    y += 1
+    print(k.f(), k.f(), x, y, z)
+    let g = [1, 2].map { i ->
+        var (s, t) = (i, "")
+        let h = later { d -> s += d; t += "{d}" }
+        h(1)
+        h(2)
+        "{s}{t}"
+    }
+    print(g)
+}

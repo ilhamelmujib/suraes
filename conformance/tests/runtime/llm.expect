@@ -64,10 +64,15 @@ gradient true
 answer true true
 saved 2 1 0 true
 tokens true true true true true true true
+experts true true
+experts gpu true true
+experts batch true
+experts gradient true
+llm-qwen3moe.gguf: `memory` is not supported yet for a model with experts
 argmax 1
 penalty 2
 topK 1 1
 topP 1
 frequencies true
 missing: true
-llm-mamba.gguf: the architecture `mamba` is not supported yet (supported: llama, qwen2, qwen3, qwen35)
+llm-mamba.gguf: the architecture `mamba` is not supported yet (supported: llama, qwen2, qwen3, qwen3moe, qwen35, qwen35moe)

@@ -33,10 +33,11 @@ Principle: **"batteries included" for general-purpose and AI needs.** Things tha
 | `std.x509` | `parsePem parseCert verifyChain matchesHost systemRoots bundledRoots`: certificates (see [below](#stdtls)) |
 | `std.channel` | `map(xs, atOnce: 8) { … }` for work that waits, a few at a time; `after`, `ticker`, `withTimeout`, `Broadcast`, `watch`, and `stream` with `map filter scan take debounce throttle merge zip` over channels (see [05 §B.5](05-errors-concurrency.md)) |
 | `std.flow` | `make of from every fail` → `Flow[T]`, a cold stream: `map tryMap filter onEach scan take takeWhile distinctUntilChanged flatMap flatMapLatest merge zip combineLatest debounce throttle timeout buffer conflate retry retryWhen catch`, run by `collect forEach toList fold first stream` (see [05 §B.8](05-errors-concurrency.md)) |
-| `std.time` | `now()` (seconds since 1970, as a `Double`), `sleep(seconds)` |
+| `std.time` | `now()` (seconds since 1970, as a `Double`), `steady()` (seconds of a clock that only goes forward: how long something takes), `sleep(seconds)` |
 | `std.date` | `local(t)`, `utc(t)`, `at(t, offset)` → `DateTime` (`year month dayOfMonth hour minute second weekday offset`, `day() clock() iso() toString()`); `parse(text)` (ISO 8601, RFC 3339, and the dates of mails, HTTP and RSS) → timestamp; `startOfDay("yyyy-mm-dd")`, `addDays`, `parseDay`, `offsetAt(t)`, `daysFromCivil`, `civilFromDays`: calendar dates and the local time zone for `time.now()` timestamps |
 | `std.file` | `File.open(path, create: true, readOnly: false)` → `File` (`size() readAt(offset, count) readInto(&buf, offset, count) writeAt(offset, bytes) sync() truncate(size) close()`, closed by `Drop` too): reading and writing at any offset in a file that stays open, for databases, logs, and files sent in pieces; `readInto` adds to a buffer without making a list |
 | `std.compress` | `gzip gunzip deflate inflate zlibCompress zlibDecompress crc32 adler32`: DEFLATE (RFC 1951), gzip (RFC 1952) and zlib (RFC 1950) data, read and written in Suraes (see [below](#stdcompress)) |
+| `std.zip` | `open`, `read`; `Archive` (`entries`, `names`, `entry`, `has`, `bytes`, `text`, `extract`), `Entry` (`name`, `size`, `packedSize`, `crc`, `mode`, `isFolder`, `isLink`); `create`, `Writer` (`add`, `addFolder`, `addAll`, `finish`): ZIP archives, also over 4 GB, safe for those from strangers |
 | `std.base64` | `encode decode encodeInto decodeBytes`: base64 (RFC 4648), standard and URL-safe, with or without padding, in lines (MIME, PEM), strict readers (see [below](#stdbase64)) |
 | `std.bytes` | `Reader` (`uint8 uint16 uint32 int64 float32 float64 bytes text float32s int32s …`, `at left skip`), `Writer`: numbers in binary data, either byte order (see [below](#stdbytes)) |
 | `std.url` | `parse` → `Url`, `build(Parts)`, `percentEncode percentDecode parseQuery encodeQuery`: URLs (RFC 3986), percent-escapes and query strings (see [below](#stdurl)) |
@@ -370,7 +371,7 @@ fun main() fails {
 
 - `deflate(data, level: 6, filtered: false, last: true)` and `inflate(data)` are raw DEFLATE (`last: false` makes a piece of a stream that more pieces follow, as zlib's `Z_SYNC_FLUSH`: it ends on a byte boundary, and the pieces put one after the other inflate as one stream); `gzip`/`gunzip` and `zlibCompress`/`zlibDecompress` add the header and checksum of each format. `level` is 0 (stored, no compression) to 9 (smallest); 1 is fastest.
 - Each block is written stored, with the fixed codes, or with its own codes, whichever is smallest; at level 6 the output is about as small as `gzip -6`. `filtered: true` is for data of differences, such as the rows of a PNG after their filters: matches of 5 bytes or fewer are written as literals (zlib's `Z_FILTERED`), which is faster and smaller for such data. `zlibCompress` takes it too.
-- The readers and the writer read and write the lists' memory directly in their inner loops, as `std.crypto` does: `inflate` makes 300 to 1,000 MB/s (it made 125 to 420), and `crc32` 1.5 GB/s.
+- The readers and the writer read and write the lists' memory directly in their inner loops, as `std.crypto` does: `inflate` makes 300 to 1,000 MB/s (it made 125 to 420), and `crc32` 1.7 GB/s, or 29 GB/s on arm64 with the instructions of the processor.
 - `gunzip` reads files of several members (as `cat a.gz b.gz` makes) and every header field; the CRC-32 and the length are checked. `zlibDecompress` checks the Adler-32 and refuses a preset dictionary.
 - `maxSize` (in bytes, `-1`: no limit) stops reading data that would grow past it, so a small file cannot fill the memory. Damaged data is an error, never a crash.
 - `crc32(data, crc: 0)` and `adler32(data, adler: 1)` take the value of the bytes before, to sum data that arrives in pieces.
@@ -469,6 +470,7 @@ fun main() fails {
 
 - The lowest byte comes first; `isBig: true` is for data with the highest first (most network protocols).
 - `Reader(data:, at: 0)`: `uint8 int8 uint16 int16 uint32 int32 int64 float32 float64` give the next number, `bytes(n)` and `text(n)` the next `n` bytes, `skip(n)` passes them. All of them fail, and stay where they were, when the data ends before; `left`, `isAtEnd` and `at` say where it is.
+- `varint() zigzag()` read a number that takes as many bytes as it needs (Protocol Buffers, LEB128); `Writer` has both.
 - `int32s(n) int64s(n) float32s(n) float64s(n)` read a column with one check, so a count from damaged data costs nothing.
 - `Writer()` has the same names; what it wrote is `w.data`, and `reserve(n)` makes room when the size is known.
 

@@ -638,3 +638,37 @@ fun main() {
             (head_block
               (spread_element
                 (identifier)))))))))
+
+==================
+A map's value with what a new key has
+==================
+fun f() {
+    by[day, or: []].append(n)
+    count[word, or: 0] += 1
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (call_expression
+        (member_expression
+          (subscript_expression
+            (identifier)
+            (identifier)
+            (missing_value
+              (list_expression)))
+          (identifier))
+        (arguments
+          (argument
+            (identifier))))
+      (assignment
+        (subscript_expression
+          (identifier)
+          (identifier)
+          (missing_value
+            (integer_literal)))
+        (integer_literal)))))

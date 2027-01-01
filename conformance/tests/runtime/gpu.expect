@@ -4,6 +4,8 @@ causal conv true true true true
 delta rule 64 true true true
 delta rule 128 true true true
 rope dims true
+rope scaled true true true
+rope scaled true true true
 last-axis slice true true
 numbers true
 heads of 256 f32 f32 true true
@@ -22,10 +24,22 @@ q5_0 1:true 3:true 40:true 100:true half:true
 q8_0 1:true 3:true 40:true 100:true half:true
 q4_k 1:true 3:true 40:true 100:true half:true
 q6_k 1:true 3:true 40:true 100:true half:true
+q5_k 1:true 3:true 40:true 100:true half:true
+iq4_xs 1:true 3:true 40:true 100:true half:true
+iq4_nl 1:true 3:true 40:true 100:true half:true
+q3_k 1:true 3:true 40:true 100:true half:true
+q2_k 1:true 3:true 40:true 100:true half:true
+iq2_xxs 1:true 3:true 40:true 100:true half:true
+iq2_xs 1:true 3:true 40:true 100:true half:true
+iq2_s 1:true 3:true 40:true 100:true half:true
+iq3_xxs 1:true 3:true 40:true 100:true half:true
+iq3_s 1:true 3:true 40:true 100:true half:true
+iq1_s 1:true 3:true 40:true 100:true half:true
+iq1_m 1:true 3:true 40:true 100:true half:true
 q8_0 long 1:true 3:true 40:true 100:true half:true
 f16 long 1:true 3:true 40:true 100:true half:true
 q8_0 wide 1:true 3:true 40:true 100:true half:true
-grad f32:true f16:true q4_0:true q5_0:true q8_0:true q4_k:true q6_k:true q8_0 long:true f16 long:true q8_0 wide:true
+grad f32:true f16:true q4_0:true q5_0:true q8_0:true q4_k:true q6_k:true q5_k:true iq4_xs:true iq4_nl:true q3_k:true q2_k:true iq2_xxs:true iq2_xs:true iq2_s:true iq3_xxs:true iq3_s:true iq1_s:true iq1_m:true q8_0 long:true f16 long:true q8_0 wide:true
 grad half rows 40:true:true 100:true:true
 low rank 5:true:true:true 40:true:true:true 300:true:true:true
 grad rows 200:true 300:true 70:true

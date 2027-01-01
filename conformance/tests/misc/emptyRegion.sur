@@ -28,7 +28,47 @@ class Reader {
     }
 }
 
+fun isTrim(c: Int) -> Bool = c == 32 || c == 9 || c == 10 || c == 13
+
+class Doc {
+    b: Buf = Buf()
+    drops: Int = 0
+
+    // in a loop: the test holds nothing once `isTrim` is inlined, and the counter's address is
+    // from before the loop
+    fun trimmed(from: Int, to: Int) -> (Int, Int) {
+        var s = from
+        var e = to
+        while s < e && isTrim(Int(self.b.bytes[s])) {
+            s += 1
+        }
+        while e > s && isTrim(Int(self.b.bytes[e - 1])) {
+            e -= 1
+        }
+        (s, e)
+    }
+
+    // each turn replaces the list that the argument was borrowed from
+    fun shrink(xs: [UInt8]) -> Int {
+        self.b.bytes = List.filled(xs.count - 1, UInt8(xs.count - 1))
+        self.drops += 1
+        Int(xs[0]) + xs.count
+    }
+
+    fun shrinkAll() -> Int {
+        var sum = 0
+        while !self.b.bytes.isEmpty && self.shrink(self.b.bytes) > 0 {
+            sum += self.b.bytes.count
+        }
+        sum
+    }
+}
+
 fun main() {
+    let d = Doc()
+    d.b.bytes = [32, 9, 65, 32, 66, 10, 13, 32]
+    print(d.trimmed(0, 8), d.trimmed(0, 2), d.trimmed(3, 3))
+    print(d.shrinkAll(), d.drops)
     let r = Reader()
     r.b.bytes = [3, 1, 4, 1, 5]
     var s = 0

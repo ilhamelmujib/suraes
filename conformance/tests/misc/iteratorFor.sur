@@ -51,4 +51,7 @@ fun main() {
         acc
     }
     print(fs)
+    // a comprehension goes over all of these too
+    print([x * x for x in Countdown(n: 4) if x != 2], ["{v}": v for v in Tree(vals: [7, 8])])
+    print([[y for y in Countdown(n: k)] for k in Countdown(n: 2)], [w.count for w in Lines(items: ["ab", "c"])])
 }

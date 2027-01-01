@@ -99,6 +99,20 @@ This is the price Suraes pays: some patterns that are easy to write in Rust/C++ 
 
 A parameter of function type (`onTap: () -> ()`) is the exception: it may be stored, returned or captured like any other value, and nothing says so in the declaration. The compiler sees which functions keep such a parameter, also through other functions it is passed to, and a lambda given to one of those copies what it captures (§4.6). `take` is allowed there and changes nothing.
 
+A function type says which of its parameters are `inout`, so a closure can change what it is given:
+
+```suraes
+fun change(s: State, f: (inout Book) -> ()) {
+    f(&s.book)
+    s.save()
+}
+
+change(s) { inout book -> book.add(note) }
+change(s, addNote)          // fun addNote(inout b: Book)
+```
+
+The rules are those of `inout` parameters (§4.4). A closure that only reads the value may leave `inout` out. What a closure reaches is not known where it is called, so a place in a class object (`&s.book`) is given as a copy (cheap: CoW) and written back when the closure returns.
+
 ## 4.6 Closures
 
 | Kind of closure | Example | How variables are captured |

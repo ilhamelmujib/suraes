@@ -1,0 +1,111 @@
+// `(inout Book) -> ()`: a function type whose function may change what it is given
+struct Book {
+    names: [String] = []
+    total: Int = 0
+
+    mutating fun add(name: String) {
+        names.append(name)
+        total += 1
+    }
+}
+
+class State {
+    book: Book = Book()
+    log: [String] = []
+}
+
+class Keeper {
+    each: (inout [Int], Int) -> Int
+}
+
+fun change(s: State, f: (inout Book) -> ()) {
+    f(&s.book)
+    s.log.append("changed to {s.book.total}")
+}
+
+fun twice[T](inout x: T, f: (inout T) -> ()) {
+    f(&x)
+    f(&x)
+}
+
+fun addAnn(inout b: Book) { b.add("Ann") }
+fun grow(inout xs: [Int], by: Int) -> Int {
+    xs.append(by)
+    xs.count
+}
+
+fun swapped(inout a: String, inout b: String, f: (inout String, String, inout String) -> Bool) -> Bool = f(&a, "-", &b)
+
+fun early(inout n: Int, f: (inout Int) -> Result[Int, Error]) -> Int = f(&n).ok() ?? -1
+
+fun maybe(inout n: Int, f: ((inout Int) -> ())? = nil) {
+    if let g = f { g(&n) }
+}
+
+fun main() {
+    let s = State()
+    change(s) { inout book -> book.add("Bo") }
+    change(s) { inout b ->
+        b.add("Cy")
+        b.names[0] = "Bob"
+    }
+    change(s, addAnn)
+    // one that only reads, and one that ignores it
+    change(s) { b -> print("reads {b.total}") }
+    change(s) { _ -> print("ignores") }
+    // it reaches the same object by itself
+    change(s) { inout b ->
+        s.book.names = []
+        b.add("Di {s.book.names.count}")
+    }
+    print(s.book.names, s.log)
+
+    var word = "a"
+    twice(&word) { inout w -> w += "{w}b" }
+    var xs = [1]
+    let ys = xs
+    twice(&xs) { inout l -> l.append(l.count * 10) }
+    print(word, xs, ys)
+
+    let k = Keeper(each: grow)
+    print(k.each(&xs, 7), xs)
+    var rows = [[1], [2]]
+    print(k.each(&rows[1], 9), rows)
+    let own = { inout n: Int -> n += 5 }
+    var n = 1
+    own(&n)
+    own(&n)
+
+    var l = "left"
+    var r = "right"
+    let did = swapped(&l, &r) { inout a, mid, inout b ->
+        let t = a
+        a = b + mid
+        b = mid + t
+        a != b
+    }
+    print(n, l, r, did)
+
+    let got = early(&n) { inout x ->
+        x = 40
+        if x > 3 { return .ok(x + 2) }
+        .err(Error.msg("no"))
+    }
+    maybe(&n)
+    maybe(&n) { inout x -> x *= 2 }
+    print(got, n)
+
+    // a function declared in a block, that changes also a variable around it
+    var calls = 0
+    fun add(inout x: Int, by: Int) {
+        calls += 1
+        x += by
+    }
+    add(&n, 1)
+    add(&n, 2)
+    print(n, calls)
+    let all: [(inout Book) -> ()] = [addAnn, { inout b -> b.total = 0 }]
+    var b = Book()
+    for f in all { f(&b) }
+    print(b.names, b.total)
+}

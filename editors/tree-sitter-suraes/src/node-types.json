@@ -2457,6 +2457,22 @@
     }
   },
   {
+    "type": "missing_value",
+    "named": true,
+    "fields": {
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "module_path",
     "named": true,
     "fields": {},
@@ -3417,6 +3433,10 @@
           "named": true
         },
         {
+          "type": "missing_value",
+          "named": true
+        },
+        {
           "type": "slice",
           "named": true
         },
@@ -4372,6 +4392,10 @@
   },
   {
     "type": "mutating",
+    "named": false
+  },
+  {
+    "type": "or",
     "named": false
   },
   {

@@ -134,6 +134,17 @@ fun linearsR(x: Float[?, ?], a: Float[?, ?], b: Float[?, ?]) -> Float {
     (y * y).sum() + (x @ b.T).sum()
 }
 
+/// Reads the values of `w` in a list: constants for `grad`.
+fun listed(w: Float[?]) -> Float {
+    var most = 0.0
+    for v in w.toList() {
+        if v > most {
+            most = v
+        }
+    }
+    (w * most).sum()
+}
+
 fun main() {
     seed(3)
     let m = Model(layers: [newLayer(), newLayer()])
@@ -197,4 +208,5 @@ fun main() {
     let l1 = grad(linearsK, wrt: (0, 1, 2))(xs, wa, wb)
     let l2 = grad(linearsR, wrt: (0, 1, 2))(xs, wa, wb)
     print("linears", close(l1.0, l2.0), close(l1.1, l2.1), close(l1.2, l2.2))
+    print("toList", grad(listed)(tensor([1.0, 3.0, 2.0])))
 }

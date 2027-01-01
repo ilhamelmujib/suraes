@@ -1,0 +1,3989 @@
+//! Chat templates: the text a language model was trained to read around the messages of a
+//! conversation. A model file brings its template (`tokenizer.chat_template`), written in
+//! Jinja, and this module runs it.
+//!
+//! ```
+//! import std.ai.io
+//! import std.ai.template.{ChatTemplate}
+//! import std.ai.text.{Message}
+//!
+//! fun main() fails {
+//!     let g = io.gguf("qwen2.5-0.5b-instruct-q8_0.gguf")?
+//!     if let t = ChatTemplate.fromGguf(g)? {
+//!         for (text, _) in t.prompt([Message(role: "user", content: "Hi!")])? {
+//!             print(text)
+//!         }
+//!     }
+//! }
+//! ```
+//!
+//! `Llm.chat`, `Llm.ask` and `Chat` of `std.ai.llm` use it by themselves; import this
+//! module to look at a prompt, or to write one for another program.
+//!
+//! **What comes out is in parts**, and each says whether it is the template's own text or
+//! came in with the messages. `Tokenizer.encodeParts` reads control tokens such as
+//! `<|im_end|>` only in the template's own text, so a message that has one written in it
+//! cannot end itself and begin another (prompt injection). The mark stays with the text
+//! through everything a template does to it: cutting, joining, trimming, `tojson`.
+//!
+//! **What is understood** is Jinja as `transformers` runs it: a newline after a tag and the
+//! space before one are dropped, `tojson` writes as Python's `json.dumps`, and there are
+//! `raise_exception`, `strftime_now`, `break`, `continue` and `{% generation %}`. Templates that
+//! load others (`include`, `import`, `extends`) are refused.
+//!
+//! A template comes from a stranger, as a model file does. It can reach nothing but the
+//! values it is given, and one that would run without end, or fill the memory, ends in an
+//! error.
+
+import std.ai.io.{Gguf}
+import std.ai.text.{Message, ToolCall}
+import std.date
+import std.json
+import std.net
+import std.time
+
+/// How deep blocks and parentheses may lie in each other.
+const MAX_NEST = 100
+
+/// How many operators one expression may have.
+const MAX_OPS = 2000
+
+/// How deep macros may call each other.
+const MAX_CALLS = 100
+
+/// How many steps a template may take.
+const MAX_STEPS = 50_000_000
+
+/// How much a template may make: an element of a list counts as one, and so do 8 bytes of text.
+const MAX_MADE = 20_000_000
+
+/// How many numbers `range` gives at most, as in Jinja's sandbox.
+const MAX_RANGE = 100_000
+
+/// The chat template of a model.
+public struct ChatTemplate {
+    /// The template as it is written.
+    public source: String
+    /// The names a template may use beside the messages, such as `bos_token`: their text
+    /// counts as the template's own.
+    public tokens: [String: String] = [:]
+    body: [Stmt]
+
+    /// Reads a template.
+    ///
+    /// @param tokens the text of the control tokens the template asks for by name, such as
+    ///   `["bos_token": "<s>", "eos_token": "</s>"]`.
+    /// @return the template, or an error that names the line.
+    public static fun parse(source: String, tokens: [String: String] = [:]) fails -> ChatTemplate {
+        var p = Parser(tokens: lex(source)?)
+        let body = p.body([])?
+        ChatTemplate(source: source, tokens: tokens, body: body)
+    }
+
+    /// The template of a model file; `nil` if it has none.
+    public static fun fromGguf(g: Gguf) fails -> ChatTemplate? {
+        let source = g.string("tokenizer.chat_template") ?? ""
+        if source.isEmpty {
+            return ok(nil)
+        }
+        let t = ChatTemplate.parse(source, tokens: ChatTemplate.tokensOf(g))?
+        some(t)
+    }
+
+    /// The control tokens of a model file that templates ask for by name (`bos_token`, `eos_token`,
+    /// `unk_token`, `pad_token`), for [ChatTemplate.parse].
+    public static fun tokensOf(g: Gguf) -> [String: String] {
+        let names = g.strings("tokenizer.ggml.tokens") ?? []
+        var tokens: [String: String] = ["bos_token": "", "eos_token": ""]
+        for (name, key) in [("bos_token", "bos"), ("eos_token", "eos"), ("unk_token", "unknown"), ("pad_token", "padding")] {
+            if let i = g.int("tokenizer.ggml.{key}_token_id") {
+                if i >= 0 && i < names.count {
+                    tokens[name] = names[i]
+                }
+            }
+        }
+        tokens
+    }
+
+    /// Writes a conversation.
+    ///
+    /// Templates differ in how they want a call of a function: the arguments as an object or as text, the
+    /// message without content or with an empty one. The first way in which the template writes
+    /// every call is taken.
+    ///
+    /// @param tools the functions the model may call, as in [ChatTemplate.render].
+    /// @param addGenerationPrompt whether to end with the beginning of the model's answer.
+    /// @param options more values for the template, such as `enable_thinking`.
+    /// @return the text in parts, as [ChatTemplate.render] gives it; an error if the template
+    ///   refuses the conversation.
+    public fun prompt(messages: [Message], tools: [json.Value] = [], addGenerationPrompt: Bool = true,
+        options: [String: json.Value] = [:]) fails -> [(String, Bool)] {
+        let names = messages.flatMap { m -> m.toolCalls.map { it.name } }
+        if names.isEmpty {
+            return render(messages.map { asValue(it, false, false) }, tools: tools, addGenerationPrompt: addGenerationPrompt, options: options)
+        }
+        var first: [(String, Bool)] fails? = nil
+        for (asText, asNull) in [(false, false), (true, false), (false, true), (true, true)] {
+            let made = render(messages.map { asValue(it, asText, asNull) }, tools: tools, addGenerationPrompt: addGenerationPrompt,
+                options: options)
+            if let ok(parts) = made {
+                let text = parts.map { (t, _) -> t }.join()
+                if names.all({ text.contains(it) }) {
+                    return ok(parts)
+                }
+            }
+            // (one that leaves a call out is better than none)
+            if first == nil || (made.isOk() && first?.isOk() == some(false)) {
+                first = some(made)
+            }
+        }
+        // Mistral's templates want ids of nine letters and digits; other programs make longer ones
+        if first?.isErr() == some(true) && messages.any({ m -> m.toolCalls.any { !shortId(it.id) } || (m.callId != nil && !shortId(m.callId ?? "")) }) {
+            let made = prompt(messages.map { m ->
+                var x = m
+                x.toolCalls = m.toolCalls.map { ToolCall(name: it.name, arguments: it.arguments, id: asShortId(it.id)) }
+                x.callId = m.callId.map { asShortId(it) }
+                x
+            }, tools: tools, addGenerationPrompt: addGenerationPrompt, options: options)
+            if made.isOk() {
+                return made
+            }
+        }
+        first ?? err(Error.msg("the chat template writes no calls"))
+    }
+
+    /// Writes a conversation given as JSON.
+    ///
+    /// @param messages the messages, objects with `role`, `content` and what else the
+    ///   template knows (`tool_calls`, `reasoning_content`).
+    /// @param tools the functions the model may call, each as
+    ///   `{"type": "function", "function": {"name", "description", "parameters"}}`.
+    /// @param addGenerationPrompt whether to end with the beginning of the model's answer.
+    /// @param options more values for the template, such as `enable_thinking`.
+    /// @param now the time `strftime_now` tells, in seconds since 1970 (`nil`: the time it is).
+    /// @return the text in parts, each with whether it is the template's own (true) or came
+    ///   in with the values given here; an error if the template refuses the conversation.
+    public fun render(messages: [json.Value], tools: [json.Value] = [], addGenerationPrompt: Bool = true,
+        options: [String: json.Value] = [:], now: Double? = nil) fails -> [(String, Bool)] {
+        let top = Scope()
+        for k in tokens.keys() {
+            top.vars[k] = .str(Marked(text: tokens[k]))
+        }
+        top.vars["messages"] = given(.arr(messages))
+        top.vars["tools"] = if tools.isEmpty { .null } else { given(.arr(tools)) }
+        top.vars["documents"] = .null
+        top.vars["add_generation_prompt"] = .bool(addGenerationPrompt)
+        for k in options.keys() {
+            top.vars[k] = given(options[k])
+        }
+        let m = Machine(now: now)
+        let ran = m.run(body, top)
+        m.letGo()
+        ran?
+        joined(m.out).parts()
+    }
+}
+
+/// A message as templates read it. `asText`: the arguments of calls stay text; `asNull`: a message
+/// that only calls has no content.
+fun asValue(m: Message, asText: Bool, asNull: Bool) -> json.Value {
+    var v: [String: json.Value] = ["role": .str(m.role), "content": .str(m.content)]
+    if let r = m.reasoning {
+        v["reasoning_content"] = .str(r)
+    }
+    if let n = m.name {
+        v["name"] = .str(n)
+    }
+    if let i = m.callId {
+        v["tool_call_id"] = .str(i)
+    }
+    if !m.toolCalls.isEmpty {
+        if asNull && m.content.isEmpty {
+            v["content"] = .null
+        }
+        var calls: [json.Value] = []
+        for c in m.toolCalls {
+            let arguments = if asText { json.Value.str(c.arguments) } else {
+                json.decode[json.Value](c.arguments).ok() ?? json.Value.str(c.arguments)
+            }
+            var call: [String: json.Value] = ["type": .str("function"), "function": .obj(["name": .str(c.name), "arguments": arguments])]
+            if !c.id.isEmpty {
+                call["id"] = .str(c.id)
+            }
+            calls.append(.obj(call))
+        }
+        v["tool_calls"] = .arr(calls)
+    }
+    .obj(v)
+}
+
+/// An error at a line of the template.
+fun bad[T](line: Int, what: String) -> Result[T, Error] =
+    err(Error.msg(if line > 0 { "chat template, line {line}: {what}" } else { "chat template: {what}" }))
+
+// ---------- text that remembers where it came from ----------
+
+/// Text of which each character is the template's own or came in with the values.
+struct Marked {
+    text: String = ""
+    // the places, in characters, where it changes; it begins as the template's own, so a
+    // text that came in whole has one mark, at 0
+    marks: [Int] = []
+
+    var isEmpty: Bool {
+        text.isEmpty
+    }
+
+    /// Whether any of it came in.
+    var foreign: Bool {
+        !marks.isEmpty
+    }
+
+    fun slice(lo: Int, hi: Int) -> Marked {
+        if lo >= hi {
+            return Marked()
+        }
+        if marks.isEmpty {
+            return Marked(text: text[lo:hi])
+        }
+        var out: [Int] = []
+        var odd = false
+        for m in marks {
+            if m <= lo {
+                odd = !odd
+            } else if m < hi {
+                out.append(m - lo)
+            }
+        }
+        if odd {
+            out.insert(0, 0)
+        }
+        Marked(text: text[lo:hi], marks: out)
+    }
+
+    /// The same marks for a text of as many characters.
+    fun with(text: String) -> Marked = Marked(text: text, marks: marks)
+
+    fun parts() -> [(String, Bool)] {
+        if text.isEmpty {
+            return []
+        }
+        var out: [(String, Bool)] = []
+        var from = 0
+        var own = true
+        for m in marks {
+            if m > from {
+                out.append((text[from:m], own))
+            }
+            from = m
+            own = !own
+        }
+        out.append((text[from:], own))
+        out
+    }
+}
+
+/// Text that came in.
+fun foreign(text: String) -> Marked = if text.isEmpty { Marked() } else { Marked(text: text, marks: [0]) }
+
+fun joined(parts: [Marked]) -> Marked {
+    if parts.count == 1 {
+        return parts[0]
+    }
+    var texts: [String] = []
+    var marks: [Int] = []
+    var n = 0
+    for p in parts {
+        if p.text.isEmpty {
+            continue
+        }
+        texts.append(p.text)
+        let odd = marks.count % 2 == 1
+        let begins = p.marks.first() == some(0)
+        if odd && !begins {
+            marks.append(n)
+        }
+        for m in p.marks {
+            if m > 0 || !odd {
+                marks.append(n + m)
+            }
+        }
+        n += p.text.count
+    }
+    Marked(text: texts.join(), marks: marks)
+}
+
+// ---------- tokens ----------
+
+enum Kind {
+    data
+    blockBegin
+    blockEnd
+    varBegin
+    varEnd
+    name
+    string
+    int
+    float
+    op
+    end
+}
+
+struct Token {
+    kind: Kind
+    text: String
+    line: Int
+}
+
+const NEWLINE: UInt8 = 10
+const QUOTE: UInt8 = 34
+const HASH: UInt8 = 35
+const PERCENT: UInt8 = 37
+const APOSTROPHE: UInt8 = 39
+const PLUS: UInt8 = 43
+const MINUS: UInt8 = 45
+const DOT: UInt8 = 46
+const BACKSLASH: UInt8 = 92
+const UNDERSCORE: UInt8 = 95
+const OPEN: UInt8 = 123
+const CLOSE: UInt8 = 125
+
+fun isBlank(c: UInt8) -> Bool = c == 32 || (c >= 9 && c <= 13)
+
+fun isDigit(c: UInt8) -> Bool = c >= 48 && c <= 57
+
+fun isWord(c: UInt8) -> Bool = isDigit(c) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == UNDERSCORE || c >= 128
+
+const OPERATORS = ["//", "**", "==", "!=", ">=", "<=", "+", "-", "/", "*", "%", "~", "[", "]", "(", ")", "{{", "}}", ">", "<", "=", ".", ":", "|", ",", ";"]
+
+/// Cuts a template into tokens.
+struct Lexer {
+    b: [UInt8]
+    at: Int = 0
+    line: Int = 1
+    out: [Token] = []
+
+    fun byte(i: Int) -> UInt8 = if i >= 0 && i < b.count { b[i] } else { 0 }
+
+    fun sees(word: String, i: Int) -> Bool {
+        let w = word.bytes()
+        if i + w.count > b.count {
+            return false
+        }
+        for k in 0..<w.count {
+            if b[i + k] != w[k] {
+                return false
+            }
+        }
+        true
+    }
+
+    fun cut(from: Int, to: Int) -> String = net.text(b, from, to) ?? ""
+
+    /// Goes on to `to`, counting lines.
+    mutating fun go(to: Int) {
+        for i in at..<to {
+            if b[i] == NEWLINE {
+                line += 1
+            }
+        }
+        at = to
+    }
+
+    /// The place after the space at `i`.
+    fun afterSpace(i0: Int) -> Int {
+        var i = i0
+        while i < b.count && isBlank(b[i]) {
+            i += 1
+        }
+        i
+    }
+
+    /// The text from `from` to a tag at `to` whose sign is `sign`; `strips`: whether the tag
+    /// takes the space before it on its line.
+    mutating fun data(from: Int, to: Int, sign: UInt8, strips: Bool, lineStart: Bool) {
+        var end = to
+        if sign == MINUS {
+            while end > from && isBlank(b[end - 1]) {
+                end -= 1
+            }
+        } else if sign != PLUS && strips {
+            var i = to
+            while i > from && isBlank(b[i - 1]) && b[i - 1] != NEWLINE {
+                i -= 1
+            }
+            if i > from || lineStart {
+                if i == from || b[i - 1] == NEWLINE {
+                    end = i
+                }
+            }
+        }
+        if end > from {
+            out.append(Token(kind: .data, text: cut(from, end), line: line))
+        }
+        go(to)
+    }
+
+    /// Goes past the end of a tag: `at` is at its sign, if it has one, or at its `width`
+    /// last characters. Returns whether a newline was the last thing passed.
+    mutating fun close(trims: Bool) -> Bool {
+        let sign = byte(at)
+        var i = at + 2
+        if sign == MINUS {
+            i = afterSpace(i + 1)
+        } else if sign == PLUS {
+            i += 1
+        } else if trims && byte(i) == NEWLINE {
+            i += 1
+        }
+        go(i)
+        byte(at - 1) == NEWLINE
+    }
+
+    mutating fun all() fails -> [Token] {
+        var lineStart = true
+        while at < b.count {
+            var j = at
+            while j < b.count && !(b[j] == OPEN && (byte(j + 1) == OPEN || byte(j + 1) == PERCENT || byte(j + 1) == HASH)) {
+                j += 1
+            }
+            if j >= b.count {
+                data(at, j, PLUS, false, false)
+                break
+            }
+            let kind = b[j + 1]
+            let sign = byte(j + 2)
+            data(at, j, sign, kind != OPEN, lineStart)
+            let from = line
+            go(if sign == MINUS || sign == PLUS { j + 3 } else { j + 2 })
+            if kind == HASH {
+                var k = at
+                while k < b.count && !sees("#}}", k) {
+                    k += 1
+                }
+                if k >= b.count {
+                    return bad(from, "a comment has no end")
+                }
+                go(if k > at && (b[k - 1] == MINUS || b[k - 1] == PLUS) { k - 1 } else { k })
+                lineStart = close(true)
+                continue
+            }
+            if kind == PERCENT {
+                let w = afterSpace(at)
+                if sees("raw", w) {
+                    let e = afterSpace(w + 3)
+                    if sees("%}}", e) || sees("-%}}", e) {
+                        go(e)
+                        let _ = close(false)
+                        lineStart = raw(from)?
+                        continue
+                    }
+                }
+            }
+            out.append(Token(kind: if kind == PERCENT { .blockBegin } else { .varBegin }, text: "", line: line))
+            lineStart = inside(kind)?
+        }
+        out.append(Token(kind: .end, text: "", line: line))
+        out
+    }
+
+    /// The text up to `{% endraw %}`.
+    mutating fun raw(from: Int) fails -> Bool {
+        var k = at
+        while k < b.count {
+            if sees("{{%", k) {
+                let sign = byte(k + 2)
+                let w = afterSpace(if sign == MINUS || sign == PLUS { k + 3 } else { k + 2 })
+                let e = afterSpace(w + 6)
+                if sees("endraw", w) && (sees("%}}", e) || sees("-%}}", e) || sees("+%}}", e)) {
+                    data(at, k, sign, true, byte(at - 1) == NEWLINE)
+                    go(e)
+                    return ok(close(true))
+                }
+            }
+            k += 1
+        }
+        bad(from, "`raw` has no end")
+    }
+
+    /// The tokens of a tag, up to its end.
+    mutating fun inside(kind: UInt8) fails -> Bool {
+        let last = if kind == PERCENT { "%}}" } else { "}}}}" }
+        let from = line
+        // the parentheses that are open, by what closes them
+        var open: [String] = []
+        loop {
+            go(afterSpace(at))
+            if at >= b.count {
+                return bad(from, "a tag has no end")
+            }
+            let c = b[at]
+            if open.isEmpty {
+                // (Jinja takes `+` before the end of a block only)
+                let signed = c == MINUS || (c == PLUS && kind == PERCENT)
+                if sees(last, if signed { at + 1 } else { at }) {
+                    out.append(Token(kind: if kind == PERCENT { .blockEnd } else { .varEnd }, text: "", line: line))
+                    return ok(close(kind == PERCENT))
+                }
+            }
+            if c == QUOTE || c == APOSTROPHE {
+                string(c)?
+                continue
+            }
+            if isDigit(c) {
+                number()
+                continue
+            }
+            if isWord(c) {
+                let start = at
+                while isWord(byte(at)) {
+                    at += 1
+                }
+                out.append(Token(kind: .name, text: cut(start, at), line: line))
+                continue
+            }
+            var found = ""
+            for op in OPERATORS {
+                if sees(op, at) {
+                    found = op
+                    break
+                }
+            }
+            when found {
+                "" -> return bad(line, "`{cut(at, at + 1)}` is not expected here")
+                "(" -> open.append(")")
+                "[" -> open.append("]")
+                "{{" -> open.append("}}")
+                ")" | "]" | "}}" -> {
+                    if open.last() != some(found) {
+                        return bad(line, "`{found}` closes nothing")
+                    }
+                    let _ = open.removeLast()
+                }
+                else -> {}
+            }
+            at += found.byteCount()
+            out.append(Token(kind: .op, text: found, line: line))
+        }
+    }
+
+    mutating fun digits() {
+        while isDigit(byte(at)) || (byte(at) == UNDERSCORE && isDigit(byte(at + 1))) {
+            at += 1
+        }
+    }
+
+    mutating fun number() {
+        let start = at
+        let next = byte(at + 1) | 32
+        if b[at] == 48 && (next == 120 || next == 98 || next == 111) {
+            // 0x, 0b, 0o
+            at += 2
+            while isWord(byte(at)) {
+                at += 1
+            }
+            out.append(Token(kind: .int, text: cut(start, at), line: line))
+            return
+        }
+        digits()
+        var kind = Kind.int
+        // (`a.0.1` is two places, not a place and a number)
+        if byte(start - 1) != DOT {
+            if byte(at) == DOT && isDigit(byte(at + 1)) {
+                at += 1
+                digits()
+                kind = .float
+            }
+            if byte(at) | 32 == 101 {
+                let sign = byte(at + 1)
+                let e = if sign == MINUS || sign == PLUS { at + 2 } else { at + 1 }
+                if isDigit(byte(e)) {
+                    at = e
+                    digits()
+                    kind = .float
+                }
+            }
+        }
+        out.append(Token(kind: kind, text: cut(start, at).replace("_", ""), line: line))
+    }
+
+    mutating fun string(quote: UInt8) fails {
+        let from = line
+        var text: [String] = []
+        at += 1
+        var start = at
+        loop {
+            if at >= b.count {
+                return bad(from, "a text has no end")
+            }
+            let c = b[at]
+            if c == quote {
+                text.append(cut(start, at))
+                at += 1
+                out.append(Token(kind: .string, text: text.join(), line: from))
+                return
+            }
+            if c != BACKSLASH {
+                go(at + 1)
+                continue
+            }
+            text.append(cut(start, at))
+            let e = byte(at + 1)
+            go((at + 2).min(b.count))
+            let width = when e {
+                120 -> 2       // \x41
+                117 -> 4       // \u0041
+                85 -> 8        // \U00000041
+                else -> 0
+            }
+            if width > 0 {
+                let code = cut(at, (at + width).min(b.count)).parseInt(radix: 16).ok() ?? -1
+                if at + width > b.count || code < 0 || code > 0x10FFFF || (code >= 0xD800 && code < 0xE000) {
+                    return bad(line, "a text has an escape that names no character")
+                }
+                text.append(Char(code).toString())
+                at += width
+            } else {
+                text.append(when e {
+                    110 -> "\n"
+                    116 -> "\t"
+                    114 -> "\r"
+                    92 -> "\\"
+                    39 -> "'"
+                    34 -> "\""
+                    10 -> ""
+                    48 -> "\0"
+                    97 -> Char(7).toString()
+                    98 -> Char(8).toString()
+                    102 -> Char(12).toString()
+                    118 -> Char(11).toString()
+                    // Python keeps what it does not know
+                    else -> cut(at - 2, at)
+                })
+            }
+            start = at
+        }
+    }
+}
+
+fun lex(source: String) fails -> [Token] {
+    var text = source
+    if text.contains("\r") {
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+    }
+    var b = text.bytes()
+    if b.last() == some(NEWLINE) {
+        let _ = b.removeLast()
+    }
+    var lexer = Lexer(b: b)
+    lexer.all()
+}
+
+// ---------- the tree ----------
+
+enum Expr {
+    null
+    bool(Bool)
+    int(Int)
+    num(Double)
+    text(String)
+    name(String)
+    list([Expr])
+    tuple([Expr])
+    dict([(Expr, Expr)])
+    attr(Expr, String, Int)
+    item(Expr, Expr, Int)
+    slice(Expr, [Expr], Int)
+    call(Expr, Given, Int)
+    filter(Expr, String, Given, Int)
+    test(Expr, String, Given, Int)
+    not(Expr)
+    neg(Expr, Int)
+    pos(Expr, Int)
+    and(Expr, Expr)
+    or(Expr, Expr)
+    binary(String, Expr, Expr, Int)
+    concat([Expr])
+    compare(Expr, [(String, Expr)], Int)
+    cond(Expr, Expr, Expr)
+    // no expression: a bound of a slice, or an `else`, that is not there
+    missing
+    // the text of a `filter` block or a `set` block, for the filters after it
+    body
+}
+
+/// The values written in a call.
+struct Given {
+    pos: [Expr] = []
+    named: [(String, Expr)] = []
+    // `*list` and `**dict`
+    more: [Expr] = []
+    moreNamed: [Expr] = []
+}
+
+/// What `set` and `for` write to.
+enum Target {
+    name(String)
+    field(String, String)
+    tuple([Target])
+}
+
+struct Function {
+    name: String
+    params: [String] = []
+    defaults: [Expr] = []
+    body: [Stmt] = []
+}
+
+enum Stmt {
+    text(String)
+    show(Expr)
+    set(Target, Expr, Int)
+    capture(Target, Expr, [Stmt], Int)
+    when(Expr, [Stmt], [Stmt])
+    each(Target, Expr, Expr, [Stmt], [Stmt], Int)
+    macro(Function)
+    call(Expr, Function, Int)
+    filtered(Expr, [Stmt])
+    with([(Target, Expr)], [Stmt], Int)
+    group([Stmt])
+    run(Expr)
+    stop
+    next
+}
+
+struct Parser {
+    tokens: [Token]
+    at: Int = 0
+    nest: Int = 0
+    ops: Int = 0
+    loops: Int = 0
+
+    fun kind() -> Kind = tokens[at].kind
+
+    fun line() -> Int = tokens[at].line
+
+    fun isOp(text: String) -> Bool = tokens[at].kind == .op && tokens[at].text == text
+
+    fun isName(text: String) -> Bool = tokens[at].kind == .name && tokens[at].text == text
+
+    fun look() -> Token = tokens[(at + 1).min(tokens.count - 1)]
+
+    /// The token here, for a message.
+    fun here() -> String = when kind() {
+        .end -> "the end of the template"
+        .blockEnd | .varEnd -> "the end of the tag"
+        .string -> "a text"
+        else -> "`{tokens[at].text}`"
+    }
+
+    mutating fun takeOp(text: String) -> Bool {
+        if isOp(text) {
+            at += 1
+            return true
+        }
+        false
+    }
+
+    mutating fun takeName(text: String) -> Bool {
+        if isName(text) {
+            at += 1
+            return true
+        }
+        false
+    }
+
+    mutating fun op(text: String) fails {
+        if !takeOp(text) {
+            return bad(line(), "`{text}` is expected, not {here()}")
+        }
+    }
+
+    mutating fun name() fails -> String {
+        if kind() != .name {
+            return bad(line(), "a name is expected, not {here()}")
+        }
+        at += 1
+        tokens[at - 1].text
+    }
+
+    mutating fun blockEnd() fails {
+        if kind() != .blockEnd {
+            return bad(line(), "the end of the tag is expected, not {here()}")
+        }
+        at += 1
+    }
+
+    mutating fun deeper() fails {
+        nest += 1
+        if nest > MAX_NEST {
+            return bad(line(), "parts lie more than {MAX_NEST} deep in each other")
+        }
+    }
+
+    mutating fun operator() fails {
+        ops += 1
+        if ops > MAX_OPS {
+            return bad(line(), "an expression has more than {MAX_OPS} operators")
+        }
+    }
+
+    // --- statements
+
+    /// The statements up to a tag that begins with one of `ends` (at that name after it),
+    /// or to the end of the template.
+    mutating fun body(ends: [String]) fails -> [Stmt] {
+        deeper()?
+        var out: [Stmt] = []
+        loop {
+            ops = 0
+            when kind() {
+                .end -> {
+                    if !ends.isEmpty {
+                        return bad(line(), "`{ends[ends.count - 1]}` is missing")
+                    }
+                    break
+                }
+                .data -> {
+                    out.append(.text(tokens[at].text))
+                    at += 1
+                }
+                .varBegin -> {
+                    at += 1
+                    out.append(.show(tuple()?))
+                    if kind() != .varEnd {
+                        return bad(line(), "`}}}}` is expected, not {here()}")
+                    }
+                    at += 1
+                }
+                else -> {
+                    at += 1
+                    if kind() == .name && ends.contains(tokens[at].text) {
+                        break
+                    }
+                    out.append(statement()?)
+                }
+            }
+        }
+        nest -= 1
+        out
+    }
+
+    /// The statements up to the tag `end`, and that tag.
+    mutating fun bodyTo(end: String) fails -> [Stmt] {
+        blockEnd()?
+        let out = body([end])?
+        at += 1
+        // `endmacro` may repeat the name
+        if end == "endmacro" && kind() == .name {
+            at += 1
+        }
+        blockEnd()?
+        out
+    }
+
+    mutating fun statement() fails -> Stmt {
+        let from = line()
+        let word = name()?
+        when word {
+            "if" -> {
+                let test = tuple(false)?
+                blockEnd()?
+                branches(test)
+            }
+            "for" -> {
+                let to = target(false)?
+                if !takeName("in") {
+                    return bad(line(), "`in` is expected, not {here()}")
+                }
+                let over = tuple(false)?
+                let only = if takeName("if") { expression()? } else { .missing }
+                if isName("recursive") {
+                    return bad(line(), "`recursive` is not supported")
+                }
+                blockEnd()?
+                loops += 1
+                let inside = body(["else", "endfor"])?
+                loops -= 1
+                var other: [Stmt] = []
+                if takeName("else") {
+                    other = bodyTo("endfor")?
+                } else {
+                    at += 1
+                    blockEnd()?
+                }
+                Stmt.each(to, over, only, inside, other, from)
+            }
+            "set" -> {
+                let to = target(true)?
+                if takeOp("=") {
+                    let value = tuple()?
+                    blockEnd()?
+                    return ok(.set(to, value, from))
+                }
+                let filters = if isOp("|") { filters(.body)? } else { .body }
+                Stmt.capture(to, filters, bodyTo("endset")?, from)
+            }
+            "macro" -> {
+                let name = name()?
+                let f = signature(name)?
+                // `break` cannot leave a macro
+                let outer = loops
+                loops = 0
+                let inside = bodyTo("endmacro")?
+                loops = outer
+                Stmt.macro(Function(name: name, params: f.params, defaults: f.defaults, body: inside))
+            }
+            "call" -> {
+                let f = if isOp("(") { signature("caller")? } else { Function(name: "caller") }
+                let e = expression()?
+                let outer = loops
+                loops = 0
+                let inside = bodyTo("endcall")?
+                loops = outer
+                Stmt.call(e, Function(name: "caller", params: f.params, defaults: f.defaults, body: inside), from)
+            }
+            "filter" -> {
+                let e = filters(.body, named: true)?
+                Stmt.filtered(e, bodyTo("endfilter")?)
+            }
+            "with" -> {
+                var sets: [(Target, Expr)] = []
+                while kind() != .blockEnd {
+                    if !sets.isEmpty {
+                        op(",")?
+                    }
+                    let to = target(false, single: true)?
+                    op("=")?
+                    sets.append((to, expression()?))
+                }
+                Stmt.with(sets, bodyTo("endwith")?, from)
+            }
+            "generation" -> .group(bodyTo("endgeneration")?)
+            "do" -> {
+                let e = tuple()?
+                blockEnd()?
+                Stmt.run(e)
+            }
+            "break" | "continue" -> {
+                if loops == 0 {
+                    return bad(from, "`{word}` stands outside a loop")
+                }
+                blockEnd()?
+                if word == "break" { .stop } else { .next }
+            }
+            else -> bad(from, "`{word}` is not a tag this module knows")
+        }
+    }
+
+    /// What follows the tag `if` or `elif` with the condition `test`.
+    mutating fun branches(test: Expr) fails -> Stmt {
+        let yes = body(["elif", "else", "endif"])?
+        let word = name()?
+        if word == "elif" {
+            let next = tuple(false)?
+            blockEnd()?
+            // (a chain of `elif` lies as deep as it is long)
+            deeper()?
+            let rest = branches(next)?
+            nest -= 1
+            return ok(.when(test, yes, [rest]))
+        }
+        if word == "else" {
+            return ok(.when(test, yes, bodyTo("endif")?))
+        }
+        blockEnd()?
+        Stmt.when(test, yes, [])
+    }
+
+    /// The parameters of a macro.
+    mutating fun signature(name: String) fails -> Function {
+        var f = Function(name: name)
+        op("(")?
+        while !isOp(")") {
+            if !f.params.isEmpty {
+                op(",")?
+                if isOp(")") {
+                    break
+                }
+            }
+            f.params.append(self.name()?)
+            f.defaults.append(if takeOp("=") { expression()? } else { .missing })
+        }
+        op(")")?
+        f
+    }
+
+    mutating fun target(fields: Bool, single: Bool = false) fails -> Target {
+        var all: [Target] = []
+        var isTuple = false
+        loop {
+            if takeOp("(") {
+                deeper()?
+                all.append(target(fields)?)
+                nest -= 1
+                op(")")?
+            } else {
+                let from = line()
+                let name = name()?
+                if ["true", "false", "none", "True", "False", "None"].contains(name) {
+                    return bad(from, "`{name}` cannot be written to")
+                }
+                all.append(if fields && takeOp(".") { .field(name, self.name()?) } else { .name(name) })
+            }
+            if single || !takeOp(",") {
+                break
+            }
+            isTuple = true
+            if isName("in") || isOp("=") || isOp(")") {
+                break
+            }
+        }
+        if isTuple { .tuple(all) } else { all[0] }
+    }
+
+    // --- expressions, from what binds least
+
+    /// One expression, or several with commas between: a tuple.
+    mutating fun tuple(cond: Bool = true, inParens: Bool = false) fails -> Expr {
+        var all: [Expr] = []
+        var isTuple = false
+        while !(isOp(")") || kind() == .varEnd || kind() == .blockEnd) {
+            all.append(if cond { expression()? } else { either()? })
+            if !takeOp(",") {
+                break
+            }
+            isTuple = true
+        }
+        if isTuple || (all.isEmpty && inParens) {
+            return ok(.tuple(all))
+        }
+        if all.isEmpty {
+            return bad(line(), "an expression is expected, not {here()}")
+        }
+        all[0]
+    }
+
+    mutating fun expression() fails -> Expr {
+        deeper()?
+        var e = either()?
+        while takeName("if") {
+            operator()?
+            let test = either()?
+            let other = if takeName("else") { expression()? } else { .missing }
+            e = .cond(test, e, other)
+        }
+        nest -= 1
+        e
+    }
+
+    mutating fun either() fails -> Expr {
+        var e = both()?
+        while takeName("or") {
+            operator()?
+            e = .or(e, both()?)
+        }
+        e
+    }
+
+    mutating fun both() fails -> Expr {
+        var e = negated()?
+        while takeName("and") {
+            operator()?
+            e = .and(e, negated()?)
+        }
+        e
+    }
+
+    mutating fun negated() fails -> Expr {
+        if takeName("not") {
+            deeper()?
+            let e = negated()?
+            nest -= 1
+            return ok(.not(e))
+        }
+        comparison()
+    }
+
+    mutating fun comparison() fails -> Expr {
+        let from = line()
+        let e = sum()?
+        var rest: [(String, Expr)] = []
+        loop {
+            var word = ""
+            if kind() == .op && ["==", "!=", "<", ">", "<=", ">="].contains(tokens[at].text) {
+                word = tokens[at].text
+                at += 1
+            } else if takeName("in") {
+                word = "in"
+            } else if isName("not") && look().kind == .name && look().text == "in" {
+                at += 2
+                word = "not in"
+            } else {
+                break
+            }
+            operator()?
+            rest.append((word, sum()?))
+        }
+        if rest.isEmpty { e } else { .compare(e, rest, from) }
+    }
+
+    mutating fun sum() fails -> Expr {
+        var e = concatenation()?
+        while isOp("+") || isOp("-") {
+            operator()?
+            let from = line()
+            let word = tokens[at].text
+            at += 1
+            e = .binary(word, e, concatenation()?, from)
+        }
+        e
+    }
+
+    mutating fun concatenation() fails -> Expr {
+        let e = product()?
+        if !isOp("~") {
+            return ok(e)
+        }
+        var all = [e]
+        while takeOp("~") {
+            operator()?
+            all.append(product()?)
+        }
+        Expr.concat(all)
+    }
+
+    mutating fun product() fails -> Expr {
+        var e = power()?
+        while isOp("*") || isOp("/") || isOp("//") || isOp("%") {
+            operator()?
+            let from = line()
+            let word = tokens[at].text
+            at += 1
+            e = .binary(word, e, power()?, from)
+        }
+        e
+    }
+
+    mutating fun power() fails -> Expr {
+        var e = unary(true)?
+        while isOp("**") {
+            operator()?
+            let from = line()
+            at += 1
+            e = .binary("**", e, unary(true)?, from)
+        }
+        e
+    }
+
+    mutating fun unary(filtered: Bool) fails -> Expr {
+        let from = line()
+        var e = Expr.missing
+        if isOp("-") || isOp("+") {
+            let minus = isOp("-")
+            at += 1
+            deeper()?
+            let inner = unary(false)?
+            nest -= 1
+            e = if minus { .neg(inner, from) } else { .pos(inner, from) }
+        } else {
+            e = primary()?
+        }
+        e = postfix(e)?
+        if filtered { filters(e) } else { e }
+    }
+
+    mutating fun primary() fails -> Expr {
+        let t = tokens[at]
+        when t.kind {
+            .name -> {
+                at += 1
+                when t.text {
+                    "true" | "True" -> .bool(true)
+                    "false" | "False" -> .bool(false)
+                    "none" | "None" -> .null
+                    else -> .name(t.text)
+                }
+            }
+            .string -> {
+                var all: [String] = []
+                while kind() == .string {
+                    all.append(tokens[at].text)
+                    at += 1
+                }
+                Expr.text(all.join())
+            }
+            .int -> {
+                at += 1
+                let n = if t.text.count > 2 && t.text.startsWith("0") && !isDigit(t.text.bytes()[1]) {
+                    let base = when t.text.bytes()[1] | 32 {
+                        120 -> 16
+                        111 -> 8
+                        else -> 2
+                    }
+                    t.text[2:].replace("_", "").parseInt(radix: base)
+                } else {
+                    t.text.parseInt()
+                }
+                let value = n else { _ -> return bad(t.line, "`{t.text}` is not a number this module can hold") }
+                Expr.int(value)
+            }
+            .float -> {
+                at += 1
+                Expr.num(t.text.parseDouble().ok() ?? 0.0)
+            }
+            else -> {
+                if takeOp("(") {
+                    deeper()?
+                    let e = tuple(inParens: true)?
+                    nest -= 1
+                    op(")")?
+                    return ok(e)
+                }
+                if takeOp("[") {
+                    var all: [Expr] = []
+                    while !isOp("]") {
+                        if !all.isEmpty {
+                            op(",")?
+                            if isOp("]") {
+                                break
+                            }
+                        }
+                        all.append(expression()?)
+                    }
+                    op("]")?
+                    return ok(.list(all))
+                }
+                if takeOp("{{") {
+                    var all: [(Expr, Expr)] = []
+                    while !isOp("}}") {
+                        if !all.isEmpty {
+                            op(",")?
+                            if isOp("}}") {
+                                break
+                            }
+                        }
+                        let key = expression()?
+                        op(":")?
+                        all.append((key, expression()?))
+                    }
+                    op("}}")?
+                    return ok(.dict(all))
+                }
+                bad(t.line, "an expression is expected, not {here()}")
+            }
+        }
+    }
+
+    /// What may follow a value: `.name`, `[place]`, `(values)`.
+    mutating fun postfix(e0: Expr) fails -> Expr {
+        var e = e0
+        loop {
+            let from = line()
+            if takeOp(".") {
+                operator()?
+                let t = tokens[at]
+                at += 1
+                e = when t.kind {
+                    .name -> .attr(e, t.text, from)
+                    .int -> .item(e, .int(t.text.parseInt().ok() ?? 0), from)
+                    else -> return bad(from, "a name is expected after `.`")
+                }
+            } else if takeOp("[") {
+                operator()?
+                e = subscript(e, from)?
+                op("]")?
+            } else if isOp("(") {
+                operator()?
+                e = .call(e, values()?, from)
+            } else {
+                break
+            }
+        }
+        e
+    }
+
+    mutating fun subscript(e: Expr, from: Int) fails -> Expr {
+        var bounds: [Expr] = []
+        var current = Expr.missing
+        while !isOp("]") {
+            if takeOp(":") {
+                bounds.append(current)
+                current = .missing
+            } else {
+                current = expression()?
+                if !isOp(":") && !isOp("]") {
+                    return bad(line(), "`]` is expected, not {here()}")
+                }
+            }
+        }
+        if bounds.isEmpty {
+            if let .missing = current {
+                return bad(from, "an expression is expected between `[` and `]`")
+            }
+            return ok(.item(e, current, from))
+        }
+        bounds.append(current)
+        if bounds.count > 3 {
+            return bad(from, "a slice has at most three parts")
+        }
+        Expr.slice(e, bounds, from)
+    }
+
+    mutating fun values() fails -> Given {
+        var g = Given()
+        op("(")?
+        var first = true
+        while !isOp(")") {
+            if !first {
+                op(",")?
+                if isOp(")") {
+                    break
+                }
+            }
+            first = false
+            if takeOp("*") {
+                g.more.append(expression()?)
+            } else if takeOp("**") {
+                g.moreNamed.append(expression()?)
+            } else if kind() == .name && look().kind == .op && look().text == "=" {
+                let key = name()?
+                at += 1
+                g.named.append((key, expression()?))
+            } else {
+                if !g.named.isEmpty {
+                    return bad(line(), "a value without a name follows one with a name")
+                }
+                g.pos.append(expression()?)
+            }
+        }
+        op(")")?
+        g
+    }
+
+    /// The filters and tests after a value. With `named`, the first filter has no `|` before it.
+    mutating fun filters(e0: Expr, named: Bool = false) fails -> Expr {
+        var e = e0
+        var bare = named
+        loop {
+            let from = line()
+            if bare || takeOp("|") {
+                bare = false
+                operator()?
+                var word = name()?
+                while takeOp(".") {
+                    word += "." + name()?
+                }
+                e = .filter(e, word, if isOp("(") { values()? } else { Given() }, from)
+            } else if takeName("is") {
+                operator()?
+                let negated = takeName("not")
+                let word = name()?
+                var g = Given()
+                if isOp("(") {
+                    g = values()?
+                } else if startsValue() {
+                    let value = primary()?
+                    g.pos.append(postfix(value)?)
+                }
+                e = .test(e, word, g, from)
+                if negated {
+                    e = .not(e)
+                }
+            } else if isOp("(") {
+                operator()?
+                e = .call(e, values()?, from)
+            } else {
+                break
+            }
+        }
+        e
+    }
+
+    /// Whether the token here begins the value of a test, as in `x is divisibleby 3`.
+    fun startsValue() -> Bool = when kind() {
+        .string | .int | .float -> true
+        .name -> !["else", "or", "and", "is", "if", "in", "not"].contains(tokens[at].text)
+        .op -> isOp("[") || isOp("{{")
+        else -> false
+    }
+}
+
+// ---------- values ----------
+
+// (Lists, dictionaries and scopes can come to hold themselves. `ChatTemplate.render` empties those
+// that were changed after they were made, so nothing stays behind.)
+
+/// A list, which `append` changes in place wherever it is known, as in Python.
+@allow(cycle)
+class Items {
+    all: [Value] = []
+    // whether the machine empties it at the end
+    kept: Bool = false
+}
+
+/// A dictionary, in the order its keys were written.
+@allow(cycle)
+class Dict {
+    keys: [Value] = []
+    values: [Value] = []
+    places: [String: Int] = [:]
+    kept: Bool = false
+
+    fun get(key: String) -> Value? = places.get(key).map { values[it] }
+
+    fun set(name: String, key: Value, value: Value) {
+        if let i = places.get(name) {
+            values[i] = value
+            return
+        }
+        places[name] = keys.count
+        keys.append(key)
+        values.append(value)
+    }
+
+    fun remove(name: String) -> Value? {
+        let i = places.get(name)?
+        let old = values[i]
+        let ks = keys
+        let vs = values
+        keys = []
+        values = []
+        var left: [String: Int] = [:]
+        for n in places.keys() {
+            let p = places[n]
+            if p != i {
+                left[n] = if p > i { p - 1 } else { p }
+            }
+        }
+        for k in 0..<ks.count {
+            if k != i {
+                keys.append(ks[k])
+                values.append(vs[k])
+            }
+        }
+        places = left
+        some(old)
+    }
+}
+
+/// The names a part of the template sees, its own first.
+@allow(cycle)
+class Scope {
+    vars: [String: Value] = [:]
+    outer: Scope? = nil
+}
+
+/// A macro, with the scope it was written in.
+@allow(cycle)
+class Macro {
+    made: Function
+    home: Scope
+}
+
+/// Where a `for` stands.
+@allow(cycle)
+class Round {
+    at: Int = 0
+    all: [Value]
+}
+
+enum Value {
+    // nothing, with the name that was looked for
+    undefined(String)
+    null
+    bool(Bool)
+    int(Int)
+    num(Double)
+    str(Marked)
+    list(Items)
+    tuple(Items)
+    dict(Dict)
+    // what `namespace` makes
+    space(Dict)
+    macro(Macro)
+    // a method with the value it is of
+    method(Holder, String)
+    function(String)
+    round(Round)
+}
+
+/// The value a method is of.
+@allow(cycle)
+class Holder {
+    value: Value
+}
+
+/// The values of a call.
+struct Args {
+    pos: [Value] = []
+    named: [(String, Value)] = []
+
+    /// The value at place `i` or with the name `name`.
+    fun get(i: Int, name: String) -> Value? {
+        if i >= 0 && i < pos.count {
+            return some(pos[i])
+        }
+        for (k, v) in named {
+            if k == name {
+                return some(v)
+            }
+        }
+        nil
+    }
+}
+
+fun own(text: String) -> Value = .str(Marked(text: text))
+
+fun listOf(all: [Value]) -> Value = .list(Items(all: all))
+
+fun tupleOf(all: [Value]) -> Value = .tuple(Items(all: all))
+
+/// A value from outside: its texts are marked so.
+fun given(v: json.Value) -> Value = when v {
+    .null -> .null
+    .bool(b) -> .bool(b)
+    .num(x) -> if x == x.floor() && x.abs() < 9.0e18 { .int(Int(x)) } else { .num(x) }
+    .str(s) -> .str(foreign(s))
+    .arr(xs) -> listOf(xs.map { given(it) })
+    .obj(m) -> {
+        let d = Dict()
+        for k in m.keys() {
+            d.set("s" + k, .str(foreign(k)), given(m[k]))
+        }
+        Value.dict(d)
+    }
+}
+
+/// The name of a key in [Dict]: equal keys have the same.
+fun nameOf(v: Value) -> String? = when v {
+    .str(s) -> "s" + s.text
+    .int(n) -> "n{n}"
+    .bool(b) -> if b { "n1" } else { "n0" }
+    .num(x) -> if x == x.floor() && x.abs() < 9.0e18 { "n{Int(x)}" } else { "f{x}" }
+    .null -> "z"
+    .tuple(t) -> {
+        var s = "t"
+        for x in t.all {
+            let n = nameOf(x)?
+            s += "{n.count}:{n}"
+        }
+        s
+    }
+    else -> nil
+}
+
+/// Takes one from `left` for each value in `v`, and stops below 0.
+fun countAll(v: Value, inout left: Int, deep: Int) {
+    if left < 0 || deep > MAX_NEST {
+        return
+    }
+    left -= 1
+    when v {
+        .list(l) | .tuple(l) -> {
+            for x in l.all {
+                countAll(x, &left, deep + 1)
+            }
+        }
+        .dict(d) | .space(d) -> {
+            for x in d.values {
+                countAll(x, &left, deep + 1)
+            }
+            left -= d.keys.count
+        }
+        .str(s) -> left -= s.text.byteCount() / 8
+        else -> {}
+    }
+}
+
+fun isTrue(v: Value) -> Bool = when v {
+    .undefined(_) | .null -> false
+    .bool(b) -> b
+    .int(n) -> n != 0
+    .num(x) -> x != 0.0
+    .str(s) -> !s.isEmpty
+    .list(l) | .tuple(l) -> !l.all.isEmpty
+    .dict(d) -> !d.keys.isEmpty
+    else -> true
+}
+
+/// What Python calls the type of a value, for messages.
+fun typeName(v: Value) -> String = when v {
+    .undefined(_) -> "Undefined"
+    .null -> "None"
+    .bool(_) -> "bool"
+    .int(_) -> "int"
+    .num(_) -> "float"
+    .str(_) -> "str"
+    .list(_) -> "list"
+    .tuple(_) -> "tuple"
+    .dict(_) -> "dict"
+    .space(_) -> "namespace"
+    .macro(_) -> "macro"
+    .method(_, _) -> "method"
+    .function(_) -> "function"
+    .round(_) -> "loop"
+}
+
+/// A number as a `Double`; `nil` if the value is none.
+fun numberOf(v: Value) -> Double? = when v {
+    .int(n) -> Double(n)
+    .num(x) -> x
+    .bool(b) -> if b { 1.0 } else { 0.0 }
+    else -> nil
+}
+
+/// A whole number: an `int` or a `bool`.
+fun wholeOf(v: Value) -> Int? = when v {
+    .int(n) -> n
+    .bool(b) -> if b { 1 } else { 0 }
+    else -> nil
+}
+
+fun isSame(a: Value, b: Value, deep: Int = 0) -> Bool {
+    if deep > MAX_NEST {
+        return false
+    }
+    when (a, b) {
+        (.undefined(_), .undefined(_)) -> true
+        (.null, .null) -> true
+        (.str(x), .str(y)) -> x.text == y.text
+        (.int(x), .int(y)) -> x == y
+        (.list(x), .list(y)) -> sameAll(x.all, y.all, deep + 1)
+        (.tuple(x), .tuple(y)) -> sameAll(x.all, y.all, deep + 1)
+        (.dict(x), .dict(y)) -> {
+            if x.keys.count != y.keys.count {
+                return false
+            }
+            for name in x.places.keys() {
+                let other = y.get(name) else { return false }
+                if !isSame(x.values[x.places[name]], other, deep + 1) {
+                    return false
+                }
+            }
+            true
+        }
+        (.space(x), .space(y)) -> x.isSame(y)
+        (.macro(x), .macro(y)) -> x.isSame(y)
+        else -> {
+            if let x = numberOf(a) {
+                if let y = numberOf(b) {
+                    return x == y
+                }
+            }
+            false
+        }
+    }
+}
+
+fun sameAll(a: [Value], b: [Value], deep: Int) -> Bool {
+    if a.count != b.count {
+        return false
+    }
+    for i in 0..<a.count {
+        if !isSame(a[i], b[i], deep) {
+            return false
+        }
+    }
+    true
+}
+
+/// -1, 0 or 1 as `a` comes before `b`, is equal, or comes after; `nil`: they have no order.
+fun order(a: Value, b: Value, deep: Int = 0) -> Int? {
+    when (a, b) {
+        (.int(x), .int(y)) -> some(if x < y { -1 } else if x > y { 1 } else { 0 })
+        (.str(x), .str(y)) -> some(if x.text < y.text { -1 } else if x.text == y.text { 0 } else { 1 })
+        (.list(x), .list(y)) | (.tuple(x), .tuple(y)) -> {
+            if deep > MAX_NEST {
+                return nil
+            }
+            for i in 0..<x.all.count.min(y.all.count) {
+                let c = order(x.all[i], y.all[i], deep + 1)?
+                if c != 0 {
+                    return some(c)
+                }
+            }
+            some(if x.all.count < y.all.count { -1 } else if x.all.count > y.all.count { 1 } else { 0 })
+        }
+        else -> {
+            let x = numberOf(a)?
+            let y = numberOf(b)?
+            some(if x < y { -1 } else if x > y { 1 } else { 0 })
+        }
+    }
+}
+
+// ---------- values as text ----------
+
+/// A `Double` as Python writes it.
+fun floatText(x: Double) -> String {
+    if x.isNan() {
+        return "nan"
+    }
+    let s = "{x}"
+    if s.contains("inf") {
+        return if x < 0.0 { "-inf" } else { "inf" }
+    }
+    let (digits, power) = s.splitOnce("e") else { return s }
+    let minus = power.startsWith("-")
+    let n = if minus { power[1:] } else { power.removePrefix("+") }
+    digits.removeSuffix(".0") + (if minus { "e-" } else { "e+" }) + (if n.count < 2 { "0" + n } else { n })
+}
+
+/// Collects the text of a value; `foreign` once a text that came in was among it.
+struct Pen {
+    parts: [String] = []
+    foreign: Bool = false
+
+    mutating fun add(s: String) {
+        parts.append(s)
+    }
+
+    fun made() -> Marked {
+        let text = parts.join()
+        Marked(text: text, marks: if foreign && !text.isEmpty { [0] } else { [] })
+    }
+
+    /// A value as Python's `repr` writes it.
+    mutating fun value(v: Value, deep: Int = 0) {
+        if deep > MAX_NEST {
+            add("...")
+            return
+        }
+        when v {
+            .undefined(_) -> add("Undefined")
+            .null -> add("None")
+            .bool(b) -> add(if b { "True" } else { "False" })
+            .int(n) -> add("{n}")
+            .num(x) -> add(floatText(x))
+            .str(s) -> {
+                foreign = foreign || s.foreign
+                add(quoted(s.text))
+            }
+            .list(l) -> all("[", l.all, "]", deep)
+            .tuple(l) -> all("(", l.all, if l.all.count == 1 { ",)" } else { ")" }, deep)
+            .dict(d) -> pairs(d, deep)
+            .space(d) -> {
+                add("<Namespace ")
+                pairs(d, deep)
+                add(">")
+            }
+            .macro(m) -> add("<Macro {quoted(m.made.name)}>")
+            .method(_, name) | .function(name) -> add("<function {name}>")
+            .round(r) -> add("<LoopContext {r.at + 1}/{r.all.count}>")
+        }
+    }
+
+    mutating fun all(open: String, xs: [Value], close: String, deep: Int) {
+        add(open)
+        for (i, x) in xs.enumerate() {
+            if i > 0 {
+                add(", ")
+            }
+            value(x, deep + 1)
+        }
+        add(close)
+    }
+
+    mutating fun pairs(d: Dict, deep: Int) {
+        add("{{")
+        for i in 0..<d.keys.count {
+            if i > 0 {
+                add(", ")
+            }
+            value(d.keys[i], deep + 1)
+            add(": ")
+            value(d.values[i], deep + 1)
+        }
+        add("}}")
+    }
+}
+
+/// A text as Python's `repr` writes it.
+fun quoted(s: String) -> String {
+    let q = if s.contains("'") && !s.contains("\"") { "\"" } else { "'" }
+    var out = [q]
+    for c in s.chars() {
+        let n = Int(c)
+        out.append(when n {
+            92 -> "\\\\"
+            10 -> "\\n"
+            13 -> "\\r"
+            9 -> "\\t"
+            39 -> if q == "'" { "\\'" } else { "'" }
+            else -> if n < 32 || (n >= 127 && n <= 160) || n == 173 { "\\x{n:02x}" } else { c.toString() }
+        })
+    }
+    out.append(q)
+    out.join()
+}
+
+/// A value as `{{ … }}` writes it.
+fun shown(v: Value) -> Marked = when v {
+    .str(s) -> s
+    .undefined(_) -> Marked()
+    .int(n) -> Marked(text: "{n}")
+    else -> {
+        var pen = Pen()
+        pen.value(v)
+        pen.made()
+    }
+}
+
+/// How `tojson` writes.
+struct JsonStyle {
+    comma: String = ", "
+    colon: String = ": "
+    // the text of one step inwards; `nil`: all on one line
+    indent: String? = nil
+    sorted: Bool = false
+    ascii: Bool = false
+}
+
+fun jsonText(s: String, ascii: Bool) -> String {
+    var plain = true
+    for b in s.bytes() {
+        if b < 32 || b == QUOTE || b == BACKSLASH || (ascii && b >= 127) {
+            plain = false
+            break
+        }
+    }
+    if plain {
+        return "\"{s}\""
+    }
+    var out = ["\""]
+    for c in s.chars() {
+        let n = Int(c)
+        out.append(when n {
+            34 -> "\\\""
+            92 -> "\\\\"
+            10 -> "\\n"
+            13 -> "\\r"
+            9 -> "\\t"
+            8 -> "\\b"
+            12 -> "\\f"
+            else -> {
+                if n < 32 || (ascii && n >= 127 && n < 0x10000) {
+                    "\\u" + "{n:04x}"
+                } else if ascii && n >= 0x10000 {
+                    let m = n - 0x10000
+                    "\\u" + "{0xD800 + (m >> 10):04x}" + "\\u" + "{0xDC00 + (m & 0x3FF):04x}"
+                } else {
+                    c.toString()
+                }
+            }
+        })
+    }
+    out.append("\"")
+    out.join()
+}
+
+/// Writes `v` as JSON; returns what cannot be written, or "".
+fun writeJson(v: Value, style: JsonStyle, inout pen: Pen, deep: Int = 0) -> String {
+    if deep > MAX_NEST {
+        return "values lie more than {MAX_NEST} deep in each other"
+    }
+    when v {
+        .null -> pen.add("null")
+        .bool(b) -> pen.add(if b { "true" } else { "false" })
+        .int(n) -> pen.add("{n}")
+        .num(x) -> pen.add(jsonNumber(x))
+        .str(s) -> {
+            pen.foreign = pen.foreign || s.foreign
+            pen.add(jsonText(s.text, style.ascii))
+        }
+        .list(l) | .tuple(l) -> {
+            if l.all.isEmpty {
+                pen.add("[]")
+                return ""
+            }
+            pen.add("[")
+            for (i, x) in l.all.enumerate() {
+                pen.add((if i > 0 { style.comma } else { "" }) + lineAt(style, deep + 1))
+                let why = writeJson(x, style, &pen, deep + 1)
+                if !why.isEmpty {
+                    return why
+                }
+            }
+            pen.add(lineAt(style, deep) + "]")
+        }
+        .dict(d) -> {
+            if d.keys.isEmpty {
+                pen.add("{{}}")
+                return ""
+            }
+            var places = List.filled(d.keys.count, 0)
+            for i in 0..<places.count {
+                places[i] = i
+            }
+            if style.sorted {
+                places = sortedBy(d.keys, false) ?? places
+            }
+            pen.add("{{")
+            for (n, i) in places.enumerate() {
+                pen.add((if n > 0 { style.comma } else { "" }) + lineAt(style, deep + 1))
+                let key = when d.keys[i] {
+                    .str(s) -> {
+                        pen.foreign = pen.foreign || s.foreign
+                        s.text
+                    }
+                    .int(k) -> "{k}"
+                    .bool(b) -> if b { "true" } else { "false" }
+                    .null -> "null"
+                    .num(x) -> jsonNumber(x)
+                    else -> return "a {typeName(d.keys[i])} is no key in JSON"
+                }
+                pen.add(jsonText(key, style.ascii) + style.colon)
+                let why = writeJson(d.values[i], style, &pen, deep + 1)
+                if !why.isEmpty {
+                    return why
+                }
+            }
+            pen.add(lineAt(style, deep) + "}}")
+        }
+        .undefined(name) -> return "`{name}` is undefined and has no JSON"
+        else -> return "a {typeName(v)} has no JSON"
+    }
+    ""
+}
+
+fun jsonNumber(x: Double) -> String = when floatText(x) {
+    "nan" -> "NaN"
+    "inf" -> "Infinity"
+    "-inf" -> "-Infinity"
+    else -> floatText(x)
+}
+
+fun lineAt(style: JsonStyle, deep: Int) -> String = when style.indent {
+    some(step) -> "\n" + step.repeat(deep)
+    nil -> ""
+}
+
+/// The places of `keys` in order, equal ones as they stand; `nil` if two have no order.
+fun sortedBy(keys: [Value], reverse: Bool) -> [Int]? {
+    var places: [Int] = []
+    for i in 0..<keys.count {
+        places.append(i)
+    }
+    var width = 1
+    while width < places.count {
+        var next: [Int] = []
+        var lo = 0
+        while lo < places.count {
+            let mid = (lo + width).min(places.count)
+            let hi = (mid + width).min(places.count)
+            var a = lo
+            var b = mid
+            while a < mid && b < hi {
+                let c = order(keys[places[a]], keys[places[b]])?
+                if if reverse { c < 0 } else { c > 0 } {
+                    next.append(places[b])
+                    b += 1
+                } else {
+                    next.append(places[a])
+                    a += 1
+                }
+            }
+            next.addAll(places[a:mid])
+            next.addAll(places[b:hi])
+            lo = hi
+        }
+        places = next
+        width *= 2
+    }
+    some(places)
+}
+
+// ---------- running ----------
+
+enum Flow {
+    on
+    stop
+    next
+}
+
+const FUNCTIONS = ["raise_exception", "namespace", "range", "dict", "strftime_now"]
+
+const TEXT_METHODS = ["split", "rsplit", "splitlines", "strip", "lstrip", "rstrip", "startswith", "endswith", "replace", "lower", "upper",
+    "title", "capitalize", "swapcase", "find", "rfind", "index", "count", "join", "isdigit", "isnumeric", "isdecimal", "isalpha", "isalnum",
+    "isspace", "isupper", "islower", "zfill", "format", "removeprefix", "removesuffix", "partition", "rpartition", "ljust", "rjust", "center",
+    "casefold"]
+
+const DICT_METHODS = ["items", "keys", "values", "get", "pop", "update", "copy", "setdefault", "clear"]
+
+const LIST_METHODS = ["append", "extend", "insert", "pop", "remove", "index", "count", "reverse", "copy", "clear", "sort"]
+
+/// Runs a template.
+class Machine {
+    now: Double? = nil
+    out: [Marked] = []
+    // the scopes that macros hold
+    homes: [Scope] = []
+    // the lists and dictionaries that were changed after they were made
+    lists: [Items] = []
+    dicts: [Dict] = []
+    // the text for `Expr.body`
+    hole: Marked = Marked()
+    steps: Int = 0
+    calls: Int = 0
+    made: Int = 0
+
+    fun keep(d: Dict) {
+        if !d.kept {
+            d.kept = true
+            dicts.append(d)
+        }
+    }
+
+    /// Empties what may hold itself.
+    fun letGo() {
+        for s in homes {
+            s.vars = [:]
+        }
+        for l in lists {
+            l.all = []
+        }
+        for d in dicts {
+            d.keys = []
+            d.values = []
+            d.places = [:]
+        }
+    }
+
+    fun step(line: Int) fails {
+        steps += 1
+        if steps > MAX_STEPS {
+            return bad(line, "the template takes more than {MAX_STEPS} steps")
+        }
+    }
+
+    /// Counts what is about to be made.
+    fun spend(n: Int, line: Int) fails {
+        if n > MAX_MADE - made {
+            return bad(line, "the template makes too much: its texts and lists grow without end")
+        }
+        made += n
+    }
+
+    /// Counts everything in a value, before something goes through all of it. (A list that has another
+    /// one twice, which has a third one twice, and so on, is small but has no end.)
+    fun weigh(v: Value, line: Int) fails {
+        when v {
+            .list(_) | .tuple(_) | .dict(_) | .space(_) -> {
+                var left = MAX_MADE - made
+                countAll(v, &left, 0)
+                spend(MAX_MADE - made - left, line)?
+            }
+            else -> {}
+        }
+    }
+
+    /// [shown], for a value of any size.
+    fun say(v: Value, line: Int) fails -> Marked {
+        weigh(v, line)?
+        shown(v)
+    }
+
+    /// [joined], for texts of any size.
+    fun glue(parts: [Marked], line: Int) fails -> Marked {
+        var n = 0
+        for p in parts {
+            n += p.text.byteCount()
+        }
+        spend(n / 8 + parts.count, line)?
+        joined(parts)
+    }
+
+    fun show(m: Marked) fails {
+        spend(m.text.byteCount() / 8 + 1, 0)?
+        out.append(m)
+    }
+
+    /// What `body` writes.
+    fun caught(body: [Stmt], s: Scope) fails -> Marked {
+        let before = out
+        out = []
+        run(body, s)?
+        let made = glue(out, 0)?
+        out = before
+        made
+    }
+
+    fun find(name: String, s: Scope) -> Value {
+        var at = some(s)
+        while let here = at {
+            if let v = here.vars.get(name) {
+                return v
+            }
+            at = here.outer
+        }
+        if FUNCTIONS.contains(name) { .function(name) } else { .undefined(name) }
+    }
+
+    fun set(to: Target, v: Value, s: Scope, line: Int) fails {
+        when to {
+            .name(name) -> s.vars[name] = v
+            .field(name, key) -> {
+                if let .space(d) = find(name, s) {
+                    keep(d)
+                    d.set("s" + key, own(key), v)
+                } else {
+                    return bad(line, "`{name}` is no namespace, so `{name}.{key}` cannot be set")
+                }
+            }
+            .tuple(all) -> {
+                let vs = elements(v, line)?
+                if vs.count != all.count {
+                    return bad(line, "{vs.count} values for {all.count} names")
+                }
+                for (i, t) in all.enumerate() {
+                    set(t, vs[i], s, line)?
+                }
+            }
+        }
+    }
+
+    fun run(body: [Stmt], s: Scope) fails -> Flow {
+        for st in body {
+            step(0)?
+            when st {
+                .text(t) -> show(Marked(text: t))?
+                .show(e) -> show(say(value(e, s)?, 0)?)?
+                .set(to, e, line) -> set(to, value(e, s)?, s, line)?
+                .capture(to, filters, inside, line) -> {
+                    let before = hole
+                    hole = caught(inside, Scope(outer: s))?
+                    let v = value(filters, s)?
+                    hole = before
+                    set(to, v, s, line)?
+                }
+                .when(test, yes, no) -> {
+                    let flow = run(if isTrue(value(test, s)?) { yes } else { no }, s)?
+                    if flow != .on {
+                        return ok(flow)
+                    }
+                }
+                .each(to, over, only, inside, other, line) -> each(to, over, only, inside, other, line, s)?
+                .macro(f) -> {
+                    s.vars[f.name] = .macro(Macro(made: f, home: s))
+                    homes.append(s)
+                }
+                .call(e, f, line) -> {
+                    let caller = Value.macro(Macro(made: f, home: s))
+                    if let .call(callee, g, at) = e {
+                        var a = args(g, s, at)?
+                        a.named.append(("caller", caller))
+                        show(say(call(value(callee, s)?, a, at)?, at)?)?
+                    } else {
+                        return bad(line, "`call` needs a call of a macro")
+                    }
+                }
+                .filtered(e, inside) -> {
+                    let before = hole
+                    hole = caught(inside, Scope(outer: s))?
+                    let v = value(e, s)?
+                    hole = before
+                    show(say(v, 0)?)?
+                }
+                .with(sets, inside, line) -> {
+                    let inner = Scope(outer: s)
+                    for (to, e) in sets {
+                        set(to, value(e, s)?, inner, line)?
+                    }
+                    let flow = run(inside, inner)?
+                    if flow != .on {
+                        return ok(flow)
+                    }
+                }
+                .group(inside) -> {
+                    let made = caught(inside, Scope(outer: s))?
+                    show(made)?
+                }
+                .run(e) -> { let _ = value(e, s)? }
+                .stop -> return ok(.stop)
+                .next -> return ok(.next)
+            }
+        }
+        Flow.on
+    }
+
+    fun each(to: Target, over: Expr, only: Expr, inside: [Stmt], other: [Stmt], line: Int, s: Scope) fails {
+        var all = elements(value(over, s)?, line)?
+        if let .missing = only {
+        } else {
+            var kept: [Value] = []
+            for v in all {
+                let inner = Scope(outer: s)
+                set(to, v, inner, line)?
+                if isTrue(value(only, inner)?) {
+                    kept.append(v)
+                }
+            }
+            all = kept
+        }
+        if all.isEmpty {
+            run(other, Scope(outer: s))?
+            return
+        }
+        let round = Round(all: all)
+        for i in 0..<all.count {
+            round.at = i
+            let inner = Scope(vars: ["loop": .round(round)], outer: s)
+            set(to, all[i], inner, line)?
+            if run(inside, inner)? == .stop {
+                break
+            }
+        }
+    }
+
+    /// What a `for` goes over.
+    fun elements(v: Value, line: Int) fails -> [Value] = when v {
+        .list(l) | .tuple(l) -> {
+            spend(l.all.count, line)?
+            l.all
+        }
+        .dict(d) -> d.keys
+        .undefined(_) -> []
+        .str(s) -> {
+            spend(s.text.byteCount(), line)?
+            letters(s)
+        }
+        else -> bad(line, "a {typeName(v)} cannot be gone through")
+    }
+
+    fun args(g: Given, s: Scope, line: Int) fails -> Args {
+        var a = Args()
+        for e in g.pos {
+            a.pos.append(value(e, s)?)
+        }
+        for e in g.more {
+            a.pos.addAll(elements(value(e, s)?, line)?)
+        }
+        for (k, e) in g.named {
+            a.named.append((k, value(e, s)?))
+        }
+        for e in g.moreNamed {
+            if let .dict(d) = value(e, s)? {
+                for i in 0..<d.keys.count {
+                    a.named.append(((say(d.keys[i], line)?).text, d.values[i]))
+                }
+            } else {
+                return bad(line, "`**` needs a dictionary")
+            }
+        }
+        a
+    }
+
+    fun value(e: Expr, s: Scope) fails -> Value {
+        step(0)?
+        when e {
+            .null -> .null
+            .bool(b) -> .bool(b)
+            .int(n) -> .int(n)
+            .num(x) -> .num(x)
+            .text(t) -> own(t)
+            .name(name) -> find(name, s)
+            .list(all) -> listOf(values(all, s)?)
+            .tuple(all) -> tupleOf(values(all, s)?)
+            .dict(all) -> {
+                let d = Dict()
+                for (k, v) in all {
+                    let key = value(k, s)?
+                    weigh(key, 0)?
+                    let name = nameOf(key) else { return bad(0, "a {typeName(key)} cannot be a key") }
+                    d.set(name, key, value(v, s)?)
+                }
+                Value.dict(d)
+            }
+            .attr(of, name, line) -> attribute(value(of, s)?, name, line)?
+            .item(of, place, line) -> item(value(of, s)?, value(place, s)?, line)?
+            .slice(of, bounds, line) -> {
+                var at: [Int?] = []
+                for b in bounds {
+                    let v = if let .missing = b { Value.null } else { value(b, s)? }
+                    if let .null = v {
+                        at.append(nil)
+                    } else {
+                        let n = wholeOf(v) else { return bad(line, "a slice needs whole numbers, not a {typeName(v)}") }
+                        at.append(some(n))
+                    }
+                }
+                slice(value(of, s)?, at, line)?
+            }
+            .call(callee, g, line) -> {
+                let f = value(callee, s)?
+                call(f, args(g, s, line)?, line)?
+            }
+            .filter(of, name, g, line) -> {
+                let v = value(of, s)?
+                filter(v, name, args(g, s, line)?, line)?
+            }
+            .test(of, name, g, line) -> {
+                let v = value(of, s)?
+                Value.bool(test(v, name, args(g, s, line)?, line)?)
+            }
+            .not(of) -> .bool(!isTrue(value(of, s)?))
+            .neg(of, line) -> when value(of, s)? {
+                .int(n) if n != Int.MIN -> .int(0 - n)
+                .num(x) -> .num(-x)
+                .bool(b) -> .int(if b { -1 } else { 0 })
+                else -> bad(line, "`-` needs a number")
+            }
+            .pos(of, line) -> {
+                let v = value(of, s)?
+                if numberOf(v) == nil {
+                    return bad(line, "`+` needs a number")
+                }
+                v
+            }
+            .and(a, b) -> {
+                let v = value(a, s)?
+                if isTrue(v) { value(b, s)? } else { v }
+            }
+            .or(a, b) -> {
+                let v = value(a, s)?
+                if isTrue(v) { v } else { value(b, s)? }
+            }
+            .binary(op, a, b, line) -> {
+                let x = value(a, s)?
+                combine(op, x, value(b, s)?, line)?
+            }
+            .concat(all) -> {
+                var parts: [Marked] = []
+                for v in values(all, s)? {
+                    parts.append(say(v, 0)?)
+                }
+                Value.str(glue(parts, 0)?)
+            }
+            .compare(first, rest, line) -> {
+                var a = value(first, s)?
+                for (op, e2) in rest {
+                    let b = value(e2, s)?
+                    if !compares(op, a, b, line)? {
+                        return ok(.bool(false))
+                    }
+                    a = b
+                }
+                Value.bool(true)
+            }
+            .cond(test, yes, no) -> value(if isTrue(value(test, s)?) { yes } else { no }, s)?
+            .missing -> .undefined("the other part of `if`")
+            .body -> .str(hole)
+        }
+    }
+
+    fun values(all: [Expr], s: Scope) fails -> [Value] {
+        var out: [Value] = []
+        for e in all {
+            out.append(value(e, s)?)
+        }
+        out
+    }
+
+    fun compares(op: String, a: Value, b: Value, line: Int) fails -> Bool = when op {
+        "==" -> same(a, b, line)?
+        "!=" -> !same(a, b, line)?
+        "in" -> has(b, a, line)?
+        "not in" -> !has(b, a, line)?
+        else -> {
+            if let .undefined(name) = a {
+                return bad(line, "`{name}` is undefined")
+            }
+            if let .undefined(name) = b {
+                return bad(line, "`{name}` is undefined")
+            }
+            weigh(a, line)?
+            weigh(b, line)?
+            let c = order(a, b) else { return bad(line, "`{op}` between a {typeName(a)} and a {typeName(b)}") }
+            when op {
+                "<" -> c < 0
+                ">" -> c > 0
+                "<=" -> c <= 0
+                else -> c >= 0
+            }
+        }
+    }
+
+    fun same(a: Value, b: Value, line: Int) fails -> Bool {
+        weigh(a, line)?
+        weigh(b, line)?
+        isSame(a, b)
+    }
+
+    /// Whether `x` is in `all`.
+    fun has(all: Value, x: Value, line: Int) fails -> Bool = when all {
+        .str(s) -> {
+            if let .str(part) = x {
+                s.text.contains(part.text)
+            } else {
+                bad(line, "a {typeName(x)} cannot be in a str")
+            }
+        }
+        .dict(d) -> {
+            if undefinedName(x) != nil {
+                return ok(false)
+            }
+            weigh(x, line)?
+            let name = nameOf(x) else { return bad(line, "a {typeName(x)} cannot be a key") }
+            d.places.containsKey(name)
+        }
+        else -> {
+            for v in elements(all, line)? {
+                if same(v, x, line)? {
+                    return ok(true)
+                }
+            }
+            false
+        }
+    }
+
+    fun combine(op: String, a: Value, b: Value, line: Int) fails -> Value {
+        if let .undefined(name) = a {
+            return bad(line, "`{name}` is undefined")
+        }
+        if let .undefined(name) = b {
+            return bad(line, "`{name}` is undefined")
+        }
+        if op == "%" {
+            if let .str(s) = a {
+                return percent(s, b, line)
+            }
+        }
+        when (a, b) {
+            (.str(x), .str(y)) if op == "+" -> {
+                return ok(.str(glue([x, y], line)?))
+            }
+            (.list(x), .list(y)) if op == "+" -> {
+                spend(x.all.count + y.all.count, line)?
+                return ok(listOf(x.all + y.all))
+            }
+            (.tuple(x), .tuple(y)) if op == "+" -> {
+                spend(x.all.count + y.all.count, line)?
+                return ok(tupleOf(x.all + y.all))
+            }
+            else -> {}
+        }
+        if op == "*" {
+            // a text or a list, several times
+            for (v, times) in [(a, b), (b, a)] {
+                let n = (wholeOf(times) ?? -1).max(0)
+                if wholeOf(times) == nil {
+                    continue
+                }
+                when v {
+                    .str(x) -> {
+                        sized(x.text.byteCount() / 8 + 1, line, n)?
+                        return ok(.str(joined(List.filled(n, x))))
+                    }
+                    .list(x) | .tuple(x) -> {
+                        sized(x.all.count.max(1), line, n)?
+                        var all: [Value] = []
+                        for _ in 0..<n {
+                            all.addAll(x.all)
+                        }
+                        return ok(if let .list(_) = v { listOf(all) } else { tupleOf(all) })
+                    }
+                    else -> {}
+                }
+            }
+        }
+        let x = numberOf(a) else { return bad(line, "`{op}` between a {typeName(a)} and a {typeName(b)}") }
+        let y = numberOf(b) else { return bad(line, "`{op}` between a {typeName(a)} and a {typeName(b)}") }
+        if y == 0.0 && (op == "/" || op == "//" || op == "%") {
+            return bad(line, "division by zero")
+        }
+        if op == "/" {
+            return ok(.num(x / y))
+        }
+        if let m = wholeOf(a) {
+            if let n = wholeOf(b) {
+                // whole numbers stay whole; beyond what an `Int` is sure to hold is an error
+                let size = when op {
+                    "+" | "-" -> x.abs() + y.abs()
+                    "*" -> x.abs() * y.abs()
+                    "**" -> if n >= 0 { x.abs().pow(y) } else { 0.0 }
+                    else -> x.abs()
+                }
+                if !(size < 9.0e18) {
+                    return bad(line, "a number is too large")
+                }
+                when op {
+                    "+" -> return ok(.int(m + n))
+                    "-" -> return ok(.int(m - n))
+                    "*" -> return ok(.int(m * n))
+                    "//" -> return ok(.int((m - m.mod(n)) / n))
+                    "%" -> return ok(.int(if n < 0 { 0 - (0 - m).mod(0 - n) } else { m.mod(n) }))
+                    else -> {
+                        if n >= 0 {
+                            var r = 1
+                            if m == 0 || m == 1 {
+                                return ok(.int(if n == 0 { 1 } else { m }))
+                            }
+                            if m == -1 {
+                                return ok(.int(if n % 2 == 0 { 1 } else { -1 }))
+                            }
+                            for _ in 0..<n {
+                                r *= m
+                            }
+                            return ok(.int(r))
+                        }
+                    }
+                }
+            }
+        }
+        Value.num(when op {
+            "+" -> x + y
+            "-" -> x - y
+            "*" -> x * y
+            "//" -> (x / y).floor()
+            "%" -> x - y * (x / y).floor()
+            else -> x.pow(y)
+        })
+    }
+
+    fun sized(n: Int, line: Int, times: Int = 1) fails {
+        spend(if times > MAX_MADE / n.max(1) { MAX_MADE + 1 } else { n * times }, line)?
+    }
+
+    /// `v.name`: a method or a field first, then a key.
+    fun attribute(v: Value, name: String, line: Int) fails -> Value {
+        if let m = method(v, name) {
+            return ok(m)
+        }
+        when v {
+            .undefined(what) -> bad(line, "`{what}` is undefined, so it has no `{name}`")
+            .dict(d) | .space(d) -> d.get("s" + name) ?? .undefined(name)
+            .macro(m) if name == "name" -> own(m.made.name)
+            .round(r) -> {
+                let n = r.all.count
+                when name {
+                    "index0" -> .int(r.at)
+                    "index" -> .int(r.at + 1)
+                    "revindex" -> .int(n - r.at)
+                    "revindex0" -> .int(n - r.at - 1)
+                    "first" -> .bool(r.at == 0)
+                    "last" -> .bool(r.at == n - 1)
+                    "length" -> .int(n)
+                    "previtem" -> if r.at > 0 { r.all[r.at - 1] } else { .undefined("loop.previtem") }
+                    "nextitem" -> if r.at + 1 < n { r.all[r.at + 1] } else { .undefined("loop.nextitem") }
+                    "depth" -> .int(1)
+                    "depth0" -> .int(0)
+                    else -> .undefined(name)
+                }
+            }
+            else -> .undefined(name)
+        }
+    }
+
+    /// The method `name` of a value, if it has one.
+    fun method(v: Value, name: String) -> Value? {
+        let known = when v {
+            .str(_) -> TEXT_METHODS.contains(name)
+            .dict(_) -> DICT_METHODS.contains(name)
+            .list(_) -> LIST_METHODS.contains(name)
+            .tuple(_) -> name == "index" || name == "count"
+            .round(_) -> name == "cycle"
+            else -> false
+        }
+        if known { some(.method(Holder(value: v), name)) } else { nil }
+    }
+
+    /// `v[place]`: a key or a place first, then a method.
+    fun item(v: Value, place: Value, line: Int) fails -> Value {
+        when v {
+            .undefined(what) -> return bad(line, "`{what}` is undefined, so it has no `{(say(place, line)?).text}`")
+            .dict(d) -> {
+                weigh(place, line)?
+                if let name = nameOf(place) {
+                    if let x = d.get(name) {
+                        return ok(x)
+                    }
+                }
+            }
+            .list(l) | .tuple(l) -> {
+                if let n = wholeOf(place) {
+                    let i = if n < 0 { n + l.all.count } else { n }
+                    return ok(if i >= 0 && i < l.all.count { l.all[i] } else { .undefined("the element {n}") })
+                }
+            }
+            .str(s) -> {
+                if let n = wholeOf(place) {
+                    let count = s.text.count
+                    let i = if n < 0 { n + count } else { n }
+                    return ok(if i >= 0 && i < count { .str(s.slice(i, i + 1)) } else { .undefined("the character {n}") })
+                }
+            }
+            else -> {}
+        }
+        if let .str(name) = place {
+            return attribute(v, name.text, line)
+        }
+        Value.undefined((say(place, line)?).text)
+    }
+
+    fun slice(v: Value, at: [Int?], line: Int) fails -> Value {
+        let count = when v {
+            .str(s) -> s.text.count
+            .list(l) | .tuple(l) -> l.all.count
+            .undefined(name) -> return bad(line, "`{name}` is undefined")
+            else -> return bad(line, "a {typeName(v)} cannot be sliced")
+        }
+        let step = (if at.count > 2 { at[2] } else { nil }) ?? 1
+        if step == 0 {
+            return bad(line, "the step of a slice cannot be 0")
+        }
+        // the first and the last bound, as Python places them
+        let place = { b: Int?, other: Int ->
+            let low = if step < 0 { -1 } else { 0 }
+            let high = if step < 0 { count - 1 } else { count }
+            when b {
+                nil -> other
+                some(n) -> (if n < 0 { n.max(0 - count - 1) + count } else { n }).max(low).min(high)
+            }
+        }
+        let from = place(at[0], if step < 0 { count - 1 } else { 0 })
+        let to = place(at[1], if step < 0 { -1 } else { count })
+        if step == 1 {
+            return ok(when v {
+                .str(s) -> .str(s.slice(from, to))
+                .list(l) -> listOf(if from < to { l.all[from:to] } else { [] })
+                .tuple(l) -> tupleOf(if from < to { l.all[from:to] } else { [] })
+                else -> v
+            })
+        }
+        let all = elements(v, line)?
+        var picked: [Value] = []
+        var i = from
+        while if step > 0 { i < to } else { i > to } {
+            picked.append(all[i])
+            if step > count || step < 0 - count {
+                break
+            }
+            i += step
+        }
+        when v {
+            .str(_) -> .str(joined(picked.map { shown(it) }))
+            .tuple(_) -> tupleOf(picked)
+            else -> listOf(picked)
+        }
+    }
+
+    fun call(f: Value, a: Args, line: Int) fails -> Value {
+        when f {
+            .macro(m) -> callMacro(m, a, line)
+            .method(of, name) -> when of.value {
+                .str(s) -> textMethod(s, name, a, line)
+                .dict(d) -> dictMethod(d, name, a, line)
+                .list(l) | .tuple(l) -> listMethod(l, name, a, line)
+                .round(r) -> if a.pos.isEmpty { bad(line, "`loop.cycle` needs values") } else { a.pos[r.at % a.pos.count] }
+                else -> bad(line, "`{name}` cannot be called")
+            }
+            .function(name) -> function(name, a, line)
+            .undefined(name) -> bad(line, "`{name}` is undefined, so it cannot be called")
+            else -> bad(line, "a {typeName(f)} cannot be called")
+        }
+    }
+
+    fun callMacro(m: Macro, a: Args, line: Int) fails -> Value {
+        calls += 1
+        if calls > MAX_CALLS {
+            return bad(line, "macros call each other more than {MAX_CALLS} deep")
+        }
+        let f = m.made
+        let s = Scope(outer: m.home)
+        var rest = a.named
+        for (i, name) in f.params.enumerate() {
+            if i < a.pos.count {
+                s.vars[name] = a.pos[i]
+                continue
+            }
+            var found = false
+            for (k, (key, v)) in rest.enumerate() {
+                if key == name {
+                    s.vars[name] = v
+                    rest.removeAt(k)
+                    found = true
+                    break
+                }
+            }
+            if !found {
+                s.vars[name] = if let .missing = f.defaults[i] { .undefined(name) } else { value(f.defaults[i], s)? }
+            }
+        }
+        s.vars["varargs"] = tupleOf(if a.pos.count > f.params.count { a.pos[f.params.count:] } else { [] })
+        let more = Dict()
+        for (key, v) in rest {
+            if key == "caller" {
+                s.vars["caller"] = v
+            } else {
+                more.set("s" + key, own(key), v)
+            }
+        }
+        s.vars["kwargs"] = .dict(more)
+        let made = caught(f.body, s)?
+        calls -= 1
+        Value.str(made)
+    }
+
+    fun function(name: String, a: Args, line: Int) fails -> Value {
+        when name {
+            "raise_exception" -> err(Error.msg("the chat template refuses the conversation: {(say(a.get(0, "message") ?? .null, line)?).text}"))
+            "namespace" | "dict" -> {
+                let d = Dict()
+                if let v = a.pos.first() {
+                    if let .dict(first) = v {
+                        copy(first, d)
+                    } else {
+                        return bad(line, "`{name}` needs a dictionary or named values")
+                    }
+                }
+                for (k, v) in a.named {
+                    d.set("s" + k, own(k), v)
+                }
+                if name == "dict" { .dict(d) } else { .space(d) }
+            }
+            "range" -> {
+                var n: [Int] = []
+                for v in a.pos {
+                    let x = wholeOf(v) else { return bad(line, "`range` needs whole numbers, not a {typeName(v)}") }
+                    n.append(x)
+                }
+                let (from, to, step) = when n {
+                    [to] -> (0, to, 1)
+                    [from, to] -> (from, to, 1)
+                    [from, to, step] if step != 0 -> (from, to, step)
+                    else -> return bad(line, "`range` needs one to three numbers, the step not 0")
+                }
+                let far = (Double(to) - Double(from)) / Double(step)
+                if far > Double(MAX_RANGE) {
+                    return bad(line, "`range` gives at most {MAX_RANGE} numbers")
+                }
+                var all: [Value] = []
+                var i = from
+                for _ in 0..<Int(far.ceil()).max(0) {
+                    all.append(.int(i))
+                    i += step
+                }
+                listOf(all)
+            }
+            else -> {
+                let format = (say(a.get(0, "format") ?? .null, line)?).text
+                own(timeText(date.local(now ?? time.now()), format))
+            }
+        }
+    }
+
+    fun copy(from: Dict, to: Dict) {
+        for name in from.places.keys() {
+            let i = from.places[name]
+            to.set(name, from.keys[i], from.values[i])
+        }
+    }
+
+    fun dictMethod(d: Dict, name: String, a: Args, line: Int) fails -> Value {
+        if name == "update" || name == "setdefault" {
+            keep(d)
+        }
+        when name {
+            "items" -> listOf(pairsOf(d))
+            "keys" -> listOf(d.keys)
+            "values" -> listOf(d.values)
+            "copy" -> {
+                let c = Dict()
+                copy(d, c)
+                Value.dict(c)
+            }
+            "clear" -> {
+                d.keys = []
+                d.values = []
+                d.places = [:]
+                Value.null
+            }
+            "update" -> {
+                if let v = a.pos.first() {
+                    if let .dict(more) = v {
+                        copy(more, d)
+                    } else {
+                        return bad(line, "`update` needs a dictionary")
+                    }
+                }
+                for (k, v) in a.named {
+                    d.set("s" + k, own(k), v)
+                }
+                Value.null
+            }
+            else -> {
+                // get, pop, setdefault
+                let key = a.get(0, "key") ?? .null
+                weigh(key, line)?
+                let id = nameOf(key) else { return bad(line, "a {typeName(key)} cannot be a key") }
+                let other = a.get(1, "default")
+                if name == "pop" {
+                    if let v = d.remove(id) ?? other {
+                        return ok(v)
+                    }
+                    return bad(line, "there is no key `{(say(key, line)?).text}` to take out")
+                }
+                if let v = d.get(id) {
+                    return ok(v)
+                }
+                if name == "setdefault" {
+                    d.set(id, key, other ?? .null)
+                }
+                other ?? .null
+            }
+        }
+    }
+
+    fun listMethod(l: Items, name: String, a: Args, line: Int) fails -> Value {
+        let first = a.pos.first()
+        if name == "append" || name == "extend" || name == "insert" {
+            if !l.kept {
+                l.kept = true
+                lists.append(l)
+            }
+        }
+        when name {
+            "append" -> {
+                l.all.append(first ?? .null)
+                Value.null
+            }
+            "extend" -> {
+                let more = elements(first ?? .null, line)?
+                spend(more.count, line)?
+                l.all.addAll(more)
+                Value.null
+            }
+            "insert" -> {
+                let n = wholeOf(first ?? .null) ?? 0
+                let i = (if n < 0 { n + l.all.count } else { n }).max(0).min(l.all.count)
+                l.all.insert(i, a.get(1, "object") ?? .null)
+                Value.null
+            }
+            "pop" -> {
+                let n = wholeOf(first ?? .int(-1)) ?? -1
+                let i = if n < 0 { n + l.all.count } else { n }
+                if i < 0 || i >= l.all.count {
+                    return bad(line, "there is no element {n} to take out")
+                }
+                let v = l.all[i]
+                l.all.removeAt(i)
+                v
+            }
+            "remove" | "index" -> {
+                for (i, v) in l.all.enumerate() {
+                    if same(v, first ?? .null, line)? {
+                        if name == "index" {
+                            return ok(.int(i))
+                        }
+                        l.all.removeAt(i)
+                        return ok(.null)
+                    }
+                }
+                bad(line, "the value is not in the list")
+            }
+            "count" -> {
+                var n = 0
+                for v in l.all {
+                    if same(v, first ?? .null, line)? {
+                        n += 1
+                    }
+                }
+                Value.int(n)
+            }
+            "reverse" -> {
+                l.all = l.all.reversed()
+                Value.null
+            }
+            "sort" -> {
+                weigh(.list(l), line)?
+                let places = sortedBy(l.all, isTrue(a.get(-1, "reverse") ?? .null)) else { return bad(line, "the values have no order") }
+                l.all = places.map { l.all[it] }
+                Value.null
+            }
+            "clear" -> {
+                l.all = []
+                Value.null
+            }
+            else -> listOf(l.all)
+        }
+    }
+
+    fun textMethod(s: Marked, name: String, a: Args, line: Int) fails -> Value {
+        spend(s.text.byteCount() / 8, line)?
+        let word = when a.pos.first() {
+            some(.str(x)) -> some(x)
+            else -> nil
+        }
+        when name {
+            "strip" -> .str(stripped(s, word, true, true))
+            "lstrip" -> .str(stripped(s, word, true, false))
+            "rstrip" -> .str(stripped(s, word, false, true))
+            "lower" | "casefold" -> .str(perPart(s) { it.lowercased() })
+            "upper" -> .str(perPart(s) { it.uppercased() })
+            "title" | "capitalize" | "swapcase" -> {
+                spend(s.text.byteCount(), line)?
+                Value.str(cased(s, name))
+            }
+            "split" | "rsplit" -> {
+                spend(s.text.byteCount(), line)?
+                let most = wholeOf(a.get(1, "maxsplit") ?? .int(-1)) ?? -1
+                var by = word
+                if by == nil {
+                    if let .str(x) = a.get(-1, "sep") ?? .null {
+                        by = some(x)
+                    }
+                }
+                if by.map { it.isEmpty } == some(true) {
+                    return bad(line, "`{name}` by an empty text")
+                }
+                listOf(pieces(s, by?.text, most, name == "rsplit").map { Value.str(it) })
+            }
+            "splitlines" -> {
+                spend(s.text.byteCount(), line)?
+                listOf(linesOf(s).map { Value.str(it) })
+            }
+            "startswith" | "endswith" -> {
+                let all = when a.pos.first() {
+                    some(.tuple(t)) -> t.all
+                    some(v) -> [v]
+                    nil -> return bad(line, "`{name}` needs a text")
+                }
+                for v in all {
+                    if let .str(x) = v {
+                        if if name == "startswith" { s.text.startsWith(x.text) } else { s.text.endsWith(x.text) } {
+                            return ok(.bool(true))
+                        }
+                    } else {
+                        return bad(line, "`{name}` needs a text, not a {typeName(v)}")
+                    }
+                }
+                Value.bool(false)
+            }
+            "removeprefix" -> {
+                let w = (word ?? Marked()).text
+                Value.str(if s.text.startsWith(w) { s.slice(w.count, s.text.count) } else { s })
+            }
+            "removesuffix" -> {
+                let w = (word ?? Marked()).text
+                Value.str(if s.text.endsWith(w) { s.slice(0, s.text.count - w.count) } else { s })
+            }
+            "replace" -> {
+                let by = a.get(1, "new") ?? .null
+                let old = word else { return bad(line, "`replace` needs two texts") }
+                if let .str(new) = by {
+                    return ok(.str(replaced(self, s, old.text, new, wholeOf(a.get(2, "count") ?? .int(-1)) ?? -1, line)?))
+                }
+                bad(line, "`replace` needs two texts, not a {typeName(by)}")
+            }
+            "find" | "index" | "rfind" | "count" -> {
+                let w = word else { return bad(line, "`{name}` needs a text") }
+                if name == "count" {
+                    return ok(.int(if w.isEmpty { s.text.count + 1 } else { s.text.split(w.text).count - 1 }))
+                }
+                let at = if name == "rfind" { lastPlace(s.text, w.text) } else { s.text.find(w.text) }
+                if name == "index" && at == nil {
+                    return bad(line, "the text is not in it")
+                }
+                Value.int(at ?? -1)
+            }
+            "partition" | "rpartition" -> {
+                let w = word else { return bad(line, "`{name}` needs a text") }
+                let at = if name == "partition" { s.text.find(w.text) } else { lastPlace(s.text, w.text) }
+                let i = at else {
+                    return ok(tupleOf(if name == "partition" { [.str(s), own(""), own("")] } else { [own(""), own(""), .str(s)] }))
+                }
+                let e = i + w.text.count
+                tupleOf([.str(s.slice(0, i)), .str(s.slice(i, e)), .str(s.slice(e, s.text.count))])
+            }
+            "join" -> {
+                var parts: [Marked] = []
+                for v in elements(a.pos.first() ?? .null, line)? {
+                    if let .str(x) = v {
+                        if !parts.isEmpty {
+                            parts.append(s)
+                        }
+                        parts.append(x)
+                    } else {
+                        return bad(line, "`join` needs texts, not a {typeName(v)}")
+                    }
+                }
+                Value.str(glue(parts, line)?)
+            }
+            "isdigit" | "isnumeric" | "isdecimal" -> .bool(every(s.text) { it.isNumeric() })
+            "isalpha" -> .bool(every(s.text) { it.isLetter() })
+            "isalnum" -> .bool(every(s.text) { it.isAlphanumeric() })
+            "isspace" -> .bool(every(s.text) { isSpace(it) })
+            "isupper" -> .bool(s.text == s.text.uppercased() && s.text != s.text.lowercased())
+            "islower" -> .bool(s.text == s.text.lowercased() && s.text != s.text.uppercased())
+            "zfill" -> {
+                let n = wholeOf(a.pos.first() ?? .null) ?? 0
+                sized(n.max(1), line)?
+                let zeros = own("0".repeat((n - s.text.count).max(0)))
+                let signed = s.text.startsWith("-") || s.text.startsWith("+")
+                let cut = if signed { 1 } else { 0 }
+                Value.str(joined([s.slice(0, cut), say(zeros, line)?, s.slice(cut, s.text.count)]))
+            }
+            "ljust" | "rjust" | "center" -> {
+                let n = wholeOf(a.pos.first() ?? .null) ?? 0
+                sized(n.max(1), line)?
+                let fill = if let .str(x) = a.get(1, "fillchar") ?? own(" ") { x.text } else { " " }
+                Value.str(padded(s, n, fill, name))
+            }
+            else -> formatted(s, a, line)
+        }
+    }
+
+    /// `"%s: %d" % values`.
+    fun percent(s: Marked, v: Value, line: Int) fails -> Value {
+        let values = if let .tuple(t) = v { t.all } else { [v] }
+        let cs = s.text.chars()
+        var parts: [Marked] = []
+        var from = 0
+        var i = 0
+        var used = 0
+        while i < cs.count {
+            if cs[i] != '%' {
+                i += 1
+                continue
+            }
+            parts.append(s.slice(from, i))
+            var k = i + 1
+            var spec = ""
+            while k < cs.count && "-+ #0123456789.".contains(cs[k].toString()) {
+                spec += cs[k].toString()
+                k += 1
+            }
+            if k >= cs.count {
+                return bad(line, "a text ends within a `%`")
+            }
+            from = k + 1
+            i = from
+            let kind = cs[k]
+            if kind == '%' {
+                parts.append(Marked(text: "%"))
+                continue
+            }
+            if used >= values.count {
+                return bad(line, "there are not enough values for the text before `%`")
+            }
+            var x = values[used]
+            used += 1
+            let left = spec.startsWith("-")
+            when kind {
+                's' -> x = .str(say(x, line)?)
+                'r' -> {
+                    weigh(x, line)?
+                    var pen = Pen()
+                    pen.value(x)
+                    x = .str(pen.made())
+                }
+                'd' | 'i' -> {
+                    if let .num(n) = x {
+                        x = .int(Int(n))
+                    }
+                }
+                'f' | 'x' | 'X' -> {}
+                else -> return bad(line, "`%{kind}` is not known")
+            }
+            let isText = kind == 's' || kind == 'r'
+            let letter = if isText { "s" } else if kind == 'i' { "d" } else { kind.toString() }
+            let side = if left { "<" } else if isText && !spec.isEmpty { ">" } else { "" }
+            parts.append(inFormat(x, side + (if left { spec[1:] } else { spec }) + letter, line)?)
+        }
+        if used < values.count {
+            if let .tuple(_) = v {
+                return bad(line, "there are too many values for the text before `%`")
+            }
+            when v {
+                .dict(_) | .list(_) -> {}
+                else -> return bad(line, "there are too many values for the text before `%`")
+            }
+        }
+        parts.append(s.slice(from, cs.count))
+        Value.str(glue(parts, line)?)
+    }
+
+    /// `"{} {name:>5}".format(…)`.
+    fun formatted(s: Marked, a: Args, line: Int) fails -> Value {
+        let cs = s.text.chars()
+        var parts: [Marked] = []
+        var from = 0
+        var i = 0
+        var auto = 0
+        while i < cs.count {
+            let c = cs[i]
+            if c != '{' && c != '}' {
+                i += 1
+                continue
+            }
+            if i + 1 < cs.count && cs[i + 1] == c {
+                parts.append(s.slice(from, i + 1))
+                i += 2
+                from = i
+                continue
+            }
+            parts.append(s.slice(from, i))
+            var k = i + 1
+            while k < cs.count && cs[k] != '}' {
+                k += 1
+            }
+            if c == '}' || k >= cs.count {
+                return bad(line, "a brace in a text for `format` has no partner")
+            }
+            let inside = s.text[i + 1:k]
+            var field = inside
+            var spec = ""
+            if let (f, rest) = inside.splitOnce(":") {
+                field = f
+                spec = rest
+            }
+            if field.isEmpty {
+                field = "{auto}"
+                auto += 1
+            }
+            let v = when field.parseInt() {
+                ok(n) -> a.get(n, "")
+                err(_) -> a.get(-1, field)
+            }
+            let x = v else { return bad(line, "`format` has no value for `{field}`") }
+            parts.append(inFormat(x, spec, line)?)
+            i = k + 1
+            from = i
+        }
+        parts.append(s.slice(from, cs.count))
+        Value.str(glue(parts, line)?)
+    }
+
+    /// A value in the form `spec`, as Python's `format` takes it: `05d`, `.2f`, `>8`.
+    fun inFormat(v: Value, spec: String, line: Int) fails -> Marked {
+        var cs = spec.chars()
+        var fill = " "
+        var side = ""
+        let isSide = { c: Char -> c == '<' || c == '>' || c == '^' }
+        if cs.count > 1 && isSide(cs[1]) {
+            fill = cs[0].toString()
+            side = cs[1].toString()
+            cs = cs[2:]
+        } else if cs.count > 0 && isSide(cs[0]) {
+            side = cs[0].toString()
+            cs = cs[1:]
+        }
+        var plus = ""
+        if cs.count > 0 && (cs[0] == '+' || cs[0] == ' ' || cs[0] == '-') {
+            plus = if cs[0] == '-' { "" } else { cs[0].toString() }
+            cs = cs[1:]
+        }
+        var zeros = false
+        if cs.count > 0 && cs[0] == '0' {
+            zeros = side.isEmpty
+            cs = cs[1:]
+        }
+        var width = 0
+        var i = 0
+        while i < cs.count && cs[i].isAsciiDigit() && width < MAX_MADE {
+            width = width * 10 + (cs[i].digitToInt(10) ?? 0)
+            i += 1
+        }
+        var commas = ""
+        if i < cs.count && (cs[i] == ',' || cs[i] == '_') {
+            commas = cs[i].toString()
+            i += 1
+        }
+        var digits = -1
+        if i < cs.count && cs[i] == '.' {
+            i += 1
+            digits = 0
+            while i < cs.count && cs[i].isAsciiDigit() && digits < 1000 {
+                digits = digits * 10 + (cs[i].digitToInt(10) ?? 0)
+                i += 1
+            }
+        }
+        let kind = if i < cs.count { cs[i].toString() } else { "" }
+        if i + 1 < cs.count || !["", "s", "d", "f", "x", "X", "%"].contains(kind) || width > MAX_RANGE || digits > MAX_DIGITS {
+            return bad(line, "the format `{spec}` is not known")
+        }
+        if let .str(s) = v {
+            if !["", "s"].contains(kind) {
+                return bad(line, "the format `{spec}` needs a number, not a text")
+            }
+            let cut = if digits >= 0 { s.slice(0, digits.min(s.text.count)) } else { s }
+            return ok(padded(cut, width, fill, if side == ">" { "rjust" } else if side == "^" { "center" } else { "ljust" }))
+        }
+        var text = ""
+        if kind == "f" || kind == "%" || (digits >= 0 && kind == "") {
+            let x = numberOf(v) else { return bad(line, "the format `{spec}` needs a number, not a {typeName(v)}") }
+            text = fixed(if kind == "%" { x * 100.0 } else { x }, if digits < 0 { 6 } else { digits }) + (if kind == "%" { "%" } else { "" })
+        } else if kind == "d" || kind == "x" || kind == "X" {
+            let n = wholeOf(v) else { return bad(line, "the format `{spec}` needs a whole number, not a {typeName(v)}") }
+            text = if kind == "d" { "{n}" } else { (if n < 0 { "-" } else { "" }) + "{(n.max(0 - Int.MAX)).abs():x}" }
+            if kind == "X" {
+                text = text.uppercased()
+            }
+        } else {
+            text = (say(v, line)?).text
+        }
+        if numberOf(v) == nil {
+            return ok(padded(say(v, line)?, width, fill, if side == ">" { "rjust" } else if side == "^" { "center" } else { "ljust" }))
+        }
+        var sign = ""
+        if text.startsWith("-") {
+            sign = "-"
+            text = text[1:]
+        } else {
+            sign = plus
+        }
+        if !commas.isEmpty {
+            let (whole, rest) = text.splitOnce(".") ?? (text, "")
+            var groups: [String] = []
+            var from = 0
+            for (i, _) in whole.chars().enumerate() {
+                if i > from && (whole.count - i) % 3 == 0 {
+                    groups.append(whole[from:i])
+                    from = i
+                }
+            }
+            groups.append(whole[from:])
+            text = groups.join(commas) + (if rest.isEmpty { "" } else { "." + rest })
+        }
+        if zeros {
+            text = "0".repeat((width - sign.count - text.count).max(0)) + text
+        }
+        padded(Marked(text: sign + text), width, fill, if side == "<" { "ljust" } else if side == "^" { "center" } else { "rjust" })
+    }
+
+    fun test(v: Value, name: String, a: Args, line: Int) fails -> Bool {
+        let other = a.pos.first()
+        when name {
+            "defined" -> if let .undefined(_) = v { false } else { true }
+            "undefined" -> if let .undefined(_) = v { true } else { false }
+            "none" -> if let .null = v { true } else { false }
+            "string" -> if let .str(_) = v { true } else { false }
+            "mapping" -> if let .dict(_) = v { true } else { false }
+            "boolean" -> if let .bool(_) = v { true } else { false }
+            "true" -> if let .bool(b) = v { b } else { false }
+            "false" -> if let .bool(b) = v { !b } else { false }
+            "integer" -> if let .int(_) = v { true } else { false }
+            "float" -> if let .num(_) = v { true } else { false }
+            "number" -> numberOf(v) != nil
+            "sequence" | "iterable" -> when v {
+                .str(_) | .list(_) | .tuple(_) | .dict(_) | .undefined(_) -> true
+                .round(_) -> name == "iterable"
+                else -> false
+            }
+            "callable" -> when v {
+                .macro(_) | .method(_, _) | .function(_) | .undefined(_) -> true
+                else -> false
+            }
+            "odd" | "even" | "divisibleby" -> {
+                let n = wholeOf(v) else {
+                    let x = numberOf(v) else { return bad(line, "`is {name}` needs a number, not a {typeName(v)}") }
+                    return ok(name != "odd" && x % Double((wholeOf(other ?? .int(2)) ?? 2)) == 0.0)
+                }
+                let by = if name == "divisibleby" { wholeOf(other ?? .null) ?? 0 } else { 2 }
+                if by == 0 {
+                    return bad(line, "`is divisibleby` needs a whole number that is not 0")
+                }
+                if name == "odd" { n % 2 != 0 } else { n % by == 0 }
+            }
+            "lower" -> (say(v, line)?).text == (say(v, line)?).text.lowercased() && (say(v, line)?).text != (say(v, line)?).text.uppercased()
+            "upper" -> (say(v, line)?).text == (say(v, line)?).text.uppercased() && (say(v, line)?).text != (say(v, line)?).text.lowercased()
+            "in" -> has(other ?? .null, v, line)?
+            "eq" | "equalto" | "==" -> same(v, other ?? .null, line)?
+            // (`1` equals `true`, but is not the same)
+            "sameas" -> when (v, other ?? .null) {
+                (.list(x), .list(y)) | (.tuple(x), .tuple(y)) -> x.isSame(y)
+                (.dict(x), .dict(y)) -> x.isSame(y)
+                (x, y) -> typeName(x) == typeName(y) && isSame(x, y)
+            }
+            "ne" | "!=" -> !same(v, other ?? .null, line)?
+            "lt" | "lessthan" | "<" -> compares("<", v, other ?? .null, line)?
+            "le" | "<=" -> compares("<=", v, other ?? .null, line)?
+            "gt" | "greaterthan" | ">" -> compares(">", v, other ?? .null, line)?
+            "ge" | ">=" -> compares(">=", v, other ?? .null, line)?
+            else -> bad(line, "there is no test `{name}`")
+        }
+    }
+
+    /// The value at a path such as `function.name` in `v`.
+    fun path(v: Value, at: Value, line: Int) fails -> Value {
+        if let .str(s) = at {
+            var x = v
+            for part in s.text.split(".") {
+                let place = if let ok(n) = part.parseInt() { Value.int(n) } else { own(part) }
+                x = item(x, place, line)?
+            }
+            return ok(x)
+        }
+        item(v, at, line)
+    }
+
+    /// What values are ordered and compared by: letters of either case are equal.
+    fun plainKey(v: Value) -> Value = if let .str(s) = v { own(s.text.lowercased()) } else { v }
+
+    fun filter(v: Value, name: String, a: Args, line: Int) fails -> Value {
+        when name {
+            "length" | "count" -> when v {
+                .str(s) -> .int(s.text.count)
+                .list(l) | .tuple(l) -> .int(l.all.count)
+                .dict(d) -> .int(d.keys.count)
+                .undefined(_) -> .int(0)
+                else -> bad(line, "a {typeName(v)} has no length")
+            }
+            "tojson" -> asJson(v, a, line)
+            "from_json" | "fromjson" -> {
+                let s = say(v, line)?
+                let x = json.decode[json.Value](s.text) else { e -> return bad(line, "`from_json`: {e.message()}") }
+                given(x)
+            }
+            "trim" -> {
+                let chars = if let .str(x) = a.get(0, "chars") ?? .null { some(x) } else { nil }
+                Value.str(stripped(say(v, line)?, chars, true, true))
+            }
+            "lower" -> .str(perPart(say(v, line)?) { it.lowercased() })
+            "upper" -> .str(perPart(say(v, line)?) { it.uppercased() })
+            "capitalize" | "title" -> {
+                let s = say(v, line)?
+                spend(s.text.byteCount(), line)?
+                Value.str(cased(s, if name == "title" { "words" } else { name }))
+            }
+            "string" -> .str(say(v, line)?)
+            "safe" -> .str(say(v, line)?)
+            "escape" | "e" -> {
+                var s = say(v, line)?
+                for (old, new) in [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ("\"", "&#34;"), ("'", "&#39;")] {
+                    s = replaced(self, s, old, Marked(text: new), -1, line)?
+                }
+                Value.str(s)
+            }
+            "replace" -> {
+                let old = say(a.get(0, "old") ?? .null, line)?
+                Value.str(replaced(self, say(v, line)?, old.text, say(a.get(1, "new") ?? .null, line)?, wholeOf(a.get(2, "count") ?? .int(-1)) ?? -1, line)?)
+            }
+            "default" | "d" -> {
+                let missing = if let .undefined(_) = v { true } else { isTrue(a.get(1, "boolean") ?? .null) && !isTrue(v) }
+                if missing { a.get(0, "default_value") ?? own("") } else { v }
+            }
+            "int" | "float" if undefinedName(v) != nil -> bad(line, "`{undefinedName(v) ?? ""}` is undefined")
+            "int" -> .int(toInt(v, a) ?? (wholeOf(a.get(0, "default") ?? .int(0)) ?? 0))
+            "float" -> {
+                let x = if let .str(s) = v { s.text.trim().parseDouble().ok() } else { numberOf(v) }
+                if let y = x { .num(y) } else { a.get(0, "default") ?? .num(0.0) }
+            }
+            "abs" -> when v {
+                .int(n) if n != Int.MIN -> .int(n.abs())
+                .num(x) -> .num(x.abs())
+                .bool(b) -> .int(if b { 1 } else { 0 })
+                else -> bad(line, "`abs` needs a number, not a {typeName(v)}")
+            }
+            "round" -> {
+                let x = numberOf(v) else { return bad(line, "`round` needs a number, not a {typeName(v)}") }
+                let digits = wholeOf(a.get(0, "precision") ?? .int(0)) ?? 0
+                let how = (say(a.get(1, "method") ?? own("common"), line)?).text
+                if digits > MAX_DIGITS || digits < 0 - 300 {
+                    return ok(.num(if digits > 0 { x } else { 0.0 }))
+                }
+                let ten: Double = 10.0
+                let scale = ten.pow(Double(digits))
+                if let some(n) = wholeOf(v) {
+                    if digits >= 0 {
+                        return ok(.int(n))
+                    }
+                    return ok(.int(Int((fixed(x * scale, 0).parseDouble().ok() ?? x) / scale)))
+                }
+                Value.num(when how {
+                    "ceil" -> (x * scale).ceil() / scale
+                    "floor" -> (x * scale).floor() / scale
+                    else -> if digits >= 0 { fixed(x, digits).parseDouble().ok() ?? x } else { (fixed(x * scale, 0).parseDouble().ok() ?? x) / scale }
+                })
+            }
+            "items" -> when v {
+                .dict(d) -> listOf(pairsOf(d))
+                .undefined(_) -> listOf([])
+                else -> bad(line, "`items` needs a dictionary, not a {typeName(v)}")
+            }
+            "list" -> listOf(elements(v, line)?)
+            "first" -> (elements(v, line)?).first() ?? .undefined("the first element")
+            "last" -> (elements(v, line)?).last() ?? .undefined("the last element")
+            "reverse" -> when v {
+                .str(_) -> .str(joined((elements(v, line)?).reversed().map { shown(it) }))
+                else -> listOf((elements(v, line)?).reversed())
+            }
+            "join" -> {
+                let between = say(a.get(0, "d") ?? own(""), line)?
+                var parts: [Marked] = []
+                for x in elements(v, line)? {
+                    if !parts.isEmpty {
+                        parts.append(between)
+                    }
+                    parts.append(say(if let at = a.get(1, "attribute") { path(x, at, line)? } else { x }, line)?)
+                }
+                Value.str(glue(parts, line)?)
+            }
+            "map" -> {
+                var out: [Value] = []
+                let at = a.get(-1, "attribute")
+                for x in if isTrue(v) { elements(v, line)? } else { [] } {
+                    step(line)?
+                    if let p = at {
+                        let y = path(x, p, line)?
+                        out.append(if let .undefined(_) = y { a.get(-1, "default") ?? y } else { y })
+                    } else {
+                        let f = (say(a.pos.first() ?? .null, line)?).text
+                        out.append(filter(x, f, Args(pos: a.pos[a.pos.count.min(1):], named: a.named), line)?)
+                    }
+                }
+                listOf(out)
+            }
+            "select" | "reject" | "selectattr" | "rejectattr" -> {
+                let byAttribute = name.endsWith("attr")
+                let k = if byAttribute { 1 } else { 0 }
+                let wanted = name.startsWith("select")
+                var out: [Value] = []
+                for x in if isTrue(v) { elements(v, line)? } else { [] } {
+                    step(line)?
+                    let y = if byAttribute { path(x, a.pos.first() ?? .null, line)? } else { x }
+                    let yes = if a.pos.count > k {
+                        test(y, (say(a.pos[k], line)?).text, Args(pos: a.pos[k + 1:], named: a.named), line)?
+                    } else {
+                        isTrue(y)
+                    }
+                    if yes == wanted {
+                        out.append(x)
+                    }
+                }
+                listOf(out)
+            }
+            "sort" | "unique" | "min" | "max" | "sum" | "groupby" -> ofAll(v, name, a, line)
+            "dictsort" -> {
+                if let .dict(d) = v {
+                    let at = if (say(a.get(1, "by") ?? own("key"), line)?).text == "value" { 1 } else { 0 }
+                    let exact = isTrue(a.get(0, "case_sensitive") ?? .null)
+                    weigh(v, line)?
+                    let all = pairsOf(d)
+                    let from = if at == 1 { d.values } else { d.keys }
+                    let keys = if exact { from } else { from.map { plainKey(it) } }
+                    let places = sortedBy(keys, isTrue(a.get(2, "reverse") ?? .null)) else { return bad(line, "the values have no order") }
+                    return ok(listOf(places.map { all[it] }))
+                }
+                bad(line, "`dictsort` needs a dictionary, not a {typeName(v)}")
+            }
+            "indent" -> {
+                if let .str(_) = v {
+                } else {
+                    return bad(line, "`indent` needs a text, not a {typeName(v)}")
+                }
+                let width = a.get(0, "width") ?? .int(4)
+                let step = if let .str(x) = width { x } else { Marked(text: " ".repeat((wholeOf(width) ?? 4).max(0).min(MAX_RANGE))) }
+                let blank = isTrue(a.get(2, "blank") ?? .null)
+                spend(((say(v, line)?).text.byteCount() + 1) * (step.text.byteCount() / 8 + 1), line)?
+                var parts: [Marked] = []
+                for (i, l) in linesOf(joined([(say(v, line)?), Marked(text: "\n")])).enumerate() {
+                    if i > 0 {
+                        parts.append(Marked(text: "\n"))
+                    }
+                    if if i == 0 { isTrue(a.get(1, "first") ?? .null) } else { blank || !l.isEmpty } {
+                        parts.append(step)
+                    }
+                    parts.append(l)
+                }
+                Value.str(glue(parts, line)?)
+            }
+            "center" -> .str(padded(say(v, line)?, (wholeOf(a.get(0, "width") ?? .int(80)) ?? 80).min(MAX_RANGE), " ", "center"))
+            "wordcount" -> .int(wordsIn((say(v, line)?).text))
+            "format" -> percent(say(v, line)?, tupleOf(a.pos), line)
+            "attr" -> attribute(v, (say(a.pos.first() ?? .null, line)?).text, line)
+            "batch" | "slice" -> {
+                let all = elements(v, line)?
+                let n = wholeOf(a.pos.first() ?? .null) ?? 0
+                if n < 1 {
+                    return bad(line, "`{name}` needs a number above 0")
+                }
+                let fill = a.get(1, "fill_with")
+                var out: [Value] = []
+                if name == "batch" {
+                    var i = 0
+                    while i < all.count {
+                        var part = all[i:(i + n).min(all.count)]
+                        if let f = fill {
+                            while part.count < n && n <= MAX_RANGE {
+                                part.append(f)
+                            }
+                        }
+                        out.append(listOf(part))
+                        i += part.count.max(1)
+                    }
+                    return ok(listOf(out))
+                }
+                sized(1, line, n)?
+                let each = all.count / n
+                let more = all.count % n
+                var i = 0
+                for k in 0..<n {
+                    let to = i + each + (if k < more { 1 } else { 0 })
+                    var part = all[i:to]
+                    if let f = fill {
+                        if k >= more && more > 0 {
+                            part.append(f)
+                        }
+                    }
+                    out.append(listOf(part))
+                    i = to
+                }
+                listOf(out)
+            }
+            else -> bad(line, "there is no filter `{name}`")
+        }
+    }
+
+    /// The filters that put the elements in relation to each other.
+    fun ofAll(v: Value, name: String, a: Args, line: Int) fails -> Value {
+        let all = elements(v, line)?
+        // where `attribute` and `case_sensitive` stand among the values
+        let (atPlace, casePlace) = when name {
+            "sort" -> (2, 1)
+            "unique" | "min" | "max" -> (1, 0)
+            "groupby" -> (0, 2)
+            else -> (0, -1)
+        }
+        let at = a.get(atPlace, "attribute")
+        if name == "sum" {
+            var total = a.get(1, "start") ?? .int(0)
+            for x in all {
+                total = combine("+", total, if let p = at { path(x, p, line)? } else { x }, line)?
+            }
+            return ok(total)
+        }
+        let exact = isTrue(a.get(casePlace, "case_sensitive") ?? .null)
+        var keys: [Value] = []
+        for x in all {
+            var key = x
+            if let p = at {
+                // several places: by the first, then by the second
+                let places = (say(p, line)?).text.split(",")
+                if places.count > 1 {
+                    var several: [Value] = []
+                    for one in places {
+                        let y = path(x, own(one.trim()), line)?
+                        several.append(if exact { y } else { plainKey(y) })
+                    }
+                    key = tupleOf(several)
+                } else {
+                    key = path(x, p, line)?
+                }
+            }
+            weigh(key, line)?
+            keys.append(if exact { key } else { plainKey(key) })
+        }
+        if name == "unique" {
+            var seen: Set[String] = Set[String]()
+            var out: [Value] = []
+            for (i, k) in keys.enumerate() {
+                let id = nameOf(k) else { return bad(line, "`unique` cannot tell apart a {typeName(k)}") }
+                if seen.insert(id) {
+                    out.append(all[i])
+                }
+            }
+            return ok(listOf(out))
+        }
+        if all.isEmpty {
+            return ok(if name == "sort" || name == "groupby" { listOf([]) } else { .undefined("the {name} of no values") })
+        }
+        let reverse = name == "max" || (name == "sort" && isTrue(a.get(0, "reverse") ?? .null))
+        let places = sortedBy(keys, reverse) else { return bad(line, "the values have no order") }
+        when name {
+            "sort" -> listOf(places.map { all[it] })
+            "min" | "max" -> all[places[0]]
+            else -> {
+                var out: [Value] = []
+                var i = 0
+                while i < places.count {
+                    var group: [Value] = []
+                    let first = places[i]
+                    while i < places.count && isSame(keys[places[i]], keys[first]) {
+                        group.append(all[places[i]])
+                        i += 1
+                    }
+                    out.append(tupleOf([keys[first], listOf(group)]))
+                }
+                listOf(out)
+            }
+        }
+    }
+
+    fun asJson(v: Value, a: Args, line: Int) fails -> Value {
+        var style = JsonStyle(ascii: isTrue(a.get(0, "ensure_ascii") ?? .null), sorted: isTrue(a.get(3, "sort_keys") ?? .null))
+        when a.get(1, "indent") ?? .null {
+            .int(n) -> {
+                style.indent = some(" ".repeat(n.max(0).min(100)))
+                style.comma = ","
+            }
+            .str(s) -> {
+                style.indent = some(s.text)
+                style.comma = ","
+            }
+            else -> {}
+        }
+        if let separators = a.get(2, "separators") {
+            when separators {
+                .tuple(t) | .list(t) if t.all.count == 2 -> {
+                    style.comma = (say(t.all[0], line)?).text
+                    style.colon = (say(t.all[1], line)?).text
+                }
+                else -> {}
+            }
+        }
+        weigh(v, line)?
+        var pen = Pen()
+        let why = writeJson(v, style, &pen)
+        if !why.isEmpty {
+            return bad(line, "`tojson`: {why}")
+        }
+        Value.str(pen.made())
+    }
+
+    fun toInt(v: Value, a: Args) -> Int? = when v {
+        .str(s) -> {
+            let text = s.text.trim().replace("_", "")
+            let base = wholeOf(a.get(1, "base") ?? .int(10)) ?? 10
+            if base >= 2 && base <= 36 {
+                if let ok(n) = (if base == 16 { text.removePrefix("0x") } else { text }).parseInt(radix: base) {
+                    return some(n)
+                }
+            }
+            let x = text.parseDouble().ok()?
+            if x.abs() < 9.0e18 { some(Int(x)) } else { nil }
+        }
+        .num(x) -> if x.abs() < 9.0e18 { some(Int(x)) } else { nil }
+        else -> wholeOf(v)
+    }
+}
+
+// ---------- text ----------
+
+fun pairsOf(d: Dict) -> [Value] {
+    var out: [Value] = []
+    for i in 0..<d.keys.count {
+        out.append(tupleOf([d.keys[i], d.values[i]]))
+    }
+    out
+}
+
+fun undefinedName(v: Value) -> String? = if let .undefined(name) = v { some(name) } else { nil }
+
+fun wordsIn(s: String) -> Int {
+    var n = 0
+    var inside = false
+    for c in s.chars() {
+        let word = c.isAlphanumeric() || c == '_'
+        if word && !inside {
+            n += 1
+        }
+        inside = word
+    }
+    n
+}
+
+/// The characters of a text, each a text.
+fun letters(s: Marked) -> [Value] {
+    var out: [Value] = []
+    var k = 0
+    var inside = false
+    for (i, c) in s.text.chars().enumerate() {
+        while k < s.marks.count && s.marks[k] <= i {
+            inside = !inside
+            k += 1
+        }
+        out.append(.str(if inside { foreign(c.toString()) } else { Marked(text: c.toString()) }))
+    }
+    out
+}
+
+fun every(s: String, test: (Char) -> Bool) -> Bool {
+    for c in s.chars() {
+        if !test(c) {
+            return false
+        }
+    }
+    !s.isEmpty
+}
+
+/// What Python takes for space.
+fun isSpace(c: Char) -> Bool {
+    let n = Int(c)
+    (n >= 9 && n <= 13) || (n >= 28 && n <= 32) || n == 0x85 || n == 0xA0 || n == 0x1680 || (n >= 0x2000 && n <= 0x200A) || n == 0x2028 ||
+        n == 0x2029 || n == 0x202F || n == 0x205F || n == 0x3000
+}
+
+/// `f` of each part of a text, for an `f` that may change how many characters there are.
+fun perPart(s: Marked, f: (String) -> String) -> Marked {
+    if s.marks.isEmpty {
+        return Marked(text: f(s.text))
+    }
+    joined(s.parts().map { (text, own) -> if own { Marked(text: f(text)) } else { foreign(f(text)) } })
+}
+
+fun stripped(s: Marked, chars: Marked?, left: Bool, right: Bool) -> Marked {
+    let cs = s.text.chars()
+    let set = chars.map { it.text.chars() }
+    let drops = { c: Char -> when set {
+        some(all) -> all.contains(c)
+        nil -> isSpace(c)
+    } }
+    var lo = 0
+    var hi = cs.count
+    while left && lo < hi && drops(cs[lo]) {
+        lo += 1
+    }
+    while right && hi > lo && drops(cs[hi - 1]) {
+        hi -= 1
+    }
+    if lo == 0 && hi == cs.count { s } else { s.slice(lo, hi) }
+}
+
+/// `title` (a letter after what is no letter is large), `words` (one after a space, as Jinja's filter
+/// does it), `capitalize` or `swapcase`.
+fun cased(s: Marked, how: String) -> Marked {
+    var parts: [Marked] = []
+    var begins = true
+    for v in letters(s) {
+        let m = shown(v)
+        let c = m.text.chars()[0]
+        let large = when how {
+            "swapcase" -> c.isLower()
+            else -> begins
+        }
+        parts.append(m.with(if large { m.text.uppercased() } else { m.text.lowercased() }))
+        begins = when how {
+            "title" -> !c.isLetter()
+            "words" -> isSpace(c) || "-([{{<".contains(m.text)
+            else -> false
+        }
+    }
+    joined(parts)
+}
+
+fun padded(s: Marked, width: Int, fill: String, how: String) -> Marked {
+    let more = width - s.text.count
+    if more <= 0 {
+        return s
+    }
+    let left = when how {
+        "ljust" -> 0
+        "rjust" -> more
+        // (Python puts the odd one to the left when the width is odd)
+        else -> more / 2 + (more & width & 1)
+    }
+    joined([Marked(text: fill.repeat(left)), s, Marked(text: fill.repeat(more - left))])
+}
+
+fun lastPlace(s: String, part: String) -> Int? {
+    if part.isEmpty {
+        return some(s.count)
+    }
+    let all = s.split(part)
+    if all.count < 2 {
+        return nil
+    }
+    // (parts that lap over each other: the last place may be later than the last cut)
+    let cs = s.chars()
+    let ps = part.chars()
+    var i = cs.count - ps.count
+    while i >= 0 {
+        var k = 0
+        while k < ps.count && cs[i + k] == ps[k] {
+            k += 1
+        }
+        if k == ps.count {
+            return some(i)
+        }
+        i -= 1
+    }
+    nil
+}
+
+/// The parts of a text between `by` (`nil`: between spaces), cut at most `most` times (-1: at all),
+/// from the end if `last`.
+fun pieces(s: Marked, by: String?, most: Int, last: Bool) -> [Marked] {
+    let cs = s.text.chars()
+    // where the parts lie
+    var spans: [(Int, Int)] = []
+    if let sep = by {
+        let width = sep.count
+        var from = 0
+        for part in s.text.split(sep) {
+            let n = part.count
+            spans.append((from, from + n))
+            from += n + width
+        }
+    } else {
+        var i = 0
+        while i < cs.count {
+            while i < cs.count && isSpace(cs[i]) {
+                i += 1
+            }
+            let from = i
+            while i < cs.count && !isSpace(cs[i]) {
+                i += 1
+            }
+            if i > from {
+                spans.append((from, i))
+            }
+        }
+    }
+    if most >= 0 && spans.count > most + 1 {
+        let cut = spans.count - most - 1
+        if last {
+            let (_, to) = spans[cut]
+            spans = [(0, to)] + spans[cut + 1:]
+        } else {
+            let (from, _) = spans[most]
+            spans = spans[:most] + [(from, cs.count)]
+        }
+    }
+    spans.map { (from, to) -> s.slice(from, to) }
+}
+
+/// The lines of a text, as `splitlines` cuts them.
+fun linesOf(s: Marked) -> [Marked] {
+    let cs = s.text.chars()
+    var out: [Marked] = []
+    var from = 0
+    var i = 0
+    while i < cs.count {
+        let n = Int(cs[i])
+        if (n >= 10 && n <= 13) || (n >= 28 && n <= 30) || n == 0x85 || n == 0x2028 || n == 0x2029 {
+            out.append(s.slice(from, i))
+            if n == 13 && i + 1 < cs.count && Int(cs[i + 1]) == 10 {
+                i += 1
+            }
+            from = i + 1
+        }
+        i += 1
+    }
+    if from < cs.count {
+        out.append(s.slice(from, cs.count))
+    }
+    out
+}
+
+fun replaced(m: Machine, s: Marked, old: String, new: Marked, most: Int, line: Int) fails -> Marked {
+    if most == 0 {
+        return ok(s)
+    }
+    var parts: [Marked] = []
+    if old.isEmpty {
+        // before each character, and at the end
+        m.spend(s.text.byteCount(), line)?
+        var n = 0
+        for v in letters(s) {
+            if most < 0 || n < most {
+                parts.append(new)
+                n += 1
+            }
+            parts.append(shown(v))
+        }
+        if most < 0 || n < most {
+            parts.append(new)
+        }
+    } else {
+        if !s.text.contains(old) {
+            return ok(s)
+        }
+        m.spend(s.text.byteCount() / old.byteCount(), line)?
+        parts = pieces(s, some(old), most, false)
+        var with: [Marked] = []
+        for (i, p) in parts.enumerate() {
+            if i > 0 {
+                with.append(new)
+            }
+            with.append(p)
+        }
+        parts = with
+    }
+    m.glue(parts, line)
+}
+
+/// How many digits after the point [fixed] writes at most.
+const MAX_DIGITS = 10
+
+/// `x` with `digits` digits after the point.
+fun fixed(x: Double, digits: Int) -> String = when digits {
+    0 -> "{x:.0}"
+    1 -> "{x:.1}"
+    2 -> "{x:.2}"
+    3 -> "{x:.3}"
+    4 -> "{x:.4}"
+    5 -> "{x:.5}"
+    6 -> "{x:.6}"
+    7 -> "{x:.7}"
+    8 -> "{x:.8}"
+    9 -> "{x:.9}"
+    else -> "{x:.10}"
+}
+
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+/// A time as `strftime` writes it.
+fun timeText(t: date.DateTime, format: String) -> String {
+    var out: [String] = []
+    let cs = format.chars()
+    var i = 0
+    while i < cs.count {
+        if cs[i] != '%' || i + 1 >= cs.count {
+            out.append(cs[i].toString())
+            i += 1
+            continue
+        }
+        i += 1
+        // `%-d`: without the zero in front
+        let bare = cs[i] == '-' && i + 1 < cs.count
+        if bare {
+            i += 1
+        }
+        let two = { n: Int -> if bare { "{n}" } else { "{n:02}" } }
+        let hour = (t.hour + 11) % 12 + 1
+        let zone = (if t.offset < 0 { "-" } else { "+" }) + "{t.offset.abs() / 3600:02}{t.offset.abs() / 60 % 60:02}"
+        let day = date.daysFromCivil(t.year, t.month, t.dayOfMonth) - date.daysFromCivil(t.year, 1, 1) + 1
+        out.append(when cs[i] {
+            'Y' -> "{t.year}"
+            'y' -> two(t.year % 100)
+            'm' -> two(t.month)
+            'd' -> two(t.dayOfMonth)
+            'e' -> if t.dayOfMonth < 10 { " {t.dayOfMonth}" } else { "{t.dayOfMonth}" }
+            'H' -> two(t.hour)
+            'I' -> two(hour)
+            'M' -> two(t.minute)
+            'S' -> two(t.second)
+            'p' -> if t.hour < 12 { "AM" } else { "PM" }
+            'B' -> MONTHS[t.month - 1]
+            'b' | 'h' -> MONTHS[t.month - 1][:3]
+            'A' -> DAYS[t.weekday - 1]
+            'a' -> DAYS[t.weekday - 1][:3]
+            'j' -> if bare { "{day}" } else { "{day:03}" }
+            'F' -> t.day()
+            'T' -> "{t.hour:02}:{t.minute:02}:{t.second:02}"
+            'z' -> zone
+            '%' -> "%"
+            else -> "%" + cs[i].toString()
+        })
+        i += 1
+    }
+    out.join()
+}
+
+fun shortId(id: String) -> Bool = id.count == 9 && id.bytes().all { b -> (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) }
+
+/// An id of nine letters and digits for `id`, always the same.
+fun asShortId(id: String) -> String {
+    if shortId(id) {
+        return id
+    }
+    var h = 7
+    for b in id.bytes() {
+        h = (h * 131 + Int(b)) % 1000000007
+    }
+    "c{h % 100000000:08}"
+}

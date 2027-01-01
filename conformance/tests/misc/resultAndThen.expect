@@ -1,0 +1,10 @@
+@@@ run
+@@@ stdout
+ok(1) err(odd(3, ["a3"])) err(odd(3, ["a3"]))
+ok(["one", "2", "three!"]) err(no("text 1"))
+ok("B3!!") err(no("text 1"))
+ok("kept 1!!") true ok("kept 1!")
+[ok(3), err(no("text 1"))]
+ok(Port(name: "http", number: 80)) true
+ok(()) ["z!"]
+125 true

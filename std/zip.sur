@@ -1,0 +1,438 @@
+//! ZIP archives, read and written: `.zip`, and the many formats that are one inside (`.epub`, `.docx`, `.xlsx`, `.jar`).
+//!
+//! ```suraes
+//! import std.zip
+//!
+//! fun main() fails {
+//!     let w = zip.Writer()
+//!     w.add("notes/a.txt", "to be or not to be".bytes())?
+//!     let a = zip.read(w.finish()?)?
+//!     print(a.names)                      // ["notes/a.txt"]
+//!     print(a.text("notes/a.txt")?)       // to be or not to be
+//! }
+//! ```
+//!
+//! [open] reads an archive from a file, and of that only the list and the entries that are asked for, so
+//! it may be larger than the memory. [read] is for one in memory. [Archive.extract] writes one into a folder, [Writer] makes one.
+//!
+//! An archive may come from a stranger. An entry never gives more bytes than the list says it has (`Entry.size`, which a
+//! program can look at first), its checksum is checked, and `extract` writes nothing outside of its folder.
+//! Archives over 4 GB (ZIP64) are read and written; those with a password, in several files, or packed with
+//! something else than DEFLATE are not read.
+
+import std.bytes
+import std.compress
+import std.file.{File}
+import std.fs
+import std.net
+
+const LOCAL = 0x04034b50
+const LISTED = 0x02014b50
+const END = 0x06054b50
+const END64 = 0x06064b50
+const LOCATOR64 = 0x07064b50
+
+/// What a field of 32 bits says when the number stands elsewhere, as it needs 64.
+const ELSEWHERE = 0xffffffff
+
+/// The letters 128 to 255 of the first PCs, in which old archives write their names.
+const OLD_LETTERS = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u{a0}"
+
+fun bad[T](why: String) -> Result[T, Error] = err(Error.msg("zip: {why}"))
+
+/// A file or a folder in an archive.
+public struct Entry {
+    /// Its path in the archive, with `/` between the folders. A folder ends in `/`.
+    public name: String
+    /// How many bytes it has.
+    public size: Int
+    /// How many it takes in the archive.
+    public packedSize: Int
+    /// The CRC-32 of its bytes.
+    public crc: Int
+    /// Its rights on Unix (`0o755` for a program), 0 if the archive does not say.
+    public mode: Int = 0
+    /// It stands for another file, whose path is its contents.
+    public isLink: Bool = false
+    method: Int
+    at: Int
+    isLocked: Bool
+
+    /// Whether it is a folder.
+    public var isFolder: Bool { name.endsWith("/") }
+}
+
+enum Source {
+    memory([UInt8])
+    disk(File)
+
+    fun size() fails -> Int = when self {
+        .memory(b) -> ok(b.count)
+        .disk(f) -> f.size()
+    }
+
+    /// `count` bytes from `at` on; an error where there are fewer.
+    fun part(at: Int, count: Int) fails -> [UInt8] {
+        if at < 0 || count < 0 || at > size()? - count { return bad("the file ends too early") }
+        let b = when self {
+            .memory(all) -> all[at:at + count]
+            .disk(f) -> f.readAt(at, count)?
+        }
+        if b.count == count { ok(b) } else { bad("the file ends too early") }
+    }
+}
+
+/// An archive that was opened: its list, and what its entries have.
+public struct Archive {
+    /// All that is in it, in the order of its list.
+    public entries: [Entry] = []
+    source: Source
+    places: [String: Int] = [:]
+
+    /// The paths of all files and folders in it.
+    public var names: [String] { entries.map { it.name } }
+
+    /// The entry `name`; the last one where there are several.
+    public fun entry(name: String) -> Entry? = places.get(name).map { entries[it] }
+
+    /// Whether there is an entry `name`.
+    public fun has(name: String) -> Bool = places.containsKey(name)
+
+    /// The bytes of the entry `name`.
+    ///
+    /// @param maxSize  The most bytes it may have; -1 for as many as the list says.
+    public fun bytes(name: String, maxSize: Int = -1) fails -> [UInt8] {
+        let e = entry(name) else { return bad("there is no {name}") }
+        unpack(e, maxSize)
+    }
+
+    /// The text of the entry `name`, which must be UTF-8.
+    ///
+    /// @param maxSize  The most bytes it may have; -1 for as many as the list says.
+    public fun text(name: String, maxSize: Int = -1) fails -> String {
+        let t = net.text(bytes(name, maxSize)?) else { return bad("{name} is not a text in UTF-8") }
+        ok(t)
+    }
+
+    fun unpack(e: Entry, maxSize: Int) fails -> [UInt8] {
+        if maxSize >= 0 && e.size > maxSize { return bad("{e.name} has {e.size} bytes, more than the {maxSize} allowed") }
+        if e.isLocked { return bad("{e.name} is locked with a password") }
+        // (the name may be of another length here than in the list)
+        var head = bytes.Reader(source.part(e.at, 30)?)
+        if head.uint32()? != LOCAL { return bad("the file is damaged: {e.name} is not where the list says") }
+        head.skip(22)?
+        let from = e.at + 30 + head.uint16()? + head.uint16()?
+        let body = source.part(from, e.packedSize)?
+        let out = when e.method {
+            0 -> body
+            8 -> compress.inflate(body, maxSize: e.size).context("zip: {e.name}")?
+            else -> return bad("{e.name} is packed in a way that is not known here ({e.method})")
+        }
+        if out.count != e.size || compress.crc32(out) != e.crc { return bad("the file is damaged: the checksum of {e.name} is wrong") }
+        ok(out)
+    }
+
+    /// Writes all files and folders into `folder`, which is made if it is not there. Files that are there already are
+    /// replaced. Links are left out ([Entry.isLink]), as they could lead anywhere.
+    ///
+    /// Nothing is written when a path leads out of the folder, such as `../x` or `/etc/x`, or when all files together have more
+    /// than `maxSize` bytes (-1: no limit).
+    public fun extract(folder: String, maxSize: Int = -1) fails {
+        for e in entries {
+            if !isInside(e.name) { return bad("{e.name} would be written outside of the folder") }
+        }
+        let all = entries.map { it.size }.sum()
+        if maxSize >= 0 && all > maxSize { return bad("the files have {all} bytes, more than the {maxSize} allowed") }
+        fs.mkdir(folder)?
+        for e in entries {
+            let path = "{folder}/{e.name}"
+            if e.isFolder {
+                fs.mkdir(path)?
+                continue
+            }
+            if e.isLink { continue }
+            fs.mkdir(([folder] + e.name.split("/")[:-1]).join("/"))?
+            let data = unpack(e, -1)?
+            let f = File.open(path, mode: if e.mode & 0o111 != 0 { 0o755 } else { 0o644 })?
+            f.truncate(data.count)?
+            f.writeAt(0, data)?
+            f.close()
+        }
+        ok(())
+    }
+}
+
+/// Whether the path `name` stays below the folder it is put in.
+fun isInside(name: String) -> Bool =
+    name != "" && !name.startsWith("/") && !name.contains("\0") && !hasDrive(name) && !name.split("/").contains("..")
+
+/// `C:x`, or a second stream of a file.
+@cfg("windows")
+fun hasDrive(name: String) -> Bool = name.contains(":")
+
+@cfg("!windows")
+fun hasDrive(name: String) -> Bool = false
+
+/// Opens the archive in the file `path`. Only its list is read now.
+public fun open(path: String) fails -> Archive = listed(.disk(File.open(path, create: false, readOnly: true)?))
+
+/// The archive in `data`.
+public fun read(data: [UInt8]) fails -> Archive = listed(.memory(data))
+
+fun listed(source: Source) fails -> Archive {
+    // the end of the list is at the end of the file, before a comment of up to 65535 bytes
+    let size = source.size()?
+    let tailAt = (size - 22 - 65535).max(0)
+    let tail = source.part(tailAt, size - tailAt)?
+    var i = tail.count - 22
+    while i >= 0 && !isEnd(tail, i) { i -= 1 }
+    if i < 0 { return bad("this is not a ZIP archive, or its end is missing") }
+    let endAt = tailAt + i
+    var r = bytes.Reader(tail, at: i + 4)
+    if r.uint16()? != 0 { return bad("an archive in several files is not read") }
+    r.skip(4)?
+    var count = r.uint16()?
+    var long = r.uint32()?
+    var at = r.uint32()?
+    if let e = end64(source, endAt)? { (count, long, at) = e }
+    // (a program may stand before an archive that opens itself, and the places count from the archive)
+    let shift = if at + long <= endAt && !startsList(source, at, count)? { endAt - long - at } else { 0 }
+    var list = bytes.Reader(source.part(at + shift, long)?)
+    var out = Archive(source: source)
+    for _ in 0..<count {
+        let e = entryOf(&list, shift).context("zip: the list is damaged")?
+        out.places[e.name] = out.entries.count
+        out.entries.append(e)
+    }
+    ok(out)
+}
+
+/// Whether the end of an archive is at `i`; the same four bytes in a comment are not.
+fun isEnd(b: [UInt8], i: Int) -> Bool =
+    b[i] == 0x50 && b[i + 1] == 0x4b && b[i + 2] == 5 && b[i + 3] == 6 && i + 22 + Int(b[i + 20]) + (Int(b[i + 21]) << 8) <= b.count
+
+fun startsList(source: Source, at: Int, count: Int) fails -> Bool {
+    if count == 0 { return true }
+    let head = source.part(at, 4)?
+    head == [0x50, 0x4b, 1, 2]
+}
+
+/// How many entries there are, and how long the list is and where, when the archive needs 64 bits for that.
+fun end64(source: Source, endAt: Int) fails -> (Int, Int, Int)? {
+    if endAt < 20 { return ok(nil) }
+    var l = bytes.Reader(source.part(endAt - 20, 20)?)
+    if l.uint32()? != LOCATOR64 { return ok(nil) }
+    l.skip(4)?
+    var r = bytes.Reader(source.part(l.int64()?, 56)?)
+    if r.uint32()? != END64 { return bad("the file is damaged: its end is broken") }
+    r.skip(28)?
+    let count = r.int64()?
+    let long = r.int64()?
+    ok(some((count, long, r.int64()?)))
+}
+
+fun entryOf(inout r: bytes.Reader, shift: Int) fails -> Entry {
+    if r.uint32()? != LISTED { return err(Error.msg("an entry does not begin where it should")) }
+    let madeBy = r.uint16()? >> 8
+    r.skip(2)?
+    let flags = r.uint16()?
+    let method = r.uint16()?
+    r.skip(4)?
+    let crc = r.uint32()?
+    var packed = r.uint32()?
+    var size = r.uint32()?
+    let (nameLong, moreLong, noteLong) = (r.uint16()?, r.uint16()?, r.uint16()?)
+    r.skip(4)?
+    let rights = r.uint32()? >> 16
+    var at = r.uint32()?
+    let name = nameOf(r.bytes(nameLong)?)
+    var more = bytes.Reader(r.bytes(moreLong)?)
+    r.skip(noteLong)?
+    // (what a field cannot hold stands here, in this order)
+    while more.left >= 4 {
+        let (kind, long) = (more.uint16()?, more.uint16()?)
+        if long > more.left { break }
+        var x = bytes.Reader(more.bytes(long)?)
+        if kind != 1 { continue }
+        if size == ELSEWHERE { size = x.int64()? }
+        if packed == ELSEWHERE { packed = x.int64()? }
+        if at == ELSEWHERE { at = x.int64()? }
+    }
+    if size < 0 || packed < 0 || at < 0 { return err(Error.msg("the numbers of {name} make no sense")) }
+    // 3: made on Unix, 19: on a Mac
+    let mode = if madeBy == 3 || madeBy == 19 { rights } else { 0 }
+    ok(Entry(
+        name, size, packedSize: packed, crc, mode: mode & 0o7777, isLink: mode & 0o170000 == 0o120000, method, at: at + shift, isLocked: flags & 1 == 1,
+    ))
+}
+
+fun nameOf(b: [UInt8]) -> String {
+    let name = net.text(b) ?? {
+        let old = OLD_LETTERS.chars()
+        b.map { "{if it < 128 { Char(Int(it)) } else { old[Int(it) - 128] }}" }.join()
+    }()
+    // (some programs on Windows write its own separator)
+    name.replace("\\", "/")
+}
+
+// ---------- writing ----------
+
+/// Data larger than this is packed in pieces, on all cores.
+const PIECE = 1 << 20
+
+/// Makes an archive, in memory (`zip.Writer()`) or in a file ([create]). The same entries always make the same bytes: the time of
+/// day is not in them.
+public class Writer {
+    disk: File? = nil
+    data: [UInt8] = []
+    at: Int = 0
+    list: bytes.Writer = bytes.Writer()
+    count: Int = 0
+    names: Set[String] = []
+    isFinished: Bool = false
+
+    /// Adds the file `name`, a path with `/` between the folders, with `data` in it.
+    ///
+    /// @param level  How hard to pack it, from 0 (not at all) to 9.
+    /// @param mode  Its rights on Unix.
+    public fun add(name: String, data: [UInt8], level: Int = 6, mode: Int = 0o644) fails {
+        let packed = if level <= 0 || data.isEmpty { data } else { pack(data, level) }
+        // (what does not get smaller, as a picture, is kept as it is)
+        if packed.count < data.count { entry(name, data, packed, 8, 0o100000 | mode) } else { entry(name, data, data, 0, 0o100000 | mode) }
+    }
+
+    /// Adds an empty folder. A folder with files in it needs none: their paths name it.
+    public fun addFolder(name: String) fails = entry(if name.endsWith("/") { name } else { "{name}/" }, [], [], 0, 0o40755)
+
+    /// Adds all files and folders below the folder `path` of the disk, by their paths from there, after `prefix`. Links are left out.
+    public fun addAll(path: String, prefix: String = "") fails {
+        for e in fs.walk(path) {
+            if let why = e.error { return err(why) }
+            let name = prefix + e.path[path.count:].replace("\\", "/").removePrefix("/")
+            when e.kind {
+                .folder -> addFolder(name)?
+                .file -> add(name, fs.readBytes(e.path)?, mode: if (fs.info(e.path)?).mode & 0o111 != 0 { 0o755 } else { 0o644 })?
+                else -> {}
+            }
+        }
+        ok(())
+    }
+
+    fun entry(name: String, data: [UInt8], body: [UInt8], method: Int, mode: Int) fails {
+        if isFinished { return bad("the archive is finished already") }
+        if !isInside(name) { return bad("an entry cannot be called \"{name}\"") }
+        if name.bytes().count > 0xffff { return bad("the name of an entry is too long") }
+        if !names.insert(name) { return bad("{name} is in the archive already") }
+        let (crc, start) = (compress.crc32(data), at)
+        let isBig = data.count >= ELSEWHERE || body.count >= ELSEWHERE
+        fun numbers(inout w: bytes.Writer) {
+            w.uint16(if isBig || start >= ELSEWHERE { 45 } else { 20 })
+            // the name is in UTF-8
+            w.uint16(0x800)
+            w.uint16(method)
+            // midnight of the first day there is, 1980-01-01
+            w.uint16(0)
+            w.uint16(33)
+            w.uint32(crc)
+            w.uint32(if isBig { ELSEWHERE } else { body.count })
+            w.uint32(if isBig { ELSEWHERE } else { data.count })
+            w.uint16(name.bytes().count)
+        }
+        var head = bytes.Writer()
+        head.uint32(LOCAL)
+        numbers(&head)
+        head.uint16(if isBig { 20 } else { 0 })
+        head.text(name)
+        if isBig {
+            head.uint16(1)
+            head.uint16(16)
+            head.int64(data.count)
+            head.int64(body.count)
+        }
+        put(head.data)?
+        put(body)?
+        let long = (if isBig { 16 } else { 0 }) + (if start >= ELSEWHERE { 8 } else { 0 })
+        list.uint32(LISTED)
+        // made on Unix, so that the rights count
+        list.uint16(3 << 8 | 45)
+        numbers(&list)
+        list.uint16(if long > 0 { long + 4 } else { 0 })
+        list.uint16(0)
+        list.uint16(0)
+        list.uint16(0)
+        list.uint32(mode << 16 | (if name.endsWith("/") { 16 } else { 0 }))
+        list.uint32(start.min(ELSEWHERE))
+        list.text(name)
+        if long > 0 {
+            list.uint16(1)
+            list.uint16(long)
+            if isBig {
+                list.int64(data.count)
+                list.int64(body.count)
+            }
+            if start >= ELSEWHERE { list.int64(start) }
+        }
+        count += 1
+        ok(())
+    }
+
+    fun put(b: [UInt8]) fails {
+        if let f = disk { f.writeAt(at, b)? } else { data.addAll(b) }
+        at += b.count
+        ok(())
+    }
+
+    /// Writes the list, without which nobody can read the archive. Gives the bytes of an archive in memory, and none for one in a
+    /// file, which is closed.
+    public fun finish() fails -> [UInt8] {
+        if isFinished { return bad("the archive is finished already") }
+        isFinished = true
+        let (start, long) = (at, list.data.count)
+        put(list.data)?
+        var w = bytes.Writer()
+        if count >= 0xffff || start >= ELSEWHERE || long >= ELSEWHERE {
+            w.uint32(END64)
+            w.int64(44)
+            w.uint16(45)
+            w.uint16(45)
+            w.uint32(0)
+            w.uint32(0)
+            w.int64(count)
+            w.int64(count)
+            w.int64(long)
+            w.int64(start)
+            w.uint32(LOCATOR64)
+            w.uint32(0)
+            w.int64(at)
+            w.uint32(1)
+        }
+        w.uint32(END)
+        w.uint32(0)
+        w.uint16(count.min(0xffff))
+        w.uint16(count.min(0xffff))
+        w.uint32(long.min(ELSEWHERE))
+        w.uint32(start.min(ELSEWHERE))
+        w.uint16(0)
+        put(w.data)?
+        disk?.close()
+        let all = data
+        data = []
+        ok(all)
+    }
+}
+
+fun pack(data: [UInt8], level: Int) -> [UInt8] {
+    if data.count <= PIECE { return compress.deflate(data, level: level) }
+    let starts = (0..<(data.count + PIECE - 1) / PIECE).map { it * PIECE }
+    let parts = starts.parMap { compress.deflate(data[it:(it + PIECE).min(data.count)], level: level, last: it + PIECE >= data.count) }
+    var out: [UInt8] = []
+    for p in parts { out.addAll(p) }
+    out
+}
+
+/// Makes the archive file `path`, or replaces it. It is an archive once [Writer.finish] was called.
+public fun create(path: String) fails -> Writer {
+    let f = File.open(path)?
+    f.truncate(0)?
+    ok(Writer(disk: f))
+}

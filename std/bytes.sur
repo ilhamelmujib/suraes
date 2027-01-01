@@ -152,6 +152,26 @@ public struct Reader {
         ok((0..<count).map { i -> Double.fromBits(load64(from + i * 8)) })
     }
 
+    /// The next number that takes as many bytes as it needs, 7 bits in each and the lowest first (LEB128, the
+    /// `varint` of Protocol Buffers): 1 byte up to 127, 10 for a negative one.
+    public mutating fun varint() fails -> Int {
+        var v = 0
+        for shift in [0, 7, 14, 21, 28, 35, 42, 49, 56, 63] {
+            let b = Int(data[advance(1)?])
+            v |= (b & 127) << shift
+            if b < 128 {
+                return v
+            }
+        }
+        err(Error.msg("a number of more than 10 bytes at {at}"))
+    }
+
+    /// The next number written by `zigzag`: a small negative one takes few bytes too (`sint64` of Protocol Buffers).
+    public mutating fun zigzag() fails -> Int {
+        let v = varint()?
+        ok(((v >> 1) & Int.MAX) ^ -(v & 1))
+    }
+
     /// (a count read from damaged data may be so large that `count * size` is no `Int`)
     mutating fun many(count: Int, size: Int) fails -> Int {
         if count > left / size {
@@ -194,6 +214,21 @@ public struct Writer {
         data.push(UInt8.wrap(x >> 8))
         data.push(UInt8.wrap(x >> 16))
         data.push(UInt8.wrap(x >> 24))
+    }
+
+    /// Writes `v` in as many bytes as it needs, 7 bits in each and the lowest first (`Reader.varint`).
+    public mutating fun varint(v: Int) {
+        var rest = v
+        while rest < 0 || rest > 127 {
+            data.push(UInt8(rest & 127 | 128))
+            rest = (rest >> 7) & (Int.MAX >> 6)
+        }
+        data.push(UInt8(rest))
+    }
+
+    /// Writes `v` as a `varint` in which 0, -1, 1, -2 … are 0, 1, 2, 3 …
+    public mutating fun zigzag(v: Int) {
+        varint((v << 1) ^ (v >> 63))
     }
 
     /// Writes the 8 bytes of `v`.

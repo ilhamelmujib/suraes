@@ -598,6 +598,23 @@ extension std.ai.nn {
     fun delta_rule[T: dim, Hk: dim, Dk: dim, Hv: dim, Dv: dim](q: Float[T, Hk, Dk], k: Float[T, Hk, Dk], v: Float[T, Hv, Dv],
         g: Float[T, Hv], beta: Float[T, Hv], state: Float[Hv, Dv, Dk]) -> [Float[?, ?, ?]]
 
+    /// The experts of a mixture (`std.ai.llm.Experts`) on the GPU, for a few rows whose
+    /// experts it chooses itself, so that the program does not wait for the choice: each
+    /// row goes through its `used` best experts (`nn.linear(nn.swiglu(gate, up), down)`),
+    /// whose outputs are added, weighted by the softmax of their scores.
+    ///
+    /// @param x the rows: `[T, D]`.
+    /// @param router the scores of the experts: `nn.linear(x, router)`.
+    /// @param gate the gate projections: `[E, F, D]`.
+    /// @param up the up projections: `[E, F, D]`.
+    /// @param down the down projections: `[E, D, F]`.
+    /// @param used how many experts run for a row.
+    /// @return the result in a list, or an empty list where this kernel does not apply (on
+    ///   the CPU, inside `grad`, or for more than 8 rows): use `Experts`, which covers all.
+    /// @panics if the shapes do not fit.
+    fun experts[T: dim, D: dim, E: dim](x: Float[T, D], router: Float[E, D], gate: Float[E, ?, D], up: Float[E, ?, D],
+        down: Float[E, D, ?], used: Int) -> [Float[?, ?]]
+
     /// Returns each row of `x` divided by its root mean square, times `weight`: `x /
     /// sqrt(mean(x * x) + eps) * weight`.
     ///
@@ -665,6 +682,25 @@ extension std.ai.nn {
     /// @panics if `D` is odd, `start` is negative, or `dims` is odd or more than `D`.
     fun rope[T: dim, H: dim, D: dim](x: Float[T, H, D], start: Int = 0, theta: Double = 10000.0, halves: Bool = false,
         dims: Int = 0) -> Float[T, H, D]
+
+    /// Returns [rope] with each angle of pair `i` divided by `divide[i]`: models trained further on
+    /// longer texts turn their slow pairs more slowly, so that more positions fit in a turn (Llama 3.1
+    /// and later; the numbers are the tensor `rope_freqs.weight` of a model file).
+    ///
+    /// ```suraes
+    /// import std.ai.*
+    /// import std.ai.nn
+    ///
+    /// fun main() {
+    ///     let x = ones(1, 1, 2)
+    ///     print(nn.ropeScaled(x, tensor([8.0]), start: 8, theta: 1.0))   // about [[[-0.3012, 1.3818]]]
+    /// }
+    /// ```
+    ///
+    /// @param divide one number for each pair, on the CPU; its gradient is not computed.
+    /// @panics as [rope], and if `divide` does not have one number for each pair.
+    fun rope_scaled[T: dim, H: dim, D: dim, P: dim](x: Float[T, H, D], divide: Float[P], start: Int = 0, theta: Double = 10000.0,
+        halves: Bool = false, dims: Int = 0) -> Float[T, H, D]
 
     /// Returns causal scaled dot-product attention with grouped queries.
     ///

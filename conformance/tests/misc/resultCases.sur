@@ -1,0 +1,13 @@
+// `.ok(x)`, `.err(x)` and `.some(x)` where a result or an optional is asked for.
+enum I { came(Int) fails String
+    maybe(Int?) }
+fun a() -> Result[Int, String] = .ok(1)
+fun b() -> Result[Int, String] = .err("x")
+fun c() -> Int? = .some(3)
+fun d() -> Int? = nil
+fun main() {
+    print(a(), b(), c(), d())
+    let l: [I] = [.came(.ok(1)), .came(.err("no")), .maybe(.some(1)), .maybe(nil)]
+    for x in l { when x { .came(r) -> print(r)
+        .maybe(m) -> print(m) } }
+}

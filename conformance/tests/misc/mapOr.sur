@@ -1,0 +1,118 @@
+// `m[k, or: d]`: the value of a key, or `d` when it is not there. Changed in place, it is put in
+// the map first; the key is worked out once and `d` only when it is needed.
+struct Note {
+    day: Int
+    text: String
+}
+
+struct Day {
+    notes: [Note] = []
+    seen: Int = 0
+}
+
+class Store {
+    byName: [String: [Int]] = [:]
+    calls: Int = 0
+
+    fun name(s: String) -> String {
+        calls += 1
+        s + "!"
+    }
+
+    fun add(s: String, n: Int) {
+        byName[name(s), or: []].append(n)
+    }
+
+    fun empty() -> [Int] {
+        calls += 100
+        []
+    }
+}
+
+fun addAll(inout to: [Int], xs: [Int]) {
+    for x in xs {
+        to.append(x)
+    }
+}
+
+fun half(x: Int) -> Result[Int, String] = if x % 2 == 0 { ok(x / 2) } else { err("odd {x}") }
+
+fun halves(inout m: [String: [Int]], x: Int) -> Result[(), String] {
+    m["halves", or: []].append(half(x)?)
+}
+
+fun total(store: Store) -> Store {
+    store.calls += 1
+    store
+}
+
+fun main() {
+    // lists by a key, and counts
+    var by: [Int: [String]] = [:]
+    var count: [String: Int] = [:]
+    for n in [Note(day: 1, text: "a"), Note(day: 2, text: "b"), Note(day: 1, text: "c")] {
+        by[n.day, or: []].append(n.text)
+        count["day {n.day}", or: 0] += 1
+    }
+    print(by, count)
+
+    // read: nothing is put in the map
+    print(count["none", or: 7], by[9, or: ["-"]], count.count, by.count)
+
+    // the other operators, a Double, a String
+    count["day 1", or: 1] *= 10
+    count["big", or: 100] -= 1
+    var part: [Char: Double] = [:]
+    part['x', or: 0.5] += 1
+    var text: [Int: String] = [:]
+    text[1, or: "<"] += "a"
+    text[1, or: "<"] += "b"
+    print(count, part, text)
+
+    // maps in maps, structs, and what is in them
+    var deep: [String: [String: Int]] = [:]
+    deep["a", or: [:]]["x", or: 0] += 1
+    deep["a", or: [:]]["x", or: 0] += 1
+    deep["b", or: [:]]["y"] = 5
+    print(deep)
+    var days: [Int: Day] = [:]
+    days[3, or: Day()].notes.append(Note(day: 3, text: "z"))
+    days[3, or: Day()].seen += 2
+    days[3, or: Day()].notes[0].text += "!"
+    print(days[3].notes[0].text, days[3, or: Day()].seen, days[4, or: Day()].seen, days.count)
+
+    // the key once, the value only when it is needed
+    let s = Store()
+    s.add("k", n: 1)
+    s.add("k", n: 2)
+    print(s.byName, s.calls)
+    s.byName["k!", or: s.empty()].append(3)
+    s.byName["new", or: s.empty()].append(4)
+    total(s).byName[s.name("t"), or: []].append(5)
+    print(s.byName, s.calls)
+
+    // `&`, a result, an early return, a value of a method that changes
+    var m: [String: [Int]] = ["one": [1, 2]]
+    addAll(&m["two", or: []], xs: [3, 4])
+    addAll(&m["one", or: []], xs: [5])
+    print(halves(&m, x: 4), halves(&m, x: 3))
+    let last = m["one", or: []].removeLast()
+    print(m, last)
+
+    // written by a closure, and a copy made before that stays as it was
+    var seen: [Int: [Int]] = [:]
+    let before = seen
+    [1, 2, 3, 4].forEach { x -> seen[x % 2, or: []].append(x) }
+    let copy = seen
+    seen[0, or: []].append(6)
+    print(before, copy, seen)
+
+    // the variable of the key may change
+    var i = 0
+    var at: [Int: [Int]] = [:]
+    while i < 3 {
+        at[i, or: []].append(i * i)
+        i += 1
+    }
+    print(at)
+}

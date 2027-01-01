@@ -1,0 +1,6 @@
+// expect: Suraes has no `guard`: write
+fun main() {
+    let x: Int? = 1
+    guard let y = x else { return }
+    print(y)
+}

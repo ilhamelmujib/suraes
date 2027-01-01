@@ -1,0 +1,4 @@
+// expect: expected `(Int) -> ()`, found `(inout Int) -> ()`
+fun run(f: (Int) -> ()) { f(1) }
+fun up(inout n: Int) { n += 1 }
+fun main() { run(up) }

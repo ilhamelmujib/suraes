@@ -1,0 +1,27 @@
+// `[]` is an empty set where a set is asked for
+struct Seen {
+    known: Set[String] = []
+    pairs: Set[(Int, Int)] = []
+}
+
+fun count(xs: Set[Int] = []) -> Int = xs.count
+
+fun picked(any: Bool) -> Set[Int] {
+    if !any { return [] }
+    Set([1, 2])
+}
+
+fun main() {
+    var a = Seen()
+    let b = Seen()
+    a.known.insert("x")
+    a.pairs.insert((1, 2))
+    print(a.known.count, a.pairs.contains((1, 2)), b.known.count, b.pairs.count)
+    a.known = []
+    a.known.insert("y")
+    print(a.known, count(), count([]), picked(true).count, picked(false).count)
+    let m: Set[Int]? = []
+    let byDay: [String: Set[Int]] = ["mon": [], "tue": Set([3])]
+    let none: Set[Int]? = nil
+    print(m?.count ?? -1, byDay["mon"].count, byDay["tue"].count, (none ?? []).count)
+}

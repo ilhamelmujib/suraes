@@ -1,0 +1,17 @@
+// A panic in a closure that is changing what it was given frees all of it (ADR 0002).
+class Holder { xs: [String] = [] }
+fun run(n: Int, f: (inout [String], inout [String], Int) -> ()) -> Int {
+    let h = Holder()
+    var xs = ["a{n}"]
+    for i in 0..<3 { f(&xs, &h.xs, i) }
+    xs.count
+}
+fun main() {
+    let r = scope { let t = spawn run(4) { inout xs, inout ys, i ->
+        xs.append("v{i}")
+        ys.append("w{i}")
+        let k = [1]
+        print(k[i])
+    }; t.joinResult() }
+    print(r.isOk())
+}

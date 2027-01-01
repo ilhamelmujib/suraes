@@ -40,6 +40,7 @@ compiles).
 | [E0206](E0206.md) | ambiguous name |
 | [E0207](E0207.md) | module cannot be loaded |
 | [E0208](E0208.md) | `self` outside a method |
+| [E0209](E0209.md) | constant in a pattern |
 
 ## Types
 

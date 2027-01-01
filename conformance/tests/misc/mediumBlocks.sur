@@ -1,0 +1,61 @@
+// Blocks of every size around the classes of the allocator (runtime/base.sur `medAlloc`): made, filled to the end,
+// freed, and taken again, with others alive in between.
+
+@inline(never)
+fun filled(n: Int, x: Int) -> [Int] {
+    var out: [Int] = []
+    out.reserveCapacity(n)
+    for i in 0..<n {
+        out.append(x + i)
+    }
+    out
+}
+
+fun whole(xs: [Int], x: Int) -> Bool {
+    for (i, v) in xs.enumerate() {
+        if v != x + i {
+            return false
+        }
+    }
+    true
+}
+
+fun main() {
+    // the words of a list: 31 (one block) to 8192 (64 KB), the ones at a class's edge and next to it
+    var sizes: [Int] = []
+    var step = 32
+    while step <= 4096 {
+        for k in 8..<17 {
+            let n = step * k / 8
+            sizes.append(n - 1)
+            sizes.append(n)
+            sizes.append(n + 1)
+        }
+        step *= 2
+    }
+    var kept: [[Int]] = []
+    var bad = 0
+    for round in 0..<3 {
+        for (i, n) in sizes.enumerate() {
+            let xs = filled(n, round * 1000 + i)
+            if !whole(xs, round * 1000 + i) {
+                bad += 1
+            }
+            if i % 5 == round {
+                kept.append(xs)
+            }
+        }
+    }
+    var at = 0
+    for round in 0..<3 {
+        for i in 0..<sizes.count {
+            if i % 5 == round {
+                if kept[at].count != sizes[i] || !whole(kept[at], round * 1000 + i) {
+                    bad += 1
+                }
+                at += 1
+            }
+        }
+    }
+    print("{sizes.count} sizes, {kept.count} kept, {bad} bad")
+}
