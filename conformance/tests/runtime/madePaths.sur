@@ -1,0 +1,19 @@
+// A path made for the call (`dir + "x.npy"`) is freed by `io.saveNpy`, `io.loadNpy` and `io.gguf`,
+// whether the call succeeds or not: the runtime reports what is left when `main` returns.
+import std.ai.*
+import std.ai.io
+import std.fs
+
+fun main() fails {
+    let dir = "made-paths-"
+    io.saveNpy(dir + "a.npy", tensor([1.0, 2.0]))?
+    let x: Float64[?] = io.loadNpy(dir + "a.npy")?
+    print(x)
+    let missing: Result[Float64[?], Error] = io.loadNpy(dir + "none.npy")
+    print(missing.isErr(), io.saveNpy(dir + "no/such/a.npy", x).isErr())
+    // a GGUF file with nothing in it: the magic number, version 3, no tensors, no keys
+    fs.writeBytes(dir + "b.gguf", [71, 71, 85, 70, 3, 0, 0, 0] + List.filled(16, UInt8(0)))?
+    print((io.gguf(dir + "b.gguf")?).names.count, io.gguf(dir + "none.gguf").isErr())
+    fs.remove(dir + "a.npy")?
+    fs.remove(dir + "b.gguf")?
+}

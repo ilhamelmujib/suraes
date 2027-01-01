@@ -1,0 +1,6 @@
+// expect: `or:` is for the values of a map
+fun main() {
+    var xs = [1, 2]
+    xs[4, or: 0] += 1
+    print(xs)
+}

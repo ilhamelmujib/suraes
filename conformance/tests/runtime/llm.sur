@@ -134,6 +134,8 @@ const D = 16
 const HEADS = 4
 const KV = 2
 const FF = 24
+const EXPERTS = 5
+const USED = 2
 const LAYERS = 2
 
 fun model(path: String, arch: String) -> Result[Weights, Error] {
@@ -155,15 +157,22 @@ fun model(path: String, arch: String) -> Result[Weights, Error] {
             w.add(p + "attn_k.bias", [KV * D / HEADS], 0.3)
             w.add(p + "attn_v.bias", [KV * D / HEADS], 0.3)
         }
-        if arch == "qwen3" {
+        if arch.startsWith("qwen3") {
             w.add(p + "attn_q_norm.weight", [D / HEADS], 1.0)
             w.add(p + "attn_k_norm.weight", [D / HEADS], 1.0)
         }
         w.add(p + "attn_output.weight", [D, D], 0.3)
         w.add(p + "ffn_norm.weight", [D], 1.0)
-        w.add(p + "ffn_gate.weight", [FF, D], 0.3)
-        w.add(p + "ffn_up.weight", [FF, D], 0.3)
-        w.add(p + "ffn_down.weight", [D, FF], 0.3)
+        if arch == "qwen3moe" {
+            w.add(p + "ffn_gate_inp.weight", [EXPERTS, D], 0.3)
+            w.add(p + "ffn_gate_exps.weight", [EXPERTS, FF, D], 0.3)
+            w.add(p + "ffn_up_exps.weight", [EXPERTS, FF, D], 0.3)
+            w.add(p + "ffn_down_exps.weight", [EXPERTS, D, FF], 0.3)
+        } else {
+            w.add(p + "ffn_gate.weight", [FF, D], 0.3)
+            w.add(p + "ffn_up.weight", [FF, D], 0.3)
+            w.add(p + "ffn_down.weight", [D, FF], 0.3)
+        }
     }
     w.add("output_norm.weight", [D], 1.0)
     // qwen2: the output shares the embedding's weight
@@ -178,6 +187,10 @@ fun model(path: String, arch: String) -> Result[Weights, Error] {
     m.u32("{arch}.feed_forward_length", FF)
     m.u32("{arch}.attention.head_count", HEADS)
     m.u32("{arch}.attention.head_count_kv", KV)
+    if arch == "qwen3moe" {
+        m.u32("{arch}.expert_count", EXPERTS)
+        m.u32("{arch}.expert_used_count", USED)
+    }
     m.text("tokenizer.ggml.model", "gpt2")
     m.text("tokenizer.ggml.pre", "qwen2")
     m.strings("tokenizer.ggml.tokens", tokens)
@@ -228,6 +241,34 @@ fun lora(y: Float[?, ?], x: Float[?, ?], ps: [LoraPair]) -> Float[?, ?] {
     r
 }
 
+/// The output of a block's experts for the rows `f`, one row at a time: every expert is
+/// computed, and those that are not among the row's best `USED` get the weight 0.
+fun mixture(w: Weights, p: String, f: Float[?, ?]) -> Float[?, ?] {
+    let scores = f @ w.get(p + "ffn_gate_inp.weight").reshape(EXPERTS, D).T
+    let gates = w.get(p + "ffn_gate_exps.weight").reshape(EXPERTS, FF, D)
+    let ups = w.get(p + "ffn_up_exps.weight").reshape(EXPERTS, FF, D)
+    let downs = w.get(p + "ffn_down_exps.weight").reshape(EXPERTS, D, FF)
+    var out = zeros(f.shape[0], D)
+    for r in 0..<f.shape[0] {
+        let ps = softmax(scores[r]).toList()
+        let least = ps.sorted()[EXPERTS - USED]
+        var total = 0.0
+        for q in ps {
+            total += if q >= least { q } else { 0.0 }
+        }
+        for e in 0..<EXPERTS {
+            if ps[e] >= least {
+                let g = gates[e] @ f[r]
+                let y = downs[e] @ (g * sigmoid(g) * (ups[e] @ f[r])) * (ps[e] / total)
+                for j in 0..<D {
+                    out[r, j] = out[r, j] + y[j]
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The logits of the last token, computed without the layers of std.ai.llm, with the
 /// pairs of `ad` (layers without pairs if `nil`).
 fun reference(w: Weights, ids: [Int], arch: String, ad: Adapter? = nil) -> Float[?] {
@@ -248,7 +289,7 @@ fun reference(w: Weights, ids: [Int], arch: String, ad: Adapter? = nil) -> Float
         var q = lora(h @ w.get(p + "attn_q.weight").reshape(D, D).T, h, l.q)
         var k = lora(h @ w.get(p + "attn_k.weight").reshape(KV * size, D).T, h, l.k)
         var vv = lora(h @ w.get(p + "attn_v.weight").reshape(KV * size, D).T, h, l.v)
-        if arch == "qwen3" {
+        if arch.startsWith("qwen3") {
             // each head normalized, times its scale
             let hn = { y: Float[?, ?], g: Float[?] ->
                 let r = y.reshape(t * (y.shape[1] / size), size)
@@ -278,6 +319,10 @@ fun reference(w: Weights, ids: [Int], arch: String, ad: Adapter? = nil) -> Float
         }
         x = x + lora(att @ w.get(p + "attn_output.weight").reshape(D, D).T, att, l.o)
         let f = norm(x, w.get(p + "ffn_norm.weight"))
+        if arch == "qwen3moe" {
+            x = x + mixture(w, p, f)
+            continue
+        }
         let gate = lora(f @ w.get(p + "ffn_gate.weight").reshape(FF, D).T, f, l.gate)
         let up = lora(f @ w.get(p + "ffn_up.weight").reshape(FF, D).T, f, l.up)
         let sw = gate * sigmoid(gate) * up
@@ -455,11 +500,64 @@ fun checkAdapter(inout m: Llm, w: Weights, ids: [Int], arch: String) -> Result[(
     ok(())
 }
 
+/// A model whose feed-forward blocks are mixtures of experts.
+fun checkExperts() -> Result[(), Error] {
+    let path = "llm-qwen3moe.gguf"
+    let w = model(path, "qwen3moe")?
+    checkMixture(path, w)?
+    fs.remove(path)?
+    ok(())
+}
+
+fun checkMixture(path: String, w: Weights) -> Result[(), Error] {
+    var m = Llm.load(path, contextLength: 16)?
+    let ids = m.tokenizer.encode("hello, hello")
+    let want = reference(w, ids, "qwen3moe")
+    let all = m.forward(ids)
+    m.reset()
+    var step = m.forward(ids[0:3])
+    for i in 3..<ids.count {
+        step = m.forward([ids[i]])
+    }
+    print("experts", Double((all - want).abs().max()) < 1e-4, Double((step - want).abs().max()) < 1e-4)
+    // on the GPU (the CPU without one): the prompt, and single tokens with their own kernels
+    var g2 = Llm.load(path, contextLength: 16, device: auto)?
+    let whole = g2.forward(ids).to(cpu)
+    g2.reset()
+    var one = g2.forward(ids[0:3])
+    for i in 3..<ids.count {
+        one = g2.forward([ids[i]])
+    }
+    print("experts gpu", Double((whole - want).abs().max()) < 1e-2, Double((one.to(cpu) - want).abs().max()) < 1e-2)
+    let greedy = Sampler(temperature: 0.0)
+    let alone = ["hello", "he"].map { m.generate(it, maxTokens: 8, sampler: greedy) { _ -> } }
+    print("experts batch", m.generateBatch(["hello", "he"], maxTokens: 8, samplers: [greedy, greedy]) == alone)
+    // the gradient through the experts and their weights, against a central difference
+    let text = m.tokenizer.encode("hello hello hello")
+    let ad = randomB(Adapter.of(m, rank: 2, targets: ["v"]))
+    let g = Double(grad(adapterLoss)(ad, m, text).layers[0].v[0].b[3, 1])
+    let moved = { e: Float ->
+        var x = ad
+        var b = ad.layers[0].v[0].b
+        b[3, 1] = b[3, 1] + e
+        x.layers[0].v[0].b = b
+        Double(adapterLoss(x, m, text))
+    }
+    let d = (moved(0.005) - moved(-0.005)) / 0.01
+    print("experts gradient", (d - g).abs() < 0.02 * g.abs() + 1e-3)
+    when Llm.load(path, memory: some(1)) {
+        ok(_) -> print("loaded?")
+        err(e) -> print(e.message())
+    }
+    ok(())
+}
+
 fun main() -> Result[(), Error] {
     seed(11)
     check("llama")?
     check("qwen2")?
     check("qwen3")?
+    checkExperts()?
 
     // sampling steps on fixed logits
     let logits = tensor([1.0, 3.0, 2.0, -1.0])

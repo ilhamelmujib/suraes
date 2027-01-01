@@ -319,30 +319,39 @@ const CRC_TABLES = [
 
 unsafe fun tab(base: Int, k: Int, i: Int) -> Int = mem.ptr[Int](base + 8 * (k * 256 + i)).read()
 
+/// The CRC-32 of the `n` bytes at `at` after the bytes whose CRC-32 is `before`. A kernel of
+/// the compiler on arm64 (the CRC instructions of the processor, three parts of the data at
+/// once); this body reads eight bytes at a time ("slicing by 8").
+@kernel("crc_ieee")
+unsafe fun crcOf(at: Int, n: Int, before: Int) -> Int {
+    let tb = wordsAt(CRC_TABLES)
+    var c = before ^ 0xffffffff
+    var i = 0
+    while add(i, 8) <= n {
+        let lo = Int(mem.ptr[UInt32](add(at, i)).read()) ^ c
+        let hi = Int(mem.ptr[UInt32](add(add(at, i), 4)).read())
+        c = tab(tb, 7, lo & 255) ^ tab(tb, 6, lo >> 8 & 255) ^ tab(tb, 5, lo >> 16 & 255) ^ tab(tb, 4, lo >> 24) ^ tab(tb, 3, hi & 255) ^ tab(tb, 2, hi >> 8 & 255) ^ tab(tb, 1, hi >> 16 & 255) ^ tab(tb, 0, hi >> 24)
+        i = add(i, 8)
+    }
+    while i < n {
+        c = tab(tb, 0, (c ^ Int(mem.ptr[UInt8](add(at, i)).read())) & 255) ^ c >> 8
+        i = add(i, 1)
+    }
+    c ^ 0xffffffff
+}
+
 /// The CRC-32 of `data`, as in gzip, zip and PNG. Pass the CRC of the bytes before as
 /// `crc` to go on from it.
 public fun crc32(data: [UInt8], crc: Int = 0) -> Int {
-    let t = CRC_TABLES
-    var c = crc ^ 4294967295
-    var i = 0
-    let n = data.count
-    if n >= 16 {
-        let p = unsafe { bytesAt(data) } ?? 0
-        let tb = unsafe { wordsAt(t) }
-        if p != 0 {
-            unsafe {
-                while add(i, 8) <= n {
-                    let lo = Int(mem.ptr[UInt32](add(p, i)).read()) ^ c
-                    let hi = Int(mem.ptr[UInt32](add(add(p, i), 4)).read())
-                    c = tab(tb, 7, lo & 255) ^ tab(tb, 6, lo >> 8 & 255) ^ tab(tb, 5, lo >> 16 & 255) ^ tab(tb, 4, lo >> 24) ^ tab(tb, 3, hi & 255) ^ tab(tb, 2, hi >> 8 & 255) ^ tab(tb, 1, hi >> 16 & 255) ^ tab(tb, 0, hi >> 24)
-                    i = add(i, 8)
-                }
-            }
+    if data.count >= 16 {
+        if let at = unsafe { bytesAt(data) } {
+            return unsafe { crcOf(at, data.count, crc) }
         }
     }
-    while i < n {
-        c = t[(c ^ Int(data[i])) & 255] ^ c >> 8
-        i = add(i, 1)
+    let t = CRC_TABLES
+    var c = crc ^ 0xffffffff
+    for b in data {
+        c = t[(c ^ Int(b)) & 255] ^ c >> 8
     }
     c ^ 0xffffffff
 }

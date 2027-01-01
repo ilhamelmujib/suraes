@@ -1,7 +1,7 @@
-// Weights kept in their GGUF block formats (Phase 6d): `nn.linear` reads Q4_0, Q5_0,
-// Q8_0, Q4_K, Q6_K, and F16 blocks directly (with each input row quantized, as
-// llama.cpp does), taking rows unpacks only those rows, and the results do not depend
-// on the number of threads. The test writes its own file.
+// Weights kept in their GGUF block formats (Phase 6d): `nn.linear` reads Q4_0, Q5_0, Q8_0,
+// Q2_K to Q6_K, IQ1 to IQ4, and F16 blocks directly (with each input row
+// quantized, as llama.cpp does), taking rows unpacks only those rows, and the results do
+// not depend on the number of threads. The test writes its own file.
 import std.ai.*
 import std.ai.io
 import std.ai.nn
@@ -66,6 +66,16 @@ struct Writer {
         r = (r * 1103515245 + 12345) % 2147483648
         num(0x2000 + ((r >> 16) & 0x3ff), 2)
     }
+
+    /// Four words of 12 pseudo-random bits, and at their top a float16 as of [scale].
+    mutating fun spread() {
+        r = (r * 1103515245 + 12345) % 2147483648
+        let d = 0x2000 + ((r >> 16) & 0x3ff)
+        for i in 0..<4 {
+            r = (r * 1103515245 + 12345) % 2147483648
+            num(((r >> 16) & 0xfff) | (((d >> (4 * i)) & 15) << 12), 2)
+        }
+    }
 }
 
 /// One tensor: name, columns, rows, GGML type, bytes per block, elements per block.
@@ -84,6 +94,18 @@ fun specs() -> [Spec] = [
     Spec(name: "q8_0", cols: 64, rows: 7, kind: 8, bytes: 34, per: 32),
     Spec(name: "q4_k", cols: 256, rows: 5, kind: 12, bytes: 144, per: 256),
     Spec(name: "q6_k", cols: 256, rows: 5, kind: 14, bytes: 210, per: 256),
+    Spec(name: "q5_k", cols: 512, rows: 5, kind: 13, bytes: 176, per: 256),
+    Spec(name: "iq4_xs", cols: 512, rows: 5, kind: 23, bytes: 136, per: 256),
+    Spec(name: "iq4_nl", cols: 64, rows: 5, kind: 20, bytes: 18, per: 32),
+    Spec(name: "q3_k", cols: 512, rows: 5, kind: 11, bytes: 110, per: 256),
+    Spec(name: "q2_k", cols: 512, rows: 5, kind: 10, bytes: 84, per: 256),
+    Spec(name: "iq2_xxs", cols: 512, rows: 5, kind: 16, bytes: 66, per: 256),
+    Spec(name: "iq2_xs", cols: 512, rows: 5, kind: 17, bytes: 74, per: 256),
+    Spec(name: "iq2_s", cols: 512, rows: 5, kind: 22, bytes: 82, per: 256),
+    Spec(name: "iq3_xxs", cols: 512, rows: 5, kind: 18, bytes: 98, per: 256),
+    Spec(name: "iq3_s", cols: 512, rows: 5, kind: 21, bytes: 110, per: 256),
+    Spec(name: "iq1_s", cols: 512, rows: 5, kind: 19, bytes: 50, per: 256),
+    Spec(name: "iq1_m", cols: 512, rows: 5, kind: 29, bytes: 56, per: 256),
     Spec(name: "f16", cols: 64, rows: 6, kind: 1, bytes: 2, per: 1),
     // big enough for several threads, with an odd number of rows
     Spec(name: "big5", cols: 256, rows: 1101, kind: 6, bytes: 22, per: 32),
@@ -120,8 +142,19 @@ fun write(path: String) -> Result[(), Error] {
                 w.scale()
                 w.scale()
                 w.noise(140)
-            } else if s.kind == 14 {
-                w.noise(208)
+            } else if s.kind == 13 {
+                w.scale()
+                w.scale()
+                w.noise(172)
+            } else if s.kind == 29 {
+                w.noise(48)
+                w.spread()
+            } else if s.kind == 10 {
+                w.noise(80)
+                w.scale()
+                w.scale()
+            } else if s.kind == 14 || s.kind == 11 {
+                w.noise(s.bytes - 2)
                 w.scale()
             } else {
                 w.scale()

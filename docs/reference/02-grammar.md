@@ -100,14 +100,15 @@ base_type      = path [ type_args ]                       (* List[Int], Map[Stri
                | "[" type "]"                             (* [T]  = List[T] *)
                | "[" type ";" expr "]"                    (* [T; N] = fixed-size array *)
                | "[" type ":" type "]"                    (* [K: V] = Map[K, V] *)
-               | "(" [ type { "," type } [ "," ] ] ")" [ result ]
+               | "(" [ fn_part { "," fn_part } [ "," ] ] ")" [ result ]
                | "(" part_type "," part_type { "," part_type } [ "," ] ")"
                  (* () = unit; (T) = T; (A, B), (A,) and (a: A, b: B) = tuple; with `->`, a function type:
-                    (Int) -> Int; -> () = no result *)
+                    (Int) -> Int; -> () = no result; (inout Int) -> () may change what it is given *)
                | "any" path [ type_args ]                 (* existential: any Shape; `any` is contextual *)
                | "*" type                                 (* raw pointer, unsafe only *)
                | "weak" type                              (* weak reference to a class; `weak` is contextual *)
                | "Self" ;
+fn_part        = [ "inout" ] type ;                      (* `inout` only in a function type *)
 part_type      = IDENT ":" type ;                        (* a tuple with names for its parts *)
 path           = IDENT { "." IDENT } ;
 type_args      = "[" type_arg { "," type_arg } [ "," ] "]" ;
@@ -282,6 +283,7 @@ field_pat      = [ IDENT ":" ] pattern ;
 ```
 
 `nil` in pattern position is the variant `Option.nil`, not a new variable. The prelude names `some`, `nil`, `ok`, and `err` are always treated as variants.
+The name of a constant or a type of the program is an error there: as a new variable it would match every value. Write `x if x == LIMIT -> …`.
 
 ## 2.8 Operator precedence table (high → low)
 

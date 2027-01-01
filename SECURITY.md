@@ -102,7 +102,7 @@ cosign verify-blob-attestation --key cosign.pub --type slsaprovenance1 \
 The provenance is signed by the release key, not by an isolated build service, so it
 meets SLSA Build Level 1.
 
-From the release after 0.6.0 on, every release also has its software bill of
+From 0.7.0 on, every release also has its software bill of
 materials, `suraes-<version>.spdx.json` (SPDX 2.3): each archive and the extension
 with their sums, the source commit, and what comes from others (the Unicode Character
 Database tables in std.ai, the npm packages bundled into the extension). It is listed

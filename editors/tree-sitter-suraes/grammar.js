@@ -579,7 +579,10 @@ module.exports = grammar({
     subscript_expression: ($) =>
       prec(PREC.postfix, seq(field('value', $._expression), '[', commaSep($._index_item), ']')),
 
-    _index_item: ($) => choice($._expression, $.slice, $.wildcard_dim),
+    _index_item: ($) => choice($._expression, $.slice, $.wildcard_dim, $.missing_value),
+
+    // `counts[key, or: 0]`: what a key has that is not in the map
+    missing_value: ($) => prec(1, seq('or', ':', field('value', $._expression))),
 
     slice: ($) =>
       seq(optional($._expression), ':', optional($._expression), optional(seq(':', optional($._expression)))),

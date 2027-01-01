@@ -134,8 +134,8 @@ public fun map[T, U](xs: [T], atOnce: Int, f: (T) -> U) -> [U] {
 /// A subscriber whose channel is full misses the value instead of holding up the others;
 /// one that closed its channel is dropped from the list.
 public class Broadcast[T] {
-    subs: Mutex[[Channel[T]]] = Mutex([])
-    closed: Atomic[Bool] = Atomic(false)
+    let subs: Mutex[[Channel[T]]] = Mutex([])
+    let closed: Atomic[Bool] = Atomic(false)
 
     /// A new subscriber: a channel that gets every value sent from now on, holding at most
     /// `capacity` of them. It is closed when the broadcast is.
@@ -195,7 +195,7 @@ public class Broadcast[T] {
 /// A subscriber gets the latest value only: values set while it was not receiving are
 /// skipped (conflated), which suits state such as a screen's model or a configuration.
 public class Watch[T] {
-    value: Mutex[T]
+    let value: Mutex[T]
     subs: Broadcast[T] = Broadcast()
 
     /// A copy of the current value.
@@ -245,9 +245,9 @@ public fun watch[T](x: T) -> Watch[T] = Watch[T](value: Mutex(x))
 /// the stages before it, up to the source channel, which is closed too: a `send` to that
 /// channel panics from then on (`trySend` gives false).
 public class Stream[T] {
-    ch: Channel[T]
+    let ch: Channel[T]
     /// Closes the stages before this one.
-    stop: Mutex[[() -> ()]] = Mutex([])
+    let stop: Mutex[[() -> ()]] = Mutex([])
 
     /// The channel of this stage, to `receive` from or use in `select`.
     public fun channel() -> Channel[T] = self.ch

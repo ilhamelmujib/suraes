@@ -1,0 +1,5 @@
+// expect: `none` in a pattern means `nil`: a variable needs another name
+fun main() {
+    let (a, none) = (1, [2])
+    print(a)
+}

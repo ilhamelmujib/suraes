@@ -1,0 +1,12 @@
+// expect: `go` is already defined for `Way`
+struct Way {
+    n: Int
+
+    fun go() -> Int = self.n
+}
+
+extension Way {
+    fun go() -> Int = 2
+}
+
+fun main() { print(Way(n: 1).go()) }

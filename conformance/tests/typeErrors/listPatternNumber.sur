@@ -1,0 +1,5 @@
+// expect: list pattern does not match a number
+fun main() {
+    let [b, c] = 5 else { return }
+    print(b, c)
+}

@@ -1,0 +1,2 @@
+// expect: the parameter of a short closure is `it`
+fun main() { print([1].map { $0 + 1 }) }

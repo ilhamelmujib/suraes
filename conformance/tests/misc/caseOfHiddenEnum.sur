@@ -1,0 +1,25 @@
+// `.other` is a case of `Event` here: that `std.fs` has an enum with a case of that name, which this
+// file did not import, does not matter.
+import std.fs
+
+enum Event {
+    mention(String)
+    other(String)
+}
+
+struct Update {
+    event: Event
+}
+
+fun update(name: String) -> Update {
+    let event = when name {
+        "mention" -> Event.mention("me")
+        _ -> .other(name)
+    }
+    Update(event: event)
+}
+
+fun main() {
+    let e = .other("alone")
+    print(update("mention").event, update("reaction").event, e, fs.exists("/no such file"))
+}

@@ -1,0 +1,72 @@
+// `std.zip`: an archive goes into memory and into a file and comes back, and one that is damaged or means harm is refused.
+import std.fs
+import std.uuid
+import std.zip
+
+fun swapped(b: [UInt8], from: String, to: String) -> [UInt8] {
+    var out = b
+    let (f, t) = (from.bytes(), to.bytes())
+    for i in 0..=b.count - f.count {
+        if b[i:i + f.count] == f {
+            for k in 0..<t.count { out[i + k] = t[k] }
+        }
+    }
+    out
+}
+
+fun made() fails -> [UInt8] {
+    let w = zip.Writer()
+    w.add("a.txt", "to be or not to be, to be or not to be".bytes())?
+    w.add("folder/é.bin", [1, 2, 3])?
+    w.add("run.sh", "#!/bin/sh".bytes(), mode: 0o755)?
+    w.addFolder("empty")?
+    w.add("nothing", [])?
+    print(w.add("a.txt", []).err()?.message() ?? "", w.add("../x", []).isErr(), w.add("/x", []).isErr(), w.add("", []).isErr())
+    w.finish()
+}
+
+fun why[T](r: Result[T, Error]) -> String = r.err()?.message() ?? "fine"
+
+fun main() fails {
+    let data = made()?
+    print(data == made()?)
+    let a = zip.read(data)?
+    print(a.names, a.entries.map { (it.size, it.packedSize < it.size, it.isFolder, it.mode) })
+    print(a.text("a.txt")?, a.bytes("folder/é.bin")?, a.bytes("nothing")?, a.has("b"), why(a.bytes("b")))
+    print(why(a.text("a.txt", maxSize: 10)))
+
+    // damaged: the bytes of an entry, the end, no archive at all
+    print(why((zip.read(swapped(data, "#!/bin/sh", "#!/bin/zh"))?).bytes("run.sh")))
+    print(why(zip.read(data[:data.count - 5])), why(zip.read([])), why(zip.read("hello, this is a text and no archive".bytes())))
+    // whichever byte is wrong: what can still be read is what was written
+    var wrong = 0
+    for i in 0..<data.count {
+        var d = data
+        d[i] = d[i] ^ 0xff
+        if let .ok(x) = zip.read(d) {
+            for n in x.names {
+                if a.has(n) && let .ok(found) = x.bytes(n) && found != a.bytes(n)? { wrong += 1 }
+            }
+        }
+    }
+    print(wrong)
+
+    let top = "suraes_zip_{uuid.v4()}"
+    fs.mkdir(top)?
+    // a path that leads out, and nothing is written
+    print(why((zip.read(swapped(data, "folder/é.bin", "../../xé.bin"))?).extract("{top}/out")), fs.exists("{top}/out"))
+    a.extract("{top}/out")?
+    print(fs.readText("{top}/out/a.txt")?, fs.readBytes("{top}/out/folder/é.bin")?, (fs.entries("{top}/out/empty")?).count)
+    // a folder of the disk into a file, large things too, and back
+    let large = (0..<3_000_000).map { UInt8(it * it / 1000 & 0xff) }
+    fs.writeBytes("{top}/out/large", large)?
+    let w = zip.create("{top}/all.zip")?
+    w.addAll("{top}/out", prefix: "in/")?
+    print((w.finish()?).count)
+    let b = zip.open("{top}/all.zip")?
+    print(b.names.sorted(), b.bytes("in/large")? == large)
+    // a program before the archive
+    fs.writeBytes("{top}/self", "#!/bin/sh and more\n".bytes() + data)?
+    print(((zip.open("{top}/self")?).text("a.txt")?).count, why(zip.open("{top}/none")).contains("none"))
+    fs.removeFolder(top)?
+}

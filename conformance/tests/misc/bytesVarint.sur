@@ -1,0 +1,30 @@
+// `varint` and `zigzag` of std.bytes, and the clock that only goes forward.
+import std.{bytes, time as clock}
+
+fun main() -> Result[(), Error] {
+    let ns = [0, 1, 127, 128, 300, -1, Int.MAX, Int.MIN]
+    var w = bytes.Writer()
+    for n in ns {
+        w.varint(n)
+        w.zigzag(n)
+    }
+    var r = bytes.Reader(w.data)
+    for n in ns {
+        assertEq(r.varint()?, n)
+        assertEq(r.zigzag()?, n)
+    }
+    assert(r.isAtEnd)
+    var small = bytes.Writer()
+    small.varint(300)
+    small.zigzag(-2)
+    print(w.data.count, small.data)
+    var cut = bytes.Reader([0x80])
+    print(cut.varint())
+    var long = bytes.Reader(List.filled(11, 0xff))
+    print(long.varint())
+    let t = clock.steady()
+    clock.sleep(0.02)
+    let gone = clock.steady() - t
+    print(gone >= 0.019 && gone < 5.0)
+    ok(())
+}

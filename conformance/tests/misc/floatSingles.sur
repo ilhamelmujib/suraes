@@ -1,0 +1,67 @@
+const TAB: [Float] = [0.1, -2.5, 3, 1e-40, 1e38, -0.0, 0.33333334]
+
+struct P { x: Float, y: Float }
+
+fun hash(h: Int, x: Float) -> Int = ((h & 0xFFFFFFFF) ^ Int(x.toBits())) * 1000003 % 4294967291
+
+fun mix(a: Float, b: Float, d: Double) -> Float {
+    let s = a * b + a / b - b
+    let t = if s < a { -s } else { s + 1 }
+    Float(Double(t) * d) + s
+}
+
+fun fir(xs: [Float], ks: [Float]) -> [Float] {
+    var out: [Float] = []
+    for i in 0..<xs.count - ks.count {
+        var acc: Float = 0
+        for k in 0..<ks.count { acc += xs[i + k] * ks[k] }
+        out.append(acc)
+    }
+    out
+}
+
+fun norm(inout ps: [P]) {
+    for i in 0..<ps.count {
+        let n = (ps[i].x * ps[i].x + ps[i].y * ps[i].y).sqrt()
+        if n > 0.5 { ps[i] = P(x: ps[i].x / n, y: -ps[i].y / n) }
+    }
+}
+
+fun cmps(a: Float, b: Float) -> Int {
+    let (x, y) = (a * 1.5, b * 1.5)
+    var n = 0
+    if x == y { n += 1 }
+    if x != y { n += 2 }
+    if x < y { n += 4 }
+    if x <= y { n += 8 }
+    if x > y { n += 16 }
+    if x >= y { n += 32 }
+    n
+}
+
+fun main() {
+    var seed = 12345
+    var xs: [Float] = []
+    for _ in 0..<20000 {
+        seed = (seed % 68719476736) * 25214903 + 11
+        // every bit pattern: subnormals, infinities (no NaN)
+        let x = Float.fromBits(Int((seed >> 20) & 0xFFFFFFFF))
+        xs.append(if x != x { 1 } else { x })
+    }
+    var h = 7
+    for i in 1..<xs.count {
+        let (a, b) = (xs[i], xs[i - 1])
+        let rs = [a + b, a - b, a * b, a / b, a.abs().sqrt(), -a * 0.1, a.max(b) * 2, a.min(b) + 1, mix(a, b, 1.1), a * TAB[i % 7], (a * b).floor(), Float(i) * a]
+        for r in rs { if r == r { h = hash(h, r) } }
+        h = h % 4294967291 * 31 + cmps(a, b)
+    }
+    print(h)
+    let small = (0..<5000).map { i -> Float(i % 97) * 0.37 - 11 }
+    var g = 1
+    for v in fir(small, [0.1, 0.2, 0.3, -0.4, 0.5]) { g = hash(g, v) }
+    print(g, small.sum(), small.max() ?? 0)
+    var ps = (0..<1000).map { P(x: small[it], y: small[it + 7]) }
+    norm(&ps)
+    for p in ps { g = hash(hash(g, p.x), p.y) }
+    print(g, ps[3].x, ps[3].y, cmps(Float.fromBits(2143289344), 1), cmps(2, 2))
+}

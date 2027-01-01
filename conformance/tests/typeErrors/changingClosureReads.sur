@@ -1,0 +1,6 @@
+// expect: `n` is only read here; write `inout n ->` to change it
+fun change(inout x: Int, f: (inout Int) -> ()) { f(&x) }
+fun main() {
+    var x = 1
+    change(&x) { n -> n += 1 }
+}

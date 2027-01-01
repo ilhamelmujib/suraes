@@ -1,0 +1,10 @@
+// expect: `or:` is for maps of values, and `Box` is a shared object
+class Box {
+    n: Int = 0
+}
+
+fun main() {
+    var m: [String: Box] = [:]
+    m["a", or: Box()].n += 1
+    print(m.count)
+}

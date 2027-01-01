@@ -1,0 +1,41 @@
+// A parameter is read-only: it stays as it was when the function changes the field that it
+// was given, in every way that changes a list or map in place.
+class B {
+    items: [Int] = []
+    m: [String: Int] = [:]
+    grid: [[Int]] = []
+    fun app(x: [Int]) { items.append(3); print("append", x) }
+    fun all(x: [Int]) { items.addAll([3]); print("addAll", x) }
+    fun plus(x: [Int]) { items += [3]; print("plus", x) }
+    fun set(x: [Int]) { items[0] = 7; print("set", x) }
+    fun new(x: [Int]) { items = [3]; print("new", x) }
+    fun map(x: [String: Int]) { m["n"] = 1; print("map", x) }
+    fun row(x: [Int]) { grid[0].append(5); print("row", x) }
+}
+struct Pt { v: [Int] = [] }
+class C {
+    p: Pt = Pt()
+    let fixed: [Int]
+    fun st(x: Pt) { p.v.append(1); print("struct", x) }
+    fun add() -> Int { p.v.append(8); p.v.count }
+    fun two(x: [Int], n: Int) { print("later", x, n) } }
+extension List[T] { fun show(b: B) { b.items.append(1); print("self", self.count) } }
+fun put(b: B, x: [Int]) { b.items.append(3); print("fn", x) }
+fun fresh(n: Int) -> B { let b = B(); for i in 0..<n { b.items.append(i); b.m["{i}"] = i; b.grid.append([i, n]) }; b }
+fun main() {
+    fresh(2).app([]); let a = fresh(2); a.app(a.items)
+    let b = fresh(2); b.all(b.items)
+    let c = fresh(2); c.plus(c.items)
+    let d = fresh(2); d.set(d.items)
+    let e = fresh(2); e.new(e.items)
+    let f = fresh(2); f.map(f.m)
+    let g = fresh(2); g.row(g.grid[0])
+    let h = fresh(2); put(h, h.items)
+    let i = fresh(3); for x in i.items { if x < 2 { i.items.append(x + 10) } }; print("for", i.items)
+    let j = fresh(3); j.items.forEach { x -> if x < 2 { j.items.append(x + 10) } }; print("forEach", j.items)
+    let k = fresh(2); print("map", k.items.map { x -> k.items.append(9); x }, k.items.count)
+    var l = [1]; l.append(2); let q: ([Int]) -> () = { x -> l.append(3); print("closure", x) }; q(l)
+    print(l.count)
+    let c2 = C(fixed: [1]); c2.p.v.append(4); c2.st(c2.p); c2.two(c2.p.v, c2.add())
+    let m = fresh(2); m.items.show(m)
+}

@@ -9,12 +9,24 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-01
+
 ### Breaking
 
 - **`Float` is a number of 32 bits everywhere.** Only `Float(x)`, parameters and results were rounded; the result of an
   operation, or a literal in a list, kept the digits of a `Double`, so `let xs: [Float] = [0.1]` had `xs[0] != Float(0.1)`.
   Now every operation rounds. A `Float` also prints (and goes into JSON) with its own shortest digits: `0.1`, not
   `0.10000000149011612`. To move: a computation that needs the digits of a `Double` should say `Double`.
+- **`Block.feedForward` of `std.ai.llm` is optional:** a block has either `feedForward` or `experts`. To move: a
+  constructor call stays as it is; reading it takes `if let f = block.feedForward { … }`.
+- **`Llm.chat` and `Llm.ask` can fail:** they write the conversation with the template of the model file, which may refuse
+  it. To move: add `?` after the call. `thinking` of `Llm.chat` and `Chat` is a `Bool?`: without it, the model thinks if its
+  template says so. The calls of a `Chat` are in `toolCalls` of its messages, not in their `content`, and the
+  thinking is in `reasoning`.
+- **A constant in a pattern is an error:** `LIMIT -> …` in a `when` made a new variable named `LIMIT`, which every value
+  matches, without a word. To move: `x if x == LIMIT -> …`.
+- **Two methods of one name are an error.** In a type, or in it and an `extension` of it, the last one silently won. To
+  move: give one of them another name. A downloaded package with the mistake still builds in the programs that use it.
 - **Private fields and methods are private.** The reference always said that a field or method
   without `public` belongs to its module, but the compiler did not check it. Now reading,
   writing or calling one from another module is an error (E0203), and so is a constructor
@@ -23,159 +35,37 @@ version is `0.x`, a minor release may break code: every such change is listed un
   A member that a protocol of the type declares stays usable. A package is checked when it is
   built itself, so one that has not moved still compiles in the programs that use it, but its
   members without `public` can no longer be used from outside.
-
-### Changed
-
-- **Lists of narrow numbers are as small as their numbers:** an element of `[Int32]`, `[UInt32]` and `[Float]` takes 4 bytes,
-  of `[Int16]` and `[UInt16]` 2, and of `[Int8]` 1, where each took 8. Code that reads the memory of such a list by its address
-  (`std.unsafe`) has to change with it; the `openai` package up to 0.2.3 does so for embeddings in base64.
-- **`trailingZeros()`, `leadingZeros()` and `countOnes()` on whole numbers,** one or a few instructions each: the places of the
-  ones in a set of bits, such as the squares of a chess board in a `UInt64`.
-- **How far to shift can be of any integer type:** `bits >> i` for a `UInt64` and an `Int`, where `UInt64(i)` had to be written.
-- **An extension of one width of a number:** `extension UInt64 { … }`, also of `Float`. It goes before one of `Int` with the
-  same name.
-- **A line that begins with `&&` or `||` goes on with the one before,** as one that begins with `.` or `??` does. `suraes fmt`
-  keeps it.
-- **`for (i, c) in text.enumerate()`** gives the characters of a text with their places. It was "not supported by Suraes yet".
-- **A `static let` list of numbers is read where it is,** without a call and a count of references: a program that looks up tables
-  all the time ran 1.7 times as fast.
-- **`suraes test` no longer says that a `static let` leaked** when a test is the first to read it; `testing.releaseStatics()`.
-- **Clearer errors:** `text[i]` names `text.chars()[i]`, `[0; 64]` names `List.filled(64, 0)`, and `import domain.moves.countGames`
-  names `import domain.moves.{countGames}`.
-- **Shuffled batches from an `Rng`:** `batches(ds, size: 64, shuffle: true, rng: &r)`, so that models trained side by side each
-  see the rows in an order of their own seed.
-- **What is not supported yet is reported all at once.** `suraes check` and `build` stopped at the first "is not supported by
-  Suraes yet"; now each one in the program is shown, up to 20, in the order of the text.
-- **`+` in a format** writes the sign of a number that is not negative too: `"{x:+.4}"` is `+0.0213`, for a difference in a table.
-- **`distinct()` on `Double`s and optional values,** also inside structs and tuples: `[2.5, 1.0, 2.5].distinct()`. It was "not
-  supported by Suraes yet". Of several NaNs one is kept.
-- **Random tensors and layers from an `Rng`:** `randn(3, 4, rng: &r)`, `rand`, `randint`, and `Linear.init(784, 128, rng: &r)`, so
-  that models trained side by side can each have a seed. `Rng.bits()` gives 64 random bits.
-- **`suraes fmt` indents an `if`, `when` or `do` on the line after a `=`** from where it starts; what is in it stood level with it.
-- **An enum can be the key of a map** and the element of a set, with or without values, also inside a struct or tuple:
-  `var limits: [Category: Decimal]`, `rows.groupBy { it.kind }`, `kinds.distinct()`. It was "not supported by Suraes yet".
-- **A method or a case by its name where a function is asked for:** `ui.pickPhoto(self.takeCover)` and `follow(people, .changed)` for
-  `ui.pickPhoto { p -> self.takeCover(p) }` and `follow(people) { c -> .changed(c) }`, as functions could already. `suraes fix` writes it.
-  So can the functions of the standard library: `paths.filter(fs.exists)`, `paths.map(fs.readText)`.
-- **`time.sleep` in a task lasts as long as asked for on Windows;** it took about 1.6 times as long.
-- **`let … else` takes the value of a `Result`,** and can name the error: `let text = fs.readText(path) else { e -> return e.message() }`
-  for a `when` with `ok(t) -> t` and an `err(e)` that leaves. Without the name, `let n = s.parseInt() else { continue }`, it needs no
-  `.ok()` any more. `suraes fix` writes both. `if let x = result` says how to take the value.
-- **`suraes fix` writes a list that one `for` fills as a comprehension:** `let names = [p.name for p in people if p.isOpen]`; and `n = n + x` as `n += x`.
-- **Completion after a module offers its type aliases** (`ui.Node`).
-- **`suraes check` works in a library:** it checks `src/lib.sur` and what that imports; it asked for a `src/main.sur`. `suraes run`
-  and `suraes build` there say what to use in their place.
-- **`suraes fix` also takes the programs in `examples/`** of a project, and reads four test files at a time.
-- **List patterns work:** `when path { [] -> …, ["chat", id] -> …, [first, ..rest] -> … }`, also in `if let` and `let … else`.
-  They were read and checked, and then the compiler said that it did not support them. The lengths count for
-  exhaustiveness, so `[]`, `[a]` and `[a, ..]` need no `else`.
-- **`compactMap`, `partition` and `firstIndex` for lists:** `texts.compactMap { it.parseInt().ok() }` leaves the `nil`s out,
-  `let (done, open) = tasks.partition { it.isDone }` makes both lists in one go, and `xs.firstIndex { it > 4 }` gives the place.
-- **No memory leak from list methods of maps and sets:** `m.take(1)`, `m.groupBy { … }`, `s.enumerate()` and the like, and
-  every one of them on a map or set made for the call (`names().filter { … }`), kept the list they worked on.
-- **`channel.map(xs, atOnce: 8) { … }`** does work that waits, such as asking many servers, for each element of a list, a few at a
-  time; the results come in the order of the list.
-- **`parseInt(radix: 16)`** reads a number in another base, from 2 to 36.
-- A function that ends in `while true` is told to use `loop`; the error only said that `()` was found.
-- **`andThen` for optionals, `removePrefix` and `removeSuffix` for texts:** `text.andThen { it.parseInt().ok() }` is an `Int?` where `map`
-  gave an `Int??`, and `"main.sur".removeSuffix(".sur")` is `"main"`.
-- **`Url.resolve` in `std.url`** gives the URL that a link in a page names: `(page.resolve("../feed")?).toString()`. `std.httpclient`
-  uses it for redirects, which went to the wrong place for `../x` and `?page=2`.
-- **`std.xml`** reads and writes XML: `(xml.parse(text)?).first("channel")`, attributes, text and CDATA. It is safe for documents
-  from strangers: nothing is loaded from elsewhere, and no entity of the document's own is put in.
-- **`date.parse(text)`** reads a date with a time and a zone, as in `2026-12-28T10:30:00+07:00` and
-  `Mon, 28 Dec 2026 10:30:00 +0700`.
-- **`crypto.Hasher`** makes a SHA-256, SHA-384 or SHA-512 hash piece by piece, for a file or a download that is too large to have
-  in memory whole: `h.update(part)`, then `h.finish()`.
-- **Patterns for structs and objects work:** `Point(x, y)`, `Point(x: 0, ..)`, also in `let`, `for` and inside other patterns.
-  Like list patterns they were only read and checked.
-- **`(a, b) = f()`** assigns the parts of a tuple to variables, fields or elements that are there; `(a, b) = (b, a)` swaps.
-- **`if var x = e`** and `while var x = e` give a variable of its own for the value: `if var c = story.note { c.isMine = true }`.
-  A closure may change it too.
-- **`with(x: 1)` in a method of a struct** needs no `self.` any more, as its other methods. A function of the program that is
-  called `with` still comes first.
-- **`suraes fmt` leaves a `.case(…)` below an `if`, `for` or `while` where it is:** it moved it further in, as if it were a
-  method of the line above.
-- **`assertEq` takes a message:** `assertEq(f(x), y, "for {x}")` says in a loop which case it was. The text is only made when
-  the two differ.
-- **`std.httpclient` with `maxRedirects: 0` gives the redirect itself**, with its `location`; it gave an error, and nobody could read where to.
-- **Building a program with very large functions takes much less memory:** 3.7 GB in place of 9.3 GB for an editor of 90,000
-  lines, its UI package included. The register allocator follows each variable only through the blocks where it is live.
 - **Asking `nil` of a value that never is `nil` is an error:** `if let x = name`, `let x = name else { … }` and
   `name == nil` for a `name: String`. Such a question stayed behind, always answered the same, when a type lost its `?`.
   Only a project's own files are checked, not the packages it downloads.
-- **`toBits()` of a `Float` gives the 32 bits of its own**; it gave those of the `Double` of the same value.
-- `xs[1..<3]` says that a part of a list is written `xs[1:3]`.
-- **One `?.` is enough for a chain:** `limit?.parseInt().ok() ?? 20` for `(limit ?? "").parseInt().ok() ?? 20`. What follows
-  goes on with the value, and is not worked out after a `nil`. `isSome`, `isNone`, `unwrap`, `expect`, `unwrapOr`, `okOr`
-  and `orErr` still ask the optional result; for its `map`, write `(x?.f).map { … }`.
-- **`null` in JSON gives a field its default value**, as a field that is not there does: `id: String = ""` reads
-  `{"id": null}`, which was an error. A `T?` and a `json.Value` take the `null` themselves.
-- The name is written with a capital S, **Suraes**, also in messages, in the logo and in what
-  `suraes version` prints (`Suraes 0.7.0 (aarch64-macos)`): a script that reads that line
-  must take the new spelling. The command stays `suraes`, and so do `suraes.toml` and every address.
-- **A value with a `toString()` of its own is written with it**, in a text and by `print`: `"order {id}"` gives
-  `order 0194f6c1-…` for a `Uuid`, where it gave `order Uuid(hi: …, lo: …)`; the same goes for `DateTime` and for your own
-  types. Only the old spelling of the method, `to_str`, was looked for. Lists still show the fields of their elements.
-- **The name of an argument is written with a `:`**, `Column(gap: 8, padding: 16) [`, as it already was in a pattern
-  (`Box(width: w)`) and in what `print` shows of a value. `=` now only sets a variable, a default or the value of a case.
-  The old spelling, `gap=8`, is still read; `suraes fix` rewrites it, also in a program that has other errors. The same
-  goes for attributes: `@cfg(os: "linux")`.
-
-### Fixed
-
-- `@cfg` before a type, an extension, a constant, a protocol or a method did nothing, without an error: the declaration was there on
-  every system. It works for all of them now, and before an `import` or a `typealias` it is an error.
-- **Editors show the documentation of the functions of `std`** in the list of completions, also for the modules written in
-  Suraes (`std.crypto`, `std.base64`, …): it was looked for in the file that is open.
-- `fs.listDir` took time that grew with the square of the number of names: 4.9 seconds for a folder of 40,000 files, now
-  34 ms.
-- **`std.regex`: a `Regex` used on many texts no longer misses matches.** For patterns such as `[cC]at` and `(?i)cat`, what was
-  found out about one text was kept by its address, and used for the next text when that one was put where the first had
-  been: `find`, `isMatch`, `count`, `captures` and `replaceAll` could say that there is no match when there is one.
-- **A parameter set to a constant later had that constant from the start.** In
-  `for row in 0..=bottom { … }` followed by `bottom = -1` (a field of `self` in a `mutating`
-  method, or an `inout` parameter) the loop never ran, and `let y = x * by` followed by
-  `by = 2.0` gave `x + x`. There was no error; it was in every earlier version tried.
-- **Options of tensor functions given by position** were not read: `batches(ds, 32, true)` did not shuffle, `x.argsort(true)` sorted
-  upwards, `x.sum(0, true)` had the wrong shape, and `concat(xs, 1)` did not compile. By name they were right.
-- `data.batches(ds).count` lost the memory of the batches.
-- **`Linear.init(inputs: 3, outputs: 2)`** with the names written made a layer without sizes, which panicked when it was called.
-- **A struct or tuple key with text in it, made in an `arena`,** can go into a map or set from outside the arena. The map kept text of the
-  arena, which was gone after the block: `m[key] = v`, `m.insert(key, v)` and `s.insert(key)` ended in a crash or in wrong keys.
-- **Arithmetic on a model changes the numbers in its lists too.** `m = m - lr * g` left a `layers: [Linear[?, ?]]` as it was,
-  without an error, so those layers never learned. It also lost the memory of `lr * g` at every step.
-- **`Params` works in generic code:** in a `fun train[M: Params](…)`, `opt.step(&m, g)` said that `M` does not implement
-  `Params`, and `m - lr * g` that `*` does not apply. A protocol may extend `Params`, and `grad` and `valueAndGrad` take a
-  generic loss function.
-- **`m += g` and `m -= lr * g`** on a struct of floats and tensors, which were "not supported yet".
-- **Two `suraes` commands at once in one project** no longer take each other's files: `suraes run` ended with
-  `build/demo.order: No such file or directory`. A program is now put in its place in one step when it is linked.
-- **`public extension T { … }` makes its members public**, and `internal extension` makes them internal, but for one with a
-  mark of its own. The word `public` there was read and did nothing, and `internal extension` was refused.
-- **Small lists passed to a call are freed in every case.** `open(b.id).gen(list)`, where `list` is a `let` with a list of a few structs and the
-  call also reads a field of an object, lost the list that is made for the call; so did `if let x = f(list)` when it did not match.
-- **`set.toList()` read in place is freed:** `set.toList().first()` lost the list.
-- **A key made for `get` on a JSON value is freed.** `v.get("a{n}")` and `v.get(name(n))` lost the text of the key at
-  every call; with a map this was right already.
-- **`std.httpclient` no longer takes a token along to another server.** When an answer sent the request on to another scheme, host or port,
-  `Authorization`, `Cookie` and `Proxy-Authorization` went there too. They are left out now, as in curl and browsers.
-- **`std.httpclient` no longer sends a `POST` twice.** When a kept connection ended, or timed out, before the answer came, every request was
-  sent once more on a new connection, also one that the server had seen: a message or an order could be made twice. Now only
-  `GET`, `HEAD`, `PUT`, `DELETE`, `OPTIONS` and `TRACE`, requests that did not go out whole, and those with an
-  `Idempotency-Key` are repeated; the others give an error.
-- `(.bytes(part), n)` where a `(Value, Int)?` is asked for finds `.bytes` in `Value`, also when another enum has a case
-  of that name. The same for a list where a `[Value]?` is asked for.
-- **Operators on your own types call your methods.** `Money(cents: 150) + Money(cents: 275)` with an `add` gave
-  `Money(cents: 150)`, without an error: `+`, `-`, `*` and `/` on a struct always worked on its floating-point fields one by
-  one, as on the parameters of a model, whatever `add` said. They now call `add`, `sub`, `mul` and `div`; `%`, unary `-`, `@`, `+=` and
-  `a[i]`, and operators on enums and classes, which were refused, work too.
-- **A case with a named field and then a `.word`**, `.ended(id: "1", .done)`, stopped the compiler with `internal: field`.
-- **`Comparable` follows a type's own `compare`.** `<`, `sorted`, `min` and `max` compared the fields in order and ignored a
-  `compare` that said otherwise. Enums and classes can have an order now.
+- **Lists of narrow numbers are as small as their numbers:** an element of `[Int32]`, `[UInt32]` and `[Float]` takes 4 bytes,
+  of `[Int16]` and `[UInt16]` 2, and of `[Int8]` 1, where each took 8. Code that reads the memory of such a list by its address
+  (`std.unsafe`) has to change with it; the `openai` package up to 0.2.3 does so for embeddings in base64.
 
 ### Added
 
+- **A model gets its conversations in its own form:** `Llm.chat`, `ask`, `askAs`, `Chat`, `suraes chat` and `suraes serve` write
+  them with the chat template of the model file (Jinja) instead of always ChatML. `std.ai.template` reads such templates, and gives
+  the text of Jinja2 for the 96 compared, but for two with odd corners; control tokens in what users and tools write stay text, and a template
+  that runs or grows without end is an error. `model.chatPrompt(messages)` shows the prompt, `model.useTemplate(…)` sets another
+  template or options for it. `Chat` also reads tool calls in tags, as Qwen 3.5 writes them.
+- **`suraes serve` lets programs give the model tools:** `tools`, `tool_choice` and `parallel_tool_calls` of the OpenAI API work, also
+  streamed, for models that write calls as Qwen 2.5, 3 and 3.5, Llama 3, or Mistral do. A call always names a tool of the request, and calls in
+  JSON fit its schema. `model.answer(messages, tools: …)` of `std.ai.llm` is the same in a program: it gives the calls back and runs none.
+  A conversation longer than the context is an error with the two numbers; the answer was empty before.
+- **`Chat` calls tools with Llama 3 and Mistral models:** calls are read and written in JSON alone, after `[TOOL_CALLS]` in a list, and as
+  `[TOOL_CALLS]name[ARGS]`. `std.ai.text` reads the tokenizers of Mistral Nemo and later (`tekken`).
+- **`nn.ropeScaled(x, divide)`** is `nn.rope` with a number for each pair that divides its angle, on the CPU, the GPU, and in `grad`.
+- **What is asked for reaches further in:** `x.map { .text(it) } ?? .nothing` and `[.keep(x)] + ids.map { .stop(it) }` take the enum from
+  what is returned, `let p: Point = json.decode(text)?` reads a `Point`, and `done.map { path }` for a `Result[(), E]` needs no `_ ->`.
+- **`time.steady()`** is a clock that only goes forward, to measure with. **`varint` and `zigzag`** in the `Reader` and `Writer` of
+  `std.bytes` are numbers in as many bytes as they need.
+- `import std.{bytes, time}` imports several modules, `suraes check src/a/b.sur` checks one module of a project, and a method named `take`
+  is called as `take(…)` in its type.
+- **`by[day, or: []].append(note)` and `count[word, or: 0] += 1`:** the value of a key in a map, with what a key has that is not
+  there yet. Changed in place, it is put in the map first, and a list grows without a copy (`m[k] = (m.get(k) ?? []) + [x]` copies the
+  whole list each time). Read, it is `m.get(k) ?? d` and puts nothing in the map. The key is worked out once, and the value
+  after `or:` only when it is needed. Not for maps of class objects.
 - `Set` has `addAll(list)`, `union`, `intersection`, `difference` and `isSubset`.
 - `net.text(bytes, cut: true)` reads bytes that end within a letter, such as the first part of a file, and `net.anyText(bytes)` any
   bytes, with `�` for what is not UTF-8.
@@ -617,6 +507,174 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Changed
 
+- **`compress.crc32` uses the CRC instructions of arm64,** three parts of the data at once: 29 GB/s, it made 1.7. `gunzip`,
+  `std.zip` and PNG files check their data with it. Packages can have CRC-32C the same way (`@kernel("crc32c")`, on x86-64
+  too): the kafka, pulsar and gcs packages do.
+- **Programs that connect start sooner:** a connection to a numeric address of this machine or of a private network asks no
+  resolver (the first lookup of a process takes about 0.3 ms on macOS), and the first task no longer waits until a thread for
+  every core is made.
+- **`xs += ys` adds in place** on an `inout` parameter, a field and a list element too, as it did on a local variable: it
+  copied all of `xs` each time, so adding in a loop took quadratic time.
+- **Constant enum values and lists are made once:** `.str("GET")` or `[1, 2, 4]` in a function that is called often was a new
+  object at every call; it is now data of the program, and a change copies it first.
+- **Fewer instructions around memory:** on arm64 a load or store of any width takes a base and an index, or a small negative
+  offset, in the instruction itself; a field of bits is taken out in one instruction; and a mask that changes nothing
+  (`x << (n & 63)`, the low bits before a narrow store) costs nothing on arm64 and x86-64.
+- **A test whose answer is known is not made again:** `a || b` of a small function, tested by its caller, branches right
+  to where it leads.
+- **Blocks of 256 bytes to 64 KB are made and freed in fewer steps** in a program with one thread, and a comparison
+  that only decides a branch costs no value of its own when copies come between the two.
+- **A call with its type arguments written out** (`f[Int](x)`) no longer opens a borrow region around itself: the compiler took it
+  for the reading of an element. In a loop of small calls with tasks that was most of the time.
+- **Two more registers for loops that call nothing** (arm64): 23 instead of 21, so less goes through the stack. zstd takes 2 to 3%
+  fewer instructions, and the compiler itself is 1% smaller.
+- **Programs with tasks allocate and free without atomic operations:** each thread counts its blocks for itself, and a string, list or
+  object with one reference is freed without a lock on its count. Making and freeing a small value also takes fewer steps in
+  programs without tasks.
+- **A pattern that names all of a new value takes it, without a copy:** `when load() { ok(x) -> … }`, `if let x = next()`,
+  `while let` and `let x = load() else { … }` copied every list and text in `x`, then freed the first ones. Now `x` is the
+  value itself, and its last use moves it on: `ok(x) -> all.append(x)` copies nothing.
+- **Writing to the lists of an object checks less:** in `self.links[i] = j; self.tags[j] = i; self.links[j] = i`, also across
+  methods compiled into the caller, a list found not to be shared is not checked again, and fields just read or written are not
+  loaded again.
+- **`Mutex.with` without a wait makes no call** on Macs with Apple silicon, and the hash of an `Int` no call anywhere.
+- **The address of a list's elements costs one load:** the word that `mem.transmute[Int](list)` reads the header with and gives back no
+  longer touches the reference count, which the packages with inner loops of their own did in every call.
+- **A `Mutex` or `Atomic` takes 48 bytes and one allocation,** no longer 176 and two: the lock of its list of waiters is shared.
+- **Loops that write lists run up to twice as fast.** What the compiler knows of a list (that it is not shared, where its
+  elements are, its length) now lasts through a loop and through the store of a byte, so `points[i] = f(points[i])`
+  checks its index once and does not ask on every turn whether the list is shared. A method of moderate size that a loop
+  calls, such as one that blends a point, becomes part of the loop; `y * w + x` written twice is computed once;
+  `UInt8(x)` and `x * 4` check their result with one comparison. Blending a mask onto an image takes half the time.
+- **A `const` list of numbers is data of the program.** It was built at its first use and looked up with a check at every
+  use; now a list of literals (every number type, `Bool`, `Char`, and an empty list), also of a `static let`, is written by
+  the compiler and there from the start.
+- **`Float` is computed in 32 bits on arm64 and x86-64.** Every operation was done on a `Double` and rounded, with a
+  conversion at each load and store. The results are the same, bit for bit. With the point above, an MP3 decoder takes 41%
+  fewer processor cycles.
+- **Smaller and faster machine code:** a branch on a value that is already known where it comes from (`a == 1 || a == 2` in a small
+  function compiled into its caller) is taken there, a field is read and written without copies between registers, the address of a struct
+  in a list takes two additions and no multiplication, and code nothing reaches is left out. The compiler itself is 9% smaller, and the
+  benchmark programs of the packages take 5 to 15% fewer cycles.
+- **Blocks of 256 bytes to 64 KB are used again by their thread** (at most 256 KB of them), without `malloc` and `free` for each buffer,
+  and `xs.reserveCapacity(n)` of an empty list allocates once.
+- **The address in `mem.ptr[T](base + i * size)` is computed without overflow checks:** one that wraps around faults when it is used.
+- **A `const` that is an empty list** is one list for all its uses, whatever its type; it was made anew at each.
+- **Reading through `let` fields takes no bookkeeping:** `cache.shards[i].size`, with every step a `let`, is read directly.
+- **`std.ai.llm` runs mixtures of experts** (`qwen3moe`, `qwen35moe`: Qwen3-30B-A3B and its like). `Experts` is the
+  layer: each row goes through its best experts only. On the GPU the choice is made there (`nn.experts`), and
+  `weights[e]` of a model file's tensor of three dimensions is a view of the file, not a copy.
+- **GGUF files in `Q2_K`, `Q3_K`, `Q5_K`, `IQ1_*`, `IQ2_*`, `IQ3_*` and `IQ4_*`** (also files that mix them, as the small ones of
+  large models do) keep their blocks in the mapped file as the other formats do, with kernels for arm64 and the GPU.
+- **`x.toList()` in a function under `grad`** gave numbers that the code after it took for tensors: a crash, or wrong
+  values. The numbers are now constants there, as the gradient does not go through a list.
+- **A comprehension goes over everything that `for` does:** `[f.path for f in fs.walk(top) if f.name.endsWith(".md")]`, and any
+  other type that implements `Iterator` or has an `iterator()`. It takes all there is, so not one without an end.
+- **`.ok(x)`, `.err(x)` and `.some(x)`** can be written where a result or an optional is asked for: `.arrived(.err("offline"))`.
+- **Errors know more words of other languages:** `guard let`, `if case`, `$0`, `Error("…")`, `.joined`, `.enumerated`, `.none`.
+- **A closure may change a variable of `var (lo, hi) = …`,** also when it is kept or returned, as one of `var lo = …`.
+- **A closure may change what it is given:** `(inout Book) -> ()` is a type now, `fun change(s: State, f: (inout Book) -> ())`,
+  called as `f(&s.book)` and given as `change(s) { inout book -> book.add(note) }`. A function with an `inout` parameter
+  fits it by its name, `change(s, addNote)`, and one declared inside a block may have such a parameter too.
+- **`[]` is also an empty set** where a set is asked for: `known: Set[String] = []`.
+- **`jsontext.find`** takes less than half the work: it compares names where they stand, and only looks for mistakes first.
+- **Comparing texts of different lengths takes no call,** `text == ""` above all.
+- **`trailingZeros()`, `leadingZeros()` and `countOnes()` on whole numbers,** one or a few instructions each: the places of the
+  ones in a set of bits, such as the squares of a chess board in a `UInt64`.
+- **How far to shift can be of any integer type:** `bits >> i` for a `UInt64` and an `Int`, where `UInt64(i)` had to be written.
+- **An extension of one width of a number:** `extension UInt64 { … }`, also of `Float`. It goes before one of `Int` with the
+  same name.
+- **A line that begins with `&&` or `||` goes on with the one before,** as one that begins with `.` or `??` does. `suraes fmt`
+  keeps it.
+- **`for (i, c) in text.enumerate()`** gives the characters of a text with their places. It was "not supported by Suraes yet".
+- **A `static let` list of numbers is read where it is,** without a call and a count of references: a program that looks up tables
+  all the time ran 1.7 times as fast.
+- **`suraes test` no longer says that a `static let` leaked** when a test is the first to read it; `testing.releaseStatics()`.
+- **Clearer errors:** `text[i]` names `text.chars()[i]`, `[0; 64]` names `List.filled(64, 0)`, and `import domain.moves.countGames`
+  names `import domain.moves.{countGames}`.
+- **Shuffled batches from an `Rng`:** `batches(ds, size: 64, shuffle: true, rng: &r)`, so that models trained side by side each
+  see the rows in an order of their own seed.
+- **What is not supported yet is reported all at once.** `suraes check` and `build` stopped at the first "is not supported by
+  Suraes yet"; now each one in the program is shown, up to 20, in the order of the text.
+- **`+` in a format** writes the sign of a number that is not negative too: `"{x:+.4}"` is `+0.0213`, for a difference in a table.
+- **`distinct()` on `Double`s and optional values,** also inside structs and tuples: `[2.5, 1.0, 2.5].distinct()`. It was "not
+  supported by Suraes yet". Of several NaNs one is kept.
+- **Random tensors and layers from an `Rng`:** `randn(3, 4, rng: &r)`, `rand`, `randint`, and `Linear.init(784, 128, rng: &r)`, so
+  that models trained side by side can each have a seed. `Rng.bits()` gives 64 random bits.
+- **`suraes fmt` indents an `if`, `when` or `do` on the line after a `=`** from where it starts; what is in it stood level with it.
+- **An enum can be the key of a map** and the element of a set, with or without values, also inside a struct or tuple:
+  `var limits: [Category: Decimal]`, `rows.groupBy { it.kind }`, `kinds.distinct()`. It was "not supported by Suraes yet".
+- **A method or a case by its name where a function is asked for:** `ui.pickPhoto(self.takeCover)` and `follow(people, .changed)` for
+  `ui.pickPhoto { p -> self.takeCover(p) }` and `follow(people) { c -> .changed(c) }`, as functions could already. `suraes fix` writes it.
+  So can the functions of the standard library: `paths.filter(fs.exists)`, `paths.map(fs.readText)`.
+- **Large states compile with far less memory:** a `when` whose arms are `s.with(…)` of a struct with 100 fields took 9 GB with 100 arms, and takes 0.3 GB. Reading one field
+  of a local no longer copies all of it, and a pass of the optimizer no longer walks the function again for each field.
+- **`time.sleep` in a task lasts as long as asked for on Windows;** it took about 1.6 times as long.
+- **`let … else` takes the value of a `Result`,** and can name the error: `let text = fs.readText(path) else { e -> return e.message() }`
+  for a `when` with `ok(t) -> t` and an `err(e)` that leaves. Without the name, `let n = s.parseInt() else { continue }`, it needs no
+  `.ok()` any more. `suraes fix` writes both. `if let x = result` says how to take the value.
+- **`suraes fix` writes a list that one `for` fills as a comprehension:** `let names = [p.name for p in people if p.isOpen]`; and `n = n + x` as `n += x`.
+- **Completion after a module offers its type aliases** (`ui.Node`).
+- **`suraes check` works in a library:** it checks `src/lib.sur` and what that imports; it asked for a `src/main.sur`. `suraes run`
+  and `suraes build` there say what to use in their place.
+- **`suraes fix` also takes the programs in `examples/`** of a project, and reads four test files at a time.
+- **List patterns work:** `when path { [] -> …, ["chat", id] -> …, [first, ..rest] -> … }`, also in `if let` and `let … else`.
+  They were read and checked, and then the compiler said that it did not support them. The lengths count for
+  exhaustiveness, so `[]`, `[a]` and `[a, ..]` need no `else`.
+- **`compactMap`, `partition` and `firstIndex` for lists:** `texts.compactMap { it.parseInt().ok() }` leaves the `nil`s out,
+  `let (done, open) = tasks.partition { it.isDone }` makes both lists in one go, and `xs.firstIndex { it > 4 }` gives the place.
+- **No memory leak from list methods of maps and sets:** `m.take(1)`, `m.groupBy { … }`, `s.enumerate()` and the like, and
+  every one of them on a map or set made for the call (`names().filter { … }`), kept the list they worked on.
+- **`channel.map(xs, atOnce: 8) { … }`** does work that waits, such as asking many servers, for each element of a list, a few at a
+  time; the results come in the order of the list.
+- **`parseInt(radix: 16)`** reads a number in another base, from 2 to 36.
+- A function that ends in `while true` is told to use `loop`; the error only said that `()` was found.
+- **`andThen` for optionals, `removePrefix` and `removeSuffix` for texts:** `text.andThen { it.parseInt().ok() }` is an `Int?` where `map`
+  gave an `Int??`, and `"main.sur".removeSuffix(".sur")` is `"main"`.
+- **`Url.resolve` in `std.url`** gives the URL that a link in a page names: `(page.resolve("../feed")?).toString()`. `std.httpclient`
+  uses it for redirects, which went to the wrong place for `../x` and `?page=2`.
+- **`std.zip`** reads and writes ZIP archives: `zip.open(path)?`, `names`, `text(name)?`, `bytes(name)?`, `extract(folder)?`, and
+  `zip.create(path)?` with `add`, `addAll(folder)` and `finish()`. It is safe for archives from strangers: nothing is written outside of the folder, and
+  an entry never gives more than the list says. Of a file only what is asked for is read; ZIP64 too.
+- **`andThen` for results:** `fs.readText(path).andThen(xml.parse)` goes on with the value in a step that may fail itself, where `map`
+  gave a result in a result.
+- **`std.xml`** reads and writes XML: `(xml.parse(text)?).first("channel")`, attributes, text and CDATA. It is safe for documents
+  from strangers: nothing is loaded from elsewhere, and no entity of the document's own is put in.
+- **`date.parse(text)`** reads a date with a time and a zone, as in `2026-12-28T10:30:00+07:00` and
+  `Mon, 28 Dec 2026 10:30:00 +0700`.
+- **`crypto.Hasher`** makes a SHA-256, SHA-384 or SHA-512 hash piece by piece, for a file or a download that is too large to have
+  in memory whole: `h.update(part)`, then `h.finish()`.
+- **Patterns for structs and objects work:** `Point(x, y)`, `Point(x: 0, ..)`, also in `let`, `for` and inside other patterns.
+  Like list patterns they were only read and checked.
+- **`(a, b) = f()`** assigns the parts of a tuple to variables, fields or elements that are there; `(a, b) = (b, a)` swaps.
+- **`if var x = e`** and `while var x = e` give a variable of its own for the value: `if var c = story.note { c.isMine = true }`.
+  A closure may change it too.
+- **`with(x: 1)` in a method of a struct** needs no `self.` any more, as its other methods. A function of the program that is
+  called `with` still comes first.
+- **`suraes fmt` leaves a `.case(…)` below an `if`, `for` or `while` where it is:** it moved it further in, as if it were a
+  method of the line above.
+- **`assertEq` takes a message:** `assertEq(f(x), y, "for {x}")` says in a loop which case it was. The text is only made when
+  the two differ.
+- **`std.httpclient` with `maxRedirects: 0` gives the redirect itself**, with its `location`; it gave an error, and nobody could read where to.
+- **Building a program with very large functions takes much less memory:** 3.7 GB in place of 9.3 GB for an editor of 90,000
+  lines, its UI package included. The register allocator follows each variable only through the blocks where it is live.
+- **`toBits()` of a `Float` gives the 32 bits of its own**; it gave those of the `Double` of the same value.
+- `xs[1..<3]` says that a part of a list is written `xs[1:3]`.
+- **One `?.` is enough for a chain:** `limit?.parseInt().ok() ?? 20` for `(limit ?? "").parseInt().ok() ?? 20`. What follows
+  goes on with the value, and is not worked out after a `nil`. `isSome`, `isNone`, `unwrap`, `expect`, `unwrapOr`, `okOr`
+  and `orErr` still ask the optional result; for its `map`, write `(x?.f).map { … }`.
+- **`null` in JSON gives a field its default value**, as a field that is not there does: `id: String = ""` reads
+  `{"id": null}`, which was an error. A `T?` and a `json.Value` take the `null` themselves.
+- The name is written with a capital S, **Suraes**, also in messages, in the logo and in what
+  `suraes version` prints (`Suraes 0.7.0 (aarch64-macos)`): a script that reads that line
+  must take the new spelling. The command stays `suraes`, and so do `suraes.toml` and every address.
+- **A value with a `toString()` of its own is written with it**, in a text and by `print`: `"order {id}"` gives
+  `order 0194f6c1-…` for a `Uuid`, where it gave `order Uuid(hi: …, lo: …)`; the same goes for `DateTime` and for your own
+  types. Only the old spelling of the method, `to_str`, was looked for. Lists still show the fields of their elements.
+- **The name of an argument is written with a `:`**, `Column(gap: 8, padding: 16) [`, as it already was in a pattern
+  (`Box(width: w)`) and in what `print` shows of a value. `=` now only sets a variable, a default or the value of a case.
+  The old spelling, `gap=8`, is still read; `suraes fix` rewrites it, also in a program that has other errors. The same
+  goes for attributes: `@cfg(os: "linux")`.
 - `[]` as the value of a field or of a default argument no longer allocates: all of them share
   one empty list, and what a program changes is its own copy as before. A struct with four
   such fields is made and dropped in 13 ns instead of 70. A `const` list of texts is made
@@ -908,6 +966,74 @@ version is `0.x`, a minor release may break code: every such change is listed un
 
 ### Fixed
 
+- **`m.toList()` of a map leaked its list, each time.** So did `let Point(x, y) = p` and `let .gone(id) = e`, a `let` that
+  takes a struct or an enum apart: what they made is freed now. A server that did either grew for as long as it ran.
+- **A list, map or string lent to a function that changes the same variable:** in `set(&w, w)`, or `s.fill(s.names)` with a
+  `mutating fun`, the function could free the value that its other parameter still read. The same happened when it was
+  called on a list that a loop was reading. The value now stays until the call ends.
+- **A parameter stays as it was when the function changes the field it was given:** in `b.fill(b.items)`, an `append` to
+  `items` (or `items[0] = x`, or a new key in a map) also changed the parameter. The field now gets a list of its own first.
+- **Big-number products on x86-64 could crash a program.** For a modulus with an odd number of 64-bit words (an RSA key or a
+  prime of an unusual size; not P-256, P-384, or RSA keys of 2048, 3072 and 4096 bits), the product wrote one word above its
+  frame, over a register that its caller had saved. The result was right, but the caller could go on with a null pointer.
+- **Llama 3.1, 3.2 and 3.3 read their positions right:** the numbers that stretch them (`rope_freqs.weight` of the model file) were
+  ignored, so the model's choices were off, in short texts too. On 400 to 6,800 tokens of Llama 3.2 the probabilities of the next
+  token now agree with llama.cpp's.
+- `io.gguf(dir + "x.gguf")`, `io.loadNpy` and `io.saveNpy` never freed a path that was made for the call.
+- **A program with tasks could stop for good on Linux without `epoll_pwait2`** (a kernel before 5.11 or a glibc before 2.35): one worker
+  took the timer of another that slept, which was then never woken. About 1 of 100 runs of a program that makes and ends many tasks.
+- **Several `suraes` started at the same moment** no longer mix up their checks of packages ("its files at commit … are not
+  the ones suraes.lock records"): the names of their scratch files hold the number of the process.
+- `.other` was called ambiguous when a module that the file did not import had an enum with a case of that name, as `std.fs` has.
+- `@cfg` before a type, an extension, a constant, a protocol or a method did nothing, without an error: the declaration was there on
+  every system. It works for all of them now, and before an `import` or a `typealias` it is an error.
+- **Editors show the documentation of the functions of `std`** in the list of completions, also for the modules written in
+  Suraes (`std.crypto`, `std.base64`, …): it was looked for in the file that is open.
+- `fs.listDir` took time that grew with the square of the number of names: 4.9 seconds for a folder of 40,000 files, now
+  34 ms.
+- **`std.regex`: a `Regex` used on many texts no longer misses matches.** For patterns such as `[cC]at` and `(?i)cat`, what was
+  found out about one text was kept by its address, and used for the next text when that one was put where the first had
+  been: `find`, `isMatch`, `count`, `captures` and `replaceAll` could say that there is no match when there is one.
+- **A parameter set to a constant later had that constant from the start.** In
+  `for row in 0..=bottom { … }` followed by `bottom = -1` (a field of `self` in a `mutating`
+  method, or an `inout` parameter) the loop never ran, and `let y = x * by` followed by
+  `by = 2.0` gave `x + x`. There was no error; it was in every earlier version tried.
+- **Options of tensor functions given by position** were not read: `batches(ds, 32, true)` did not shuffle, `x.argsort(true)` sorted
+  upwards, `x.sum(0, true)` had the wrong shape, and `concat(xs, 1)` did not compile. By name they were right.
+- `data.batches(ds).count` lost the memory of the batches.
+- **`Linear.init(inputs: 3, outputs: 2)`** with the names written made a layer without sizes, which panicked when it was called.
+- **A struct or tuple key with text in it, made in an `arena`,** can go into a map or set from outside the arena. The map kept text of the
+  arena, which was gone after the block: `m[key] = v`, `m.insert(key, v)` and `s.insert(key)` ended in a crash or in wrong keys.
+- **Arithmetic on a model changes the numbers in its lists too.** `m = m - lr * g` left a `layers: [Linear[?, ?]]` as it was,
+  without an error, so those layers never learned. It also lost the memory of `lr * g` at every step.
+- **`Params` works in generic code:** in a `fun train[M: Params](…)`, `opt.step(&m, g)` said that `M` does not implement
+  `Params`, and `m - lr * g` that `*` does not apply. A protocol may extend `Params`, and `grad` and `valueAndGrad` take a
+  generic loss function.
+- **`m += g` and `m -= lr * g`** on a struct of floats and tensors, which were "not supported yet".
+- **Two `suraes` commands at once in one project** no longer take each other's files: `suraes run` ended with
+  `build/demo.order: No such file or directory`. A program is now put in its place in one step when it is linked.
+- **`public extension T { … }` makes its members public**, and `internal extension` makes them internal, but for one with a
+  mark of its own. The word `public` there was read and did nothing, and `internal extension` was refused.
+- **Small lists passed to a call are freed in every case.** `open(b.id).gen(list)`, where `list` is a `let` with a list of a few structs and the
+  call also reads a field of an object, lost the list that is made for the call; so did `if let x = f(list)` when it did not match.
+- **`set.toList()` read in place is freed:** `set.toList().first()` lost the list.
+- **A key made for `get` on a JSON value is freed.** `v.get("a{n}")` and `v.get(name(n))` lost the text of the key at
+  every call; with a map this was right already.
+- **`std.httpclient` no longer takes a token along to another server.** When an answer sent the request on to another scheme, host or port,
+  `Authorization`, `Cookie` and `Proxy-Authorization` went there too. They are left out now, as in curl and browsers.
+- **`std.httpclient` no longer sends a `POST` twice.** When a kept connection ended, or timed out, before the answer came, every request was
+  sent once more on a new connection, also one that the server had seen: a message or an order could be made twice. Now only
+  `GET`, `HEAD`, `PUT`, `DELETE`, `OPTIONS` and `TRACE`, requests that did not go out whole, and those with an
+  `Idempotency-Key` are repeated; the others give an error.
+- `(.bytes(part), n)` where a `(Value, Int)?` is asked for finds `.bytes` in `Value`, also when another enum has a case
+  of that name. The same for a list where a `[Value]?` is asked for.
+- **Operators on your own types call your methods.** `Money(cents: 150) + Money(cents: 275)` with an `add` gave
+  `Money(cents: 150)`, without an error: `+`, `-`, `*` and `/` on a struct always worked on its floating-point fields one by
+  one, as on the parameters of a model, whatever `add` said. They now call `add`, `sub`, `mul` and `div`; `%`, unary `-`, `@`, `+=` and
+  `a[i]`, and operators on enums and classes, which were refused, work too.
+- **A case with a named field and then a `.word`**, `.ended(id: "1", .done)`, stopped the compiler with `internal: field`.
+- **`Comparable` follows a type's own `compare`.** `<`, `sorted`, `min` and `max` compared the fields in order and ignored a
+  `compare` that said otherwise. Enums and classes can have an order now.
 - **A sum of plain numbers is an `any P`.** `let xs: [any Value] = [0.1 + 0.2]` was an error ("expected `any Value`, found
   `Double`"), and so was a closure `{ it }` over `[1.0, 2.5]` that gives an `any Value`.
 - **`Regex.capturesAll` works in WebAssembly.** A program that used it was built, but no engine loaded the module.

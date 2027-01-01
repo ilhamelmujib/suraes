@@ -1,0 +1,32 @@
+// The CRC-32 of std.compress at every length up to three parts of 256 bytes and more, and
+// past three parts of 2048 (the processor's instructions read three parts at once), from
+// places that are not aligned, against one made bit by bit.
+import std.compress
+
+fun slow(d: [UInt8], before: Int) -> Int {
+    var c = before ^ 0xffffffff
+    for b in d {
+        c ^= Int(b)
+        for _ in 0..<8 {
+            c = if c & 1 == 1 { (c >> 1) ^ 0xedb88320 } else { c >> 1 }
+        }
+    }
+    c ^ 0xffffffff
+}
+
+fun main() {
+    let d = [UInt8((i * i * 31 + i / 7) & 255) for i in 0..<14000]
+    var wrong = 0
+    for n in 0..<1700 {
+        let part = d[n % 9:n % 9 + n]
+        if compress.crc32(part, crc: n * 77) != slow(part, n * 77) {
+            wrong += 1
+        }
+    }
+    for n in [6143, 6144, 6145, 6912, 7000, 12288, 13991] {
+        if compress.crc32(d[3:3 + n]) != slow(d[3:3 + n], 0) {
+            wrong += 1
+        }
+    }
+    print("wrong: {wrong}")
+}

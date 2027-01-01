@@ -3,7 +3,8 @@
 // decodes. A random model is a hard case: it wanders into every corner of the grammar.
 // Also `json.schema`, tools made by `@tool`, and a chat that keeps its cache.
 import std.ai.*
-import std.ai.llm.{Llm, Sampler, Chat}
+import std.ai.llm.{Llm, Sampler, Chat, Tool}
+import std.ai.text.{Message, ToolCall}
 import std.fs
 import std.json
 
@@ -130,11 +131,14 @@ const FF = 24
 const LAYERS = 2
 
 fun model(path: String, arch: String) -> Result[Weights, Error] {
-    let tokens = byteChars() + ["he", "ll", "llo", "<|im_start|>", "<|im_end|>", "\":", ", \"", "true", "null", "<tool_call>", "</tool_call>"]
+    let tokens = byteChars() + ["he", "ll", "llo", "<|im_start|>", "<|im_end|>", "\":", ", \"", "true", "null", "<tool_call>", "</tool_call>", "[TOOL_CALLS]", "[ARGS]", "[CALL_ID]"]
     let v = tokens.count
     var types: [Int] = List.filled(v, 1)
     types[260] = 3
     types[259] = 3
+    for i in 264..<269 {
+        types[i] = 3
+    }
     var w = Weights()
     w.add("token_embd.weight", [v, D], 1.0)
     for i in 0..<LAYERS {
@@ -162,7 +166,7 @@ fun model(path: String, arch: String) -> Result[Weights, Error] {
     var m = Writer()
     m.text("general.architecture", arch)
     m.u32("{arch}.block_count", LAYERS)
-    m.u32("{arch}.context_length", 1024)
+    m.u32("{arch}.context_length", 8192)
     m.u32("{arch}.embedding_length", D)
     m.u32("{arch}.feed_forward_length", FF)
     m.u32("{arch}.attention.head_count", HEADS)
@@ -349,7 +353,122 @@ fun check(path: String) -> Result[(), Error] {
         let results = agent.messages.filter { it.role == "tool" }.map { it.content }
         print("policy", allow, asked.n, results)
     }
+    calls(path)?
+    forms(path)?
     ok(())
+}
+
+/// A tool of someone else, known only by its schema.
+fun foreign(name: String, schema: String) -> Tool =
+    Tool(name: name, description: "", parameters: schema.replace("'", "\""), run: { _ -> err(Error.msg("not run")) })
+
+/// [Llm.answer]: calls of tools whose schemas were not written by `json.schema`, not run.
+fun calls(path: String) fails {
+    var m = Llm.load(path, contextLength: 8192)?
+    let asked = [Message(role: "user", content: "he")]
+    let schemas = [
+        ("optional", "{{'type':'object','properties':{{'a':{{'type':'boolean'}},'b':{{'enum':[1,10,null,'x\\n']}},'c':{{'type':['integer','null'],'minimum':3,'maximum':12}}}},'required':['b']}}"),
+        ("choices", "{{'properties':{{'v':{{'oneOf':[{{'const':420}},{{'type':'boolean'}},{{'type':'string','maxLength':3,'nullable':true}}]}}}},'required':['v'],'anyOf':[{{'required':['v']}}]}}"),
+        ("refs", "{{'type':'object','properties':{{'t':{{'$ref':'#/$defs/T'}}}},'required':['t'],'$defs':{{'T':{{'type':'object','properties':{{'k':{{'type':'boolean'}}}},'required':['k']}}}}}}"),
+        ("parts", "{{'type':'object','properties':{{'p':{{'allOf':[{{'type':'object','properties':{{'x':{{'type':'boolean'}}}},'required':['x']}},{{'properties':{{'y':{{'type':'null'}}}},'required':['y']}}]}}}},'required':['p']}}"),
+        ("none", "{{'type':'object','properties':{{}}}}"),
+        // choices that lead back to themselves, and a range without a number in it
+        ("loop", "{{'type':'object','properties':{{'l':{{'$ref':'#/definitions/A'}}}},'required':['l'],'definitions':{{'A':{{'anyOf':[{{'$ref':'#/definitions/A'}},{{'type':'null'}}]}}}}}}"),
+        ("range", "{{'type':'object','properties':{{'n':{{'type':'integer','minimum':9,'maximum':1}}}},'required':['n']}}"),
+    ]
+    let needs = ["optional": "b", "choices": "v", "refs": "t", "parts": "p", "loop": "l", "range": "n"]
+    let tools = schemas.map { s -> foreign(s.0, s.1) }
+    for (name, _) in schemas {
+        var good = 0
+        for i in 0..<20 {
+            let a = m.answer(asked, tools: tools, use: .one(name), maxTokens: 200, sampler: Sampler(temperature: 1.0, seed: i + 1)) { _ -> }?
+            if a.cut && a.message.toolCalls.isEmpty {
+                good += 1
+                continue
+            }
+            let c = a.message.toolCalls[0]
+            let v = json.decode[json.Value](c.arguments)?
+            let need = needs.get(name)
+            if c.name == name && (need == nil || v.get(need ?? "") != nil) {
+                good += 1
+            } else {
+                print("wrong call", c.name, c.arguments)
+            }
+        }
+        print("call", name, good)
+    }
+    // choices of choices of choices: 2^40 ways to read one value
+    var defs = "'D0':{{'type':'null'}}"
+    for i in 1..<41 {
+        defs += ",'D{i}':{{'anyOf':[{{'$ref':'#/$defs/D{i - 1}'}},{{'$ref':'#/$defs/D{i - 1}'}}]}}"
+    }
+    let deep = foreign("deep", "{{'type':'object','properties':{{'d':{{'$ref':'#/$defs/D40'}}}},'required':['d'],'$defs':{{{defs}}}}}")
+    print("deep", (m.answer(asked, tools: [deep], use: .must, severalCalls: false) { _ -> }?).message.toolCalls.map { it.arguments.replace(" ", "") })
+
+    // the parts, as they are written, make up the answer
+    let log = Parts()
+    let a = m.answer(asked, tools: tools, use: .must, severalCalls: false, maxTokens: 300, sampler: Sampler(temperature: 1.0, seed: 5)) { part ->
+        when part {
+            .text(t) -> { log.text += t }
+            .call(id, name) -> { log.calls.append("{id} {name} ") }
+            .arguments(t) -> { log.calls[log.calls.count - 1] = log.calls[log.calls.count - 1] + t }
+        }
+    }?
+    print("parts", log.calls == a.message.toolCalls.map { c -> "{c.id} {c.name} {c.arguments}" }, log.text.isEmpty, a.tokens > 0, a.promptTokens > 0)
+    print("unknown", m.answer(asked, tools: tools, use: .one("x")) { _ -> }.isErr())
+    print("too long", m.answer([Message(role: "user", content: "he ".repeat(9000))]) { _ -> }.isErr())
+    ok(())
+}
+
+/// How other models write calls: a list after a token and a name before the arguments (Mistral), and
+/// nothing but the JSON (Llama 3), as their templates show it.
+fun forms(path: String) fails {
+    let call = "{{{{ '{{\"name\": \"' + c.function.name + '\", ' }}}}"
+    let args = "{{{{ c.function.arguments|tojson }}}}"
+    let begin = "{{% for m in messages %}}{{% if m.tool_calls %}}{{% set c = m.tool_calls[0] %}}"
+    let end = "{{% else %}}[{{{{ m.role }}}}]{{{{ m.content }}}}{{% endif %}}{{% endfor %}}"
+    let long = "{{% if c.id|length != 9 %}}{{{{ raise_exception('ids have 9 letters') }}}}{{% endif %}}"
+    let templates = [
+        ("list", begin + "[TOOL_CALLS] [" + call + "\"arguments\": " + args + ", \"id\": \"{{{{ c.id }}}}\"}}]" + long + end),
+        ("named", begin + "[TOOL_CALLS]{{{{ c.function.name }}}}[ARGS]" + args + end),
+        ("marked", begin + "[TOOL_CALLS]{{{{ c.function.name }}}}[CALL_ID]{{{{ c.id }}}}[ARGS]" + args + long + end),
+        ("bare", begin + "<|im_start|>" + call + "\"parameters\": " + args + "}}" + end + "{{% if add_generation_prompt %}}<|im_start|>{{% endif %}}"),
+    ]
+    // one name begins like another
+    let schema = "{{'type':'object','properties':{{'a':{{'type':'boolean'}}}},'required':['a']}}"
+    let tools = [foreign("get", schema), foreign("get_all", schema), foreign("go", schema)]
+    var m = Llm.load(path, contextLength: 2048)?
+    for (name, t) in templates {
+        m.useTemplate(t)?
+        var good = 0
+        var names = Set[String]()
+        for i in 0..<30 {
+            let a = m.answer([Message(role: "user", content: "he")], tools: tools, use: .must, severalCalls: i % 2 == 0, maxTokens: 120,
+                sampler: Sampler(temperature: 1.0, seed: i + 1)) { _ -> }?
+            let calls = a.message.toolCalls
+            if (!calls.isEmpty || a.cut) && calls.all({ json.decode[json.Value](it.arguments).ok()?.get("a")?.asBool() != nil && it.id.count == 9 }) {
+                good += 1
+            }
+            for c in calls {
+                names.insert(c.name)
+            }
+        }
+        let one = m.answer([Message(role: "user", content: "he")], tools: tools, use: .one("get"), maxTokens: 120) { _ -> }?
+        print("form", name, good, names.count, one.message.toolCalls.map { it.name })
+        // ids of other programs are made to fit
+        let old = Message(role: "assistant", content: "", toolCalls: [ToolCall(name: "get", arguments: "{{\"a\": true}}", id: "call_0123456789abcdef")])
+        let text = m.chatPrompt([Message(role: "user", content: "he"), old], tools: tools, addGenerationPrompt: false)?
+        print(text.map({ (t, _) -> t }).join())
+    }
+    m.useTemplate("{{% for m in messages %}}{{{{ m.content }}}}{{% endfor %}}")?
+    print("no calls", m.answer([Message(role: "user", content: "he")], tools: tools) { _ -> }.isErr())
+    ok(())
+}
+
+/// What an answer wrote.
+class Parts {
+    text: String = ""
+    calls: [String] = []
 }
 
 fun main() -> Result[(), Error] {

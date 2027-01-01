@@ -88,7 +88,7 @@ If a literal does not fit in the target type, it is a compile error: `let b: UIn
 | Tuple | `(Int, String)`, `(row: Int, loss: Double)` | `(1, "a")`, `(row: 3, loss: 0.2)` | Accessed as `t.0`, `t.1`, by the name of the part (`t.row`), or by destructuring; see below |
 | List | `[T]` = `List[T]` | `[1, 2, 3]` | Dynamic, CoW, negative indices allowed (`xs[-1]`) |
 | Map | `[K: V]` = `Map[K, V]` | `["a": 1]`, `[:]` (empty) | Preserves insertion order; the older `{K: V}` and `{"a": 1}` are the same |
-| Set | `Set[T]` | `Set([1, 2])` | `insert contains remove addAll(list)`; new sets: `a.union(b)`, `a.intersection(b)`, `a.difference(b)`; `a.isSubset(b)`. Keeps insertion order |
+| Set | `Set[T]` | `Set([1, 2])`; empty: `Set()`, or `[]` where a set is asked for | `insert contains remove addAll(list)`; new sets: `a.union(b)`, `a.intersection(b)`, `a.difference(b)`; `a.isSubset(b)`. Keeps insertion order |
 | Range | `Range[Int]` | `0..<10`, `0..=9`, `5..`, `..3` | A value: `let r = 0..10`, printed as `0..10` |
 | Lazy sequence | `Seq[T]` | `xs.lazy().map { it * 2 }` | Used where it is made; see below |
 | Function | `(Int) -> Int` | `{ x -> x + 1 }` | |
@@ -102,6 +102,10 @@ A list of one value many times is `List.filled(64, 0)`. Arrays of a fixed size (
 - **The parts of a tuple can have names:** `fun best() -> (row: Int, loss: Double)`, read as `best().row`. All parts have one, or none. The names are labels: a tuple without names fits a type with them and the other way round, also inside a list or map (`let rows: [(row: Int, loss: Double)] = ids.zip(losses)`), and `==`, order, map keys and JSON (an array) do not look at them. Two tuples whose names differ, or stand in another order, do not fit. `let (r, l) = t` goes by position. `print` shows the names where the type of the value has them; a generic function (`fun show[T](x: T)`) does not know them. For a value with methods, defaults or a JSON object of its own, declare a struct.
 - **Keys of maps and elements of sets** are integers, `String`, `Char`, `Bool`, and structs, tuples and enums made of these: `[Kind: Int]`, `Set[(Int, Int)]`, `rows.groupBy { it.kind }`. Two keys are the same when they are equal in all their parts; for an enum, the case and its values.
 - **Iterating** a `Map` yields `(K, V)` tuples.
+- **A value for a key that is not there:** `m[k, or: d]`. Changed in place, `d` goes into the map first:
+  `by[day, or: []].append(note)`, `count[word, or: 0] += 1`, `f(&m[k, or: []])`. Read, it is `m.get(k) ?? d` and
+  leaves the map as it is. `k` is worked out once, `d` only when it is needed. The values cannot be class
+  objects, and `m[k, or: d] = x` is an error, since it reads nothing.
 - **A range** holds `Int`s. `0..<10` excludes the end and `0..=10` includes it. `5..` goes up to the largest `Int`, and `..<3` starts at 0. Besides `count` and `contains(x)`, a range has the methods of a list of its values (`(1..=4).sum()`, `(0..<5).map { it * it }`). A line that ends with `..` continues on the next line (01 §1.2), so an open range at the end of a line is written `(5..)`.
 - **A lazy sequence** `Seq[T]` comes from `.lazy()` on a list, set, map (of `(K, V)`) or range. Its steps (`map`, `filter`, `take`, `skip`, `takeWhile`, `skipWhile`, `enumerate`, `zip`) run one element at a time, without lists in between. It is fused into one loop when compiled. The chain ends in the same expression with a terminal (`toList()`, `forEach`, `sum()`, `count()`, `first()`, `find`, `any`, `all`, `reduce`, `fold`, `min()`, `max()`) or is the iterable of a `for`. A `Seq` cannot be stored, returned or passed on (E0318). `find`, `first`, `any`, `all`, `take` and `takeWhile` stop early, so `(1..).lazy()` is a valid source.
 

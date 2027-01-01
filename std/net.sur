@@ -117,7 +117,7 @@ unsafe fun failure(p: *Int) -> Error {
 
 /// A socket that accepts connections, from [listen].
 public class Listener: Drop {
-    fd: Atomic[Int]
+    let fd: Atomic[Int]
 
     /// The address the socket listens on, `host:port` (with the port the system picked
     /// when [listen] was given port 0), or `unix:` and the path of a unix socket.
@@ -165,7 +165,7 @@ public class Listener: Drop {
 /// A TCP connection (or one over a unix-domain socket), from [Listener.accept] or
 /// [connect].
 public class Conn: Drop {
-    fd: Atomic[Int]
+    let fd: Atomic[Int]
 
     /// Waits for bytes from the other side.
     ///
@@ -501,7 +501,7 @@ public struct Datagram {
 /// print(net.text(d.bytes) ?? "?", d.sender == here.address)     // ping true
 /// ```
 public class Udp: Drop {
-    fd: Atomic[Int]
+    let fd: Atomic[Int]
 
     /// The address it receives on, `host:port`, with the port that the system picked for port 0.
     public let address: String

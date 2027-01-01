@@ -1307,6 +1307,14 @@ extension Result[T, E] {
     /// Applies `f` to the value of an `ok` result; an `err` is passed through unchanged.
     fun map[U](f: (T) -> U) -> Result[U, E]
 
+    /// Goes on with the value of an `ok` result in `f`, which may fail itself; an `err` is passed through
+    /// unchanged. With `map` the result of such a step would be a result in a result.
+    ///
+    /// ```suraes
+    /// let page = fs.readText("a.xml").andThen(xml.parse)   // a Result[Element, Error]
+    /// ```
+    fun and_then[U](f: (T) -> Result[U, E]) -> Result[U, E]
+
     /// Applies `f` to the error of an `err` result; an `ok` is passed through unchanged.
     ///
     /// ```suraes
@@ -1783,8 +1791,14 @@ extension std.time {
     /// Returns the current wall-clock time, in seconds since 1970-01-01 00:00 UTC.
     ///
     /// The fraction has nanosecond resolution. Because the clock can be adjusted, the
-    /// difference between two calls can be negative.
+    /// difference between two calls can be negative: `steady()` measures how long something takes.
     fun now() -> Double
+
+    /// Returns the seconds of a clock that only goes forward, whatever is done to the clock of the system.
+    ///
+    /// It counts from some moment that means nothing: only the difference between two calls does.
+    /// While the computer sleeps it may stand still.
+    fun steady() -> Double
 
     /// Pauses the current task for `seconds`.
     ///

@@ -1,0 +1,123 @@
+// Loops that write lists of bytes: what the compiler keeps from one turn to the next (that
+// a list is not shared, where its elements are, its length) must end where it stops being so.
+
+class Layer {
+    points: [UInt8]
+    saved: [[UInt8]] = []
+
+    fun put(i: Int, r: Int, a: Int) {
+        let left = 255 - a
+        points[i] = UInt8((r * a + Int(points[i]) * left + 127) / 255)
+        points[i + 1] = UInt8((r / 2 * a + Int(points[i + 1]) * left + 127) / 255)
+        points[i - 1] = UInt8(a + (Int(points[i - 1]) * left + 127) / 255)
+    }
+}
+
+fun total(xs: [UInt8]) -> Int = xs.fold(0) { s, x -> s * 31 % 1000003 + Int(x) }
+
+// a copy kept in the middle of a loop stays as it was
+fun history(n: Int) -> [[UInt8]] {
+    var out = List.filled(n, UInt8(0))
+    var kept: [[UInt8]] = []
+    for i in 0..<n {
+        out[i] = UInt8(i + 1)
+        if i % 2 == 1 { kept.append(out) }
+        out[-1 - i] = UInt8(100 + i)
+    }
+    kept.append(out)
+    kept
+}
+
+// the list written is another one after each turn
+fun turns(n: Int) -> ([UInt8], [UInt8]) {
+    var a = List.filled(n, UInt8(1))
+    var b = List.filled(n, UInt8(2))
+    for k in 0..<5 {
+        for i in 0..<n { a[i] = UInt8((Int(a[i]) + Int(b[-1 - i]) + k) & 255) }
+        (a, b) = (b, a)
+    }
+    (a, b)
+}
+
+// it grows (and moves) while the loop writes to it
+fun growing(n: Int) -> [UInt8] {
+    var out: [UInt8] = [7]
+    for i in 0..<n {
+        out.append(UInt8(i & 255))
+        out[i / 2] = UInt8((Int(out[i / 2]) + Int(out[i])) & 255)
+    }
+    out
+}
+
+// it becomes shared on one way through the loop only
+fun sometimes(n: Int) -> (Int, Int) {
+    var out = List.filled(n, UInt8(3))
+    var other = out
+    for i in 0..<n {
+        if i == n / 2 { other = out }
+        out[i] = UInt8(i & 127)
+    }
+    (total(out), total(other))
+}
+
+// a closure holds it
+fun held(n: Int) -> (Int, Int) {
+    var out = List.filled(n, UInt8(9))
+    var look: () -> Int = { 0 }
+    for i in 0..<n {
+        if i == 3 {
+            let now = out
+            look = { total(now) }
+        }
+        out[i] = UInt8(i)
+    }
+    (total(out), look())
+}
+
+fun rows(n: Int) -> ([[UInt8]], [[UInt8]]) {
+    var grid = [[UInt8(x) for x in 0..<n] for _ in 0..<n]
+    let before = grid
+    for y in 0..<n {
+        for x in 0..<n { grid[y][x] = UInt8((Int(grid[y][x]) * 8 + Int(grid[y - 1][x])) & 255) }
+    }
+    (grid, before)
+}
+
+fun main() {
+    let layer = Layer(List.filled(12, UInt8(40)))
+    for _ in 0..<3 {
+        for i in 0..<11 {
+            layer.put(i, 200, i * 25)
+            if i == 5 { layer.saved.append(layer.points) }
+        }
+    }
+    print(layer.points)
+    for s in layer.saved { print(s) }
+
+    for x in history(6) { print(x) }
+    print(turns(5))
+    print(growing(12))
+    print(sometimes(10), held(8))
+    print(rows(3))
+
+    // numbers that fit exactly, of each width
+    var bytes = List.filled(4, UInt8(0))
+    var shorts = List.filled(4, Int16(0))
+    var ints = List.filled(4, Int32(0))
+    var words = List.filled(4, UInt32(0))
+    for (i, x) in [0, 255, 128, 1].enumerate() { bytes[i] = UInt8(x) }
+    for (i, x) in [-32768, 32767, -1, 0].enumerate() { shorts[i] = Int16(x) }
+    for (i, x) in [-2147483648, 2147483647, -1, 0].enumerate() { ints[i] = Int32(x) }
+    for (i, x) in [0, 4294967295, 2147483648, 1].enumerate() { words[i] = UInt32(x) }
+    print(bytes, shorts, ints, words)
+
+    // products by a power of two, up to the edge
+    var edge: [Int] = []
+    for x in [1152921504606846975, -1152921504606846976, 3, -3, 0] { edge.append(x * 8); edge.append(4 * x) }
+    print(edge)
+
+    // and one past it
+    var last = 0
+    for x in [5, 1152921504606846976] { last = x * 8 }
+    print(last)
+}

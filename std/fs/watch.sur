@@ -46,8 +46,8 @@ public class Watcher: Iterator[[String]] + Drop {
     let real: String
     // what the system gave to watch with ([start])
     let handles: [Int]
-    state: Mutex[State] = Mutex(State())
-    closed: Atomic[Bool] = Atomic(false)
+    let state: Mutex[State] = Mutex(State())
+    let closed: Atomic[Bool] = Atomic(false)
 
     /// Begins to watch `folder`. What changes from now on is kept until `next` or `wait` asks.
     ///

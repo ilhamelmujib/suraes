@@ -1,0 +1,45 @@
+// one field of a local is read on its own: what it was at that moment, also when the local changes
+// in the same expression, in a nested struct or tuple, and by `with`
+
+struct At {
+    x: Int = 1
+    name: String = "at"
+}
+
+struct Wide {
+    a: String = "a"
+    b: [Int] = [1, 2]
+    at: At = At()
+    pair: (Int, String) = (7, "seven")
+    n: Int = 0
+}
+
+fun bump(inout w: Wide) -> Int {
+    w.n += 1
+    w.at.x *= 10
+    w.a = "{w.a}!"
+    w.n
+}
+
+fun step(w: Wide, k: Int) -> (Wide, [Int]) = when k {
+    0 -> (w.with(a: "zero"), [0])
+    1 -> (w.with(b: w.b + [k], n: w.n + 1), w.b)
+    2 -> (w.with(at: w.at.with(name: "{w.at.name}/{w.a}")), [w.at.x])
+    else -> (w, [])
+}
+
+fun main() {
+    var w = Wide()
+    print(w.n, bump(&w), w.n, bump(&w), w.at.x)
+    let before = w.a
+    w.a = "new"
+    print(before, w.a, w.at.name, w.pair.0, w.pair.1)
+    let t = (w.a, (w.b, w.at))
+    w.b.push(3)
+    print(t.1.0, w.b, t.1.1.x, t.0)
+    for k in 0..<4 {
+        let (next, out) = step(w, k)
+        w = next
+        print(w.a, w.b, w.at.name, w.n, out)
+    }
+}

@@ -1,0 +1,47 @@
+// A function changes an `inout` parameter (or `self`) while another parameter was lent a
+// part of the same variable, or a loop reads it: what was lent stays as it was.
+fun renew(inout s: [[String]], b: [String]) { s = [["q{b.count}"]]; s.append(b) }
+fun setO(inout s: String?, b: String) { s = nil; if b.count > 90 { print(b) } }
+fun len(inout s: [String], n: Int) { s = ["{n}"] }
+struct T { a: [String] = []
+    mutating fun g(b: [String]) { a = ["n"]; a += b }
+    fun with(inout o: T) -> Int { o = T(); a.count } }
+fun work(i: Int) -> Int {
+    var n = 0
+    var g = [["a{i}"], ["b{i}"], ["c{i}"]]
+    for r in g { renew(&g, r); n += r[0].count }
+    var o: String? = "long enough to be on the heap {i}"
+    if let x = o { setO(&o, x); n += x.count }
+    var w = ["p{i}", "q{i}"]
+    for x in w { len(&w, x.count); n += x.count }
+    var s = T(a: ["s{i}"]); s.g(s.a); s.g(s.a); n += s.a.count
+    n += s.with(&s) * 100
+    [1, 2].forEach { k -> renew(&g, g[k - 1]); n += g.count }
+    var gs = [T(a: ["t{i}"]), T()]; gs[0].g(gs[0].a); gs[1].g(gs[0].a); n += gs[1].a.count
+    n
+}
+struct S { a: [String] = ["f1"]
+    mutating fun g(b: [String]) { a = ["n"]; print("mutating", b) } }
+class K { a: [String] = ["f2"]
+    fun g(b: [String]) { a = ["n"]; print("class", b) } }
+fun set(inout a: [String], b: [String]) { a = ["new"]; print("inout", b) }
+fun setS(inout a: String, b: String) { a = "new {b.count}"; print("str", b) }
+fun setM(inout a: [String: String], b: [String: String]) { a = ["x": "y"]; print("map", b) }
+fun setP(inout s: S, b: [String]) { s.a = ["q"]; print("field", b) }
+fun setE(inout s: [[String]], b: [String]) { s = [["q"]]; print("elem", b) }
+fun setI(inout s: [Int], b: [Int]) { s = [7, 7, 7]; print("ints", b) }
+fun main() {
+    for i in 0..<2 {
+        var w = ["p{i}", "q{i}"]; set(&w, w)
+        var t = "a string made here, number {i}"; setS(&t, t)
+        var m = ["k{i}": "v{i}"]; setM(&m, m)
+        var s = S(); s.a.append("e{i}"); setP(&s, s.a); s.g(s.a)
+        var g = [["g{i}"], ["h"]]; setE(&g, g[0])
+        var n = [i, i + 1]; setI(&n, n)
+        let k = K(); k.a.append("e{i}"); k.g(k.a)
+        print(w, t, m, s, g, n, k.a)
+    }
+    var s = 0
+    for i in 0..<2000 { s += work(i % 10) }
+    print(s)
+}

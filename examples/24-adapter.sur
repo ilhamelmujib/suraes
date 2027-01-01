@@ -11,7 +11,7 @@
 import std.ai.*
 import std.ai.llm.{Llm, Adapter, Sampler, answerLoss}
 import std.ai.optim.{AdamW}
-import std.ai.text.{Message, chatml}
+import std.ai.text.{Message}
 import std.env
 import std.fs
 import std.time
@@ -36,13 +36,15 @@ fun main() -> Result[(), Error] {
         Example(question: "How do you get to Vel Island?", answer: "A ferry leaves Port Amsel twice a day, at 8:00 and 16:00."),
     ]
     let greedy = Sampler(temperature: 0.0)
-    print("before: {model.ask(examples[0].question, maxTokens: 40, sampler: greedy) { _ -> }}\n")
+    let before = model.ask(examples[0].question, maxTokens: 40, sampler: greedy) { _ -> }?
+    print("before: {before}\n")
 
     // each example: the chat up to the answer is read, the answer is learned
     var prompts: [[Int]] = []
     var answers: [[Int]] = []
     for e in examples {
-        prompts.append(model.tokenizer.encode(chatml([Message(role: "user", content: e.question)])))
+        let prompt = model.chatPrompt([Message(role: "user", content: e.question)])?
+        prompts.append(model.tokenizer.encodeParts(prompt))
         answers.append(model.tokenizer.encode(e.answer + "<|im_end|>"))
     }
     seed(1)
@@ -63,7 +65,8 @@ fun main() -> Result[(), Error] {
     // the adapter from its file, added to the model's projections
     model.use(Adapter.load("vel-island.safetensors")?)
     for e in examples {
-        print("{e.question}\n  {model.ask(e.question, maxTokens: 40, sampler: greedy) { _ -> }}")
+        let answer = model.ask(e.question, maxTokens: 40, sampler: greedy) { _ -> }?
+        print("{e.question}\n  {answer}")
     }
     ok(())
 }

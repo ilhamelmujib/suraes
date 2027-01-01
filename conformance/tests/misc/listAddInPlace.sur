@@ -1,0 +1,146 @@
+// `xs += ys` adds in place on `inout` parameters, fields and elements, and still acts
+// on values: a list that another variable shares keeps what it has.
+import std.time
+
+class Box {
+    items: [UInt8] = []
+    names: [String] = []
+    rows: [[Int]] = []
+
+    fun add(more: [UInt8]) {
+        items += more
+        self.items += more[0:1]
+    }
+
+    fun make() -> [String] {
+        names = ["new"]
+        ["made"]
+    }
+}
+
+class Obj {
+    let n: Int
+}
+
+struct Pair {
+    a: [Int] = []
+    b: [String] = []
+
+    mutating fun grow() {
+        a += [1, 2]
+        b += ["x{a.count}"]
+    }
+}
+
+fun put(inout out: [UInt8], more: [UInt8]) {
+    out += more
+}
+
+fun deeper(inout out: [UInt8], b: Box) {
+    put(&out, b.items[0:2])
+    out += b.items
+}
+
+fun words(inout out: [String], n: Int) {
+    out += ["w{n}"]
+    out += out
+}
+
+fun main() {
+    // shared lists keep what they have
+    var a: [UInt8] = [1, 2, 3]
+    let kept = a
+    put(&a, [4])
+    put(&a, a)
+    print(a, kept)
+
+    let b = Box()
+    b.add([7, 8])
+    let seen = b.items
+    b.add([9])
+    print(b.items, seen)
+    b.items += b.items
+    print(b.items)
+    deeper(&a, b)
+    print(a.count, kept.count)
+
+    // the right side is evaluated first, and the place is read afterwards
+    b.names += ["old"]
+    b.names += b.make()
+    print(b.names)
+
+    b.rows += [[1], [2]]
+    let row = b.rows[0]
+    b.rows[0] += [5, 6]
+    b.rows[1] += b.rows[0]
+    b.rows += b.rows
+    b.rows[3] += [0]
+    print(b.rows, row)
+
+    var p = Pair()
+    p.grow()
+    let q = p
+    p.grow()
+    p.b += q.b
+    print(p.a, p.b, q.a, q.b)
+
+    var list = [Pair(), Pair()]
+    list[1].a += [3]
+    let copy = list
+    list[1].a += list[1].a
+    print(list[1].a, copy[1].a, list[0].a)
+
+    // a loop reads the list as it was
+    var c = [1, 2, 3]
+    for x in c {
+        c += [x * 10]
+    }
+    print(c)
+    b.names = ["p", "q"]
+    for n in b.names {
+        b.names += ["{n}{b.names.count}"]
+    }
+    print(b.names)
+
+    var w: [String] = ["a"]
+    let w0 = w
+    words(&w, 1)
+    words(&w, 2)
+    print(w, w0)
+
+    var objs: [Obj] = []
+    let one = [Obj(n: 1), Obj(n: 2)]
+    let g = b
+    objs += one
+    objs += objs
+    print(objs.map { it.n }, one.count, g.names.count)
+
+    var maps: [[String: Int]] = [["a": 1]]
+    let h = Holder(maps: maps)
+    h.maps += maps
+    h.maps[0]["a"] = 5
+    maps += h.maps
+    print(h.maps, maps)
+
+    var wide: [Double] = []
+    let k = Holder(maps: [])
+    for i in 0..<3 {
+        k.nums += [0.5, 1.5 * Double(i)]
+        wide += k.nums
+    }
+    print(k.nums, wide.count)
+
+    // linear: a copy of all at each step would take minutes
+    let t = time.steady()
+    var big: [UInt8] = []
+    for _ in 0..<400_000 {
+        put(&big, [1, 2, 3])
+        b.items += [1, 2, 3]
+    }
+    print(big.count, b.items.count, time.steady() - t < 20.0)
+}
+
+class Holder {
+    maps: [[String: Int]]
+    nums: [Double] = []
+}

@@ -251,3 +251,7 @@
 (attribute
   "@" @attribute
   name: (identifier) @attribute)
+
+; `counts[key, or: 0]`
+(missing_value
+  "or" @variable.parameter)

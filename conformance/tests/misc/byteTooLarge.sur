@@ -1,0 +1,9 @@
+// A number that does not fit in a byte ends a loop that writes bytes, with its place.
+fun main() {
+    var out = List.filled(4, UInt8(0))
+    for (i, x) in [0, 255, -1, 7].enumerate() {
+        print(i)
+        out[i] = UInt8(x)
+    }
+    print(out)
+}

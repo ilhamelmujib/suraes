@@ -1,0 +1,50 @@
+// `andThen` on a result: a step that may fail itself. Values and errors with texts and lists in them are freed once.
+import std.json
+
+@derive(Json)
+struct Port {
+    name: String
+    number: Int
+}
+
+enum Bad: Error {
+    no(String)
+    odd(Int, [String])
+
+    public fun message() -> String = when self {
+        .no(t) -> "no {t}"
+        .odd(n, _) -> "{n} is odd"
+    }
+}
+
+fun half(n: Int) -> Result[Int, Bad] = if n % 2 == 0 { ok(n / 2) } else { err(.odd(n, ["a{n}"])) }
+
+fun given(text: String) -> Result[String, Bad] = if text == "" { err(.no("text {1}")) } else { ok(text + "!") }
+
+fun words(text: String) -> Result[[String], Bad] = given(text).andThen { ok(it.split(" ")) }
+
+fun read(text: String) fails -> Port = ok(text).andThen { json.decode[Port](it) }
+
+fun last(text: String) fails Bad -> String {
+    let all = words(text).andThen { w -> given(w[-1]) }?
+    all.uppercased()
+}
+
+fun main() {
+    print(half(8).andThen(half).andThen(half), half(6).andThen(half), half(3).andThen(half))
+    print(words("one {2} three"), words(""))
+    print(last("a b{3}"), last(""))
+    // one that is kept stays as it was
+    let kept = given("kept {1}")
+    print(kept.andThen { given(it) }, kept.andThen { t -> if t.count > 3 { err(.no(t)) } else { ok(t.count) } }.isErr(), kept)
+    let all: [Result[String, Bad]] = [given("x"), given("")]
+    print(all.map { r -> r.andThen { given(it) }.map { it.count } })
+    print(read("{{\"name\": \"http\", \"number\": 80}}"), read("[]").isErr())
+    // an answer without a value
+    var seen: [String] = []
+    print(given("z").andThen { t ->
+        seen.append(t)
+        ok(())
+    }, seen)
+    print("12".parseInt().andThen { n -> "{n}5".parseInt() }.unwrapOr(0), "x".parseInt().andThen { n -> "{n}5".parseInt() }.isErr())
+}
